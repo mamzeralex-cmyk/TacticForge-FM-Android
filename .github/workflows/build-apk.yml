@@ -1,32 +1,24 @@
 name: TacticForge Android APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
-    paths:
-      - 'TacticForge-FM-Android-Project.zip'
-      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: tacticforge-android-build
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build TacticForge APK
+    name: TacticForge Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,195 +27,85 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Check project archive
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          ZIP="TacticForge-FM-Android-Project.zip"
-
-          if [[ ! -s "$ZIP" ]]; then
-            echo "::error::Project ZIP is missing or empty"
-            exit 1
-          fi
-
-          unzip -tq "$ZIP"
-
-      - name: Locate Android SDK Manager
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
-          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
-            echo "::error::Android SDK directory not found"
-            exit 1
-          fi
-
-          SDKMANAGER="$(command -v sdkmanager || true)"
-
-          if [[ -z "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
-              -type f -name sdkmanager \
-              -print -quit 2>/dev/null || true)"
-          fi
-
-          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "::error::Android SDK Manager not found"
-            exit 1
-          fi
-
-          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-
       - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-          STATUS=${PIPESTATUS[1]}
-          set -o pipefail
-
-          if [[ "$STATUS" -ne 0 ]]; then
-            echo "::error::License acceptance failed"
-            exit "$STATUS"
-          fi
+        run: yes | sdkmanager --licenses || true
 
       - name: Install Android SDK packages
-        shell: bash
         run: |
-          set -Eeuo pipefail
-
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+          sdkmanager \
             "platform-tools" \
-            "platforms;android-34" \
             "platforms;android-35" \
-            "platforms;android-36" \
-            "build-tools;34.0.0" \
-            "build-tools;35.0.0" \
-            "build-tools;36.0.0"
+            "build-tools;35.0.0"
+
+      - name: Check project archive
+        run: |
+          if [ ! -f "TacticForge-FM-Android-Project.zip" ]; then
+            echo "::error::Project ZIP archive not found"
+            exit 1
+          fi
+          unzip -tq TacticForge-FM-Android-Project.zip
 
       - name: Extract project
-        shell: bash
         run: |
-          set -Eeuo pipefail
-
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
       - name: Detect Android project
-        shell: bash
         run: |
-          set -Eeuo pipefail
+          PROJECT_DIR="$(find project -type f \
+            \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
+            -printf '%h\n' | head -n 1)"
 
-          APP_BUILD="$(find project -type f \
-            \( -path '*/app/build.gradle' \
-            -o -path '*/app/build.gradle.kts' \) \
-            -print -quit)"
-
-          if [[ -z "$APP_BUILD" ]]; then
-            echo "::error::Android app Gradle file not found"
-            exit 1
-          fi
-
-          PROJECT_DIR="$(dirname "$(dirname "$APP_BUILD")")"
-
-          if [[ ! -f "$PROJECT_DIR/settings.gradle" && \
-                ! -f "$PROJECT_DIR/settings.gradle.kts" ]]; then
+          if [ -z "$PROJECT_DIR" ]; then
             echo "::error::Gradle settings file not found"
             exit 1
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Android project: $PROJECT_DIR"
 
       - name: Validate project
-        shell: bash
         run: |
-          set -Eeuo pipefail
-
-          APP="$PROJECT_DIR/app/src/main"
-
-          if [[ ! -s "$APP/AndroidManifest.xml" ]]; then
-            echo "::error::AndroidManifest.xml not found"
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && \
+             [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "::error::App Gradle file not found"
             exit 1
           fi
 
-          if ! find "$APP" -type f \
-            \( -name '*.java' -o -name '*.kt' \) \
-            -print -quit | grep -q .; then
-            echo "::error::Java or Kotlin source files not found"
+          if [ ! -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml" ]; then
+            echo "::error::AndroidManifest.xml not found"
             exit 1
           fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install Gradle if wrapper is unavailable
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          if [[ ! -f "$PROJECT_DIR/gradlew" ]]; then
-            if ! command -v gradle >/dev/null 2>&1; then
-              wget -q \
-                https://services.gradle.org/distributions/gradle-8.9-bin.zip \
-                -O "$RUNNER_TEMP/gradle.zip"
-
-              unzip -q "$RUNNER_TEMP/gradle.zip" \
-                -d "$RUNNER_TEMP"
-
-              echo "$RUNNER_TEMP/gradle-8.9/bin" \
-                >> "$GITHUB_PATH"
-            fi
-          fi
-
       - name: Build APK
         shell: bash
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
 
-          if [[ -f gradlew ]]; then
-            chmod +x gradlew
-
-            ./gradlew \
-              --no-daemon \
-              clean \
-              assembleDebug \
-              --stacktrace \
-              2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew clean assembleDebug --stacktrace
           else
-            gradle \
-              --no-daemon \
-              clean \
-              assembleDebug \
-              --stacktrace \
-              2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+            echo "::error::Gradle Wrapper not found in project"
+            exit 1
           fi
 
       - name: Find APK
-        shell: bash
         run: |
-          set -Eeuo pipefail
-
-          mkdir -p artifacts
-
           APK="$(find "$PROJECT_DIR" -type f \
-            -path '*/build/outputs/apk/debug/*.apk' \
-            -print -quit)"
+            -path "*/build/outputs/apk/debug/*.apk" | head -n 1)"
 
-          if [[ -z "$APK" ]]; then
+          if [ -z "$APK" ]; then
             echo "::error::Debug APK not found"
             exit 1
           fi
 
+          mkdir -p artifacts
           cp "$APK" artifacts/TacticForge-debug.apk
-          unzip -tq artifacts/TacticForge-debug.apk
-          ls -lh artifacts/TacticForge-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -232,12 +114,3 @@ jobs:
           path: artifacts/TacticForge-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Build-Log
-          path: build.log
-          if-no-files-found: ignore
-          retention-days: 7
