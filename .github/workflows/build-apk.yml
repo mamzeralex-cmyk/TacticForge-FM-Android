@@ -39,7 +39,6 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
-          echo "ZIP archive is valid"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -60,7 +59,6 @@ jobs:
           set -o pipefail
 
           if [[ "$SDK_STATUS" -ne 0 ]]; then
-            echo "::error::Failed to accept Android SDK licenses"
             exit "$SDK_STATUS"
           fi
 
