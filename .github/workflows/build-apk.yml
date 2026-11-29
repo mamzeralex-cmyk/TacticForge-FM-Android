@@ -39,6 +39,7 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
+
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -55,7 +56,15 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          yes | sdkmanager --licenses || true
+          set +o pipefail
+          yes | sdkmanager --licenses
+          SDK_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+
+          if [[ "$SDK_STATUS" -ne 0 ]]; then
+            echo "::error::Failed to accept Android SDK licenses"
+            exit "$SDK_STATUS"
+          fi
 
       - name: Install Android SDK packages
         shell: bash
