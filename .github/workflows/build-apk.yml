@@ -35,7 +35,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Check ZIP archive
+      - name: Check project archive
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -49,70 +49,21 @@ jobs:
 
           unzip -tq "$ZIP"
 
-          echo "ZIP archive is valid."
-
-      - name: Locate Android SDK Manager
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
-          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
-            echo "::error::Android SDK directory not found"
-            exit 1
-          fi
-
-          SDKMANAGER="$(command -v sdkmanager || true)"
-
-          if [[ -z "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
-              -type f -name sdkmanager -perm -u+x \
-              2>/dev/null | sort -V | tail -n 1 || true)"
-          fi
-
-          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "::error::Android SDK Manager not found"
-            exit 1
-          fi
-
-          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-
-          echo "Android SDK Manager found."
-
       - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
 
+          SDKMANAGER="$(command -v sdkmanager)"
+
           set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-          SDK_STATUS=${PIPESTATUS[1]}
+          yes | "$SDKMANAGER" --licenses
+          STATUS=${PIPESTATUS[1]}
           set -o pipefail
 
-          if [[ "$SDK_STATUS" -ne 0 ]]; then
-            echo "::error::Android SDK license acceptance failed"
-            exit "$SDK_STATUS"
+          if [[ "$STATUS" -ne 0 ]]; then
+            exit "$STATUS"
           fi
-
-          echo "Android SDK licenses accepted."
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-34" \
-            "platforms;android-35" \
-            "platforms;android-36" \
-            "build-tools;34.0.0" \
-            "build-tools;35.0.0" \
-            "build-tools;36.0.0"
-
-          echo "Android SDK packages installed."
 
       - name: Extract project
         shell: bash
@@ -121,11 +72,9 @@ jobs:
 
           mkdir -p project
 
-          unzip -q "TacticForge-FM-Android-Project.zip" -d project
+          unzip -q TacticForge-FM-Android-Project.zip -d project
 
-          echo "Project extracted successfully."
-
-      - name: Detect Android project directory
+      - name: Detect Android project
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -136,7 +85,7 @@ jobs:
             -print -quit)"
 
           if [[ -z "$APP_BUILD" ]]; then
-            echo "::error::Cannot find app/build.gradle or app/build.gradle.kts"
+            echo "::error::Android app Gradle file not found"
             exit 1
           fi
 
@@ -150,45 +99,24 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project detected:"
-          echo "$PROJECT_DIR"
+          echo "Project directory: $PROJECT_DIR"
 
-      - name: Validate Android project
+      - name: Validate project
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          PROJECT="$PROJECT_DIR"
-          APP="$PROJECT/app/src/main"
+          APP="$PROJECT_DIR/app/src/main"
 
-          if [[ -f "$PROJECT/app/build.gradle" ]]; then
-            BUILD_FILE="$PROJECT/app/build.gradle"
-          elif [[ -f "$PROJECT/app/build.gradle.kts" ]]; then
-            BUILD_FILE="$PROJECT/app/build.gradle.kts"
-          else
-            echo "::error::App Gradle file not found"
+          if [[ ! -s "$APP/AndroidManifest.xml" ]]; then
+            echo "::error::AndroidManifest.xml not found"
             exit 1
           fi
-
-          REQUIRED_FILES=(
-            "$BUILD_FILE"
-            "$APP/AndroidManifest.xml"
-            "$APP/assets/index.html"
-          )
-
-          for FILE in "${REQUIRED_FILES[@]}"; do
-            if [[ ! -s "$FILE" ]]; then
-              echo "::error::Missing or empty file: $FILE"
-              exit 1
-            fi
-
-            echo "OK: $FILE"
-          done
 
           if ! find "$APP" -type f \
             \( -name '*.java' -o -name '*.kt' \) \
             -print -quit | grep -q .; then
-            echo "::error::No Java or Kotlin source files found"
+            echo "::error::Java or Kotlin source files not found"
             exit 1
           fi
 
@@ -196,8 +124,6 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
       - name: Build APK
         shell: bash
@@ -206,94 +132,58 @@ jobs:
 
           cd "$PROJECT_DIR"
 
-          echo "Starting TacticForge build..."
-
-          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
-            echo "Using Gradle Wrapper"
-
+          if [[ -f gradlew ]]; then
             chmod +x gradlew
 
             ./gradlew \
               --no-daemon \
-              clean \
               assembleDebug \
               --stacktrace \
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           else
-            echo "Using installed Gradle"
-
             gradle \
               --no-daemon \
-              clean \
               assembleDebug \
               --stacktrace \
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           fi
 
-          echo "Gradle build completed."
-
-      - name: Find and verify APK
+      - name: Find APK
         shell: bash
         run: |
           set -Eeuo pipefail
 
           mkdir -p artifacts
 
-          mapfile -d '' APK_FILES < <(
-            find "$PROJECT_DIR" \
-              -type f \
-              -path '*/build/outputs/apk/*/*.apk' \
-              -print0 | sort -z
-          )
+          APK="$(find "$PROJECT_DIR" -type f \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -print -quit)"
 
-          if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
-            echo "::error::No APK files were generated"
+          if [[ -z "$APK" ]]; then
+            echo "::error::Debug APK not found"
             exit 1
           fi
 
-          COUNT=0
+          cp "$APK" artifacts/TacticForge-debug.apk
 
-          for APK in "${APK_FILES[@]}"; do
-            if [[ "$APK" == */debug/*.apk ]]; then
-              COUNT=$((COUNT + 1))
+          unzip -tq artifacts/TacticForge-debug.apk
 
-              DEST="artifacts/${COUNT}-$(basename "$APK")"
-
-              cp "$APK" "$DEST"
-
-              unzip -tq "$DEST"
-
-              echo "Verified APK: $DEST"
-
-              ls -lh "$DEST"
-            fi
-          done
-
-          if [[ "$COUNT" -eq 0 ]]; then
-            echo "::error::No debug APK was generated"
-            exit 1
-          fi
-
-          echo "APK_COUNT=$COUNT" >> "$GITHUB_ENV"
-
-          echo "APK verification successful."
+          echo "APK successfully found and checked."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Android-APK
-          path: artifacts/*.apk
+          path: artifacts/TacticForge-debug.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload build diagnostics
+      - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-Build-Logs
-          path: |
-            build.log
-            project/**/build/reports/
+          name: TacticForge-Build-Log
+          path: build.log
           if-no-files-found: ignore
           retention-days: 7
 
