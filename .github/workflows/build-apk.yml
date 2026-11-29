@@ -1,4 +1,4 @@
-name: TacticForge Android APK
+name: TacticForge APK Builder
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build TacticForge APK
+    name: TacticForge Android Build
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -26,13 +26,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Configure Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
+      - name: Configure Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Validate project archive
@@ -49,9 +49,9 @@ jobs:
 
           unzip -tq "$PROJECT_ZIP"
 
-          echo "Project archive validated"
+          echo "Project archive validated successfully"
 
-      - name: Extract project
+      - name: Extract Android project
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -66,7 +66,7 @@ jobs:
 
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
-      - name: Locate Android project
+      - name: Detect Android Gradle project
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -79,10 +79,10 @@ jobs:
             if [[ -f "$CANDIDATE/gradlew" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.jar" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.properties" ]] &&
-               [[ -f "$CANDIDATE/build.gradle" ||
-                  -f "$CANDIDATE/build.gradle.kts" ||
-                  -f "$CANDIDATE/app/build.gradle" ||
-                  -f "$CANDIDATE/app/build.gradle.kts" ]]; then
+               { [[ -f "$CANDIDATE/build.gradle" ]] ||
+                 [[ -f "$CANDIDATE/build.gradle.kts" ]] ||
+                 [[ -f "$CANDIDATE/app/build.gradle" ]] ||
+                 [[ -f "$CANDIDATE/app/build.gradle.kts" ]]; }; then
 
               PROJECT_DIR="$CANDIDATE"
               break
@@ -104,7 +104,7 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project found: $PROJECT_DIR"
+          echo "Detected project: $PROJECT_DIR"
 
       - name: Verify build environment
         shell: bash
@@ -112,8 +112,6 @@ jobs:
           set -Eeuo pipefail
 
           java -version
-
-          echo "Android SDK: $ANDROID_HOME"
 
           if [[ ! -d "$ANDROID_HOME" ]]; then
             echo "::error::Android SDK not found"
@@ -124,7 +122,7 @@ jobs:
 
           ./gradlew --version
 
-      - name: Check Android modules
+      - name: Inspect Gradle modules
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -133,7 +131,7 @@ jobs:
 
           ./gradlew --no-daemon projects
 
-      - name: Build debug APK
+      - name: Compile debug APK
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -146,7 +144,7 @@ jobs:
             --warning-mode all \
             assembleDebug
 
-      - name: Locate and validate APK
+      - name: Validate and collect APK files
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -180,10 +178,10 @@ jobs:
               "$GITHUB_WORKSPACE/output/TacticForge-debug-$((i+1)).apk"
           done
 
-          echo "Generated APK files:"
+          echo "APK files successfully collected:"
           ls -lh "$GITHUB_WORKSPACE/output"
 
-      - name: Upload APK artifacts
+      - name: Publish APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Android-APK
