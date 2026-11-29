@@ -18,7 +18,7 @@ jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -52,33 +52,28 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
+      - name: Accept Android SDK licenses and install packages
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          sdkmanager --licenses <<EOF
-          y
-          y
-          y
-          y
-          y
-          y
-          y
-          y
-          y
-          y
-          EOF
+          set +o pipefail
+
+          if yes | sdkmanager --licenses; then
+            :
+          else
+            STATUS=$?
+            set -o pipefail
+            echo "::error::Failed to accept Android SDK licenses"
+            exit "$STATUS"
+          fi
+
+          set -o pipefail
 
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.8'
 
       - name: Extract project
         shell: bash
@@ -86,10 +81,11 @@ jobs:
           set -Eeuo pipefail
 
           mkdir -p project
+
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
           echo "Extracted project files:"
-          find project -maxdepth 5 -type f | head -100
+          find project -maxdepth 5 -type f -print | sed -n '1,100p'
 
       - name: Validate Android project
         shell: bash
@@ -113,14 +109,11 @@ jobs:
 
           echo "Android project structure is valid"
 
-      - name: Check build environment
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          java -version
-          gradle --version
-          sdkmanager --version
+      - name: Set up Gradle fallback
+        if: ${{ always() }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.8'
 
       - name: Build APK
         shell: bash
@@ -128,7 +121,13 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          gradle --no-daemon assembleDebug --stacktrace
+          if [[ -f "gradle/wrapper/gradle-wrapper.jar" && -f "gradlew" ]]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon assembleDebug --stacktrace
+          else
+            echo "Gradle Wrapper not found. Using installed Gradle."
+            gradle --no-daemon assembleDebug --stacktrace
+          fi
 
       - name: Verify APK
         shell: bash
