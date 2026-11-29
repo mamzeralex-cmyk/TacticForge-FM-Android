@@ -2,7 +2,6 @@ name: TacticForge Android APK
 
 on:
   workflow_dispatch:
-
   push:
     branches:
       - main
@@ -50,24 +49,57 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Locate Android SDK Manager
+        id: sdk
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            printf '%s\n' "::error::Android SDK directory not found"
+            exit 1
+          fi
+
+          SDKMANAGER=""
+
+          for CANDIDATE in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/20.0/bin/sdkmanager"
+          do
+            if [[ -x "$CANDIDATE" ]]; then
+              SDKMANAGER="$CANDIDATE"
+              break
+            fi
+          done
+
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
+              -type f -name sdkmanager -perm -u+x \
+              | sort -V | tail -n 1 || true)"
+          fi
+
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            printf '%s\n' "::error::Android SDK manager not found"
+            exit 1
+          fi
+
+          printf 'SDKMANAGER=%s\n' "$SDKMANAGER" >> "$GITHUB_ENV"
+          printf 'Using SDK manager: %s\n' "$SDKMANAGER"
+
       - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses || LICENSE_STATUS=$?
 
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" \
-              -type f -name sdkmanager | sort -V | tail -n 1)"
-          fi
-
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            printf '%s\n' "::error::Android SDK manager not found"
+          if [[ "${LICENSE_STATUS:-0}" -ne 0 && "${LICENSE_STATUS:-0}" -ne 141 ]]; then
+            printf '%s\n' "::error::Failed to accept Android SDK licenses"
             exit 1
           fi
-
-          yes | "$SDKMANAGER" --licenses || true
 
           "$SDKMANAGER" --licenses </dev/null
 
@@ -75,13 +107,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" \
-              -type f -name sdkmanager | sort -V | tail -n 1)"
-          fi
 
           "$SDKMANAGER" \
             "platform-tools" \
