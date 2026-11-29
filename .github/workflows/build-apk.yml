@@ -29,8 +29,13 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
+              - name: Install Android SDK packages
+      run: |
           yes | sdkmanager --licenses
-yes | sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
