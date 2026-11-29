@@ -27,6 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           ZIP="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
@@ -45,11 +46,19 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
+
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses
 
           sdkmanager \
             "platform-tools" \
@@ -60,6 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           mkdir -p project
 
           unzip -q \
@@ -102,6 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           gradle --no-daemon --stacktrace clean assembleDebug
 
       - name: Verify APK
