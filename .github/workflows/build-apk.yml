@@ -2,6 +2,7 @@ name: TacticForge Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -119,79 +120,4 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
-            chmod +x gradlew
-
-            ./gradlew \
-              --no-daemon \
-              clean \
-              assembleDebug \
-              --stacktrace
-          else
-            gradle \
-              --no-daemon \
-              clean \
-              assembleDebug \
-              --stacktrace
-          fi
-
-      - name: Verify APK
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [[ ! -s "$APK" ]]; then
-            printf '%s\n' "::error::APK was not generated"
-            exit 1
-          fi
-
-          ls -lh "$APK"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Android-APK
-          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Build-Logs
-          path: |
-            project/tfandroid/app/build/reports/
-            project/tfandroid/build/reports/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  notification:
-    name: Build notification
-    runs-on: ubuntu-latest
-    needs: build
-    if: always()
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Report build result
-        env:
-          BUILD_RESULT: ${{ needs.build.result }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          if [[ "$BUILD_RESULT" == "success" ]]; then
-            printf '%s\n' "TacticForge APK build successful"
-          else
-            printf '%s\n' "::warning::TacticForge APK build failed"
-          fi
-
-          printf 'Repository: %s\n' "$REPOSITORY"
-          printf 'Workflow run: https://github.com/%s/actions/runs/%s\n' "$REPOSITORY" "$RUN_ID"
+          if [[ -f
