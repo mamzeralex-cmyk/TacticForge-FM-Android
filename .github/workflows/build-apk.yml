@@ -116,12 +116,14 @@ jobs:
             "TacticForge-FM-Android-Project.zip" \
             -d project
 
-      - name: Validate Android project
+      - name: Validate Android project and resources
         shell: bash
         run: |
           set -Eeuo pipefail
 
           PROJECT="project/tfandroid"
+
+          echo "Checking required Android project files..."
 
           REQUIRED_FILES=(
             "$PROJECT/settings.gradle.kts"
@@ -138,7 +140,40 @@ jobs:
               echo "::error::Missing or empty file: $FILE"
               exit 1
             fi
+            echo "OK: $FILE"
           done
+
+          echo "Checking Android resources..."
+
+          RESOURCE_DIR="$PROJECT/app/src/main/res"
+
+          if [[ ! -d "$RESOURCE_DIR" ]]; then
+            echo "::error::Android resources directory is missing"
+            exit 1
+          fi
+
+          if ! find "$RESOURCE_DIR" -type f -print -quit | grep -q .; then
+            echo "::error::Android resources directory is empty"
+            exit 1
+          fi
+
+          find "$RESOURCE_DIR" -type f -print
+
+          echo "Checking application assets..."
+
+          ASSET_DIR="$PROJECT/app/src/main/assets"
+
+          if [[ ! -d "$ASSET_DIR" ]]; then
+            echo "::error::Assets directory is missing"
+            exit 1
+          fi
+
+          if ! find "$ASSET_DIR" -type f -print -quit | grep -q .; then
+            echo "::error::Assets directory is empty"
+            exit 1
+          fi
+
+          echo "Project and resource validation successful."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
