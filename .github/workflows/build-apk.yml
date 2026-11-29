@@ -79,10 +79,12 @@ jobs:
             if [[ -f "$CANDIDATE/gradlew" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.jar" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.properties" ]] &&
-               { [[ -f "$CANDIDATE/build.gradle" ]] ||
+               {
+                 [[ -f "$CANDIDATE/build.gradle" ]] ||
                  [[ -f "$CANDIDATE/build.gradle.kts" ]] ||
                  [[ -f "$CANDIDATE/app/build.gradle" ]] ||
-                 [[ -f "$CANDIDATE/app/build.gradle.kts" ]]; }; then
+                 [[ -f "$CANDIDATE/app/build.gradle.kts" ]]
+               }; then
 
               PROJECT_DIR="$CANDIDATE"
               break
@@ -113,10 +115,12 @@ jobs:
 
           java -version
 
-          if [[ ! -d "$ANDROID_HOME" ]]; then
+          if [[ -z "${ANDROID_HOME:-}" || ! -d "$ANDROID_HOME" ]]; then
             echo "::error::Android SDK not found"
             exit 1
           fi
+
+          echo "Android SDK: $ANDROID_HOME"
 
           cd "$PROJECT_DIR"
 
@@ -158,7 +162,10 @@ jobs:
 
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
             echo "::error::No debug APK was generated"
-            find "$PROJECT_DIR" -type f -path "*/build/outputs/*" -print
+            find "$PROJECT_DIR" \
+              -type f \
+              -path "*/build/outputs/*" \
+              -print
             exit 1
           fi
 
