@@ -44,63 +44,46 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           set +e
           yes | sdkmanager --licenses > logs/licenses.log 2>&1
-          STATUS=${PIPESTATUS[1]}
+          status=${PIPESTATUS[1]}
           set -e
-
-          if [[ "$STATUS" -ne 0 ]]; then
+          if [[ "$status" -ne 0 ]]; then
             cat logs/licenses.log
-            exit "$STATUS"
+            exit "$status"
           fi
 
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          sdkmanager \
-            "platform-tools" \
-            "build-tools;35.0.0" \
-            "platforms;android-35" \
-            > logs/sdk-install.log 2>&1 || {
-              cat logs/sdk-install.log
-              exit 1
-            }
+          sdkmanager "platform-tools" "build-tools;35.0.0" "platforms;android-35" > logs/sdk-install.log 2>&1 || {
+            cat logs/sdk-install.log
+            exit 1
+          }
 
       - name: Validate project archive
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ZIP="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
-
           if [[ ! -s "$ZIP" ]]; then
             echo "Project archive missing or empty"
             exit 1
           fi
-
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-
           archive = Path("TacticForge-FM-Android-Project.zip")
-
           with zipfile.ZipFile(archive) as z:
               entries = z.infolist()
-
               if not entries:
                   raise SystemExit("Archive is empty")
-
               if len(entries) > 20000:
                   raise SystemExit("Too many archive entries")
-
               bad = z.testzip()
-
-              if bad:
+              if bad is not None:
                   raise SystemExit(f"Corrupted archive entry: {bad}")
-
           print("Archive validation successful")
           PY
 
@@ -108,54 +91,37 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           python3 - <<'PY'
-          import zipfile
-          import stat
+          import zipfile, stat
           from pathlib import Path, PurePosixPath
-
           archive = Path("TacticForge-FM-Android-Project.zip")
           destination = Path("project").resolve()
-
           with zipfile.ZipFile(archive) as z:
               entries = z.infolist()
               seen = set()
               total_size = 0
-
               for item in entries:
                   name = item.filename.replace("\\", "/")
                   path = PurePosixPath(name)
-
                   if not name or path.is_absolute() or ".." in path.parts:
                       raise SystemExit(f"Unsafe path: {name}")
-
                   if path.parts and ":" in path.parts[0]:
                       raise SystemExit(f"Unsafe path: {name}")
-
-                  if name in seen:
+                  normalized = str(path)
+                  if normalized in seen:
                       raise SystemExit(f"Duplicate path: {name}")
-
-                  seen.add(name)
-
+                  seen.add(normalized)
                   mode = item.external_attr >> 16
-
                   if stat.S_ISLNK(mode):
                       raise SystemExit(f"Symlink rejected: {name}")
-
                   total_size += item.file_size
-
                   if total_size > 1024 * 1024 * 1024:
-                      raise SystemExit("Archive exceeds size limit")
-
+                      raise SystemExit("Archive exceeds 1 GiB limit")
                   target = (destination / Path(*path.parts)).resolve()
-
                   if not target.is_relative_to(destination):
                       raise SystemExit(f"Path traversal: {name}")
-
               z.extractall(destination)
-
-          print("Extraction successful")
-          print(f"Entries: {len(entries)}")
+          print(f"Extraction successful: {len(entries)} entries")
           PY
 
       - name: Detect Gradle project
@@ -163,42 +129,23 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ROOT="$GITHUB_WORKSPACE/project"
-
-          mapfile -t SETTINGS < <(
-            find "$ROOT" -type f \
-              \( -name "settings.gradle" \
-              -o -name "settings.gradle.kts" \) \
-              -not -path "*/build/*" \
-              -not -path "*/.gradle/*" \
-              | sort
-          )
-
+          mapfile -t SETTINGS < <(find "$ROOT" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path "*/build/*" -not -path "*/.gradle/*" | sort)
           CANDIDATES=()
-
           for FILE in "${SETTINGS[@]}"; do
             DIR="$(dirname "$FILE")"
-
-            if [[ -f "$DIR/gradlew" &&
-                  -f "$DIR/gradle/wrapper/gradle-wrapper.jar" &&
-                  -f "$DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
+            if [[ -f "$DIR/gradlew" && -f "$DIR/gradle/wrapper/gradle-wrapper.jar" && -f "$DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
               CANDIDATES+=("$DIR")
             fi
           done
-
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "Expected exactly one Gradle project"
+            echo "Expected exactly one Gradle project with a complete wrapper"
             printf '%s\n' "${CANDIDATES[@]}"
             exit 1
           fi
-
           PROJECT="${CANDIDATES[0]}"
-
           chmod +x "$PROJECT/gradlew"
-
-          echo "project_dir=$PROJECT" >> "$GITHUB_OUTPUT"
-
+          printf 'project_dir=%s\n' "$PROJECT" >> "$GITHUB_OUTPUT"
           echo "Gradle project detected"
 
       - name: Check Gradle
@@ -207,15 +154,9 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
-
-          ./gradlew --version \
-            2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-version.log"
-
-          ./gradlew projects \
-            --no-daemon \
-            2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-projects.log"
+          ./gradlew --version 2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-version.log"
+          ./gradlew projects --no-daemon 2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-projects.log"
 
       - name: Build debug APK
         env:
@@ -223,13 +164,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
-
-          ./gradlew assembleDebug \
-            --no-daemon \
-            --stacktrace \
-            2>&1 | tee "$GITHUB_WORKSPACE/logs/build.log"
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/logs/build.log"
 
       - name: Collect APK
         env:
@@ -237,66 +173,43 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          mapfile -t APKS < <(
-            find "$PROJECT_DIR" -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
-              -not -path "*/androidTest/*" \
-              | sort
-          )
-
+          mapfile -t APKS < <(find "$PROJECT_DIR" -type f -path "*/build/outputs/apk/debug/*.apk" -not -path "*/androidTest/*" | sort)
           if [[ "${#APKS[@]}" -ne 1 ]]; then
             echo "Expected exactly one debug APK"
-            find "$PROJECT_DIR" -name "*.apk" -print || true
+            find "$PROJECT_DIR" -name '*.apk' -print || true
             exit 1
           fi
-
           APK="${APKS[0]}"
-
           if [[ ! -s "$APK" ]]; then
             echo "APK is empty"
             exit 1
           fi
-
           cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
-
           echo "APK collected successfully"
 
       - name: Verify APK
         shell: bash
         run: |
           set -Eeuo pipefail
-
           APK="$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
           if [[ ! -s "$APK" ]]; then
-            echo "APK missing"
+            echo "APK missing or empty"
             exit 1
           fi
-
           if [[ -z "$SDK" ]]; then
             echo "Android SDK path unavailable"
             exit 1
           fi
-
           BT="$SDK/build-tools/35.0.0"
-
-          if [[ ! -f "$BT/aapt" || ! -f "$BT/apksigner" ]]; then
-            echo "Verification tools missing"
+          if [[ ! -x "$BT/aapt" || ! -x "$BT/apksigner" ]]; then
+            echo "APK verification tools missing"
             exit 1
           fi
-
           unzip -tq "$APK"
-
-          "$BT/aapt" dump badging "$APK" \
-            > "$GITHUB_WORKSPACE/output/apk-info.txt"
-
+          "$BT/aapt" dump badging "$APK" > "$GITHUB_WORKSPACE/output/apk-info.txt"
           "$BT/apksigner" verify "$APK"
-
-          sha256sum "$APK" \
-            > "$GITHUB_WORKSPACE/output/SHA256.txt"
-
+          sha256sum "$APK" > "$GITHUB_WORKSPACE/output/SHA256.txt"
           echo "APK verification successful"
 
       - name: Upload APK
@@ -326,7 +239,6 @@ jobs:
             echo ""
             echo "Status: ${{ job.status }}"
             echo ""
-
             if [[ -s output/TacticForge-debug.apk ]]; then
               echo "APK generated"
               du -h output/TacticForge-debug.apk
