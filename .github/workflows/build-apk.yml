@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'TacticForge-FM-Android-Project.zip'
-      - '.github/workflows/build-apk.yml'
+      - "TacticForge-FM-Android-Project.zip"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build TacticForge FM APK
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -32,22 +32,22 @@ jobs:
           ZIP="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
-            echo "::error::ZIP archive is missing or empty: $ZIP"
+            echo "::error::ZIP archive not found or empty: $ZIP"
             exit 1
           fi
 
           if ! unzip -tq "$ZIP"; then
-            echo "::error::ZIP archive is corrupted: $ZIP"
+            echo "::error::ZIP archive is corrupted"
             exit 1
           fi
 
           echo "ZIP archive is valid"
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -63,110 +63,10 @@ jobs:
           else
             STATUS=$?
             set -o pipefail
-            echo "::error::Failed to accept Android SDK licenses"
+            echo "::error::Android SDK license acceptance failed"
             exit "$STATUS"
           fi
 
           set -o pipefail
 
-      - name: Extract project
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          mkdir -p project
-          unzip -q TacticForge-FM-Android-Project.zip -d project
-
-          PROJECT="project/tfandroid"
-
-          if [[ ! -d "$PROJECT" ]]; then
-            echo "::error::Android project directory not found: $PROJECT"
-            echo "Extracted directories:"
-            find project -maxdepth 4 -type d
-            exit 1
-          fi
-
-          echo "Project extracted successfully"
-
-      - name: Validate Android project
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          PROJECT="project/tfandroid"
-
-          REQUIRED_FILES=(
-            "$PROJECT/settings.gradle.kts"
-            "$PROJECT/app/build.gradle.kts"
-            "$PROJECT/app/src/main/AndroidManifest.xml"
-          )
-
-          for FILE in "${REQUIRED_FILES[@]}"; do
-            if [[ ! -s "$FILE" ]]; then
-              echo "::error::Missing or empty file: $FILE"
-              exit 1
-            fi
-          done
-
-          echo "Android project validation successful"
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Configure Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build APK
-        shell: bash
-        working-directory: project/tfandroid
-        run: |
-          set -Eeuo pipefail
-
-          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
-            chmod +x gradlew
-            ./gradlew --no-daemon assembleDebug --stacktrace
-          else
-            echo "::error::Gradle Wrapper not found. Cannot safely determine the required Gradle version."
-            exit 1
-          fi
-
-      - name: Verify APK
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::APK was not created or is empty"
-            exit 1
-          fi
-
-          echo "APK successfully created:"
-          ls -lh "$APK"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-APK
-          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Build-Logs
-          path: |
-            project/tfandroid/app/build/reports/
-            project/tfandroid/build/reports/
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Install Android SDK
