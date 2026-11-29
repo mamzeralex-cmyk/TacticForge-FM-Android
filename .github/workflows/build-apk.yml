@@ -1,3 +1,54 @@
+name: TacticForge Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'TacticForge-FM-Android-Project.zip'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tacticforge-android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check ZIP archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          ZIP="TacticForge-FM-Android-Project.zip"
+
+          if [[ ! -s "$ZIP" ]]; then
+            echo "::error::Project ZIP is missing or empty"
+            exit 1
+          fi
+
+          unzip -tq "$ZIP"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Locate Android SDK Manager
         id: sdk
         shell: bash
@@ -7,7 +58,7 @@
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
-            printf '%s\n' "::error::Android SDK directory not found"
+            echo "::error::Android SDK directory not found"
             exit 1
           fi
 
@@ -22,9 +73,61 @@
           fi
 
           if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            printf '%s\n' "::error::Android SDK manager not found"
+            echo "::error::Android SDK manager not found"
             exit 1
           fi
 
-          printf 'SDKMANAGER=%s\n' "$SDKMANAGER" >> "$GITHUB_ENV"
-          printf 'Using SDK manager: %s\n' "$SDKMANAGER"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "Using SDK manager: $SDKMANAGER"
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+
+          if [[ "$LICENSE_STATUS" -ne 0 ]]; then
+            echo "::error::Failed to accept Android SDK licenses"
+            exit "$LICENSE_STATUS"
+          fi
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Extract project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          mkdir -p project
+
+          unzip -q \
+            "TacticForge-FM-Android-Project.zip" \
+            -d project
+
+      - name: Validate Android project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          PROJECT="project/tfandroid"
+
+          REQUIRED_FILES=(
+            "$PROJECT/settings.gradle.kts"
+            "$PROJECT/build.gradle.kts"
+            "$PROJECT/gradle.properties"
+            "$PROJECT/app/build.gradle.kts"
+            "$PROJECT/app/src/main/AndroidManifest.xml"
+            "$PROJECT/app/src/main/java/com/tacticforge/fm/MainActivity.java"
+            "$PROJECT/app/src/main
