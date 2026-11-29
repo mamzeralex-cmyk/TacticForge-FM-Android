@@ -53,15 +53,12 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          set +o pipefail
-          yes | sdkmanager --licenses
-          STATUS=${PIPESTATUS[1]}
-          set -o pipefail
 
-          if [[ "$STATUS" -ne 0 ]]; then
+          yes | sdkmanager --licenses > "$RUNNER_TEMP/sdk-licenses.log" 2>&1 || {
+            cat "$RUNNER_TEMP/sdk-licenses.log"
             echo "::error::Android SDK license acceptance failed"
-            exit "$STATUS"
-          fi
+            exit 1
+          }
 
       - name: Install Android SDK packages
         shell: bash
