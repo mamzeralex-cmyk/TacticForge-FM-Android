@@ -36,11 +36,7 @@ jobs:
             exit 1
           fi
 
-          if ! unzip -tq "$ZIP"; then
-            echo "::error::ZIP archive is corrupted: $ZIP"
-            exit 1
-          fi
-
+          unzip -tq "$ZIP"
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -52,15 +48,107 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK licenses
+      - name: Install Android SDK
         shell: bash
         run: |
           set -Eeuo pipefail
-          set +o pipefail
 
+          set +o pipefail
           if yes | sdkmanager --licenses; then
             echo "Android SDK licenses accepted"
           else
             STATUS=$?
             set -o pipefail
-            echo "::error
+            echo "::error::SDK license acceptance failed"
+            exit "$STATUS"
+          fi
+          set -o pipefail
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Extract project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          mkdir -p project
+          unzip -q TacticForge-FM-Android-Project.zip -d project
+
+          echo "Project files:"
+          find project -maxdepth 5 -type f -print | sed -n '1,100p'
+
+      - name: Validate project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          PROJECT="project/tfandroid"
+
+          REQUIRED_FILES=(
+            "$PROJECT/settings.gradle.kts"
+            "$PROJECT/app/build.gradle.kts"
+            "$PROJECT/app/src/main/AndroidManifest.xml"
+          )
+
+          for FILE in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -s "$FILE" ]]; then
+              echo "::error::Missing or empty file: $FILE"
+              exit 1
+            fi
+          done
+
+          echo "Project validation successful"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.8'
+
+      - name: Build APK
+        shell: bash
+        working-directory: project/tfandroid
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon assembleDebug --stacktrace
+          else
+            gradle --no-daemon assembleDebug --stacktrace
+          fi
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK was not created"
+            exit 1
+          fi
+
+          ls -lh "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Android-APK
+          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Build-Logs
+          path: |
+            project/tfandroid/app/build/reports/
+            project/tfandroid/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
