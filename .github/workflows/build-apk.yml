@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build TacticForge FM APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -36,7 +36,11 @@ jobs:
             exit 1
           fi
 
-          unzip -tq "$ZIP"
+          if ! unzip -tq "$ZIP"; then
+            echo "::error::ZIP archive is corrupted"
+            exit 1
+          fi
+
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -48,14 +52,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
 
           set +o pipefail
           if yes | sdkmanager --licenses; then
-            echo "Android SDK licenses accepted"
+            echo "SDK licenses accepted"
           else
             STATUS=$?
             set -o pipefail
@@ -63,6 +67,11 @@ jobs:
             exit "$STATUS"
           fi
           set -o pipefail
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -Eeuo pipefail
 
           sdkmanager \
             "platform-tools" \
@@ -80,7 +89,7 @@ jobs:
           echo "Project files:"
           find project -maxdepth 5 -type f -print | sed -n '1,100p'
 
-      - name: Validate project
+      - name: Validate Android project
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -100,7 +109,7 @@ jobs:
             fi
           done
 
-          echo "Project validation successful"
+          echo "Android project validation successful"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -132,12 +141,13 @@ jobs:
             exit 1
           fi
 
+          echo "APK created successfully:"
           ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-Android-APK
+          name: TacticForge-FM-APK
           path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -146,7 +156,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-Build-Logs
+          name: TacticForge-FM-Build-Logs
           path: |
             project/tfandroid/app/build/reports/
             project/tfandroid/build/reports/
