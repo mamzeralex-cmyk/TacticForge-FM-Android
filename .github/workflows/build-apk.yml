@@ -2,6 +2,7 @@ name: TacticForge Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -53,6 +54,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+
           set +o pipefail
           yes | sdkmanager --licenses
           SDK_STATUS=${PIPESTATUS[1]}
