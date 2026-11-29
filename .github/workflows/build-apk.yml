@@ -41,7 +41,6 @@ jobs:
 
           mkdir -p project output logs
 
-          echo "TacticForge APK Build"
           java -version
 
       - name: Accept SDK licenses
@@ -49,14 +48,18 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          sdkmanager --licenses \
-            > logs/licenses.log 2>&1 || {
-              echo "::error::SDK license acceptance failed"
-              cat logs/licenses.log
-              exit 1
-            }
+          set +e
+          yes | sdkmanager --licenses > logs/licenses.log 2>&1
+          STATUS=${PIPESTATUS[1]}
+          set -e
 
-      - name: Install Android SDK tools
+          if [[ "$STATUS" -ne 0 ]]; then
+            echo "::error::SDK license acceptance failed"
+            cat logs/licenses.log
+            exit "$STATUS"
+          fi
+
+      - name: Install Android SDK
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -101,7 +104,7 @@ jobs:
                   raise SystemExit("Too many archive entries")
 
               seen = set()
-              total = 0
+              total_size = 0
 
               for item in entries:
                   name = item.filename.replace("\\", "/")
@@ -123,9 +126,9 @@ jobs:
                   if stat.S_ISLNK(mode):
                       raise SystemExit(f"Symlink rejected: {name}")
 
-                  total += item.file_size
+                  total_size += item.file_size
 
-                  if total > 1024 * 1024 * 1024:
+                  if total_size > 1024 * 1024 * 1024:
                       raise SystemExit("Archive too large")
 
                   target = (destination / Path(*path.parts)).resolve()
@@ -147,7 +150,7 @@ jobs:
 
           ROOT="$GITHUB_WORKSPACE/project"
 
-          mapfile -t FILES < <(
+          mapfile -t SETTINGS_FILES < <(
             find "$ROOT" -type f \
               \( -name settings.gradle \
               -o -name settings.gradle.kts \) \
@@ -158,31 +161,23 @@ jobs:
 
           CANDIDATES=()
 
-          for FILE in "${FILES[@]}"; do
+          for FILE in "${SETTINGS_FILES[@]}"; do
             DIR="$(dirname "$FILE")"
 
-            if [[ -f "$DIR/gradlew" ]]; then
+            if [[ -f "$DIR/gradlew" &&
+                  -f "$DIR/gradle/wrapper/gradle-wrapper.jar" &&
+                  -f "$DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
               CANDIDATES+=("$DIR")
             fi
           done
 
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "::error::Expected one Gradle project"
+            echo "::error::Expected one complete Gradle project"
             printf '%s\n' "${CANDIDATES[@]}"
             exit 1
           fi
 
           PROJECT="${CANDIDATES[0]}"
-
-          if [[ ! -f "$PROJECT/gradle/wrapper/gradle-wrapper.jar" ]]; then
-            echo "::error::Gradle wrapper jar missing"
-            exit 1
-          fi
-
-          if [[ ! -f "$PROJECT/gradle/wrapper/gradle-wrapper.properties" ]]; then
-            echo "::error::Gradle wrapper properties missing"
-            exit 1
-          fi
 
           chmod +x "$PROJECT/gradlew"
 
@@ -204,7 +199,6 @@ jobs:
             2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-projects.log"
 
       - name: Build APK
-        id: build
         working-directory: ${{ steps.detect.outputs.project_dir }}
         shell: bash
         run: |
@@ -243,9 +237,7 @@ jobs:
             exit 1
           fi
 
-          mkdir -p output
-
-          cp "$APK" output/TacticForge-debug.apk
+          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
 
           echo "APK copied successfully"
 
@@ -254,16 +246,13 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          APK="output/TacticForge-debug.apk"
+          APK="$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [[ ! -s "$APK" ]]; then
             echo "::error::APK missing"
             exit 1
           fi
-
-          unzip -tq "$APK"
-
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [[ -z "$SDK" ]]; then
             echo "::error::Android SDK path unavailable"
@@ -277,12 +266,15 @@ jobs:
             exit 1
           fi
 
+          unzip -tq "$APK"
+
           "$BT/aapt" dump badging "$APK" \
-            > output/apk-info.txt
+            > "$GITHUB_WORKSPACE/output/apk-info.txt"
 
           "$BT/apksigner" verify --verbose "$APK"
 
-          sha256sum "$APK" > output/SHA256.txt
+          sha256sum "$APK" \
+            > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
           echo "APK verification successful"
 
