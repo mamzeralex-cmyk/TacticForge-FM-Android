@@ -13,20 +13,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: tacticforge-android-${{ github.ref }}
+  group: tacticforge-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build TacticForge APK
+    name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,6 +49,8 @@ jobs:
 
           unzip -tq "$PROJECT_ZIP"
 
+          echo "Project archive validated"
+
       - name: Extract project
         shell: bash
         run: |
@@ -64,7 +66,7 @@ jobs:
 
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
-      - name: Locate Android project
+      - name: Locate Android Gradle project
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -77,13 +79,13 @@ jobs:
             if [[ -f "$CANDIDATE/gradlew" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.jar" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.properties" ]] &&
-               [[ -f "$CANDIDATE/app/src/main/AndroidManifest.xml" ]] &&
-               { [[ -f "$CANDIDATE/app/build.gradle" ]] ||
-                 [[ -f "$CANDIDATE/app/build.gradle.kts" ]]; }; then
+               [[ -f "$CANDIDATE/build.gradle" ||
+                  -f "$CANDIDATE/build.gradle.kts" ]]; then
 
               PROJECT_DIR="$CANDIDATE"
               break
             fi
+
           done < <(
             find "$PROJECT_ROOT" \
               -type f \
@@ -93,6 +95,9 @@ jobs:
 
           if [[ -z "$PROJECT_DIR" ]]; then
             echo "::error::Android Gradle project not found"
+
+            find "$PROJECT_ROOT" -maxdepth 5 -type f | head -100
+
             exit 1
           fi
 
@@ -100,18 +105,34 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project found: $PROJECT_DIR"
+          echo "Project found: $PROJECT_DIR"
 
-      - name: Verify Java and Gradle
+      - name: Verify build environment
         shell: bash
         run: |
           set -Eeuo pipefail
 
           java -version
 
+          echo "Android SDK: $ANDROID_HOME"
+
+          if [[ ! -d "$ANDROID_HOME" ]]; then
+            echo "::error::Android SDK directory not found"
+            exit 1
+          fi
+
           cd "$PROJECT_DIR"
 
           ./gradlew --version
+
+      - name: Check Android modules
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          cd "$PROJECT_DIR"
+
+          ./gradlew projects --no-daemon
 
       - name: Build debug APK
         shell: bash
@@ -139,7 +160,7 @@ jobs:
           )
 
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
-            echo "::error::APK was not generated"
+            echo "::error::No debug APK was generated"
 
             find "$PROJECT_DIR" \
               -type f \
@@ -149,32 +170,34 @@ jobs:
             exit 1
           fi
 
-          if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
-            echo "::error::Expected one APK, found ${#APK_FILES[@]}"
-            printf '%s\n' "${APK_FILES[@]}"
-            exit 1
-          fi
-
-          APK="${APK_FILES[0]}"
-
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::Generated APK is empty"
-            exit 1
-          fi
-
           mkdir -p "$GITHUB_WORKSPACE/output"
 
-          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+          for APK in "${APK_FILES[@]}"; do
+            if [[ ! -s "$APK" ]]; then
+              echo "::error::Empty APK: $APK"
+              exit 1
+            fi
 
-          unzip -tq "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+            unzip -tq "$APK"
+          done
 
-          echo "APK successfully generated:"
-          ls -lh "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+          if [[ "${#APK_FILES[@]}" -eq 1 ]]; then
+            cp "${APK_FILES[0]}" \
+              "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+          else
+            for i in "${!APK_FILES[@]}"; do
+              cp "${APK_FILES[$i]}" \
+                "$GITHUB_WORKSPACE/output/TacticForge-debug-$((i+1)).apk"
+            done
+          fi
 
-      - name: Upload APK
+          echo "Generated APK files:"
+          ls -lh "$GITHUB_WORKSPACE/output"
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Android-APK
-          path: output/TacticForge-debug.apk
+          path: output/*.apk
           if-no-files-found: error
           retention-days: 14
