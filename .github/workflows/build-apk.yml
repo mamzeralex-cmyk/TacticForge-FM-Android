@@ -21,18 +21,17 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check ZIP
+      - name: Validate source ZIP
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ZIP="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
-            echo "::error::ZIP file is missing or empty"
+            echo "::error::ZIP archive is missing or empty"
             exit 1
           fi
 
@@ -44,25 +43,23 @@ jobs:
           with zipfile.ZipFile(sys.argv[1]) as archive:
               bad = archive.testzip()
               if bad:
-                  raise SystemExit(f"Corrupted ZIP entry: {bad}")
+                  raise SystemExit(f"Corrupt ZIP entry: {bad}")
 
               for item in archive.infolist():
                   path = PurePosixPath(item.filename)
 
-                  if path.is_absolute() or ".." in path.parts:
+                  if path.is_absolute() or ".." in path.parts or "\\" in item.filename:
                       raise SystemExit(f"Unsafe ZIP path: {item.filename}")
 
                   if item.create_system == 3:
                       mode = item.external_attr >> 16
                       if mode & 0o170000 == 0o120000:
-                          raise SystemExit(
-                              f"Symbolic link not allowed: {item.filename}"
-                          )
+                          raise SystemExit(f"Symlink not allowed: {item.filename}")
 
           print("ZIP archive is valid and safe")
           PY
 
-      - name: Set up Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -71,38 +68,22 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android licenses
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
           set +o pipefail
 
           if yes | sdkmanager --licenses; then
-            echo "Licenses accepted"
+            echo "Android SDK licenses accepted"
           else
-            STATUS=$?
+            status=$?
             set -o pipefail
-            echo "::error::SDK license acceptance failed"
-            exit "$STATUS"
+            echo "::error::Android SDK license acceptance failed"
+            exit "$status"
           fi
 
           set -o pipefail
 
-      - name: Install Android SDK
+      - name: Install Android SDK packages
         shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Extract project safely
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          mkdir -p project
-
-          python3 - <<'
