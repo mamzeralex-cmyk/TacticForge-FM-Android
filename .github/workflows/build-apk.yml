@@ -1,14 +1,14 @@
 name: TacticForge Android APK
 
 on:
-  workflow_dispatch:
-
   push:
     branches:
       - main
     paths:
-      - 'TacticForge-FM-Android-Project.zip'
+      - '**.zip'
       - '.github/workflows/build-apk.yml'
+
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,63 +25,170 @@ jobs:
 
     steps:
 
-      # 1. Получение проекта
+      # 1. Получение исходников
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Установка Java 17
-      - name: Set up Java 17
+      # 2. Java 17
+      - name: Set up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Настройка Android SDK
+      # 3. Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      # 4. Проверка архива
-      - name: Check ZIP archive
+      # 4. Поиск архива
+      - name: Locate project archive
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          ZIP="TacticForge-FM-Android-Project.zip"
+          ZIP=""
 
-          if [[ ! -s "$ZIP" ]]; then
-            echo "::error::Project ZIP is missing or empty"
+          if [[ -s "TacticForge-FM-Android-Project.zip" ]]; then
+            ZIP="TacticForge-FM-Android-Project.zip"
+          else
+            ZIP="$(find . -maxdepth 2 -type f \
+              -iname '*android*project*.zip' \
+              -print -quit)"
+          fi
+
+          if [[ -z "$ZIP" ]]; then
+            echo "::error::TacticForge Android project ZIP not found"
+            echo "Files in repository:"
+            find . -maxdepth 2 -type f | head -100
             exit 1
           fi
 
           unzip -tq "$ZIP"
 
-          echo "ZIP archive is valid."
+          echo "PROJECT_ZIP=$ZIP" >> "$GITHUB_ENV"
 
-      # 5. Поиск Android SDK Manager
-      - name: Locate Android SDK Manager
+          echo "Archive found: $ZIP"
+
+      # 5. Распаковка проекта
+      - name: Extract project
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          mkdir -p "$RUNNER_TEMP/tacticforge"
 
-          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
-            echo "::error::Android SDK directory not found"
+          unzip -q "$PROJECT_ZIP" \
+            -d "$RUNNER_TEMP/tacticforge"
+
+          echo "Project extracted."
+
+      # 6. Поиск Android-проекта
+      - name: Detect Android project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          ROOT="$RUNNER_TEMP/tacticforge"
+          PROJECT_DIR=""
+
+          while IFS= read -r SETTINGS; do
+
+            CANDIDATE="$(dirname "$SETTINGS")"
+
+            if [[ -f "$CANDIDATE/app/build.gradle" || \
+                  -f "$CANDIDATE/app/build.gradle.kts" ]]; then
+
+              PROJECT_DIR="$CANDIDATE"
+              break
+
+            fi
+
+          done < <(
+            find "$ROOT" -type f \
+              \( -name settings.gradle \
+              -o -name settings.gradle.kts \)
+          )
+
+          if [[ -z "$PROJECT_DIR" ]]; then
+            echo "::error::Android Gradle project not found"
+
+            find "$ROOT" -maxdepth 5 -type f | head -150
+
             exit 1
           fi
 
-          SDKMANAGER=""
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          if [[ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          else
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
-              -type f -name sdkmanager -perm -u+x \
-              2>/dev/null | sort -V | tail -n 1 || true)"
+          echo "Android project: $PROJECT_DIR"
+
+      # 7. Проверка структуры
+      - name: Validate Android project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APP="$PROJECT_DIR/app"
+
+          if [[ ! -f "$APP/build.gradle" && \
+                ! -f "$APP/build.gradle.kts" ]]; then
+            echo "::error::App Gradle file missing"
+            exit 1
+          fi
+
+          if [[ ! -s "$APP/src/main/AndroidManifest.xml" ]]; then
+            echo "::error::AndroidManifest.xml missing"
+            exit 1
+          fi
+
+          if [[ ! -f "$PROJECT_DIR/build.gradle" && \
+                ! -f "$PROJECT_DIR/build.gradle.kts" ]]; then
+            echo "::error::Root build.gradle missing"
+            exit 1
+          fi
+
+          echo "Android project structure is valid."
+
+      # 8. Проверка Gradle Wrapper
+      - name: Validate Gradle Wrapper
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ ! -s "$PROJECT_DIR/gradlew" ]]; then
+            echo "::error::gradlew is missing"
+            exit 1
+          fi
+
+          if [[ ! -s "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
+            echo "::error::gradle-wrapper.properties is missing"
+            exit 1
+          fi
+
+          if [[ ! -s "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.jar" ]]; then
+            echo "::error::gradle-wrapper.jar is missing"
+            exit 1
+          fi
+
+          chmod +x "$PROJECT_DIR/gradlew"
+
+          echo "Gradle Wrapper is complete."
+
+      # 9. Поиск Android SDK Manager
+      - name: Locate SDK Manager
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          SDKMANAGER="$(command -v sdkmanager || true)"
+
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" \
+              -type f -name sdkmanager \
+              -print -quit)"
           fi
 
           if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "::error::SDK Manager not found"
+            echo "::error::sdkmanager not found"
             exit 1
           fi
 
@@ -89,7 +196,7 @@ jobs:
 
           echo "SDK Manager found."
 
-      # 6. Принятие лицензий
+      # 10. Принятие лицензий
       - name: Accept Android SDK licenses
         shell: bash
         run: |
@@ -98,24 +205,46 @@ jobs:
           echo "Accepting Android SDK licenses..."
 
           set +e
-          set +o pipefail
-
           yes | "$SDKMANAGER" --licenses \
             > "$RUNNER_TEMP/sdk-licenses.log" 2>&1
 
-          LICENSE_STATUS=${PIPESTATUS[1]}
-
+          STATUS=${PIPESTATUS[1]}
           set -e
 
-          if [[ "$LICENSE_STATUS" -ne 0 ]]; then
+          if [[ "$STATUS" -ne 0 ]]; then
             cat "$RUNNER_TEMP/sdk-licenses.log"
-            echo "::error::Android SDK license acceptance failed"
-            exit "$LICENSE_STATUS"
+            echo "::error::SDK license acceptance failed"
+            exit "$STATUS"
           fi
 
-          echo "Android SDK licenses accepted."
+          echo "SDK licenses accepted."
 
-      # 7. Установка компонентов SDK
+      # 11. Определение compileSdk
+      - name: Detect Android SDK version
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APP_GRADLE="$PROJECT_DIR/app/build.gradle"
+
+          if [[ ! -f "$APP_GRADLE" ]]; then
+            APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
+          fi
+
+          SDK_VERSION="$(grep -Eo \
+            'compileSdk(Version)?[[:space:]]*[= ]+[0-9]+' \
+            "$APP_GRADLE" | grep -Eo '[0-9]+' | tail -1 || true)"
+
+          if [[ -z "$SDK_VERSION" ]]; then
+            echo "::error::Cannot detect compileSdk in app/build.gradle"
+            exit 1
+          fi
+
+          echo "ANDROID_PLATFORM=platforms;android-$SDK_VERSION" >> "$GITHUB_ENV"
+
+          echo "Detected compileSdk: $SDK_VERSION"
+
+      # 12. Установка SDK
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -123,107 +252,43 @@ jobs:
 
           "$SDKMANAGER" \
             "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+            "$ANDROID_PLATFORM"
 
-          echo "Android SDK packages installed."
+          echo "Required Android SDK installed."
 
-      # 8. Распаковка проекта
-      - name: Extract project
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          mkdir -p project
-
-          unzip -q \
-            "TacticForge-FM-Android-Project.zip" \
-            -d project
-
-          echo "Project extracted."
-
-      # 9. Проверка структуры TacticForge
-      - name: Validate Android project
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          PROJECT="project/tfandroid"
-
-          REQUIRED_FILES=(
-            "$PROJECT/settings.gradle.kts"
-            "$PROJECT/build.gradle.kts"
-            "$PROJECT/gradle.properties"
-            "$PROJECT/app/build.gradle.kts"
-            "$PROJECT/app/src/main/AndroidManifest.xml"
-            "$PROJECT/app/src/main/java/com/tacticforge/fm/MainActivity.java"
-            "$PROJECT/app/src/main/assets/index.html"
-          )
-
-          echo "Checking project files..."
-
-          for FILE in "${REQUIRED_FILES[@]}"; do
-            if [[ ! -s "$FILE" ]]; then
-              echo "::error::Missing or empty file: $FILE"
-              exit 1
-            fi
-
-            echo "OK: $FILE"
-          done
-
-          echo "Project validation successful."
-
-      # 10. Установка Gradle 8.9
+      # 13. Настройка Gradle
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
-      # 11. Сборка APK
+      # 14. Сборка приложения
       - name: Build APK
         shell: bash
-        working-directory: project/tfandroid
         run: |
           set -Eeuo pipefail
 
-          echo "Starting TacticForge build..."
+          cd "$PROJECT_DIR"
 
-          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
-            echo "Using project Gradle Wrapper."
+          chmod +x ./gradlew
 
-            chmod +x gradlew
+          ./gradlew \
+            --no-daemon \
+            --stacktrace \
+            clean \
+            assembleDebug \
+            2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
-            ./gradlew \
-              --no-daemon \
-              clean \
-              assembleDebug \
-              --stacktrace \
-              2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          echo "Build completed."
 
-          else
-            echo "Gradle Wrapper unavailable. Using installed Gradle."
-
-            gradle \
-              --no-daemon \
-              clean \
-              assembleDebug \
-              --stacktrace \
-              2>&1 | tee "$GITHUB_WORKSPACE/build.log"
-          fi
-
-          echo "Gradle build completed."
-
-      # 12. Проверка APK
-      - name: Verify APK
+      # 15. Поиск APK
+      - name: Find APK
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          APK_DIR="project/tfandroid/app/build/outputs/apk"
-
-          APK="$(find "$APK_DIR" \
-            -type f -name '*.apk' \
-            -print -quit 2>/dev/null || true)"
+          APK="$(find "$PROJECT_DIR" \
+            -type f \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -print -quit)"
 
           if [[ -z "$APK" || ! -s "$APK" ]]; then
             echo "::error::APK was not generated"
@@ -236,10 +301,11 @@ jobs:
 
           unzip -tq artifacts/TacticForge-debug.apk
 
-          echo "APK successfully generated:"
+          echo "APK successfully generated."
+
           ls -lh artifacts/TacticForge-debug.apk
 
-      # 13. Загрузка APK
+      # 16. Загрузка APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -248,16 +314,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 14. Сохранение журнала и диагностики
-      - name: Upload build diagnostics
+      # 17. Сохранение диагностики
+      - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Build-Logs
           path: |
             build.log
-            project/tfandroid/app/build/reports/
-            project/tfandroid/build/reports/
             ${{ runner.temp }}/sdk-licenses.log
+            ${{ runner.temp }}/tacticforge/
           if-no-files-found: ignore
           retention-days: 7
