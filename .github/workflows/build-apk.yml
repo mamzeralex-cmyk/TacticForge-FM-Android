@@ -45,10 +45,18 @@ jobs:
         run: |
           ls -la project
           ls -la project/tfandroid
+          test -f project/tfandroid/settings.gradle.kts
+          test -f project/tfandroid/app/build.gradle.kts
+          test -f project/tfandroid/app/src/main/AndroidManifest.xml
 
       - name: Build APK
         working-directory: project/tfandroid
         run: gradle --no-daemon assembleDebug --stacktrace
+
+      - name: Check APK exists
+        run: |
+          test -f project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
