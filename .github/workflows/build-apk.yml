@@ -2,6 +2,7 @@ name: TacticForge Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -23,6 +24,7 @@ jobs:
     timeout-minutes: 45
 
     steps:
+
       # 1. Получение исходников
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -48,7 +50,9 @@ jobs:
 
           if [[ ! -s "$ZIP" ]]; then
             ZIP="$(find "$GITHUB_WORKSPACE" \
-              -maxdepth 4 -type f -iname '*.zip' \
+              -maxdepth 4 \
+              -type f \
+              -iname '*.zip' \
               -print -quit)"
           fi
 
@@ -58,25 +62,30 @@ jobs:
             exit 1
           fi
 
+          echo "Checking ZIP..."
           unzip -tq "$ZIP"
 
           echo "PROJECT_ZIP=$ZIP" >> "$GITHUB_ENV"
-          echo "Found archive: $ZIP"
 
-      # 5. Распаковка
+          echo "Archive found: $ZIP"
+
+      # 5. Распаковка проекта
       - name: Extract project
         shell: bash
         run: |
           set -Eeuo pipefail
 
           ROOT="$RUNNER_TEMP/tacticforge"
+
           mkdir -p "$ROOT"
 
           unzip -q "$PROJECT_ZIP" -d "$ROOT"
 
           echo "ROOT=$ROOT" >> "$GITHUB_ENV"
 
-      # 6. Поиск проекта
+          echo "Project extracted."
+
+      # 6. Поиск Android-проекта
       - name: Detect Android project
         shell: bash
         run: |
@@ -105,7 +114,9 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project: $PROJECT_DIR"
+
+          echo "Android project found:"
+          echo "$PROJECT_DIR"
 
       # 7. Проверка структуры
       - name: Validate Android project
@@ -166,7 +177,6 @@ jobs:
 
           if [[ -z "$SDK_VERSION" ]]; then
             echo "::error::Cannot detect numeric compileSdk"
-            echo "Please check app Gradle configuration."
             exit 1
           fi
 
@@ -189,7 +199,8 @@ jobs:
 
           SDKMANAGER="$(
             find "$SDK_ROOT/cmdline-tools" \
-              -type f -name sdkmanager \
+              -type f \
+              -name sdkmanager \
               -print 2>/dev/null |
             sort -V |
             tail -1 || true
@@ -201,6 +212,8 @@ jobs:
           fi
 
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+
+          echo "SDK Manager found."
 
       # 10. Принятие лицензий
       - name: Accept Android SDK licenses
@@ -227,7 +240,7 @@ jobs:
 
           echo "SDK licenses accepted."
 
-      # 11. Установка SDK
+      # 11. Установка Android SDK
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -247,7 +260,11 @@ jobs:
 
           cd "$PROJECT_DIR"
 
+          chmod +x ./gradlew
+
           ./gradlew --version
+
+          echo "Gradle Wrapper works."
 
       # 13. Сборка APK
       - name: Build APK
@@ -283,8 +300,11 @@ jobs:
 
           if [[ -z "$APK" || ! -s "$APK" ]]; then
             echo "::error::APK was not generated"
-            find "$PROJECT_DIR" -type f \
+
+            find "$PROJECT_DIR" \
+              -type f \
               -path '*/build/outputs/*' || true
+
             exit 1
           fi
 
@@ -296,7 +316,10 @@ jobs:
           unzip -tq \
             "$GITHUB_WORKSPACE/artifacts/TacticForge-debug.apk"
 
-          ls -lh "$GITHUB_WORKSPACE/artifacts/TacticForge-debug.apk"
+          echo "APK successfully generated."
+
+          ls -lh \
+            "$GITHUB_WORKSPACE/artifacts/TacticForge-debug.apk"
 
       # 15. Загрузка APK
       - name: Upload APK
