@@ -54,11 +54,15 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          yes | sdkmanager --licenses > "$RUNNER_TEMP/sdk-licenses.log" 2>&1 || {
+          if ! yes | sdkmanager --licenses \
+            > "$RUNNER_TEMP/sdk-licenses.log" 2>&1; then
             cat "$RUNNER_TEMP/sdk-licenses.log"
             echo "::error::Android SDK license acceptance failed"
             exit 1
-          }
+          fi
+
+          cat "$RUNNER_TEMP/sdk-licenses.log"
+          echo "Android SDK licenses accepted successfully."
 
       - name: Install Android SDK packages
         shell: bash
