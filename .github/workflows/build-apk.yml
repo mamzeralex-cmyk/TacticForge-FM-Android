@@ -78,6 +78,8 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
+          echo "Android SDK packages installed"
+
       - name: Extract project
         shell: bash
         run: |
@@ -117,11 +119,6 @@ jobs:
 
           echo "Android project validation successful"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
       - name: Build APK
         shell: bash
         working-directory: project/tfandroid
@@ -138,6 +135,7 @@ jobs:
               clean \
               assembleDebug \
               --stacktrace
+
           else
             echo "Using installed Gradle"
 
@@ -147,6 +145,8 @@ jobs:
               assembleDebug \
               --stacktrace
           fi
+
+          echo "Build completed successfully"
 
       - name: Verify APK
         shell: bash
