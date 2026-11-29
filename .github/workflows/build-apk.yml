@@ -28,10 +28,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           if [ ! -s TacticForge-FM-Android-Project.zip ]; then
             echo "::error::ZIP archive is missing or empty"
             exit 1
           fi
+
           unzip -t TacticForge-FM-Android-Project.zip
           echo "ZIP archive is valid"
 
@@ -60,8 +62,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
+
           echo "Extracted files:"
           find project -maxdepth 5 -type f | head -100
 
@@ -69,6 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           PROJECT_DIR="project/tfandroid"
 
           for FILE in \
@@ -88,6 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           java -version
           gradle --version
           sdkmanager --version
@@ -103,6 +109,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
 
           if [ ! -s "$APK" ]; then
