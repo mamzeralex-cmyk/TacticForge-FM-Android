@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build TacticForge APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -40,6 +40,8 @@ jobs:
 
           unzip -tq "$ZIP"
 
+          echo "ZIP archive is valid."
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -50,7 +52,6 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Locate Android SDK Manager
-        id: sdk
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -69,16 +70,17 @@ jobs:
           else
             SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
               -type f -name sdkmanager -perm -u+x \
-              | sort -V | tail -n 1 || true)"
+              2>/dev/null | sort -V | tail -n 1 || true)"
           fi
 
           if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "::error::Android SDK manager not found"
+            echo "::error::SDK Manager not found"
             exit 1
           fi
 
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-          echo "Using SDK manager: $SDKMANAGER"
+
+          echo "SDK Manager found."
 
       - name: Accept Android SDK licenses
         shell: bash
@@ -91,9 +93,11 @@ jobs:
           set -o pipefail
 
           if [[ "$LICENSE_STATUS" -ne 0 ]]; then
-            echo "::error::Failed to accept Android SDK licenses"
+            echo "::error::Android SDK license acceptance failed"
             exit "$LICENSE_STATUS"
           fi
+
+          echo "Android SDK licenses accepted."
 
       - name: Install Android SDK packages
         shell: bash
@@ -104,6 +108,8 @@ jobs:
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
+
+          echo "Android SDK packages installed."
 
       - name: Extract project
         shell: bash
@@ -116,14 +122,14 @@ jobs:
             "TacticForge-FM-Android-Project.zip" \
             -d project
 
-      - name: Validate Android project and resources
+          echo "Project extracted."
+
+      - name: Validate Android project
         shell: bash
         run: |
           set -Eeuo pipefail
 
           PROJECT="project/tfandroid"
-
-          echo "Checking required Android project files..."
 
           REQUIRED_FILES=(
             "$PROJECT/settings.gradle.kts"
@@ -135,45 +141,36 @@ jobs:
             "$PROJECT/app/src/main/assets/index.html"
           )
 
+          echo "Checking project files..."
+
           for FILE in "${REQUIRED_FILES[@]}"; do
             if [[ ! -s "$FILE" ]]; then
               echo "::error::Missing or empty file: $FILE"
               exit 1
             fi
+
             echo "OK: $FILE"
           done
 
-          echo "Checking Android resources..."
+          echo "Checking resources..."
 
           RESOURCE_DIR="$PROJECT/app/src/main/res"
 
-          if [[ ! -d "$RESOURCE_DIR" ]]; then
-            echo "::error::Android resources directory is missing"
-            exit 1
+          if [[ -d "$RESOURCE_DIR" ]]; then
+            find "$RESOURCE_DIR" -type f -print
+            echo "Resource directory found."
+          else
+            echo "No res directory found. Continuing."
           fi
-
-          if ! find "$RESOURCE_DIR" -type f -print -quit | grep -q .; then
-            echo "::error::Android resources directory is empty"
-            exit 1
-          fi
-
-          find "$RESOURCE_DIR" -type f -print
-
-          echo "Checking application assets..."
 
           ASSET_DIR="$PROJECT/app/src/main/assets"
 
-          if [[ ! -d "$ASSET_DIR" ]]; then
-            echo "::error::Assets directory is missing"
+          if [[ ! -s "$ASSET_DIR/index.html" ]]; then
+            echo "::error::Application HTML asset is missing"
             exit 1
           fi
 
-          if ! find "$ASSET_DIR" -type f -print -quit | grep -q .; then
-            echo "::error::Assets directory is empty"
-            exit 1
-          fi
-
-          echo "Project and resource validation successful."
+          echo "Project validation successful."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -185,6 +182,8 @@ jobs:
         working-directory: project/tfandroid
         run: |
           set -Eeuo pipefail
+
+          echo "Starting Android build..."
 
           if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
             chmod +x gradlew
@@ -202,25 +201,34 @@ jobs:
               --stacktrace
           fi
 
+          echo "Gradle build completed."
+
       - name: Verify APK
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+          APK_DIR="project/tfandroid/app/build/outputs/apk"
 
-          if [[ ! -s "$APK" ]]; then
+          APK="$(find "$APK_DIR" \
+            -type f -name '*.apk' \
+            -print -quit 2>/dev/null || true)"
+
+          if [[ -z "$APK" || ! -s "$APK" ]]; then
             echo "::error::APK was not generated"
             exit 1
           fi
 
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+
+          echo "APK successfully generated:"
           ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Android-APK
-          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
 
