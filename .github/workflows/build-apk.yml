@@ -57,10 +57,9 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          sdkmanager --licenses </dev/null || {
-            echo "::error::Android SDK licenses could not be accepted"
-            exit 1
-          }
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
 
           sdkmanager \
             "platform-tools" \
