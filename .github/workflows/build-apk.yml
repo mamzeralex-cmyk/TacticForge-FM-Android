@@ -43,7 +43,7 @@ jobs:
           echo "PROJECT_ZIP=$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" >> "$GITHUB_ENV"
           echo "PROJECT_ROOT=$RUNNER_TEMP/tacticforge" >> "$GITHUB_ENV"
 
-      - name: Validate project archive
+      - name: Validate project ZIP
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -98,7 +98,7 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Project found: $PROJECT_DIR"
+          echo "Android project found: $PROJECT_DIR"
 
       - name: Check Java and Gradle
         shell: bash
@@ -209,7 +209,10 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          yes | "$SDKMANAGER" --licenses || true
+          yes | "$SDKMANAGER" --licenses || {
+            echo "::error::Android SDK license acceptance failed"
+            exit 1
+          }
 
       - name: Install Android SDK packages
         shell: bash
@@ -237,7 +240,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Android-APK
-          path: |
-            ${{ runner.temp }}/tacticforge/**/build/outputs/apk/debug/*.apk
+          path: ${{ runner.temp }}/tacticforge/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
