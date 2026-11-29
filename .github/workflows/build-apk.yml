@@ -40,14 +40,14 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          ZIP="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
+          PROJECT_ZIP="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
 
-          if [[ ! -s "$ZIP" ]]; then
+          if [[ ! -s "$PROJECT_ZIP" ]]; then
             echo "::error::Project ZIP is missing or empty"
             exit 1
           fi
 
-          unzip -tq "$ZIP"
+          unzip -tq "$PROJECT_ZIP"
 
       - name: Extract project
         shell: bash
@@ -85,7 +85,7 @@ jobs:
               break
             fi
           done < <(
-            find "$RUNNER_TEMP/tacticforge" \
+            find "$PROJECT_ROOT" \
               -type f \
               \( -name settings.gradle -o -name settings.gradle.kts \) \
               -print0
@@ -100,7 +100,7 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Found project: $PROJECT_DIR"
+          echo "Android project found: $PROJECT_DIR"
 
       - name: Verify Java and Gradle
         shell: bash
@@ -126,7 +126,7 @@ jobs:
             --warning-mode all \
             assembleDebug
 
-      - name: Locate APK
+      - name: Locate and validate APK
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -165,6 +165,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output"
 
           cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+
+          unzip -tq "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
 
           echo "APK successfully generated:"
           ls -lh "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
