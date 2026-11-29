@@ -1,4 +1,4 @@
-name: TacticForge Build Engine 2.4
+name: TacticForge Build Engine 2.5
 
 on:
   workflow_dispatch:
@@ -8,6 +8,9 @@ on:
     paths:
       - 'TacticForge-FM-Android-Project.zip'
       - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
 
 concurrency:
   group: tacticforge-android-build
@@ -42,7 +45,7 @@ jobs:
 
           echo "LOG_DIR=$RUNNER_TEMP/tacticforge-logs" >> "$GITHUB_ENV"
 
-          echo "TacticForge Build Engine 2.4"
+          echo "TacticForge Build Engine 2.5"
           java -version
 
       - name: Environment diagnostics
@@ -51,10 +54,8 @@ jobs:
           set -Eeuo pipefail
 
           {
-            echo "===== DATE ====="
-            date -u
-
             echo "===== SYSTEM ====="
+            date -u
             uname -a
             free -h
             df -h
@@ -69,7 +70,6 @@ jobs:
             echo "===== REPOSITORY ====="
             echo "$GITHUB_REPOSITORY"
             echo "$GITHUB_SHA"
-
           } 2>&1 | tee "$LOG_DIR/environment.log"
 
       - name: Validate project archive
@@ -107,7 +107,6 @@ jobs:
 
           max_files = 20000
           max_size = 1024 * 1024 * 1024
-
           total = 0
           seen = set()
 
@@ -176,7 +175,7 @@ jobs:
             find "$PROJECT_ROOT" \
               -maxdepth 7 \
               -type f \
-              \( -name settings.gradle -o -name settings.gradle.kts \) \
+              -name settings.gradle -o -name settings.gradle.kts \
               -print0
           )
 
@@ -225,7 +224,6 @@ jobs:
 
             echo "===== PROJECT FILES ====="
             find app/src/main -maxdepth 5 -type f
-
           } 2>&1 | tee "$LOG_DIR/project.log"
 
       - name: Verify Gradle
@@ -266,11 +264,7 @@ jobs:
 
           for file in files:
               if any(
-                  part in {
-                      "build",
-                      ".gradle",
-                      ".git"
-                  }
+                  part in {"build", ".gradle", ".git"}
                   for part in file.parts
               ):
                   continue
@@ -291,7 +285,7 @@ jobs:
           if not found:
               sys.exit(
                   "ERROR: compileSdk not detected. "
-                  "Check Gradle configuration and version catalog."
+                  "Gradle configuration needs inspection."
               )
 
           sdk = max(found)
@@ -302,7 +296,6 @@ jobs:
           PY
 
           SDK_VERSION="$(cat compile-sdk.txt)"
-
           echo "COMPILE_SDK=$SDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Install Android SDK packages
@@ -336,9 +329,10 @@ jobs:
 
           "$SDKMANAGER" \
             "platform-tools" \
-            "platforms;android-$COMPILE_SDK"
+            "platforms;android-$COMPILE_SDK" \
+            "build-tools;35.0.0"
 
-          echo "Android SDK installed"
+          echo "Android SDK packages installed"
 
       - name: Build debug APK
         shell: bash
@@ -369,126 +363,4 @@ jobs:
 
             tail -120 "$LOG_DIR/build.log"
 
-            exit "${STATUS[0]}"
-          fi
-
-          if [[ "${STATUS[1]}" -ne 0 ]]; then
-            echo "::error::Build log writing failed"
-            exit 1
-          fi
-
-          echo "BUILD SUCCESSFUL"
-
-      - name: Find APK
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          mapfile -d '' APKS < <(
-            find "$PROJECT_DIR" \
-              -type f \
-              -path "*/build/outputs/apk/*" \
-              -name "*.apk" \
-              ! -path "*/androidTest/*" \
-              -print0
-          )
-
-          if [[ "${#APKS[@]}" -eq 0 ]]; then
-            echo "::error::No APK generated"
-            find "$PROJECT_DIR" -type f -path "*/build/outputs/*" -print
-            exit 1
-          fi
-
-          mkdir -p "$GITHUB_WORKSPACE/artifacts"
-
-          INDEX=1
-
-          for APK in "${APKS[@]}"; do
-
-            if [[ ! -s "$APK" ]]; then
-              echo "::error::Empty APK: $APK"
-              exit 1
-            fi
-
-            unzip -tq "$APK"
-
-            cp "$APK" \
-              "$GITHUB_WORKSPACE/artifacts/TacticForge-debug-$INDEX.apk"
-
-            INDEX=$((INDEX + 1))
-
-          done
-
-          echo "APK files found: ${#APKS[@]}"
-
-      - name: Verify APK signatures
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
-          APKSIGNER="$(
-            find "$SDK_ROOT/build-tools" \
-              -type f \
-              -name apksigner \
-              2>/dev/null |
-            sort -V |
-            tail -1
-          )"
-
-          if [[ -z "$APKSIGNER" ]]; then
-            echo "::error::apksigner not found"
-            exit 1
-          fi
-
-          for APK in "$GITHUB_WORKSPACE"/artifacts/*.apk; do
-            "$APKSIGNER" verify --verbose "$APK"
-          done
-
-      - name: Generate SHA256
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          cd "$GITHUB_WORKSPACE/artifacts"
-
-          sha256sum *.apk > SHA256SUMS.txt
-
-          cat SHA256SUMS.txt
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Android-APK
-          path: artifacts/*.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload checksums
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-SHA256
-          path: artifacts/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Diagnostics
-          path: ${{ runner.temp }}/tacticforge-logs/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Build summary
-        if: always()
-        shell: bash
-        run: |
-          echo "================================"
-          echo "TACTICFORGE BUILD ENGINE 2.4"
-          echo "================================"
-          echo "Status: ${{ job.status }}"
-          echo "Commit: ${{ github.sha }}"
-          echo "Run ID: ${{ github.run_id }}"
+            exit "${STATUS[0
