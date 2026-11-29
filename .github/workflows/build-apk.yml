@@ -39,6 +39,7 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
+
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -88,6 +89,8 @@ jobs:
             "TacticForge-FM-Android-Project.zip" \
             -d project
 
+          echo "Project extracted successfully"
+
       - name: Validate Android project
         shell: bash
         run: |
@@ -127,11 +130,22 @@ jobs:
 
           if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
             echo "Using Gradle Wrapper"
+
             chmod +x gradlew
-            ./gradlew --no-daemon clean assembleDebug --stacktrace
+
+            ./gradlew \
+              --no-daemon \
+              clean \
+              assembleDebug \
+              --stacktrace
           else
             echo "Using installed Gradle"
-            gradle --no-daemon clean assembleDebug --stacktrace
+
+            gradle \
+              --no-daemon \
+              clean \
+              assembleDebug \
+              --stacktrace
           fi
 
       - name: Verify APK
@@ -147,6 +161,7 @@ jobs:
           fi
 
           echo "APK successfully generated"
+
           ls -lh "$APK"
 
       - name: Upload APK
