@@ -16,22 +16,23 @@ concurrency:
 
 jobs:
   build:
-    name: Build TacticForge APK
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate ZIP
+      - name: Check ZIP archive
         shell: bash
         run: |
           set -Eeuo pipefail
+
           ZIP="TacticForge-FM-Android-Project.zip"
 
-          if [[ ! -s "$ZIP" ]]; then
-            echo "::error::ZIP archive is missing or empty"
+          if [[ ! -f "$ZIP" || ! -s "$ZIP" ]]; then
+            echo "::error::Project ZIP is missing or empty"
             exit 1
           fi
 
@@ -56,7 +57,7 @@ jobs:
                       if mode & 0o170000 == 0o120000:
                           raise SystemExit(f"Symlink not allowed: {item.filename}")
 
-          print("ZIP archive is valid and safe")
+          print("ZIP archive passed validation")
           PY
 
       - name: Set up Java 17
@@ -68,7 +69,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android licenses
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -76,13 +77,125 @@ jobs:
           yes | sdkmanager --licenses
           set -o pipefail
 
-      - name: Install Android SDK
+      - name: Install Android SDK packages
         shell: bash
         run: |
           set -Eeuo pipefail
+
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-     
+      - name: Extract project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive_path = Path("TacticForge-FM-Android-Project.zip")
+          destination = Path("project").resolve()
+          destination.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive_path) as archive:
+              for item in archive.infolist():
+                  relative = PurePosixPath(item.filename)
+
+                  if relative.is_absolute() or ".." in relative.parts or "\\" in item.filename:
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
+
+                  target = (destination / Path(*relative.parts)).resolve()
+
+                  if not target.is_relative_to(destination):
+                      raise SystemExit(f"Unsafe extraction path: {item.filename}")
+
+                  if item.create_system == 3:
+                      mode = item.external_attr >> 16
+                      if mode & 0o170000 == 0o120000:
+                          raise SystemExit(f"Symlink not allowed: {item.filename}")
+
+              archive.extractall(destination)
+
+          print("Project extracted successfully")
+          PY
+
+      - name: Validate Android project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          PROJECT="project/tfandroid"
+
+          REQUIRED_FILES=(
+            "$PROJECT/settings.gradle.kts"
+            "$PROJECT/build.gradle.kts"
+            "$PROJECT/gradle.properties"
+            "$PROJECT/app/build.gradle.kts"
+            "$PROJECT/app/src/main/AndroidManifest.xml"
+            "$PROJECT/app/src/main/java/com/tacticforge/fm/MainActivity.java"
+            "$PROJECT/app/src/main/assets/index.html"
+          )
+
+          for file in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Required file missing: $file"
+              exit 1
+            fi
+          done
+
+          echo "Android project validation successful"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        working-directory: project/tfandroid
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          gradle \
+            --no-daemon \
+            --stacktrace \
+            clean \
+            assembleDebug
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK file was not generated"
+            exit 1
+          fi
+
+          echo "APK successfully generated"
+          ls -lh "$APK"
+          file "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-APK
+          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Build-Reports
+          path: |
+            project/tfandroid/app/build/reports/
+            project/tfandroid/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
