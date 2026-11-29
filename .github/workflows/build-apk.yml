@@ -48,7 +48,6 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
-          echo "ZIP archive is valid."
 
       - name: Locate Android SDK Manager
         shell: bash
@@ -115,8 +114,6 @@ jobs:
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
-          echo "Project extracted successfully."
-
       - name: Detect Android project
         shell: bash
         run: |
@@ -141,7 +138,6 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
 
       - name: Validate project
         shell: bash
@@ -162,8 +158,6 @@ jobs:
             exit 1
           fi
 
-          echo "Project validation successful."
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -173,8 +167,6 @@ jobs:
           set -Eeuo pipefail
 
           if [[ ! -f "$PROJECT_DIR/gradlew" ]]; then
-            echo "Gradle Wrapper not found."
-
             if ! command -v gradle >/dev/null 2>&1; then
               wget -q \
                 https://services.gradle.org/distributions/gradle-8.9-bin.zip \
@@ -213,8 +205,6 @@ jobs:
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           fi
 
-          echo "Build completed."
-
       - name: Find APK
         shell: bash
         run: |
@@ -233,10 +223,7 @@ jobs:
 
           cp "$APK" artifacts/TacticForge-debug.apk
           unzip -tq artifacts/TacticForge-debug.apk
-
           ls -lh artifacts/TacticForge-debug.apk
-
-          echo "APK successfully found."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
