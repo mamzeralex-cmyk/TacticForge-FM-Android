@@ -69,7 +69,7 @@ jobs:
               exit 1
             }
 
-      - name: Check project archive
+      - name: Validate project archive
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -96,7 +96,7 @@ jobs:
               if bad:
                   raise SystemExit(f"Corrupted ZIP entry: {bad}")
 
-          print("ZIP archive verified")
+          print("Archive validation successful")
           PY
 
       - name: Extract project
@@ -106,8 +106,8 @@ jobs:
 
           python3 - <<'PY'
           import zipfile
-          from pathlib import Path, PurePosixPath
           import stat
+          from pathlib import Path, PurePosixPath
 
           archive = Path("TacticForge-FM-Android-Project.zip")
           destination = Path("project").resolve()
@@ -115,20 +115,29 @@ jobs:
           with zipfile.ZipFile(archive) as z:
               entries = z.infolist()
 
+              if not entries:
+                  raise SystemExit("Archive is empty")
+
               if len(entries) > 20000:
                   raise SystemExit("Too many archive entries")
 
+              seen = set()
               total_size = 0
 
               for item in entries:
                   name = item.filename.replace("\\", "/")
                   path = PurePosixPath(name)
 
-                  if path.is_absolute() or ".." in path.parts:
+                  if not name or path.is_absolute() or ".." in path.parts:
                       raise SystemExit(f"Unsafe path: {name}")
 
                   if path.parts and ":" in path.parts[0]:
                       raise SystemExit(f"Unsafe path: {name}")
+
+                  if name in seen:
+                      raise SystemExit(f"Duplicate path: {name}")
+
+                  seen.add(name)
 
                   mode = item.external_attr >> 16
 
@@ -147,7 +156,8 @@ jobs:
 
               z.extractall(destination)
 
-          print("Project extracted successfully")
+          print("Extraction successful")
+          print(f"Entries: {len(entries)}")
           PY
 
       - name: Detect Gradle project
@@ -180,7 +190,7 @@ jobs:
           done
 
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "Expected exactly one Gradle project with a complete wrapper"
+            echo "Expected exactly one Gradle project"
             printf '%s\n' "${CANDIDATES[@]}"
             exit 1
           fi
@@ -267,16 +277,29 @@ jobs:
             exit 1
           fi
 
+          if [[ -z "$SDK" ]]; then
+            echo "Android SDK path unavailable"
+            exit 1
+          fi
+
           BT="$SDK/build-tools/35.0.0"
 
+          if [[ ! -f "$BT/aapt" || ! -f "$BT/apksigner" ]]; then
+            echo "Verification tools missing"
+            exit 1
+          fi
+
+          unzip -tq "$APK"
+
           "$BT/aapt" dump badging "$APK" \
-            > output/apk-info.txt
+            > "$GITHUB_WORKSPACE/output/apk-info.txt"
 
           "$BT/apksigner" verify "$APK"
 
-          sha256sum "$APK" > output/SHA256.txt
+          sha256sum "$APK" \
+            > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
-          echo "APK verified successfully"
+          echo "APK verification successful"
 
       - name: Upload APK
         if: success()
