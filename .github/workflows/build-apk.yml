@@ -102,3 +102,34 @@ jobs:
 
       - name: Verify APK
         shell: bash
+        run: |
+          set -euo pipefail
+
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK was not generated"
+            exit 1
+          fi
+
+          echo "APK successfully generated"
+          ls -lh "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-APK
+          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Build-Reports
+          path: |
+            project/tfandroid/app/build/reports/
+            project/tfandroid/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
