@@ -78,8 +78,6 @@ jobs:
           echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
 
-          echo "Android SDK Manager found."
-
       - name: Accept Android SDK licenses
         shell: bash
         run: |
@@ -95,8 +93,6 @@ jobs:
             exit "$STATUS"
           fi
 
-          echo "Licenses accepted."
-
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -111,15 +107,12 @@ jobs:
             "build-tools;35.0.0" \
             "build-tools;36.0.0"
 
-          echo "Android SDK packages installed."
-
       - name: Extract project
         shell: bash
         run: |
           set -Eeuo pipefail
 
           mkdir -p project
-
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
           echo "Project extracted successfully."
@@ -148,7 +141,6 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Project directory: $PROJECT_DIR"
 
       - name: Validate project
@@ -240,7 +232,6 @@ jobs:
           fi
 
           cp "$APK" artifacts/TacticForge-debug.apk
-
           unzip -tq artifacts/TacticForge-debug.apk
 
           ls -lh artifacts/TacticForge-debug.apk
