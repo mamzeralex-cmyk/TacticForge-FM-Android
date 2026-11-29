@@ -121,4 +121,66 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          grad
+          gradle-version: '8.9'
+
+      - name: Build APK
+        shell: bash
+        working-directory: project/tfandroid
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
+            echo "Using Gradle Wrapper"
+
+            chmod +x gradlew
+
+            ./gradlew \
+              --no-daemon \
+              clean \
+              assembleDebug \
+              --stacktrace
+          else
+            echo "Using installed Gradle"
+
+            gradle \
+              --no-daemon \
+              clean \
+              assembleDebug \
+              --stacktrace
+          fi
+
+          echo "Build completed successfully"
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK was not generated"
+            exit 1
+          fi
+
+          echo "APK successfully generated"
+          ls -lh "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Android-APK
+          path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Build-Logs
+          path: |
+            project/tfandroid/app/build/reports/
+            project/tfandroid/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
