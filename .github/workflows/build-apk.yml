@@ -77,7 +77,7 @@ jobs:
           ZIP="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
-            echo "Project ZIP missing or empty"
+            echo "Project archive missing or empty"
             exit 1
           fi
 
@@ -88,13 +88,18 @@ jobs:
           archive = Path("TacticForge-FM-Android-Project.zip")
 
           with zipfile.ZipFile(archive) as z:
-              if not z.namelist():
+              entries = z.infolist()
+
+              if not entries:
                   raise SystemExit("Archive is empty")
+
+              if len(entries) > 20000:
+                  raise SystemExit("Too many archive entries")
 
               bad = z.testzip()
 
               if bad:
-                  raise SystemExit(f"Corrupted ZIP entry: {bad}")
+                  raise SystemExit(f"Corrupted archive entry: {bad}")
 
           print("Archive validation successful")
           PY
@@ -114,13 +119,6 @@ jobs:
 
           with zipfile.ZipFile(archive) as z:
               entries = z.infolist()
-
-              if not entries:
-                  raise SystemExit("Archive is empty")
-
-              if len(entries) > 20000:
-                  raise SystemExit("Too many archive entries")
-
               seen = set()
               total_size = 0
 
