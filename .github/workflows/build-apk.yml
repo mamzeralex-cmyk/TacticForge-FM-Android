@@ -21,45 +21,34 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Получение исходников
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Проверка архива
       - name: Check ZIP archive
         run: |
           set -e
           test -f TacticForge-FM-Android-Project.zip
           unzip -t TacticForge-FM-Android-Project.zip
-          echo "ZIP archive is valid"
 
-      # 3. Установка Java
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 4. Установка Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      # 5. Установка компонентов Android SDK
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      # 6. Установка Gradle
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.8'
 
-      # 7. Распаковка проекта
       - name: Extract project
         run: |
           set -e
@@ -67,46 +56,32 @@ jobs:
           unzip -q TacticForge-FM-Android-Project.zip -d project
           find project -maxdepth 4 -type f | head -100
 
-      # 8. Проверка структуры проекта
       - name: Validate Android project
         run: |
           set -e
-
-          PROJECT_DIR="project/tfandroid"
-
-          test -d "$PROJECT_DIR"
-          test -f "$PROJECT_DIR/settings.gradle.kts"
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-
+          test -f project/tfandroid/settings.gradle.kts
+          test -f project/tfandroid/app/build.gradle.kts
+          test -f project/tfandroid/app/src/main/AndroidManifest.xml
           echo "Android project structure is valid"
 
-      # 9. Проверка версии инструментов
       - name: Check build environment
         run: |
           java -version
           gradle --version
           sdkmanager --version
 
-      # 10. Сборка APK
       - name: Build APK
         working-directory: project/tfandroid
-        run: |
-          gradle --no-daemon assembleDebug --stacktrace
+        run: gradle --no-daemon assembleDebug --stacktrace
 
-      # 11. Проверка результата
       - name: Verify APK
         run: |
           set -e
-
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
-
           test -s "$APK"
           ls -lh "$APK"
-
           echo "APK successfully created"
 
-      # 12. Загрузка APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -115,7 +90,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 13. Сохранение отчёта об ошибке
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
