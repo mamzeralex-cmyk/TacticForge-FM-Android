@@ -105,6 +105,7 @@ jobs:
           fi
 
           chmod +x "$PROJECT_DIR/gradlew"
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Android Gradle project detected: $PROJECT_DIR"
 
@@ -134,6 +135,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+
           cd "$PROJECT_DIR"
           ./gradlew --no-daemon --stacktrace projects
 
@@ -141,6 +143,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+
           cd "$PROJECT_DIR"
 
           ./gradlew \
@@ -162,8 +165,11 @@ jobs:
 
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
             echo "::error::No debug APK was generated"
+
             find "$PROJECT_DIR" -type f \
-              -path "*/build/outputs/apk/*" -print
+              -path "*/build/outputs/apk/*" \
+              -print
+
             exit 1
           fi
 
@@ -178,6 +184,7 @@ jobs:
             fi
 
             unzip -tq "$APK"
+
             cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug-$((i+1)).apk"
           done
 
