@@ -2,6 +2,7 @@ name: TacticForge Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -54,21 +55,35 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          set +o pipefail
-          yes | sdkmanager --licenses
-          SDK_STATUS=${PIPESTATUS[1]}
-          set -o pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
 
-          if [[ "$SDK_STATUS" -ne 0 ]]; then
-            exit "$SDK_STATUS"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" \
+              -type f -name sdkmanager | sort -V | tail -n 1)"
           fi
+
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            printf '%s\n' "::error::Android SDK manager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" --licenses </dev/null
 
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          sdkmanager \
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" \
+              -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+
+          "$SDKMANAGER" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
