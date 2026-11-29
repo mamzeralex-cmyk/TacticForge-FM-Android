@@ -3,28 +3,34 @@ name: TacticForge Android APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - "TacticForge-FM-Android-Project.zip"
-      - ".github/workflows/build-apk.yml"
+    branches:
+      - main
 
 permissions:
   contents: read
 
+concurrency:
+  group: tacticforge-android-build
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check ZIP
+      - name: Check ZIP archive
         run: |
-          test -s TacticForge-FM-Android-Project.zip
-          unzip -t TacticForge-FM-Android-Project.zip
+          set -euo pipefail
+          ZIP="TacticForge-FM-Android-Project.zip"
+          test -s "$ZIP"
+          unzip -t "$ZIP"
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,21 +39,39 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install SDK
+      - name: Install Android SDK packages
         run: |
+          set -e
           sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract project
         run: |
+          set -euo pipefail
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
-      - name: Check project
+      - name: Validate Android project
         run: |
-          test -f project/tfandroid/settings.gradle.kts
-          test -f project/tfandroid/app/build.gradle.kts
-          test -f project/tfandroid/app/src/main/AndroidManifest.xml
+          set -euo pipefail
+          PROJECT="project/tfandroid"
+
+          REQUIRED_FILES=(
+            "$PROJECT/settings.gradle.kts"
+            "$PROJECT/build.gradle.kts"
+            "$PROJECT/gradle.properties"
+            "$PROJECT/app/build.gradle.kts"
+            "$PROJECT/app/src/main/AndroidManifest.xml"
+            "$PROJECT/app/src/main/java/com/tacticforge/fm/MainActivity.java"
+            "$PROJECT/app/src/main/assets/index.html"
+          )
+
+          for file in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing file: $file"
+              exit 1
+            fi
+          done
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -56,7 +80,14 @@ jobs:
 
       - name: Build APK
         working-directory: project/tfandroid
-        run: gradle --no-daemon clean assembleDebug
+        run: gradle --no-daemon --stacktrace clean assembleDebug
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
