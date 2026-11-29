@@ -66,6 +66,8 @@ jobs:
 
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
+          echo "Android project extracted successfully"
+
       - name: Detect Android Gradle project
         shell: bash
         run: |
@@ -102,13 +104,15 @@ jobs:
           done < <(
             find "$PROJECT_ROOT" \
               -type f \
-              \( -name settings.gradle -o -name settings.gradle.kts \) \
+              \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
               -print0
           )
 
           if [[ -z "$PROJECT_DIR" ]]; then
             echo "::error::Android Gradle project not found"
+
             find "$PROJECT_ROOT" -maxdepth 5 -type f | head -100
+
             exit 1
           fi
 
@@ -166,16 +170,19 @@ jobs:
           mapfile -d '' APK_FILES < <(
             find "$PROJECT_DIR" \
               -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
+              -path "*/build/outputs/apk/*" \
+              -name "*.apk" \
               -print0
           )
 
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
             echo "::error::No debug APK was generated"
+
             find "$PROJECT_DIR" \
               -type f \
               -path "*/build/outputs/*" \
               -print
+
             exit 1
           fi
 
@@ -196,6 +203,7 @@ jobs:
           done
 
           echo "APK validation completed successfully"
+
           ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Publish APK artifacts
