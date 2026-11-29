@@ -56,7 +56,6 @@ jobs:
           set -Eeuo pipefail
 
           PROJECT_ROOT="$RUNNER_TEMP/tacticforge"
-
           mkdir -p "$PROJECT_ROOT"
 
           unzip -q "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" -d "$PROJECT_ROOT"
@@ -80,7 +79,6 @@ jobs:
               "$CANDIDATE/build.gradle.kts" \
               "$CANDIDATE/app/build.gradle" \
               "$CANDIDATE/app/build.gradle.kts"; do
-
               if [[ -f "$BUILD_FILE" ]]; then
                 HAS_BUILD_FILE=true
                 break
@@ -91,14 +89,11 @@ jobs:
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.jar" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.properties" ]] &&
                [[ "$HAS_BUILD_FILE" == true ]]; then
-
               PROJECT_DIR="$CANDIDATE"
               break
             fi
-
           done < <(
-            find "$PROJECT_ROOT" \
-              -type f \
+            find "$PROJECT_ROOT" -type f \
               \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
               -print0
           )
@@ -110,7 +105,6 @@ jobs:
           fi
 
           chmod +x "$PROJECT_DIR/gradlew"
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Android Gradle project detected: $PROJECT_DIR"
 
@@ -140,19 +134,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
-
-          ./gradlew \
-            --no-daemon \
-            --stacktrace \
-            projects
+          ./gradlew --no-daemon --stacktrace projects
 
       - name: Compile debug APK
         shell: bash
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
 
           ./gradlew \
@@ -167,20 +155,15 @@ jobs:
           set -Eeuo pipefail
 
           mapfile -d '' APK_FILES < <(
-            find "$PROJECT_DIR" \
-              -type f \
+            find "$PROJECT_DIR" -type f \
               -path "*/build/outputs/apk/debug/*.apk" \
               -print0
           )
 
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
             echo "::error::No debug APK was generated"
-
-            find "$PROJECT_DIR" \
-              -type f \
-              -path "*/build/outputs/apk/*" \
-              -print
-
+            find "$PROJECT_DIR" -type f \
+              -path "*/build/outputs/apk/*" -print
             exit 1
           fi
 
@@ -195,9 +178,7 @@ jobs:
             fi
 
             unzip -tq "$APK"
-
-            cp "$APK" \
-              "$GITHUB_WORKSPACE/output/TacticForge-debug-$((i+1)).apk"
+            cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug-$((i+1)).apk"
           done
 
           echo "APK validation completed successfully"
