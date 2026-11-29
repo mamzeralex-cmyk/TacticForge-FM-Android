@@ -16,15 +16,15 @@ concurrency:
 
 jobs:
   build:
-    name: Protected Android Build
+    name: Build TacticForge APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate ZIP archive
+      - name: Check ZIP
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -32,7 +32,7 @@ jobs:
           ZIP="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
-            echo "::error::ZIP archive missing or empty"
+            echo "::error::ZIP file is missing or empty"
             exit 1
           fi
 
@@ -41,30 +41,68 @@ jobs:
           import zipfile
           from pathlib import PurePosixPath
 
-          archive = sys.argv[1]
-
-          with zipfile.ZipFile(archive) as z:
-              bad = z.testzip()
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              bad = archive.testzip()
               if bad:
                   raise SystemExit(f"Corrupted ZIP entry: {bad}")
 
-              for item in z.infolist():
-                  name = item.filename
-                  path = PurePosixPath(name)
+              for item in archive.infolist():
+                  path = PurePosixPath(item.filename)
 
                   if path.is_absolute() or ".." in path.parts:
-                      raise SystemExit(f"Unsafe ZIP path: {name}")
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
 
-                  if item.external_attr >> 28 == 0xA:
-                      raise SystemExit(f"Symbolic link not allowed: {name}")
+                  if item.create_system == 3:
+                      mode = item.external_attr >> 16
+                      if mode & 0o170000 == 0o120000:
+                          raise SystemExit(
+                              f"Symbolic link not allowed: {item.filename}"
+                          )
 
-          print("ZIP archive passed safety checks")
+          print("ZIP archive is valid and safe")
           PY
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android licenses
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +o pipefail
+
+          if yes | sdkmanager --licenses; then
+            echo "Licenses accepted"
+          else
+            STATUS=$?
+            set -o pipefail
+            echo "::error::SDK license acceptance failed"
+            exit "$STATUS"
+          fi
+
+          set -o pipefail
+
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Extract project safely
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          mkdir -p project
+
+          python3 - <<'
