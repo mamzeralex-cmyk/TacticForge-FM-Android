@@ -48,22 +48,70 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
+          echo "ZIP archive is valid."
+
+      - name: Locate Android SDK Manager
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            echo "::error::Android SDK directory not found"
+            exit 1
+          fi
+
+          SDKMANAGER="$(command -v sdkmanager || true)"
+
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
+              -type f -name sdkmanager \
+              -print -quit 2>/dev/null || true)"
+          fi
+
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "::error::Android SDK Manager not found"
+            exit 1
+          fi
+
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+
+          echo "Android SDK Manager found."
 
       - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          SDKMANAGER="$(command -v sdkmanager)"
-
           set +o pipefail
-          yes | "$SDKMANAGER" --licenses
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           STATUS=${PIPESTATUS[1]}
           set -o pipefail
 
           if [[ "$STATUS" -ne 0 ]]; then
+            echo "::error::License acceptance failed"
             exit "$STATUS"
           fi
+
+          echo "Licenses accepted."
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;34.0.0" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0"
+
+          echo "Android SDK packages installed."
 
       - name: Extract project
         shell: bash
@@ -74,14 +122,16 @@ jobs:
 
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
+          echo "Project extracted successfully."
+
       - name: Detect Android project
         shell: bash
         run: |
           set -Eeuo pipefail
 
           APP_BUILD="$(find project -type f \
-            \( -path '*/app/build.gradle' \
-            -o -path '*/app/build.gradle.kts' \) \
+            -path '*/app/build.gradle' \
+            -o -path '*/app/build.gradle.kts' \
             -print -quit)"
 
           if [[ -z "$APP_BUILD" ]]; then
@@ -114,7 +164,7 @@ jobs:
           fi
 
           if ! find "$APP" -type f \
-            \( -name '*.java' -o -name '*.kt' \) \
+            -name '*.java' -o -name '*.kt' \
             -print -quit | grep -q .; then
             echo "::error::Java or Kotlin source files not found"
             exit 1
@@ -124,6 +174,25 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Gradle if wrapper is unavailable
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ ! -f "$PROJECT_DIR/gradlew" ]]; then
+            echo "Gradle Wrapper not found. Installing Gradle 8.9."
+
+            if ! command -v gradle >/dev/null 2>&1; then
+              wget -q \
+                https://services.gradle.org/distributions/gradle-8.9-bin.zip \
+                -O gradle.zip
+
+              unzip -q gradle.zip -d "$RUNNER_TEMP"
+
+              echo "$RUNNER_TEMP/gradle-8.9/bin" >> "$GITHUB_PATH"
+            fi
+          fi
 
       - name: Build APK
         shell: bash
@@ -137,16 +206,20 @@ jobs:
 
             ./gradlew \
               --no-daemon \
+              clean \
               assembleDebug \
               --stacktrace \
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           else
             gradle \
               --no-daemon \
+              clean \
               assembleDebug \
               --stacktrace \
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           fi
+
+          echo "Build completed."
 
       - name: Find APK
         shell: bash
@@ -168,50 +241,4 @@ jobs:
 
           unzip -tq artifacts/TacticForge-debug.apk
 
-          echo "APK successfully found and checked."
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Android-APK
-          path: artifacts/TacticForge-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Build-Log
-          path: build.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-  notification:
-    name: Build notification
-    runs-on: ubuntu-latest
-    needs: build
-    if: always()
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Report build result
-        env:
-          BUILD_RESULT: ${{ needs.build.result }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          SERVER_URL: ${{ github.server_url }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          if [[ "$BUILD_RESULT" == "success" ]]; then
-            echo "TacticForge APK build successful"
-          else
-            echo "::warning::TacticForge APK build failed"
-          fi
-
-          echo "Repository: $REPOSITORY"
-          echo "Workflow run: ${SERVER_URL}/${REPOSITORY}/actions/runs/${RUN_ID}"
+          ls -lh artifacts/TacticForge-debug.apk
