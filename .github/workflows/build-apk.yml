@@ -39,7 +39,6 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
-
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -65,6 +64,8 @@ jobs:
             echo "::error::Failed to accept Android SDK licenses"
             exit "$SDK_STATUS"
           fi
+
+          echo "Android SDK licenses accepted"
 
       - name: Install Android SDK packages
         shell: bash
