@@ -48,6 +48,7 @@ jobs:
           fi
 
           unzip -tq "$PROJECT_ZIP"
+
           echo "Project archive validated successfully"
 
       - name: Extract Android project
@@ -61,6 +62,7 @@ jobs:
           unzip -q "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" -d "$PROJECT_ROOT"
 
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
+
           echo "Android project extracted successfully"
 
       - name: Detect Android Gradle project
@@ -79,6 +81,7 @@ jobs:
               "$CANDIDATE/build.gradle.kts" \
               "$CANDIDATE/app/build.gradle" \
               "$CANDIDATE/app/build.gradle.kts"; do
+
               if [[ -f "$BUILD_FILE" ]]; then
                 HAS_BUILD_FILE=true
                 break
@@ -89,9 +92,11 @@ jobs:
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.jar" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.properties" ]] &&
                [[ "$HAS_BUILD_FILE" == true ]]; then
+
               PROJECT_DIR="$CANDIDATE"
               break
             fi
+
           done < <(
             find "$PROJECT_ROOT" -type f \
               \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
@@ -100,13 +105,16 @@ jobs:
 
           if [[ -z "$PROJECT_DIR" ]]; then
             echo "::error::Android Gradle project not found"
+
             find "$PROJECT_ROOT" -maxdepth 6 -type f | head -150
+
             exit 1
           fi
 
           chmod +x "$PROJECT_DIR/gradlew"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
           echo "Android Gradle project detected: $PROJECT_DIR"
 
       - name: Verify build environment
@@ -129,6 +137,7 @@ jobs:
           fi
 
           cd "$PROJECT_DIR"
+
           ./gradlew --version
 
       - name: Inspect Gradle modules
@@ -137,6 +146,7 @@ jobs:
           set -Eeuo pipefail
 
           cd "$PROJECT_DIR"
+
           ./gradlew --no-daemon --stacktrace projects
 
       - name: Compile debug APK
@@ -159,7 +169,8 @@ jobs:
 
           mapfile -d '' APK_FILES < <(
             find "$PROJECT_DIR" -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
+              -path "*/build/outputs/apk/*" \
+              -name "*.apk" \
               -print0
           )
 
@@ -189,6 +200,7 @@ jobs:
           done
 
           echo "APK validation completed successfully"
+
           ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Publish APK artifacts
