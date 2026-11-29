@@ -23,23 +23,19 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      # 1. Получение репозитория
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Настройка Java
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      # 3. Настройка Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      # 4. Подготовка журналов
-      - name: Prepare build logs
+      - name: Prepare diagnostics
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -48,7 +44,30 @@ jobs:
 
           echo "LOG_DIR=$RUNNER_TEMP/tacticforge-logs" >> "$GITHUB_ENV"
 
-      # 5. Проверка архива проекта
+      - name: Environment diagnostics
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          {
+            echo "===== SYSTEM ====="
+            date -u
+            uname -a
+            free -h
+            df -h
+
+            echo "===== JAVA ====="
+            java -version
+
+            echo "===== ANDROID SDK ====="
+            echo "ANDROID_HOME=${ANDROID_HOME:-not set}"
+            echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-not set}"
+
+            echo "===== REPOSITORY ====="
+            echo "$GITHUB_REPOSITORY"
+            echo "$GITHUB_SHA"
+          } 2>&1 | tee "$LOG_DIR/environment.log"
+
       - name: Validate project archive
         shell: bash
         run: |
@@ -67,7 +86,6 @@ jobs:
 
           echo "Project archive is valid"
 
-      # 6. Распаковка проекта
       - name: Extract project
         shell: bash
         run: |
@@ -83,7 +101,6 @@ jobs:
 
           echo "Project extracted successfully"
 
-      # 7. Поиск Gradle-проекта
       - name: Detect Android project
         shell: bash
         run: |
@@ -122,9 +139,8 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Detected project: $PROJECT_DIR"
+          echo "Android project detected: $PROJECT_DIR"
 
-      # 8. Проверка структуры приложения
       - name: Validate Android project
         shell: bash
         run: |
@@ -152,13 +168,14 @@ jobs:
             exit 1
           fi
 
-          echo "Android project structure is valid"
-
           echo "===== GRADLE WRAPPER ====="
-
           cat gradle/wrapper/gradle-wrapper.properties
 
-      # 9. Проверка окружения
+          echo "===== PROJECT FILES ====="
+          find app/src/main -maxdepth 5 -type f -print
+
+          echo "Android project structure is valid"
+
       - name: Check build environment
         shell: bash
         run: |
@@ -166,14 +183,23 @@ jobs:
 
           java -version
 
-          if [[ -z "${ANDROID_HOME:-}" || ! -d "$ANDROID_HOME" ]]; then
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
             echo "::error::Android SDK not found"
             exit 1
           fi
 
-          echo "Android SDK: $ANDROID_HOME"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
 
-      # 10. Проверка Gradle
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::SDK Manager not found"
+            exit 1
+          fi
+
+          echo "Android SDK: $SDK_ROOT"
+          "$SDKMANAGER" --version
+
       - name: Verify Gradle
         shell: bash
         run: |
@@ -183,7 +209,6 @@ jobs:
 
           ./gradlew --version
 
-      # 11. Проверка модулей
       - name: Inspect Gradle modules
         shell: bash
         run: |
@@ -196,7 +221,6 @@ jobs:
             --stacktrace \
             projects
 
-      # 12. Сборка APK
       - name: Build debug APK
         shell: bash
         run: |
@@ -221,21 +245,19 @@ jobs:
           if [[ "${STATUS[0]}" -ne 0 ]]; then
             echo "::error::Gradle build failed"
 
-            echo "===== BUILD ERROR ====="
-
+            echo "===== LAST 150 LOG LINES ====="
             tail -n 150 "$BUILD_LOG"
 
             exit "${STATUS[0]}"
           fi
 
           if [[ "${STATUS[1]}" -ne 0 ]]; then
-            echo "::error::Unable to save build log"
+            echo "::error::Failed to save build log"
             exit 1
           fi
 
           echo "Build completed successfully"
 
-      # 13. Поиск и проверка APK
       - name: Find and validate APK
         shell: bash
         run: |
@@ -250,7 +272,7 @@ jobs:
           )
 
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
-            echo "::error::APK was not generated"
+            echo "::error::No APK files generated"
 
             find "$PROJECT_DIR" -type f \
               -path "*/build/outputs/*" \
@@ -264,7 +286,6 @@ jobs:
           INDEX=1
 
           for APK in "${APK_FILES[@]}"; do
-
             if [[ ! -s "$APK" ]]; then
               echo "::error::APK is empty: $APK"
               exit 1
@@ -276,14 +297,11 @@ jobs:
               "$GITHUB_WORKSPACE/artifacts/TacticForge-debug-$INDEX.apk"
 
             INDEX=$((INDEX + 1))
-
           done
 
           echo "===== GENERATED APK FILES ====="
-
           ls -lh "$GITHUB_WORKSPACE/artifacts"
 
-      # 14. Публикация APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -292,7 +310,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 15. Сохранение журналов
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -302,7 +319,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      # 16. Итог сборки
       - name: Build summary
         if: always()
         shell: bash
@@ -310,7 +326,6 @@ jobs:
           echo "================================"
           echo "TACTICFORGE BUILD SUMMARY"
           echo "================================"
-
           echo "Status: ${{ job.status }}"
           echo "Run ID: ${{ github.run_id }}"
           echo "Commit: ${{ github.sha }}"
