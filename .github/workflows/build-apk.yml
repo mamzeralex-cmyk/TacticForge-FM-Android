@@ -186,11 +186,13 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         shell: bash
         run: |
+          set -Eeuo pipefail
+
           if [[ "$BUILD_RESULT" == "success" ]]; then
             echo "TacticForge APK build successful"
           else
             echo "::warning::TacticForge APK build failed"
           fi
 
-          echo "Repository: $REPOSITORY"
-          echo "Workflow run: https://github.com/$REPOSITORY/actions/runs/$RUN_ID"
+          printf 'Repository: %s\n' "$REPOSITORY"
+          printf 'Workflow run: https://github.com/%s/actions/runs/%s\n' "$REPOSITORY" "$RUN_ID"
