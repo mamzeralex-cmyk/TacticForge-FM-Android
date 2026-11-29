@@ -39,6 +39,7 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
+
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -54,6 +55,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+
           set +o pipefail
           yes | sdkmanager --licenses
           set -o pipefail
@@ -116,7 +118,12 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          gradle --no-daemon clean assembleDebug --stacktrace
+          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon clean assembleDebug --stacktrace
+          else
+            gradle --no-daemon clean assembleDebug --stacktrace
+          fi
 
       - name: Verify APK
         shell: bash
