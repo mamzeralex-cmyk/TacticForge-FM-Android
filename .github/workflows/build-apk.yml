@@ -27,14 +27,20 @@ jobs:
       - name: Check ZIP archive
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
-          if [ ! -s TacticForge-FM-Android-Project.zip ]; then
-            echo "::error::ZIP archive is missing or empty"
+          ZIP="TacticForge-FM-Android-Project.zip"
+
+          if [[ ! -s "$ZIP" ]]; then
+            echo "::error::ZIP archive is missing or empty: $ZIP"
             exit 1
           fi
 
-          unzip -t TacticForge-FM-Android-Project.zip
+          if ! unzip -tq "$ZIP"; then
+            echo "::error::ZIP archive is corrupted"
+            exit 1
+          fi
+
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -49,9 +55,17 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
-          set -euo pipefail
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          set -Eeuo pipefail
+
+          sdkmanager --licenses </dev/null || {
+            echo "::error::Android SDK licenses could not be accepted"
+            exit 1
+          }
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -61,28 +75,30 @@ jobs:
       - name: Extract project
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
-          echo "Extracted files:"
+          echo "Extracted project files:"
           find project -maxdepth 5 -type f | head -100
 
       - name: Validate Android project
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
           PROJECT_DIR="project/tfandroid"
 
-          for FILE in \
-            "$PROJECT_DIR/settings.gradle.kts" \
-            "$PROJECT_DIR/app/build.gradle.kts" \
+          REQUIRED_FILES=(
+            "$PROJECT_DIR/settings.gradle.kts"
+            "$PROJECT_DIR/app/build.gradle.kts"
             "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          do
-            if [ ! -f "$FILE" ]; then
-              echo "::error::Missing required file: $FILE"
+          )
+
+          for FILE in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -s "$FILE" ]]; then
+              echo "::error::Required file is missing or empty: $FILE"
               exit 1
             fi
           done
@@ -92,33 +108,34 @@ jobs:
       - name: Check build environment
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
           java -version
           gradle --version
           sdkmanager --version
 
       - name: Build APK
-        working-directory: project/tfandroid
         shell: bash
+        working-directory: project/tfandroid
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+
           gradle --no-daemon assembleDebug --stacktrace
 
       - name: Verify APK
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
 
-          if [ ! -s "$APK" ]; then
-            echo "::error::APK was not created"
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK was not created or is empty"
             exit 1
           fi
 
+          echo "APK successfully created:"
           ls -lh "$APK"
-          echo "APK successfully created"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
