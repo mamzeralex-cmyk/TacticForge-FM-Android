@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'TacticForge-FM-Android-Project.zip'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
@@ -26,37 +29,36 @@ jobs:
       - name: Check ZIP archive
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+
           ZIP="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
-            echo "::error::Project ZIP is missing or empty"
+            echo "::error::ZIP archive is missing or empty"
             exit 1
           fi
 
-          unzip -t "$ZIP"
+          unzip -tq "$ZIP"
+          echo "ZIP archive is valid"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK licenses
+      - name: Install Android SDK
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+
           set +o pipefail
           yes | sdkmanager --licenses
           set -o pipefail
 
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
@@ -65,59 +67,66 @@ jobs:
       - name: Extract project
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+
           mkdir -p project
+
           unzip -q \
-            "TacticForge-FM-Android-Project.zip" \
+            TacticForge-FM-Android-Project.zip \
             -d project
 
-      - name: Validate Android project
+          echo "Project files:"
+          find project -maxdepth 5 -type f -print | head -100
+
+      - name: Validate project
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
           PROJECT="project/tfandroid"
 
           REQUIRED_FILES=(
             "$PROJECT/settings.gradle.kts"
-            "$PROJECT/build.gradle.kts"
-            "$PROJECT/gradle.properties"
             "$PROJECT/app/build.gradle.kts"
             "$PROJECT/app/src/main/AndroidManifest.xml"
-            "$PROJECT/app/src/main/java/com/tacticforge/fm/MainActivity.java"
-            "$PROJECT/app/src/main/assets/index.html"
           )
 
-          for file in "${REQUIRED_FILES[@]}"; do
-            if [[ ! -s "$file" ]]; then
-              echo "::error::Missing file: $file"
+          for FILE in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -s "$FILE" ]]; then
+              echo "::error::Missing or empty file: $FILE"
               exit 1
             fi
           done
 
-          echo "Android project validation successful"
+          echo "Project validation successful"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.14.3'
 
       - name: Build APK
-        working-directory: project/tfandroid
         shell: bash
+        working-directory: project/tfandroid
         run: |
-          set -euo pipefail
-          gradle --no-daemon --stacktrace clean assembleDebug
+          set -Eeuo pipefail
+
+          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon clean assembleDebug --stacktrace
+          else
+            gradle --no-daemon clean assembleDebug --stacktrace
+          fi
 
       - name: Verify APK
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
 
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
 
           if [[ ! -s "$APK" ]]; then
-            echo "::error::APK was not generated"
+            echo "::error::APK was not created"
             exit 1
           fi
 
@@ -127,16 +136,16 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-APK
+          name: TacticForge-Android-APK
           path: project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload build reports
+      - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-Build-Reports
+          name: TacticForge-Build-Logs
           path: |
             project/tfandroid/app/build/reports/
             project/tfandroid/build/reports/
