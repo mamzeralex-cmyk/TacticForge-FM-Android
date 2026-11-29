@@ -39,7 +39,6 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
-
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -56,9 +55,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          set +o pipefail
-          yes | sdkmanager --licenses
-          set -o pipefail
+          yes | sdkmanager --licenses || true
 
       - name: Install Android SDK packages
         shell: bash
@@ -119,9 +116,11 @@ jobs:
           set -Eeuo pipefail
 
           if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
+            echo "Using Gradle Wrapper"
             chmod +x gradlew
             ./gradlew --no-daemon clean assembleDebug --stacktrace
           else
+            echo "Using installed Gradle"
             gradle --no-daemon clean assembleDebug --stacktrace
           fi
 
