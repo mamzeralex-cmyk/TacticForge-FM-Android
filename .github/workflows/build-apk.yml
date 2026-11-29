@@ -2,6 +2,7 @@ name: TacticForge Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -64,18 +65,9 @@ jobs:
 
           SDKMANAGER=""
 
-          for CANDIDATE in \
-            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-            "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" \
-            "$SDK_ROOT/cmdline-tools/20.0/bin/sdkmanager"
-          do
-            if [[ -x "$CANDIDATE" ]]; then
-              SDKMANAGER="$CANDIDATE"
-              break
-            fi
-          done
-
-          if [[ -z "$SDKMANAGER" ]]; then
+          if [[ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
             SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
               -type f -name sdkmanager -perm -u+x \
               | sort -V | tail -n 1 || true)"
@@ -94,14 +86,15 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          yes | "$SDKMANAGER" --licenses || LICENSE_STATUS=$?
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
 
-          if [[ "${LICENSE_STATUS:-0}" -ne 0 && "${LICENSE_STATUS:-0}" -ne 141 ]]; then
+          if [[ "$LICENSE_STATUS" -ne 0 ]]; then
             printf '%s\n' "::error::Failed to accept Android SDK licenses"
-            exit 1
+            exit "$LICENSE_STATUS"
           fi
-
-          "$SDKMANAGER" --licenses </dev/null
 
       - name: Install Android SDK packages
         shell: bash
