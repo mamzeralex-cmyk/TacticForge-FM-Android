@@ -1,4 +1,4 @@
-name: TacticForge Build Engine 4.4
+name: TacticForge Build Engine 4.5
 
 on:
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
           java -version
           sdkmanager --version
 
-          echo "TacticForge Build Engine 4.4"
+          echo "TacticForge Build Engine 4.5"
 
       - name: Validate ZIP
         shell: bash
@@ -67,7 +67,7 @@ jobs:
 
           echo "ZIP validation successful"
 
-      - name: Extract project
+      - name: Extract project safely
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -82,7 +82,6 @@ jobs:
 
           max_files = 20000
           max_size = 1024 * 1024 * 1024
-
           seen = set()
 
           with zipfile.ZipFile(archive) as z:
@@ -99,10 +98,10 @@ jobs:
                   path = PurePosixPath(name)
 
                   if path.is_absolute() or ".." in path.parts:
-                      raise SystemExit(f"Unsafe path: {name}")
+                      raise SystemExit(f"Unsafe archive path: {name}")
 
                   if name in seen:
-                      raise SystemExit(f"Duplicate path: {name}")
+                      raise SystemExit(f"Duplicate archive path: {name}")
 
                   seen.add(name)
 
@@ -143,20 +142,25 @@ jobs:
             exit 1
           fi
 
-          PROJECT_DIR="$(dirname "${SETTINGS_FILES[0]}")"
+          CANDIDATES=()
 
-          REQUIRED_FILES=(
-            "$PROJECT_DIR/gradlew"
-            "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.jar"
-            "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties"
-          )
+          for SETTINGS in "${SETTINGS_FILES[@]}"; do
+            DIR="$(dirname "$SETTINGS")"
 
-          for FILE in "${REQUIRED_FILES[@]}"; do
-            if [[ ! -s "$FILE" ]]; then
-              echo "::error::Missing required file: $FILE"
-              exit 1
+            if [[ -s "$DIR/gradlew" &&
+                  -s "$DIR/gradle/wrapper/gradle-wrapper.jar" &&
+                  -s "$DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
+              CANDIDATES+=("$DIR")
             fi
           done
+
+          if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one Gradle project with a complete wrapper"
+            printf '%s\n' "${CANDIDATES[@]}"
+            exit 1
+          fi
+
+          PROJECT_DIR="${CANDIDATES[0]}"
 
           chmod +x "$PROJECT_DIR/gradlew"
 
@@ -180,7 +184,6 @@ jobs:
             2>&1 | tee "$LOG_DIR/gradle-projects.log"
 
       - name: Build debug APK
-        id: build
         working-directory: ${{ steps.detect.outputs.project_dir }}
         shell: bash
         run: |
@@ -244,7 +247,7 @@ jobs:
           fi
 
           if [[ "${#APKS[@]}" -ne 1 ]]; then
-            echo "::error::Multiple APK files found"
+            echo "::error::Multiple debug APK files found"
             printf '%s\n' "${APKS[@]}"
             exit 1
           fi
@@ -257,6 +260,8 @@ jobs:
           fi
 
           unzip -tq "$APK"
+
+          mkdir -p "$GITHUB_WORKSPACE/output"
 
           cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
 
@@ -321,7 +326,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "# TacticForge Build Engine 4.4"
+            echo "# TacticForge Build Engine 4.5"
             echo ""
             echo "Status: ${{ job.status }}"
             echo "Java: 17"
