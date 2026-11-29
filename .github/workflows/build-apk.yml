@@ -59,14 +59,29 @@ jobs:
           set -o pipefail
 
           if [[ "$STATUS" -ne 0 ]]; then
-            echo "::error::License acceptance failed"
+            echo "::error::Android SDK license acceptance failed"
             exit "$STATUS"
           fi
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-34" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;34.0.0" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0"
 
       - name: Extract project
         shell: bash
         run: |
           set -Eeuo pipefail
+
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
 
@@ -91,7 +106,7 @@ jobs:
           )
 
           if [[ -z "$PROJECT_DIR" ]]; then
-            echo "::error::Android project not found"
+            echo "::error::Android project with app module not found"
             exit 1
           fi
 
@@ -148,13 +163,15 @@ jobs:
 
             ./gradlew \
               --no-daemon \
-              clean assembleDebug \
+              clean \
+              assembleDebug \
               --stacktrace \
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           else
             gradle \
               --no-daemon \
-              clean assembleDebug \
+              clean \
+              assembleDebug \
               --stacktrace \
               2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           fi
