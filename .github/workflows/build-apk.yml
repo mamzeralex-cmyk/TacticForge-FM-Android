@@ -26,7 +26,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure Java 17
+      - name: Configure Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -110,9 +110,7 @@ jobs:
 
           if [[ -z "$PROJECT_DIR" ]]; then
             echo "::error::Android Gradle project not found"
-
-            find "$PROJECT_ROOT" -maxdepth 5 -type f | head -100
-
+            find "$PROJECT_ROOT" -maxdepth 6 -type f | head -150
             exit 1
           fi
 
@@ -136,6 +134,11 @@ jobs:
 
           echo "Android SDK detected: $ANDROID_HOME"
 
+          if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            echo "::error::Android SDK manager not found"
+            exit 1
+          fi
+
           cd "$PROJECT_DIR"
 
           ./gradlew --version
@@ -147,7 +150,10 @@ jobs:
 
           cd "$PROJECT_DIR"
 
-          ./gradlew --no-daemon projects
+          ./gradlew \
+            --no-daemon \
+            --stacktrace \
+            projects
 
       - name: Compile debug APK
         shell: bash
@@ -170,8 +176,7 @@ jobs:
           mapfile -d '' APK_FILES < <(
             find "$PROJECT_DIR" \
               -type f \
-              -path "*/build/outputs/apk/*" \
-              -name "*.apk" \
+              -path "*/build/outputs/apk/debug/*.apk" \
               -print0
           )
 
@@ -180,7 +185,7 @@ jobs:
 
             find "$PROJECT_DIR" \
               -type f \
-              -path "*/build/outputs/*" \
+              -path "*/build/outputs/apk/*" \
               -print
 
             exit 1
