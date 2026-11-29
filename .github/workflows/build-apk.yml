@@ -49,7 +49,7 @@ jobs:
 
           unzip -tq "$PROJECT_ZIP"
 
-          echo "Project archive validated"
+          echo "Project archive validated successfully"
 
       - name: Extract Android project
         shell: bash
@@ -83,6 +83,7 @@ jobs:
               "$CANDIDATE/build.gradle.kts" \
               "$CANDIDATE/app/build.gradle" \
               "$CANDIDATE/app/build.gradle.kts"; do
+
               if [[ -f "$BUILD_FILE" ]]; then
                 HAS_BUILD_FILE=true
                 break
@@ -97,6 +98,7 @@ jobs:
               PROJECT_DIR="$CANDIDATE"
               break
             fi
+
           done < <(
             find "$PROJECT_ROOT" \
               -type f \
@@ -114,7 +116,7 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Detected project: $PROJECT_DIR"
+          echo "Android Gradle project detected: $PROJECT_DIR"
 
       - name: Verify build environment
         shell: bash
@@ -128,7 +130,7 @@ jobs:
             exit 1
           fi
 
-          echo "Android SDK: $ANDROID_HOME"
+          echo "Android SDK detected: $ANDROID_HOME"
 
           cd "$PROJECT_DIR"
 
@@ -193,7 +195,7 @@ jobs:
               "$GITHUB_WORKSPACE/output/TacticForge-debug-$((i+1)).apk"
           done
 
-          echo "APK files successfully collected:"
+          echo "APK validation completed successfully"
           ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Publish APK artifacts
