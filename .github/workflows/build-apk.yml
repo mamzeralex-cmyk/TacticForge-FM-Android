@@ -25,10 +25,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check ZIP archive
+        shell: bash
         run: |
-          set -e
-          test -f TacticForge-FM-Android-Project.zip
+          set -euo pipefail
+          test -s TacticForge-FM-Android-Project.zip
           unzip -t TacticForge-FM-Android-Project.zip
+          echo "ZIP archive is valid"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -40,7 +42,9 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
+          set -euo pipefail
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
@@ -50,18 +54,37 @@ jobs:
           gradle-version: '8.14.8'
 
       - name: Extract project
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project.zip -d project
-          find project -maxdepth 4 -type f | head -100
+          echo "Extracted files:"
+          find project -maxdepth 5 -type f | head -100
 
       - name: Validate Android project
+        shell: bash
         run: |
-          set -e
-          test -f project/tfandroid/settings.gradle.kts
-          test -f project/tfandroid/app/build.gradle.kts
-          test -f project/tfandroid/app/src/main/AndroidManifest.xml
+          set -euo pipefail
+
+          PROJECT_DIR="project/tfandroid"
+
+          if [ ! -d "$PROJECT_DIR" ]; then
+            echo "::error::Project directory project/tfandroid was not found"
+            exit 1
+          fi
+
+          for FILE in \
+            "$PROJECT_DIR/settings.gradle.kts" \
+            "$PROJECT_DIR/app/build.gradle.kts" \
+            "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          do
+            if [ ! -f "$FILE" ]; then
+              echo "::error::Missing required file: $FILE"
+              exit 1
+            fi
+          done
+
           echo "Android project structure is valid"
 
       - name: Check build environment
@@ -75,10 +98,17 @@ jobs:
         run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Verify APK
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
+
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
+
+          if [ ! -s "$APK" ]; then
+            echo "::error::APK was not created"
+            exit 1
+          fi
+
           ls -lh "$APK"
           echo "APK successfully created"
 
