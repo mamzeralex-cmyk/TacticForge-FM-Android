@@ -3,6 +3,347 @@ name: TacticForge Build Engine 4.5
 on:
   workflow_dispatch:
   push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'TacticForge-FM-Android-Project.zip'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tacticforge-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      # 1. Получение исходников
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Подготовка Java
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 3. Подготовка Android SDK
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # 4. Создание папок
+      - name: Initialize build environment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          mkdir -p output diagnostics project
+
+          echo "================================"
+          echo "TacticForge Build Engine 4.5"
+          echo "================================"
+
+          java -version
+          sdkmanager --version
+
+      # 5. Проверка Android SDK и лицензий
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          yes | sdkmanager --licenses > diagnostics/sdk-licenses.log 2>&1 || true
+
+          sdkmanager \
+            "platform-tools" \
+            "build-tools;35.0.0"
+
+          echo "Android SDK is ready"
+
+      # 6. Проверка ZIP и безопасная распаковка
+      - name: Extract project safely
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          ARCHIVE="TacticForge-FM-Android-Project.zip"
+
+          if [[ ! -s "$ARCHIVE" ]]; then
+            echo "::error::Project ZIP not found: $ARCHIVE"
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+          import stat
+
+          archive = Path("TacticForge-FM-Android-Project.zip")
+          destination = Path("project")
+
+          max_files = 20000
+          max_size = 1024 * 1024 * 1024
+          seen = set()
+          total_size = 0
+
+          destination.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive) as z:
+              entries = z.infolist()
+
+              if len(entries) > max_files:
+                  raise SystemExit("Archive contains too many files")
+
+              for item in entries:
+                  name = item.filename
+
+                  if not name or "\\" in name:
+                      raise SystemExit(f"Invalid archive path: {name}")
+
+                  path = PurePosixPath(name)
+
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+
+                  if path.parts and ":" in path.parts[0]:
+                      raise SystemExit(f"Unsafe drive path: {name}")
+
+                  normalized = str(path)
+
+                  if normalized in seen:
+                      raise SystemExit(f"Duplicate archive path: {name}")
+
+                  seen.add(normalized)
+
+                  mode = item.external_attr >> 16
+
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symbolic links are not allowed: {name}")
+
+                  if item.file_size < 0:
+                      raise SystemExit(f"Invalid file size: {name}")
+
+                  total_size += item.file_size
+
+                  if total_size > max_size:
+                      raise SystemExit("Archive is too large")
+
+              z.extractall(destination)
+
+          print("ZIP validation and extraction successful")
+          print(f"Extracted entries: {len(entries)}")
+          PY
+
+      # 7. Поиск Gradle-проекта
+      - name: Detect Gradle project
+        id: detect
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          mapfile -t SETTINGS_FILES < <(
+            find project -type f \
+              \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
+              -not -path "*/.gradle/*" \
+              -not -path "*/build/*" \
+              | sort
+          )
+
+          if [[ "${#SETTINGS_FILES[@]}" -eq 0 ]]; then
+            echo "::error::Gradle settings file not found"
+            exit 1
+          fi
+
+          CANDIDATES=()
+
+          for SETTINGS in "${SETTINGS_FILES[@]}"; do
+            DIR="$(dirname "$SETTINGS")"
+
+            if [[ -s "$DIR/gradlew" &&
+                  -s "$DIR/gradle/wrapper/gradle-wrapper.jar" &&
+                  -s "$DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
+              CANDIDATES+=("$DIR")
+            fi
+          done
+
+          if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one Gradle project with a complete wrapper"
+            echo "Detected candidates:"
+            printf '%s\n' "${CANDIDATES[@]}"
+            exit 1
+          fi
+
+          PROJECT_DIR="${CANDIDATES[0]}"
+
+          chmod +x "$PROJECT_DIR/gradlew"
+
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+          echo "Gradle project detected: $PROJECT_DIR"
+
+      # 8. Проверка Gradle
+      - name: Check Gradle
+        working-directory: ${{ steps.detect.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          ./gradlew --version \
+            2>&1 | tee "$GITHUB_WORKSPACE/diagnostics/gradle-version.log"
+
+      # 9. Сборка APK
+      - name: Build debug APK
+        id: build
+        working-directory: ${{ steps.detect.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          echo "Starting TacticForge APK build..."
+
+          ./gradlew \
+            --no-daemon \
+            --stacktrace \
+            assembleDebug \
+            2>&1 | tee "$GITHUB_WORKSPACE/diagnostics/gradle-build.log"
+
+          echo "Gradle build completed"
+
+      # 10. Поиск APK
+      - name: Locate APK
+        id: locate
+        shell: bash
+        working-directory: ${{ steps.detect.outputs.project_dir }}
+        run: |
+          set -Eeuo pipefail
+
+          mapfile -t APKS < <(
+            find . -type f \
+              -path "*/build/outputs/apk/debug/*.apk" \
+              -not -path "*/androidTest/*" \
+              | sort
+          )
+
+          if [[ "${#APKS[@]}" -eq 0 ]]; then
+            echo "::error::Debug APK not found"
+            find . -type f -name "*.apk" -print || true
+            exit 1
+          fi
+
+          if [[ "${#APKS[@]}" -ne 1 ]]; then
+            echo "::error::Multiple debug APK files found"
+            printf '%s\n' "${APKS[@]}"
+            exit 1
+          fi
+
+          APK="${APKS[0]}"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK file is empty"
+            exit 1
+          fi
+
+          mkdir -p "$GITHUB_WORKSPACE/output"
+
+          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
+
+          echo "apk=$GITHUB_WORKSPACE/output/TacticForge-debug.apk" \
+            >> "$GITHUB_OUTPUT"
+
+          echo "APK copied successfully"
+
+      # 11. Проверка APK
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APK="output/TacticForge-debug.apk"
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK file does not exist"
+            exit 1
+          fi
+
+          AAPT="$(find "$BUILD_TOOLS" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$BUILD_TOOLS" -type f -name apksigner | sort -V | tail -n 1)"
+
+          if [[ -z "$AAPT" || ! -x "$AAPT" ]]; then
+            echo "::error::aapt not found"
+            exit 1
+          fi
+
+          if [[ -z "$APKSIGNER" || ! -x "$APKSIGNER" ]]; then
+            echo "::error::apksigner not found"
+            exit 1
+          fi
+
+          echo "Checking APK archive..."
+          unzip -tq "$APK"
+
+          echo "Checking Android package..."
+          "$AAPT" dump badging "$APK" \
+            | tee diagnostics/apk-info.txt
+
+          echo "Checking APK signature..."
+          "$APKSIGNER" verify --verbose "$APK"
+
+          echo "Calculating SHA256..."
+          sha256sum "$APK" \
+            | tee output/SHA256SUMS.txt
+
+          echo "APK verification successful"
+
+      # 12. Сохранение APK и логов
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TacticForge-Android-Build
+          path: |
+            output/
+            diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # 13. Итоговый отчет
+      - name: Build summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "# TacticForge Build Engine 4.5"
+            echo ""
+            echo "Status: ${{ job.status }}"
+            echo ""
+            echo "Java: 17"
+            echo "Runner: Ubuntu Latest"
+            echo "Build type: Debug APK"
+            echo ""
+
+            if [[ -s output/TacticForge-debug.apk ]]; then
+              echo "## APK"
+              echo "APK successfully generated."
+              echo ""
+              echo "File: TacticForge-debug.apk"
+              echo ""
+              echo "Size:"
+              du -h output/TacticForge-debug.apk
+            else
+              echo "## Build result"
+              echo "APK was not generated."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"name: TacticForge Build Engine 4.5
+
+on:
+  workflow_dispatch:
+  push:
     branches:
       - main
     paths:
