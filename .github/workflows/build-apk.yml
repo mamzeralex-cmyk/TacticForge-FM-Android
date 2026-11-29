@@ -39,7 +39,6 @@ jobs:
           fi
 
           unzip -tq "$ZIP"
-
           echo "ZIP archive is valid"
 
       - name: Set up Java 17
@@ -119,6 +118,11 @@ jobs:
 
           echo "Android project validation successful"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Build APK
         shell: bash
         working-directory: project/tfandroid
@@ -127,7 +131,6 @@ jobs:
 
           if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
             echo "Using Gradle Wrapper"
-
             chmod +x gradlew
 
             ./gradlew \
@@ -135,7 +138,6 @@ jobs:
               clean \
               assembleDebug \
               --stacktrace
-
           else
             echo "Using installed Gradle"
 
@@ -161,7 +163,6 @@ jobs:
           fi
 
           echo "APK successfully generated"
-
           ls -lh "$APK"
 
       - name: Upload APK
