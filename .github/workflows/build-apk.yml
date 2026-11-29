@@ -1,4 +1,4 @@
-name: TacticForge FM для Android
+name: TacticForge FM Android Build
 
 on:
   workflow_dispatch:
@@ -29,13 +29,8 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-              - name: Install Android SDK packages
-      run: |
           yes | sdkmanager --licenses
-          yes | sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -54,11 +49,12 @@ jobs:
 
       - name: Build APK
         working-directory: project/tfandroid
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Check APK
         run: |
           test -f project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh project/tfandroid/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
