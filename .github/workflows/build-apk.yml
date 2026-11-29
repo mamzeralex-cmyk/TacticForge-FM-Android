@@ -56,8 +56,7 @@ jobs:
             exit 1
           fi
 
-          if ! unzip -tq "$PROJECT_ZIP" \
-            > "$LOG_DIR/zip-check.log" 2>&1; then
+          if ! unzip -tq "$PROJECT_ZIP" > "$LOG_DIR/zip-check.log" 2>&1; then
             cat "$LOG_DIR/zip-check.log"
             echo "::error::Invalid ZIP archive"
             exit 1
@@ -71,7 +70,6 @@ jobs:
           set -Eeuo pipefail
 
           mkdir -p "$PROJECT_ROOT"
-
           unzip -q "$PROJECT_ZIP" -d "$PROJECT_ROOT"
 
           echo "Project extracted successfully."
@@ -88,6 +86,7 @@ jobs:
 
             if [[ -f "$CANDIDATE/gradlew" ]] &&
                [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.jar" ]] &&
+               [[ -f "$CANDIDATE/gradle/wrapper/gradle-wrapper.properties" ]] &&
                [[ -f "$CANDIDATE/app/src/main/AndroidManifest.xml" ]] &&
                { [[ -f "$CANDIDATE/app/build.gradle" ]] ||
                  [[ -f "$CANDIDATE/app/build.gradle.kts" ]]; }; then
@@ -97,7 +96,7 @@ jobs:
             fi
           done < <(
             find "$PROJECT_ROOT" -type f \
-              \( -name settings.gradle -o -name settings.gradle.kts \) \
+              -name settings.gradle -o -name settings.gradle.kts \
               -print0
           )
 
@@ -106,24 +105,9 @@ jobs:
             exit 1
           fi
 
-          REQUIRED_FILES=(
-            "gradlew"
-            "gradle/wrapper/gradle-wrapper.jar"
-            "gradle/wrapper/gradle-wrapper.properties"
-            "app/src/main/AndroidManifest.xml"
-          )
-
-          for FILE in "${REQUIRED_FILES[@]}"; do
-            if [[ ! -s "$PROJECT_DIR/$FILE" ]]; then
-              echo "::error::Missing file: $FILE"
-              exit 1
-            fi
-          done
-
           chmod +x "$PROJECT_DIR/gradlew"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Android project found: $PROJECT_DIR"
 
       - name: Check Java and Gradle
@@ -134,7 +118,6 @@ jobs:
           java -version
 
           cd "$PROJECT_DIR"
-
           ./gradlew --version
 
       - name: Detect Android compile SDK
@@ -156,6 +139,13 @@ jobs:
 
           version = None
 
+          patterns = [
+              r"\bcompileSdk\s*=\s*(\d+)\b",
+              r"\bcompileSdk\s+(\d+)\b",
+              r"\bcompileSdkVersion\s*=\s*(\d+)\b",
+              r"\bcompileSdkVersion\s+(\d+)\b",
+          ]
+
           for path in candidates:
               if not path.is_file():
                   continue
@@ -174,12 +164,6 @@ jobs:
                   "",
                   content
               )
-
-              patterns = [
-                  r"\bcompileSdk\s*=\s*(\d+)\b",
-                  r"\bcompileSdk\s+(\d+)\b",
-                  r"\bcompileSdkVersion\s+(\d+)\b",
-              ]
 
               for pattern in patterns:
                   match = re.search(pattern, content)
@@ -201,7 +185,6 @@ jobs:
           PY
 
           SDK_VERSION="$(cat /tmp/compile-sdk)"
-
           echo "ANDROID_PLATFORM=platforms;android-$SDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Locate Android SDK Manager
@@ -292,98 +275,9 @@ jobs:
           cd "$PROJECT_DIR"
 
           set +e
-
           ./gradlew \
             --no-daemon \
             --stacktrace \
             --warning-mode all \
             clean assembleDebug \
-            2>&1 | tee "$LOG_DIR/gradle-build.log"
-
-          STATUS=("${PIPESTATUS[@]}")
-
-          set -e
-
-          if [[ "${STATUS[0]}" -ne 0 ]]; then
-            echo "::error::Gradle build failed"
-            exit "${STATUS[0]}"
-          fi
-
-          if [[ "${STATUS[1]}" -ne 0 ]]; then
-            echo "::error::Failed to save Gradle log"
-            exit "${STATUS[1]}"
-          fi
-
-      - name: Find and validate APK
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          mapfile -d '' APK_FILES < <(
-            find "$PROJECT_DIR" \
-              -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
-              -print0
-          )
-
-          if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
-            echo "::error::Debug APK not found"
-
-            find "$PROJECT_DIR" \
-              -type f \
-              -path "*/build/outputs/*" \
-              -print
-
-            exit 1
-          fi
-
-          if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
-            echo "::error::Expected one debug APK"
-            printf '%s\n' "${APK_FILES[@]}"
-            exit 1
-          fi
-
-          APK="${APK_FILES[0]}"
-
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::APK is empty"
-            exit 1
-          fi
-
-          mkdir -p "$GITHUB_WORKSPACE/output"
-
-          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
-
-          unzip -tq "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
-
-          echo "APK validated successfully."
-
-          ls -lh "$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Android-APK
-          path: output/TacticForge-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-Build-Logs
-          path: ${{ runner.temp }}/build-logs/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Build summary
-        if: always()
-        shell: bash
-        run: |
-          echo "================================"
-          echo "TACTICFORGE BUILD SUMMARY"
-          echo "Status: ${{ job.status }}"
-          echo "Commit: ${{ github.sha }}"
-          echo "Run ID: ${{ github.run_id }}"
-          echo "================================"
+            2
