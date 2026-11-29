@@ -34,7 +34,7 @@ jobs:
           ZIP="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ZIP" ]]; then
-            echo "::error::ZIP archive is missing or empty"
+            echo "::error::Project ZIP is missing or empty"
             exit 1
           fi
 
@@ -50,14 +50,18 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
-
           set +o pipefail
           yes | sdkmanager --licenses
           set -o pipefail
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -Eeuo pipefail
 
           sdkmanager \
             "platform-tools" \
@@ -72,13 +76,10 @@ jobs:
           mkdir -p project
 
           unzip -q \
-            TacticForge-FM-Android-Project.zip \
+            "TacticForge-FM-Android-Project.zip" \
             -d project
 
-          echo "Project files:"
-          find project -maxdepth 5 -type f -print | head -100
-
-      - name: Validate project
+      - name: Validate Android project
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -87,8 +88,12 @@ jobs:
 
           REQUIRED_FILES=(
             "$PROJECT/settings.gradle.kts"
+            "$PROJECT/build.gradle.kts"
+            "$PROJECT/gradle.properties"
             "$PROJECT/app/build.gradle.kts"
             "$PROJECT/app/src/main/AndroidManifest.xml"
+            "$PROJECT/app/src/main/java/com/tacticforge/fm/MainActivity.java"
+            "$PROJECT/app/src/main/assets/index.html"
           )
 
           for FILE in "${REQUIRED_FILES[@]}"; do
@@ -98,12 +103,12 @@ jobs:
             fi
           done
 
-          echo "Project validation successful"
+          echo "Android project validation successful"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14.3'
+          gradle-version: '8.9'
 
       - name: Build APK
         shell: bash
@@ -111,12 +116,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
-            chmod +x gradlew
-            ./gradlew --no-daemon clean assembleDebug --stacktrace
-          else
-            gradle --no-daemon clean assembleDebug --stacktrace
-          fi
+          gradle --no-daemon clean assembleDebug --stacktrace
 
       - name: Verify APK
         shell: bash
@@ -126,7 +126,7 @@ jobs:
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
 
           if [[ ! -s "$APK" ]]; then
-            echo "::error::APK was not created"
+            echo "::error::APK was not generated"
             exit 1
           fi
 
