@@ -28,7 +28,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s TacticForge-FM-Android-Project.zip
+          if [ ! -s TacticForge-FM-Android-Project.zip ]; then
+            echo "::error::ZIP archive is missing or empty"
+            exit 1
+          fi
           unzip -t TacticForge-FM-Android-Project.zip
           echo "ZIP archive is valid"
 
@@ -66,13 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           PROJECT_DIR="project/tfandroid"
-
-          if [ ! -d "$PROJECT_DIR" ]; then
-            echo "::error::Project directory project/tfandroid was not found"
-            exit 1
-          fi
 
           for FILE in \
             "$PROJECT_DIR/settings.gradle.kts" \
@@ -88,20 +85,24 @@ jobs:
           echo "Android project structure is valid"
 
       - name: Check build environment
+        shell: bash
         run: |
+          set -euo pipefail
           java -version
           gradle --version
           sdkmanager --version
 
       - name: Build APK
         working-directory: project/tfandroid
-        run: gradle --no-daemon assembleDebug --stacktrace
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon assembleDebug --stacktrace
 
       - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
-
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
 
           if [ ! -s "$APK" ]; then
