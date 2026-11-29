@@ -48,7 +48,6 @@ jobs:
           fi
 
           unzip -tq "$PROJECT_ZIP"
-
           echo "Project archive validated successfully"
 
       - name: Extract Android project
@@ -60,12 +59,9 @@ jobs:
 
           mkdir -p "$PROJECT_ROOT"
 
-          unzip -q \
-            "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" \
-            -d "$PROJECT_ROOT"
+          unzip -q "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" -d "$PROJECT_ROOT"
 
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
-
           echo "Android project extracted successfully"
 
       - name: Detect Android Gradle project
@@ -77,7 +73,6 @@ jobs:
 
           while IFS= read -r -d '' SETTINGS_FILE; do
             CANDIDATE="$(dirname "$SETTINGS_FILE")"
-
             HAS_BUILD_FILE=false
 
             for BUILD_FILE in \
@@ -117,7 +112,6 @@ jobs:
           chmod +x "$PROJECT_DIR/gradlew"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Android Gradle project detected: $PROJECT_DIR"
 
       - name: Verify build environment
@@ -140,7 +134,6 @@ jobs:
           fi
 
           cd "$PROJECT_DIR"
-
           ./gradlew --version
 
       - name: Inspect Gradle modules
@@ -208,7 +201,6 @@ jobs:
           done
 
           echo "APK validation completed successfully"
-
           ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Publish APK artifacts
