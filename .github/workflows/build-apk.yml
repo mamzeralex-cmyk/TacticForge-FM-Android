@@ -131,7 +131,6 @@ jobs:
 
           if [[ -f gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
             echo "Using Gradle Wrapper"
-
             chmod +x gradlew
 
             ./gradlew \
