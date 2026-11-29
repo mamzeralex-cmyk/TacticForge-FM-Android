@@ -39,7 +39,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           mkdir -p "$RUNNER_TEMP/build-logs"
           echo "LOG_DIR=$RUNNER_TEMP/build-logs" >> "$GITHUB_ENV"
 
@@ -65,7 +64,6 @@ jobs:
             echo "===== REPOSITORY ====="
             echo "$GITHUB_REPOSITORY"
             echo "$GITHUB_SHA"
-
           } 2>&1 | tee "$LOG_DIR/environment.log"
 
       - name: Validate project archive
@@ -79,8 +77,6 @@ jobs:
             echo "::error::Project ZIP is missing or empty"
             exit 1
           fi
-
-          echo "Checking ZIP archive..."
 
           unzip -tq "$PROJECT_ZIP"
 
@@ -111,7 +107,6 @@ jobs:
           PROJECT_DIR=""
 
           while IFS= read -r -d '' SETTINGS_FILE; do
-
             CANDIDATE="$(dirname "$SETTINGS_FILE")"
 
             if [[ -f "$CANDIDATE/gradlew" ]] &&
@@ -123,7 +118,6 @@ jobs:
               PROJECT_DIR="$CANDIDATE"
               break
             fi
-
           done < <(
             find "$PROJECT_ROOT" -type f \
               \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
@@ -132,9 +126,7 @@ jobs:
 
           if [[ -z "$PROJECT_DIR" ]]; then
             echo "::error::Android Gradle project not found"
-
             find "$PROJECT_ROOT" -maxdepth 6 -type f | head -150
-
             exit 1
           fi
 
@@ -142,8 +134,7 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project detected:"
-          echo "$PROJECT_DIR"
+          echo "Android project detected: $PROJECT_DIR"
 
       - name: Validate Android project
         shell: bash
@@ -164,7 +155,6 @@ jobs:
               echo "::error::Required file missing: $FILE"
               exit 1
             fi
-
             echo "OK: $FILE"
           done
 
@@ -175,14 +165,12 @@ jobs:
           fi
 
           echo "===== GRADLE CONFIGURATION ====="
-
           cat gradle/wrapper/gradle-wrapper.properties
 
           echo "===== PROJECT FILES ====="
-
           find app/src/main -maxdepth 5 -type f -print
 
-      - name: Locate Android SDK Manager
+      - name: Verify Android SDK
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -197,50 +185,12 @@ jobs:
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
 
           if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(
-              find "$SDK_ROOT/cmdline-tools" \
-                -type f \
-                -name sdkmanager \
-                -print 2>/dev/null |
-              sort -V |
-              tail -n 1
-            )"
-          fi
-
-          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "::error::Android SDK Manager not found"
+            echo "::error::SDK Manager not found"
             exit 1
           fi
 
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-
-          echo "Android SDK Manager found"
-
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          LOG="$LOG_DIR/sdk-licenses.log"
-
-          set +e
-          set +o pipefail
-
-          yes | "$SDKMANAGER" --licenses > "$LOG" 2>&1
-
-          STATUS=("${PIPESTATUS[@]}")
-
-          set -o pipefail
-          set -e
-
-          cat "$LOG"
-
-          if [[ "${STATUS[1]}" -ne 0 ]]; then
-            echo "::error::Android SDK license acceptance failed"
-            exit 1
-          fi
-
-          echo "Android SDK licenses accepted"
+          echo "Android SDK detected: $SDK_ROOT"
+          "$SDKMANAGER" --version
 
       - name: Verify Gradle
         shell: bash
@@ -287,11 +237,7 @@ jobs:
 
           if [[ "${STATUS[0]}" -ne 0 ]]; then
             echo "::error::Gradle build failed"
-
-            echo "===== LAST 150 LOG LINES ====="
-
             tail -n 150 "$BUILD_LOG"
-
             exit "${STATUS[0]}"
           fi
 
@@ -308,8 +254,7 @@ jobs:
           set -Eeuo pipefail
 
           mapfile -d '' APK_FILES < <(
-            find "$PROJECT_DIR" \
-              -type f \
+            find "$PROJECT_DIR" -type f \
               -path "*/build/outputs/apk/*" \
               -name "*.apk" \
               ! -path "*/androidTest/*" \
@@ -319,8 +264,7 @@ jobs:
           if [[ "${#APK_FILES[@]}" -eq 0 ]]; then
             echo "::error::No APK files generated"
 
-            find "$PROJECT_DIR" \
-              -type f \
+            find "$PROJECT_DIR" -type f \
               -path "*/build/outputs/*" \
               -print
 
@@ -332,7 +276,6 @@ jobs:
           INDEX=1
 
           for APK in "${APK_FILES[@]}"; do
-
             if [[ ! -s "$APK" ]]; then
               echo "::error::APK is empty: $APK"
               exit 1
@@ -346,7 +289,7 @@ jobs:
             INDEX=$((INDEX + 1))
           done
 
-          echo "===== GENERATED APK FILES ====="
+          echo "APK validation completed"
 
           ls -lh "$GITHUB_WORKSPACE/artifacts"
 
@@ -374,7 +317,6 @@ jobs:
           echo "================================"
           echo "TACTICFORGE BUILD SUMMARY"
           echo "================================"
-
           echo "Job status: ${{ job.status }}"
           echo "Run ID: ${{ github.run_id }}"
           echo "Commit: ${{ github.sha }}"
