@@ -13,12 +13,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: tacticforge-build-${{ github.ref }}
+  group: tacticforge-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build TacticForge
+    name: Build TacticForge APK
     runs-on: ubuntu-latest
     timeout-minutes: 50
 
@@ -26,13 +26,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare
+      - name: Prepare folders
         shell: bash
         run: |
           set -Eeuo pipefail
           mkdir -p project output logs
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -41,18 +41,15 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept licenses
+      - name: Accept Android licenses
         shell: bash
         run: |
           set -Eeuo pipefail
+          set +o pipefail
+          yes | sdkmanager --licenses > logs/licenses.log 2>&1 || true
+          set -o pipefail
 
-          if ! yes | sdkmanager --licenses \
-            > logs/licenses.log 2>&1; then
-            echo "::warning::License command returned an error"
-            cat logs/licenses.log
-          fi
-
-      - name: Install SDK
+      - name: Install Android SDK
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -67,7 +64,7 @@ jobs:
             exit 1
           fi
 
-      - name: Validate archive
+      - name: Validate ZIP
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -83,48 +80,44 @@ jobs:
           import sys
           import zipfile
 
-          archive = sys.argv[1]
-
           try:
-              with zipfile.ZipFile(archive) as z:
+              with zipfile.ZipFile(sys.argv[1]) as z:
                   entries = z.infolist()
 
                   if not entries:
-                      raise ValueError("Archive is empty")
+                      raise ValueError("Empty archive")
 
                   if len(entries) > 20000:
                       raise ValueError("Too many entries")
 
-                  total = sum(e.file_size for e in entries)
-
-                  if total > 1024 * 1024 * 1024:
+                  if sum(e.file_size for e in entries) > 1024**3:
                       raise ValueError("Archive exceeds 1 GiB")
 
                   bad = z.testzip()
 
                   if bad is not None:
-                      raise ValueError(f"Corrupted entry: {bad}")
+                      raise ValueError(f"Corrupt entry: {bad}")
 
-                  print(f"Archive valid: {len(entries)} entries")
+                  print(f"ZIP valid: {len(entries)} entries")
 
-          except Exception as exc:
-              sys.exit(f"Archive validation failed: {exc}")
+          except Exception as e:
+              sys.exit(f"ZIP validation failed: {e}")
           PY
 
-      - name: Extract archive
+      - name: Extract project
         shell: bash
         run: |
           set -Eeuo pipefail
 
           python3 - "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" "$GITHUB_WORKSPACE/project" <<'PY'
           import sys
-          import stat
           import zipfile
+          import stat
           from pathlib import Path, PurePosixPath
 
           archive = Path(sys.argv[1])
-          destination = Path(sys.argv[2]).resolve()
-          destination.mkdir(parents=True, exist_ok=True)
+          dest = Path(sys.argv[2]).resolve()
+          dest.mkdir(parents=True, exist_ok=True)
 
           try:
               with zipfile.ZipFile(archive) as z:
@@ -132,73 +125,68 @@ jobs:
                   seen = set()
                   total = 0
 
-                  for entry in entries:
-                      raw = entry.filename.replace("\\", "/")
-                      path = PurePosixPath(raw)
+                  for e in entries:
+                      raw = e.filename.replace("\\", "/")
+                      p = PurePosixPath(raw)
 
-                      if not raw or path.is_absolute():
-                          raise ValueError(f"Invalid path: {raw}")
-
-                      if ".." in path.parts:
+                      if not raw or p.is_absolute() or ".." in p.parts:
                           raise ValueError(f"Unsafe path: {raw}")
 
-                      if path.parts and ":" in path.parts[0]:
+                      if p.parts and ":" in p.parts[0]:
                           raise ValueError(f"Invalid path: {raw}")
 
-                      normalized = path.as_posix().rstrip("/")
+                      name = p.as_posix().rstrip("/")
 
-                      if not normalized:
+                      if not name:
                           continue
 
-                      mode = entry.external_attr >> 16
+                      mode = e.external_attr >> 16
 
                       if stat.S_ISLNK(mode):
                           raise ValueError(f"Symlink rejected: {raw}")
 
-                      if normalized in seen:
+                      if name in seen:
                           raise ValueError(f"Duplicate path: {raw}")
 
-                      seen.add(normalized)
-                      total += entry.file_size
+                      seen.add(name)
+                      total += e.file_size
 
-                      if total > 1024 * 1024 * 1024:
+                      if total > 1024**3:
                           raise ValueError("Archive exceeds 1 GiB")
 
-                      target = (destination / Path(*path.parts)).resolve()
+                      target = (dest / Path(*p.parts)).resolve()
 
-                      if not target.is_relative_to(destination):
+                      if not target.is_relative_to(dest):
                           raise ValueError(f"Path traversal: {raw}")
 
-                  for entry in entries:
-                      raw = entry.filename.replace("\\", "/")
-                      path = PurePosixPath(raw)
+                  for e in entries:
+                      raw = e.filename.replace("\\", "/")
+                      p = PurePosixPath(raw)
 
-                      if not raw or path.is_absolute() or ".." in path.parts:
+                      if not raw or p.is_absolute() or ".." in p.parts:
+                          raise ValueError(f"Unsafe path: {raw}")
+
+                      if not p.parts:
                           continue
 
-                      if not path.parts:
-                          continue
+                      target = dest.joinpath(*p.parts)
 
-                      target = destination.joinpath(*path.parts)
-
-                      if entry.is_dir():
+                      if e.is_dir():
                           target.mkdir(parents=True, exist_ok=True)
                       else:
                           target.parent.mkdir(parents=True, exist_ok=True)
 
-                          with z.open(entry) as src, target.open("wb") as dst:
+                          with z.open(e) as src, target.open("wb") as out:
                               while True:
-                                  chunk = src.read(1024 * 1024)
-
-                                  if not chunk:
+                                  data = src.read(1024 * 1024)
+                                  if not data:
                                       break
+                                  out.write(data)
 
-                                  dst.write(chunk)
+                  print(f"Extraction complete: {len(entries)} entries")
 
-                  print(f"Extraction successful: {len(entries)} entries")
-
-          except Exception as exc:
-              sys.exit(f"Extraction failed: {exc}")
+          except Exception as e:
+              sys.exit(f"Extraction failed: {e}")
           PY
 
       - name: Find Gradle project
@@ -296,19 +284,17 @@ jobs:
           )
 
           if [[ "${#APKS[@]}" -eq 0 ]]; then
-            echo "::error::No APK found"
+            echo "::error::No debug APK found"
             find "$PROJECT_DIR" -type f -name "*.apk" -print || true
             exit 1
           fi
 
-          APK="${APKS[0]}"
+          cp "${APKS[0]}" output/TacticForge-debug.apk
 
-          if [[ ! -s "$APK" ]]; then
+          if [[ ! -s output/TacticForge-debug.apk ]]; then
             echo "::error::APK is empty"
             exit 1
           fi
-
-          cp "$APK" output/TacticForge-debug.apk
 
       - name: Verify APK
         shell: bash
@@ -331,7 +317,7 @@ jobs:
           BT="$SDK/build-tools/35.0.0"
 
           if [[ ! -x "$BT/aapt" || ! -x "$BT/apksigner" ]]; then
-            echo "::error::Build tools missing"
+            echo "::error::Android build tools missing"
             exit 1
           fi
 
