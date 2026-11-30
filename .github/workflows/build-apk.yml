@@ -62,7 +62,7 @@ jobs:
           ARCHIVE="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ARCHIVE" ]]; then
-            echo "::error::Project ZIP is missing or empty"
+            echo "::error::TacticForge-FM-Android-Project.zip is missing or empty"
             exit 1
           fi
 
@@ -71,25 +71,18 @@ jobs:
           import zipfile
 
           archive = sys.argv[1]
-
           try:
               with zipfile.ZipFile(archive) as z:
                   entries = z.infolist()
-
                   if not entries:
                       raise ValueError("ZIP is empty")
-
                   if len(entries) > 20000:
                       raise ValueError("Too many ZIP entries")
-
                   if sum(item.file_size for item in entries) > 1024**3:
                       raise ValueError("Expanded ZIP exceeds 1 GiB")
-
                   bad = z.testzip()
-
                   if bad:
                       raise ValueError(f"Corrupt ZIP entry: {bad}")
-
           except Exception as exc:
               sys.exit(f"ZIP validation failed: {exc}")
 
@@ -100,7 +93,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           python3 - "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" "$GITHUB_WORKSPACE/project" <<'PY'
           import stat
           import sys
@@ -126,27 +118,22 @@ jobs:
                           raise ValueError(f"Unsafe archive path: {raw_name}")
 
                       name = relative.as_posix().rstrip("/")
-
                       if not name:
                           continue
 
                       if name in seen:
                           raise ValueError(f"Duplicate archive path: {raw_name}")
-
                       seen.add(name)
 
                       mode = entry.external_attr >> 16
-
                       if stat.S_ISLNK(mode):
                           raise ValueError(f"Symlink rejected: {raw_name}")
 
                       total_size += entry.file_size
-
                       if total_size > 1024**3:
                           raise ValueError("Expanded archive exceeds 1 GiB")
 
                       target = (destination / Path(*relative.parts)).resolve()
-
                       if not target.is_relative_to(destination):
                           raise ValueError(f"Path traversal detected: {raw_name}")
 
@@ -163,14 +150,11 @@ jobs:
                           target.mkdir(parents=True, exist_ok=True)
                       else:
                           target.parent.mkdir(parents=True, exist_ok=True)
-
                           with z.open(entry) as source, target.open("wb") as output:
                               while True:
                                   chunk = source.read(1024 * 1024)
-
                                   if not chunk:
                                       break
-
                                   output.write(chunk)
 
           except Exception as exc:
@@ -183,7 +167,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ROOT="$GITHUB_WORKSPACE/project"
 
           mapfile -t SETTINGS < <(find "$ROOT" -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -not -path '*/build/*' -not -path '*/.gradle/*' -print | sort)
@@ -205,16 +188,14 @@ jobs:
           done
 
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one Gradle project; found ${#CANDIDATES[@]}"
+            echo "::error::Expected exactly one Gradle project with a complete wrapper; found ${#CANDIDATES[@]}"
             printf 'Settings files:\n%s\n' "${SETTINGS[*]}"
             printf 'Valid projects:\n%s\n' "${CANDIDATES[*]:-none}"
             exit 1
           fi
 
           PROJECT_DIR="${CANDIDATES[0]}"
-
           chmod +x "$PROJECT_DIR/gradlew"
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Selected Gradle project: $PROJECT_DIR"
 
@@ -222,7 +203,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
 
           if ! ./gradlew --no-daemon --stacktrace --warning-mode all assembleDebug > "$GITHUB_WORKSPACE/logs/gradle-build.log" 2>&1; then
@@ -261,12 +241,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           APK="$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [[ -z "$SDK" ]]; then
-            echo "::error::Android SDK not found"
+            echo "::error::Android SDK environment variable not found"
             exit 1
           fi
 
@@ -278,11 +257,8 @@ jobs:
           fi
 
           unzip -tq "$APK" > logs/apk-zip-check.log
-
           "$BUILD_TOOLS/aapt" dump badging "$APK" > logs/apk-badging.log
-
           "$BUILD_TOOLS/apksigner" verify "$APK" > logs/apk-signature.log 2>&1
-
           sha256sum "$APK" | tee logs/apk-sha256.log
 
       - name: Upload APK artifact
