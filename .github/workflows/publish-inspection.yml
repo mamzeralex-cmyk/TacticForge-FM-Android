@@ -21,52 +21,59 @@ jobs:
 
       - name: Generate project report
         run: |
-          {
-            echo "# TacticForge FM Project Inspection"
-            echo
-            echo "## Project files"
-            find extracted -type f | sort
-            echo
-            echo "## Source files"
-            find extracted -type f \( \
-              -name "*.kt" -o \
-              -name "*.java" -o \
-              -name "*.html" -o \
-              -name "*.css" -o \
-              -name "*.js" -o \
-              -name "*.json" -o \
-              -name "*.xml" -o \
-              -name "*.gradle" -o \
-              -name "*.gradle.kts" \
-            \) | sort
-            echo
-            echo "## Source contents"
+          python3 - <<'PY'
+          from pathlib import Path
 
-            find extracted -type f \( \
-              -name "*.kt" -o \
-              -name "*.java" -o \
-              -name "*.html" -o \
-              -name "*.css" -o \
-              -name "*.js" -o \
-              -name "*.json" -o \
-              -name "*.xml" \
-            \) | sort | while IFS= read -r file; do
-              echo
-              echo "===== $file ====="
-              echo '```'
-              cat "$file"
-              echo
-              echo '```'
-            done
-          } > PROJECT_INSPECTION.md
+          root = Path("extracted")
+
+          extensions = {
+              ".kt", ".java", ".html", ".css",
+              ".js", ".json", ".xml", ".gradle",
+          }
+
+          files = sorted(
+              p for p in root.rglob("*")
+              if p.is_file()
+          )
+
+          source_files = [
+              p for p in files
+              if p.suffix in extensions
+              or p.name.endswith(".gradle.kts")
+          ]
+
+          report = [
+              "# TacticForge FM Project Inspection",
+              "",
+              "## Project files",
+              *[str(p) for p in files],
+              "",
+              "## Source contents",
+          ]
+
+          for path in source_files:
+              report.extend([
+                  "",
+                  f"### {path}",
+                  "",
+                  "```",
+                  path.read_text(
+                      encoding="utf-8",
+                      errors="replace"
+                  ),
+                  "```",
+              ])
+
+          Path("PROJECT_INSPECTION.md").write_text(
+              "\n".join(report),
+              encoding="utf-8"
+          )
+          PY
 
       - name: Publish report
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git add PROJECT_INSPECTION.md
-
           git commit -m "Update complete project inspection" || true
-
           git push
