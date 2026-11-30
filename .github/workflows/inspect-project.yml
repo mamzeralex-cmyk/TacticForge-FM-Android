@@ -14,7 +14,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Inspect project files
+      - name: Find and inspect project
         shell: bash
         run: |
           python3 - <<'PY'
@@ -23,34 +23,24 @@ jobs:
           import hashlib
 
           report = []
-          root = Path(".")
-          expected_name = "TacticForge-FM-Android-Project.zip"
+          report.append("TACTICFORGE INSPECTION")
+          report.append("======================")
 
-          report.append("TACTICFORGE PROJECT INSPECTION")
-          report.append("=" * 40)
-
-          archives = list(root.rglob("*.zip"))
           archives = [
-              p for p in archives
+              p for p in Path(".").rglob("*.zip")
               if ".git" not in p.parts
           ]
 
-          exact = [p for p in archives if p.name == expected_name]
+          report.append("\nARCHIVES FOUND:")
 
-          if exact:
-              archive = exact[0]
-          elif archives:
-              archive = archives[0]
-          else:
-              archive = None
+          for archive in archives:
+              report.append(str(archive))
 
-          report.append("\nARCHIVE SEARCH")
+          if not archives:
+              report.append("No ZIP archives found.")
 
-          if archive is None:
-              report.append("ERROR: ZIP archive not found.")
-          else:
-              report.append(f"Archive: {archive}")
-              report.append(f"Size: {archive.stat().st_size} bytes")
+          for archive in archives:
+              report.append(f"\nARCHIVE: {archive}")
               report.append(
                   "SHA256: " +
                   hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -60,44 +50,29 @@ jobs:
                   with ZipFile(archive) as z:
                       names = z.namelist()
 
-                      report.append("\nARCHIVE CONTENTS")
-                      for name in names:
-                          report.append(name)
-
                       html_files = [
-                          name for name in names
-                          if name.endswith(
+                          n for n in names
+                          if n.endswith(
                               "app/src/main/assets/index.html"
                           )
                       ]
 
-                      report.append("\nHTML SOURCE SEARCH")
                       report.append(
-                          f"Found index.html files: {len(html_files)}"
+                          f"index.html files found: {len(html_files)}"
                       )
 
                       for name in html_files:
-                          info = z.getinfo(name)
-                          report.append(f"\nHTML: {name}")
-                          report.append(
-                              f"Size: {info.file_size} bytes"
-                          )
-
                           content = z.read(name)
-                          report.append(
-                              "SHA256: " +
-                              hashlib.sha256(content).hexdigest()
-                          )
-
-                          text = content.decode(
+                          html = content.decode(
                               "utf-8", errors="replace"
                           )
 
+                          report.append(f"\nSOURCE: {name}")
                           report.append(
-                              f"Characters: {len(text)}"
+                              f"Size: {len(content)} bytes"
                           )
 
-                          for keyword in (
+                          for word in (
                               "homeDashboard",
                               "tacticsDashboard",
                               "navHome",
@@ -106,23 +81,26 @@ jobs:
                               "Тактика"
                           ):
                               report.append(
-                                  f"{keyword}: {text.count(keyword)}"
+                                  f"{word}: {html.count(word)}"
                               )
 
               except BadZipFile:
-                  report.append("ERROR: ZIP archive is damaged.")
+                  report.append("ERROR: Invalid ZIP archive.")
 
-          report.append("\nREPOSITORY FILES")
-          for path in sorted(root.rglob("*")):
+          report.append("\nREPOSITORY FILES:")
+
+          for path in sorted(Path(".").rglob("*")):
               if path.is_file() and ".git" not in path.parts:
                   report.append(str(path))
 
+          output = "\n".join(report)
+
           Path("inspection-report.txt").write_text(
-              "\n".join(report),
+              output,
               encoding="utf-8"
           )
 
-          print("\n".join(report))
+          print(output)
           PY
 
       - name: Upload inspection report
