@@ -1,186 +1,114 @@
-name: TacticForge Classic Manager UI
+name: Inspect TacticForge Project
 
-on:
+'on':
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/classic-manager-ui.yml'
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract project
+      - name: Find and inspect project
         shell: bash
         run: |
-          set -e
-          ZIP_FILE=$(find . -maxdepth 3 -name "TacticForge-FM-Android-Project.zip" -print -quit)
-
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
-
-          mkdir -p project
-          unzip -q "$ZIP_FILE" -d project
-
-          PROJECT_DIR=$(find project \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs dirname)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Gradle project not found"
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Fix Java and Kotlin JVM targets
-        shell: bash
-        run: |
-          set -e
           python3 - <<'PY'
-          import os
           from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+          import hashlib
 
-          root = Path(os.environ["PROJECT_DIR"])
-          build_file = root / "app/build.gradle.kts"
+          report = []
+          report.append("TACTICFORGE INSPECTION")
+          report.append("======================")
 
-          if not build_file.exists():
-              raise SystemExit("app/build.gradle.kts not found")
+          archives = [
+              p for p in Path(".").rglob("*.zip")
+              if ".git" not in p.parts
+          ]
 
-          source = build_file.read_text(encoding="utf-8")
-          marker = "// TACTICFORGE_JVM17_FIX"
+          report.append("\nARCHIVES FOUND:")
 
-          if marker not in source:
-              source += """
+          for archive in archives:
+              report.append(str(archive))
 
-          // TACTICFORGE_JVM17_FIX
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
+          if not archives:
+              report.append("No ZIP archives found.")
 
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          """
-              build_file.write_text(source, encoding="utf-8")
+          for archive in archives:
+              report.append(f"\nARCHIVE: {archive}")
 
-          print("Java and Kotlin JVM targets set to 17")
+              report.append(
+                  "SHA256: " +
+                  hashlib.sha256(archive.read_bytes()).hexdigest()
+              )
+
+              try:
+                  with ZipFile(archive) as z:
+                      names = z.namelist()
+
+                      html_files = [
+                          n for n in names
+                          if n.endswith(
+                              "app/src/main/assets/index.html"
+                          )
+                      ]
+
+                      report.append(
+                          f"index.html files found: {len(html_files)}"
+                      )
+
+                      for name in html_files:
+                          content = z.read(name)
+                          html = content.decode(
+                              "utf-8", errors="replace"
+                          )
+
+                          report.append(f"\nSOURCE: {name}")
+                          report.append(
+                              f"Size: {len(content)} bytes"
+                          )
+
+                          for word in (
+                              "homeDashboard",
+                              "tacticsDashboard",
+                              "navHome",
+                              "navPitch",
+                              "Главная",
+                              "Тактика"
+                          ):
+                              report.append(
+                                  f"{word}: {html.count(word)}"
+                              )
+
+              except BadZipFile:
+                  report.append("ERROR: Invalid ZIP archive.")
+
+          report.append("\nREPOSITORY FILES:")
+
+          for path in sorted(Path(".").rglob("*")):
+              if path.is_file() and ".git" not in path.parts:
+                  report.append(str(path))
+
+          output = "\n".join(report)
+
+          Path("inspection-report.txt").write_text(
+              output,
+              encoding="utf-8"
+          )
+
+          print(output)
           PY
 
-      - name: Inject Classic Manager dashboard
-        shell: bash
-        run: |
-          set -e
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          root = Path(os.environ["PROJECT_DIR"])
-          html = root / "app/src/main/assets/index.html"
-
-          if not html.exists():
-              raise SystemExit("index.html not found")
-
-          source = html.read_text(encoding="utf-8")
-          marker = "TF_CLASSIC_MANAGER_INJECTED"
-
-          if marker in source:
-              print("Dashboard already injected")
-              raise SystemExit(0)
-
-          injection = """
-          <!-- TF_CLASSIC_MANAGER_INJECTED -->
-          <style>
-          #tfHome {
-            position: fixed;
-            inset: 0;
-            z-index: 9999;
-            overflow-y: auto;
-            background: #071426;
-            color: #eef5ff;
-            font-family: Arial, sans-serif;
-            padding: 18px;
-            box-sizing: border-box;
-          }
-          #tfHome h1 { color: #35d0c3; }
-          #tfHome .tf-card {
-            background: #10243d;
-            border: 1px solid #24415f;
-            border-radius: 12px;
-            padding: 15px;
-            margin: 12px 0;
-          }
-          #tfHome button {
-            background: #19a99f;
-            color: white;
-            border: 0;
-            border-radius: 8px;
-            padding: 12px 20px;
-            margin: 5px;
-            font-size: 15px;
-          }
-          </style>
-          <div id="tfHome">
-            <h1>TacticForge FM</h1>
-            <p>Classic Manager</p>
-            <div class="tf-card"><h3>Мой клуб</h3><p>Добро пожаловать, менеджер!</p></div>
-            <div class="tf-card"><h3>Следующий матч</h3><p>Матч ещё не назначен</p></div>
-            <div class="tf-card"><h3>Новости клуба</h3><p>Следите за событиями команды</p></div>
-            <div class="tf-card"><h3>Последние результаты</h3><p>Пока нет сыгранных матчей</p></div>
-            <div class="tf-card"><h3>Турнирная таблица</h3><p>Данные появятся после начала сезона</p></div>
-            <div class="tf-card"><h3>Финансы</h3><p>Бюджет клуба</p></div>
-            <button onclick="document.getElementById('tfHome').style.display='none'">Тактика</button>
-          </div>
-          """
-
-          if "</body>" not in source:
-              raise SystemExit("HTML body closing tag not found")
-
-          source = source.replace("</body>", injection + "\n</body>", 1)
-          html.write_text(source, encoding="utf-8")
-          print("Dashboard injected successfully")
-          PY
-
-      - name: Build APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug
-
-      - name: Verify APK
-        shell: bash
-        run: |
-          set -e
-          APK=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "APK not found"
-            exit 1
-          fi
-
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-          ls -lh "$APK"
-
-      - name: Upload Classic Manager APK
+      - name: Upload inspection report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-Classic-Manager-UI-APK
-          path: ${{ env.APK_PATH }}
+          name: TacticForge-Inspection
+          path: inspection-report.txt
           if-no-files-found: error
+          retention-days: 14
