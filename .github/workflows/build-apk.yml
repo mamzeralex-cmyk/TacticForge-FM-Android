@@ -94,14 +94,17 @@ jobs:
 
                   if not entries:
                       raise ValueError("ZIP archive is empty")
+
                   if len(entries) > 20000:
                       raise ValueError("ZIP contains more than 20000 entries")
 
                   expanded_size = sum(item.file_size for item in entries)
+
                   if expanded_size > 1024**3:
                       raise ValueError("Expanded ZIP exceeds 1 GiB")
 
                   bad_entry = archive.testzip()
+
                   if bad_entry is not None:
                       raise ValueError(f"CRC check failed: {bad_entry}")
 
@@ -153,6 +156,7 @@ jobs:
                       raise SystemExit(f"Unsafe ZIP path: {name!r}")
 
                   clean_name = PurePosixPath(*raw_parts).as_posix()
+
                   if not clean_name or clean_name == ".":
                       raise SystemExit(f"Invalid ZIP path: {name!r}")
 
@@ -161,14 +165,19 @@ jobs:
 
                   if file_type == stat.S_IFLNK:
                       raise SystemExit(f"Symbolic link rejected: {name}")
+
                   if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
                       raise SystemExit(f"Special file rejected: {name}")
+
                   if entry.flag_bits & 0x1:
                       raise SystemExit(f"Encrypted ZIP entry rejected: {name}")
+
                   if is_dir and file_type == stat.S_IFREG:
                       raise SystemExit(f"Directory/type mismatch: {name}")
+
                   if not is_dir and file_type == stat.S_IFDIR:
                       raise SystemExit(f"File/type mismatch: {name}")
+
                   if clean_name in planned:
                       raise SystemExit(f"Duplicate ZIP path: {clean_name}")
 
@@ -177,7 +186,9 @@ jobs:
                   if not is_dir:
                       if entry.file_size < 0:
                           raise SystemExit(f"Invalid file size: {name}")
+
                       total_declared_size += entry.file_size
+
                       if total_declared_size > max_size:
                           raise SystemExit("Expanded ZIP exceeds 1 GiB")
 
@@ -186,6 +197,7 @@ jobs:
 
                   for index in range(1, len(parts)):
                       parent = PurePosixPath(*parts[:index]).as_posix()
+
                       if parent in planned and not planned[parent]:
                           raise SystemExit(
                               f"File/directory collision: {parent}"
@@ -221,6 +233,7 @@ jobs:
                       with target.open("xb") as output:
                           while True:
                               chunk = source.read(1024 * 1024)
+
                               if not chunk:
                                   break
 
@@ -231,6 +244,7 @@ jobs:
                                   raise SystemExit(
                                       "Actual extracted data exceeds 1 GiB"
                                   )
+
                               output.write(chunk)
 
                   if written_for_file != entry.file_size:
@@ -312,12 +326,14 @@ jobs:
           set -Eeuo pipefail
 
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
           if [[ -z "$SDK" ]]; then
             echo "::error::Android SDK path not found."
             exit 1
           fi
 
           BUILD_TOOLS="$SDK/build-tools/35.0.0"
+
           if [[ ! -x "$BUILD_TOOLS/aapt" || ! -x "$BUILD_TOOLS/apksigner" ]]; then
             echo "::error::Required Android build tools are missing."
             exit 1
@@ -338,6 +354,7 @@ jobs:
           fi
 
           APK="${APK_FILES[0]}"
+
           if [[ ! -s "$APK" ]]; then
             echo "::error::Generated APK is empty."
             exit 1
@@ -348,6 +365,7 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK" > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
 
           cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
+
           sha256sum "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
             | tee "$GITHUB_WORKSPACE/logs/apk-sha256.log"
 
