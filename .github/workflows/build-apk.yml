@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build TacticForge APK
     runs-on: ubuntu-latest
     timeout-minutes: 50
 
@@ -34,7 +34,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output"
           mkdir -p "$GITHUB_WORKSPACE/logs"
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -48,8 +48,10 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          yes | sdkmanager --licenses \
-            > "$GITHUB_WORKSPACE/logs/licenses.log" 2>&1 || true
+          if ! yes | sdkmanager --licenses \
+            > "$GITHUB_WORKSPACE/logs/licenses.log" 2>&1; then
+            echo "::warning::License acceptance command returned an error"
+          fi
 
       - name: Install Android SDK packages
         shell: bash
@@ -67,7 +69,7 @@ jobs:
             exit 1
           fi
 
-      - name: Validate project archive
+      - name: Validate ZIP archive
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -75,7 +77,7 @@ jobs:
           ARCHIVE="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ARCHIVE" ]]; then
-            echo "::error::Project ZIP is missing or empty"
+            echo "::error::Project archive missing or empty"
             exit 1
           fi
 
@@ -91,28 +93,28 @@ jobs:
                   entries = zf.infolist()
 
                   if not entries:
-                      raise ValueError("ZIP archive is empty")
+                      raise ValueError("Archive is empty")
 
                   if len(entries) > 20000:
-                      raise ValueError("Too many ZIP entries")
+                      raise ValueError("Too many archive entries")
 
                   total = sum(e.file_size for e in entries)
 
                   if total > 1024 * 1024 * 1024:
-                      raise ValueError("ZIP exceeds 1 GiB")
+                      raise ValueError("Archive exceeds 1 GiB")
 
                   bad = zf.testzip()
 
                   if bad is not None:
                       raise ValueError(f"CRC error: {bad}")
 
-                  print(f"ZIP validated: {len(entries)} entries")
+                  print(f"Archive OK: {len(entries)} entries")
 
           except Exception as exc:
-              raise SystemExit(f"ZIP validation failed: {exc}")
+              raise SystemExit(f"Archive validation failed: {exc}")
           PY
 
-      - name: Extract project safely
+      - name: Extract ZIP safely
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -158,7 +160,7 @@ jobs:
                       total += entry.file_size
 
                       if total > 1024 * 1024 * 1024:
-                          raise ValueError("ZIP exceeds 1 GiB")
+                          raise ValueError("Archive exceeds 1 GiB")
 
                       target = (destination / Path(*path.parts)).resolve()
 
@@ -167,7 +169,7 @@ jobs:
 
                   zf.extractall(destination)
 
-                  print(f"Extraction successful: {len(entries)} entries")
+                  print(f"Extraction OK: {len(entries)} entries")
 
           except Exception as exc:
               raise SystemExit(f"Extraction failed: {exc}")
@@ -197,14 +199,14 @@ jobs:
             if [[ -f "$dir/gradlew" &&
                   -f "$dir/gradle/wrapper/gradle-wrapper.jar" &&
                   -f "$dir/gradle/wrapper/gradle-wrapper.properties" ]]; then
-
               CANDIDATES+=("$dir")
             fi
           done
 
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
             echo "::error::Expected one Gradle project, found ${#CANDIDATES[@]}"
-            printf '%s\n' "${SETTINGS[@]}"
+            printf 'Settings files:\n%s\n' "${SETTINGS[*]:-none}"
+            printf 'Candidates:\n%s\n' "${CANDIDATES[*]:-none}"
             exit 1
           fi
 
@@ -225,7 +227,6 @@ jobs:
 
           if ! ./gradlew --version --no-daemon \
             > "$GITHUB_WORKSPACE/logs/gradle-version.log" 2>&1; then
-
             echo "::error::Gradle wrapper failed"
             cat "$GITHUB_WORKSPACE/logs/gradle-version.log"
             exit 1
@@ -233,7 +234,6 @@ jobs:
 
           if ! ./gradlew projects --no-daemon --stacktrace \
             > "$GITHUB_WORKSPACE/logs/gradle-projects.log" 2>&1; then
-
             echo "::error::Gradle configuration failed"
             tail -n 120 "$GITHUB_WORKSPACE/logs/gradle-projects.log"
             exit 1
@@ -295,12 +295,20 @@ jobs:
 
           APK="$GITHUB_WORKSPACE/output/TacticForge-debug.apk"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          BT="$SDK/build-tools/35.0.0"
 
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::APK missing"
+          if [[ -z "$SDK" ]]; then
+            echo "::error::Android SDK not found"
             exit 1
           fi
+
+          BT="$SDK/build-tools/35.0.0"
+
+          for tool in aapt apksigner; do
+            if [[ ! -x "$BT/$tool" ]]; then
+              echo "::error::Missing tool: $BT/$tool"
+              exit 1
+            fi
+          done
 
           unzip -tq "$APK" \
             > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
@@ -346,7 +354,7 @@ jobs:
           set -Eeuo pipefail
 
           {
-            echo "# TacticForge Build"
+            echo "# TacticForge APK Build"
             echo
             echo "**Status:** $JOB_STATUS"
             echo
