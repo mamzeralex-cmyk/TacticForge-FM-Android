@@ -1,0 +1,140 @@
+name: TacticForge FM Fix and Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fix-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+
+          archive = "TacticForge-FM-Android-Project.zip"
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  path = PurePosixPath(item.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit("Unsafe ZIP path: " + item.filename)
+                  if item.is_dir():
+                      continue
+                  z.extract(item, "source")
+
+          print("Project extracted")
+          PY
+
+      - name: Find project
+        id: project
+        run: |
+          FILE=$(find source -type f -path '*/app/src/main/assets/index.html' | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "index.html not found"
+            exit 1
+          fi
+
+          echo "html=$FILE" >> "$GITHUB_OUTPUT"
+          echo "project=$(dirname "$(dirname "$(dirname "$(dirname "$FILE")")")")" >> "$GITHUB_OUTPUT"
+
+      - name: Fix JavaScript strings
+        env:
+          HTML_FILE: ${{ steps.project.outputs.html }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["HTML_FILE"])
+          text = path.read_text(encoding="utf-8")
+
+          old1 = "trans='После потери: контрпрессинг.\nПосле отбора: сохранять мяч или ускоряться по ситуации'"
+          new1 = "trans='После потери: контрпрессинг.\\nПосле отбора: сохранять мяч или ускоряться по ситуации'"
+
+          old2 = "trans='После отбора: контратака.\nПосле потери: regroup'"
+          new2 = "trans='После отбора: контратака.\\nПосле потери: regroup'"
+
+          if old1 not in text or old2 not in text:
+              raise SystemExit("Ожидаемые строки не найдены. Исправление остановлено.")
+
+          text = text.replace(old1, new1, 1)
+          text = text.replace(old2, new2, 1)
+
+          path.write_text(text, encoding="utf-8")
+          print("Two JavaScript strings fixed")
+          PY
+
+      - name: Check JavaScript syntax
+        env:
+          HTML_FILE: ${{ steps.project.outputs.html }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          html = Path(os.environ["HTML_FILE"]).read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+
+          if not scripts:
+              raise SystemExit("JavaScript block not found")
+
+          Path("check.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+
+          node --check check.js
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.project }}
+        run: |
+          cd "$PROJECT_DIR"
+
+          cat > "$RUNNER_TEMP/jvm.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              allprojects {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+                  tasks.configureEach { task ->
+                      if (task.class.name.contains("KotlinCompile")) {
+                          if (task.hasProperty("kotlinOptions")) {
+                              task.kotlinOptions.jvmTarget = "17"
+                          }
+                      }
+                  }
+              }
+          }
+          GRADLE
+
+          gradle --init-script "$RUNNER_TEMP/jvm.gradle" --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Fixed-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
+          retention-days: 14
