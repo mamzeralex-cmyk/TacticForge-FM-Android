@@ -1,0 +1,226 @@
+name: TacticForge Classic Manager UI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        shell: bash
+        run: |
+          ZIP="$(find . -type f -name 'TacticForge-FM-Android-Project.zip' | head -n 1)"
+          if [ -z "$ZIP" ]; then
+            echo "Project ZIP not found"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/tforge"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/tforge"
+
+          PROJECT_DIR="$(find "$RUNNER_TEMP/tforge" -type f -name 'settings.gradle.kts' -printf '%h\n' | head -n 1)"
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR="$(find "$RUNNER_TEMP/tforge" -type f -name 'settings.gradle' -printf '%h\n' | head -n 1)"
+          fi
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle project not found"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Inject Classic Manager dashboard
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+
+          project = Path(os.environ["PROJECT_DIR"])
+          html_path = project / "app/src/main/assets/index.html"
+
+          if not html_path.exists():
+              raise SystemExit("index.html not found")
+
+          html = html_path.read_text(encoding="utf-8")
+
+          if "TF_CLASSIC_MANAGER_INJECTED" in html:
+              raise SystemExit("Dashboard already injected")
+
+          injection = r"""
+          <!-- TF_CLASSIC_MANAGER_INJECTED -->
+          <style>
+          #tfHome {
+            position:fixed;
+            inset:0;
+            z-index:999999;
+            overflow:auto;
+            background:#081321;
+            color:#f2f6fc;
+            font-family:Arial,sans-serif;
+            padding:16px;
+            box-sizing:border-box;
+          }
+          #tfHome * { box-sizing:border-box; }
+          .tf-card {
+            background:#122338;
+            border:1px solid #263d55;
+            border-radius:14px;
+            padding:15px;
+            margin-bottom:12px;
+          }
+          .tf-title { font-size:22px;font-weight:bold;margin-bottom:8px; }
+          .tf-muted { color:#9bb0c6;font-size:13px; }
+          .tf-button {
+            background:#16c6b3;
+            border:0;
+            border-radius:10px;
+            color:#071520;
+            font-weight:bold;
+            padding:13px;
+            width:100%;
+            margin-top:8px;
+            font-size:15px;
+          }
+          .tf-nav {
+            position:sticky;
+            bottom:0;
+            background:#0b1828;
+            display:flex;
+            gap:6px;
+            padding:10px 0;
+          }
+          .tf-nav button {
+            flex:1;
+            background:#172a40;
+            color:white;
+            border:0;
+            border-radius:10px;
+            padding:12px 4px;
+          }
+          </style>
+
+          <div id="tfHome">
+            <div class="tf-card">
+              <div class="tf-muted">TACTICFORGE FM</div>
+              <div class="tf-title">Classic Manager</div>
+              <div>⚽ Моя футбольная карьера</div>
+            </div>
+
+            <div class="tf-card">
+              <div class="tf-title">🏟️ Мой клуб</div>
+              <div class="tf-muted">Добро пожаловать, менеджер!</div>
+              <div id="tfClubName">TacticForge FC</div>
+            </div>
+
+            <div class="tf-card">
+              <div class="tf-title">📅 Следующий матч</div>
+              <div>Матч ещё не назначен</div>
+            </div>
+
+            <div class="tf-card">
+              <div class="tf-title">📰 Новости клуба</div>
+              <div class="tf-muted">
+                Начните карьеру и следите за событиями клуба.
+              </div>
+            </div>
+
+            <div class="tf-card">
+              <div class="tf-title">📊 Последние результаты</div>
+              <div class="tf-muted">Результаты появятся после матчей.</div>
+            </div>
+
+            <div class="tf-card">
+              <div class="tf-title">🏆 Турнирная таблица</div>
+              <div class="tf-muted">Турнир ещё не начался.</div>
+            </div>
+
+            <div class="tf-card">
+              <div class="tf-title">💰 Финансы</div>
+              <div class="tf-muted">Бюджет клуба не установлен.</div>
+            </div>
+
+            <div class="tf-nav">
+              <button onclick="tfShowHome()">Главная</button>
+              <button onclick="tfOpenTactics()">Тактика</button>
+            </div>
+          </div>
+
+          <script>
+          (function(){
+            function hideHome(){
+              var home=document.getElementById('tfHome');
+              if(home) home.style.display='none';
+            }
+
+            window.tfShowHome=function(){
+              var home=document.getElementById('tfHome');
+              if(home) home.style.display='block';
+            };
+
+            window.tfOpenTactics=function(){
+              hideHome();
+            };
+          })();
+          </script>
+          """
+
+          if "</body>" not in html.lower():
+              raise SystemExit("HTML body closing tag not found")
+
+          position = html.lower().rfind("</body>")
+          html = html[:position] + injection + html[position:]
+
+          html_path.write_text(html, encoding="utf-8")
+          print("Classic Manager dashboard injected.")
+          print("Modified:", html_path)
+          print("HTML size:", len(html))
+          PY
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+
+          cat > "$RUNNER_TEMP/tforge-jvm.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              allprojects {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+
+                  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                      kotlinOptions.jvmTarget = "17"
+                  }
+              }
+          }
+          GRADLE
+
+          gradle --init-script "$RUNNER_TEMP/tforge-jvm.gradle" --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Classic-Manager-UI-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
