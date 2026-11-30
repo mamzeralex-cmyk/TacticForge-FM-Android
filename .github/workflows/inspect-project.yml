@@ -4,7 +4,7 @@ name: Inspect TacticForge Project
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect:
@@ -17,14 +17,16 @@ jobs:
       - name: Locate project ZIP
         shell: bash
         run: |
-          ZIP=$(find . -maxdepth 2 -name "TacticForge-FM-Android-Project.zip" | head -n 1)
+          ZIP=$(find . -maxdepth 2 -type f \
+            -name "TacticForge-FM-Android-Project.zip" \
+            -print -quit)
 
           if [ -z "$ZIP" ]; then
             echo "Project ZIP not found"
             exit 1
           fi
 
-          echo "Found archive: $ZIP"
+          echo "Found: $ZIP"
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
 
       - name: Extract project
@@ -36,69 +38,59 @@ jobs:
       - name: Create inspection report
         shell: bash
         run: |
-          REPORT="inspection-report.txt"
+          mkdir -p diagnostics
+          REPORT="diagnostics/inspection-report.md"
 
           {
-            echo "TACTICFORGE PROJECT INSPECTION"
-            echo "=============================="
+            echo "# TacticForge Project Inspection"
             echo
-
-            echo "=== PROJECT FILE INVENTORY ==="
+            echo "## Project files"
             find extracted -type f | sort
             echo
-
-            echo "=== SOURCE FILES ==="
-
-            while IFS= read -r file; do
-              [ -f "$file" ] && echo "$file"
-            done < <(
-              find extracted -type f |
-              grep -E '\.(kt|java|html|js|css|json|xml|gradle|kts)$' |
-              sort || true
-            )
-
-            echo
-            echo "=== SOURCE CODE CONTENTS ==="
+            echo "## Source code"
 
             while IFS= read -r file; do
               echo
-              echo "----------------------------------------"
-              echo "FILE: $file"
-              echo "----------------------------------------"
+              echo "### $file"
+              echo
+              echo '```'
               cat "$file"
               echo
+              echo '```'
             done < <(
-              find extracted -type f |
-              grep -E '\.(kt|java|html|js|css|gradle|kts)$' |
-              sort || true
+              find extracted -type f \
+                \( -name '*.kt' -o -name '*.java' \
+                -o -name '*.html' -o -name '*.js' \
+                -o -name '*.css' -o -name '*.xml' \
+                -o -name '*.gradle' -o -name '*.kts' \) \
+                | sort
             )
-
           } > "$REPORT"
 
-          echo "Inspection report created."
-          echo "Report size: $(wc -c < "$REPORT") bytes"
+          echo "Report created:"
+          wc -c "$REPORT"
 
-      - name: Publish report in GitHub Summary
-        if: always()
+      - name: Publish report in repository
         shell: bash
         run: |
-          if [ -f inspection-report.txt ]; then
-            {
-              echo "# TacticForge Project Inspection"
-              echo
-              echo '```text'
-              cat inspection-report.txt
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add diagnostics/inspection-report.md
+
+          if git diff --cached --quiet; then
+            echo "Report has no changes."
           else
-            echo "Inspection report was not created." >> "$GITHUB_STEP_SUMMARY"
+            git commit -m "Add TacticForge inspection report"
+            git push
           fi
 
-      - name: Upload inspection report
+      - name: Upload backup report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Inspection
-          path: inspection-report.txt
+          path: diagnostics/inspection-report.md
           if-no-files-found: warn
           retention-days: 14
