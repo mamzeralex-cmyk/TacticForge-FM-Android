@@ -305,11 +305,7 @@ jobs:
           set -Eeuo pipefail
           cd "$PROJECT_DIR"
 
-          if ! ./gradlew \
-            --no-daemon \
-            --stacktrace \
-            --warning-mode all \
-            assembleDebug \
+          if ! ./gradlew --no-daemon --stacktrace --warning-mode all assembleDebug \
             2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-build.log"; then
             echo "::error::Gradle assembleDebug failed."
             tail -n 160 "$GITHUB_WORKSPACE/logs/gradle-build.log" || true
