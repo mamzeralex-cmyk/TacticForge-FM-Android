@@ -1,0 +1,62 @@
+name: Check TacticForge Source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inspect source ZIP
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive = Path("TacticForge-FM-Android-Project.zip")
+
+          if not archive.exists():
+              raise SystemExit("ERROR: Project ZIP not found")
+
+          print("ZIP FOUND:", archive.stat().st_size, "bytes")
+
+          with ZipFile(archive) as z:
+              files = z.namelist()
+
+              matches = [
+                  f for f in files
+                  if f.endswith("app/src/main/assets/index.html")
+              ]
+
+              print("INDEX.HTML FOUND:", len(matches))
+
+              if len(matches) != 1:
+                  raise SystemExit("Expected exactly one index.html")
+
+              html = z.read(matches[0]).decode(
+                  "utf-8", errors="replace"
+              )
+
+              print("SOURCE:", matches[0])
+              print("HTML SIZE:", len(html))
+
+              for item in (
+                  "homeDashboard",
+                  "tacticsDashboard",
+                  "navHome",
+                  "navPitch",
+                  "Главная",
+                  "Тактика"
+              ):
+                  print(item, "=", html.count(item))
+
+          print("SOURCE CHECK COMPLETE")
+          PY
