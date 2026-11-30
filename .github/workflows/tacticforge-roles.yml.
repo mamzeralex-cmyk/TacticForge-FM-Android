@@ -15,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,19 +27,15 @@ jobs:
           import zipfile
           from pathlib import PurePosixPath
 
-          archive = "TacticForge-FM-Android-Project.zip"
-
-          with zipfile.ZipFile(archive) as z:
+          with zipfile.ZipFile("TacticForge-FM-Android-Project.zip") as z:
               for item in z.infolist():
-                  path = PurePosixPath(item.filename)
-                  if path.is_absolute() or ".." in path.parts:
-                      raise SystemExit("Unsafe ZIP path: " + item.filename)
+                  p = PurePosixPath(item.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit("Unsafe ZIP path")
                   z.extract(item, "source")
-
-          print("Project extracted")
           PY
 
-      - name: Locate HTML
+      - name: Locate project
         id: project
         run: |
           FILE=$(find source -type f -path '*/app/src/main/assets/index.html' | head -n 1)
@@ -48,9 +44,9 @@ jobs:
             exit 1
           fi
           echo "html=$FILE" >> "$GITHUB_OUTPUT"
-          echo "project=$(dirname "$(dirname "$(dirname "$(dirname "$FILE")")")")" >> "$GITHUB_OUTPUT"
+          echo "dir=$(dirname "$(dirname "$(dirname "$(dirname "$FILE")")")")" >> "$GITHUB_OUTPUT"
 
-      - name: Add position-based role selector
+      - name: Update role selector
         env:
           HTML_FILE: ${{ steps.project.outputs.html }}
         run: |
@@ -61,64 +57,69 @@ jobs:
           path = Path(os.environ["HTML_FILE"])
           html = path.read_text(encoding="utf-8")
 
-          old_editors = """function renderEditors(){document.getElementById('roleEditors').innerHTML=positions.map(p=>`<div class="playerEdit"><b>${p.pos}</b><label>Роль</label><select onchange="roles['${p.pos}']=this.value;drawField();renderRoleList()">${roleOptions.map(r=>`<option ${r===roles[p.pos]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`).join('')}
-          function editRole(pos){let val=prompt('Роль игрока ('+pos+')',roles[pos]);if(val){roles[pos]=val;drawField();renderEditors();renderRoleList()}}"""
+          old_render = """function renderEditors(){document.getElementById('roleEditors').innerHTML=positions.map(p=>`<div class="playerEdit"><b>${p.pos}</b><label>Роль</label><select onchange="roles['${p.pos}']=this.value;drawField();renderRoleList()">${roleOptions.map(r=>`<option ${r===roles[p.pos]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`).join('')}"""
 
-          new_editors = """function roleOptionsFor(pos){
+          new_render = """function roleOptionsFor(pos){
             const groups={
               GK:['Goalkeeper','Sweeper Keeper (Support)'],
               DEF:['Full-Back (Defend)','Full-Back (Support)','Wing-Back (Support)','Wing-Back (Attack)','Inverted Wing-Back','Central Defender','Ball-Playing Defender','Stopper'],
-              DM:['Defensive Midfielder','Defensive Midfielder (Defend)','Anchor','Half Back','Deep-Lying Playmaker','Central Midfielder'],
-              CM:['Deep-Lying Playmaker','Box-to-Box Midfielder','Central Midfielder','Central Midfielder (Support)','Advanced Playmaker','Mezzala','Defensive Midfielder'],
-              WIDE:['Winger (Attack)','Winger (Support)','Inside Forward','Inside Forward (Attack)','Inverted Winger','Wide Playmaker','Wing-Back (Support)'],
+              DM:['Defensive Midfielder (Defend)','Anchor','Half Back','Deep-Lying Playmaker','Central Midfielder'],
+              CM:['Deep-Lying Playmaker','Box-to-Box Midfielder','Central Midfielder','Advanced Playmaker','Mezzala'],
+              WIDE:['Winger (Attack)','Winger (Support)','Inside Forward','Inverted Winger','Wide Playmaker','Wing-Back (Support)','Wing-Back (Attack)'],
               AM:['Attacking Midfielder','Advanced Playmaker','Shadow Striker','Wide Playmaker'],
               ST:['Pressing Forward','Advanced Forward','Complete Forward','Target Forward']
             };
-            let group=pos==='GK'?'GK':
-              ['LB','RB','LCB','RCB','CB','LWB','RWB'].includes(pos)?'DEF':
-              ['DM','DM1','DM2'].includes(pos)?'DM':
-              ['LCM','RCM'].includes(pos)?'CM':
-              ['LM','RM','LW','RW'].includes(pos)?'WIDE':
-              ['AM','LAM','RAM'].includes(pos)?'AM':'ST';
+            let group='ST';
+            if(pos==='GK') group='GK';
+            else if(['LB','RB','LCB','RCB','CB','LWB','RWB'].includes(pos)) group='DEF';
+            else if(['DM','DM1','DM2'].includes(pos)) group='DM';
+            else if(['LCM','RCM'].includes(pos)) group='CM';
+            else if(['LM','RM','LW','RW'].includes(pos)) group='WIDE';
+            else if(['AM','LAM','RAM'].includes(pos)) group='AM';
             return groups[group];
           }
           function renderEditors(){
             document.getElementById('roleEditors').innerHTML=positions.map(p=>{
-              const options=roleOptionsFor(p.pos);
-              if(!options.includes(roles[p.pos])) options.unshift(roles[p.pos]);
-              return `<div class="playerEdit" data-position="${p.pos}"><b>${p.pos}</b><label>Роль</label><select data-position="${p.pos}" onchange="roles['${p.pos}']=this.value;drawField();renderRoleList()">${options.map(r=>`<option value="${esc(r)}" ${r===roles[p.pos]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`;
+              let options=roleOptionsFor(p.pos);
+              if(roles[p.pos]&&!options.includes(roles[p.pos])) options.unshift(roles[p.pos]);
+              return `<div class="playerEdit"><b>${esc(p.pos)}</b><label>Роль</label><select data-position="${esc(p.pos)}" onchange="roles['${p.pos}']=this.value;drawField();renderRoleList()">${options.map(r=>`<option value="${esc(r)}" ${r===roles[p.pos]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`;
             }).join('');
-          }
-          function editRole(pos){
-            const select=document.querySelector('#roleEditors select[data-position="'+pos+'"]');
+          }"""
+
+          old_edit = """function editRole(pos){let val=prompt('Роль игрока ('+pos+')',roles[pos]);if(val){roles[pos]=val;drawField();renderEditors();renderRoleList()}}"""
+
+          new_edit = """function editRole(pos){
+            const select=[...document.querySelectorAll('#roleEditors select')].find(x=>x.dataset.position===pos);
             if(!select)return;
             select.scrollIntoView({behavior:'smooth',block:'center'});
             select.focus();
             select.click();
           }"""
 
-          if old_editors not in html:
-              raise SystemExit("Исходный блок редактора ролей не найден. Файл не изменён.")
+          if html.count(old_render) != 1:
+              raise SystemExit("Не найден точный исходный renderEditors")
+          if html.count(old_edit) != 1:
+              raise SystemExit("Не найдена точная исходная editRole")
 
-          html = html.replace(old_editors, new_editors, 1)
-          path.write_text(html, encoding="utf-8")
+          html=html.replace(old_render,new_render,1)
+          html=html.replace(old_edit,new_edit,1)
+
+          path.write_text(html,encoding="utf-8")
           print("Role selector updated")
           PY
 
-      - name: Check JavaScript syntax
+      - name: Check JavaScript
         env:
           HTML_FILE: ${{ steps.project.outputs.html }}
         run: |
           python3 - <<'PY'
-          import os
-          import re
+          import os,re
           from pathlib import Path
-
-          html = Path(os.environ["HTML_FILE"]).read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          html=Path(os.environ["HTML_FILE"]).read_text(encoding="utf-8")
+          scripts=re.findall(r"<script>(.*?)</script>",html,re.S)
           if not scripts:
               raise SystemExit("JavaScript not found")
-          Path("check.js").write_text("\n".join(scripts), encoding="utf-8")
+          Path("check.js").write_text("\n".join(scripts),encoding="utf-8")
           PY
           node --check check.js
 
@@ -129,7 +130,7 @@ jobs:
 
       - name: Build APK
         env:
-          PROJECT_DIR: ${{ steps.project.outputs.project }}
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
         run: |
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
