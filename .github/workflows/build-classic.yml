@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "TacticForge_FM_index.html"
+      - "TacticForge-FM-Android-Project.zip"
       - ".github/workflows/build-classic.yml"
 
 permissions:
@@ -18,30 +19,63 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract project
+      - name: Check tools and locate project archive
+        shell: bash
         run: |
-          set -e
-          ZIP="TacticForge-FM-Android-Project.zip"
-          test -f "$ZIP"
-          mkdir extracted
-          unzip -q "$ZIP" -d extracted
+          set -Eeuo pipefail
 
-      - name: Locate Android project
-        run: |
-          set -e
-          PROJECT=$(find extracted -type f -name settings.gradle.kts \
-            -exec dirname {} \; | head -n 1)
-          test -n "$PROJECT"
-          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
-          echo "Project found: $PROJECT"
+          echo "Repository files:"
+          ls -la
 
-      - name: Install new interface
+          ZIP_PATH="$(find . -maxdepth 3 -type f -iname '*.zip' -print -quit)"
+
+          if [[ -z "$ZIP_PATH" ]]; then
+            echo "::error::No ZIP archive found."
+            exit 1
+          fi
+
+          echo "Using project archive: $ZIP_PATH"
+
+          mkdir -p "$RUNNER_TEMP/tf-project"
+          unzip -q "$ZIP_PATH" -d "$RUNNER_TEMP/tf-project"
+
+          if [[ ! -f "TacticForge_FM_index.html" ]]; then
+            echo "::error::New HTML file is missing."
+            exit 1
+          fi
+
+      - name: Locate Android project and install interface
+        shell: bash
         run: |
-          set -e
-          TARGET="$PROJECT_DIR/app/src/main/assets"
-          mkdir -p "$TARGET"
-          test -f TacticForge_FM_index.html
-          cp TacticForge_FM_index.html "$TARGET/index.html"
+          set -Eeuo pipefail
+
+          ROOT="$RUNNER_TEMP/tf-project"
+
+          PROJECT_DIR="$(find "$ROOT" -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -print \
+            | while IFS= read -r settings; do
+                candidate="$(dirname "$settings")"
+                if [[ -f "$candidate/app/build.gradle" || -f "$candidate/app/build.gradle.kts" ]]; then
+                  echo "$candidate"
+                  break
+                fi
+              done)"
+
+          if [[ -z "$PROJECT_DIR" ]]; then
+            echo "::error::Android project not found."
+            find "$ROOT" -maxdepth 6 -type f | head -120
+            exit 1
+          fi
+
+          ASSETS="$PROJECT_DIR/app/src/main/assets"
+          mkdir -p "$ASSETS"
+
+          cp TacticForge_FM_index.html "$ASSETS/index.html"
+
+          test -s "$ASSETS/index.html"
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "New interface installed successfully."
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -57,12 +91,30 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
+
+      - name: Locate APK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+
+          if [[ -z "$APK" ]]; then
+            echo "::error::APK not found."
+            exit 1
+          fi
+
+          mkdir -p apk-output
+          cp "$APK" apk-output/TacticForge-Classic-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Classic-APK
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          path: apk-output/TacticForge-Classic-debug.apk
           if-no-files-found: error
