@@ -14,31 +14,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract project
+      - name: Extract Android project
         shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 3 -type f -name "TacticForge-FM-Android-Project.zip" -print -quit)
+          ZIP_FILE=$(find . -type f -name "TacticForge-FM-Android-Project.zip" -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
             echo "ERROR: Project ZIP not found"
             exit 1
           fi
 
-          mkdir -p project
-          unzip -q "$ZIP_FILE" -d project
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
 
-          SETTINGS_FILE=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          SETTINGS=$(find extracted -type f -name settings.gradle.kts -print -quit)
 
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: Gradle settings file not found"
-            find project -maxdepth 4 -type f | head -100
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            find extracted -maxdepth 5 -type f
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project found: $PROJECT_DIR"
+          echo "Project directory: $PROJECT_DIR"
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Inject Classic Manager dashboard
         shell: bash
@@ -51,14 +62,12 @@ jobs:
           html = root / "app/src/main/assets/index.html"
 
           if not html.exists():
-              raise SystemExit(f"ERROR: HTML not found: {html}")
+              raise SystemExit("ERROR: index.html not found")
 
           source = html.read_text(encoding="utf-8")
           marker = "TF_CLASSIC_MANAGER_INJECTED"
 
-          if marker in source:
-              print("Dashboard already injected")
-          else:
+          if marker not in source:
               injection = """
           <!-- TF_CLASSIC_MANAGER_INJECTED -->
           <style>
@@ -73,11 +82,7 @@ jobs:
             padding: 18px;
             box-sizing: border-box;
           }
-
-          #tfHome h1 {
-            color: #35d0c3;
-          }
-
+          #tfHome h1 { color: #35d0c3; }
           #tfHome .tf-card {
             background: #10243d;
             border: 1px solid #24415f;
@@ -85,7 +90,6 @@ jobs:
             padding: 15px;
             margin: 12px 0;
           }
-
           #tfHome button {
             background: #19a99f;
             color: white;
@@ -138,61 +142,38 @@ jobs:
           """
 
               if "</body>" not in source:
-                  raise SystemExit("ERROR: HTML body closing tag not found")
+                  raise SystemExit("ERROR: HTML closing body tag not found")
 
               source = source.replace("</body>", injection + "\n</body>", 1)
               html.write_text(source, encoding="utf-8")
 
           if marker not in html.read_text(encoding="utf-8"):
-              raise SystemExit("ERROR: Dashboard injection verification failed")
+              raise SystemExit("ERROR: Dashboard injection failed")
 
           print("Dashboard injection verified")
           PY
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Find Gradle Wrapper
-        shell: bash
-        run: |
-          GRADLEW=$(find "$PROJECT_DIR" -type f -name gradlew -print -quit)
-
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found in extracted project"
-            echo "Project files:"
-            find "$PROJECT_DIR" -maxdepth 5 -type f | head -150
-            exit 1
-          fi
-
-          GRADLE_DIR=$(dirname "$GRADLEW")
-          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
-
-          chmod +x "$GRADLEW"
-          echo "Gradle Wrapper found: $GRADLEW"
-
       - name: Build APK
         shell: bash
         run: |
-          cd "$GRADLE_DIR"
-          ./gradlew assembleDebug
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
 
       - name: Verify APK
         shell: bash
         run: |
-          APK=$(find "$PROJECT_DIR" -type f -path "*/build/outputs/apk/debug/*.apk" -print -quit)
+          APK=$(find "$PROJECT_DIR" -type f \
+            -path "*/build/outputs/apk/debug/*.apk" -print -quit)
 
           if [ -z "$APK" ]; then
-            echo "ERROR: APK not found"
+            echo "ERROR: APK was not created"
             exit 1
           fi
 
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           ls -lh "$APK"
 
-      - name: Upload Classic Manager APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Classic-Manager-UI-APK
