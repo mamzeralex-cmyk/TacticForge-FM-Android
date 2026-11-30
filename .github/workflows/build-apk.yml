@@ -2,7 +2,6 @@ name: Build TacticForge FM APK
 
 on:
   workflow_dispatch:
-
   push:
     branches:
       - main
@@ -32,9 +31,8 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      # --------------------------------------------------
-      # 1. Prepare environment
-      # --------------------------------------------------
+
+      # 1. Repository
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,33 +47,55 @@ jobs:
           echo "Build started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
             | tee "$LOG_DIR/workflow.log"
 
-      - name: Set up Java
+      # 2. Java
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # 3. Android SDK
 
-      # --------------------------------------------------
-      # 2. Install Android SDK
-      # --------------------------------------------------
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          accept-android-sdk-licenses: false
+          log-accepted-android-sdk-licenses: false
+          packages: ''
 
       - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
 
+          SDKMANAGER="$(command -v sdkmanager)"
+
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager not found."
+            exit 1
+          fi
+
+          echo "Using sdkmanager: $SDKMANAGER"
+
           set +e
-          yes | sdkmanager --licenses > "$LOG_DIR/licenses.log" 2>&1
-          sdk_status=${PIPESTATUS[1]}
+          yes | "$SDKMANAGER" --licenses \
+            > "$LOG_DIR/licenses.log" 2>&1
+
+          LICENSE_STATUS=${PIPESTATUS[1]}
           set -e
 
-          if [[ "$sdk_status" -ne 0 ]]; then
-            echo "::error::Android SDK license acceptance failed."
+          if [[ "$LICENSE_STATUS" -ne 0 ]]; then
+            echo "::error::Failed to accept Android SDK licenses."
             tail -n 100 "$LOG_DIR/licenses.log" || true
-            exit "$sdk_status"
+            exit "$LICENSE_STATUS"
+          fi
+
+          if grep -q "not accepted" "$LOG_DIR/licenses.log"; then
+            echo "::error::Some Android SDK licenses were not accepted."
+            tail -n 100 "$LOG_DIR/licenses.log"
+            exit 1
           fi
 
           echo "Android SDK licenses accepted." \
@@ -101,11 +121,9 @@ jobs:
           echo "Android SDK packages installed." \
             | tee -a "$LOG_DIR/workflow.log"
 
-      # --------------------------------------------------
-      # 3. Validate and extract project archive
-      # --------------------------------------------------
+      # 4. Validate project archive
 
-      - name: Validate project ZIP
+      - name: Validate and extract project ZIP
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -150,10 +168,7 @@ jobs:
                           raise ValueError(f"Invalid path: {name!r}")
 
                       is_dir = entry.is_dir() or name.endswith("/")
-                      parts = (
-                          name[:-1].split("/")
-                          if is_dir else name.split("/")
-                      )
+                      parts = name[:-1].split("/") if is_dir else name.split("/")
 
                       if (
                           name.startswith("/")
@@ -172,14 +187,10 @@ jobs:
                       file_type = stat.S_IFMT(mode)
 
                       if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
-                          raise ValueError(
-                              f"Unsupported file type: {name}"
-                          )
+                          raise ValueError(f"Unsupported file type: {name}")
 
                       if entry.flag_bits & 0x1:
-                          raise ValueError(
-                              f"Encrypted file rejected: {name}"
-                          )
+                          raise ValueError(f"Encrypted file: {name}")
 
                       if is_dir and file_type == stat.S_IFREG:
                           raise ValueError(f"Directory mismatch: {name}")
@@ -187,45 +198,33 @@ jobs:
                       if not is_dir and file_type == stat.S_IFDIR:
                           raise ValueError(f"File mismatch: {name}")
 
-                      if entry.file_size < 0 or entry.compress_size < 0:
-                          raise ValueError(f"Invalid size: {name}")
-
                       planned[clean_name] = is_dir
 
                       if not is_dir:
                           declared_size += entry.file_size
 
                           if declared_size > MAX_SIZE:
-                              raise ValueError(
-                                  "Expanded archive exceeds 1 GiB"
-                              )
+                              raise ValueError("ZIP exceeds 1 GiB")
 
                   for name, is_dir in planned.items():
                       parts = PurePosixPath(name).parts
 
                       for index in range(1, len(parts)):
-                          parent = PurePosixPath(
-                              *parts[:index]
-                          ).as_posix()
+                          parent = PurePosixPath(*parts[:index]).as_posix()
 
                           if parent in planned and not planned[parent]:
-                              raise ValueError(
-                                  f"File/directory collision: {parent}"
-                              )
+                              raise ValueError(f"Path collision: {parent}")
 
-                      if not is_dir:
-                          if any(
-                              other.startswith(name + "/")
-                              for other in planned
-                          ):
-                              raise ValueError(
-                                  f"File/directory collision: {name}"
-                              )
+                      if not is_dir and any(
+                          other.startswith(name + "/")
+                          for other in planned
+                      ):
+                          raise ValueError(f"Path collision: {name}")
 
                   bad_entry = archive.testzip()
 
-                  if bad_entry is not None:
-                      raise ValueError(f"CRC check failed: {bad_entry}")
+                  if bad_entry:
+                      raise ValueError(f"CRC error: {bad_entry}")
 
                   actual_size = 0
                   extracted_files = 0
@@ -233,28 +232,21 @@ jobs:
                   for entry in entries:
                       name = entry.filename
                       is_dir = entry.is_dir() or name.endswith("/")
-                      relative_name = name[:-1] if is_dir else name
+                      relative = name[:-1] if is_dir else name
 
-                      target = (
-                          destination / relative_name
-                      ).resolve()
+                      target = (destination / relative).resolve()
 
                       if (
                           target != destination
                           and destination not in target.parents
                       ):
-                          raise ValueError(
-                              f"Path traversal rejected: {name}"
-                          )
+                          raise ValueError(f"Path traversal: {name}")
 
                       if is_dir:
                           target.mkdir(parents=True, exist_ok=True)
                           continue
 
-                      target.parent.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
+                      target.parent.mkdir(parents=True, exist_ok=True)
 
                       written = 0
 
@@ -270,37 +262,28 @@ jobs:
                                   actual_size += len(chunk)
 
                                   if actual_size > MAX_SIZE:
-                                      raise ValueError(
-                                          "Actual extracted data exceeds 1 GiB"
-                                      )
+                                      raise ValueError("Extraction exceeds 1 GiB")
 
                                   output_file.write(chunk)
 
                       if written != entry.file_size:
-                          raise ValueError(
-                              f"Extracted size mismatch: {name}"
-                          )
+                          raise ValueError(f"Size mismatch: {name}")
 
                       extracted_files += 1
 
           except Exception as exc:
-              raise SystemExit(
-                  f"ZIP validation failed: {exc}"
-              )
+              raise SystemExit(f"ZIP extraction failed: {exc}")
 
           print(
               f"ZIP verified: {len(entries)} entries, "
-              f"{extracted_files} files, "
-              f"{actual_size} bytes"
+              f"{extracted_files} files, {actual_size} bytes"
           )
           PY
 
-          echo "Project archive extracted successfully." \
+          echo "Project extracted successfully." \
             | tee -a "$LOG_DIR/workflow.log"
 
-      # --------------------------------------------------
-      # 4. Locate Android project
-      # --------------------------------------------------
+      # 5. Find Gradle project
 
       - name: Find Android Gradle project
         id: locate
@@ -339,11 +322,8 @@ jobs:
 
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one Android Gradle project."
-            echo "Found: ${#CANDIDATES[@]}"
-
-            printf 'Valid projects:\n'
+            printf 'Found projects:\n'
             printf '  %s\n' "${CANDIDATES[@]:-none}"
-
             exit 1
           fi
 
@@ -356,9 +336,7 @@ jobs:
           echo "Selected project: $PROJECT_DIR" \
             | tee -a "$LOG_DIR/workflow.log"
 
-      # --------------------------------------------------
-      # 5. Build APK
-      # --------------------------------------------------
+      # 6. Check Gradle
 
       - name: Check Gradle wrapper
         shell: bash
@@ -371,6 +349,8 @@ jobs:
 
           ./gradlew --version \
             2>&1 | tee "$GITHUB_WORKSPACE/$LOG_DIR/gradle-version.log"
+
+      # 7. Build APK
 
       - name: Build debug APK
         shell: bash
@@ -392,25 +372,23 @@ jobs:
             assembleDebug \
             2>&1 | tee "$GITHUB_WORKSPACE/$LOG_DIR/gradle-build.log"
 
-          gradle_status=${PIPESTATUS[0]}
+          GRADLE_STATUS=${PIPESTATUS[0]}
 
           set -e
 
-          if [[ "$gradle_status" -ne 0 ]]; then
+          if [[ "$GRADLE_STATUS" -ne 0 ]]; then
             echo "::error::Gradle build failed."
 
             tail -n 160 \
               "$GITHUB_WORKSPACE/$LOG_DIR/gradle-build.log" || true
 
-            exit "$gradle_status"
+            exit "$GRADLE_STATUS"
           fi
 
           echo "Gradle build completed." \
             | tee -a "$GITHUB_WORKSPACE/$LOG_DIR/workflow.log"
 
-      # --------------------------------------------------
-      # 6. Verify APK
-      # --------------------------------------------------
+      # 8. Verify APK
 
       - name: Verify and collect APK
         shell: bash
@@ -452,7 +430,7 @@ jobs:
           APK="${APK_FILES[0]}"
 
           if [[ ! -s "$APK" ]]; then
-            echo "::error::APK file is empty."
+            echo "::error::APK is empty."
             exit 1
           fi
 
@@ -474,18 +452,15 @@ jobs:
           done
 
           if [[ -z "$BUILD_TOOLS_DIR" ]]; then
-            echo "::error::No suitable Android Build Tools found."
+            echo "::error::Suitable Build Tools not found."
             exit 1
           fi
 
           "$BUILD_TOOLS_DIR/aapt" dump badging "$APK" \
             > "$GITHUB_WORKSPACE/$LOG_DIR/apk-metadata.log"
 
-          if ! grep -q '^package:' \
-            "$GITHUB_WORKSPACE/$LOG_DIR/apk-metadata.log"; then
-            echo "::error::APK package metadata is missing."
-            exit 1
-          fi
+          grep -q '^package:' \
+            "$GITHUB_WORKSPACE/$LOG_DIR/apk-metadata.log"
 
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK" \
             > "$GITHUB_WORKSPACE/$LOG_DIR/apk-signature.log" 2>&1
@@ -498,9 +473,7 @@ jobs:
           echo "APK verified successfully." \
             | tee -a "$GITHUB_WORKSPACE/$LOG_DIR/workflow.log"
 
-      # --------------------------------------------------
-      # 7. Upload artifacts
-      # --------------------------------------------------
+      # 9. Upload APK
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -519,9 +492,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      # --------------------------------------------------
-      # 8. Build summary
-      # --------------------------------------------------
+      # 10. Summary
 
       - name: Write build summary
         if: always()
