@@ -1,13 +1,11 @@
 name: Build TacticForge FM APK
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-    paths:
-      - "TacticForge-FM-Android-Project.zip"
-      - ".github/workflows/build-apk.yml"
-  workflow_dispatch:
+      - master
 
 permissions:
   contents: read
@@ -20,7 +18,7 @@ jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -31,7 +29,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p project output logs
-          echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] Build started" > logs/workflow.log
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -42,23 +39,32 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          if ! sdkmanager --licenses < <(yes) > logs/licenses.log 2>&1; then
-            echo "::warning::Android license command returned a non-zero status."
+          set +o pipefail
+          yes | sdkmanager --licenses > logs/licenses.log 2>&1
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+
+          if [[ "$LICENSE_STATUS" -ne 0 ]]; then
+            echo "::error::Android SDK license acceptance failed."
             tail -n 40 logs/licenses.log || true
+            exit 1
           fi
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -Eeuo pipefail
 
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             2>&1 | tee logs/sdk-install.log
-
-          echo "Android SDK installation completed." | tee -a logs/workflow.log
 
       - name: Validate project ZIP
         shell: bash
@@ -67,56 +73,52 @@ jobs:
 
           ZIP_FILE="TacticForge-FM-Android-Project.zip"
 
-          if [[ ! -f "$ZIP_FILE" || ! -s "$ZIP_FILE" ]]; then
-            echo "::error::Project ZIP is missing or empty."
+          if [[ ! -f "$ZIP_FILE" ]]; then
+            echo "::error::Project ZIP not found: $ZIP_FILE"
             exit 1
           fi
 
-          python3 - "$ZIP_FILE" <<'PY'
-          import sys
+          python - <<'PY'
           import zipfile
+          from pathlib import Path
 
-          archive_path = sys.argv[1]
+          archive_path = Path("TacticForge-FM-Android-Project.zip")
 
-          try:
-              with zipfile.ZipFile(archive_path) as archive:
-                  entries = archive.infolist()
+          if archive_path.stat().st_size == 0:
+              raise SystemExit("ZIP file is empty")
 
-                  if not entries:
-                      raise ValueError("ZIP archive contains no entries")
+          with zipfile.ZipFile(archive_path, "r") as archive:
+              entries = archive.infolist()
 
-                  if len(entries) > 20000:
-                      raise ValueError("ZIP contains more than 20000 entries")
+              if not entries:
+                  raise SystemExit("ZIP archive contains no entries")
 
-                  expanded_size = sum(
-                      item.file_size for item in entries
-                  )
+              if len(entries) > 20000:
+                  raise SystemExit("ZIP contains more than 20000 entries")
 
-                  if expanded_size > 1024**3:
-                      raise ValueError("Expanded ZIP exceeds 1 GiB")
+              expanded_size = sum(entry.file_size for entry in entries)
 
-                  bad_entry = archive.testzip()
+              if expanded_size > 1024**3:
+                  raise SystemExit("Expanded ZIP exceeds 1 GiB")
 
-                  if bad_entry:
-                      raise ValueError(
-                          f"Corrupted ZIP entry: {bad_entry}"
-                      )
+              bad_file = archive.testzip()
 
-          except Exception as exc:
-              raise SystemExit(f"ZIP validation failed: {exc}")
+              if bad_file is not None:
+                  raise SystemExit(f"ZIP CRC check failed: {bad_file}")
 
-          print(
-              f"ZIP validation successful: "
-              f"{len(entries)} entries, {expanded_size} bytes"
-          )
+              print(
+                  f"ZIP validation successful: "
+                  f"{len(entries)} entries, {expanded_size} bytes"
+              )
           PY
 
-      - name: Extract project safely
+      - name: Extract project ZIP safely
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          python3 - <<'PY'
+          python - <<'PY'
+          import os
           import stat
           import zipfile
           from pathlib import Path, PurePosixPath
@@ -127,10 +129,10 @@ jobs:
           destination.mkdir(parents=True, exist_ok=True)
 
           max_size = 1024**3
-          planned = {}
           total_size = 0
+          planned = set()
 
-          with zipfile.ZipFile(archive_path) as archive:
+          with zipfile.ZipFile(archive_path, "r") as archive:
               entries = archive.infolist()
 
               for entry in entries:
@@ -139,23 +141,42 @@ jobs:
                   if not raw_name or "\x00" in raw_name:
                       raise SystemExit("Invalid ZIP entry name")
 
-                  normalized = raw_name.replace("\\", "/")
-                  relative = PurePosixPath(normalized)
-
-                  if relative.is_absolute() or ".." in relative.parts:
+                  if "\\" in raw_name:
                       raise SystemExit(
-                          f"Unsafe ZIP path: {raw_name}"
+                          f"Backslash in ZIP path rejected: {raw_name}"
                       )
 
-                  if relative.parts and ":" in relative.parts[0]:
+                  path = PurePosixPath(raw_name)
+
+                  if path.is_absolute():
                       raise SystemExit(
-                          f"Windows drive path rejected: {raw_name}"
+                          f"Absolute ZIP path rejected: {raw_name}"
                       )
 
-                  clean_name = relative.as_posix().rstrip("/")
+                  if any(part in ("", ".", "..") for part in raw_name.split("/")):
+                      if entry.is_dir() and raw_name.endswith("/"):
+                          parts = raw_name[:-1].split("/")
+                      else:
+                          parts = raw_name.split("/")
 
-                  if not clean_name or clean_name == ".":
-                      continue
+                      if any(part in ("", ".", "..") for part in parts):
+                          raise SystemExit(
+                              f"Unsafe ZIP path rejected: {raw_name}"
+                          )
+
+                  clean_name = str(path)
+
+                  if clean_name in ("", "."):
+                      raise SystemExit(
+                          f"Invalid ZIP path: {raw_name}"
+                      )
+
+                  target = (destination / clean_name).resolve()
+
+                  if target != destination and destination not in target.parents:
+                      raise SystemExit(
+                          f"ZIP path escapes destination: {raw_name}"
+                      )
 
                   mode = entry.external_attr >> 16
                   file_type = stat.S_IFMT(mode)
@@ -168,7 +189,7 @@ jobs:
                   if file_type not in (
                       0,
                       stat.S_IFREG,
-                      stat.S_IFDIR
+                      stat.S_IFDIR,
                   ):
                       raise SystemExit(
                           f"Special file rejected: {raw_name}"
@@ -176,12 +197,12 @@ jobs:
 
                   if entry.flag_bits & 0x1:
                       raise SystemExit(
-                          f"Encrypted ZIP entry: {raw_name}"
+                          f"Encrypted ZIP entry rejected: {raw_name}"
                       )
 
                   is_directory = (
                       entry.is_dir()
-                      or normalized.endswith("/")
+                      or raw_name.endswith("/")
                       or file_type == stat.S_IFDIR
                   )
 
@@ -190,87 +211,52 @@ jobs:
                           f"Duplicate ZIP path: {clean_name}"
                       )
 
-                  planned[clean_name] = is_directory
-
-                  total_size += entry.file_size
-
-                  if total_size > max_size:
-                      raise SystemExit(
-                          "Expanded archive exceeds 1 GiB"
-                      )
-
-              for name, is_directory in planned.items():
-                  parts = PurePosixPath(name).parts
-
-                  for index in range(1, len(parts)):
-                      parent = PurePosixPath(
-                          *parts[:index]
-                      ).as_posix()
-
-                      if parent in planned and not planned[parent]:
-                          raise SystemExit(
-                              f"File/directory collision: {parent}"
-                          )
+                  planned.add(clean_name)
 
                   if not is_directory:
-                      prefix = name + "/"
+                      total_size += entry.file_size
 
-                      if any(
-                          other.startswith(prefix)
-                          for other in planned
-                      ):
+                      if total_size > max_size:
                           raise SystemExit(
-                              f"File/directory collision: {name}"
+                              "Expanded archive exceeds 1 GiB"
                           )
 
               for entry in entries:
-                  normalized = entry.filename.replace("\\", "/")
-                  relative = PurePosixPath(normalized)
-                  clean_name = relative.as_posix().rstrip("/")
+                  raw_name = entry.filename
+                  path = PurePosixPath(raw_name)
+                  clean_name = str(path)
+                  target = destination / clean_name
 
-                  if not clean_name or clean_name == ".":
+                  mode = entry.external_attr >> 16
+                  file_type = stat.S_IFMT(mode)
+
+                  is_directory = (
+                      entry.is_dir()
+                      or raw_name.endswith("/")
+                      or file_type == stat.S_IFDIR
+                  )
+
+                  if is_directory:
+                      target.mkdir(parents=True, exist_ok=True)
                       continue
 
-                  target = (
-                      destination / Path(*relative.parts)
-                  ).resolve()
+                  target.parent.mkdir(parents=True, exist_ok=True)
 
-                  if (
-                      target != destination
-                      and destination not in target.parents
-                  ):
-                      raise SystemExit(
-                          f"Path traversal rejected: {entry.filename}"
-                      )
+                  with archive.open(entry, "r") as source:
+                      with target.open("xb") as output:
+                          while True:
+                              chunk = source.read(1024 * 1024)
 
-                  if planned[clean_name]:
-                      target.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
-                  else:
-                      target.parent.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
+                              if not chunk:
+                                  break
 
-                      with archive.open(entry) as source:
-                          with target.open("xb") as output:
-                              while True:
-                                  chunk = source.read(1024 * 1024)
-
-                                  if not chunk:
-                                      break
-
-                                  output.write(chunk)
+                              output.write(chunk)
 
           print(
               f"Extraction successful: "
               f"{len(entries)} entries, {total_size} bytes"
           )
           PY
-
-          echo "Project extraction completed." | tee -a logs/workflow.log
 
       - name: Locate Gradle project
         id: locate
@@ -289,91 +275,47 @@ jobs:
               -print | sort
           )
 
-          CANDIDATES=()
-
-          for settings_file in "${SETTINGS_FILES[@]}"; do
-            candidate="$(dirname "$settings_file")"
-
-            if [[ -f "$candidate/gradlew" \
-              && -f "$candidate/gradle/wrapper/gradle-wrapper.jar" \
-              && -f "$candidate/gradle/wrapper/gradle-wrapper.properties" ]]; then
-
-              CANDIDATES+=("$candidate")
-            fi
-          done
-
-          if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one complete Gradle project. Found ${#CANDIDATES[@]}."
-
-            printf 'Settings files:\n%s\n' "${SETTINGS_FILES[*]:-none}"
-            printf 'Valid projects:\n%s\n' "${CANDIDATES[*]:-none}"
-
+          if [[ "${#SETTINGS_FILES[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one Gradle settings file."
+            printf '%s\n' "${SETTINGS_FILES[@]}"
             exit 1
           fi
 
-          PROJECT_DIR="${CANDIDATES[0]}"
+          PROJECT_DIR="$(dirname "${SETTINGS_FILES[0]}")"
+
+          if [[ ! -f "$PROJECT_DIR/gradlew" ]]; then
+            echo "::error::Gradle wrapper not found."
+            exit 1
+          fi
 
           chmod +x "$PROJECT_DIR/gradlew"
 
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-          echo "Selected Gradle project: $PROJECT_DIR" \
-            | tee -a logs/workflow.log
+          echo "Gradle project found: $PROJECT_DIR"
 
       - name: Build debug APK
         shell: bash
-        working-directory: ${{ steps.locate.outputs.project_dir }}
+        env:
+          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
           set -Eeuo pipefail
 
-          if ! ./gradlew \
+          cd "$PROJECT_DIR"
+
+          ./gradlew \
             --no-daemon \
             --stacktrace \
             --warning-mode all \
             assembleDebug \
-            > "$GITHUB_WORKSPACE/logs/gradle-build.log" 2>&1; then
+            2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-build.log"
 
-            echo "::error::Gradle assembleDebug failed."
-
-            tail -n 160 \
-              "$GITHUB_WORKSPACE/logs/gradle-build.log" || true
-
-            exit 1
-          fi
-
-          echo "Gradle build completed successfully." \
-            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
-
-      - name: Collect and verify APK
+      - name: Verify and collect APK
         shell: bash
-        working-directory: ${{ steps.locate.outputs.project_dir }}
+        env:
+          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
           set -Eeuo pipefail
-
-          mapfile -t APK_FILES < <(
-            find . -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
-              -not -path "*/androidTest/*" \
-              -print | sort
-          )
-
-          if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one debug APK. Found ${#APK_FILES[@]}."
-
-            printf '%s\n' "${APK_FILES[@]:-none}"
-
-            exit 1
-          fi
-
-          APK="${APK_FILES[0]}"
-
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::Generated APK is empty."
-            exit 1
-          fi
-
-          unzip -tq "$APK" \
-            > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
 
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
@@ -384,30 +326,47 @@ jobs:
 
           BUILD_TOOLS="$SDK/build-tools/35.0.0"
 
-          if [[ ! -x "$BUILD_TOOLS/aapt" \
-            || ! -x "$BUILD_TOOLS/apksigner" ]]; then
-
+          if [[ ! -x "$BUILD_TOOLS/aapt" || ! -x "$BUILD_TOOLS/apksigner" ]]; then
             echo "::error::Required Android build tools are missing."
             exit 1
           fi
 
+          mapfile -t APK_FILES < <(
+            find "$PROJECT_DIR" -type f \
+              -path "*/build/outputs/apk/debug/*.apk" \
+              -not -name "*unaligned*" \
+              -print | sort
+          )
+
+          if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one debug APK."
+            printf '%s\n' "${APK_FILES[@]}"
+            exit 1
+          fi
+
+          APK="${APK_FILES[0]}"
+
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::APK file is empty."
+            exit 1
+          fi
+
+          unzip -t "$APK" > logs/apk-zip-check.log
+
           "$BUILD_TOOLS/aapt" dump badging "$APK" \
-            > "$GITHUB_WORKSPACE/logs/apk-info.txt"
+            > logs/apk-metadata.log
 
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK" \
-            > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
+            > logs/apk-signature.log 2>&1
 
-          cp "$APK" \
-            "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
+          cp "$APK" output/TacticForge-FM-debug.apk
 
-          sha256sum \
-            "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
-            > "$GITHUB_WORKSPACE/logs/apk-sha256.txt"
+          sha256sum output/TacticForge-FM-debug.apk \
+            | tee logs/apk-sha256.log
 
-          echo "APK collected and verified successfully." \
-            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+          echo "APK verification successful."
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-APK
@@ -421,7 +380,7 @@ jobs:
         with:
           name: TacticForge-build-logs
           path: logs/
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Build summary
@@ -429,11 +388,10 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## TacticForge FM APK Build"
+            echo "# TacticForge FM Build"
             echo ""
-            echo "- Status: ${{ job.status }}"
-            echo "- Commit: ${{ github.sha }}"
-            echo "- Branch: ${{ github.ref_name }}"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Branch: $GITHUB_REF_NAME"
             echo ""
             echo "- APK artifact: TacticForge-APK"
             echo "- Logs artifact: TacticForge-build-logs"
