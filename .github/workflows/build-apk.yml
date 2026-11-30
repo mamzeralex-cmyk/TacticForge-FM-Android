@@ -198,7 +198,6 @@ jobs:
                   declared_size = 0
 
                   for info in infos:
-
                       raw = info.filename
 
                       if not raw or '\x00' in raw or '\\' in raw:
@@ -226,11 +225,7 @@ jobs:
                       mode = info.external_attr >> 16
                       kind = stat.S_IFMT(mode)
 
-                      if kind not in (
-                          0,
-                          stat.S_IFREG,
-                          stat.S_IFDIR
-                      ):
+                      if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
                           raise ValueError(
                               f'Unsupported special file: {normalized}'
                           )
@@ -266,11 +261,9 @@ jobs:
                               )
 
                   for name, is_dir in entries.items():
-
                       parts = PurePosixPath(name).parts
 
                       for index in range(1, len(parts)):
-
                           parent = PurePosixPath(
                               *parts[:index]
                           ).as_posix()
@@ -301,7 +294,6 @@ jobs:
                   file_count = 0
 
                   for info in infos:
-
                       raw = info.filename
                       is_dir = info.is_dir() or raw.endswith('/')
                       name = raw[:-1] if is_dir else raw
@@ -329,9 +321,7 @@ jobs:
 
                       with zf.open(info, 'r') as src:
                           with target.open('xb') as dst:
-
                               while True:
-
                                   chunk = src.read(chunk_size)
 
                                   if not chunk:
@@ -388,7 +378,6 @@ jobs:
           candidates=()
 
           for settings in "${settings_files[@]}"; do
-
             dir="$(dirname "$settings")"
 
             if [[ \
@@ -397,7 +386,6 @@ jobs:
             ]]; then
               candidates+=("$dir")
             fi
-
           done
 
           if [[ "${#candidates[@]}" -ne 1 ]]; then
@@ -508,14 +496,12 @@ jobs:
           build_tools=''
 
           while IFS= read -r candidate; do
-
             if [[ \
               -x "$candidate/aapt" \
               && -x "$candidate/apksigner" \
             ]]; then
               build_tools="$candidate"
             fi
-
           done < <(
             find "$SDK/build-tools" \
               -mindepth 1 \
