@@ -27,20 +27,19 @@ jobs:
           mkdir -p extracted
           unzip -q "$ZIP_FILE" -d extracted
 
-          SETTINGS=$(find extracted -type f -name settings.gradle.kts -print -quit)
+          SETTINGS=$(find extracted -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle.kts not found"
+            echo "ERROR: Gradle settings file not found"
             find extracted -maxdepth 5 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Project directory: $PROJECT_DIR"
 
-      - name: Install Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,7 +48,7 @@ jobs:
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.9'
 
       - name: Inject Classic Manager dashboard
         shell: bash
@@ -82,7 +81,11 @@ jobs:
             padding: 18px;
             box-sizing: border-box;
           }
-          #tfHome h1 { color: #35d0c3; }
+
+          #tfHome h1 {
+            color: #35d0c3;
+          }
+
           #tfHome .tf-card {
             background: #10243d;
             border: 1px solid #24415f;
@@ -90,6 +93,7 @@ jobs:
             padding: 15px;
             margin: 12px 0;
           }
+
           #tfHome button {
             background: #19a99f;
             color: white;
@@ -173,7 +177,7 @@ jobs:
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           ls -lh "$APK"
 
-      - name: Upload APK
+      - name: Upload Classic Manager APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Classic-Manager-UI-APK
