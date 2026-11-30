@@ -1,0 +1,261 @@
+name: TacticForge Classic Manager
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+
+          archive = "TacticForge-FM-Android-Project.zip"
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  path = PurePosixPath(item.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit("Unsafe ZIP path: " + item.filename)
+                  z.extract(item, "source")
+          PY
+
+      - name: Locate Android project
+        id: project
+        run: |
+          PROJECT=""
+          while IFS= read -r FILE; do
+            DIR="$(dirname "$FILE")"
+            if [ -f "$DIR/app/build.gradle.kts" ] && [ -f "$DIR/app/src/main/assets/index.html" ]; then
+              PROJECT="$DIR"
+              break
+            fi
+          done < <(find source -name settings.gradle.kts)
+
+          if [ -z "$PROJECT" ]; then
+            echo "Android project not found"
+            exit 1
+          fi
+
+          echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
+          echo "html=$PROJECT/app/src/main/assets/index.html" >> "$GITHUB_OUTPUT"
+
+      - name: Add Classic Manager interface
+        env:
+          HTML_FILE: ${{ steps.project.outputs.html }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["HTML_FILE"])
+          html = path.read_text(encoding="utf-8")
+
+          def replace_once(old, new, label):
+              global html
+              count = html.count(old)
+              if count != 1:
+                  raise SystemExit(
+                      f"{label}: expected exactly one match, found {count}. No APK will be built."
+                  )
+              html = html.replace(old, new, 1)
+
+          # 1. Give the existing tactical editor its own section.
+          replace_once(
+              '<div class="grid"><section class="card"><h2>🧩 Профиль команды</h2>',
+              '<div id="tacticsDashboard" style="display:none"><div class="grid"><section class="card"><h2>🧩 Профиль команды</h2>',
+              "Tactics section start"
+          )
+
+          replace_once(
+              '</section></div><nav class="bottomnav">',
+              '</section></div></div><nav class="bottomnav">',
+              "Tactics section end"
+          )
+
+          # 2. Add the new home dashboard.
+          dashboard = '''
+          <section id="homeDashboard">
+            <div class="card">
+              <h2>🏟️ Центр клуба</h2>
+              <div class="apphero">
+                <h2>⚽ TacticForge FM</h2>
+                <p>Твоя футбольная история начинается здесь.</p>
+                <span class="pill">Classic Manager</span>
+              </div>
+            </div>
+            <div class="grid">
+              <section class="card">
+                <h2>📅 Следующий матч</h2>
+                <div class="item">
+                  <p class="muted">Матчи пока не добавлены.</p>
+                </div>
+                <h2>📰 Новости клуба</h2>
+                <div class="item">
+                  Добро пожаловать в клубный центр!
+                </div>
+              </section>
+              <section class="card">
+                <h2>📊 Турнирная таблица</h2>
+                <div class="item">
+                  <p class="muted">Турнир ещё не создан.</p>
+                </div>
+                <h2>💰 Финансы</h2>
+                <div class="item">
+                  <p class="muted">Финансовая система появится позже.</p>
+                </div>
+              </section>
+            </div>
+          </section>
+          '''
+
+          replace_once(
+              '<div id="tacticsDashboard"',
+              dashboard + '<div id="tacticsDashboard"',
+              "Home dashboard insertion"
+          )
+
+          # 3. Replace the old bottom navigation.
+          old_nav = '<nav class="bottomnav"><button class="active" onclick="navHome(this)">🏠 Главная</button><button onclick="navPitch(this)">⚽ Тактика</button><button onclick="navAnalysis(this)">🧠 Анализ</button><button onclick="navSaved(this)">💾 Сохранено</button></nav>'
+
+          new_nav = '''<nav class="bottomnav">
+          <button class="active" onclick="navHome(this)">🏠 Главная</button>
+          <button onclick="navSection('squad',this)">👥 Состав</button>
+          <button onclick="navPitch(this)">⚽ Тактика</button>
+          <button onclick="navSection('calendar',this)">📅 Календарь</button>
+          <button onclick="navSection('club',this)">🏆 Клуб</button>
+          </nav>
+          <section id="squad" class="card manager-section" style="display:none">
+            <h2>👥 Состав</h2>
+            <p class="muted">Управление футболистами добавим на следующем этапе.</p>
+          </section>
+          <section id="calendar" class="card manager-section" style="display:none">
+            <h2>📅 Календарь</h2>
+            <p class="muted">Календарь матчей добавим на следующем этапе.</p>
+          </section>
+          <section id="club" class="card manager-section" style="display:none">
+            <h2>🏆 Клуб</h2>
+            <p class="muted">Управление клубом добавим на следующем этапе.</p>
+          </section>'''
+
+          replace_once(old_nav, new_nav, "Bottom navigation")
+
+          # 4. Replace the existing navigation functions.
+          old_functions = '''function navHome(b){document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');window.scrollTo({top:0,behavior:'smooth'})}
+          function navPitch(b){if(!current)generate();tab('pitch');document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('result').scrollIntoView({behavior:'smooth'})}
+          function navAnalysis(b){if(!current)generate();tab('teamInstructions');document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('result').scrollIntoView({behavior:'smooth'})}
+          function navSaved(b){if(!current)generate();tab('saved');document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('result').scrollIntoView({behavior:'smooth'})}'''
+
+          new_functions = '''function hideManagerSections(){
+            ['homeDashboard','tacticsDashboard','squad','calendar','club'].forEach(id=>{
+              const element=document.getElementById(id);
+              if(element) element.style.display='none';
+            });
+          }
+          function activateBottomButton(button){
+            document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));
+            if(button) button.classList.add('active');
+          }
+          function navHome(button){
+            hideManagerSections();
+            document.getElementById('homeDashboard').style.display='block';
+            activateBottomButton(button);
+            window.scrollTo({top:0,behavior:'smooth'});
+          }
+          function navSection(id,button){
+            hideManagerSections();
+            const section=document.getElementById(id);
+            if(section) section.style.display='block';
+            activateBottomButton(button);
+            window.scrollTo({top:0,behavior:'smooth'});
+          }
+          function navPitch(button){
+            hideManagerSections();
+            document.getElementById('tacticsDashboard').style.display='block';
+            if(!current) generate();
+            tab('pitch');
+            activateBottomButton(button);
+            document.getElementById('result').scrollIntoView({behavior:'smooth'});
+          }
+          function navAnalysis(button){
+            navPitch(button);
+            tab('teamInstructions');
+          }
+          function navSaved(button){
+            navPitch(button);
+            tab('saved');
+          }'''
+
+          replace_once(old_functions, new_functions, "Navigation functions")
+
+          # 5. Add small visual refinements.
+          replace_once(
+              '</style></head>',
+              '''
+              .bottomnav button{font-size:10px;min-width:0}
+              #homeDashboard .card h2{color:var(--green)}
+              #homeDashboard .item{background:#102036}
+              </style></head>''',
+              "Classic styling"
+          )
+
+          path.write_text(html, encoding="utf-8")
+          print("Classic Manager interface successfully inserted.")
+          PY
+
+      - name: Check JavaScript syntax
+        env:
+          HTML_FILE: ${{ steps.project.outputs.html }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          html = Path(os.environ["HTML_FILE"]).read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+
+          if not scripts:
+              raise SystemExit("No JavaScript found")
+
+          Path("check.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+
+          node --check check.js
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Classic-Manager
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
+          retention-days: 14
