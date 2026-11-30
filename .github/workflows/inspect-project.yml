@@ -1,6 +1,6 @@
 name: Inspect TacticForge Project
 
-on:
+'on':
   workflow_dispatch:
 
 permissions:
@@ -41,6 +41,7 @@ jobs:
 
           for archive in archives:
               report.append(f"\nARCHIVE: {archive}")
+
               report.append(
                   "SHA256: " +
                   hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -101,6 +102,22 @@ jobs:
           )
 
           print(output)
+
+          with open(
+              "inspection-report.txt",
+              encoding="utf-8"
+          ) as f:
+              summary = f.read()
+
+          with open(
+              "GITHUB_STEP_SUMMARY",
+              "a",
+              encoding="utf-8"
+          ) as f:
+              f.write("## TacticForge Inspection Report\n\n")
+              f.write("```text\n")
+              f.write(summary)
+              f.write("\n```\n")
           PY
 
       - name: Upload inspection report
