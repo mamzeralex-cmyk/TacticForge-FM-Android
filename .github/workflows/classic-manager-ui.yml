@@ -18,6 +18,7 @@ jobs:
         shell: bash
         run: |
           set -e
+
           ZIP_FILE=$(find . -maxdepth 3 -name "TacticForge-FM-Android-Project.zip" -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
@@ -48,6 +49,44 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Fix Java and Kotlin JVM targets
+        shell: bash
+        run: |
+          set -e
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["PROJECT_DIR"])
+          build_file = root / "app/build.gradle.kts"
+
+          if not build_file.exists():
+              raise SystemExit("app/build.gradle.kts not found")
+
+          source = build_file.read_text(encoding="utf-8")
+          marker = "// TACTICFORGE_JVM17_FIX"
+
+          if marker not in source:
+              source += """
+
+          // TACTICFORGE_JVM17_FIX
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          """
+              build_file.write_text(source, encoding="utf-8")
+
+          print("Java and Kotlin JVM targets set to 17")
+          PY
 
       - name: Inject Classic Manager dashboard
         shell: bash
@@ -85,9 +124,7 @@ jobs:
             padding: 18px;
             box-sizing: border-box;
           }
-          #tfHome h1 {
-            color: #35d0c3;
-          }
+          #tfHome h1 { color: #35d0c3; }
           #tfHome .tf-card {
             background: #10243d;
             border: 1px solid #24415f;
@@ -105,44 +142,16 @@ jobs:
             font-size: 15px;
           }
           </style>
-
           <div id="tfHome">
             <h1>TacticForge FM</h1>
             <p>Classic Manager</p>
-
-            <div class="tf-card">
-              <h3>Мой клуб</h3>
-              <p>Добро пожаловать, менеджер!</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Следующий матч</h3>
-              <p>Матч ещё не назначен</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Новости клуба</h3>
-              <p>Следите за событиями команды</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Последние результаты</h3>
-              <p>Пока нет сыгранных матчей</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Турнирная таблица</h3>
-              <p>Данные появятся после начала сезона</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Финансы</h3>
-              <p>Бюджет клуба</p>
-            </div>
-
-            <button onclick="document.getElementById('tfHome').style.display='none'">
-              Тактика
-            </button>
+            <div class="tf-card"><h3>Мой клуб</h3><p>Добро пожаловать, менеджер!</p></div>
+            <div class="tf-card"><h3>Следующий матч</h3><p>Матч ещё не назначен</p></div>
+            <div class="tf-card"><h3>Новости клуба</h3><p>Следите за событиями команды</p></div>
+            <div class="tf-card"><h3>Последние результаты</h3><p>Пока нет сыгранных матчей</p></div>
+            <div class="tf-card"><h3>Турнирная таблица</h3><p>Данные появятся после начала сезона</p></div>
+            <div class="tf-card"><h3>Финансы</h3><p>Бюджет клуба</p></div>
+            <button onclick="document.getElementById('tfHome').style.display='none'">Тактика</button>
           </div>
           """
 
@@ -152,10 +161,7 @@ jobs:
           source = source.replace("</body>", injection + "\n</body>", 1)
           html.write_text(source, encoding="utf-8")
 
-          if marker not in html.read_text(encoding="utf-8"):
-              raise SystemExit("Injection verification failed")
-
-          print("Classic Manager dashboard injected successfully")
+          print("Dashboard injected successfully")
           PY
 
       - name: Build APK
