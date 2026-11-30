@@ -1,412 +1,417 @@
 name: Build TacticForge FM APK
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-      - master
-    paths:
-      - "TacticForge-FM-Android-Project.zip"
-      - ".github/workflows/build-apk.yml"
+workflow_dispatch:
+push:
+branches:
+- main
+- master
+paths:
+- "TacticForge-FM-Android-Project.zip"
+- ".github/workflows/build-apk.yml"
 
 permissions:
-  contents: read
+contents: read
 
 concurrency:
-  group: tacticforge-apk-build
-  cancel-in-progress: true
+group: tacticforge-apk-build
+cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build Android APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
+build:
+name: Build Android APK
+runs-on: ubuntu-latest
+timeout-minutes: 50
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-      - name: Prepare directories
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          mkdir -p project output logs
-          echo "Build started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" | tee logs/workflow.log
+  - name: Prepare directories
+    shell: bash
+    run: |
+      set -Eeuo pipefail
+      mkdir -p project output logs
+      echo "Build started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" | tee logs/workflow.log
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+  - name: Set up Java 17
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+  - name: Set up Android SDK
+    uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          set +e
-          yes | sdkmanager --licenses > logs/licenses.log 2>&1
-          license_status=${PIPESTATUS[1]}
-          set -e
+  - name: Accept Android SDK licenses
+    shell: bash
+    run: |
+      set -Eeuo pipefail
+      set +e
+      yes | sdkmanager --licenses > logs/licenses.log 2>&1
+      license_status=${PIPESTATUS[1]}
+      set -e
 
-          if [[ "$license_status" -ne 0 ]]; then
-            echo "::error::Android SDK license acceptance failed."
-            tail -n 60 logs/licenses.log || true
-            exit 1
-          fi
+      if [[ "$license_status" -ne 0 ]]; then
+        echo "::error::Android SDK license acceptance failed."
+        tail -n 60 logs/licenses.log || true
+        exit 1
+      fi
 
-          echo "Android SDK licenses accepted." | tee -a logs/workflow.log
+      echo "Android SDK licenses accepted." | tee -a logs/workflow.log
 
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
-            2>&1 | tee logs/sdk-install.log
+  - name: Install Android SDK packages
+    shell: bash
+    run: |
+      set -Eeuo pipefail
+      sdkmanager \
+        "platform-tools" \
+        "platforms;android-35" \
+        "build-tools;35.0.0" \
+        2>&1 | tee logs/sdk-install.log
 
-      - name: Validate project ZIP
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          ZIP_FILE="TacticForge-FM-Android-Project.zip"
+  - name: Validate project ZIP
+    shell: bash
+    run: |
+      set -Eeuo pipefail
+      ZIP_FILE="TacticForge-FM-Android-Project.zip"
 
-          if [[ ! -f "$ZIP_FILE" || ! -s "$ZIP_FILE" ]]; then
-            echo "::error::Missing or empty project ZIP: $ZIP_FILE"
-            exit 1
-          fi
+      if [[ ! -f "$ZIP_FILE" || ! -s "$ZIP_FILE" ]]; then
+        echo "::error::Missing or empty project ZIP: $ZIP_FILE"
+        exit 1
+      fi
 
-          python3 - "$ZIP_FILE" <<'PY'
-          import sys
-          import zipfile
-          from pathlib import Path
+      python3 - "$ZIP_FILE" <<'PY'
+      import sys
+      import zipfile
+      from pathlib import Path
 
-          archive_path = Path(sys.argv[1])
+      archive_path = Path(sys.argv[1])
 
-          try:
-              with zipfile.ZipFile(archive_path, "r") as archive:
-                  entries = archive.infolist()
-
-                  if not entries:
-                      raise ValueError("ZIP archive is empty")
-
-                  if len(entries) > 20000:
-                      raise ValueError("ZIP contains more than 20000 entries")
-
-                  expanded_size = sum(item.file_size for item in entries)
-
-                  if expanded_size > 1024**3:
-                      raise ValueError("Expanded ZIP exceeds 1 GiB")
-
-                  bad_entry = archive.testzip()
-
-                  if bad_entry is not None:
-                      raise ValueError(f"CRC check failed: {bad_entry}")
-
-          except Exception as exc:
-              raise SystemExit(f"ZIP validation failed: {exc}")
-
-          print(
-              f"ZIP valid: {len(entries)} entries, "
-              f"{expanded_size} uncompressed bytes"
-          )
-          PY
-
-      - name: Extract project ZIP safely
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          python3 - <<'PY'
-          import stat
-          import zipfile
-          from pathlib import Path, PurePosixPath
-
-          archive_path = Path("TacticForge-FM-Android-Project.zip")
-          destination = Path("project").resolve()
-          destination.mkdir(parents=True, exist_ok=True)
-
-          max_size = 1024**3
-          planned = {}
-          total_declared_size = 0
-
+      try:
           with zipfile.ZipFile(archive_path, "r") as archive:
               entries = archive.infolist()
 
-              for entry in entries:
-                  name = entry.filename
+              if not entries:
+                  raise ValueError("ZIP archive is empty")
 
-                  if not name or "\x00" in name or "\\" in name:
-                      raise SystemExit(f"Invalid ZIP path: {name!r}")
+              if len(entries) > 20000:
+                  raise ValueError("ZIP contains more than 20000 entries")
 
-                  is_dir = entry.is_dir() or name.endswith("/")
-                  raw_parts = name[:-1].split("/") if is_dir else name.split("/")
+              expanded_size = sum(item.file_size for item in entries)
 
-                  if (
-                      name.startswith("/")
-                      or not raw_parts
-                      or ":" in raw_parts[0]
-                      or any(part in ("", ".", "..") for part in raw_parts)
-                  ):
-                      raise SystemExit(f"Unsafe ZIP path: {name!r}")
+              if expanded_size > 1024**3:
+                  raise ValueError("Expanded ZIP exceeds 1 GiB")
 
-                  clean_name = PurePosixPath(*raw_parts).as_posix()
+              bad_entry = archive.testzip()
 
-                  if not clean_name or clean_name == ".":
-                      raise SystemExit(f"Invalid ZIP path: {name!r}")
+              if bad_entry is not None:
+                  raise ValueError(f"CRC check failed: {bad_entry}")
 
-                  mode = entry.external_attr >> 16
-                  file_type = stat.S_IFMT(mode)
+      except Exception as exc:
+          raise SystemExit(f"ZIP validation failed: {exc}")
 
-                  if file_type == stat.S_IFLNK:
-                      raise SystemExit(f"Symbolic link rejected: {name}")
+      print(
+          f"ZIP valid: {len(entries)} entries, "
+          f"{expanded_size} uncompressed bytes"
+      )
+      PY
 
-                  if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
-                      raise SystemExit(f"Special file rejected: {name}")
+  - name: Extract project ZIP safely
+    shell: bash
+    run: |
+      set -Eeuo pipefail
 
-                  if entry.flag_bits & 0x1:
-                      raise SystemExit(f"Encrypted ZIP entry rejected: {name}")
+      python3 - <<'PY'
+      import stat
+      import zipfile
+      from pathlib import Path, PurePosixPath
 
-                  if is_dir and file_type == stat.S_IFREG:
-                      raise SystemExit(f"Directory/type mismatch: {name}")
+      archive_path = Path("TacticForge-FM-Android-Project.zip")
+      destination = Path("project").resolve()
+      destination.mkdir(parents=True, exist_ok=True)
 
-                  if not is_dir and file_type == stat.S_IFDIR:
-                      raise SystemExit(f"File/type mismatch: {name}")
+      max_size = 1024**3
+      planned = {}
+      total_declared_size = 0
 
-                  if clean_name in planned:
-                      raise SystemExit(f"Duplicate ZIP path: {clean_name}")
+      with zipfile.ZipFile(archive_path, "r") as archive:
+          entries = archive.infolist()
 
-                  planned[clean_name] = is_dir
+          for entry in entries:
+              name = entry.filename
 
-                  if not is_dir:
-                      if entry.file_size < 0:
-                          raise SystemExit(f"Invalid file size: {name}")
+              if not name or "\x00" in name or "\\" in name:
+                  raise SystemExit(f"Invalid ZIP path: {name!r}")
 
-                      total_declared_size += entry.file_size
+              is_dir = entry.is_dir() or name.endswith("/")
+              raw_parts = name[:-1].split("/") if is_dir else name.split("/")
 
-                      if total_declared_size > max_size:
-                          raise SystemExit("Expanded ZIP exceeds 1 GiB")
+              if (
+                  name.startswith("/")
+                  or not raw_parts
+                  or ":" in raw_parts[0]
+                  or any(part in ("", ".", "..") for part in raw_parts)
+              ):
+                  raise SystemExit(f"Unsafe ZIP path: {name!r}")
 
-              for name, is_dir in planned.items():
-                  parts = PurePosixPath(name).parts
+              clean_name = PurePosixPath(*raw_parts).as_posix()
 
-                  for index in range(1, len(parts)):
-                      parent = PurePosixPath(*parts[:index]).as_posix()
+              if not clean_name or clean_name == ".":
+                  raise SystemExit(f"Invalid ZIP path: {name!r}")
 
-                      if parent in planned and not planned[parent]:
-                          raise SystemExit(
-                              f"File/directory collision: {parent}"
-                          )
+              mode = entry.external_attr >> 16
+              file_type = stat.S_IFMT(mode)
 
-                  if not is_dir and any(
-                      other.startswith(name + "/") for other in planned
-                  ):
-                      raise SystemExit(f"File/directory collision: {name}")
+              if file_type == stat.S_IFLNK:
+                  raise SystemExit(f"Symbolic link rejected: {name}")
 
-              actual_total_size = 0
+              if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+                  raise SystemExit(f"Special file rejected: {name}")
 
-              for entry in entries:
-                  name = entry.filename
-                  is_dir = entry.is_dir() or name.endswith("/")
-                  relative_name = name[:-1] if is_dir else name
-                  target = (destination / relative_name).resolve()
+              if entry.flag_bits & 0x1:
+                  raise SystemExit(f"Encrypted ZIP entry rejected: {name}")
 
-                  if (
-                      target != destination
-                      and destination not in target.parents
-                  ):
-                      raise SystemExit(f"Path traversal rejected: {name}")
+              if is_dir and file_type == stat.S_IFREG:
+                  raise SystemExit(f"Directory/type mismatch: {name}")
 
-                  if is_dir:
-                      target.mkdir(parents=True, exist_ok=True)
-                      continue
+              if not is_dir and file_type == stat.S_IFDIR:
+                  raise SystemExit(f"File/type mismatch: {name}")
 
-                  target.parent.mkdir(parents=True, exist_ok=True)
-                  written_for_file = 0
+              if clean_name in planned:
+                  raise SystemExit(f"Duplicate ZIP path: {clean_name}")
 
-                  with archive.open(entry, "r") as source:
-                      with target.open("xb") as output:
-                          while True:
-                              chunk = source.read(1024 * 1024)
+              planned[clean_name] = is_dir
 
-                              if not chunk:
-                                  break
+              if not is_dir:
+                  if entry.file_size < 0:
+                      raise SystemExit(f"Invalid file size: {name}")
 
-                              written_for_file += len(chunk)
-                              actual_total_size += len(chunk)
+                  total_declared_size += entry.file_size
 
-                              if actual_total_size > max_size:
-                                  raise SystemExit(
-                                      "Actual extracted data exceeds 1 GiB"
-                                  )
+                  if total_declared_size > max_size:
+                      raise SystemExit("Expanded ZIP exceeds 1 GiB")
 
-                              output.write(chunk)
+          for name, is_dir in planned.items():
+              parts = PurePosixPath(name).parts
 
-                  if written_for_file != entry.file_size:
+              for index in range(1, len(parts)):
+                  parent = PurePosixPath(*parts[:index]).as_posix()
+
+                  if parent in planned and not planned[parent]:
                       raise SystemExit(
-                          f"Extracted size mismatch: {name}"
+                          f"File/directory collision: {parent}"
                       )
 
-          print(
-              f"Extracted {len(entries)} entries "
-              f"({actual_total_size} bytes)"
-          )
-          PY
+              if not is_dir and any(
+                  other.startswith(name + "/") for other in planned
+              ):
+                  raise SystemExit(f"File/directory collision: {name}")
 
-      - name: Locate Gradle project
-        id: locate
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          ROOT="$GITHUB_WORKSPACE/project"
+          actual_total_size = 0
 
-          mapfile -t SETTINGS_FILES < <(
-            find "$ROOT" -type f \
-              \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
-              -not -path "*/build/*" \
-              -not -path "*/.gradle/*" \
-              -print | sort
-          )
+          for entry in entries:
+              name = entry.filename
+              is_dir = entry.is_dir() or name.endswith("/")
+              relative_name = name[:-1] if is_dir else name
+              target = (destination / relative_name).resolve()
 
-          CANDIDATES=()
+              if (
+                  target != destination
+                  and destination not in target.parents
+              ):
+                  raise SystemExit(f"Path traversal rejected: {name}")
 
-          for settings_file in "${SETTINGS_FILES[@]}"; do
-            candidate="$(dirname "$settings_file")"
+              if is_dir:
+                  target.mkdir(parents=True, exist_ok=True)
+                  continue
 
-            if [[ -f "$candidate/gradlew" \
-              && -f "$candidate/gradle/wrapper/gradle-wrapper.jar" \
-              && -f "$candidate/gradle/wrapper/gradle-wrapper.properties" ]]; then
-              CANDIDATES+=("$candidate")
-            fi
-          done
+              target.parent.mkdir(parents=True, exist_ok=True)
+              written_for_file = 0
 
-          if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one complete Gradle project; found ${#CANDIDATES[@]}."
-            printf 'Settings files:\n%s\n' "${SETTINGS_FILES[*]:-none}"
-            printf 'Valid projects:\n%s\n' "${CANDIDATES[*]:-none}"
-            exit 1
-          fi
+              with archive.open(entry, "r") as source:
+                  with target.open("xb") as output:
+                      while True:
+                          chunk = source.read(1024 * 1024)
 
-          PROJECT_DIR="${CANDIDATES[0]}"
-          chmod +x "$PROJECT_DIR/gradlew"
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Selected Gradle project: $PROJECT_DIR" | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+                          if not chunk:
+                              break
 
-      - name: Build debug APK
-        shell: bash
-        env:
-          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
-        run: |
-          set -Eeuo pipefail
-          cd "$PROJECT_DIR"
+                          written_for_file += len(chunk)
+                          actual_total_size += len(chunk)
 
-          if ! ./gradlew --no-daemon --stacktrace --warning-mode all assembleDebug \
-            2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-build.log"; then
-            echo "::error::Gradle assembleDebug failed."
-            tail -n 160 "$GITHUB_WORKSPACE/logs/gradle-build.log" || true
-            exit 1
-          fi
+                          if actual_total_size > max_size:
+                              raise SystemExit(
+                                  "Actual extracted data exceeds 1 GiB"
+                              )
 
-          echo "Gradle build completed." | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+                          output.write(chunk)
 
-      - name: Verify and collect APK
-        shell: bash
-        env:
-          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
-        run: |
-          set -Eeuo pipefail
+              if written_for_file != entry.file_size:
+                  raise SystemExit(
+                      f"Extracted size mismatch: {name}"
+                  )
 
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+      print(
+          f"Extracted {len(entries)} entries "
+          f"({actual_total_size} bytes)"
+      )
+      PY
 
-          if [[ -z "$SDK" ]]; then
-            echo "::error::Android SDK path not found."
-            exit 1
-          fi
+  - name: Locate Gradle project
+    id: locate
+    shell: bash
+    run: |
+      set -Eeuo pipefail
+      ROOT="$GITHUB_WORKSPACE/project"
 
-          BUILD_TOOLS="$SDK/build-tools/35.0.0"
+      mapfile -t SETTINGS_FILES < <(
+        find "$ROOT" -type f \
+          -name "settings.gradle" -o -name "settings.gradle.kts" \
+          -not -path "*/build/*" \
+          -not -path "*/.gradle/*" \
+          -print | sort
+      )
 
-          if [[ ! -x "$BUILD_TOOLS/aapt" || ! -x "$BUILD_TOOLS/apksigner" ]]; then
-            echo "::error::Required Android build tools are missing."
-            exit 1
-          fi
+      CANDIDATES=()
 
-          mapfile -t APK_FILES < <(
-            find "$PROJECT_DIR" -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
-              -not -path "*/androidTest/*" \
-              -not -name "*unaligned*" \
-              -print | sort
-          )
+      for settings_file in "${SETTINGS_FILES[@]}"; do
+        candidate="$(dirname "$settings_file")"
 
-          if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one debug APK; found ${#APK_FILES[@]}."
-            printf '%s\n' "${APK_FILES[@]:-none}"
-            exit 1
-          fi
+        if [[ -f "$candidate/gradlew" \
+          && -f "$candidate/gradle/wrapper/gradle-wrapper.jar" \
+          && -f "$candidate/gradle/wrapper/gradle-wrapper.properties" ]]; then
+          CANDIDATES+=("$candidate")
+        fi
+      done
 
-          APK="${APK_FILES[0]}"
+      if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
+        echo "::error::Expected exactly one complete Gradle project; found ${#CANDIDATES[@]}."
+        printf 'Settings files:\n%s\n' "${SETTINGS_FILES[*]:-none}"
+        printf 'Valid projects:\n%s\n' "${CANDIDATES[*]:-none}"
+        exit 1
+      fi
 
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::Generated APK is empty."
-            exit 1
-          fi
+      PROJECT_DIR="${CANDIDATES[0]}"
+      chmod +x "$PROJECT_DIR/gradlew"
+      echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+      echo "Selected Gradle project: $PROJECT_DIR" | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
-          unzip -tq "$APK" > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" > "$GITHUB_WORKSPACE/logs/apk-metadata.log"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK" > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
+  - name: Build debug APK
+    shell: bash
+    env:
+      PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+    run: |
+      set -Eeuo pipefail
+      cd "$PROJECT_DIR"
 
-          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
+      set +e
+      ./gradlew --no-daemon --stacktrace --warning-mode all assembleDebug \
+        2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-build.log"
+      gradle_status=${PIPESTATUS[0]}
+      set -e
 
-          sha256sum "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
-            | tee "$GITHUB_WORKSPACE/logs/apk-sha256.log"
+      if [[ "$gradle_status" -ne 0 ]]; then
+        echo "::error::Gradle assembleDebug failed with exit code $gradle_status."
+        tail -n 160 "$GITHUB_WORKSPACE/logs/gradle-build.log" || true
+        exit "$gradle_status"
+      fi
 
-          echo "APK verified and collected." | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+      echo "Gradle build completed." | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-APK
-          path: output/TacticForge-FM-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+  - name: Verify and collect APK
+    shell: bash
+    env:
+      PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+    run: |
+      set -Eeuo pipefail
 
-      - name: Upload build logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-build-logs
-          path: logs/
-          if-no-files-found: warn
-          retention-days: 7
+      SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
-      - name: Build summary
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "## TacticForge FM APK Build"
-            echo ""
-            echo "- Status: ${{ job.status }}"
-            echo "- Commit: $GITHUB_SHA"
-            echo "- Branch: $GITHUB_REF_NAME"
-            echo "- APK artifact: TacticForge-APK"
-            echo "- Logs artifact: TacticForge-build-logs"
-            echo ""
+      if [[ -z "$SDK" ]]; then
+        echo "::error::Android SDK path not found."
+        exit 1
+      fi
 
-            if [[ -f output/TacticForge-FM-debug.apk ]]; then
-              echo "### Build result: SUCCESS"
-              echo ""
-              echo '```'
-              sha256sum output/TacticForge-FM-debug.apk
-              echo '```'
-            else
-              echo "### Build result: FAILED"
-              echo ""
-              echo "Check the failed step and uploaded build logs."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+      BUILD_TOOLS="$SDK/build-tools/35.0.0"
+
+      if [[ ! -x "$BUILD_TOOLS/aapt" || ! -x "$BUILD_TOOLS/apksigner" ]]; then
+        echo "::error::Required Android build tools are missing."
+        exit 1
+      fi
+
+      mapfile -t APK_FILES < <(
+        find "$PROJECT_DIR" -type f \
+          -path "*/build/outputs/apk/debug/*.apk" \
+          -not -path "*/androidTest/*" \
+          -not -name "*unaligned*" \
+          -print | sort
+      )
+
+      if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
+        echo "::error::Expected exactly one debug APK; found ${#APK_FILES[@]}."
+        printf '%s\n' "${APK_FILES[@]:-none}"
+        exit 1
+      fi
+
+      APK="${APK_FILES[0]}"
+
+      if [[ ! -s "$APK" ]]; then
+        echo "::error::Generated APK is empty."
+        exit 1
+      fi
+
+      unzip -tq "$APK" > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
+      "$BUILD_TOOLS/aapt" dump badging "$APK" > "$GITHUB_WORKSPACE/logs/apk-metadata.log"
+      "$BUILD_TOOLS/apksigner" verify --verbose "$APK" > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
+
+      cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
+
+      sha256sum "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
+        | tee "$GITHUB_WORKSPACE/logs/apk-sha256.log"
+
+      echo "APK verified and collected." | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: TacticForge-APK
+      path: output/TacticForge-FM-debug.apk
+      if-no-files-found: error
+      retention-days: 14
+
+  - name: Upload build logs
+    if: always()
+    uses: actions/upload-artifact@v4
+    with:
+      name: TacticForge-build-logs
+      path: logs/
+      if-no-files-found: warn
+      retention-days: 7
+
+  - name: Build summary
+    if: always()
+    shell: bash
+    run: |
+      {
+        echo "## TacticForge FM APK Build"
+        echo ""
+        echo "- Status: ${{ job.status }}"
+        echo "- Commit: $GITHUB_SHA"
+        echo "- Branch: $GITHUB_REF_NAME"
+        echo "- APK artifact: TacticForge-APK"
+        echo "- Logs artifact: TacticForge-build-logs"
+        echo ""
+
+        if [[ -f output/TacticForge-FM-debug.apk ]]; then
+          echo "### Build result: SUCCESS"
+          echo ""
+          echo '```'
+          sha256sum output/TacticForge-FM-debug.apk
+          echo '```'
+        else
+          echo "### Build result: FAILED"
+          echo ""
+          echo "Check the failed step and uploaded build logs."
+        fi
+      } >> "$GITHUB_STEP_SUMMARY"
