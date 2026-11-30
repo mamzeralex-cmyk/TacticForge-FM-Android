@@ -19,7 +19,7 @@ jobs:
         run: |
           set -e
 
-          ZIP=$(find . -maxdepth 3 -type f \
+          ZIP=$(find . -maxdepth 4 -type f \
             -name "TacticForge-FM-Android-Project.zip" \
             -print -quit)
 
@@ -43,7 +43,7 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project found: $PROJECT_DIR"
 
-      - name: Repair JavaScript line breaks
+      - name: Repair JavaScript strings
         shell: bash
         run: |
           set -e
@@ -63,29 +63,35 @@ jobs:
 
           html = html_file.read_text(encoding="utf-8")
 
-          pattern = r"(\btrans\s*=\s*')([^']*)(')"
+          pattern = re.compile(
+              r"(\btrans\s*=\s*')((?:\\.|[^'\\])*)'",
+              re.DOTALL
+          )
+
+          changed = 0
 
           def repair(match):
+              global changed
+
               value = match.group(2)
-              value = value.replace("\r\n", "\\n")
-              value = value.replace("\r", "\\n")
-              value = value.replace("\n", "\\n")
+              fixed = (
+                  value
+                  .replace("\r\n", "\n")
+                  .replace("\r", "\n")
+                  .replace("\n", r"\n")
+              )
 
-              return match.group(1) + value + match.group(3)
+              if fixed != value:
+                  changed += 1
 
-          repaired_html, count = re.subn(
-              pattern,
-              repair,
-              html
-          )
+              return match.group(1) + fixed + "'"
 
-          html_file.write_text(
-              repaired_html,
-              encoding="utf-8"
-          )
+          result = pattern.sub(repair, html)
 
-          print(f"Checked trans strings: {count}")
-          print("JavaScript line-break repair completed.")
+          html_file.write_text(result, encoding="utf-8")
+
+          print(f"JavaScript strings repaired: {changed}")
+          print("Repair step completed.")
           PY
 
       - name: Check JavaScript syntax
@@ -132,42 +138,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
-      - name: Configure JVM targets
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          gradle_file = (
-              Path(os.environ["PROJECT_DIR"])
-              / "app/build.gradle.kts"
-          )
-
-          text = gradle_file.read_text(encoding="utf-8")
-
-          if "TACTICFORGE_JVM17_FIX" not in text:
-              text += """
-
-          // TACTICFORGE_JVM17_FIX
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          """
-
-              gradle_file.write_text(
-                  text,
-                  encoding="utf-8"
-              )
-          PY
 
       - name: Build repaired APK
         shell: bash
