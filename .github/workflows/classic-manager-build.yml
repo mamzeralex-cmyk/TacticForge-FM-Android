@@ -1,0 +1,21 @@
+name: TacticForge Classic Manager
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        shell: bash
+        run: |
+          ZIP="$(find . -type f -name 'TacticForge-FM-Android-Project.zip' | head -n 1)"
+          if
