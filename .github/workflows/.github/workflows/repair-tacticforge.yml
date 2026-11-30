@@ -19,7 +19,7 @@ jobs:
         run: |
           set -e
 
-          ZIP=$(find . -maxdepth 2 -type f \
+          ZIP=$(find . -maxdepth 3 -type f \
             -name "TacticForge-FM-Android-Project.zip" \
             -print -quit)
 
@@ -53,28 +53,39 @@ jobs:
           import re
           from pathlib import Path
 
-          project = Path(os.environ["PROJECT_DIR"])
-          html_file = project / "app/src/main/assets/index.html"
+          html_file = (
+              Path(os.environ["PROJECT_DIR"])
+              / "app/src/main/assets/index.html"
+          )
 
           if not html_file.exists():
               raise SystemExit("index.html not found")
 
           html = html_file.read_text(encoding="utf-8")
 
-          pattern = r"(trans\s*=\s*'[^']*)\r?\n([^']*')"
+          pattern = r"(\btrans\s*=\s*')([^']*)(')"
 
-          html, count = re.subn(
+          def repair(match):
+              value = match.group(2)
+              value = value.replace("\r\n", "\\n")
+              value = value.replace("\r", "\\n")
+              value = value.replace("\n", "\\n")
+
+              return match.group(1) + value + match.group(3)
+
+          repaired_html, count = re.subn(
               pattern,
-              lambda m: m.group(1) + r"\n" + m.group(2),
+              repair,
               html
           )
 
-          html_file.write_text(html, encoding="utf-8")
+          html_file.write_text(
+              repaired_html,
+              encoding="utf-8"
+          )
 
-          print(f"Multiline trans strings repaired: {count}")
-
-          if count == 0:
-              print("No multiline trans strings found. Continuing to syntax check.")
+          print(f"Checked trans strings: {count}")
+          print("JavaScript line-break repair completed.")
           PY
 
       - name: Check JavaScript syntax
@@ -122,6 +133,42 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Configure JVM targets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          gradle_file = (
+              Path(os.environ["PROJECT_DIR"])
+              / "app/build.gradle.kts"
+          )
+
+          text = gradle_file.read_text(encoding="utf-8")
+
+          if "TACTICFORGE_JVM17_FIX" not in text:
+              text += """
+
+          // TACTICFORGE_JVM17_FIX
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          """
+
+              gradle_file.write_text(
+                  text,
+                  encoding="utf-8"
+              )
+          PY
+
       - name: Build repaired APK
         shell: bash
         run: |
@@ -132,6 +179,8 @@ jobs:
       - name: Verify APK
         shell: bash
         run: |
+          set -e
+
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
           if [ ! -s "$APK" ]; then
