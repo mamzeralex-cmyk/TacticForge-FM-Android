@@ -32,7 +32,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p project output logs
-          echo "Build started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" > logs/workflow.log
+          echo "Build started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" | tee logs/workflow.log
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -48,10 +48,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           set +e
-
           yes | sdkmanager --licenses > logs/licenses.log 2>&1
           license_status=${PIPESTATUS[1]}
-
           set -e
 
           if [[ "$license_status" -ne 0 ]]; then
@@ -60,11 +58,12 @@ jobs:
             exit 1
           fi
 
+          echo "Android SDK licenses accepted." | tee -a logs/workflow.log
+
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -Eeuo pipefail
-
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
@@ -75,7 +74,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ZIP_FILE="TacticForge-FM-Android-Project.zip"
 
           if [[ ! -f "$ZIP_FILE" || ! -s "$ZIP_FILE" ]]; then
@@ -96,28 +94,23 @@ jobs:
 
                   if not entries:
                       raise ValueError("ZIP archive is empty")
-
                   if len(entries) > 20000:
-                      raise ValueError("Too many ZIP entries")
+                      raise ValueError("ZIP contains more than 20000 entries")
 
-                  expanded_size = sum(
-                      item.file_size for item in entries
-                  )
-
+                  expanded_size = sum(item.file_size for item in entries)
                   if expanded_size > 1024**3:
                       raise ValueError("Expanded ZIP exceeds 1 GiB")
 
                   bad_entry = archive.testzip()
-
                   if bad_entry is not None:
-                      raise ValueError(f"CRC error: {bad_entry}")
+                      raise ValueError(f"CRC check failed: {bad_entry}")
 
           except Exception as exc:
               raise SystemExit(f"ZIP validation failed: {exc}")
 
           print(
               f"ZIP valid: {len(entries)} entries, "
-              f"{expanded_size} bytes"
+              f"{expanded_size} uncompressed bytes"
           )
           PY
 
@@ -149,22 +142,17 @@ jobs:
                       raise SystemExit(f"Invalid ZIP path: {name!r}")
 
                   is_dir = entry.is_dir() or name.endswith("/")
-
-                  raw_parts = (
-                      name[:-1].split("/")
-                      if is_dir else name.split("/")
-                  )
+                  raw_parts = name[:-1].split("/") if is_dir else name.split("/")
 
                   if (
                       name.startswith("/")
                       or not raw_parts
                       or ":" in raw_parts[0]
-                      or any(p in ("", ".", "..") for p in raw_parts)
+                      or any(part in ("", ".", "..") for part in raw_parts)
                   ):
                       raise SystemExit(f"Unsafe ZIP path: {name!r}")
 
                   clean_name = PurePosixPath(*raw_parts).as_posix()
-
                   if not clean_name or clean_name == ".":
                       raise SystemExit(f"Invalid ZIP path: {name!r}")
 
@@ -172,20 +160,15 @@ jobs:
                   file_type = stat.S_IFMT(mode)
 
                   if file_type == stat.S_IFLNK:
-                      raise SystemExit(f"Symlink rejected: {name}")
-
+                      raise SystemExit(f"Symbolic link rejected: {name}")
                   if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
                       raise SystemExit(f"Special file rejected: {name}")
-
                   if entry.flag_bits & 0x1:
-                      raise SystemExit(f"Encrypted entry rejected: {name}")
-
+                      raise SystemExit(f"Encrypted ZIP entry rejected: {name}")
                   if is_dir and file_type == stat.S_IFREG:
                       raise SystemExit(f"Directory/type mismatch: {name}")
-
                   if not is_dir and file_type == stat.S_IFDIR:
                       raise SystemExit(f"File/type mismatch: {name}")
-
                   if clean_name in planned:
                       raise SystemExit(f"Duplicate ZIP path: {clean_name}")
 
@@ -193,10 +176,8 @@ jobs:
 
                   if not is_dir:
                       if entry.file_size < 0:
-                          raise SystemExit(f"Invalid size: {name}")
-
+                          raise SystemExit(f"Invalid file size: {name}")
                       total_declared_size += entry.file_size
-
                       if total_declared_size > max_size:
                           raise SystemExit("Expanded ZIP exceeds 1 GiB")
 
@@ -205,19 +186,15 @@ jobs:
 
                   for index in range(1, len(parts)):
                       parent = PurePosixPath(*parts[:index]).as_posix()
-
                       if parent in planned and not planned[parent]:
                           raise SystemExit(
                               f"File/directory collision: {parent}"
                           )
 
                   if not is_dir and any(
-                      other.startswith(name + "/")
-                      for other in planned
+                      other.startswith(name + "/") for other in planned
                   ):
-                      raise SystemExit(
-                          f"File/directory collision: {name}"
-                      )
+                      raise SystemExit(f"File/directory collision: {name}")
 
               actual_total_size = 0
 
@@ -225,16 +202,13 @@ jobs:
                   name = entry.filename
                   is_dir = entry.is_dir() or name.endswith("/")
                   relative_name = name[:-1] if is_dir else name
-
                   target = (destination / relative_name).resolve()
 
                   if (
                       target != destination
                       and destination not in target.parents
                   ):
-                      raise SystemExit(
-                          f"Path traversal rejected: {name}"
-                      )
+                      raise SystemExit(f"Path traversal rejected: {name}")
 
                   if is_dir:
                       target.mkdir(parents=True, exist_ok=True)
@@ -247,7 +221,6 @@ jobs:
                       with target.open("xb") as output:
                           while True:
                               chunk = source.read(1024 * 1024)
-
                               if not chunk:
                                   break
 
@@ -258,7 +231,6 @@ jobs:
                                   raise SystemExit(
                                       "Actual extracted data exceeds 1 GiB"
                                   )
-
                               output.write(chunk)
 
                   if written_for_file != entry.file_size:
@@ -277,13 +249,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ROOT="$GITHUB_WORKSPACE/project"
 
           mapfile -t SETTINGS_FILES < <(
             find "$ROOT" -type f \
-              \( -name "settings.gradle" \
-              -o -name "settings.gradle.kts" \) \
+              \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
               -not -path "*/build/*" \
               -not -path "*/.gradle/*" \
               -print | sort
@@ -309,13 +279,9 @@ jobs:
           fi
 
           PROJECT_DIR="${CANDIDATES[0]}"
-
           chmod +x "$PROJECT_DIR/gradlew"
-
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
-          echo "Selected Gradle project: $PROJECT_DIR" \
-            | tee -a logs/workflow.log
+          echo "Selected Gradle project: $PROJECT_DIR" | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
       - name: Build debug APK
         shell: bash
@@ -323,7 +289,6 @@ jobs:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
           set -Eeuo pipefail
-
           cd "$PROJECT_DIR"
 
           if ! ./gradlew \
@@ -332,17 +297,12 @@ jobs:
             --warning-mode all \
             assembleDebug \
             2>&1 | tee "$GITHUB_WORKSPACE/logs/gradle-build.log"; then
-
             echo "::error::Gradle assembleDebug failed."
-
-            tail -n 160 \
-              "$GITHUB_WORKSPACE/logs/gradle-build.log" || true
-
+            tail -n 160 "$GITHUB_WORKSPACE/logs/gradle-build.log" || true
             exit 1
           fi
 
-          echo "Gradle build completed." \
-            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+          echo "Gradle build completed." | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
       - name: Verify and collect APK
         shell: bash
@@ -352,16 +312,13 @@ jobs:
           set -Eeuo pipefail
 
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
           if [[ -z "$SDK" ]]; then
             echo "::error::Android SDK path not found."
             exit 1
           fi
 
           BUILD_TOOLS="$SDK/build-tools/35.0.0"
-
-          if [[ ! -x "$BUILD_TOOLS/aapt" \
-            || ! -x "$BUILD_TOOLS/apksigner" ]]; then
+          if [[ ! -x "$BUILD_TOOLS/aapt" || ! -x "$BUILD_TOOLS/apksigner" ]]; then
             echo "::error::Required Android build tools are missing."
             exit 1
           fi
@@ -381,30 +338,20 @@ jobs:
           fi
 
           APK="${APK_FILES[0]}"
-
           if [[ ! -s "$APK" ]]; then
             echo "::error::Generated APK is empty."
             exit 1
           fi
 
-          unzip -tq "$APK" \
-            > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
+          unzip -tq "$APK" > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > "$GITHUB_WORKSPACE/logs/apk-metadata.log"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK" > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
 
-          "$BUILD_TOOLS/aapt" dump badging "$APK" \
-            > "$GITHUB_WORKSPACE/logs/apk-metadata.log"
-
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK" \
-            > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
-
-          cp "$APK" \
-            "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
-
-          sha256sum \
-            "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
+          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
             | tee "$GITHUB_WORKSPACE/logs/apk-sha256.log"
 
-          echo "APK verified and collected." \
-            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+          echo "APK verified and collected." | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -430,6 +377,7 @@ jobs:
           {
             echo "## TacticForge FM APK Build"
             echo ""
+            echo "- Status: ${{ job.status }}"
             echo "- Commit: $GITHUB_SHA"
             echo "- Branch: $GITHUB_REF_NAME"
             echo "- APK artifact: TacticForge-APK"
@@ -448,7 +396,3 @@ jobs:
               echo "Check the failed step and uploaded build logs."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-После сохранения: Commit changes → Actions → Build TacticForge FM APK → Run workflow.
-
-Если сборка завершится ошибкой, пришли скриншот красного шага или его лог. Тогда будем исправлять уже реальную причину, а не гадать.
