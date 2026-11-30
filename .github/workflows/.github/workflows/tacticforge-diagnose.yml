@@ -1,0 +1,124 @@
+name: TacticForge Source Diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project and inspect HTML
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+          from pathlib import Path
+          import hashlib
+          import re
+
+          archive = Path("TacticForge-FM-Android-Project.zip")
+
+          if not archive.exists():
+              raise SystemExit("Project ZIP not found in repository root")
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  name = PurePosixPath(item.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit("Unsafe ZIP path: " + item.filename)
+              z.extractall("diagnostic_source")
+
+          candidates = list(
+              Path("diagnostic_source").glob(
+                  "**/app/src/main/assets/index.html"
+              )
+          )
+
+          if len(candidates) != 1:
+              raise SystemExit(
+                  f"Expected one index.html, found {len(candidates)}"
+              )
+
+          html_path = candidates[0]
+          html = html_path.read_text(encoding="utf-8")
+
+          report = []
+          report.append("TACTICFORGE SOURCE DIAGNOSTICS")
+          report.append("============================")
+          report.append(f"HTML file: {html_path}")
+          report.append(f"HTML size: {len(html)} characters")
+          report.append(
+              "SHA256: " +
+              hashlib.sha256(html.encode("utf-8")).hexdigest()
+          )
+
+          report.append("\nNAVIGATION FUNCTIONS")
+          for name in (
+              "navHome", "navPitch", "navAnalysis",
+              "navSaved", "tab", "generate"
+          ):
+              matches = re.findall(
+                  rf"function\s+{name}\s*\([^)]*\)",
+                  html
+              )
+              report.append(f"{name}: {len(matches)}")
+
+          report.append("\nIMPORTANT HTML ELEMENTS")
+          for element_id in (
+              "result", "homeDashboard", "tacticsDashboard",
+              "squad", "calendar", "club"
+          ):
+              report.append(
+                  f"{element_id}: " +
+                  str(len(re.findall(
+                      rf'id=["\']{element_id}["\']', html
+                  )))
+              )
+
+          report.append("\nBOTTOM NAVIGATION")
+          for match in re.findall(
+              r"<nav\b[^>]*>.*?</nav>",
+              html,
+              re.S | re.I
+          ):
+              report.append(match[:5000])
+
+          report.append("\nSCRIPT BLOCKS")
+          scripts = re.findall(
+              r"<script\b[^>]*>(.*?)</script>",
+              html,
+              re.S | re.I
+          )
+          report.append(f"Script blocks: {len(scripts)}")
+
+          Path("diagnostic-report.txt").write_text(
+              "\n".join(report),
+              encoding="utf-8"
+          )
+
+          Path("original-index.html").write_text(
+              html,
+              encoding="utf-8"
+          )
+
+          print("\n".join(report))
+          print("\nDiagnostic files created.")
+          PY
+
+      - name: Upload diagnostic files
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Source-Diagnostics
+          path: |
+            diagnostic-report.txt
+            original-index.html
+          if-no-files-found: error
+          retention-days: 14
