@@ -46,44 +46,42 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           project = Path(os.environ["PROJECT_DIR"])
           html_file = project / "app/src/main/assets/index.html"
 
-          if not html_file.exists():
+          if not html_file.is_file():
               raise SystemExit("index.html not found")
 
           html = html_file.read_text(encoding="utf-8")
 
-          replacements = [
-              (
-                  "trans='После потери: контрпрессинг.\n"
-                  "После отбора: сохранять мяч или ускоряться по ситуации';",
-                  "trans='После потери: контрпрессинг.\\n"
-                  "После отбора: сохранять мяч или ускоряться по ситуации';"
-              ),
-              (
-                  "trans='После отбора: контратака.\n"
-                  "После потери: regroup';",
-                  "trans='После отбора: контратака.\\n"
-                  "После потери: regroup';"
-              )
-          ]
+          pattern = re.compile(
+              r"(\btrans\s*=\s*')((?:\\.|[^'\\])*)'",
+              re.DOTALL
+          )
 
-          for old, new in replacements:
-              count = html.count(old)
+          fixed = 0
 
-              if count != 1:
-                  raise SystemExit(
-                      f"Expected exactly one occurrence, found {count}"
-                  )
+          def repair(match):
+              global fixed
+              value = match.group(2)
+              if "\n" in value or "\r" in value:
+                  fixed += 1
+                  value = value.replace("\r\n", "\n")
+                  value = value.replace("\r", "\n")
+                  value = value.replace("\n", r"\n")
+              return match.group(1) + value + "'"
 
-              html = html.replace(old, new, 1)
+          result = pattern.sub(repair, html)
 
-          html_file.write_text(html, encoding="utf-8")
+          if fixed == 0:
+              print("No literal line breaks found in trans strings.")
+          else:
+              print(f"Repaired {fixed} trans string(s).")
 
-          print("Both JavaScript line-break errors repaired.")
+          html_file.write_text(result, encoding="utf-8")
           PY
 
       - name: Check JavaScript syntax
@@ -156,6 +154,7 @@ jobs:
               }
           }
           """
+
               gradle_file.write_text(text, encoding="utf-8")
           PY
 
