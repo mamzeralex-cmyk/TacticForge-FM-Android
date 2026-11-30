@@ -1,0 +1,187 @@
+name: TacticForge Repair Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract Android project
+        shell: bash
+        run: |
+          ZIP=$(find . -maxdepth 2 -type f \
+            -name "TacticForge-FM-Android-Project.zip" \
+            -print -quit)
+
+          if [ -z "$ZIP" ]; then
+            echo "Project ZIP not found"
+            exit 1
+          fi
+
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+
+          PROJECT_DIR=$(find extracted -type f \
+            -name settings.gradle.kts \
+            -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android project not found"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project found: $PROJECT_DIR"
+
+      - name: Repair JavaScript line breaks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          project = Path(os.environ["PROJECT_DIR"])
+          html_file = project / "app/src/main/assets/index.html"
+
+          if not html_file.exists():
+              raise SystemExit("index.html not found")
+
+          html = html_file.read_text(encoding="utf-8")
+
+          replacements = [
+              (
+                  "trans='После потери: контрпрессинг.\n"
+                  "После отбора: сохранять мяч или ускоряться по ситуации';",
+                  "trans='После потери: контрпрессинг.\\n"
+                  "После отбора: сохранять мяч или ускоряться по ситуации';"
+              ),
+              (
+                  "trans='После отбора: контратака.\n"
+                  "После потери: regroup';",
+                  "trans='После отбора: контратака.\\n"
+                  "После потери: regroup';"
+              )
+          ]
+
+          for old, new in replacements:
+              count = html.count(old)
+
+              if count != 1:
+                  raise SystemExit(
+                      f"Expected exactly one occurrence, found {count}"
+                  )
+
+              html = html.replace(old, new, 1)
+
+          html_file.write_text(html, encoding="utf-8")
+
+          print("Both JavaScript line-break errors repaired.")
+          PY
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          html = (
+              Path(os.environ["PROJECT_DIR"])
+              / "app/src/main/assets/index.html"
+          ).read_text(encoding="utf-8")
+
+          scripts = re.findall(
+              r"<script\b[^>]*>([\s\S]*?)</script>",
+              html,
+              re.IGNORECASE
+          )
+
+          if not scripts:
+              raise SystemExit("No JavaScript script block found")
+
+          Path("tacticforge-check.js").write_text(
+              "\n".join(scripts),
+              encoding="utf-8"
+          )
+          PY
+
+          node --check tacticforge-check.js
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure JVM targets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          gradle_file = (
+              Path(os.environ["PROJECT_DIR"])
+              / "app/build.gradle.kts"
+          )
+
+          text = gradle_file.read_text(encoding="utf-8")
+
+          if "TACTICFORGE_JVM17_FIX" not in text:
+              text += """
+
+          // TACTICFORGE_JVM17_FIX
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          """
+              gradle_file.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Build repaired APK
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK" ]; then
+            echo "APK missing or empty"
+            exit 1
+          fi
+
+          ls -lh "$APK"
+          sha256sum "$APK"
+
+      - name: Upload repaired APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Repaired-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
