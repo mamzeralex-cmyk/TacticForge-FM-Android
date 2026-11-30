@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tacticforge-apk-${{ github.ref }}
+  group: tacticforge-apk-build
   cancel-in-progress: true
 
 jobs:
@@ -32,9 +32,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p project output logs
-          echo "Build started: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" > logs/workflow.log
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -48,8 +47,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           set +e
+
           yes | sdkmanager --licenses > logs/licenses.log 2>&1
           license_status=${PIPESTATUS[1]}
+
           set -e
 
           if [[ "$license_status" -ne 0 ]]; then
@@ -58,15 +59,15 @@ jobs:
             exit 1
           fi
 
-      - name: Install Android SDK components
+      - name: Install Android SDK packages
         shell: bash
         run: |
           set -Eeuo pipefail
+
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
-            2>&1 | tee logs/sdk-install.log
+            "build-tools;35.0.0"
 
       - name: Validate project ZIP
         shell: bash
@@ -179,6 +180,11 @@ jobs:
                       *raw_parts
                   ).as_posix()
 
+                  if not clean_name or clean_name == ".":
+                      raise SystemExit(
+                          f"Invalid ZIP path: {name!r}"
+                      )
+
                   mode = entry.external_attr >> 16
                   file_type = stat.S_IFMT(mode)
 
@@ -190,7 +196,7 @@ jobs:
                   if file_type not in (
                       0,
                       stat.S_IFREG,
-                      stat.S_IFDIR
+                      stat.S_IFDIR,
                   ):
                       raise SystemExit(
                           f"Special file rejected: {name}"
@@ -201,11 +207,6 @@ jobs:
                           f"Encrypted ZIP entry rejected: {name}"
                       )
 
-                  if clean_name in planned:
-                      raise SystemExit(
-                          f"Duplicate ZIP path: {clean_name}"
-                      )
-
                   if is_dir and file_type == stat.S_IFREG:
                       raise SystemExit(
                           f"Directory/type mismatch: {name}"
@@ -214,6 +215,11 @@ jobs:
                   if not is_dir and file_type == stat.S_IFDIR:
                       raise SystemExit(
                           f"File/type mismatch: {name}"
+                      )
+
+                  if clean_name in planned:
+                      raise SystemExit(
+                          f"Duplicate ZIP path: {clean_name}"
                       )
 
                   planned[clean_name] = is_dir
@@ -256,11 +262,7 @@ jobs:
 
               for entry in entries:
                   name = entry.filename
-
-                  is_dir = (
-                      entry.is_dir()
-                      or name.endswith("/")
-                  )
+                  is_dir = entry.is_dir() or name.endswith("/")
 
                   relative_name = (
                       name[:-1] if is_dir else name
@@ -331,21 +333,20 @@ jobs:
 
           mapfile -t SETTINGS_FILES < <(
             find "$ROOT" -type f \
-              \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
-              -not -path "*/build/*" \
-              -not -path "*/.gradle/*" \
-              -print | sort
+              \( -name "settings.gradle" \
+              -o -name "settings.gradle.kts" \)
           )
 
           CANDIDATES=()
 
-          for settings_file in "${SETTINGS_FILES[@]}"; do
-            candidate="$(dirname "$settings_file")"
+          for SETTINGS_FILE in "${SETTINGS_FILES[@]}"; do
+            CANDIDATE_DIR="$(dirname "$SETTINGS_FILE")"
 
-            if [[ -f "$candidate/gradlew" \
-              && -f "$candidate/gradle/wrapper/gradle-wrapper.jar" \
-              && -f "$candidate/gradle/wrapper/gradle-wrapper.properties" ]]; then
-              CANDIDATES+=("$candidate")
+            if [[ -f "$CANDIDATE_DIR/gradlew" \
+              && -f "$CANDIDATE_DIR/gradle/wrapper/gradle-wrapper.jar" \
+              && -f "$CANDIDATE_DIR/gradle/wrapper/gradle-wrapper.properties" ]]; then
+
+              CANDIDATES+=("$CANDIDATE_DIR")
             fi
           done
 
@@ -396,18 +397,10 @@ jobs:
 
       - name: Verify and collect APK
         shell: bash
-        env:
-          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
         run: |
           set -Eeuo pipefail
 
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
-          if [[ -z "$SDK" ]]; then
-            echo "::error::Android SDK path not found."
-            exit 1
-          fi
-
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS="$SDK/build-tools/35.0.0"
 
           if [[ ! -x "$BUILD_TOOLS/aapt" \
@@ -417,26 +410,24 @@ jobs:
             exit 1
           fi
 
+          PROJECT_DIR="${{ steps.locate.outputs.project_dir }}"
+
           mapfile -t APK_FILES < <(
-            find "$PROJECT_DIR" -type f \
-              -path "*/build/outputs/apk/debug/*.apk" \
-              -not -path "*/androidTest/*" \
-              -not -name "*unaligned*" \
-              -print | sort
+            find "$PROJECT_DIR" \
+              -type f \
+              -path "*/build/outputs/apk/debug/*.apk"
           )
 
           if [[ "${#APK_FILES[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one debug APK; found ${#APK_FILES[@]}."
-
             printf '%s\n' "${APK_FILES[@]:-none}"
-
             exit 1
           fi
 
           APK="${APK_FILES[0]}"
 
           if [[ ! -s "$APK" ]]; then
-            echo "::error::Generated APK is empty."
+            echo "::error::APK file is empty."
             exit 1
           fi
 
@@ -483,9 +474,18 @@ jobs:
           {
             echo "## TacticForge FM APK Build"
             echo ""
-            echo "- Status: ${{ job.status }}"
-            echo "- Commit: $GITHUB_SHA"
-            echo "- Branch: $GITHUB_REF_NAME"
-            echo "- APK artifact: TacticForge-APK"
-            echo "- Logs artifact: TacticForge-build-logs"
+
+            if [[ -f output/TacticForge-FM-debug.apk ]]; then
+              echo "### Build result: SUCCESS"
+              echo ""
+              echo "APK: TacticForge-FM-debug.apk"
+              echo ""
+              echo '```'
+              sha256sum output/TacticForge-FM-debug.apk
+              echo '```'
+            else
+              echo "### Build result: FAILED"
+              echo ""
+              echo "Check the failed step and uploaded build logs."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
