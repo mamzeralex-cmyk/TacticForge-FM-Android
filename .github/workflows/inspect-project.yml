@@ -14,47 +14,119 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate project ZIP
+      - name: Inspect project files
         shell: bash
         run: |
-          ZIP="$(find . -maxdepth 3 -type f -name 'TacticForge-FM-Android-Project.zip' | head -n 1)"
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+          import hashlib
 
-          if [ -z "$ZIP" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
+          report = []
+          root = Path(".")
+          expected_name = "TacticForge-FM-Android-Project.zip"
 
-          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
-          echo "Found: $ZIP"
+          report.append("TACTICFORGE PROJECT INSPECTION")
+          report.append("=" * 40)
 
-      - name: Extract project
-        shell: bash
-        run: |
-          mkdir -p extracted
-          unzip -q "$ZIP" -d extracted
+          archives = list(root.rglob("*.zip"))
+          archives = [
+              p for p in archives
+              if ".git" not in p.parts
+          ]
 
-      - name: Create inspection report
-        shell: bash
-        run: |
-          {
-            echo "=== PROJECT FILE INVENTORY ==="
-            find extracted -type f | sort
+          exact = [p for p in archives if p.name == expected_name]
 
-            echo
-            echo "=== BUILD AND SOURCE FILES ==="
-            find extracted -type f \( \
-              -name "build.gradle" -o \
-              -name "build.gradle.kts" -o \
-              -name "settings.gradle" -o \
-              -name "settings.gradle.kts" -o \
-              -name "AndroidManifest.xml" -o \
-              -name "*.kt" -o \
-              -name "*.java" -o \
-              -name "index.html" \
-            \) | sort
-          } > inspection-report.txt
+          if exact:
+              archive = exact[0]
+          elif archives:
+              archive = archives[0]
+          else:
+              archive = None
+
+          report.append("\nARCHIVE SEARCH")
+
+          if archive is None:
+              report.append("ERROR: ZIP archive not found.")
+          else:
+              report.append(f"Archive: {archive}")
+              report.append(f"Size: {archive.stat().st_size} bytes")
+              report.append(
+                  "SHA256: " +
+                  hashlib.sha256(archive.read_bytes()).hexdigest()
+              )
+
+              try:
+                  with ZipFile(archive) as z:
+                      names = z.namelist()
+
+                      report.append("\nARCHIVE CONTENTS")
+                      for name in names:
+                          report.append(name)
+
+                      html_files = [
+                          name for name in names
+                          if name.endswith(
+                              "app/src/main/assets/index.html"
+                          )
+                      ]
+
+                      report.append("\nHTML SOURCE SEARCH")
+                      report.append(
+                          f"Found index.html files: {len(html_files)}"
+                      )
+
+                      for name in html_files:
+                          info = z.getinfo(name)
+                          report.append(f"\nHTML: {name}")
+                          report.append(
+                              f"Size: {info.file_size} bytes"
+                          )
+
+                          content = z.read(name)
+                          report.append(
+                              "SHA256: " +
+                              hashlib.sha256(content).hexdigest()
+                          )
+
+                          text = content.decode(
+                              "utf-8", errors="replace"
+                          )
+
+                          report.append(
+                              f"Characters: {len(text)}"
+                          )
+
+                          for keyword in (
+                              "homeDashboard",
+                              "tacticsDashboard",
+                              "navHome",
+                              "navPitch",
+                              "Главная",
+                              "Тактика"
+                          ):
+                              report.append(
+                                  f"{keyword}: {text.count(keyword)}"
+                              )
+
+              except BadZipFile:
+                  report.append("ERROR: ZIP archive is damaged.")
+
+          report.append("\nREPOSITORY FILES")
+          for path in sorted(root.rglob("*")):
+              if path.is_file() and ".git" not in path.parts:
+                  report.append(str(path))
+
+          Path("inspection-report.txt").write_text(
+              "\n".join(report),
+              encoding="utf-8"
+          )
+
+          print("\n".join(report))
+          PY
 
       - name: Upload inspection report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Inspection
