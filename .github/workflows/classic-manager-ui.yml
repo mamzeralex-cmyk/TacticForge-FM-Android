@@ -18,7 +18,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           ZIP_FILE=$(find . -maxdepth 3 -name "TacticForge-FM-Android-Project.zip" -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
@@ -54,7 +53,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -92,7 +90,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -124,9 +121,7 @@ jobs:
             padding: 18px;
             box-sizing: border-box;
           }
-          #tfHome h1 {
-            color: #35d0c3;
-          }
+          #tfHome h1 { color: #35d0c3; }
           #tfHome .tf-card {
             background: #10243d;
             border: 1px solid #24415f;
@@ -144,44 +139,16 @@ jobs:
             font-size: 15px;
           }
           </style>
-
           <div id="tfHome">
             <h1>TacticForge FM</h1>
             <p>Classic Manager</p>
-
-            <div class="tf-card">
-              <h3>Мой клуб</h3>
-              <p>Добро пожаловать, менеджер!</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Следующий матч</h3>
-              <p>Матч ещё не назначен</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Новости клуба</h3>
-              <p>Следите за событиями команды</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Последние результаты</h3>
-              <p>Пока нет сыгранных матчей</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Турнирная таблица</h3>
-              <p>Данные появятся после начала сезона</p>
-            </div>
-
-            <div class="tf-card">
-              <h3>Финансы</h3>
-              <p>Бюджет клуба</p>
-            </div>
-
-            <button onclick="document.getElementById('tfHome').style.display='none'">
-              Тактика
-            </button>
+            <div class="tf-card"><h3>Мой клуб</h3><p>Добро пожаловать, менеджер!</p></div>
+            <div class="tf-card"><h3>Следующий матч</h3><p>Матч ещё не назначен</p></div>
+            <div class="tf-card"><h3>Новости клуба</h3><p>Следите за событиями команды</p></div>
+            <div class="tf-card"><h3>Последние результаты</h3><p>Пока нет сыгранных матчей</p></div>
+            <div class="tf-card"><h3>Турнирная таблица</h3><p>Данные появятся после начала сезона</p></div>
+            <div class="tf-card"><h3>Финансы</h3><p>Бюджет клуба</p></div>
+            <button onclick="document.getElementById('tfHome').style.display='none'">Тактика</button>
           </div>
           """
 
@@ -190,7 +157,6 @@ jobs:
 
           source = source.replace("</body>", injection + "\n</body>", 1)
           html.write_text(source, encoding="utf-8")
-
           print("Dashboard injected successfully")
           PY
 
@@ -202,7 +168,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           APK=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" -print -quit)
 
           if [ -z "$APK" ]; then
