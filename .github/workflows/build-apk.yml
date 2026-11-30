@@ -2,7 +2,8 @@ name: TacticForge APK Build
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - 'TacticForge-FM-Android-Project.zip'
       - '.github/workflows/build-apk.yml'
@@ -58,11 +59,10 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           ARCHIVE="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
 
           if [[ ! -s "$ARCHIVE" ]]; then
-            echo "::error::TacticForge-FM-Android-Project.zip is missing or empty"
+            echo "::error::Project ZIP is missing or empty"
             exit 1
           fi
 
@@ -82,7 +82,7 @@ jobs:
                   if len(entries) > 20000:
                       raise ValueError("Too many ZIP entries")
 
-                  if sum(e.file_size for e in entries) > 1024**3:
+                  if sum(item.file_size for item in entries) > 1024**3:
                       raise ValueError("Expanded ZIP exceeds 1 GiB")
 
                   bad = z.testzip()
@@ -102,80 +102,81 @@ jobs:
           set -Eeuo pipefail
 
           python3 - "$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip" "$GITHUB_WORKSPACE/project" <<'PY'
+          import stat
           import sys
           import zipfile
-          import stat
           from pathlib import Path, PurePosixPath
 
           archive = Path(sys.argv[1])
-          dest = Path(sys.argv[2]).resolve()
-          dest.mkdir(parents=True, exist_ok=True)
+          destination = Path(sys.argv[2]).resolve()
+          destination.mkdir(parents=True, exist_ok=True)
 
           try:
               with zipfile.ZipFile(archive) as z:
                   entries = z.infolist()
                   seen = set()
-                  total = 0
+                  total_size = 0
 
-                  for e in entries:
-                      raw = e.filename.replace('\\', '/')
-                      p = PurePosixPath(raw)
+                  for entry in entries:
+                      raw_name = entry.filename.replace("\\", "/")
+                      relative = PurePosixPath(raw_name)
 
-                      if not raw or p.is_absolute() or '..' in p.parts or (p.parts and ':' in p.parts[0]):
-                          raise ValueError(f'Unsafe archive path: {raw}')
+                      if (not raw_name or relative.is_absolute() or ".." in relative.parts
+                              or (relative.parts and ":" in relative.parts[0])):
+                          raise ValueError(f"Unsafe archive path: {raw_name}")
 
-                      name = p.as_posix().rstrip('/')
+                      name = relative.as_posix().rstrip("/")
 
                       if not name:
                           continue
 
                       if name in seen:
-                          raise ValueError(f'Duplicate archive path: {raw}')
+                          raise ValueError(f"Duplicate archive path: {raw_name}")
 
                       seen.add(name)
 
-                      mode = e.external_attr >> 16
+                      mode = entry.external_attr >> 16
 
                       if stat.S_ISLNK(mode):
-                          raise ValueError(f'Symlink rejected: {raw}')
+                          raise ValueError(f"Symlink rejected: {raw_name}")
 
-                      total += e.file_size
+                      total_size += entry.file_size
 
-                      if total > 1024**3:
-                          raise ValueError('Expanded archive exceeds 1 GiB')
+                      if total_size > 1024**3:
+                          raise ValueError("Expanded archive exceeds 1 GiB")
 
-                      target = (dest / Path(*p.parts)).resolve()
+                      target = (destination / Path(*relative.parts)).resolve()
 
-                      if not target.is_relative_to(dest):
-                          raise ValueError(f'Path traversal detected: {raw}')
+                      if not target.is_relative_to(destination):
+                          raise ValueError(f"Path traversal detected: {raw_name}")
 
-                  for e in entries:
-                      raw = e.filename.replace('\\', '/')
-                      p = PurePosixPath(raw)
+                  for entry in entries:
+                      raw_name = entry.filename.replace("\\", "/")
+                      relative = PurePosixPath(raw_name)
 
-                      if not raw or p.is_absolute() or '..' in p.parts or not p.parts:
-                          raise ValueError(f'Unsafe archive path: {raw}')
+                      if not relative.parts:
+                          continue
 
-                      target = dest.joinpath(*p.parts)
+                      target = destination.joinpath(*relative.parts)
 
-                      if e.is_dir():
+                      if entry.is_dir():
                           target.mkdir(parents=True, exist_ok=True)
                       else:
                           target.parent.mkdir(parents=True, exist_ok=True)
 
-                          with z.open(e) as src, target.open('wb') as out:
+                          with z.open(entry) as source, target.open("wb") as output:
                               while True:
-                                  chunk = src.read(1024 * 1024)
+                                  chunk = source.read(1024 * 1024)
 
                                   if not chunk:
                                       break
 
-                                  out.write(chunk)
+                                  output.write(chunk)
 
           except Exception as exc:
-              sys.exit(f'Extraction failed: {exc}')
+              sys.exit(f"Extraction failed: {exc}")
 
-          print(f'Extracted {len(entries)} ZIP entries')
+          print(f"Extracted {len(entries)} ZIP entries")
           PY
 
       - name: Locate Gradle project
@@ -185,13 +186,7 @@ jobs:
 
           ROOT="$GITHUB_WORKSPACE/project"
 
-          mapfile -t SETTINGS < <(
-            find "$ROOT" -type f \
-              \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) \
-              -not -path '*/build/*' \
-              -not -path '*/.gradle/*' \
-              -print | sort
-          )
+          mapfile -t SETTINGS < <(find "$ROOT" -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -not -path '*/build/*' -not -path '*/.gradle/*' -print | sort)
 
           if [[ "${#SETTINGS[@]}" -eq 0 ]]; then
             echo "::error::No Gradle settings file found"
@@ -201,18 +196,18 @@ jobs:
 
           CANDIDATES=()
 
-          for file in "${SETTINGS[@]}"; do
-            dir="$(dirname "$file")"
+          for settings_file in "${SETTINGS[@]}"; do
+            project_dir="$(dirname "$settings_file")"
 
-            if [[ -f "$dir/gradlew" && -f "$dir/gradle/wrapper/gradle-wrapper.jar" && -f "$dir/gradle/wrapper/gradle-wrapper.properties" ]]; then
-              CANDIDATES+=("$dir")
+            if [[ -f "$project_dir/gradlew" && -f "$project_dir/gradle/wrapper/gradle-wrapper.jar" && -f "$project_dir/gradle/wrapper/gradle-wrapper.properties" ]]; then
+              CANDIDATES+=("$project_dir")
             fi
           done
 
           if [[ "${#CANDIDATES[@]}" -ne 1 ]]; then
-            echo "::error::Expected one Gradle project with a complete wrapper; found ${#CANDIDATES[@]}"
+            echo "::error::Expected exactly one Gradle project; found ${#CANDIDATES[@]}"
             printf 'Settings files:\n%s\n' "${SETTINGS[*]}"
-            printf 'Candidates:\n%s\n' "${CANDIDATES[*]:-none}"
+            printf 'Valid projects:\n%s\n' "${CANDIDATES[*]:-none}"
             exit 1
           fi
 
@@ -221,7 +216,7 @@ jobs:
           chmod +x "$PROJECT_DIR/gradlew"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Selected project: $PROJECT_DIR"
+          echo "Selected Gradle project: $PROJECT_DIR"
 
       - name: Build debug APK
         shell: bash
@@ -241,12 +236,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          mapfile -t APKS < <(
-            find "$PROJECT_DIR" -type f \
-              -path '*/build/outputs/apk/debug/*.apk' \
-              -not -path '*/androidTest/*' \
-              -print | sort
-          )
+          mapfile -t APKS < <(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -not -path '*/androidTest/*' -print | sort)
 
           if [[ "${#APKS[@]}" -eq 0 ]]; then
             echo "::error::No debug APK was produced"
@@ -255,7 +245,7 @@ jobs:
           fi
 
           if [[ "${#APKS[@]}" -ne 1 ]]; then
-            echo "::error::Expected one debug APK, found ${#APKS[@]}"
+            echo "::error::Expected exactly one debug APK; found ${#APKS[@]}"
             printf '%s\n' "${APKS[@]}"
             exit 1
           fi
@@ -276,22 +266,22 @@ jobs:
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
           if [[ -z "$SDK" ]]; then
-            echo "::error::Android SDK environment variable not found"
+            echo "::error::Android SDK not found"
             exit 1
           fi
 
-          BT="$SDK/build-tools/35.0.0"
+          BUILD_TOOLS="$SDK/build-tools/35.0.0"
 
-          if [[ ! -x "$BT/aapt" || ! -x "$BT/apksigner" ]]; then
+          if [[ ! -x "$BUILD_TOOLS/aapt" || ! -x "$BUILD_TOOLS/apksigner" ]]; then
             echo "::error::Android build tools are missing"
             exit 1
           fi
 
           unzip -tq "$APK" > logs/apk-zip-check.log
 
-          "$BT/aapt" dump badging "$APK" > logs/apk-badging.log
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > logs/apk-badging.log
 
-          "$BT/apksigner" verify "$APK" > logs/apk-signature.log
+          "$BUILD_TOOLS/apksigner" verify "$APK" > logs/apk-signature.log 2>&1
 
           sha256sum "$APK" | tee logs/apk-sha256.log
 
