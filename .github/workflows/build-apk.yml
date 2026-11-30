@@ -87,8 +87,8 @@ jobs:
             exit 1
           fi
 
-          rm -rf project
-          mkdir -p project
+          rm -rf source
+          mkdir -p source
 
           python3 - "$ZIP_FILE" <<'PY'
           import stat
@@ -97,7 +97,7 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           archive_path = Path(sys.argv[1])
-          destination = Path('project').resolve()
+          destination = Path('source').resolve()
           max_entries = 20000
           max_uncompressed_size = 1024 ** 3
 
@@ -107,14 +107,18 @@ jobs:
 
                   if not entries:
                       raise ValueError('ZIP archive is empty')
+
                   if len(entries) > max_entries:
-                      raise ValueError(f'ZIP contains more than {max_entries} entries')
+                      raise ValueError(
+                          f'ZIP contains more than {max_entries} entries'
+                      )
 
                   planned = {}
                   declared_size = 0
 
                   for entry in entries:
                       name = entry.filename
+
                       if not name or '\x00' in name or '\\' in name:
                           raise ValueError(f'Invalid ZIP path: {name!r}')
 
@@ -130,45 +134,79 @@ jobs:
                           raise ValueError(f'Unsafe ZIP path: {name!r}')
 
                       clean_name = PurePosixPath(*parts).as_posix()
+
                       if clean_name in planned:
-                          raise ValueError(f'Duplicate ZIP path: {clean_name}')
+                          raise ValueError(
+                              f'Duplicate ZIP path: {clean_name}'
+                          )
 
                       mode = entry.external_attr >> 16
                       file_type = stat.S_IFMT(mode)
-                      allowed_types = (0, stat.S_IFREG, stat.S_IFDIR)
 
-                      if file_type not in allowed_types:
-                          raise ValueError(f'Unsupported ZIP entry type: {name}')
+                      if file_type not in (
+                          0,
+                          stat.S_IFREG,
+                          stat.S_IFDIR
+                      ):
+                          raise ValueError(
+                              f'Unsupported ZIP entry type: {name}'
+                          )
+
                       if entry.flag_bits & 0x1:
-                          raise ValueError(f'Encrypted ZIP entry rejected: {name}')
+                          raise ValueError(
+                              f'Encrypted ZIP entry rejected: {name}'
+                          )
+
                       if is_dir and file_type == stat.S_IFREG:
-                          raise ValueError(f'Directory/type mismatch: {name}')
+                          raise ValueError(
+                              f'Directory/type mismatch: {name}'
+                          )
+
                       if not is_dir and file_type == stat.S_IFDIR:
-                          raise ValueError(f'File/type mismatch: {name}')
+                          raise ValueError(
+                              f'File/type mismatch: {name}'
+                          )
+
                       if entry.file_size < 0 or entry.compress_size < 0:
                           raise ValueError(f'Invalid ZIP size: {name}')
 
                       planned[clean_name] = is_dir
+
                       if not is_dir:
                           declared_size += entry.file_size
+
                           if declared_size > max_uncompressed_size:
-                              raise ValueError('Expanded ZIP exceeds 1 GiB')
+                              raise ValueError(
+                                  'Expanded ZIP exceeds 1 GiB'
+                              )
 
                   for name, is_dir in planned.items():
                       parts = PurePosixPath(name).parts
+
                       for index in range(1, len(parts)):
-                          parent = PurePosixPath(*parts[:index]).as_posix()
+                          parent = PurePosixPath(
+                              *parts[:index]
+                          ).as_posix()
+
                           if parent in planned and not planned[parent]:
-                              raise ValueError(f'File/directory collision: {parent}')
+                              raise ValueError(
+                                  f'File/directory collision: {parent}'
+                              )
 
                       if not is_dir and any(
-                          other.startswith(name + '/') for other in planned
+                          other.startswith(name + '/')
+                          for other in planned
                       ):
-                          raise ValueError(f'File/directory collision: {name}')
+                          raise ValueError(
+                              f'File/directory collision: {name}'
+                          )
 
                   bad_entry = archive.testzip()
+
                   if bad_entry is not None:
-                      raise ValueError(f'ZIP CRC check failed: {bad_entry}')
+                      raise ValueError(
+                          f'ZIP CRC check failed: {bad_entry}'
+                      )
 
                   actual_size = 0
                   extracted_files = 0
@@ -177,37 +215,61 @@ jobs:
                       name = entry.filename
                       is_dir = entry.is_dir() or name.endswith('/')
                       relative_name = name[:-1] if is_dir else name
-                      target = (destination / relative_name).resolve()
+                      target = (
+                          destination / relative_name
+                      ).resolve()
 
-                      if target != destination and destination not in target.parents:
-                          raise ValueError(f'Path traversal rejected: {name}')
+                      if (
+                          target != destination
+                          and destination not in target.parents
+                      ):
+                          raise ValueError(
+                              f'Path traversal rejected: {name}'
+                          )
 
                       if is_dir:
-                          target.mkdir(parents=True, exist_ok=True)
+                          target.mkdir(
+                              parents=True,
+                              exist_ok=True
+                          )
                           continue
 
-                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.parent.mkdir(
+                          parents=True,
+                          exist_ok=True
+                      )
+
                       written = 0
 
-                      with archive.open(entry, 'r') as source:
-                          with target.open('xb') as output:
+                      with archive.open(entry, 'r') as source_file:
+                          with target.open('xb') as output_file:
                               while True:
-                                  chunk = source.read(1024 * 1024)
+                                  chunk = source_file.read(1024 * 1024)
+
                                   if not chunk:
                                       break
 
                                   written += len(chunk)
                                   actual_size += len(chunk)
+
                                   if actual_size > max_uncompressed_size:
-                                      raise ValueError('Actual extracted data exceeds 1 GiB')
-                                  output.write(chunk)
+                                      raise ValueError(
+                                          'Actual extracted data exceeds 1 GiB'
+                                      )
+
+                                  output_file.write(chunk)
 
                       if written != entry.file_size:
-                          raise ValueError(f'Extracted size mismatch: {name}')
+                          raise ValueError(
+                              f'Extracted size mismatch: {name}'
+                          )
+
                       extracted_files += 1
 
           except Exception as exc:
-              raise SystemExit(f'ZIP validation/extraction failed: {exc}')
+              raise SystemExit(
+                  f'ZIP validation/extraction failed: {exc}'
+              )
 
           print(
               f'ZIP valid: {len(entries)} entries, '
@@ -220,19 +282,20 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          ROOT="$GITHUB_WORKSPACE/project"
+          ROOT="$GITHUB_WORKSPACE/source"
 
           mapfile -t SETTINGS_FILES < <(
-            find "$ROOT" -type f \
-              \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) \
-              -not -path '*/build/*' \
-              -not -path '*/.gradle/*' \
-              -print | sort
+            find "$ROOT" \
+              -type d \( -name .gradle -o -name build \) -prune -o \
+              -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -print \
+              | sort
           )
 
           CANDIDATES=()
+
           for settings_file in "${SETTINGS_FILES[@]}"; do
             candidate="$(dirname "$settings_file")"
+
             if [[ -f "$candidate/gradlew" \
               && -f "$candidate/gradle/wrapper/gradle-wrapper.jar" \
               && -f "$candidate/gradle/wrapper/gradle-wrapper.properties" ]]; then
@@ -249,8 +312,11 @@ jobs:
 
           PROJECT_DIR="${CANDIDATES[0]}"
           chmod +x "$PROJECT_DIR/gradlew"
+
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Selected Gradle project: $PROJECT_DIR" | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+
+          echo "Selected Gradle project: $PROJECT_DIR" \
+            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
       - name: Build debug APK
         shell: bash
@@ -272,7 +338,8 @@ jobs:
             exit "$gradle_status"
           fi
 
-          echo 'Gradle build completed.' | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+          echo 'Gradle build completed.' \
+            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
       - name: Verify and collect APK
         shell: bash
@@ -288,8 +355,10 @@ jobs:
           fi
 
           mapfile -t APK_FILES < <(
-            find "$PROJECT_DIR" -type f \
-              -path '*/build/outputs/apk/*/*.apk' \
+            find "$PROJECT_DIR" \
+              -type f \
+              -path '*/build/outputs/apk/*' \
+              -name '*.apk' \
               -not -path '*/androidTest/*' \
               -not -name '*unaligned*' \
               -print | sort
@@ -302,14 +371,17 @@ jobs:
           fi
 
           APK="${APK_FILES[0]}"
+
           if [[ ! -s "$APK" ]]; then
             echo '::error::Generated APK is empty.'
             exit 1
           fi
 
-          unzip -tq "$APK" > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
+          unzip -tq "$APK" \
+            > "$GITHUB_WORKSPACE/logs/apk-zip-check.log"
 
           BUILD_TOOLS_DIR=''
+
           for version in 36.0.0 35.0.0 34.0.0 33.0.2; do
             if [[ -x "$SDK/build-tools/$version/aapt" \
               && -x "$SDK/build-tools/$version/apksigner" ]]; then
@@ -325,14 +397,19 @@ jobs:
 
           "$BUILD_TOOLS_DIR/aapt" dump badging "$APK" \
             > "$GITHUB_WORKSPACE/logs/apk-metadata.log"
+
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK" \
             > "$GITHUB_WORKSPACE/logs/apk-signature.log" 2>&1
 
-          cp "$APK" "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
+          cp "$APK" \
+            "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk"
+
+          sha256sum \
+            "$GITHUB_WORKSPACE/output/TacticForge-FM-debug.apk" \
             | tee "$GITHUB_WORKSPACE/logs/apk-sha256.log"
 
-          echo 'APK verified and collected.' | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
+          echo 'APK verified and collected.' \
+            | tee -a "$GITHUB_WORKSPACE/logs/workflow.log"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
