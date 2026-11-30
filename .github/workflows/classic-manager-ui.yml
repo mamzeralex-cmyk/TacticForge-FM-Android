@@ -37,7 +37,9 @@ jobs:
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
           echo "Project directory: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -45,7 +47,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Gradle
+      - name: Install Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -61,7 +63,7 @@ jobs:
           html = root / "app/src/main/assets/index.html"
 
           if not html.exists():
-              raise SystemExit("ERROR: index.html not found")
+              raise SystemExit(f"ERROR: HTML not found: {html}")
 
           source = html.read_text(encoding="utf-8")
           marker = "TF_CLASSIC_MANAGER_INJECTED"
@@ -161,6 +163,7 @@ jobs:
         shell: bash
         run: |
           cd "$PROJECT_DIR"
+          gradle --version
           gradle assembleDebug
 
       - name: Verify APK
@@ -175,6 +178,7 @@ jobs:
           fi
 
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          echo "APK successfully created:"
           ls -lh "$APK"
 
       - name: Upload Classic Manager APK
