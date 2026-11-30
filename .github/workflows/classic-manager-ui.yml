@@ -2,188 +2,110 @@ name: TacticForge Classic Manager UI
 
 on:
   workflow_dispatch:
-
-permissions:
-  contents: read
+  push:
+    paths:
+      - '.github/workflows/classic-manager-ui.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project
+      - name: Find and extract project
         shell: bash
         run: |
-          ZIP="$(find . -type f -name 'TacticForge-FM-Android-Project.zip' | head -n 1)"
-          if [ -z "$ZIP" ]; then
+          ZIP_FILE=$(find . -maxdepth 2 -name "TacticForge-FM-Android-Project.zip" -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
             echo "Project ZIP not found"
             exit 1
           fi
-
-          mkdir -p "$RUNNER_TEMP/tforge"
-          unzip -q "$ZIP" -d "$RUNNER_TEMP/tforge"
-
-          PROJECT_DIR="$(find "$RUNNER_TEMP/tforge" -type f -name 'settings.gradle.kts' -printf '%h\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR="$(find "$RUNNER_TEMP/tforge" -type f -name 'settings.gradle' -printf '%h\n' | head -n 1)"
-          fi
-
+          mkdir project
+          unzip -q "$ZIP_FILE" -d project
+          PROJECT_DIR=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1 | xargs dirname)
           if [ -z "$PROJECT_DIR" ]; then
             echo "Gradle project not found"
             exit 1
           fi
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Inject Classic Manager dashboard
         shell: bash
         run: |
           python3 - <<'PY'
-          from pathlib import Path
           import os
+          from pathlib import Path
 
-          project = Path(os.environ["PROJECT_DIR"])
-          html_path = project / "app/src/main/assets/index.html"
+          root = Path(os.environ["PROJECT_DIR"])
+          html = root / "app/src/main/assets/index.html"
 
-          if not html_path.exists():
+          if not html.exists():
               raise SystemExit("index.html not found")
 
-          html = html_path.read_text(encoding="utf-8")
+          source = html.read_text(encoding="utf-8")
 
-          if "TF_CLASSIC_MANAGER_INJECTED" in html:
-              raise SystemExit("Dashboard already injected")
+          marker = "TF_CLASSIC_MANAGER_INJECTED"
+          if marker in source:
+              print("Dashboard already injected")
+              raise SystemExit(0)
 
-          injection = r"""
+          injection = """
           <!-- TF_CLASSIC_MANAGER_INJECTED -->
           <style>
           #tfHome {
-            position:fixed;
-            inset:0;
-            z-index:999999;
-            overflow:auto;
-            background:#081321;
-            color:#f2f6fc;
-            font-family:Arial,sans-serif;
-            padding:16px;
-            box-sizing:border-box;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            overflow-y: auto;
+            background: #071426;
+            color: #eef5ff;
+            font-family: Arial, sans-serif;
+            padding: 18px;
+            box-sizing: border-box;
           }
-          #tfHome * { box-sizing:border-box; }
-          .tf-card {
-            background:#122338;
-            border:1px solid #263d55;
-            border-radius:14px;
-            padding:15px;
-            margin-bottom:12px;
+          #tfHome h1 { color: #35d0c3; }
+          #tfHome .tf-card {
+            background: #10243d;
+            border: 1px solid #24415f;
+            border-radius: 12px;
+            padding: 15px;
+            margin: 12px 0;
           }
-          .tf-title { font-size:22px;font-weight:bold;margin-bottom:8px; }
-          .tf-muted { color:#9bb0c6;font-size:13px; }
-          .tf-button {
-            background:#16c6b3;
-            border:0;
-            border-radius:10px;
-            color:#071520;
-            font-weight:bold;
-            padding:13px;
-            width:100%;
-            margin-top:8px;
-            font-size:15px;
-          }
-          .tf-nav {
-            position:sticky;
-            bottom:0;
-            background:#0b1828;
-            display:flex;
-            gap:6px;
-            padding:10px 0;
-          }
-          .tf-nav button {
-            flex:1;
-            background:#172a40;
-            color:white;
-            border:0;
-            border-radius:10px;
-            padding:12px 4px;
+          #tfHome button {
+            background: #19a99f;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            padding: 12px 20px;
+            margin: 5px;
+            font-size: 15px;
           }
           </style>
-
           <div id="tfHome">
-            <div class="tf-card">
-              <div class="tf-muted">TACTICFORGE FM</div>
-              <div class="tf-title">Classic Manager</div>
-              <div>⚽ Моя футбольная карьера</div>
-            </div>
-
-            <div class="tf-card">
-              <div class="tf-title">🏟️ Мой клуб</div>
-              <div class="tf-muted">Добро пожаловать, менеджер!</div>
-              <div id="tfClubName">TacticForge FC</div>
-            </div>
-
-            <div class="tf-card">
-              <div class="tf-title">📅 Следующий матч</div>
-              <div>Матч ещё не назначен</div>
-            </div>
-
-            <div class="tf-card">
-              <div class="tf-title">📰 Новости клуба</div>
-              <div class="tf-muted">
-                Начните карьеру и следите за событиями клуба.
-              </div>
-            </div>
-
-            <div class="tf-card">
-              <div class="tf-title">📊 Последние результаты</div>
-              <div class="tf-muted">Результаты появятся после матчей.</div>
-            </div>
-
-            <div class="tf-card">
-              <div class="tf-title">🏆 Турнирная таблица</div>
-              <div class="tf-muted">Турнир ещё не начался.</div>
-            </div>
-
-            <div class="tf-card">
-              <div class="tf-title">💰 Финансы</div>
-              <div class="tf-muted">Бюджет клуба не установлен.</div>
-            </div>
-
-            <div class="tf-nav">
-              <button onclick="tfShowHome()">Главная</button>
-              <button onclick="tfOpenTactics()">Тактика</button>
-            </div>
+            <h1>TacticForge FM</h1>
+            <p>Classic Manager</p>
+            <div class="tf-card"><h3>Мой клуб</h3><p>Добро пожаловать, менеджер!</p></div>
+            <div class="tf-card"><h3>Следующий матч</h3><p>Матч ещё не назначен</p></div>
+            <div class="tf-card"><h3>Новости клуба</h3><p>Следите за событиями команды</p></div>
+            <div class="tf-card"><h3>Последние результаты</h3><p>Пока нет сыгранных матчей</p></div>
+            <div class="tf-card"><h3>Турнирная таблица</h3><p>Данные появятся после начала сезона</p></div>
+            <div class="tf-card"><h3>Финансы</h3><p>Бюджет клуба</p></div>
+            <button onclick="document.getElementById('tfHome').style.display='none'">Тактика</button>
           </div>
-
-          <script>
-          (function(){
-            function hideHome(){
-              var home=document.getElementById('tfHome');
-              if(home) home.style.display='none';
-            }
-
-            window.tfShowHome=function(){
-              var home=document.getElementById('tfHome');
-              if(home) home.style.display='block';
-            };
-
-            window.tfOpenTactics=function(){
-              hideHome();
-            };
-          })();
-          </script>
           """
 
-          if "</body>" not in html.lower():
+          if "</body>" not in source:
               raise SystemExit("HTML body closing tag not found")
 
-          position = html.lower().rfind("</body>")
-          html = html[:position] + injection + html[position:]
+          source = source.replace("</body>", injection + "\n</body>", 1)
+          html.write_text(source, encoding="utf-8")
 
-          html_path.write_text(html, encoding="utf-8")
-          print("Classic Manager dashboard injected.")
-          print("Modified:", html_path)
-          print("HTML size:", len(html))
+          if marker not in html.read_text(encoding="utf-8"):
+              raise SystemExit("Injection verification failed")
+
+          print("Classic Manager dashboard injected successfully")
           PY
 
       - name: Set up Java
@@ -192,35 +114,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
       - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Verify APK
         shell: bash
         run: |
-          cd "$PROJECT_DIR"
+          APK=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" -print -quit)
+          if [ -z "$APK" ]; then
+            echo "APK not found"
+            exit 1
+          fi
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          ls -lh "$APK"
 
-          cat > "$RUNNER_TEMP/tforge-jvm.gradle" <<'GRADLE'
-          gradle.projectsEvaluated {
-              allprojects {
-                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                      sourceCompatibility = "17"
-                      targetCompatibility = "17"
-                  }
-
-                  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-                      kotlinOptions.jvmTarget = "17"
-                  }
-              }
-          }
-          GRADLE
-
-          gradle --init-script "$RUNNER_TEMP/tforge-jvm.gradle" --no-daemon assembleDebug
-
-      - name: Upload APK
+      - name: Upload Classic Manager APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Classic-Manager-UI-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
-          retention-days: 14
