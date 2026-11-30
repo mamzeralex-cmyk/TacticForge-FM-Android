@@ -43,11 +43,14 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project found: $PROJECT_DIR"
 
-      - name: Repair JavaScript errors
+      - name: Repair JavaScript line breaks
         shell: bash
         run: |
+          set -e
+
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           project = Path(os.environ["PROJECT_DIR"])
@@ -58,34 +61,27 @@ jobs:
 
           html = html_file.read_text(encoding="utf-8")
 
-          replacements = [
-              (
-                  "trans='После потери: контрпрессинг.\nПосле отбора: сохранять мяч или ускоряться по ситуации';",
-                  "trans='После потери: контрпрессинг.\\nПосле отбора: сохранять мяч или ускоряться по ситуации';"
-              ),
-              (
-                  "trans='После отбора: контратака.\nПосле потери: regroup';",
-                  "trans='После отбора: контратака.\\nПосле потери: regroup';"
-              )
-          ]
+          pattern = r"(trans\s*=\s*'[^']*)\r?\n([^']*')"
 
-          for old, new in replacements:
-              count = html.count(old)
-
-              if count != 1:
-                  raise SystemExit(
-                      f"Expected exactly one occurrence, found {count}"
-                  )
-
-              html = html.replace(old, new, 1)
+          html, count = re.subn(
+              pattern,
+              lambda m: m.group(1) + r"\n" + m.group(2),
+              html
+          )
 
           html_file.write_text(html, encoding="utf-8")
-          print("Both JavaScript errors repaired.")
+
+          print(f"Multiline trans strings repaired: {count}")
+
+          if count == 0:
+              print("No multiline trans strings found. Continuing to syntax check.")
           PY
 
       - name: Check JavaScript syntax
         shell: bash
         run: |
+          set -e
+
           python3 - <<'PY'
           import os
           import re
@@ -105,7 +101,7 @@ jobs:
           )
 
           if not scripts:
-              raise SystemExit("No JavaScript found")
+              raise SystemExit("No JavaScript script block found")
 
           Path("tacticforge-check.js").write_text(
               "\n".join(scripts),
@@ -129,6 +125,7 @@ jobs:
       - name: Build repaired APK
         shell: bash
         run: |
+          set -e
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
@@ -142,6 +139,7 @@ jobs:
             exit 1
           fi
 
+          echo "APK successfully created:"
           ls -lh "$APK"
           sha256sum "$APK"
 
