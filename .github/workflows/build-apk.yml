@@ -33,7 +33,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare directories
+      - name: Prepare build directories
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -50,7 +50,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -69,6 +68,7 @@ jobs:
           fi
 
           SDK="$(realpath "$SDK")"
+
           SDKMANAGER="$(command -v sdkmanager || true)"
 
           if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
@@ -137,9 +137,11 @@ jobs:
 
           "$SDKMANAGER" \
             'platform-tools' \
+            'platforms;android-33' \
             'platforms;android-34' \
             'platforms;android-35' \
             'platforms;android-36' \
+            'build-tools;33.0.2' \
             'build-tools;34.0.0' \
             'build-tools;35.0.0' \
             'build-tools;36.0.0' \
@@ -154,13 +156,16 @@ jobs:
             exit "$status"
           fi
 
-      - name: Validate and extract project ZIP
+          echo 'Android SDK packages installed.' \
+            | tee -a "$LOG_DIR/workflow.log"
+
+      - name: Validate and safely extract project ZIP
         shell: bash
         run: |
           set -Eeuo pipefail
 
           if [[ ! -s "$ZIP_FILE" ]]; then
-            echo "::error::Project ZIP is missing or empty: $ZIP_FILE"
+            echo "::error::Missing or empty ZIP file: $ZIP_FILE"
             exit 1
           fi
 
