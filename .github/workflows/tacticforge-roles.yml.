@@ -1,0 +1,143 @@
+name: TacticForge FM Role Selector
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+
+          archive = "TacticForge-FM-Android-Project.zip"
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  path = PurePosixPath(item.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit("Unsafe ZIP path: " + item.filename)
+                  z.extract(item, "source")
+
+          print("Project extracted")
+          PY
+
+      - name: Locate HTML
+        id: project
+        run: |
+          FILE=$(find source -type f -path '*/app/src/main/assets/index.html' | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "index.html not found"
+            exit 1
+          fi
+          echo "html=$FILE" >> "$GITHUB_OUTPUT"
+          echo "project=$(dirname "$(dirname "$(dirname "$(dirname "$FILE")")")")" >> "$GITHUB_OUTPUT"
+
+      - name: Add position-based role selector
+        env:
+          HTML_FILE: ${{ steps.project.outputs.html }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["HTML_FILE"])
+          html = path.read_text(encoding="utf-8")
+
+          old_editors = """function renderEditors(){document.getElementById('roleEditors').innerHTML=positions.map(p=>`<div class="playerEdit"><b>${p.pos}</b><label>Роль</label><select onchange="roles['${p.pos}']=this.value;drawField();renderRoleList()">${roleOptions.map(r=>`<option ${r===roles[p.pos]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`).join('')}
+          function editRole(pos){let val=prompt('Роль игрока ('+pos+')',roles[pos]);if(val){roles[pos]=val;drawField();renderEditors();renderRoleList()}}"""
+
+          new_editors = """function roleOptionsFor(pos){
+            const groups={
+              GK:['Goalkeeper','Sweeper Keeper (Support)'],
+              DEF:['Full-Back (Defend)','Full-Back (Support)','Wing-Back (Support)','Wing-Back (Attack)','Inverted Wing-Back','Central Defender','Ball-Playing Defender','Stopper'],
+              DM:['Defensive Midfielder','Defensive Midfielder (Defend)','Anchor','Half Back','Deep-Lying Playmaker','Central Midfielder'],
+              CM:['Deep-Lying Playmaker','Box-to-Box Midfielder','Central Midfielder','Central Midfielder (Support)','Advanced Playmaker','Mezzala','Defensive Midfielder'],
+              WIDE:['Winger (Attack)','Winger (Support)','Inside Forward','Inside Forward (Attack)','Inverted Winger','Wide Playmaker','Wing-Back (Support)'],
+              AM:['Attacking Midfielder','Advanced Playmaker','Shadow Striker','Wide Playmaker'],
+              ST:['Pressing Forward','Advanced Forward','Complete Forward','Target Forward']
+            };
+            let group=pos==='GK'?'GK':
+              ['LB','RB','LCB','RCB','CB','LWB','RWB'].includes(pos)?'DEF':
+              ['DM','DM1','DM2'].includes(pos)?'DM':
+              ['LCM','RCM'].includes(pos)?'CM':
+              ['LM','RM','LW','RW'].includes(pos)?'WIDE':
+              ['AM','LAM','RAM'].includes(pos)?'AM':'ST';
+            return groups[group];
+          }
+          function renderEditors(){
+            document.getElementById('roleEditors').innerHTML=positions.map(p=>{
+              const options=roleOptionsFor(p.pos);
+              if(!options.includes(roles[p.pos])) options.unshift(roles[p.pos]);
+              return `<div class="playerEdit" data-position="${p.pos}"><b>${p.pos}</b><label>Роль</label><select data-position="${p.pos}" onchange="roles['${p.pos}']=this.value;drawField();renderRoleList()">${options.map(r=>`<option value="${esc(r)}" ${r===roles[p.pos]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`;
+            }).join('');
+          }
+          function editRole(pos){
+            const select=document.querySelector('#roleEditors select[data-position="'+pos+'"]');
+            if(!select)return;
+            select.scrollIntoView({behavior:'smooth',block:'center'});
+            select.focus();
+            select.click();
+          }"""
+
+          if old_editors not in html:
+              raise SystemExit("Исходный блок редактора ролей не найден. Файл не изменён.")
+
+          html = html.replace(old_editors, new_editors, 1)
+          path.write_text(html, encoding="utf-8")
+          print("Role selector updated")
+          PY
+
+      - name: Check JavaScript syntax
+        env:
+          HTML_FILE: ${{ steps.project.outputs.html }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          html = Path(os.environ["HTML_FILE"]).read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("JavaScript not found")
+          Path("check.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check check.js
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.project }}
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Roles-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
+          retention-days: 14
