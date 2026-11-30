@@ -14,111 +14,85 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and inspect project
+      - name: Locate project ZIP
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile, BadZipFile
-          import hashlib
+          ZIP=$(find . -maxdepth 2 -name "TacticForge-FM-Android-Project.zip" | head -n 1)
 
-          report = []
-          report.append("TACTICFORGE INSPECTION")
-          report.append("======================")
+          if [ -z "$ZIP" ]; then
+            echo "Project ZIP not found"
+            exit 1
+          fi
 
-          archives = [
-              p for p in Path(".").rglob("*.zip")
-              if ".git" not in p.parts
-          ]
+          echo "Found archive: $ZIP"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
 
-          report.append("\nARCHIVES FOUND:")
+      - name: Extract project
+        shell: bash
+        run: |
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
 
-          for archive in archives:
-              report.append(str(archive))
+      - name: Create inspection report
+        shell: bash
+        run: |
+          REPORT="inspection-report.txt"
 
-          if not archives:
-              report.append("No ZIP archives found.")
+          {
+            echo "TACTICFORGE PROJECT INSPECTION"
+            echo "=============================="
+            echo
 
-          for archive in archives:
-              report.append(f"\nARCHIVE: {archive}")
+            echo "=== PROJECT FILE INVENTORY ==="
+            find extracted -type f | sort
+            echo
 
-              report.append(
-                  "SHA256: " +
-                  hashlib.sha256(archive.read_bytes()).hexdigest()
-              )
+            echo "=== SOURCE FILES ==="
 
-              try:
-                  with ZipFile(archive) as z:
-                      names = z.namelist()
+            while IFS= read -r file; do
+              [ -f "$file" ] && echo "$file"
+            done < <(
+              find extracted -type f |
+              grep -E '\.(kt|java|html|js|css|json|xml|gradle|kts)$' |
+              sort || true
+            )
 
-                      html_files = [
-                          n for n in names
-                          if n.endswith(
-                              "app/src/main/assets/index.html"
-                          )
-                      ]
+            echo
+            echo "=== SOURCE CODE CONTENTS ==="
 
-                      report.append(
-                          f"index.html files found: {len(html_files)}"
-                      )
+            while IFS= read -r file; do
+              echo
+              echo "----------------------------------------"
+              echo "FILE: $file"
+              echo "----------------------------------------"
+              cat "$file"
+              echo
+            done < <(
+              find extracted -type f |
+              grep -E '\.(kt|java|html|js|css|gradle|kts)$' |
+              sort || true
+            )
 
-                      for name in html_files:
-                          content = z.read(name)
-                          html = content.decode(
-                              "utf-8", errors="replace"
-                          )
+          } > "$REPORT"
 
-                          report.append(f"\nSOURCE: {name}")
-                          report.append(
-                              f"Size: {len(content)} bytes"
-                          )
+          echo "Inspection report created."
+          echo "Report size: $(wc -c < "$REPORT") bytes"
 
-                          for word in (
-                              "homeDashboard",
-                              "tacticsDashboard",
-                              "navHome",
-                              "navPitch",
-                              "Главная",
-                              "Тактика"
-                          ):
-                              report.append(
-                                  f"{word}: {html.count(word)}"
-                              )
-
-              except BadZipFile:
-                  report.append("ERROR: Invalid ZIP archive.")
-
-          report.append("\nREPOSITORY FILES:")
-
-          for path in sorted(Path(".").rglob("*")):
-              if path.is_file() and ".git" not in path.parts:
-                  report.append(str(path))
-
-          output = "\n".join(report)
-
-          Path("inspection-report.txt").write_text(
-              output,
-              encoding="utf-8"
-          )
-
-          print(output)
-
-          with open(
-              "inspection-report.txt",
-              encoding="utf-8"
-          ) as f:
-              summary = f.read()
-
-          with open(
-              "GITHUB_STEP_SUMMARY",
-              "a",
-              encoding="utf-8"
-          ) as f:
-              f.write("## TacticForge Inspection Report\n\n")
-              f.write("```text\n")
-              f.write(summary)
-              f.write("\n```\n")
-          PY
+      - name: Publish report in GitHub Summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f inspection-report.txt ]; then
+            {
+              echo "# TacticForge Project Inspection"
+              echo
+              echo '```text'
+              cat inspection-report.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Inspection report was not created." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload inspection report
         if: always()
@@ -126,5 +100,5 @@ jobs:
         with:
           name: TacticForge-Inspection
           path: inspection-report.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
