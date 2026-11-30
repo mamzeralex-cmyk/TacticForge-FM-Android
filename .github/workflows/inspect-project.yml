@@ -32,17 +32,7 @@ jobs:
             find extracted -type f | sort
             echo
             echo "=== SOURCE FILES ==="
-            find extracted -type f \( \
-              -name "build.gradle" -o \
-              -name "build.gradle.kts" -o \
-              -name "settings.gradle" -o \
-              -name "settings.gradle.kts" -o \
-              -name "AndroidManifest.xml" -o \
-              -name "*.kt" -o \
-              -name "*.java" -o \
-              -name "*.html" -o \
-              -name "*.js" \
-            \) | sort
+            find extracted -type f | grep -E '\.(kt|java|html|js|css|json|xml|gradle|kts)$' | sort || true
           } > inspection-report.txt
 
       - name: Upload inspection report
