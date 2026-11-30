@@ -14,40 +14,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project
+      - name: Find and extract project
         shell: bash
         run: |
-          ZIP_FILE=$(find . -type f -name "TacticForge-FM-Android-Project.zip" -print -quit)
+          set -e
+          ZIP_FILE=$(find . -maxdepth 3 -name "TacticForge-FM-Android-Project.zip" -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Project ZIP not found"
+            echo "Project ZIP not found"
             exit 1
           fi
 
-          mkdir -p extracted
-          unzip -q "$ZIP_FILE" -d extracted
+          mkdir -p project
+          unzip -q "$ZIP_FILE" -d project
 
-          SETTINGS=$(find extracted -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
+          PROJECT_DIR=$(find project \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs dirname)
 
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Gradle settings file not found"
-            find extracted -maxdepth 5 -type f
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle project not found"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Project directory: $PROJECT_DIR"
-          ls -la "$PROJECT_DIR"
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Gradle 8.9
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -55,6 +52,8 @@ jobs:
       - name: Inject Classic Manager dashboard
         shell: bash
         run: |
+          set -e
+
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -63,13 +62,16 @@ jobs:
           html = root / "app/src/main/assets/index.html"
 
           if not html.exists():
-              raise SystemExit(f"ERROR: HTML not found: {html}")
+              raise SystemExit("index.html not found")
 
           source = html.read_text(encoding="utf-8")
           marker = "TF_CLASSIC_MANAGER_INJECTED"
 
-          if marker not in source:
-              injection = """
+          if marker in source:
+              print("Dashboard already injected")
+              raise SystemExit(0)
+
+          injection = """
           <!-- TF_CLASSIC_MANAGER_INJECTED -->
           <style>
           #tfHome {
@@ -83,11 +85,9 @@ jobs:
             padding: 18px;
             box-sizing: border-box;
           }
-
           #tfHome h1 {
             color: #35d0c3;
           }
-
           #tfHome .tf-card {
             background: #10243d;
             border: 1px solid #24415f;
@@ -95,7 +95,6 @@ jobs:
             padding: 15px;
             margin: 12px 0;
           }
-
           #tfHome button {
             background: #19a99f;
             color: white;
@@ -147,38 +146,35 @@ jobs:
           </div>
           """
 
-              if "</body>" not in source:
-                  raise SystemExit("ERROR: HTML closing body tag not found")
+          if "</body>" not in source:
+              raise SystemExit("HTML body closing tag not found")
 
-              source = source.replace("</body>", injection + "\n</body>", 1)
-              html.write_text(source, encoding="utf-8")
+          source = source.replace("</body>", injection + "\n</body>", 1)
+          html.write_text(source, encoding="utf-8")
 
           if marker not in html.read_text(encoding="utf-8"):
-              raise SystemExit("ERROR: Dashboard injection failed")
+              raise SystemExit("Injection verification failed")
 
-          print("Dashboard injection verified")
+          print("Classic Manager dashboard injected successfully")
           PY
 
       - name: Build APK
-        shell: bash
-        run: |
-          cd "$PROJECT_DIR"
-          gradle --version
-          gradle assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug
 
       - name: Verify APK
         shell: bash
         run: |
-          APK=$(find "$PROJECT_DIR" -type f \
-            -path "*/build/outputs/apk/debug/*.apk" -print -quit)
+          set -e
+
+          APK=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" -print -quit)
 
           if [ -z "$APK" ]; then
-            echo "ERROR: APK was not created"
+            echo "APK not found"
             exit 1
           fi
 
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-          echo "APK successfully created:"
           ls -lh "$APK"
 
       - name: Upload Classic Manager APK
