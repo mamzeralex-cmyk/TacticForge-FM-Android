@@ -1,0 +1,50 @@
+name: Inspect TacticForge Project
+
+on:
+workflow_dispatch:
+
+jobs:
+inspect:
+runs-on: ubuntu-latest
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Locate project ZIP
+    run: |
+      ZIP=$(find . -maxdepth 2 -name "TacticForge-FM-Android-Project.zip" | head -n 1)
+      if [ -z "$ZIP" ]; then
+        echo "Project ZIP not found"
+        exit 1
+      fi
+      echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+
+  - name: Extract project
+    run: |
+      mkdir -p extracted
+      unzip -q "$ZIP" -d extracted
+
+  - name: Create inspection report
+    run: |
+      {
+        echo "=== PROJECT FILE INVENTORY ==="
+        find extracted -type f | sort
+        echo
+        echo "=== BUILD FILES ==="
+        find extracted -type f \
+          -name "build.gradle" -o \
+          -name "build.gradle.kts" -o \
+          -name "settings.gradle" -o \
+          -name "settings.gradle.kts" -o \
+          -name "AndroidManifest.xml" \
+          -name "*.kt" \
+          -name "*.java" \
+        | sort
+      } > inspection-report.txt
+
+  - name: Upload inspection report
+    uses: actions/upload-artifact@v4
+    with:
+      name: TacticForge-Inspection
+      path: inspection-report.txt
