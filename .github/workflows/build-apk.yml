@@ -1,211 +1,191 @@
 name: TacticForge FM APK Build
 
 on:
-workflow_dispatch:
-push:
-branches:
-- main
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
-contents: read
+  contents: read
 
 jobs:
-build:
-name: Build Android APK
-runs-on: ubuntu-latest
-timeout-minutes: 40
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
 
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  - name: Set up Java 17
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: '17'
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-  - name: Set up Android SDK
-    uses: android-actions/setup-android@v3
-    with:
-      accept-android-sdk-licenses: true
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-  - name: Install Android SDK packages
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          set -o pipefail
 
-      sdkmanager \
-        "platform-tools" \
-        "platforms;android-34" \
-        "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;35.0.0"
 
-  - name: Set up Gradle
-    uses: gradle/actions/setup-gradle@v4
-    with:
-      gradle-version: '8.9'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-  - name: Extract Android project
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Extract Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tacticforge-source"
+          ZIP_FILE="TacticForge-FM-Android-Project.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' | sort | head -n 1)"
+          fi
+          if [ -z "$ZIP_FILE" ] || [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Android project ZIP not found"
+            exit 1
+          fi
+          python3 - "$ZIP_FILE" "$RUNNER_TEMP/tacticforge-source" <<'PY'
+          import sys
+          import zipfile
+          from pathlib import Path
 
-      mkdir -p "$RUNNER_TEMP/tacticforge-source"
+          archive = Path(sys.argv[1])
+          destination = Path(sys.argv[2]).resolve()
 
-      ZIP_FILE="TacticForge-FM-Android-Project.zip"
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  path = Path(item.filename)
+                  if "__pycache__" in path.parts:
+                      continue
+                  if item.filename.endswith((".pyc", ".pyo")):
+                      continue
+                  target = (destination / path).resolve()
+                  if destination not in target.parents and target != destination:
+                      raise RuntimeError(f"Unsafe ZIP path: {item.filename}")
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(item) as source:
+                          target.write_bytes(source.read())
 
-      if [ ! -f "$ZIP_FILE" ]; then
-        ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' | sort | head -n 1)"
-      fi
+          print(f"Extracted: {archive}")
+          PY
 
-      if [ -z "$ZIP_FILE" ] || [ ! -f "$ZIP_FILE" ]; then
-        echo "ERROR: Android project ZIP not found"
-        exit 1
-      fi
+      - name: Locate Android project
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/tacticforge-source"
+          SETTINGS="$(find "$ROOT" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Gradle settings file not found"
+            find "$ROOT" -maxdepth 4 -type f | head -n 100
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "ERROR: Android app Gradle file not found"
+            exit 1
+          fi
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Project: $PROJECT_DIR"
 
-      python3 - "$ZIP_FILE" "$RUNNER_TEMP/tacticforge-source" <<'PY'
-      import sys
-      import zipfile
-      from pathlib import Path
+      - name: Align Java and Kotlin targets
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+        run: |
+          set -euo pipefail
+          FILE="$PROJECT_DIR/app/build.gradle.kts"
+          if [ ! -f "$FILE" ]; then
+            echo "ERROR: Expected build.gradle.kts not found"
+            exit 1
+          fi
+          python3 - "$FILE" <<'PY'
+          import sys
+          from pathlib import Path
 
-      archive = Path(sys.argv[1])
-      destination = Path(sys.argv[2]).resolve()
+          file = Path(sys.argv[1])
+          text = file.read_text()
+          marker = "// TACTFORGE_CI_JVM17_FIX"
 
-      with zipfile.ZipFile(archive) as z:
-          for item in z.infolist():
-              path = Path(item.filename)
+          if marker not in text:
+              text += """
 
-              if "__pycache__" in path.parts:
-                  continue
-              if item.filename.endswith((".pyc", ".pyo")):
-                  continue
-
-              target = (destination / path).resolve()
-
-              if destination not in target.parents and target != destination:
-                  raise RuntimeError(f"Unsafe ZIP path: {item.filename}")
-
-              if item.is_dir():
-                  target.mkdir(parents=True, exist_ok=True)
-              else:
-                  target.parent.mkdir(parents=True, exist_ok=True)
-                  with z.open(item) as source:
-                      target.write_bytes(source.read())
-
-      print(f"Extracted: {archive}")
-      PY
-
-  - name: Locate Android project
-    id: project
-    shell: bash
-    run: |
-      set -euo pipefail
-
-      ROOT="$RUNNER_TEMP/tacticforge-source"
-
-      SETTINGS="$(find "$ROOT" -type f \
-        -name settings.gradle \
-        -o -name settings.gradle.kts \
-        -print -quit)"
-
-      if [ -z "$SETTINGS" ]; then
-        echo "ERROR: Gradle settings file not found"
-        find "$ROOT" -maxdepth 4 -type f | head -n 100
-        exit 1
-      fi
-
-      PROJECT_DIR="$(dirname "$SETTINGS")"
-
-      if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && \
-         [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-        echo "ERROR: Android app Gradle file not found"
-        exit 1
-      fi
-
-      echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-      echo "Project: $PROJECT_DIR"
-
-  - name: Align Java and Kotlin targets
-    shell: bash
-    env:
-      PROJECT_DIR: ${{ steps.project.outputs.dir }}
-    run: |
-      set -euo pipefail
-
-      FILE="$PROJECT_DIR/app/build.gradle.kts"
-
-      if [ ! -f "$FILE" ]; then
-        echo "ERROR: Expected build.gradle.kts not found"
-        exit 1
-      fi
-
-      python3 - "$FILE" <<'PY'
-      import sys
-      from pathlib import Path
-
-      file = Path(sys.argv[1])
-      text = file.read_text()
-
-      marker = "// TACTFORGE_CI_JVM17_FIX"
-
-      if marker not in text:
-          text += """
-
-      // TACTFORGE_CI_JVM17_FIX
-      android {
-          compileOptions {
-              sourceCompatibility = JavaVersion.VERSION_17
-              targetCompatibility = JavaVersion.VERSION_17
+          // TACTFORGE_CI_JVM17_FIX
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
           }
-      }
 
-      tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-          kotlinOptions {
-              jvmTarget = "17"
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
           }
-      }
-      """
+          """
+              file.write_text(text)
 
-          file.write_text(text)
+          print("JVM 17 configuration prepared")
+          PY
 
-      print("JVM 17 configuration prepared")
-      PY
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --version
+          gradle --no-daemon --stacktrace --warning-mode all assembleDebug
 
-  - name: Build debug APK
-    working-directory: ${{ steps.project.outputs.dir }}
-    shell: bash
-    run: |
-      set -euo pipefail
+      - name: Verify and prepare APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not generated"
+            exit 1
+          fi
+          unzip -t "$APK"
+          mkdir -p "$RUNNER_TEMP/tacticforge-output"
+          cp "$APK" "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-debug.apk"
+          ls -lh "$RUNNER_TEMP/tacticforge-output"
 
-      gradle --version
-      gradle --no-daemon --stacktrace --warning-mode all assembleDebug
-
-  - name: Verify and prepare APK
-    working-directory: ${{ steps.project.outputs.dir }}
-    shell: bash
-    run: |
-      set -euo pipefail
-
-      APK="$(find app/build/outputs/apk/debug \
-        -type f -name '*.apk' -print -quit)"
-
-      if [ -z "$APK" ]; then
-        echo "ERROR: APK was not generated"
-        exit 1
-      fi
-
-      unzip -t "$APK"
-
-      mkdir -p "$RUNNER_TEMP/tacticforge-output"
-
-      cp "$APK" \
-        "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-debug.apk"
-
-      ls -lh "$RUNNER_TEMP/tacticforge-output/"
-
-  - name: Upload APK
-    uses: actions/upload-artifact@v4
-    with:
-      name: TacticForge-FM-debug-APK
-      path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-debug.apk
-      if-no-files-found: error
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-debug-APK
+          path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-debug.apk
+          if-no-files-found: error
