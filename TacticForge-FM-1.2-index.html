@@ -1,0 +1,298 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TacticForge FM</title><link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#08111e"><style>
+#matchPanel :root{color-scheme:dark;--bg:#081321;--panel:#13243a;--line:#29445f;--green:#57e39b;--text:#eef5ff;--muted:#9bb0c9}
+#matchPanel *{box-sizing:border-box}
+#matchPanel body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}
+#matchPanel main{max-width:980px;margin:auto}
+#matchPanel .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#matchPanel h1{font-size:21px;margin:6px 0}
+#matchPanel .badge{color:var(--green);border:1px solid var(--line);border-radius:20px;padding:5px 10px;font-size:12px}
+#matchPanel .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+#matchPanel .score{display:flex;justify-content:center;align-items:center;gap:20px;font-size:25px;font-weight:900}
+#matchPanel .team{font-size:13px;color:var(--muted);font-weight:600}
+#matchPanel #clock{text-align:center;color:var(--green);font-size:18px;font-weight:800;margin:6px}
+#matchPanel canvas{display:block;width:100%;height:auto;aspect-ratio:1.75/1;background:#237347;border:2px solid #d9f4df;border-radius:10px;touch-action:manipulation}
+#matchPanel .controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#matchPanel button,#matchPanel select{border:0;border-radius:10px;padding:12px;font-weight:800;font-size:14px}
+#matchPanel button{background:var(--green);color:#082018}
+#matchPanel button.secondary{background:#29415d;color:white}
+#matchPanel .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+#matchPanel .stat{background:#0b1929;border-radius:10px;padding:9px 4px}
+#matchPanel .stat b{display:block;font-size:19px}
+#matchPanel .stat span{font-size:11px;color:var(--muted)}
+#matchPanel .log{height:110px;overflow:auto;font-size:12px;color:#c5d5e8;line-height:1.55}
+#matchPanel .note{font-size:12px;color:var(--muted);line-height:1.45}
+@media(max-width:520px){#matchPanel .score{gap:10px;font-size:21px}#matchPanel .stats{grid-template-columns:repeat(2,1fr)}#matchPanel button{padding:11px 6px;font-size:12px}}
+
+:root{--bg:#08111e;--panel:#132136;--panel2:#1a2c45;--text:#eef5ff;--muted:#9bb0c9;--green:#57e39b;--line:#304760}*{box-sizing:border-box}body{margin:0;padding:16px;background:radial-gradient(at top,#193653,#08111e 60%);font-family:system-ui;color:var(--text)}.wrap{max-width:1100px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:900;font-size:23px}.brand span{color:var(--green)}.badge,.pill{display:inline-block;border:1px solid #33506e;color:#b9f4dc;background:#19364a;padding:6px 10px;border-radius:20px;font-size:12px;margin:3px}h1{font-size:clamp(28px,5vw,44px);margin:14px 0 4px}.sub{color:var(--muted);margin:0 0 20px}.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:16px}.card{background:linear-gradient(180deg,var(--panel),#101a2b);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}.card h2{margin:0 0 12px;font-size:19px}label{display:block;color:#c5d2e5;font-size:13px;margin:12px 0 6px}input,select,textarea{width:100%;background:#0b1424;color:var(--text);border:1px solid #31445f;border-radius:10px;padding:11px;font:inherit}textarea{min-height:75px}button{border:0;border-radius:11px;padding:12px;font-weight:800;cursor:pointer;background:var(--green);color:#082018;margin:8px 0;width:100%}.secondary{background:#243955;color:white}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{position:relative;height:430px;border:2px solid #d5efdc;border-radius:12px;margin:12px 0;background:repeating-linear-gradient(90deg,#246b45 0,#246b45 50%,#2c774e 50%,#2c774e 100%);overflow:hidden}.field:before{content:'';position:absolute;left:0;right:0;top:50%;border-top:2px solid #d5efdc}.field:after{content:'';position:absolute;width:100px;height:100px;border:2px solid #d5efdc;border-radius:50%;left:calc(50% - 50px);top:calc(50% - 50px)}.box{position:absolute;width:58%;height:14%;border:2px solid #d5efdc;left:21%;top:0;border-top:0}.box.bottom{top:auto;bottom:0;border-top:2px solid;border-bottom:0}.player{position:absolute;transform:translate(-50%,-50%);z-index:3;text-align:center;width:70px;touch-action:none;cursor:grab}.player b{display:block;background:#071321;border:2px solid #b5f6d2;border-radius:50%;width:32px;height:32px;line-height:28px;margin:auto;font-size:11px}.player span{display:block;font-size:10px;font-weight:700;text-shadow:0 1px 3px #000;white-space:nowrap}.player .playerRole{font-size:8px;font-weight:500;max-width:92px;white-space:normal;margin:auto;color:#d9f7e6;line-height:1.1}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{width:auto;margin:0;padding:8px 12px}.tabs button.active{background:#57e39b;color:#082018}.tabpane{display:none}.tabpane.active{display:block}.list{padding-left:20px;line-height:1.55}.muted{color:var(--muted)}.savebox{display:flex;gap:8px}.savebox button{flex:1}.foot{text-align:center;color:#71849e;font-size:12px;margin:20px}.item{border:1px solid var(--line);padding:10px;border-radius:10px;margin:7px 0}.item button{width:auto;padding:6px 10px}.playersGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.playerEdit{background:#0c1727;padding:9px;border-radius:10px;border:1px solid #304760}.playerEdit select,.playerEdit input{padding:7px;font-size:12px}.warn{color:#ffd58b}@media(max-width:760px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.field{height:360px}.playersGrid{grid-template-columns:1fr}}
+
+.bottomnav{position:sticky;bottom:0;z-index:20;display:flex;justify-content:space-around;gap:4px;padding:8px;margin:12px -4px 0;background:#091322ee;border:1px solid #304760;border-radius:16px;backdrop-filter:blur(12px)}.bottomnav button{width:auto;flex:1;background:#16263b;color:#dce9f8;font-size:11px;padding:9px 5px;margin:0}.bottomnav button.active{background:var(--green);color:#082018}.top{position:sticky;top:0;background:#08111eea;padding:8px 0;z-index:10;backdrop-filter:blur(8px)}.card{box-shadow:0 12px 30px #0002}.brand{letter-spacing:.3px}.apphero{border:1px solid #31516b;border-radius:18px;padding:16px;background:linear-gradient(120deg,#102a40,#132136);margin:14px 0}.apphero p{color:#a7bdd4;margin:5px 0}.bottomnav button{font-size:10px}@media(max-width:760px){body{padding:10px}.bottomnav{position:fixed;left:8px;right:8px;bottom:8px;margin:0;box-shadow:0 8px 30px #0008}body{padding-bottom:90px}}
+</style></head><body><div class="wrap"><div class="top"><div class="brand">⚽ Tactic<span>Forge</span> FM</div><div class="badge">BUILD 1.1 · TACTICAL MATCH ENGINE</div></div><div class="apphero"><h1>Тактическая лаборатория</h1><p>Создай, проверь и сохрани футбольную идею.</p></div><p class="sub">Собирай структуру, роли и командные инструкции. Сохраняй тактики в браузере.</p><div class="grid" id="mainGrid"><section class="card"><h2>🧩 Профиль команды</h2><label>Версия FM</label><select id="version"><option>FM 26</option><option>FM 24</option><option>FM 23</option><option>Другая версия</option></select><label>Клуб</label><input id="team" placeholder="Название клуба"><label>Схема</label><select id="shape"><option>Подбери сам</option><option>4-3-3</option><option>4-2-3-1</option><option>3-4-2-1</option><option>4-4-2</option><option>4-1-4-1</option></select><label>Основная философия</label><select id="style"><option value="pos">Владение + контрпрессинг</option><option value="press">Высокий прессинг</option><option value="counter">Контратаки</option><option value="direct">Прямой футбол</option><option value="balanced">Сбалансированно</option></select><label>Сильные стороны</label><textarea id="strength" placeholder="Скорость, техника, креатив, фланги, форварды..."></textarea><label>Слабые стороны</label><textarea id="weak" placeholder="Медленная защита, слабый центр, короткая скамейка..."></textarea><button onclick="generate()">⚡ Собрать тактику</button><button class="secondary" onclick="loadExample()">Заполнить пример (Barcelona-style)</button></section><section class="card"><h2>📋 Тактический конструктор</h2><p id="placeholder" class="muted">Создай тактику, чтобы увидеть поле и настройки.</p><div id="result" style="display:none"><div id="summary"></div><div class="tabs"><button class="active" onclick="tab('pitch',this)">Поле</button><button onclick="tab('teamInstructions',this)">Команда</button><button onclick="tab('playerRoles',this)">Роли</button><button onclick="tab('saved',this)">Сохранённое</button></div><div id="pitch" class="tabpane active"><div class="field" id="field"><div class="box"></div><div class="box bottom"></div></div><p class="muted">Перетаскивай кружки. Нажми игрока для редактирования позиции и роли. На телефоне поддерживается touch.</p><button class="secondary" onclick="resetPositions()">Сброс расстановки</button><div id="roleEditors" class="playersGrid"></div></div><div id="teamInstructions" class="tabpane"><div id="instructions"></div></div><div id="playerRoles" class="tabpane"><div id="rolesList"></div></div><div id="saved" class="tabpane"><div id="savedList"></div><button class="secondary" onclick="saveTactic()">💾 Сохранить текущую тактику</button></div></div></section></div>
+<section id="matchPanel" style="display:none">
+ <div class="top"><h1>⚽ TacticForge FM · Match Engine</h1><span class="badge">2D ENGINE · TACTICS LINK 1.1</span></div>
+ <section class="panel">
+  <div class="score"><div><div class="team">TacticForge Blue</div><span id="match-homeScore">0</span></div><span>:</span><div><div class="team">Forge Red</div><span id="match-awayScore">0</span></div></div>
+  <div id="match-clock">00:00 · ПЕРВЫЙ ТАЙМ</div>
+  <canvas id="match-pitch" width="1050" height="600" aria-label="Поле и симуляция матча"></canvas>
+ </section>
+ <section class="panel controls">
+  <button id="match-start">▶ Начать</button><button id="match-pause" class="secondary">Ⅱ Пауза</button><button id="match-reset" class="secondary">↻ Новый матч</button>
+ </section>
+ <section class="panel">
+  <div class="stats">
+   <div class="stat"><b id="match-poss">50%</b><span>Владение синих</span></div>
+   <div class="stat"><b id="match-shots">0 : 0</b><span>Удары</span></div>
+   <div class="stat"><b id="match-passes">0 : 0</b><span>Удачные передачи</span></div>
+   <div class="stat"><b id="match-tackles">0 : 0</b><span>Отборы</span></div>
+  </div>
+ </section>
+ <section class="panel"><b>Ход матча</b><div id="match-log" class="log">Матч готов. Тактика конструктора подключена. Нажми «Начать».</div></section>
+ <p class="note">Это первый игровой прототип: 22 игрока, движение к игровым целям, владение, передачи, перехваты, отборы и удары. Схема, роли и стиль выбранной тактики влияют на построение и решения синей команды. Атрибуты игроков пока условные. Скорость времени условная: полный матч проходит быстрее реальных 90 минут.</p>
+</section>
+<nav class="bottomnav"><button class="active" onclick="navHome(this)">🏠 Главная</button><button onclick="navPitch(this)">⚽ Тактика</button><button onclick="navAnalysis(this)">🧠 Анализ</button><button onclick="navSaved(this)">💾 Сохранено</button><button onclick="navMatch(this)">🎮 Матч</button></nav><div class="foot">TacticForge FM 1.0 · Тактический конструктор + связанный 2D Match Engine.</div></div>
+<script>
+const layouts={'4-3-3':[['GK',50,91],['LB',17,72],['LCB',38,72],['RCB',62,72],['RB',83,72],['DM',50,58],['LCM',34,43],['RCM',66,43],['LW',17,23],['ST',50,17],['RW',83,23]],'4-2-3-1':[['GK',50,91],['LB',17,72],['LCB',38,72],['RCB',62,72],['RB',83,72],['DM1',40,58],['DM2',60,58],['LW',17,35],['AM',50,38],['RW',83,35],['ST',50,17]],'3-4-2-1':[['GK',50,91],['LCB',28,72],['CB',50,72],['RCB',72,72],['LWB',12,53],['LCM',38,55],['RCM',62,55],['RWB',88,53],['LAM',34,35],['RAM',66,35],['ST',50,17]],'4-4-2':[['GK',50,91],['LB',17,72],['LCB',38,72],['RCB',62,72],['RB',83,72],['LM',17,52],['LCM',40,52],['RCM',60,52],['RM',83,52],['ST1',40,17],['ST2',60,17]],'4-1-4-1':[['GK',50,91],['LB',17,72],['LCB',38,72],['RCB',62,72],['RB',83,72],['DM',50,60],['LM',17,40],['LCM',38,40],['RCM',62,40],['RM',83,40],['ST',50,17]]};
+const roleOptions=['Goalkeeper','Sweeper Keeper (Support)','Full-Back (Defend)','Full-Back (Support)','Wing-Back (Support)','Wing-Back (Attack)','Inverted Wing-Back','Central Defender','Ball-Playing Defender','Stopper','Defensive Midfielder (Defend)','Anchor','Half Back','Deep-Lying Playmaker','Box-to-Box Midfielder','Central Midfielder','Advanced Playmaker','Mezzala','Winger (Attack)','Winger (Support)','Inside Forward','Inverted Winger','Wide Playmaker','Attacking Midfielder','Shadow Striker','Pressing Forward','Advanced Forward','Complete Forward','Target Forward'];
+let formation='',positions=[],roles={},dragIndex=null,current=null;
+function makePlayerId(){return 'pl_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9)}
+function makePositions(layout){return layout.map(([pos,x,y])=>({id:makePlayerId(),pos,x,y,name:''}))}
+function normalizePlayers(list){return (list||[]).map(p=>({...p,id:p.id||makePlayerId(),name:p.name||''}))}
+function choose(style,s,w){let text=(s+' '+w).toLowerCase();if(/медлен|слаб.*защит|коротк.*состав/.test(text))return style==='direct'?'4-4-2':'4-2-3-1';if(/дв.*форвард|нападающ.*силь|высок.*форвард/.test(s.toLowerCase()))return '4-4-2';if(style==='direct')return '4-4-2';if(style==='counter')return '4-2-3-1';if(style==='press'||style==='pos')return '4-3-3';return '4-2-3-1'}
+function generate(){formation=document.getElementById('shape').value==='Подбери сам'?choose(document.getElementById('style').value,document.getElementById('strength').value,document.getElementById('weak').value):document.getElementById('shape').value;positions=makePositions(layouts[formation]);roles={};positions.forEach(p=>roles[p.id]=defaultRole(p.pos,document.getElementById('style').value));current={formation,style:document.getElementById('style').value,team:document.getElementById('team').value||'Моя команда',strength:document.getElementById('strength').value,weak:document.getElementById('weak').value,version:document.getElementById('version').value};document.getElementById('placeholder').style.display='none';document.getElementById('result').style.display='block';render();tab('pitch',document.querySelector('.tabs button'));}
+function defaultRole(pos,style){let map={GK:'Sweeper Keeper (Support)',LB:'Wing-Back (Support)',RB:'Wing-Back (Support)',LCB:'Ball-Playing Defender',RCB:'Central Defender',CB:'Central Defender',DM:'Anchor',DM1:'Deep-Lying Playmaker',DM2:'Defensive Midfielder',LCM:'Box-to-Box Midfielder',RCM:'Advanced Playmaker',LM:'Winger (Support)',RM:'Winger (Attack)',LW:'Inside Forward (Attack)',RW:'Winger (Attack)',AM:'Attacking Midfielder',LAM:'Inside Forward',RAM:'Attacking Midfielder',LWB:'Wing-Back (Attack)',RWB:'Wing-Back (Support)',ST:'Advanced Forward',ST1:'Advanced Forward',ST2:'Target Forward'};if(style==='pos'&&['LW','RW','LCM','RCM'].includes(pos))return ({LW:'Inside Forward (Attack)',RW:'Winger (Attack)',LCM:'Advanced Playmaker',RCM:'Box-to-Box Midfielder'})[pos];return map[pos]||'Central Midfielder'}
+function render(){document.getElementById('summary').innerHTML=`<div class="item"><b>${esc(current.team)}</b><br><span class="pill">${esc(current.version)}</span><span class="pill">${formation}</span><span class="pill">${esc(styleName(current.style))}</span></div>`;drawField();renderEditors();renderInstructions();renderRoleList();renderSaved()}
+function drawField(){let f=document.getElementById('field');f.querySelectorAll('.player').forEach(x=>x.remove());positions.forEach((p,i)=>{let n=document.createElement('div');n.className='player';n.style.left=p.x+'%';n.style.top=p.y+'%';n.dataset.playerId=p.id;n.innerHTML=`<b>${esc(p.pos.slice(0,3))}</b><span>${esc(p.name||p.pos)}</span><span class="playerRole">${esc(roles[p.id]||'')}</span>`;n.addEventListener('pointerdown',e=>{e.preventDefault();dragIndex=i;n.setPointerCapture(e.pointerId)});n.addEventListener('pointermove',e=>{if(dragIndex!==i)return;let r=f.getBoundingClientRect();p.x=Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100));p.y=Math.max(5,Math.min(95,(e.clientY-r.top)/r.height*100));n.style.left=p.x+'%';n.style.top=p.y+'%'});n.addEventListener('pointerup',()=>{dragIndex=null});n.addEventListener('pointercancel',()=>{dragIndex=null});n.addEventListener('click',()=>editRole(p.id));f.append(n)})}
+function renderEditors(){document.getElementById('roleEditors').innerHTML=positions.map(p=>`<div class="playerEdit" data-player-id="${esc(p.id)}"><b>${esc(p.pos)} · ID ${esc(p.id.slice(-5))}</b><label>Имя игрока</label><input value="${esc(p.name)}" placeholder="Например, Pedri" onchange="updatePlayerName('${p.id}',this.value)"><label>Роль</label><select onchange="roles['${p.id}']=this.value;drawField();renderRoleList()">${roleOptions.map(r=>`<option ${r===roles[p.id]?'selected':''}>${esc(r)}</option>`).join('')}</select></div>`).join('')}
+function updatePlayerName(id,name){let p=positions.find(x=>x.id===id);if(!p)return;p.name=name.trim();drawField()}
+function editRole(id){let p=positions.find(x=>x.id===id);if(!p)return;let val=prompt('Роль игрока ('+(p.name||p.pos)+')',roles[id]);if(val){roles[id]=val;drawField();renderEditors();renderRoleList()}}
+function renderRoleList(){document.getElementById('rolesList').innerHTML='<ul class="list">'+positions.map(p=>`<li><b>${esc(p.name||p.pos)}</b> <small class="muted">(${esc(p.pos)} · ${esc(p.id)})</small>: ${esc(roles[p.id]||'')}</li>`).join('')+'</ul>'}
+function styleName(s){return ({pos:'Владение + контрпрессинг',press:'Высокий прессинг',counter:'Контратаки',direct:'Прямой футбол',balanced:'Сбалансированно'})[s]}
+function renderInstructions(){let s=current.style,w=current.weak.toLowerCase(),strong=current.strength.toLowerCase();let pres,tempo,width,block,defline,trans,att;switch(s){case'pos':pres='Контрпрессинг';tempo='Высокий, если команда выдерживает интенсивность';width='Умеренно широко, растягивать оборону';block='Высокий';defline='Высокая, осторожно при медленных защитниках';trans='После потери: контрпрессинг. После отбора: сохранять мяч или ускоряться по ситуации';att='Короткий пас, терпеливое продвижение, перегруз центра';break;case'press':pres='Активный прессинг и контрпрессинг';tempo='Высокий';width='Широко';block='Высокий';defline='Высокая только при подходящей скорости защитников';trans='Контрпрессинг, после отбора быстро использовать свободное пространство';att='Более вертикальное продвижение после отборов';break;case'counter':pres='Средний / выборочный прессинг';tempo='Высокий в переходах';width='Компактно, быстро выходить в зоны';block='Средний';defline='Средняя или ниже средней';trans='После отбора: контратака. После потери: regroup';att='Более прямые передачи в пространство';break;case'direct':pres='Средний блок';tempo='Высокий';width='Смешанная ширина';block='Средний';defline='Средняя';trans='Быстро искать форварда, поддерживать подборы';att='Более прямой пас, борьба за вторые мячи';break;default:pres='Умеренный';tempo='Средний';width='Сбалансированная';block='Средний';defline='Средняя';trans='По ситуации';att='Смешанный пас и темп'}if(/медлен/.test(w))defline='Средняя или ниже: избегать пространства за спиной';if(/мало|коротк.*состав/.test(w))pres='Умеренный: экономить силы';document.getElementById('instructions').innerHTML=`<div class="item"><h3>Владение мячом</h3><p><b>Пас:</b> ${att}<br><b>Темп:</b> ${tempo}<br><b>Ширина:</b> ${width}</p></div><div class="item"><h3>Переходы</h3><p>${trans}</p></div><div class="item"><h3>Без мяча</h3><p><b>Прессинг:</b> ${pres}<br><b>Блок:</b> ${block}<br><b>Линия обороны:</b> ${defline}</p></div>${analyzeTactic()}<button class="secondary" onclick="applySuggestedFixes()">🛠️ Применить осторожные исправления</button><p class="warn">Настройки ориентировочные. Это эвристический анализ, не симуляция матчевого движка FM.</p>`}
+function analyzeTactic(){
+ let notes=[], fixes=[], score=70, roleVals=Object.values(roles).map(x=>(x||'').toLowerCase()),style=current.style,weak=(current.weak||'').toLowerCase(),strong=(current.strength||'').toLowerCase();
+ const has=(terms)=>roleVals.some(r=>terms.some(t=>r.includes(t))), count=(terms)=>roleVals.filter(r=>terms.some(t=>r.includes(t))).length;
+ const attack=count(['inside forward','advanced forward','shadow striker','attacking midfielder','winger (attack)']), creators=count(['advanced playmaker','deep-lying playmaker','wide playmaker']), runners=count(['box-to-box','mezzala','wing-back (attack)']), protectors=count(['anchor','half back','defensive midfielder (defend)','central defender','stopper']);
+ if(formation==='4-3-3'&&has(['anchor','defensive midfielder','half back'])){score+=5;notes.push('Опорная зона имеет профильную защитную роль.');}else if(formation==='4-3-3'){score-=7;notes.push('В 4-3-3 неочевидно, кто закрывает пространство перед центральными защитниками при потере.');fixes.push('Рассмотри опорника с защитной задачей или более осторожную роль одного из центральных полузащитников.');}
+ if(formation==='4-2-3-1'&&count(['deep-lying playmaker','anchor','defensive midfielder'])>=2){score+=5;notes.push('Двойная опорная зона выглядит достаточно защищённой.');}
+ if(attack>=5){score-=8;notes.push('Много атакующих ролей одновременно: возможен недостаток поддержки при обороне.');fixes.push('Сделай минимум одного игрока в центральной или фланговой зоне более сбалансированным.');}
+ if(creators>=3){score-=5;notes.push('Несколько игроков с акцентом на созидание могут занимать похожие зоны.');fixes.push('Разведи функции: один игрок организует, другой атакует пространство или поддерживает темп.');}
+ if(runners>=3){score-=4;notes.push('Много ролей с активными забеганиями: проверь структуру rest defence.');fixes.push('Оставь 2–3 игрока в страховочной структуре при атаке.');}
+ if(protectors>=4){score+=3;notes.push('В составе тактики есть несколько ролей, ориентированных на страховку и защиту.');}
+ if(has(['wing-back (attack)'])&&has(['inside forward'])){score+=2;notes.push('Атакующий латераль и инсайд могут создавать динамику фланга, но требуют страховки.');fixes.push('Проверь, кто прикрывает канал за латералем при потере.');}
+ if(/медлен/.test(weak)){score-=12;notes.push('Указана низкая скорость защитников: риск пространства за высокой линией.');fixes.push('Используй умеренную линию обороны и избегай чрезмерно агрессивного прессинга без страховки.');}
+ if(/коротк.*состав|мало игрок|глубин/.test(weak)){score-=8;notes.push('Недостаточная глубина состава может осложнить интенсивный стиль.');fixes.push('Снизь интенсивность прессинга или планируй ротацию.');}
+ if(/скорост|быстр/.test(strong)&&style==='counter'){score+=6;notes.push('Заявленная скорость подходит для атак в свободное пространство.');}
+ if(style==='pos'&&has(['target forward']))notes.push('Таргет-форвард может быть опорой атаки, но проверь поддержку вокруг него.');
+ // Rough zone occupancy based on edited pitch coordinates. This is a visual heuristic, not FM match simulation.
+ const zones={def:positions.filter(p=>p.y>=65).length,mid:positions.filter(p=>p.y>32&&p.y<65).length,att:positions.filter(p=>p.y<=32).length,left:positions.filter(p=>p.x<30).length,right:positions.filter(p=>p.x>70).length};
+ if(zones.att>=4){notes.push(`Передняя зона перегружена (${zones.att} игрока в верхней трети поля).`);fixes.push('Проверь, не оставлены ли слишком большие разрывы между линиями.');}
+ if(zones.mid<=2){score-=5;notes.push('Мало игроков в средней зоне по текущему расположению на поле.');fixes.push('Перемести одного игрока ближе к центральной зоне для связки линий.');}
+ if(Math.abs(zones.left-zones.right)>=4){score-=3;notes.push('Расстановка визуально смещена на один фланг.');fixes.push('Проверь баланс противоположного фланга и ширину атаки.');}
+ if(!notes.length)notes.push('Явных сигналов риска по базовым правилам не найдено. Проверь атрибуты игроков и поведение в матчах.');if(!fixes.length)fixes.push('Протестируй тактику в нескольких матчах и сравни статистику потерь, ударов и допущенных атак.');
+ score=Math.max(35,Math.min(95,score));let label=score>=82?'Сильная структурная основа':score>=68?'Рабочая основа, есть что проверить':'Есть потенциальные уязвимости';
+ return `<div class="item"><h3>🧠 Тактическая диагностика 0.8</h3><p><b>Оценка структуры: ${score}/100</b> · ${label}</p><ul class="list">${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><h4>🛠️ Что попробовать</h4><ul class="list">${fixes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><h4>📍 Распределение по текущему полю</h4><p>Оборона: ${zones.def} · Центр: ${zones.mid} · Атака: ${zones.att}<br>Левый сектор: ${zones.left} · Правый сектор: ${zones.right}</p><p class="muted">Правила и геометрические подсказки, не симуляция движка FM и не анализ атрибутов реальных игроков.</p></div>`}
+
+
+function applySuggestedFixes(){
+ if(!current){alert('Сначала создай тактику.');return;}
+ let changes=[]; const weak=(current.weak||'').toLowerCase();
+ // Heuristic, conservative role-duty adjustments only.
+ const entries=positions.map(p=>({id:p.id,pos:p.pos,role:roles[p.id]||''}));
+ if(/медлен/.test(weak)){entries.filter(p=>['LCB','RCB','CB'].includes(p.pos)).forEach(p=>{if(/cover|attack/i.test(p.role)){roles[p.id]='Central Defender (Defend)';changes.push(p.pos+' → Central Defender (Defend)');}});}
+ const attacking=entries.filter(p=>/Attack/i.test(p.role));
+ if(attacking.length>=4){let candidates=['LB','RB','LWB','RWB','LCM','RCM','LM','RM'];let p=entries.find(x=>candidates.includes(x.pos)&&/Attack/i.test(x.role));if(p){roles[p.id]=p.role.replace('(Attack)','(Support)');changes.push(p.pos+' → задача Support');}}
+ const creators=entries.filter(p=>/Advanced Playmaker|Deep-Lying Playmaker|Wide Playmaker/i.test(p.role));
+ if(creators.length>=3){let p=creators.find(x=>!['DM','DM1'].includes(x.pos));if(p){roles[p.id]='Central Midfielder (Support)';changes.push(p.pos+' → Central Midfielder (Support), чтобы развести функции');}}
+ if(!changes.length)changes.push('Автоматических изменений не требуется. Попробуй проверить роли и инструкции вручную.');
+ render(); alert('Предложенные корректировки:\n• '+changes.join('\n• '));
+}
+
+function resetPositions(){let old=new Map(positions.map(p=>[p.pos,p]));positions=layouts[formation].map(([pos,x,y])=>{let p=old.get(pos);return p?{...p,x,y}:{id:makePlayerId(),pos,x,y,name:''}});drawField();renderEditors();renderRoleList()}
+function tab(id,b){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');if(b)b.classList.add('active');else document.querySelectorAll('.tabs button')[0].classList.add('active')}
+function saveTactic(){if(!current)return;let arr=JSON.parse(localStorage.getItem('tfm_saved')||'[]');arr.unshift({name:current.team,formation,style:current.style,version:current.version,positions,roles,weak:current.weak,strength:current.strength,date:new Date().toLocaleDateString()});localStorage.setItem('tfm_saved',JSON.stringify(arr.slice(0,30)));renderSaved();alert('Тактика сохранена в браузере!')}
+function renderSaved(){let a=JSON.parse(localStorage.getItem('tfm_saved')||'[]');document.getElementById('savedList').innerHTML=a.length?a.map((x,i)=>`<div class="item"><b>${esc(x.name)}</b> · ${x.formation} · ${esc(styleName(x.style))}<small class="muted"> ${x.date}</small><div class="row"><button onclick="loadSaved(${i})">Открыть</button><button class="secondary" onclick="deleteSaved(${i})">Удалить</button></div></div>`).join(''):'<p class="muted">Пока ничего не сохранено.</p>'}
+function loadSaved(i){let a=JSON.parse(localStorage.getItem('tfm_saved')||'[]'),x=a[i];if(!x)return;formation=x.formation;positions=normalizePlayers(x.positions);roles={};positions.forEach((p,j)=>{roles[p.id]=(x.roles||{})[p.id]||(x.roles||{})[p.pos]||defaultRole(p.pos,x.style||'balanced')});current={team:x.name,formation,style:x.style,version:x.version,strength:x.strength||'',weak:x.weak||''};document.getElementById('result').style.display='block';document.getElementById('placeholder').style.display='none';render();tab('pitch')}
+function deleteSaved(i){let a=JSON.parse(localStorage.getItem('tfm_saved')||'[]');a.splice(i,1);localStorage.setItem('tfm_saved',JSON.stringify(a));renderSaved()}
+function loadExample(){document.getElementById('team').value='Barcelona';document.getElementById('shape').value='Подбери сам';document.getElementById('style').value='pos';document.getElementById('strength').value='Техничные центральные полузащитники, быстрые крайние, высокий уровень паса и мобильный нападающий';document.getElementById('weak').value='Не хватает скорости у некоторых защитников, глубина состава ограничена';generate()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function showConstructor(){document.getElementById('mainGrid').style.display='';document.getElementById('matchPanel').style.display='none'}
+function navHome(b){showConstructor();document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');window.scrollTo({top:0,behavior:'smooth'})}
+function navPitch(b){showConstructor();if(!current)generate();tab('pitch');document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('result').scrollIntoView({behavior:'smooth'})}
+function navAnalysis(b){showConstructor();if(!current)generate();tab('teamInstructions');document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('result').scrollIntoView({behavior:'smooth'})}
+function navSaved(b){showConstructor();if(!current)generate();tab('saved');document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('result').scrollIntoView({behavior:'smooth'})}
+function navMatch(b){document.getElementById('mainGrid').style.display='none';document.getElementById('matchPanel').style.display='block';document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');window.scrollTo({top:0,behavior:'smooth'});}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script><script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('match-pitch'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById('match-'+id);
+const W=canvas.width,H=canvas.height;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const names=['GK','RB','RCB','LCB','LB','DM','RCM','LCM','RW','ST','LW'];
+let state,raf=0,last=0,acc=0;
+function roleType(role,pos){
+ const r=String(role||'').toLowerCase();
+ if(pos==='GK'||/goalkeeper|вратар/.test(r))return 'GK';
+ if(/wing.?back|full.?back|защитник фланг|латерал/.test(r))return 'WIDE_DEF';
+ if(/anchor|half back|defensive midfielder|опорн|разрушител/.test(r))return 'HOLD';
+ if(/deep.?lying playmaker|регист|разыгрывающ/.test(r))return 'PLAY';
+ if(/box.to.box|mezzala|центральн.*полузащит/.test(r))return 'RUN';
+ if(/winger|inside forward|inverted winger|вингер|инсайд/.test(r))return 'WIDE_ATT';
+ if(/shadow striker|attacking midfielder|advanced playmaker|атакующ.*полузащит/.test(r))return 'CREATOR';
+ if(/target forward|complete forward|нападающ.*столб/.test(r))return 'TARGET';
+ if(/pressing forward|прессингующ/.test(r))return 'PRESS';
+ if(/advanced forward|форвард/.test(r))return 'STRIKER';
+ if(/ball.playing defender|central defender|stopper|защитник/.test(r))return 'DEF';
+ return 'MID';
+}
+function makeTeam(side){
+ const isHome=side==='home';
+ const fallback=[['GK',50,91],['RB',83,72],['RCB',62,72],['LCB',38,72],['LB',17,72],['DM',50,58],['RCM',66,43],['LCM',34,43],['RW',83,23],['ST',50,17],['LW',17,23]];
+ let source=isHome&&positions.length===11?positions.map(p=>({pos:p.pos,role:roles[p.id]||defaultRole(p.pos,current?.style||'balanced'),name:p.name||p.pos,px:p.x,py:p.y})):fallback.map(([pos,px,py])=>({pos,role:defaultRole(pos,'balanced'),name:pos,px,py}));
+ return source.map((q,i)=>{
+  // Constructor coordinates are vertical-pitch coordinates. Convert depth to horizontal match pitch.
+  const progress=clamp((91-q.py)/74,0,1);
+  const x=isHome?90+progress*850:960-progress*850;
+  const y=clamp(35+q.px*5.3,35,565);
+  return {id:side+'-'+i,side,num:i+1,role:q.role,pos:q.pos,name:q.name,type:roleType(q.role,q.pos),x,y,baseX:x,baseY:y,tx:x,ty:y,speed:115+Math.random()*25,stamina:1};
+ });
+}
+
+function reset(){
+ cancelAnimationFrame(raf);state={home:makeTeam('home'),away:makeTeam('away'),ball:{x:W/2,y:H/2,vx:0,vy:0,owner:null},minute:0,seconds:0,homeScore:0,awayScore:0,homePoss:0,awayPoss:0,shots:[0,0],passes:[0,0],tackles:[0,0],running:false,ended:false,eventCooldown:0,log:[],style:current?.style||'balanced'};
+ $('homeScore').textContent='0';$('awayScore').textContent='0';$('clock').textContent='00:00 · ПЕРВЫЙ ТАЙМ';$('log').textContent='Матч готов. Нажми «Начать».';
+ // Kick-off: initialize possession so players immediately move into attacking/defensive behavior.
+ giveBall(nearest(state.home,{x:W/2,y:H/2}));
+ updateStats(0);draw();
+ if(current)note('Схема '+(current.formation||formation||'4-3-3')+' · стиль '+({pos:'владение и контрпрессинг',press:'высокий прессинг',counter:'контратаки',direct:'прямой футбол',balanced:'баланс'}[current.style]||'баланс')+'.');
+}
+function note(s){state.log.unshift(String(state.minute).padStart(2,'0')+"' "+s);state.log=state.log.slice(0,14);$('log').innerHTML=state.log.map(x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('<br>');}
+function nearest(players,p){return players.reduce((a,b)=>dist(b,p)<dist(a,p)?b:a,players[0]);}
+function choosePass(player,team){
+ const forward=team==='home'?1:-1;
+ let candidates=state[team].filter(p=>p!==player);
+ const style=team==='home'?(current?.style||'balanced'):'balanced';
+ const ranked=candidates.map(p=>{let score=(p.x-player.x)*forward-Math.abs(p.y-player.y)*0.22+(Math.random()-0.5)*48; if(p.type==='CREATOR'||p.type==='PLAY')score+=24; if(p.type==='WIDE_ATT'&&Math.abs(p.y-H/2)>125)score+=style==='pos'?16:8; if(style==='direct'&&p.type==='TARGET')score+=42; if(style==='counter'&&(p.x-player.x)*forward>120)score+=35; return {p,score};});
+ ranked.sort((a,b)=>b.score-a.score);
+ return ranked[Math.floor(Math.random()*Math.min(4,ranked.length))].p;
+}
+function giveBall(p){state.ball.owner=p;state.ball.x=p.x;state.ball.y=p.y;state.ball.vx=state.ball.vy=0;}
+function eventLogic(dt){
+ const s=state,b=s.ball;if(s.eventCooldown>0)s.eventCooldown-=dt;
+ if(!b.owner){
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=Math.pow(.985,dt*60);b.vy*=Math.pow(.985,dt*60);
+  if(b.x<18||b.x>W-18)b.vx*=-.65;if(b.y<18||b.y>H-18)b.vy*=-.65;
+  const p=nearest([...s.home,...s.away],b);
+  if(dist(p,b)<22){giveBall(p);note((p.side==='home'?'Синие':'Красные')+' подобрали мяч.');}
+ }else{
+  const p=b.owner,team=p.side,op=team==='home'?'away':'home',dir=team==='home'?1:-1;
+  b.x=p.x;b.y=p.y;
+  const defenders=s[op],closest=nearest(defenders,p);
+  if(dist(closest,p)<25&&s.eventCooldown<=0){
+   const tackleChance=team==='home'?(s.style==='press'?.38:s.style==='pos'?.34:.30):.30;
+   if(Math.random()<tackleChance){s.tackles[team==='home'?1:0]++;giveBall(closest);s.eventCooldown=1.1;note('Отбор! '+(closest.side==='home'?'Синие':'Красные')+' перехватили мяч.');return;}
+  }
+  const goalX=team==='home'?W-12:12,goalY=H/2;
+  const inRange=team==='home'?p.x>W*.73:p.x<W*.27;
+  if(inRange&&Math.abs(p.y-goalY)<155&&s.eventCooldown<=0){
+   s.shots[team==='home'?0:1]++;const shooterBonus=p.type==='STRIKER'||p.type==='TARGET'||p.type==='PRESS'?.10:0;
+   const onTarget=Math.random()<(.42+shooterBonus);
+   const goalChance=.22+(team==='home'&&s.style==='counter'?.035:0)+(team==='home'&&s.style==='pos'?.02:0);
+   if(onTarget&&Math.random()<goalChance){
+    if(team==='home'){s.homeScore++;$('homeScore').textContent=s.homeScore;}else{s.awayScore++;$('awayScore').textContent=s.awayScore;}
+    note('ГОООЛ! '+(team==='home'?'TacticForge Blue':'Forge Red')+' забивает!');s.eventCooldown=2.2;
+   }else{note(onTarget?'Удар! Вратарь отражает мяч.':'Удар мимо ворот.');s.eventCooldown=1.4;}
+   b.owner=null;b.x=goalX;b.y=goalY+(Math.random()-.5)*100;b.vx=-dir*100;b.vy=(Math.random()-.5)*100;return;
+  }
+  const passRate=team==='home'?(s.style==='pos'?.82:s.style==='direct'?.48:s.style==='counter'?.58:.65):.65;
+  if(s.eventCooldown<=0&&Math.random()<passRate*dt){
+   const receiver=choosePass(p,team);s.passes[team==='home'?0:1]++;
+   b.owner=null;b.x=p.x;b.y=p.y;const dx=receiver.x-p.x,dy=receiver.y-p.y,len=Math.hypot(dx,dy)||1;
+   b.vx=dx/len*310;b.vy=dy/len*310;s.eventCooldown=.45;
+   note('Передача: '+p.role+' → '+receiver.role+'.');
+  }
+ }
+}
+function movePlayers(dt){
+ const s=state,b=s.ball;
+ for(const team of ['home','away']){
+  const own=s[team],op=s[team==='home'?'away':'home'],has=!!b.owner&&b.owner.side===team,dir=team==='home'?1:-1;
+  const ballX=b.x,ballY=b.y;
+  own.forEach((p,i)=>{
+   let tx=p.baseX,ty=p.baseY;
+   const shift=clamp((ballX-W/2)/W,-.28,.28);
+   // Keep the team's shape, but move its block toward the ball and adjust its depth.
+   tx+=dir*shift*W*.55;
+   ty+=(ballY-H/2)*.22;
+   if(p.type==='GK'){tx=team==='home'?70:980;ty=clamp(H/2+(ballY-H/2)*.12,245,355);}
+   if(has){
+    if(p===b.owner){tx=p.x+dir*95;ty=p.y+(H/2-p.y)*.12;}
+    else{
+     const d=dist(p,b);
+     if(p.type==='HOLD'||p.type==='DEF'||p.type==='WIDE_DEF'){tx+=dir*18;}
+     else if(p.type==='WIDE_ATT'){tx=b.x+dir*85;ty=p.baseY<H/2?75:H-75;}
+     else if(p.type==='TARGET'||p.type==='STRIKER'||p.type==='PRESS'){tx=b.x+dir*125;ty=b.y+(p.baseY-H/2)*.25;}
+     else if(p.type==='CREATOR'||p.type==='PLAY'){tx=b.x-dir*45;ty=b.y+(p.baseY-H/2)*.35;}
+     else if(p.type==='RUN'){tx=b.x+dir*30;ty=b.y+(p.baseY-H/2)*.65;}
+     else if(d>130){tx=b.x-dir*35;ty=b.y+(p.baseY-H/2)*.45;}
+    }
+   }else{
+    // Contest a loose ball rather than leaving both teams stationary.
+    if(!b.owner){const closestOwn=nearest(own,b);if(p===closestOwn){tx=b.x;ty=b.y;}else if(dist(p,b)<230){tx=b.x-dir*18;ty=b.y+(p.baseY-H/2)*.28;}}
+    const nearestOpp=nearest(op,b);
+    const pressure=dist(nearestOpp,b)<210;
+    if(pressure&&p.type!=='GK'&&p.type!=='DEF'&&p.type!=='WIDE_DEF'){
+     tx=b.x-dir*(p.type==='HOLD'?85:25);ty=b.y+(p.baseY-H/2)*.5;
+    }
+    if(p.type==='HOLD'){tx=b.x-dir*110;ty=H/2+(b.y-H/2)*.45;}
+    if(p.type==='PLAY'){tx=b.x-dir*65;ty=H/2+(b.y-H/2)*.6;}
+    if(p.type==='RUN'){tx=b.x+dir*25;ty=b.y+(p.baseY-H/2)*.65;}
+    if(p.type==='WIDE_ATT'){tx=b.x+dir*70;ty=p.baseY<H/2?65:H-65;}
+    if(p.type==='CREATOR'){tx=b.x+dir*35;ty=H/2+(p.baseY-H/2)*.45;}
+    if(p.type==='TARGET'||p.type==='STRIKER'||p.type==='PRESS'){tx=b.x+dir*95;ty=b.y+(p.baseY-H/2)*.22;}
+    if(p.type==='WIDE_DEF'){tx=p.baseX+dir*shift*W*.45;ty=p.baseY+(p.baseY<H/2?-25:25);}
+   }
+   tx=clamp(tx,35,W-35);ty=clamp(ty,35,H-35);
+   const d=Math.hypot(tx-p.x,ty-p.y),step=p.speed*dt;
+   if(d>1){p.x+=(tx-p.x)/d*Math.min(step,d);p.y+=(ty-p.y)/d*Math.min(step,d);}
+  });
+ }
+}
+
+function tick(dt){
+ const s=state;if(!s.running)return;
+ s.seconds+=dt*7.5;
+ while(s.seconds>=60){s.seconds-=60;s.minute++;if(s.minute===45)note('Перерыв!');if(s.minute>=90){s.minute=90;s.running=false;s.ended=true;note('Финальный свисток!');$('start').textContent='Матч завершён';break;}}
+ if(s.minute<90){movePlayers(dt);eventLogic(dt);}
+ $('clock').textContent=String(s.minute).padStart(2,'0')+':'+String(Math.floor(s.seconds)).padStart(2,'0')+(s.minute<45?' · ПЕРВЫЙ ТАЙМ':s.minute<90?' · ВТОРОЙ ТАЙМ':' · ФИНАЛ');
+ updateStats(dt);
+}
+function updateStats(dt=0){
+ const s=state;
+ if(s.ball.owner){if(s.ball.owner.side==='home')s.homePoss+=dt;else s.awayPoss+=dt;}
+ const total=s.homePoss+s.awayPoss;
+ $('poss').textContent=(total?Math.round(s.homePoss/total*100):50)+'%';
+ $('shots').textContent=s.shots[0]+' : '+s.shots[1];$('passes').textContent=s.passes[0]+' : '+s.passes[1];$('tackles').textContent=s.tackles[0]+' : '+s.tackles[1];
+}
+function draw(){
+ const s=state;if(!s)return;
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#267849';ctx.fillRect(0,0,W,H);
+ for(let i=0;i<10;i++){ctx.fillStyle=i%2?'#2a8050':'#247246';ctx.fillRect(i*W/10,0,W/10,H);}
+ ctx.strokeStyle='#e3f4e7';ctx.lineWidth=3;ctx.strokeRect(12,12,W-24,H-24);ctx.beginPath();ctx.moveTo(W/2,12);ctx.lineTo(W/2,H-12);ctx.stroke();ctx.beginPath();ctx.arc(W/2,H/2,75,0,Math.PI*2);ctx.stroke();
+ ctx.strokeRect(12,H/2-145,125,290);ctx.strokeRect(W-137,H/2-145,125,290);ctx.strokeRect(12,H/2-78,48,156);ctx.strokeRect(W-60,H/2-78,48,156);
+ for(const p of [...s.home,...s.away]){
+  ctx.beginPath();ctx.fillStyle=p.side==='home'?'#38a9ff':'#fa5d65';ctx.arc(p.x,p.y,14,0,Math.PI*2);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
+  ctx.fillStyle='#071321';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.num,p.x,p.y+.5);
+ }
+ const b=s.ball;ctx.beginPath();ctx.fillStyle='#fff';ctx.arc(b.x,b.y,7,0,Math.PI*2);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#111';ctx.stroke();
+ if(s.running)raf=requestAnimationFrame(loop);
+}
+function loop(t){if(!state.running)return;const dt=Math.min(.04,(t-last)/1000||0);last=t;acc+=dt;tick(dt);draw();}
+$('start').onclick=()=>{if(state.ended)return;state.running=true;$('start').textContent='▶ Идёт матч';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);};
+$('pause').onclick=()=>{state.running=false;cancelAnimationFrame(raf);$('start').textContent='▶ Продолжить';draw();};
+$('reset').onclick=reset;
+reset();
+})();
+</script></body></html>
