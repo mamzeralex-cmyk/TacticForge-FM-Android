@@ -1,4 +1,4 @@
-name: TacticForge FM APK Build
+name: TacticForge FM APK Build 1.7
 
 on:
   workflow_dispatch:
@@ -11,8 +11,11 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build TacticForge FM 1.7 APK
     runs-on: ubuntu-latest
+    env:
+      TACTICFORGE_VERSION: '1.7'
+      TACTICFORGE_HTML: 'TacticForge-FM-1.7-index.html'
 
     steps:
       - name: Checkout repository
@@ -138,16 +141,19 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Install TacticForge 1.6 HTML
+      - name: Install TacticForge 1.7 HTML
         shell: bash
         run: |
           set -e
-          HTML_FILE="TacticForge-FM-1.6-index.html"
+          HTML_FILE="$TACTICFORGE_HTML"
           ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
 
+          echo "Target TacticForge version: $TACTICFORGE_VERSION"
+          echo "Source HTML file: $HTML_FILE"
+
           if [ ! -f "$HTML_FILE" ]; then
-            echo "ERROR: TacticForge 1.6 HTML file not found"
-            echo "Expected: $HTML_FILE"
+            echo "ERROR: TacticForge $TACTICFORGE_VERSION HTML file not found"
+            echo "Expected at repository root: $HTML_FILE"
             echo "Available HTML files:"
             find . -maxdepth 1 -type f -name "*.html" -print
             exit 1
@@ -155,8 +161,9 @@ jobs:
 
           mkdir -p "$ASSETS_DIR"
           cp "$HTML_FILE" "$ASSETS_DIR/index.html"
-          if ! grep -q "TacticForge" "$ASSETS_DIR/index.html"; then
-            echo "Copied HTML file failed verification"
+
+          if ! grep -qi "TacticForge" "$ASSETS_DIR/index.html"; then
+            echo "Copied HTML file failed content verification"
             exit 1
           fi
 
@@ -166,7 +173,7 @@ jobs:
           fi
 
           echo "Installed HTML file: $HTML_FILE"
-          echo "TacticForge 1.6 HTML successfully installed"
+          echo "TacticForge $TACTICFORGE_VERSION HTML successfully installed"
 
       - name: Configure JVM 17
         shell: bash
@@ -181,12 +188,12 @@ jobs:
           file = pathlib.Path(sys.argv[1])
           text = file.read_text(encoding="utf-8")
 
-          marker = "// TACTFORGE_CI_JVM17_FIX"
+          marker = "// TACTICFORGE_CI_JVM17_FIX"
 
           if marker not in text:
               text = marker + "\n" + text
               if "compileOptions {" not in text:
-                  text = re.sub(
+                  updated, count = re.subn(
                       r"android\s*\{",
                       "android {\n"
                       "    compileOptions {\n"
@@ -196,6 +203,9 @@ jobs:
                       text,
                       count=1
                   )
+                  if count != 1:
+                      raise RuntimeError("Could not find android { block in app/build.gradle.kts")
+                  text = updated
               else:
                   text = re.sub(
                       r"sourceCompatibility\s*=\s*JavaVersion\.VERSION_\d+",
@@ -207,6 +217,7 @@ jobs:
                       "targetCompatibility = JavaVersion.VERSION_17",
                       text
                   )
+
               text += (
                   "\n\ntasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\n"
                   "    kotlinOptions {\n"
@@ -236,40 +247,39 @@ jobs:
         run: |
           set -e
 
-          HTML_FILE="TacticForge-FM-1.6-index.html"
-
+          HTML_FILE="$TACTICFORGE_HTML"
           APK=$(find "$PROJECT_DIR/app/build/outputs/apk" \
             -type f -name "*.apk" | head -n 1)
+
           if [ -z "$APK" ]; then
             echo "APK file was not generated"
             exit 1
           fi
 
-          echo "Checking APK archive..."
+          echo "Checking APK archive: $APK"
           unzip -t "$APK"
 
           PACKAGED_HTML="$RUNNER_TEMP/packaged-index.html"
-
-          echo "Checking HTML inside APK..."
+          echo "Checking embedded assets/index.html against $HTML_FILE"
           unzip -p "$APK" assets/index.html > "$PACKAGED_HTML"
 
           if ! cmp -s "$HTML_FILE" "$PACKAGED_HTML"; then
             echo "ERROR: APK contains a different HTML file!"
+            echo "Expected: $HTML_FILE"
             exit 1
           fi
 
           mkdir -p "$RUNNER_TEMP/tacticforge-output"
-
           cp "$APK" \
-            "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-debug.apk"
+            "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-1.7-debug.apk"
 
-          echo "Verified: APK contains TacticForge 1.6"
+          echo "Verified: APK contains TacticForge $TACTICFORGE_VERSION"
           echo "APK successfully created"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-APK
-          path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-debug.apk
+          name: TacticForge-FM-1.7-APK
+          path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-1.7-debug.apk
           if-no-files-found: error
           retention-days: 14
