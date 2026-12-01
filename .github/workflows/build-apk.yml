@@ -87,6 +87,7 @@ jobs:
           set -e
 
           mkdir -p project
+
           ZIP_FILE=$(find . -maxdepth 1 -type f \
             -name "TacticForge-FM-Android-Project*.zip" \
             | sort \
@@ -105,6 +106,7 @@ jobs:
           from pathlib import PurePosixPath
 
           archive = sys.argv[1]
+
           with zipfile.ZipFile(archive) as z:
               for item in z.infolist():
                   path = PurePosixPath(item.filename)
@@ -116,7 +118,9 @@ jobs:
                       continue
 
                   if path.is_absolute() or ".." in path.parts:
-                      raise RuntimeError(f"Unsafe archive path: {item.filename}")
+                      raise RuntimeError(
+                          f"Unsafe archive path: {item.filename}"
+                      )
 
                   z.extract(item, "project")
 
@@ -138,16 +142,17 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Install TacticForge 1.4 HTML
+      - name: Install TacticForge 1.5 HTML
         shell: bash
         run: |
           set -e
 
-          HTML_FILE="TacticForge-FM-1.4-index.html"
+          HTML_FILE="TacticForge-FM-1.5-index.html"
           ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
 
           if [ ! -f "$HTML_FILE" ]; then
-            echo "ERROR: TacticForge 1.4 HTML file not found: $HTML_FILE"
+            echo "ERROR: TacticForge 1.5 HTML file not found"
+            echo "Expected: $HTML_FILE"
             echo "Available HTML files:"
             find . -maxdepth 1 -type f -name "*.html" -print
             exit 1
@@ -162,17 +167,18 @@ jobs:
           fi
 
           if ! cmp -s "$HTML_FILE" "$ASSETS_DIR/index.html"; then
-            echo "HTML verification failed: copied file differs from source"
+            echo "HTML verification failed: copied file differs"
             exit 1
           fi
 
           echo "Installed HTML file: $HTML_FILE"
-          echo "TacticForge 1.4 HTML installed successfully"
+          echo "TacticForge 1.5 HTML successfully installed"
 
       - name: Configure JVM 17
         shell: bash
         run: |
           set -e
+
           python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
           import pathlib
           import re
@@ -203,6 +209,7 @@ jobs:
                       "sourceCompatibility = JavaVersion.VERSION_17",
                       text
                   )
+
                   text = re.sub(
                       r"targetCompatibility\s*=\s*JavaVersion\.VERSION_\d+",
                       "targetCompatibility = JavaVersion.VERSION_17",
@@ -226,6 +233,7 @@ jobs:
         shell: bash
         run: |
           set -e
+
           cd "$PROJECT_DIR"
 
           gradle --no-daemon \
@@ -233,10 +241,12 @@ jobs:
             --warning-mode all \
             assembleDebug
 
-      - name: Verify APK
+      - name: Verify APK and embedded HTML
         shell: bash
         run: |
           set -e
+
+          HTML_FILE="TacticForge-FM-1.5-index.html"
 
           APK=$(find "$PROJECT_DIR/app/build/outputs/apk" \
             -type f -name "*.apk" | head -n 1)
@@ -246,12 +256,25 @@ jobs:
             exit 1
           fi
 
+          echo "Checking APK archive..."
           unzip -t "$APK"
 
+          PACKAGED_HTML="$RUNNER_TEMP/packaged-index.html"
+
+          echo "Checking HTML inside APK..."
+          unzip -p "$APK" assets/index.html > "$PACKAGED_HTML"
+
+          if ! cmp -s "$HTML_FILE" "$PACKAGED_HTML"; then
+            echo "ERROR: APK contains a different HTML file!"
+            exit 1
+          fi
+
           mkdir -p "$RUNNER_TEMP/tacticforge-output"
+
           cp "$APK" \
             "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-debug.apk"
 
+          echo "Verified: APK contains TacticForge 1.5"
           echo "APK successfully created"
 
       - name: Upload APK
