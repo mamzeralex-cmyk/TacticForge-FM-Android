@@ -143,16 +143,18 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Install TacticForge 1.0 HTML
+      - name: Install TacticForge 1.3 HTML
         shell: bash
         run: |
           set -e
 
-          HTML_FILE="TacticForge-FM-1.0-index.html"
+          HTML_FILE="TacticForge-FM-1.3-index.html"
           ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
 
           if [ ! -f "$HTML_FILE" ]; then
-            echo "TacticForge 1.0 HTML file not found: $HTML_FILE"
+            echo "ERROR: TacticForge 1.3 HTML file not found: $HTML_FILE"
+            echo "Available HTML files:"
+            find . -maxdepth 1 -type f -name "*.html" -print
             exit 1
           fi
 
@@ -164,7 +166,8 @@ jobs:
             exit 1
           fi
 
-          echo "TacticForge 1.0 HTML installed successfully"
+          echo "Installed HTML file: $HTML_FILE"
+          echo "TacticForge 1.3 HTML installed successfully"
 
       - name: Configure JVM 17
         shell: bash
