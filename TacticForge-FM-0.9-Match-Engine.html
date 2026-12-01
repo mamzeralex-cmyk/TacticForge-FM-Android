@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TacticForge FM · 2D Match Engine</title>
+<style>
+:root{color-scheme:dark;--bg:#081321;--panel:#13243a;--line:#29445f;--green:#57e39b;--text:#eef5ff;--muted:#9bb0c9}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}
+main{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:21px;margin:6px 0}.badge{color:var(--green);border:1px solid var(--line);border-radius:20px;padding:5px 10px;font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.score{display:flex;justify-content:center;align-items:center;gap:20px;font-size:25px;font-weight:900}.team{font-size:13px;color:var(--muted);font-weight:600}
+#clock{text-align:center;color:var(--green);font-size:18px;font-weight:800;margin:6px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1.75/1;background:#237347;border:2px solid #d9f4df;border-radius:10px;touch-action:manipulation}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,select{border:0;border-radius:10px;padding:12px;font-weight:800;font-size:14px}
+button{background:var(--green);color:#082018}button.secondary{background:#29415d;color:white}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.stat{background:#0b1929;border-radius:10px;padding:9px 4px}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--muted)}
+.log{height:110px;overflow:auto;font-size:12px;color:#c5d5e8;line-height:1.55}.note{font-size:12px;color:var(--muted);line-height:1.45}
+@media(max-width:520px){body{padding:8px}.score{gap:10px;font-size:21px}.stats{grid-template-columns:repeat(2,1fr)}button{padding:11px 6px;font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><h1>⚽ TacticForge FM · Match Engine</h1><span class="badge">2D ENGINE · PROTOTYPE 0.9</span></div>
+ <section class="panel">
+  <div class="score"><div><div class="team">TacticForge Blue</div><span id="homeScore">0</span></div><span>:</span><div><div class="team">Forge Red</div><span id="awayScore">0</span></div></div>
+  <div id="clock">00:00 · ПЕРВЫЙ ТАЙМ</div>
+  <canvas id="pitch" width="1050" height="600" aria-label="Поле и симуляция матча"></canvas>
+ </section>
+ <section class="panel controls">
+  <button id="start">▶ Начать</button><button id="pause" class="secondary">Ⅱ Пауза</button><button id="reset" class="secondary">↻ Новый матч</button>
+ </section>
+ <section class="panel">
+  <div class="stats">
+   <div class="stat"><b id="poss">50%</b><span>Владение синих</span></div>
+   <div class="stat"><b id="shots">0 : 0</b><span>Удары</span></div>
+   <div class="stat"><b id="passes">0 : 0</b><span>Удачные передачи</span></div>
+   <div class="stat"><b id="tackles">0 : 0</b><span>Отборы</span></div>
+  </div>
+ </section>
+ <section class="panel"><b>Ход матча</b><div id="log" class="log">Матч готов. Нажми «Начать».</div></section>
+ <p class="note">Это первый игровой прототип: 22 игрока, движение к игровым целям, владение, передачи, перехваты, отборы и удары. Тактические роли и атрибуты из конструктора пока не подключены. Скорость времени условная: полный матч проходит быстрее реальных 90 минут.</p>
+</main>
+<script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('pitch'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const W=canvas.width,H=canvas.height;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const names=['GK','RB','RCB','LCB','LB','DM','RCM','LCM','RW','ST','LW'];
+let state,raf=0,last=0,acc=0;
+function makeTeam(side){
+ const coords=[[side==='home'?85:965,300],[side==='home'?235:815,105],[side==='home'?190:860,235],[side==='home'?190:860,365],[side==='home'?235:815,495],[side==='home'?380:670,300],[side==='home'?470:580,205],[side==='home'?470:580,395],[side==='home'?650:400,120],[side==='home'?760:290,300],[side==='home'?650:400,480]];
+ return coords.map((p,i)=>({id:side+'-'+i,side,num:i+1,role:names[i],x:p[0],y:p[1],tx:p[0],ty:p[1],speed:75+Math.random()*22,stamina:1}));
+}
+function reset(){
+ cancelAnimationFrame(raf);state={home:makeTeam('home'),away:makeTeam('away'),ball:{x:W/2,y:H/2,vx:0,vy:0,owner:null},minute:0,seconds:0,homeScore:0,awayScore:0,homePoss:0,awayPoss:0,shots:[0,0],passes:[0,0],tackles:[0,0],running:false,ended:false,eventCooldown:0,log:[]};
+ $('homeScore').textContent='0';$('awayScore').textContent='0';$('clock').textContent='00:00 · ПЕРВЫЙ ТАЙМ';$('log').textContent='Матч готов. Нажми «Начать».';
+ updateStats();draw();
+}
+function note(s){state.log.unshift(String(state.minute).padStart(2,'0')+"' "+s);state.log=state.log.slice(0,14);$('log').innerHTML=state.log.map(x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;')).join('<br>');}
+function nearest(players,p){return players.reduce((a,b)=>dist(b,p)<dist(a,p)?b:a,players[0]);}
+function choosePass(player,team){
+ const forward=team==='home'?1:-1;
+ let candidates=state[team].filter(p=>p!==player);
+ candidates.sort((a,b)=>(b.x-player.x)*forward-(a.x-player.x)*forward+Math.random()*70);
+ return candidates[Math.floor(Math.random()*Math.min(4,candidates.length))];
+}
+function giveBall(p){state.ball.owner=p;state.ball.x=p.x;state.ball.y=p.y;state.ball.vx=state.ball.vy=0;}
+function eventLogic(dt){
+ const s=state,b=s.ball;if(s.eventCooldown>0)s.eventCooldown-=dt;
+ if(!b.owner){
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=Math.pow(.985,dt*60);b.vy*=Math.pow(.985,dt*60);
+  if(b.x<18||b.x>W-18)b.vx*=-.65;if(b.y<18||b.y>H-18)b.vy*=-.65;
+  const p=nearest([...s.home,...s.away],b);
+  if(dist(p,b)<22){giveBall(p);note((p.side==='home'?'Синие':'Красные')+' подобрали мяч.');}
+ }else{
+  const p=b.owner,team=p.side,op=team==='home'?'away':'home',dir=team==='home'?1:-1;
+  b.x=p.x;b.y=p.y;
+  const defenders=s[op],closest=nearest(defenders,p);
+  if(dist(closest,p)<25&&s.eventCooldown<=0){
+   if(Math.random()<.30){s.tackles[team==='home'?1:0]++;giveBall(closest);s.eventCooldown=1.1;note('Отбор! '+(closest.side==='home'?'Синие':'Красные')+' перехватили мяч.');return;}
+  }
+  const goalX=team==='home'?W-12:12,goalY=H/2;
+  const inRange=team==='home'?p.x>W*.73:p.x<W*.27;
+  if(inRange&&Math.abs(p.y-goalY)<155&&s.eventCooldown<=0){
+   s.shots[team==='home'?0:1]++;const onTarget=Math.random()<.42;
+   if(onTarget&&Math.random()<.22){
+    if(team==='home'){s.homeScore++;$('homeScore').textContent=s.homeScore;}else{s.awayScore++;$('awayScore').textContent=s.awayScore;}
+    note('ГОООЛ! '+(team==='home'?'TacticForge Blue':'Forge Red')+' забивает!');s.eventCooldown=2.2;
+   }else{note(onTarget?'Удар! Вратарь отражает мяч.':'Удар мимо ворот.');s.eventCooldown=1.4;}
+   b.owner=null;b.x=goalX;b.y=goalY+(Math.random()-.5)*100;b.vx=-dir*100;b.vy=(Math.random()-.5)*100;return;
+  }
+  if(s.eventCooldown<=0&&Math.random()<.65*dt){
+   const receiver=choosePass(p,team);s.passes[team==='home'?0:1]++;
+   b.owner=null;b.x=p.x;b.y=p.y;const dx=receiver.x-p.x,dy=receiver.y-p.y,len=Math.hypot(dx,dy)||1;
+   b.vx=dx/len*310;b.vy=dy/len*310;s.eventCooldown=.45;
+   note('Передача: '+p.role+' → '+receiver.role+'.');
+  }
+ }
+}
+function movePlayers(dt){
+ const s=state,b=s.ball;
+ for(const team of ['home','away']){
+  const own=s[team],op=s[team==='home'?'away':'home'],has=!!b.owner&&b.owner.side===team;
+  own.forEach((p,i)=>{
+   let tx,ty;
+   if(b.owner===p){tx=p.x+(team==='home'?95:-95);ty=clamp(p.y+(H/2-p.y)*.18,65,H-65);}
+   else if(has){tx=p.x+(team==='home'? -28:28);ty=p.y+(H/2-p.y)*.05;}
+   else{
+    const bx=b.x,by=b.y;
+    const supportX=team==='home'?W*.38:W*.62;
+    tx=p.x*.48+supportX*.22+bx*.30;
+    ty=p.y*.58+(H/2+(i-5)*42)*.22+by*.20;
+    if(i===0){tx=team==='home'?75:975;ty=H/2;}
+    if(i===9){tx=bx+(team==='home'?85:-85);ty=by;}
+   }
+   const d=Math.hypot(tx-p.x,ty-p.y),step=p.speed*dt;
+   if(d>1){p.x+=(tx-p.x)/d*Math.min(step,d);p.y+=(ty-p.y)/d*Math.min(step,d);}
+   p.x=clamp(p.x,30,W-30);p.y=clamp(p.y,28,H-28);
+  });
+ }
+}
+function tick(dt){
+ const s=state;if(!s.running)return;
+ s.seconds+=dt*7.5;
+ while(s.seconds>=60){s.seconds-=60;s.minute++;if(s.minute===45)note('Перерыв!');if(s.minute>=90){s.minute=90;s.running=false;s.ended=true;note('Финальный свисток!');$('start').textContent='Матч завершён';break;}}
+ if(s.minute<90){movePlayers(dt);eventLogic(dt);}
+ $('clock').textContent=String(s.minute).padStart(2,'0')+':'+String(Math.floor(s.seconds)).padStart(2,'0')+(s.minute<45?' · ПЕРВЫЙ ТАЙМ':s.minute<90?' · ВТОРОЙ ТАЙМ':' · ФИНАЛ');
+ updateStats();
+}
+function updateStats(){
+ const s=state,total=s.homePoss+s.awayPoss;
+ if(s.ball.owner){if(s.ball.owner.side==='home')s.homePoss++;else s.awayPoss++;}
+ $('poss').textContent=(total?Math.round(s.homePoss/total*100):50)+'%';
+ $('shots').textContent=s.shots[0]+' : '+s.shots[1];$('passes').textContent=s.passes[0]+' : '+s.passes[1];$('tackles').textContent=s.tackles[0]+' : '+s.tackles[1];
+}
+function draw(){
+ const s=state;if(!s)return;
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#267849';ctx.fillRect(0,0,W,H);
+ for(let i=0;i<10;i++){ctx.fillStyle=i%2?'#2a8050':'#247246';ctx.fillRect(i*W/10,0,W/10,H);}
+ ctx.strokeStyle='#e3f4e7';ctx.lineWidth=3;ctx.strokeRect(12,12,W-24,H-24);ctx.beginPath();ctx.moveTo(W/2,12);ctx.lineTo(W/2,H-12);ctx.stroke();ctx.beginPath();ctx.arc(W/2,H/2,75,0,Math.PI*2);ctx.stroke();
+ ctx.strokeRect(12,H/2-145,125,290);ctx.strokeRect(W-137,H/2-145,125,290);ctx.strokeRect(12,H/2-78,48,156);ctx.strokeRect(W-60,H/2-78,48,156);
+ for(const p of [...s.home,...s.away]){
+  ctx.beginPath();ctx.fillStyle=p.side==='home'?'#38a9ff':'#fa5d65';ctx.arc(p.x,p.y,14,0,Math.PI*2);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
+  ctx.fillStyle='#071321';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.num,p.x,p.y+.5);
+ }
+ const b=s.ball;ctx.beginPath();ctx.fillStyle='#fff';ctx.arc(b.x,b.y,7,0,Math.PI*2);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#111';ctx.stroke();
+ if(s.running)raf=requestAnimationFrame(loop);
+}
+function loop(t){if(!state.running)return;const dt=Math.min(.04,(t-last)/1000||0);last=t;acc+=dt;tick(dt);draw();}
+$('start').onclick=()=>{if(state.ended)return;state.running=true;$('start').textContent='▶ Идёт матч';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);};
+$('pause').onclick=()=>{state.running=false;cancelAnimationFrame(raf);$('start').textContent='▶ Продолжить';draw();};
+$('reset').onclick=reset;
+reset();
+})();
+</script>
+</body>
+</html>
