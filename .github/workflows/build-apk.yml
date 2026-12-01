@@ -1,4 +1,4 @@
-name: TacticForge FM APK Build 1.7
+name: TacticForge FM APK Build 1.8
 
 on:
   workflow_dispatch:
@@ -11,11 +11,11 @@ permissions:
 
 jobs:
   build:
-    name: Build TacticForge FM 1.7 APK
+    name: Build TacticForge FM 1.8 APK
     runs-on: ubuntu-latest
     env:
-      TACTICFORGE_VERSION: '1.7'
-      TACTICFORGE_HTML: 'TacticForge-FM-1.7-index.html'
+      TACTICFORGE_VERSION: '1.8'
+      TACTICFORGE_HTML: 'TacticForge-FM-1.8-index.html'
 
     steps:
       - name: Checkout repository
@@ -128,6 +128,7 @@ jobs:
           PY
 
           PROJECT_DIR="project/tfandroid"
+
           if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
             echo "settings.gradle.kts not found"
             find project -maxdepth 4 -type f
@@ -141,10 +142,11 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Install TacticForge 1.7 HTML
+      - name: Install TacticForge 1.8 HTML
         shell: bash
         run: |
           set -e
+
           HTML_FILE="$TACTICFORGE_HTML"
           ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
 
@@ -188,10 +190,11 @@ jobs:
           file = pathlib.Path(sys.argv[1])
           text = file.read_text(encoding="utf-8")
 
-          marker = "// TACTICFORGE_CI_JVM17_FIX"
+          marker = "// TACTFORGE_CI_JVM17_FIX"
 
           if marker not in text:
               text = marker + "\n" + text
+
               if "compileOptions {" not in text:
                   updated, count = re.subn(
                       r"android\s*\{",
@@ -203,8 +206,12 @@ jobs:
                       text,
                       count=1
                   )
+
                   if count != 1:
-                      raise RuntimeError("Could not find android { block in app/build.gradle.kts")
+                      raise RuntimeError(
+                          "Could not find android { block in app/build.gradle.kts"
+                      )
+
                   text = updated
               else:
                   text = re.sub(
@@ -248,6 +255,7 @@ jobs:
           set -e
 
           HTML_FILE="$TACTICFORGE_HTML"
+
           APK=$(find "$PROJECT_DIR/app/build/outputs/apk" \
             -type f -name "*.apk" | head -n 1)
 
@@ -260,6 +268,7 @@ jobs:
           unzip -t "$APK"
 
           PACKAGED_HTML="$RUNNER_TEMP/packaged-index.html"
+
           echo "Checking embedded assets/index.html against $HTML_FILE"
           unzip -p "$APK" assets/index.html > "$PACKAGED_HTML"
 
@@ -270,8 +279,9 @@ jobs:
           fi
 
           mkdir -p "$RUNNER_TEMP/tacticforge-output"
+
           cp "$APK" \
-            "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-1.7-debug.apk"
+            "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-1.8-debug.apk"
 
           echo "Verified: APK contains TacticForge $TACTICFORGE_VERSION"
           echo "APK successfully created"
@@ -279,7 +289,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-1.7-APK
-          path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-1.7-debug.apk
+          name: TacticForge-FM-1.8-APK
+          path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-1.8-debug.apk
           if-no-files-found: error
           retention-days: 14
