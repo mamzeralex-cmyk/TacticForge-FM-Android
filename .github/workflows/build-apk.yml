@@ -37,7 +37,6 @@ jobs:
           curl -fL \
             "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" \
             -o android-tools.zip
-
           mkdir android-tools-temp
           unzip -q android-tools.zip -d android-tools-temp
           mv android-tools-temp/cmdline-tools \
@@ -99,7 +98,6 @@ jobs:
           fi
 
           echo "Using archive: $ZIP_FILE"
-
           python3 - "$ZIP_FILE" <<'PY'
           import sys
           import zipfile
@@ -116,7 +114,6 @@ jobs:
 
                   if path.suffix in (".pyc", ".pyo"):
                       continue
-
                   if path.is_absolute() or ".." in path.parts:
                       raise RuntimeError(
                           f"Unsafe archive path: {item.filename}"
@@ -128,7 +125,6 @@ jobs:
           PY
 
           PROJECT_DIR="project/tfandroid"
-
           if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
             echo "settings.gradle.kts not found"
             find project -maxdepth 4 -type f
@@ -142,16 +138,15 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Install TacticForge 1.5 HTML
+      - name: Install TacticForge 1.6 HTML
         shell: bash
         run: |
           set -e
-
-          HTML_FILE="TacticForge-FM-1.5-index.html"
+          HTML_FILE="TacticForge-FM-1.6-index.html"
           ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
 
           if [ ! -f "$HTML_FILE" ]; then
-            echo "ERROR: TacticForge 1.5 HTML file not found"
+            echo "ERROR: TacticForge 1.6 HTML file not found"
             echo "Expected: $HTML_FILE"
             echo "Available HTML files:"
             find . -maxdepth 1 -type f -name "*.html" -print
@@ -160,7 +155,6 @@ jobs:
 
           mkdir -p "$ASSETS_DIR"
           cp "$HTML_FILE" "$ASSETS_DIR/index.html"
-
           if ! grep -q "TacticForge" "$ASSETS_DIR/index.html"; then
             echo "Copied HTML file failed verification"
             exit 1
@@ -172,7 +166,7 @@ jobs:
           fi
 
           echo "Installed HTML file: $HTML_FILE"
-          echo "TacticForge 1.5 HTML successfully installed"
+          echo "TacticForge 1.6 HTML successfully installed"
 
       - name: Configure JVM 17
         shell: bash
@@ -191,7 +185,6 @@ jobs:
 
           if marker not in text:
               text = marker + "\n" + text
-
               if "compileOptions {" not in text:
                   text = re.sub(
                       r"android\s*\{",
@@ -209,13 +202,11 @@ jobs:
                       "sourceCompatibility = JavaVersion.VERSION_17",
                       text
                   )
-
                   text = re.sub(
                       r"targetCompatibility\s*=\s*JavaVersion\.VERSION_\d+",
                       "targetCompatibility = JavaVersion.VERSION_17",
                       text
                   )
-
               text += (
                   "\n\ntasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\n"
                   "    kotlinOptions {\n"
@@ -233,7 +224,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           cd "$PROJECT_DIR"
 
           gradle --no-daemon \
@@ -246,11 +236,10 @@ jobs:
         run: |
           set -e
 
-          HTML_FILE="TacticForge-FM-1.5-index.html"
+          HTML_FILE="TacticForge-FM-1.6-index.html"
 
           APK=$(find "$PROJECT_DIR/app/build/outputs/apk" \
             -type f -name "*.apk" | head -n 1)
-
           if [ -z "$APK" ]; then
             echo "APK file was not generated"
             exit 1
@@ -274,7 +263,7 @@ jobs:
           cp "$APK" \
             "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-debug.apk"
 
-          echo "Verified: APK contains TacticForge 1.5"
+          echo "Verified: APK contains TacticForge 1.6"
           echo "APK successfully created"
 
       - name: Upload APK
