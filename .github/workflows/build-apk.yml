@@ -1,4 +1,4 @@
-name: TacticForge Project Diagnostics
+name: TacticForge FM APK Build
 
 on:
   workflow_dispatch:
@@ -6,164 +6,237 @@ on:
     branches:
       - main
       - master
-    paths:
-      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
 
+concurrency:
+  group: tacticforge-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  diagnose:
-    name: Inspect project ZIP archives
+  build:
+    name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Inspect all project archives
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Prepare directories
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/tfandroid"
+          mkdir -p "$GITHUB_WORKSPACE/build-output"
+          mkdir -p "$GITHUB_WORKSPACE/build-logs"
+
+      - name: Extract Android project
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          mkdir -p diagnostics-output
+          ZIP="TacticForge-FM-Android-Project.zip"
 
-          python3 <<'PY'
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::Project archive not found"
+            exit 1
+          fi
+
+          python3 - "$ZIP" "$RUNNER_TEMP/tfandroid" <<'PY'
           import os
-          import glob
+          import sys
           import zipfile
           from pathlib import PurePosixPath
 
-          report = []
+          archive, destination = sys.argv[1:3]
+          os.makedirs(destination, exist_ok=True)
 
-          def add(text=""):
-              report.append(str(text))
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Damaged ZIP entry: {bad}")
 
-          archives = sorted(glob.glob("*.zip"))
+              for item in z.infolist():
+                  path = PurePosixPath(item.filename)
 
-          add("# TacticForge ZIP diagnostics")
-          add("")
-          add(f"Archives found: {len(archives)}")
-          add("")
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(
+                          f"Unsafe ZIP path: {item.filename}"
+                      )
 
-          if not archives:
-              add("ERROR: No ZIP archives found in repository root.")
+                  if "__pycache__" in path.parts or path.suffix == ".pyc":
+                      continue
 
-          for archive in archives:
-              add("=" * 70)
-              add(f"## Archive: {archive}")
-              add("")
+                  target = os.path.realpath(
+                      os.path.join(destination, *path.parts)
+                  )
 
-              try:
-                  with zipfile.ZipFile(archive) as z:
-                      bad = z.testzip()
+                  if os.path.commonpath([destination, target]) != destination:
+                      raise SystemExit(
+                          f"Unsafe extraction target: {item.filename}"
+                      )
 
-                      add(f"Entries: {len(z.infolist())}")
-                      add(f"Archive integrity: {'OK' if bad is None else 'ERROR: ' + bad}")
-                      add("")
+                  if item.is_dir():
+                      os.makedirs(target, exist_ok=True)
+                  else:
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      with z.open(item) as source:
+                          with open(target, "wb") as output:
+                              output.write(source.read())
 
-                      names = [
-                          item.filename.replace("\\", "/")
-                          for item in z.infolist()
-                      ]
-
-                      gradle_files = [
-                          name for name in names
-                          if PurePosixPath(name).name in (
-                              "settings.gradle",
-                              "settings.gradle.kts",
-                              "build.gradle",
-                              "build.gradle.kts",
-                              "gradlew",
-                              "gradle-wrapper.properties",
-                              "gradle-wrapper.jar"
-                          )
-                      ]
-
-                      add("### Gradle-related files")
-                      if gradle_files:
-                          for name in gradle_files:
-                              add(f"- `{name}`")
-                      else:
-                          add("No Gradle files found.")
-
-                      add("")
-                      add("### Possible Android project roots")
-
-                      roots = set()
-
-                      for name in names:
-                          path = PurePosixPath(name)
-
-                          if path.name in (
-                              "settings.gradle",
-                              "settings.gradle.kts"
-                          ):
-                              roots.add(str(path.parent))
-
-                      if not roots:
-                          add("No settings.gradle files found.")
-
-                      for root in sorted(roots):
-                          prefix = "" if root == "." else root + "/"
-
-                          app_gradle = [
-                              prefix + "app/build.gradle",
-                              prefix + "app/build.gradle.kts"
-                          ]
-
-                          present = [
-                              item for item in app_gradle
-                              if item in names
-                          ]
-
-                          add(f"- Root candidate: `{root}`")
-                          add(
-                              "  App Gradle files: "
-                              + (
-                                  ", ".join(f"`{x}`" for x in present)
-                                  if present else "NOT FOUND"
-                              )
-                          )
-
-                          wrapper = prefix + "gradlew"
-                          add(
-                              "  Gradle wrapper: "
-                              + ("FOUND" if wrapper in names else "NOT FOUND")
-                          )
-
-                      add("")
-                      add("### Archive file listing")
-
-                      for name in names[:300]:
-                          add(f"- `{name}`")
-
-                      if len(names) > 300:
-                          add(f"- ... {len(names) - 300} more entries")
-
-              except Exception as error:
-                  add(f"ARCHIVE ERROR: {type(error).__name__}: {error}")
-
-              add("")
-
-          output = "\n".join(report) + "\n"
-
-          with open(
-              "diagnostics-output/PROJECT_DIAGNOSTICS.md",
-              "w",
-              encoding="utf-8"
-          ) as file:
-              file.write(output)
-
-          print(output)
+          print("Archive extracted successfully.")
           PY
 
-      - name: Upload diagnostics report
+      - name: Verify project structure
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          PROJECT="$RUNNER_TEMP/tfandroid/tfandroid"
+
+          for FILE in \
+            "$PROJECT/settings.gradle.kts" \
+            "$PROJECT/build.gradle.kts" \
+            "$PROJECT/gradle.properties" \
+            "$PROJECT/app/build.gradle.kts" \
+            "$PROJECT/app/src/main/AndroidManifest.xml"
+          do
+            if [ ! -f "$FILE" ]; then
+              echo "::error::Required project file missing: $FILE"
+              find "$RUNNER_TEMP/tfandroid" -maxdepth 6 -type f
+              exit 1
+            fi
+          done
+
+          echo "Project structure verified."
+          echo "Project directory: $PROJECT"
+
+      - name: Locate Android SDK
+        id: android-sdk
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
+          if [ ! -d "$SDK/cmdline-tools" ]; then
+            echo "::error::Android SDK command-line tools not found"
+            exit 1
+          fi
+
+          SDKMANAGER="$(find "$SDK/cmdline-tools" \
+            -type f -name sdkmanager 2>/dev/null \
+            | sort -V | tail -n 1)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found"
+            exit 1
+          fi
+
+          echo "sdk=$SDK" >> "$GITHUB_OUTPUT"
+          echo "sdkmanager=$SDKMANAGER" >> "$GITHUB_OUTPUT"
+
+      - name: Install Android SDK packages
+        shell: bash
+        env:
+          SDK: ${{ steps.android-sdk.outputs.sdk }}
+          SDKMANAGER: ${{ steps.android-sdk.outputs.sdkmanager }}
+        run: |
+          set -Eeuo pipefail
+
+          yes | "$SDKMANAGER" \
+            --sdk_root="$SDK" \
+            --licenses \
+            > "$GITHUB_WORKSPACE/build-logs/licenses.log" 2>&1 || true
+
+          "$SDKMANAGER" \
+            --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0" \
+            > "$GITHUB_WORKSPACE/build-logs/sdk-install.log" 2>&1
+
+          echo "Android SDK installed."
+
+      - name: Build debug APK
+        shell: bash
+        env:
+          SDK: ${{ steps.android-sdk.outputs.sdk }}
+        run: |
+          set -Eeuo pipefail
+
+          PROJECT="$RUNNER_TEMP/tfandroid/tfandroid"
+
+          cd "$PROJECT"
+
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+
+          gradle --version
+
+          gradle \
+            --no-daemon \
+            --stacktrace \
+            --warning-mode all \
+            assembleDebug \
+            2>&1 | tee "$GITHUB_WORKSPACE/build-logs/gradle.log"
+
+      - name: Find and copy APK
+        id: apk
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          PROJECT="$RUNNER_TEMP/tfandroid/tfandroid"
+
+          APK="$(find "$PROJECT/app/build/outputs/apk" \
+            -type f -name '*.apk' 2>/dev/null \
+            | head -n 1 || true)"
+
+          if [ -z "$APK" ]; then
+            echo "::error::APK was not generated"
+            exit 1
+          fi
+
+          cp "$APK" \
+            "$GITHUB_WORKSPACE/build-output/TacticForge-FM-debug.apk"
+
+          if [ ! -s "$GITHUB_WORKSPACE/build-output/TacticForge-FM-debug.apk" ]; then
+            echo "::error::APK file is empty"
+            exit 1
+          fi
+
+          ls -lh "$GITHUB_WORKSPACE/build-output/"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-APK
+          path: build-output/TacticForge-FM-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-Project-Diagnostics
-          path: diagnostics-output/
-          if-no-files-found: warn
-          retention-days: 14
+          name: TacticForge-FM-Build-Logs
+          path: build-logs/
+          if-no-files-found: ignore
+          retention-days: 7
