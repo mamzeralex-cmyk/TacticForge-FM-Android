@@ -1,6 +1,8 @@
 name: TacticForge FM APK Build 1.9.1
 
 on:
+  push:
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -10,6 +12,7 @@ jobs:
   build:
     name: Build TacticForge FM 1.9.1 APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     env:
       TACTICFORGE_VERSION: '1.9.1'
@@ -20,323 +23,159 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check release files
+      - name: Validate release files and Android project archive
         shell: bash
         run: |
           set -euo pipefail
+          test -s "$TACTICFORGE_HTML" || { echo "Missing or empty file: $TACTICFORGE_HTML"; exit 1; }
+          test -s "$TACTICFORGE_PROJECT_ZIP" || { echo "Missing or empty file: $TACTICFORGE_PROJECT_ZIP"; exit 1; }
 
-          test -f "$TACTICFORGE_HTML"
-          test -f "$TACTICFORGE_PROJECT_ZIP"
+          python3 - <<'PY'
+          import os
+          import zipfile
+          from pathlib import PurePosixPath
 
-          grep -Fq 'BUILD 1.9.1 · LANDSCAPE UI' "$TACTICFORGE_HTML"
-          grep -Fq '<title>TacticForge FM 1.9.1</title>' "$TACTICFORGE_HTML"
+          html_path = os.environ['TACTICFORGE_HTML']
+          zip_path = os.environ['TACTICFORGE_PROJECT_ZIP']
+          version = os.environ['TACTICFORGE_VERSION']
 
-          sha256sum "$TACTICFORGE_HTML" "$TACTICFORGE_PROJECT_ZIP"
+          html = open(html_path, encoding='utf-8').read()
+          expected_title = f'<title>TacticForge FM {version}</title>'
+          if expected_title not in html:
+              raise SystemExit(f'HTML title check failed: expected {expected_title!r}')
+          if f'BUILD {version} · LANDSCAPE UI' not in html:
+              raise SystemExit('HTML build marker check failed')
 
-          echo "Release source checks passed"
+          required = {
+              'tfandroid/settings.gradle.kts',
+              'tfandroid/build.gradle.kts',
+              'tfandroid/app/build.gradle.kts',
+              'tfandroid/app/src/main/AndroidManifest.xml',
+              'tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt',
+              'tfandroid/app/src/main/assets/index.html',
+          }
+          with zipfile.ZipFile(zip_path) as archive:
+              bad_member = archive.testzip()
+              if bad_member:
+                  raise SystemExit(f'Corrupt ZIP member: {bad_member}')
+              names = set(archive.namelist())
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit('Android project archive is missing: ' + ', '.join(missing))
+
+              for name in names:
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or '..' in path.parts:
+                      raise SystemExit(f'Unsafe path in ZIP: {name}')
+
+              gradle = archive.read('tfandroid/app/build.gradle.kts').decode('utf-8')
+              manifest = archive.read('tfandroid/app/src/main/AndroidManifest.xml').decode('utf-8')
+              activity = archive.read('tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt').decode('utf-8')
+              embedded_html = archive.read('tfandroid/app/src/main/assets/index.html').decode('utf-8')
+
+              if f'versionName = "{version}"' not in gradle:
+                  raise SystemExit(f'Android versionName is not {version}')
+              if 'android:screenOrientation="landscape"' not in manifest:
+                  raise SystemExit('AndroidManifest.xml does not lock the app to landscape')
+              if 'loadUrl("file:///android_asset/index.html")' not in activity:
+                  raise SystemExit('MainActivity does not load the packaged index.html')
+              if expected_title not in embedded_html:
+                  raise SystemExit('The HTML inside the ZIP is not the expected release version')
+
+          print('Release HTML and ZIP archive passed validation.')
+          print('Expected extracted project directory: project/tfandroid')
+          PY
 
       - name: Set up Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android Command Line Tools
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-
-          cd "$RUNNER_TEMP"
-
-          curl -fL \
-            "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" \
-            -o android-tools.zip
-
-          mkdir android-tools-temp
-          unzip -q android-tools.zip -d android-tools-temp
-
-          mv android-tools-temp/cmdline-tools \
-            "$ANDROID_HOME/cmdline-tools/latest"
-
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          set +e
-          set +o pipefail
-
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
-          SDK_STATUS=${PIPESTATUS[1]}
-
-          set -o pipefail
-          set -e
-
-          if [ "$SDK_STATUS" -ne 0 ]; then
-            echo "Android SDK license acceptance failed"
-            exit 1
-          fi
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-          sdkmanager --sdk_root="$ANDROID_HOME" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract exact Android project archive
+      - name: Extract and prepare Android project
         shell: bash
         run: |
           set -euo pipefail
-
-          python3 - "$TACTICFORGE_PROJECT_ZIP" <<'PY'
-          import sys
+          python3 - <<'PY'
+          import os
           import zipfile
-          from pathlib import PurePosixPath
+          from pathlib import Path, PurePosixPath
 
-          archive = sys.argv[1]
+          archive_path = Path(os.environ['TACTICFORGE_PROJECT_ZIP'])
+          destination = Path('project')
+          destination.mkdir(parents=True, exist_ok=True)
 
-          with zipfile.ZipFile(archive) as z:
-              for item in z.infolist():
+          with zipfile.ZipFile(archive_path) as archive:
+              for item in archive.infolist():
                   path = PurePosixPath(item.filename)
-
                   if path.is_absolute() or '..' in path.parts:
-                      raise RuntimeError(
-                          f'Unsafe archive path: {item.filename}'
-                      )
-
-                  if '__pycache__' in path.parts:
+                      raise SystemExit(f'Refusing unsafe ZIP path: {item.filename}')
+                  target = destination.joinpath(*path.parts)
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
                       continue
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with archive.open(item) as source, target.open('wb') as output:
+                      output.write(source.read())
 
-                  if path.suffix in ('.pyc', '.pyo'):
-                      continue
+          project_dir = destination / 'tfandroid'
+          required = [
+              project_dir / 'settings.gradle.kts',
+              project_dir / 'build.gradle.kts',
+              project_dir / 'app' / 'build.gradle.kts',
+              project_dir / 'app' / 'src' / 'main' / 'assets' / 'index.html',
+          ]
+          missing = [str(path) for path in required if not path.is_file()]
+          if missing:
+              raise SystemExit('Extracted project is incomplete: ' + ', '.join(missing))
 
-                  z.extract(item, 'project')
-
-          print('Exact Android project extracted')
+          assets = project_dir / 'app' / 'src' / 'main' / 'assets'
+          assets.mkdir(parents=True, exist_ok=True)
+          release_html = Path(os.environ['TACTICFORGE_HTML'])
+          (assets / 'index.html').write_bytes(release_html.read_bytes())
+          print(f'Project root: {project_dir}')
+          print('Release HTML copied into app/src/main/assets/index.html')
           PY
 
-          PROJECT_DIR="project/tfandroid"
-
-          test -f "$PROJECT_DIR/settings.gradle.kts"
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -f "$PROJECT_DIR/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt"
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Install release HTML and enforce landscape mode
+      - name: Build debug APK
         shell: bash
         run: |
           set -euo pipefail
+          gradle --no-daemon --stacktrace --warning-mode all \
+            -p project/tfandroid assembleDebug
 
-          ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
-          mkdir -p "$ASSETS_DIR"
-
-          cp "$TACTICFORGE_HTML" "$ASSETS_DIR/index.html"
-
-          cmp -s "$TACTICFORGE_HTML" "$ASSETS_DIR/index.html"
-
-          grep -Fq 'BUILD 1.9.1 · LANDSCAPE UI' "$ASSETS_DIR/index.html"
-
-          python3 - "$PROJECT_DIR" <<'PY'
-          from pathlib import Path
-          import re
-          import sys
-
-          root = Path(sys.argv[1])
-
-          manifest = root / 'app/src/main/AndroidManifest.xml'
-          text = manifest.read_text(encoding='utf-8')
-
-          if 'android:screenOrientation=' in text:
-              text = re.sub(
-                  r'android:screenOrientation="[^"]*"',
-                  'android:screenOrientation="landscape"',
-                  text
-              )
-          else:
-              text = text.replace(
-                  'android:name=".MainActivity"',
-                  'android:name=".MainActivity"\n'
-                  '            android:screenOrientation="landscape"',
-                  1
-              )
-
-          manifest.write_text(text, encoding='utf-8')
-
-          activity = root / 'app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt'
-          code = activity.read_text(encoding='utf-8')
-
-          if 'import android.content.pm.ActivityInfo' not in code:
-              code = code.replace(
-                  'import android.app.Activity\n',
-                  'import android.app.Activity\n'
-                  'import android.content.pm.ActivityInfo\n',
-                  1
-              )
-
-          if 'requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE' not in code:
-              code = code.replace(
-                  '        super.onCreate(savedInstanceState)\n',
-                  '        super.onCreate(savedInstanceState)\n'
-                  '        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE\n',
-                  1
-              )
-
-          activity.write_text(code, encoding='utf-8')
-
-          gradle = root / 'app/build.gradle.kts'
-          cfg = gradle.read_text(encoding='utf-8')
-
-          cfg, c1 = re.subn(
-              r'versionCode\s*=\s*\d+',
-              'versionCode = 3',
-              cfg,
-              count=1
-          )
-
-          cfg, c2 = re.subn(
-              r'versionName\s*=\s*"[^"]+"',
-              'versionName = "1.9.1"',
-              cfg,
-              count=1
-          )
-
-          if c1 != 1 or c2 != 1:
-              raise RuntimeError('Could not set app version metadata')
-
-          gradle.write_text(cfg, encoding='utf-8')
-
-          print('Landscape mode configured')
-          print('App version set to 1.9.1')
-          PY
-
-          echo "Installed HTML file: $TACTICFORGE_HTML"
-          echo "Landscape mode configured"
-
-      - name: Configure JVM 17
+      - name: Verify APK contents
         shell: bash
         run: |
           set -euo pipefail
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK" || { echo "APK was not created: $APK"; exit 1; }
+          unzip -p "$APK" assets/index.html | grep -Fq "<title>TacticForge FM ${TACTICFORGE_VERSION}</title>" \
+            || { echo 'Built APK does not contain the expected game HTML'; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -Fq "versionName='${TACTICFORGE_VERSION}'" \
+            || { echo 'Built APK versionName check failed'; exit 1; }
+          mkdir -p artifacts
+          cp "$APK" "artifacts/TacticForge-FM-${TACTICFORGE_VERSION}-debug.apk"
+          sha256sum "artifacts/TacticForge-FM-${TACTICFORGE_VERSION}-debug.apk" | tee artifacts/SHA256SUMS.txt
 
-          python3 - "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
-          from pathlib import Path
-          import re
-          import sys
-
-          f = Path(sys.argv[1])
-          t = f.read_text(encoding='utf-8')
-
-          marker = '// TACTFORGE_CI_JVM17_FIX'
-
-          if marker not in t:
-              t = marker + '\n' + t
-
-              if 'compileOptions {' not in t:
-                  t, n = re.subn(
-                      r'android\s*\{',
-                      'android {\n'
-                      '    compileOptions {\n'
-                      '        sourceCompatibility = JavaVersion.VERSION_17\n'
-                      '        targetCompatibility = JavaVersion.VERSION_17\n'
-                      '    }',
-                      t,
-                      count=1
-                  )
-
-                  if n != 1:
-                      raise RuntimeError('Cannot find android block')
-
-              t += (
-                  '\n\ntasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\n'
-                  '    kotlinOptions {\n'
-                  '        jvmTarget = "17"\n'
-                  '    }\n'
-                  '}\n'
-              )
-
-              f.write_text(t, encoding='utf-8')
-
-          print('JVM 17 configuration checked')
-          PY
-
-      - name: Build APK
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          cd "$PROJECT_DIR"
-
-          gradle --no-daemon \
-            --stacktrace \
-            --warning-mode all \
-            assembleDebug
-
-      - name: Verify APK version, orientation and HTML
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          APK=$(find "$PROJECT_DIR/app/build/outputs/apk" \
-            -type f -name '*.apk' -print -quit)
-
-          test -n "$APK"
-
-          unzip -t "$APK"
-
-          unzip -p "$APK" assets/index.html \
-            > "$RUNNER_TEMP/apk-index.html"
-
-          cmp -s "$TACTICFORGE_HTML" "$RUNNER_TEMP/apk-index.html"
-
-          grep -Fq 'BUILD 1.9.1 · LANDSCAPE UI' \
-            "$RUNNER_TEMP/apk-index.html"
-
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" \
-            dump badging "$APK" \
-            | tee "$RUNNER_TEMP/apk-badging.txt"
-
-          grep -Fq "versionName='1.9.1'" \
-            "$RUNNER_TEMP/apk-badging.txt"
-
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" \
-            dump xmltree "$APK" AndroidManifest.xml \
-            > "$RUNNER_TEMP/manifest-tree.txt"
-
-          grep -Fq 'screenOrientation' \
-            "$RUNNER_TEMP/manifest-tree.txt"
-
-          grep -Fq 'landscape' \
-            "$RUNNER_TEMP/manifest-tree.txt"
-
-          mkdir -p "$RUNNER_TEMP/tacticforge-output"
-
-          cp "$APK" \
-            "$RUNNER_TEMP/tacticforge-output/TacticForge-FM-1.9.1-debug.apk"
-
-          echo "Verified: APK contains TacticForge 1.9.1"
-          echo "Verified: APK forces landscape orientation"
-          echo "Verified: APK embeds the exact release HTML"
-
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-1.9.1-APK
-          path: ${{ runner.temp }}/tacticforge-output/TacticForge-FM-1.9.1-debug.apk
+          name: TacticForge-FM-1.9.1-debug-APK
+          path: artifacts/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
