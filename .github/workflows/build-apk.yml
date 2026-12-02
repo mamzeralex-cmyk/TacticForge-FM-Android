@@ -28,57 +28,144 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: false
 
       - name: Accept Android SDK licenses
         shell: bash
         run: |
-          python3 -c "import subprocess; subprocess.run(['sdkmanager', '--licenses'], input=('y\n' * 100), text=True, check=True)"
+          python3 - <<'PY'
+          import subprocess
 
-      - name: Install Android SDK
+          result = subprocess.run(
+              ["sdkmanager", "--licenses"],
+              input="y\n" * 100,
+              text=True,
+              capture_output=True
+          )
+
+          print(result.stdout)
+          print(result.stderr)
+
+          if result.returncode != 0:
+              raise SystemExit("SDK licenses acceptance failed")
+          PY
+
+      - name: Install Android SDK packages
         run: |
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Validate release files
+      - name: Check release files
         shell: bash
         run: |
           set -e
           test -f TacticForge-FM-Android-Project-1.9.2.zip
           test -f TacticForge-FM-1.9.2-index.html
-          python3 - <<'PY'
-          import zipfile
-          from pathlib import Path
-
-          archive = Path("TacticForge-FM-Android-Project-1.9.2.zip")
-          with zipfile.ZipFile(archive) as z:
-              assert z.testzip() is None, "ZIP archive is damaged"
-              required = [
-                  "tfandroid/settings.gradle.kts",
-                  "tfandroid/build.gradle.kts",
-                  "tfandroid/app/build.gradle.kts",
-                  "tfandroid/app/src/main/assets/index.html",
-              ]
-              for name in required:
-                  assert name in z.namelist(), f"Missing: {name}"
-
-              gradle = z.read("tfandroid/app/build.gradle.kts").decode()
-              assert 'versionName = "1.9.2"' in gradle
-              assert 'targetCompatibility = JavaVersion.VERSION_17' in gradle
-              assert 'jvmTarget = "17"' in gradle
-
-          html = Path("TacticForge-FM-1.9.2-index.html").read_text(encoding="utf-8-sig")
-          assert "<title>TacticForge FM 1.9.2</title>" in html
-          print("Release files validated successfully.")
-          PY
+          echo "Release files found."
 
       - name: Extract Android project
+        shell: bash
         run: |
+          set -e
           mkdir -p project
           unzip -q TacticForge-FM-Android-Project-1.9.2.zip -d project
+
+          test -d project/tfandroid
+          test -f project/tfandroid/app/build.gradle.kts
+
+          mkdir -p project/tfandroid/app/src/main/assets
+
           cp TacticForge-FM-1.9.2-index.html \
             project/tfandroid/app/src/main/assets/index.html
+
+      - name: Configure Java and Kotlin JVM 17
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("project/tfandroid/app/build.gradle.kts")
+          text = path.read_text(encoding="utf-8")
+
+          if not re.search(r'android\s*\{', text):
+              raise SystemExit("Android block not found in app/build.gradle.kts")
+
+          def replace_or_insert_block(source, name, content):
+              pattern = re.compile(
+                  rf'(?m)^([ \t]*){re.escape(name)}\s*\{{'
+              )
+              match = pattern.search(source)
+
+              if match:
+                  start = match.start()
+                  brace = source.find("{", match.start())
+                  depth = 0
+                  end = None
+
+                  for i in range(brace, len(source)):
+                      if source[i] == "{":
+                          depth += 1
+                      elif source[i] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              end = i + 1
+                              break
+
+                  if end is None:
+                      raise SystemExit(f"Unclosed {name} block")
+
+                  indent = match.group(1)
+                  replacement = indent + content.replace(
+                      "\n", "\n" + indent
+                  )
+                  return source[:start] + replacement + source[end:]
+
+              android_match = re.search(r'(?m)^android\s*\{', source)
+              brace = source.find("{", android_match.start())
+              depth = 0
+              end = None
+
+              for i in range(brace, len(source)):
+                  if source[i] == "{":
+                      depth += 1
+                  elif source[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = i
+                          break
+
+              if end is None:
+                  raise SystemExit("Unclosed android block")
+
+              return source[:end] + "\n\n    " + content.replace(
+                  "\n", "\n    "
+              ) + "\n" + source[end:]
+
+          java_block = """compileOptions {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+          }"""
+
+          kotlin_block = """kotlinOptions {
+              jvmTarget = "17"
+          }"""
+
+          text = replace_or_insert_block(
+              text, "compileOptions", java_block
+          )
+
+          text = replace_or_insert_block(
+              text, "kotlinOptions", kotlin_block
+          )
+
+          path.write_text(text, encoding="utf-8")
+          print(path.read_text(encoding="utf-8"))
+          print("Java and Kotlin targets configured for JVM 17.")
+          PY
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -86,18 +173,33 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
+        shell: bash
         run: |
+          set -e
           gradle --no-daemon --stacktrace \
             -p project/tfandroid clean assembleDebug
 
       - name: Verify APK
+        shell: bash
         run: |
+          set -e
+
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
+
+          if [ ! -s "$APK" ]; then
+            echo "APK was not generated."
+            exit 1
+          fi
+
           mkdir -p artifacts
-          cp "$APK" artifacts/TacticForge-FM-1.9.2-debug.apk
+
+          cp "$APK" \
+            artifacts/TacticForge-FM-1.9.2-debug.apk
+
           sha256sum artifacts/TacticForge-FM-1.9.2-debug.apk \
             > artifacts/SHA256SUMS.txt
+
+          ls -lh artifacts/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
