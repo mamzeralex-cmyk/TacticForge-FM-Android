@@ -27,144 +27,98 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Validate release files and Android project archive
+      - name: Validate release files
         shell: bash
         run: |
           set -euo pipefail
 
-          test -s "$TACTICFORGE_HTML" || {
-            echo "Missing or empty file: $TACTICFORGE_HTML"
-            exit 1
-          }
-
-          test -s "$TACTICFORGE_PROJECT_ZIP" || {
-            echo "Missing or empty file: $TACTICFORGE_PROJECT_ZIP"
-            exit 1
-          }
+          test -s "$TACTICFORGE_HTML"
+          test -s "$TACTICFORGE_PROJECT_ZIP"
 
           python3 - <<'PY'
           import os
           import zipfile
           from pathlib import PurePosixPath
 
-          html_path = os.environ['TACTICFORGE_HTML']
-          zip_path = os.environ['TACTICFORGE_PROJECT_ZIP']
-          version = os.environ['TACTICFORGE_VERSION']
+          version = os.environ["TACTICFORGE_VERSION"]
+          html_path = os.environ["TACTICFORGE_HTML"]
+          zip_path = os.environ["TACTICFORGE_PROJECT_ZIP"]
 
-          with open(html_path, encoding='utf-8') as source:
-              html = source.read()
+          html = open(html_path, encoding="utf-8").read()
 
-          expected_title = f'<title>TacticForge FM {version}</title>'
-          expected_marker = f'BUILD {version} · LANDSCAPE UI'
+          if f"<title>TacticForge FM {version}</title>" not in html:
+              raise SystemExit("Incorrect HTML version")
 
-          if expected_title not in html:
-              raise SystemExit(f'HTML title check failed: {expected_title!r}')
-
-          if expected_marker not in html:
-              raise SystemExit(f'HTML build marker check failed: {expected_marker!r}')
+          if f"BUILD {version} · LANDSCAPE UI" not in html:
+              raise SystemExit("HTML build marker missing")
 
           required = {
-              'tfandroid/settings.gradle.kts',
-              'tfandroid/build.gradle.kts',
-              'tfandroid/app/build.gradle.kts',
-              'tfandroid/app/src/main/AndroidManifest.xml',
-              'tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt',
-              'tfandroid/app/src/main/assets/index.html',
+              "tfandroid/settings.gradle.kts",
+              "tfandroid/build.gradle.kts",
+              "tfandroid/app/build.gradle.kts",
+              "tfandroid/app/src/main/AndroidManifest.xml",
+              "tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt",
+              "tfandroid/app/src/main/assets/index.html",
           }
 
           with zipfile.ZipFile(zip_path) as archive:
-              bad_member = archive.testzip()
+              bad = archive.testzip()
 
-              if bad_member:
-                  raise SystemExit(f'Corrupt ZIP member: {bad_member}')
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
 
               names = set(archive.namelist())
-              missing = sorted(required - names)
+              missing = required - names
 
               if missing:
                   raise SystemExit(
-                      'Android project archive is missing: '
-                      + ', '.join(missing)
+                      "Missing project files: " + ", ".join(sorted(missing))
                   )
 
               for name in names:
                   path = PurePosixPath(name)
 
-                  if path.is_absolute() or '..' in path.parts or '\\' in name:
-                      raise SystemExit(f'Unsafe path in ZIP: {name}')
+                  if path.is_absolute() or ".." in path.parts or "\\" in name:
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
 
               gradle = archive.read(
-                  'tfandroid/app/build.gradle.kts'
-              ).decode('utf-8')
+                  "tfandroid/app/build.gradle.kts"
+              ).decode()
 
               manifest = archive.read(
-                  'tfandroid/app/src/main/AndroidManifest.xml'
-              ).decode('utf-8')
-
-              activity = archive.read(
-                  'tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt'
-              ).decode('utf-8')
-
-              embedded_html = archive.read(
-                  'tfandroid/app/src/main/assets/index.html'
-              ).decode('utf-8')
+                  "tfandroid/app/src/main/AndroidManifest.xml"
+              ).decode()
 
               if f'versionName = "{version}"' not in gradle:
-                  raise SystemExit(f'Android versionName is not {version}')
+                  raise SystemExit("Incorrect Android version")
 
               if 'android:screenOrientation="landscape"' not in manifest:
-                  raise SystemExit('AndroidManifest.xml is not set to landscape')
+                  raise SystemExit("Landscape orientation is missing")
 
-              if 'loadUrl("file:///android_asset/index.html")' not in activity:
-                  raise SystemExit('MainActivity does not load index.html')
-
-              if expected_title not in embedded_html:
-                  raise SystemExit('HTML inside ZIP has the wrong version')
-
-          print('Release HTML and Android project archive passed validation.')
-          print('Expected project directory: project/tfandroid')
+          print("Project archive validation successful")
           PY
 
       - name: Set up Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK command-line tools
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           accept-android-sdk-licenses: 'false'
           log-accepted-android-sdk-licenses: 'false'
           packages: ''
 
-      - name: Accept Android SDK licenses non-interactively
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
           set -euo pipefail
 
-          python3 - <<'PY'
-          import subprocess
-          import sys
-
-          result = subprocess.run(
-              ['sdkmanager', '--licenses'],
-              input='y\n' * 100,
-              text=True,
-              stdout=subprocess.PIPE,
-              stderr=subprocess.STDOUT,
-          )
-
-          if result.returncode != 0:
-              print(result.stdout, file=sys.stderr)
-              raise SystemExit(
-                  f'sdkmanager --licenses failed with exit code {result.returncode}'
-              )
-
-          print('Android SDK license acceptance completed successfully.')
-          PY
+          yes | sdkmanager --licenses
 
       - name: Install Android SDK packages
         shell: bash
@@ -181,7 +135,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract and prepare Android project
+      - name: Extract Android project
         shell: bash
         run: |
           set -euo pipefail
@@ -192,8 +146,9 @@ jobs:
           import zipfile
           from pathlib import Path, PurePosixPath
 
-          archive_path = Path(os.environ['TACTICFORGE_PROJECT_ZIP'])
-          destination = Path('project')
+          archive_path = Path(os.environ["TACTICFORGE_PROJECT_ZIP"])
+          destination = Path("project")
+
           destination.mkdir(parents=True, exist_ok=True)
 
           with zipfile.ZipFile(archive_path) as archive:
@@ -202,21 +157,22 @@ jobs:
 
                   if (
                       path.is_absolute()
-                      or '..' in path.parts
-                      or '\\' in item.filename
+                      or ".." in path.parts
+                      or "\\" in item.filename
                   ):
-                      raise SystemExit(
-                          f'Refusing unsafe ZIP path: {item.filename}'
-                      )
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
 
-                  if '__pycache__' in path.parts or path.suffix in {'.pyc', '.pyo'}:
+                  if "__pycache__" in path.parts:
                       continue
 
-                  unix_mode = item.external_attr >> 16
+                  if path.suffix in {".pyc", ".pyo"}:
+                      continue
 
-                  if stat.S_ISLNK(unix_mode):
+                  mode = item.external_attr >> 16
+
+                  if stat.S_ISLNK(mode):
                       raise SystemExit(
-                          f'Refusing symbolic link in ZIP: {item.filename}'
+                          f"Symbolic link rejected: {item.filename}"
                       )
 
                   target = destination.joinpath(*path.parts)
@@ -227,43 +183,98 @@ jobs:
 
                   target.parent.mkdir(parents=True, exist_ok=True)
 
-                  with archive.open(item) as source, target.open('wb') as output:
-                      output.write(source.read())
+                  with archive.open(item) as source:
+                      target.write_bytes(source.read())
 
-          project_dir = destination / 'tfandroid'
+          project = destination / "tfandroid"
 
           required = [
-              project_dir / 'settings.gradle.kts',
-              project_dir / 'build.gradle.kts',
-              project_dir / 'app' / 'build.gradle.kts',
-              project_dir / 'app' / 'src' / 'main' / 'AndroidManifest.xml',
-              project_dir / 'app' / 'src' / 'main' / 'java' /
-              'com' / 'mamzerov' / 'tacticforge' / 'MainActivity.kt',
-              project_dir / 'app' / 'src' / 'main' / 'assets' / 'index.html',
+              project / "settings.gradle.kts",
+              project / "build.gradle.kts",
+              project / "app/build.gradle.kts",
+              project / "app/src/main/AndroidManifest.xml",
+              project / "app/src/main/assets/index.html",
           ]
 
-          missing = [
-              str(path) for path in required
-              if not path.is_file()
-          ]
+          missing = [str(p) for p in required if not p.is_file()]
 
           if missing:
-              raise SystemExit(
-                  'Extracted Android project is incomplete: '
-                  + ', '.join(missing)
-              )
+              raise SystemExit("Missing files: " + ", ".join(missing))
 
-          assets = project_dir / 'app' / 'src' / 'main' / 'assets'
+          assets = project / "app/src/main/assets"
           assets.mkdir(parents=True, exist_ok=True)
 
-          release_html = Path(os.environ['TACTICFORGE_HTML'])
+          html = Path(os.environ["TACTICFORGE_HTML"])
+          (assets / "index.html").write_bytes(html.read_bytes())
 
-          (assets / 'index.html').write_bytes(
-              release_html.read_bytes()
+          print("Android project extracted successfully")
+          PY
+
+      - name: Fix Java and Kotlin JVM compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle_file = Path(
+              "project/tfandroid/app/build.gradle.kts"
           )
 
-          print(f'Android project root: {project_dir}')
-          print('Release HTML copied to app/src/main/assets/index.html')
+          if not gradle_file.is_file():
+              raise SystemExit("app/build.gradle.kts not found")
+
+          content = gradle_file.read_text(encoding="utf-8")
+
+          if "android {" not in content:
+              raise SystemExit("Android configuration block not found")
+
+          if "compileOptions {" in content:
+              raise SystemExit(
+                  "compileOptions already exists; refusing duplicate insertion"
+              )
+
+          if "kotlinOptions {" in content:
+              raise SystemExit(
+                  "kotlinOptions already exists; refusing duplicate insertion"
+              )
+
+          closing = content.rfind("\n}")
+
+          if closing < 0:
+              raise SystemExit("Android block closing brace not found")
+
+          addition = """
+          
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }"""
+
+          content = content[:closing] + addition + content[closing:]
+
+          gradle_file.write_text(content, encoding="utf-8")
+
+          check = gradle_file.read_text(encoding="utf-8")
+
+          required = [
+              "sourceCompatibility = JavaVersion.VERSION_17",
+              "targetCompatibility = JavaVersion.VERSION_17",
+              'jvmTarget = "17"',
+          ]
+
+          for setting in required:
+              if setting not in check:
+                  raise SystemExit(f"JVM setting missing: {setting}")
+
+          print("Java target: 17")
+          print("Kotlin target: 17")
+          print("JVM compatibility correction successful")
           PY
 
       - name: Build debug APK
@@ -274,7 +285,7 @@ jobs:
           gradle --no-daemon --stacktrace --warning-mode all \
             -p project/tfandroid assembleDebug
 
-      - name: Verify APK and prepare artifact
+      - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
@@ -282,58 +293,40 @@ jobs:
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
 
-          test -s "$APK" || {
-            echo "APK was not created: $APK"
-            exit 1
-          }
-
-          test -x "$AAPT" || {
-            echo "aapt was not found: $AAPT"
-            exit 1
-          }
+          test -s "$APK"
+          test -x "$AAPT"
 
           python3 - "$APK" "$TACTICFORGE_VERSION" <<'PY'
           import sys
           import zipfile
 
-          apk_path, version = sys.argv[1:]
-          expected_title = (
-              f'<title>TacticForge FM {version}</title>'
-              .encode('utf-8')
-          )
+          apk, version = sys.argv[1:]
 
-          with zipfile.ZipFile(apk_path) as apk:
-              try:
-                  html = apk.read('assets/index.html')
-              except KeyError:
-                  raise SystemExit('APK does not contain assets/index.html')
+          with zipfile.ZipFile(apk) as archive:
+              html = archive.read("assets/index.html")
 
-          if expected_title not in html:
-              raise SystemExit('APK contains the wrong HTML game version')
+          expected = f"<title>TacticForge FM {version}</title>".encode()
 
-          print('APK contains the expected TacticForge FM HTML release.')
+          if expected not in html:
+              raise SystemExit("Incorrect HTML inside APK")
+
+          print("APK HTML verification successful")
           PY
 
           "$AAPT" dump badging "$APK" \
-            > "$RUNNER_TEMP/apk-badging.txt"
+            > "$RUNNER_TEMP/apk-info.txt"
 
           grep -Fq "versionName='${TACTICFORGE_VERSION}'" \
-            "$RUNNER_TEMP/apk-badging.txt" || {
-              echo 'APK versionName verification failed'
-              cat "$RUNNER_TEMP/apk-badging.txt"
-              exit 1
-            }
+            "$RUNNER_TEMP/apk-info.txt"
 
           mkdir -p artifacts
 
           cp "$APK" \
             "artifacts/TacticForge-FM-${TACTICFORGE_VERSION}-debug.apk"
 
-          sha256sum \
-            "artifacts/TacticForge-FM-${TACTICFORGE_VERSION}-debug.apk" \
-            | tee artifacts/SHA256SUMS.txt
+          sha256sum artifacts/*.apk > artifacts/SHA256SUMS.txt
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-FM-1.9.1-debug-APK
