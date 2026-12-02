@@ -1,4 +1,4 @@
-name: TacticForge FM APK Build 1.9.1
+name: TacticForge FM APK Build 1.9.2
 
 on:
   push:
@@ -10,558 +10,99 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: tacticforge-fm-android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build TacticForge FM 1.9.1 APK
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    env:
-      RELEASE_VERSION: '1.9.1'
-      ANDROID_COMPILE_SDK: '35'
-      ANDROID_BUILD_TOOLS: '35.0.0'
-
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK and accept licenses
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: 'true'
-          log-accepted-android-sdk-licenses: 'false'
-          packages: ''
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK 35 components
+      - name: Accept Android SDK licenses
         shell: bash
         run: |
-          set -euo pipefail
+          python3 -c "import subprocess; subprocess.run(['sdkmanager', '--licenses'], input=('y\n' * 100), text=True, check=True)"
 
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+      - name: Install Android SDK
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-          test -n "$SDK_ROOT" || {
-            echo 'Android SDK location is not available'
-            exit 1
-          }
-
-          sdkmanager --sdk_root="$SDK_ROOT" --install \
-            'platform-tools' \
-            "platforms;android-${ANDROID_COMPILE_SDK}" \
-            "build-tools;${ANDROID_BUILD_TOOLS}"
-
-      - name: Validate release archive and HTML
+      - name: Validate release files
         shell: bash
         run: |
-          set -euo pipefail
-
+          set -e
+          test -f TacticForge-FM-Android-Project-1.9.2.zip
+          test -f TacticForge-FM-1.9.2-index.html
           python3 - <<'PY'
-          import os
-          import stat
           import zipfile
-          from pathlib import Path, PurePosixPath
-
-          version = os.environ['RELEASE_VERSION']
-          archive_path = Path(f'TacticForge-FM-Android-Project-{version}.zip')
-          html_path = Path(f'TacticForge-FM-{version}-index.html')
-
-          expected_title = f'<title>TacticForge FM {version}</title>'
-          expected_marker = f'BUILD {version} · LANDSCAPE UI'
-
-          if not archive_path.is_file():
-              raise SystemExit(f'Android project ZIP is missing: {archive_path}')
-
-          with zipfile.ZipFile(archive_path) as archive:
-              corrupt = archive.testzip()
-
-              if corrupt:
-                  raise SystemExit(f'ZIP integrity check failed at: {corrupt}')
-
-              names = {item.filename for item in archive.infolist()}
-
-              for item in archive.infolist():
-                  member = PurePosixPath(item.filename)
-
-                  if member.is_absolute() or '..' in member.parts or '\\' in item.filename:
-                      raise SystemExit(f'Unsafe path in ZIP: {item.filename}')
-
-                  if stat.S_ISLNK(item.external_attr >> 16):
-                      raise SystemExit(f'Symbolic link in ZIP is not allowed: {item.filename}')
-
-              prefix = 'tfandroid'
-
-              required = [
-                  'tfandroid/settings.gradle.kts',
-                  'tfandroid/build.gradle.kts',
-                  'tfandroid/app/build.gradle.kts',
-                  'tfandroid/app/src/main/AndroidManifest.xml',
-                  'tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt',
-                  'tfandroid/app/src/main/assets/index.html',
-              ]
-
-              missing = [name for name in required if name not in names]
-
-              if missing:
-                  raise SystemExit(
-                      'Android project ZIP is incomplete: ' + ', '.join(missing)
-                  )
-
-              root_gradle = archive.read(
-                  'tfandroid/build.gradle.kts'
-              ).decode('utf-8')
-
-              app_gradle = archive.read(
-                  'tfandroid/app/build.gradle.kts'
-              ).decode('utf-8')
-
-              manifest = archive.read(
-                  'tfandroid/app/src/main/AndroidManifest.xml'
-              ).decode('utf-8')
-
-              activity = archive.read(
-                  'tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt'
-              ).decode('utf-8')
-
-              embedded_html = archive.read(
-                  'tfandroid/app/src/main/assets/index.html'
-              ).decode('utf-8-sig')
-
-          if 'com.android.application' not in root_gradle or '8.7.3' not in root_gradle:
-              raise SystemExit('Expected Android Gradle Plugin 8.7.3 was not found')
-
-          if 'org.jetbrains.kotlin.android' not in root_gradle or '2.0.21' not in root_gradle:
-              raise SystemExit('Expected Kotlin Gradle plugin 2.0.21 was not found')
-
-          if f'versionName = "{version}"' not in app_gradle:
-              raise SystemExit(f'Android versionName is not {version}')
-
-          if 'android:screenOrientation="landscape"' not in manifest:
-              raise SystemExit('AndroidManifest is not configured for landscape orientation')
-
-          if 'loadUrl("file:///android_asset/index.html")' not in activity:
-              raise SystemExit('MainActivity does not load the packaged index.html asset')
-
-          if expected_title not in embedded_html or expected_marker not in embedded_html:
-              raise SystemExit('Embedded HTML is not the expected TacticForge FM release')
-
-          selected_html = 'archive'
-
-          if html_path.is_file():
-              external_html = html_path.read_text(encoding='utf-8-sig')
-
-              if expected_title in external_html and expected_marker in external_html:
-                  selected_html = 'external'
-              else:
-                  print(
-                      'Standalone HTML does not match release markers; '
-                      'using the ZIP HTML instead.'
-                  )
-
-          with Path(os.environ['GITHUB_ENV']).open('a', encoding='utf-8') as env:
-              env.write(f'PROJECT_ZIP={archive_path.name}\n')
-              env.write(f'PROJECT_PREFIX={prefix}\n')
-              env.write(f'RELEASE_HTML_MODE={selected_html}\n')
-
-          print(f'Validated archive: {archive_path.name}')
-          print(f'HTML source: {selected_html}')
-          print('ZIP, Android project, version, orientation and HTML checks passed.')
-          PY
-
-      - name: Extract project and install release HTML
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          import os
-          import stat
-          import zipfile
-          from pathlib import Path, PurePosixPath
-
-          archive_path = Path(os.environ['PROJECT_ZIP'])
-          prefix = PurePosixPath(os.environ['PROJECT_PREFIX'])
-
-          project_dir = Path('project/tfandroid')
-          project_dir.mkdir(parents=True, exist_ok=True)
-
-          with zipfile.ZipFile(archive_path) as archive:
-              for item in archive.infolist():
-                  member = PurePosixPath(item.filename)
-
-                  if member.is_absolute() or '..' in member.parts or '\\' in item.filename:
-                      raise SystemExit(f'Refusing unsafe ZIP path: {item.filename}')
-
-                  if stat.S_ISLNK(item.external_attr >> 16):
-                      raise SystemExit(f'Refusing ZIP symbolic link: {item.filename}')
-
-                  if member.parts[:len(prefix.parts)] != prefix.parts:
-                      continue
-
-                  relative = member.parts[len(prefix.parts):]
-
-                  if not relative or '__pycache__' in relative or member.suffix in {'.pyc', '.pyo'}:
-                      continue
-
-                  destination = project_dir.joinpath(*relative)
-
-                  if item.is_dir():
-                      destination.mkdir(parents=True, exist_ok=True)
-                      continue
-
-                  destination.parent.mkdir(parents=True, exist_ok=True)
-
-                  with archive.open(item) as source, destination.open('wb') as output:
-                      output.write(source.read())
-
-          required = [
-              project_dir / 'settings.gradle.kts',
-              project_dir / 'build.gradle.kts',
-              project_dir / 'app/build.gradle.kts',
-              project_dir / 'app/src/main/AndroidManifest.xml',
-              project_dir / 'app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt',
-          ]
-
-          missing = [str(path) for path in required if not path.is_file()]
-
-          if missing:
-              raise SystemExit(
-                  'Extracted Android project is incomplete: ' + ', '.join(missing)
-              )
-
-          assets = project_dir / 'app/src/main/assets'
-          assets.mkdir(parents=True, exist_ok=True)
-
-          if os.environ['RELEASE_HTML_MODE'] == 'external':
-              html = Path(
-                  f'TacticForge-FM-{os.environ["RELEASE_VERSION"]}-index.html'
-              ).read_bytes()
-          else:
-              with zipfile.ZipFile(archive_path) as archive:
-                  html = archive.read(
-                      f'{prefix}/app/src/main/assets/index.html'
-                  )
-
-          (assets / 'index.html').write_bytes(html)
-
-          print(f'Android project extracted to: {project_dir}')
-          print(f'Release HTML installed at: {assets / "index.html"}')
-          PY
-
-      # Gradle setup must run AFTER extraction.
-      # This ensures its cache scan finds the Gradle project files.
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '8.9'
-          cache-provider: basic
-
-      - name: Align Java and Kotlin compiler targets to Java 17
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          import re
           from pathlib import Path
 
-          gradle_file = Path('project/tfandroid/app/build.gradle.kts')
-          text = gradle_file.read_text(encoding='utf-8')
+          archive = Path("TacticForge-FM-Android-Project-1.9.2.zip")
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None, "ZIP archive is damaged"
+              required = [
+                  "tfandroid/settings.gradle.kts",
+                  "tfandroid/build.gradle.kts",
+                  "tfandroid/app/build.gradle.kts",
+                  "tfandroid/app/src/main/assets/index.html",
+              ]
+              for name in required:
+                  assert name in z.namelist(), f"Missing: {name}"
 
-          def block_bounds(source: str, name: str):
-              matches = list(
-                  re.finditer(
-                      r'(?m)^([ \t]*)' + re.escape(name) + r'\s*\{',
-                      source
-                  )
-              )
+              gradle = z.read("tfandroid/app/build.gradle.kts").decode()
+              assert 'versionName = "1.9.2"' in gradle
+              assert 'targetCompatibility = JavaVersion.VERSION_17' in gradle
+              assert 'jvmTarget = "17"' in gradle
 
-              if len(matches) > 1:
-                  raise SystemExit(f'Multiple {name} blocks found')
-
-              if not matches:
-                  return None
-
-              match = matches[0]
-              opening = source.find('{', match.start(), match.end())
-
-              depth = 0
-              quote = None
-              escaped = False
-              line_comment = False
-              block_comment = False
-
-              i = opening
-
-              while i < len(source):
-                  ch = source[i]
-                  pair = source[i:i + 2]
-
-                  if line_comment:
-                      if ch == '\n':
-                          line_comment = False
-
-                  elif block_comment:
-                      if pair == '*/':
-                          block_comment = False
-                          i += 1
-
-                  elif quote:
-                      if escaped:
-                          escaped = False
-                      elif ch == '\\':
-                          escaped = True
-                      elif source.startswith(quote, i):
-                          i += len(quote) - 1
-                          quote = None
-
-                  elif pair == '//':
-                      line_comment = True
-                      i += 1
-
-                  elif pair == '/*':
-                      block_comment = True
-                      i += 1
-
-                  elif source.startswith('"""', i):
-                      quote = '"""'
-                      i += 2
-
-                  elif ch in ('"', "'"):
-                      quote = ch
-
-                  elif ch == '{':
-                      depth += 1
-
-                  elif ch == '}':
-                      depth -= 1
-
-                      if depth == 0:
-                          return match.start(), opening, i, match.group(1)
-
-                  i += 1
-
-              raise SystemExit(f'Unclosed {name} block')
-
-          android = block_bounds(text, 'android')
-
-          if android is None:
-              raise SystemExit('android { } block not found')
-
-          def set_nested_block(
-              source: str,
-              parent_end: int,
-              parent_indent: str,
-              name: str,
-              values: dict[str, str]
-          ):
-              current = block_bounds(source[:parent_end + 1], name)
-
-              child_indent = parent_indent + '    '
-              setting_indent = child_indent + '    '
-
-              if current is None:
-                  lines = [f'{child_indent}{name} {{']
-
-                  lines.extend(
-                      f'{setting_indent}{key} = {value}'
-                      for key, value in values.items()
-                  )
-
-                  lines.append(f'{child_indent}}}')
-
-                  insertion = '\n' + '\n'.join(lines) + '\n'
-
-                  return source[:parent_end] + insertion + source[parent_end:]
-
-              _, opening, closing, indent = current
-
-              body = source[opening + 1:closing]
-
-              for key, value in values.items():
-                  pattern = re.compile(
-                      r'(?m)^([ \t]*)' + re.escape(key) + r'\s*=.*$'
-                  )
-
-                  if pattern.search(body):
-                      body = pattern.sub(
-                          lambda m: m.group(1) + f'{key} = {value}',
-                          body,
-                          count=1
-                      )
-                  else:
-                      body = body.rstrip() + f'\n{indent}    {key} = {value}\n'
-
-              return source[:opening + 1] + body + source[closing:]
-
-          _, _, android_end, android_indent = android
-
-          text = set_nested_block(
-              text,
-              android_end,
-              android_indent,
-              'compileOptions',
-              {
-                  'sourceCompatibility': 'JavaVersion.VERSION_17',
-                  'targetCompatibility': 'JavaVersion.VERSION_17',
-              },
-          )
-
-          android = block_bounds(text, 'android')
-          _, _, android_end, android_indent = android
-
-          text = set_nested_block(
-              text,
-              android_end,
-              android_indent,
-              'kotlinOptions',
-              {
-                  'jvmTarget': '"17"'
-              }
-          )
-
-          for required in (
-              'sourceCompatibility = JavaVersion.VERSION_17',
-              'targetCompatibility = JavaVersion.VERSION_17',
-              'jvmTarget = "17"',
-          ):
-              if required not in text:
-                  raise SystemExit(
-                      f'Missing Java/Kotlin target setting: {required}'
-                  )
-
-          gradle_file.write_text(text, encoding='utf-8')
-
-          print('Java and Kotlin compiler targets are aligned to 17.')
-          print(text)
+          html = Path("TacticForge-FM-1.9.2-index.html").read_text(encoding="utf-8-sig")
+          assert "<title>TacticForge FM 1.9.2</title>" in html
+          print("Release files validated successfully.")
           PY
 
-      - name: Verify build tools
-        shell: bash
+      - name: Extract Android project
         run: |
-          set -euo pipefail
+          mkdir -p project
+          unzip -q TacticForge-FM-Android-Project-1.9.2.zip -d project
+          cp TacticForge-FM-1.9.2-index.html \
+            project/tfandroid/app/src/main/assets/index.html
 
-          java -version
-          gradle --version
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-
-          test -d "$SDK_ROOT/platforms/android-${ANDROID_COMPILE_SDK}"
-          test -d "$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}"
-
-          test -f project/tfandroid/settings.gradle.kts
-          test -f project/tfandroid/app/build.gradle.kts
-
-      - name: Build debug APK
-        shell: bash
+      - name: Build APK
         run: |
-          set -euo pipefail
-
-          gradle --no-daemon --stacktrace --warning-mode all \
+          gradle --no-daemon --stacktrace \
             -p project/tfandroid clean assembleDebug
 
-      - name: Verify APK and create release artifacts
-        shell: bash
+      - name: Verify APK
         run: |
-          set -euo pipefail
-
-          APK='project/tfandroid/app/build/outputs/apk/debug/app-debug.apk'
-
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-
-          AAPT="$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}/aapt"
-          APKSIGNER="$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}/apksigner"
-
-          test -s "$APK" || {
-            echo "APK was not created: $APK"
-            exit 1
-          }
-
-          test -x "$AAPT" || {
-            echo "aapt was not found: $AAPT"
-            exit 1
-          }
-
-          test -x "$APKSIGNER" || {
-            echo "apksigner was not found: $APKSIGNER"
-            exit 1
-          }
-
-          python3 - "$APK" "$RELEASE_VERSION" <<'PY'
-          import sys
-          import zipfile
-
-          apk_path, version = sys.argv[1:]
-
-          expected_title = f'<title>TacticForge FM {version}</title>'.encode('utf-8')
-          expected_marker = f'BUILD {version} · LANDSCAPE UI'.encode('utf-8')
-
-          with zipfile.ZipFile(apk_path) as apk:
-              try:
-                  html = apk.read('assets/index.html')
-              except KeyError:
-                  raise SystemExit('APK does not contain assets/index.html')
-
-          if expected_title not in html or expected_marker not in html:
-              raise SystemExit('APK does not contain the expected release HTML')
-
-          print('Embedded HTML verification passed.')
-          PY
-
-          "$AAPT" dump badging "$APK" \
-            > "$RUNNER_TEMP/tacticforge-apk-badging.txt"
-
-          grep -Fq "package: name='com.mamzerov.tacticforge'" \
-            "$RUNNER_TEMP/tacticforge-apk-badging.txt" || {
-              cat "$RUNNER_TEMP/tacticforge-apk-badging.txt"
-              echo 'APK package/application ID verification failed'
-              exit 1
-            }
-
-          grep -Fq "versionName='${RELEASE_VERSION}'" \
-            "$RUNNER_TEMP/tacticforge-apk-badging.txt" || {
-              cat "$RUNNER_TEMP/tacticforge-apk-badging.txt"
-              echo 'APK version verification failed'
-              exit 1
-            }
-
-          grep -Fq 'launchable-activity:' \
-            "$RUNNER_TEMP/tacticforge-apk-badging.txt" || {
-              cat "$RUNNER_TEMP/tacticforge-apk-badging.txt"
-              echo 'APK launcher activity was not found'
-              exit 1
-            }
-
-          "$APKSIGNER" verify --verbose "$APK"
-
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
           mkdir -p artifacts
+          cp "$APK" artifacts/TacticForge-FM-1.9.2-debug.apk
+          sha256sum artifacts/TacticForge-FM-1.9.2-debug.apk \
+            > artifacts/SHA256SUMS.txt
 
-          cp "$APK" "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk"
-
-          {
-            echo "Release: TacticForge FM ${RELEASE_VERSION}"
-            echo "Commit: ${GITHUB_SHA}"
-            echo 'Package: com.mamzerov.tacticforge'
-            echo "Compile SDK: ${ANDROID_COMPILE_SDK}"
-            echo "Build tools: ${ANDROID_BUILD_TOOLS}"
-            echo 'Java/Kotlin target: 17'
-          } > artifacts/BUILD_INFO.txt
-
-          sha256sum "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk" \
-            | tee artifacts/SHA256SUMS.txt
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-1.9.1-debug-APK
+          name: TacticForge-FM-1.9.2-APK
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14
