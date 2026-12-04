@@ -44,6 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -93,6 +94,7 @@ jobs:
 
               with archive:
                   members = archive.infolist()
+
                   reports.append(
                       (label, [m.filename for m in members[:100]])
                   )
@@ -124,7 +126,7 @@ jobs:
                           "app",
                           "src",
                           "main",
-                          "AndroidManifest.xml"
+                          "AndroidManifest.xml",
                       )
 
                       if len(parts) < 4 or parts[-4:] != marker:
@@ -134,17 +136,17 @@ jobs:
 
                       app_gradle = (
                           root + ("app", "build.gradle"),
-                          root + ("app", "build.gradle.kts")
+                          root + ("app", "build.gradle.kts"),
                       )
 
                       settings = (
-                          root + ("settings.gradle"),
-                          root + ("settings.gradle.kts")
+                          root + ("settings.gradle",),
+                          root + ("settings.gradle.kts",),
                       )
 
                       root_gradle = (
-                          root + ("build.gradle"),
-                          root + ("build.gradle.kts")
+                          root + ("build.gradle",),
+                          root + ("build.gradle.kts",),
                       )
 
                       if (
@@ -155,7 +157,7 @@ jobs:
                           candidates.append({
                               "data": data,
                               "root": root,
-                              "label": label
+                              "label": label,
                           })
 
                   for member in members:
@@ -166,7 +168,7 @@ jobs:
                           inspect(
                               archive.read(member),
                               label + " -> " + member.filename,
-                              depth + 1
+                              depth + 1,
                           )
 
           if not source.is_file():
@@ -179,6 +181,7 @@ jobs:
 
               for label, names in reports:
                   print("\nARCHIVE:", label)
+
                   for name in names:
                       print(" ", name)
 
@@ -195,7 +198,10 @@ jobs:
           destination = Path("project")
           destination.mkdir(parents=True, exist_ok=True)
 
-          with zipfile.ZipFile(io.BytesIO(selected["data"])) as archive:
+          with zipfile.ZipFile(
+              io.BytesIO(selected["data"])
+          ) as archive:
+
               for member in archive.infolist():
                   path = PurePosixPath(member.filename)
 
@@ -210,11 +216,14 @@ jobs:
                   target = destination.joinpath(*relative)
 
                   if member.is_dir():
-                      target.mkdir(parents=True, exist_ok=True)
+                      target.mkdir(
+                          parents=True,
+                          exist_ok=True,
+                      )
                   else:
                       target.parent.mkdir(
                           parents=True,
-                          exist_ok=True
+                          exist_ok=True,
                       )
 
                       with archive.open(member) as src:
@@ -222,38 +231,43 @@ jobs:
 
           required = [
               "app/src/main/AndroidManifest.xml",
-              "app/build.gradle",
           ]
 
           for filename in required:
-              path = destination / filename
-
-              if filename.endswith("build.gradle"):
-                  alternative = destination / "app/build.gradle.kts"
-
-                  if path.is_file() or alternative.is_file():
-                      continue
-              elif path.is_file():
-                  continue
-
-              raise SystemExit(f"Missing required file: {filename}")
+              if not (destination / filename).is_file():
+                  raise SystemExit(f"Missing required file: {filename}")
 
           if not any(
               (destination / name).is_file()
-              for name in ("settings.gradle", "settings.gradle.kts")
+              for name in (
+                  "app/build.gradle",
+                  "app/build.gradle.kts",
+              )
+          ):
+              raise SystemExit("Missing app/build.gradle")
+
+          if not any(
+              (destination / name).is_file()
+              for name in (
+                  "settings.gradle",
+                  "settings.gradle.kts",
+              )
           ):
               raise SystemExit("Missing settings.gradle")
 
           if not any(
               (destination / name).is_file()
-              for name in ("build.gradle", "build.gradle.kts")
+              for name in (
+                  "build.gradle",
+                  "build.gradle.kts",
+              )
           ):
               raise SystemExit("Missing root build.gradle")
 
           print("Android project extracted successfully.")
           PY
 
-      - name: Configure Java and Kotlin JVM targets
+      - name: Configure Java JVM target 17
         shell: bash
         working-directory: project
         run: |
@@ -267,70 +281,72 @@ jobs:
           groovy = app / "build.gradle"
           kotlin = app / "build.gradle.kts"
 
+          marker = "TacticForge CI Java 17 configuration"
+
           if groovy.is_file():
               build_file = groovy
-              addition = """
 
-          // TacticForge CI: align Java and Kotlin bytecode targets.
+              addition = """
+          // TacticForge CI Java 17 configuration
           android {
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
-
-          tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
-          }
           """
+
           elif kotlin.is_file():
               build_file = kotlin
-              addition = """
 
-          // TacticForge CI: align Java and Kotlin bytecode targets.
+              addition = """
+          // TacticForge CI Java 17 configuration
           android {
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
           }
-
-          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
           """
+
           else:
-              raise SystemExit("Android app Gradle file not found")
+              raise SystemExit("Android Gradle file not found")
 
           original = build_file.read_text(encoding="utf-8")
 
-          if "TacticForge CI: align Java and Kotlin bytecode targets." in original:
-              raise SystemExit("JVM configuration already exists")
+          if marker in original:
+              raise SystemExit(
+                  "Java 17 configuration already exists. "
+                  "Refusing to duplicate it."
+              )
 
           build_file.write_text(
               original.rstrip() + "\n" + addition + "\n",
-              encoding="utf-8"
+              encoding="utf-8",
           )
 
           print("Updated:", build_file)
-          print("Java target: 17")
-          print("Kotlin target: 17")
+          print("Java sourceCompatibility: 17")
+          print("Java targetCompatibility: 17")
+          print("Kotlin target remains 17")
           PY
 
-          echo "===== JVM CONFIGURATION ====="
-          tail -35 app/build.gradle 2>/dev/null || \
-            tail -35 app/build.gradle.kts
+          echo "===== APP GRADLE CONFIGURATION ====="
+
+          if [ -f app/build.gradle ]; then
+            tail -25 app/build.gradle
+          else
+            tail -25 app/build.gradle.kts
+          fi
 
       - name: Inspect project
         shell: bash
         working-directory: project
         run: |
           set -euo pipefail
+
           echo "===== PROJECT FILES ====="
+
           find . -maxdepth 7 -type f | sort | head -250
 
       - name: Set up Gradle
@@ -346,9 +362,16 @@ jobs:
 
           if [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew --no-daemon --stacktrace clean assembleDebug
+
+            ./gradlew \
+              --no-daemon \
+              --stacktrace \
+              clean assembleDebug
           else
-            gradle --no-daemon --stacktrace clean assembleDebug
+            gradle \
+              --no-daemon \
+              --stacktrace \
+              clean assembleDebug
           fi
 
       - name: Verify APK
@@ -359,7 +382,8 @@ jobs:
           mkdir -p artifacts
 
           mapfile -t APKS < <(
-            find project -type f \
+            find project \
+              -type f \
               -path '*/build/outputs/apk/debug/*.apk' \
               -print
           )
