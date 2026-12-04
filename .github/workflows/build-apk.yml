@@ -34,15 +34,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager -perm -111 -print -quit)"
+
           if [ -z "$SDKMANAGER" ]; then
             echo "Android SDK manager not found."
             exit 1
           fi
+
           echo "Using SDK manager: $SDKMANAGER"
+
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
           set -o pipefail
+
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -52,12 +57,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           python3 - <<'PY'
-          import json, os, re, stat, zipfile
+          import json
+          import os
+          import re
+          import stat
+          import zipfile
           from pathlib import Path, PurePosixPath
 
           version = os.environ["RELEASE_VERSION"]
-          archive_path = Path(f"TacticForge-FM-Android-Project-{version}.zip")
+          archive_path = Path("TacticForge-FM-Android-Project (1).zip")
+
           if not archive_path.is_file():
               raise SystemExit(f"Missing project archive: {archive_path}")
 
@@ -81,22 +92,44 @@ jobs:
 
               names = set(z.namelist())
               missing = sorted(required - names)
+
               if missing:
-                  raise SystemExit("Missing project files: " + ", ".join(missing))
+                  raise SystemExit(
+                      "Missing project files: " + ", ".join(missing)
+                  )
 
               for item in z.infolist():
                   p = PurePosixPath(item.filename)
+
                   if p.is_absolute() or ".." in p.parts or "\\" in item.filename:
                       raise SystemExit(f"Unsafe ZIP path: {item.filename}")
+
                   if stat.S_ISLNK(item.external_attr >> 16):
                       raise SystemExit(f"Symbolic link rejected: {item.filename}")
 
-              html = z.read("tfandroid/app/src/main/assets/index.html").decode("utf-8")
-              app_js = z.read("tfandroid/app/src/main/assets/app.js").decode("utf-8")
-              app_gradle = z.read("tfandroid/app/build.gradle.kts").decode("utf-8")
-              root_gradle = z.read("tfandroid/build.gradle.kts").decode("utf-8")
-              manifest = z.read("tfandroid/app/src/main/AndroidManifest.xml").decode("utf-8")
-              world = json.loads(z.read("tfandroid/app/src/main/assets/data/world.json"))
+              html = z.read(
+                  "tfandroid/app/src/main/assets/index.html"
+              ).decode("utf-8")
+
+              app_js = z.read(
+                  "tfandroid/app/src/main/assets/app.js"
+              ).decode("utf-8")
+
+              app_gradle = z.read(
+                  "tfandroid/app/build.gradle.kts"
+              ).decode("utf-8")
+
+              root_gradle = z.read(
+                  "tfandroid/build.gradle.kts"
+              ).decode("utf-8")
+
+              manifest = z.read(
+                  "tfandroid/app/src/main/AndroidManifest.xml"
+              ).decode("utf-8")
+
+              world = json.loads(
+                  z.read("tfandroid/app/src/main/assets/data/world.json")
+              )
 
           if f"<title>TacticForge FM {version}</title>" not in html:
               raise SystemExit("HTML title does not match release version.")
@@ -104,19 +137,30 @@ jobs:
           if f"BUILD {version} · WORLD DATABASE" not in html:
               raise SystemExit("HTML build marker is missing.")
 
-          if "window.TFGame" not in app_js or "seasonReset" not in app_js or "processTraining" not in app_js:
+          if (
+              "window.TFGame" not in app_js
+              or "seasonReset" not in app_js
+              or "processTraining" not in app_js
+          ):
               raise SystemExit("Career engine validation failed.")
 
-          if len(world.get("clubs", [])) != 120 or len(world.get("leagues", [])) != 6:
-              raise SystemExit("Expected 120 clubs across six competitions.")
+          if len(world.get("clubs", [])) != 120:
+              raise SystemExit("Expected 120 clubs.")
 
-          ids = [c["id"] for c in world["clubs"]]
+          if len(world.get("leagues", [])) != 6:
+              raise SystemExit("Expected six competitions.")
+
+          ids = [club["id"] for club in world["clubs"]]
+
           if len(ids) != len(set(ids)):
               raise SystemExit("Duplicate club IDs found.")
 
           counts = {
-              l["id"]: sum(c["leagueId"] == l["id"] for c in world["clubs"])
-              for l in world["leagues"]
+              league["id"]: sum(
+                  club["leagueId"] == league["id"]
+                  for club in world["clubs"]
+              )
+              for league in world["leagues"]
           }
 
           expected_counts = {
@@ -125,29 +169,51 @@ jobs:
               "esp-1": 20,
               "ger-1": 18,
               "ita-1": 20,
-              "fra-1": 18
+              "fra-1": 18,
           }
 
           if counts != expected_counts:
-              raise SystemExit(f"Competition club counts mismatch: {counts}")
+              raise SystemExit(
+                  f"Competition club counts mismatch: {counts}"
+              )
 
           if len(world.get("verifiedPlayers", [])) < 5:
               raise SystemExit("Verified player seed set is incomplete.")
 
           checks = {
-              "Android Gradle Plugin 8.7.3": 'id("com.android.application") version "8.7.3"' in root_gradle,
-              "Kotlin plugin 2.0.21": 'id("org.jetbrains.kotlin.android") version "2.0.21"' in root_gradle,
-              "application ID": 'applicationId = "com.mamzerov.tacticforge"' in app_gradle,
-              "version name": f'versionName = "{version}"' in app_gradle,
-              "compile SDK 35": re.search(r"\bcompileSdk\s*=\s*35\b", app_gradle) is not None,
-              "landscape orientation": 'android:screenOrientation="landscape"' in manifest,
+              "Android Gradle Plugin 8.7.3":
+                  'id("com.android.application") version "8.7.3"' in root_gradle,
+
+              "Kotlin plugin 2.0.21":
+                  'id("org.jetbrains.kotlin.android") version "2.0.21"' in root_gradle,
+
+              "application ID":
+                  'applicationId = "com.mamzerov.tacticforge"' in app_gradle,
+
+              "version name":
+                  f'versionName = "{version}"' in app_gradle,
+
+              "compile SDK 35":
+                  re.search(r"\bcompileSdk\s*=\s*35\b", app_gradle) is not None,
+
+              "landscape orientation":
+                  'android:screenOrientation="landscape"' in manifest,
           }
 
-          failed = [name for name, ok in checks.items() if not ok]
-          if failed:
-              raise SystemExit("Project configuration mismatch: " + ", ".join(failed))
+          failed = [
+              name for name, ok in checks.items()
+              if not ok
+          ]
 
-          print("Project archive, 120 clubs, six leagues and career engine passed validation.")
+          if failed:
+              raise SystemExit(
+                  "Project configuration mismatch: " + ", ".join(failed)
+              )
+
+          print(
+              "Project archive, 120 clubs, six leagues "
+              "and career engine passed validation."
+          )
           print("Competition sizes:", counts)
           PY
 
@@ -155,12 +221,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           python3 - <<'PY'
-          import stat, zipfile
+          import stat
+          import zipfile
           from pathlib import Path, PurePosixPath
 
-          version = "2.0.0"
-          source = Path(f"TacticForge-FM-Android-Project-{version}.zip")
+          source = Path("TacticForge-FM-Android-Project (1).zip")
           target = Path("project/tfandroid")
           target.mkdir(parents=True, exist_ok=True)
 
@@ -168,16 +235,25 @@ jobs:
               for item in z.infolist():
                   member = PurePosixPath(item.filename)
 
-                  if member.is_absolute() or ".." in member.parts or "\\" in item.filename:
-                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+                  if (
+                      member.is_absolute()
+                      or ".." in member.parts
+                      or "\\" in item.filename
+                  ):
+                      raise SystemExit(
+                          f"Unsafe archive path: {item.filename}"
+                      )
 
                   if stat.S_ISLNK(item.external_attr >> 16):
-                      raise SystemExit(f"Symbolic link rejected: {item.filename}")
+                      raise SystemExit(
+                          f"Symbolic link rejected: {item.filename}"
+                      )
 
                   if not member.parts or member.parts[0] != "tfandroid":
                       continue
 
                   rel = member.parts[1:]
+
                   if not rel:
                       continue
 
@@ -187,6 +263,7 @@ jobs:
                       dest.mkdir(parents=True, exist_ok=True)
                   else:
                       dest.parent.mkdir(parents=True, exist_ok=True)
+
                       with z.open(item) as src:
                           dest.write_bytes(src.read())
 
@@ -195,12 +272,19 @@ jobs:
               target / "build.gradle.kts",
               target / "app/build.gradle.kts",
               target / "app/src/main/assets/index.html",
-              target / "app/src/main/assets/app.js"
+              target / "app/src/main/assets/app.js",
           ]
 
-          missing = [str(p) for p in must_exist if not p.is_file()]
+          missing = [
+              str(path)
+              for path in must_exist
+              if not path.is_file()
+          ]
+
           if missing:
-              raise SystemExit("Incomplete extraction: " + ", ".join(missing))
+              raise SystemExit(
+                  "Incomplete extraction: " + ", ".join(missing)
+              )
 
           print("Android project extracted successfully.")
           PY
@@ -214,7 +298,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           cd project/tfandroid
+
           gradle --version
           gradle --no-daemon clean assembleDebug
 
@@ -224,23 +310,36 @@ jobs:
           set -euo pipefail
 
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
+
           test -s "$APK"
 
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
+          "$AAPT" dump badging "$APK" \
+            > "$RUNNER_TEMP/tacticforge-badging.txt"
 
-          grep -Fq "package: name='com.mamzerov.tacticforge'" "$RUNNER_TEMP/tacticforge-badging.txt"
-          grep -Fq "versionName='${RELEASE_VERSION}'" "$RUNNER_TEMP/tacticforge-badging.txt"
+          grep -Fq \
+            "package: name='com.mamzerov.tacticforge'" \
+            "$RUNNER_TEMP/tacticforge-badging.txt"
+
+          grep -Fq \
+            "versionName='${RELEASE_VERSION}'" \
+            "$RUNNER_TEMP/tacticforge-badging.txt"
 
           "$APKSIGNER" verify --verbose "$APK"
 
           mkdir -p artifacts
-          cp "$APK" "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk"
 
-          sha256sum "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk" > artifacts/SHA256SUMS.txt
-          echo "TacticForge FM ${RELEASE_VERSION}" > artifacts/BUILD_INFO.txt
+          cp "$APK" \
+            "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk"
+
+          sha256sum \
+            "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk" \
+            > artifacts/SHA256SUMS.txt
+
+          echo "TacticForge FM ${RELEASE_VERSION}" \
+            > artifacts/BUILD_INFO.txt
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
