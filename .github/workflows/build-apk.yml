@@ -33,6 +33,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: 'yes'
+          log-accepted-android-sdk-licenses: 'false'
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
       - name: Select project archive
         id: archive
         shell: bash
@@ -48,19 +65,6 @@ jobs:
 
           echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
           echo "Selected archive: $ARCHIVE"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK components
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
 
       - name: Validate and extract Android project
         shell: bash
@@ -107,7 +111,6 @@ jobs:
                       )
 
               required_suffixes = [
-                  ("settings.gradle.kts",),
                   ("build.gradle.kts",),
                   ("app", "build.gradle.kts"),
                   ("app", "src", "main", "AndroidManifest.xml"),
@@ -126,7 +129,7 @@ jobs:
 
                   found = True
 
-                  for suffix in required_suffixes[1:]:
+                  for suffix in required_suffixes:
                       expected = prefix + suffix
 
                       if not any(
@@ -150,7 +153,10 @@ jobs:
 
               root = candidates[0]
 
-              print("Android project root:", "/".join(root) or ".")
+              print(
+                  "Android project root:",
+                  "/".join(root) or "."
+              )
 
               destination.mkdir(parents=True, exist_ok=True)
 
@@ -168,7 +174,10 @@ jobs:
                   target = destination.joinpath(*relative)
 
                   if item.is_dir():
-                      target.mkdir(parents=True, exist_ok=True)
+                      target.mkdir(
+                          parents=True,
+                          exist_ok=True
+                      )
                   else:
                       target.parent.mkdir(
                           parents=True,
@@ -208,7 +217,7 @@ jobs:
           set -euo pipefail
 
           echo "===== PROJECT FILES ====="
-          find . -maxdepth 4 -type f | sort | head -200
+          find . -maxdepth 5 -type f | sort | head -200
 
           echo "===== GRADLE CONFIGURATION ====="
           cat settings.gradle.kts
@@ -260,14 +269,11 @@ jobs:
             exit 1
           fi
 
-          AAPT="$(find "$ANDROID_HOME/build-tools" \
-            -type f -name aapt | sort -V | tail -n 1)"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" \
-            -type f -name apksigner | sort -V | tail -n 1)"
-
-          if [ -z "$AAPT" ] || [ -z "$APKSIGNER" ]; then
-            echo "::error::Android APK verification tools not found."
+          if [ ! -f "$AAPT" ] || [ ! -f "$APKSIGNER" ]; then
+            echo "::error::APK verification tools not found."
             exit 1
           fi
 
