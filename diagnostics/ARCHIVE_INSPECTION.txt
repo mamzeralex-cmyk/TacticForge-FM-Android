@@ -1,0 +1,195 @@
+TACTICFORGE ARCHIVE INSPECTION
+This report lists archive members only.
+No files were extracted or changed.
+
+ARCHIVE: TacticForge-FM-1.9.1-Corrected-Update.zip
+ARCHIVE SIZE: 55400 bytes
+MEMBER COUNT: 5
+ZIP INTEGRITY: OK
+CONTENTS:
+  TacticForge-FM-1.9.1-index.html [78386 bytes]
+  TacticForge-FM-Android-Project-1.9.1.zip [27596 bytes]
+  build-apk-1.9.1.yml [9045 bytes]
+  README-TacticForge-1.9.1.txt [1225 bytes]
+  TacticForge-FM-1.9.1-Validation.txt [817 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: NOT FOUND
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-2.0.0-Repository-Update.zip
+ARCHIVE SIZE: 32988 bytes
+MEMBER COUNT: 4
+ZIP INTEGRITY: OK
+CONTENTS:
+  TacticForge-FM-Android-Project-2.0.0.zip [27759 bytes]
+  .github/workflows/build-apk.yml [9108 bytes]
+  TacticForge-FM-2.0.0-README.md [5148 bytes]
+  TacticForge-FM-2.0.0-DATA-SOURCES.md [1529 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: NOT FOUND
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-Android-Project (1).zip
+ARCHIVE SIZE: 15578 bytes
+MEMBER COUNT: 20
+ZIP INTEGRITY: OK
+CONTENTS:
+  tfandroid/ [0 bytes]
+  tfandroid/.github/ [0 bytes]
+  tfandroid/.github/workflows/ [0 bytes]
+  tfandroid/.github/workflows/build-apk.yml [787 bytes]
+  tfandroid/gradle.properties [103 bytes]
+  tfandroid/settings.gradle.kts [284 bytes]
+  tfandroid/README.md [532 bytes]
+  tfandroid/app/ [0 bytes]
+  tfandroid/app/src/ [0 bytes]
+  tfandroid/app/src/main/ [0 bytes]
+  tfandroid/app/src/main/AndroidManifest.xml [697 bytes]
+  tfandroid/app/src/main/java/ [0 bytes]
+  tfandroid/app/src/main/java/com/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1221 bytes]
+  tfandroid/app/src/main/assets/ [0 bytes]
+  tfandroid/app/src/main/assets/index.html [29255 bytes]
+  tfandroid/app/build.gradle.kts [336 bytes]
+  tfandroid/build.gradle.kts [142 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: FOUND: tfandroid/app/src/main/assets/index.html
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-Android-Project-1.9.1.zip
+ARCHIVE SIZE: 27596 bytes
+MEMBER COUNT: 9
+ZIP INTEGRITY: OK
+CONTENTS:
+  tfandroid/.github/workflows/build-apk.yml [787 bytes]
+  tfandroid/README.md [532 bytes]
+  tfandroid/app/build.gradle.kts [336 bytes]
+  tfandroid/app/src/main/AndroidManifest.xml [747 bytes]
+  tfandroid/app/src/main/assets/index.html [78386 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1333 bytes]
+  tfandroid/build.gradle.kts [142 bytes]
+  tfandroid/gradle.properties [103 bytes]
+  tfandroid/settings.gradle.kts [284 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: FOUND: tfandroid/app/src/main/assets/index.html
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-Android-Project-1.9.2.zip
+ARCHIVE SIZE: 41949 bytes
+MEMBER COUNT: 20
+ZIP INTEGRITY: OK
+CONTENTS:
+  tfandroid/ [0 bytes]
+  tfandroid/build.gradle.kts [142 bytes]
+  tfandroid/.github/ [0 bytes]
+  tfandroid/.github/workflows/ [0 bytes]
+  tfandroid/.github/workflows/build-apk.yml [2422 bytes]
+  tfandroid/README.md [1140 bytes]
+  tfandroid/gradle.properties [103 bytes]
+  tfandroid/settings.gradle.kts [284 bytes]
+  tfandroid/app/ [0 bytes]
+  tfandroid/app/src/ [0 bytes]
+  tfandroid/app/src/main/ [0 bytes]
+  tfandroid/app/src/main/assets/ [0 bytes]
+  tfandroid/app/src/main/assets/index.html [118102 bytes]
+  tfandroid/app/src/main/java/ [0 bytes]
+  tfandroid/app/src/main/java/com/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1333 bytes]
+  tfandroid/app/src/main/AndroidManifest.xml [747 bytes]
+  tfandroid/app/build.gradle.kts [522 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: FOUND: tfandroid/app/src/main/assets/index.html
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-Android-Project-1.9.3.zip
+ARCHIVE SIZE: 47269 bytes
+MEMBER COUNT: 20
+ZIP INTEGRITY: OK
+CONTENTS:
+  tfandroid/ [0 bytes]
+  tfandroid/build.gradle.kts [142 bytes]
+  tfandroid/.github/ [0 bytes]
+  tfandroid/.github/workflows/ [0 bytes]
+  tfandroid/.github/workflows/build-apk.yml [11426 bytes]
+  tfandroid/README.md [1140 bytes]
+  tfandroid/gradle.properties [103 bytes]
+  tfandroid/settings.gradle.kts [284 bytes]
+  tfandroid/app/ [0 bytes]
+  tfandroid/app/src/ [0 bytes]
+  tfandroid/app/src/main/ [0 bytes]
+  tfandroid/app/src/main/assets/ [0 bytes]
+  tfandroid/app/src/main/assets/index.html [130981 bytes]
+  tfandroid/app/src/main/java/ [0 bytes]
+  tfandroid/app/src/main/java/com/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/ [0 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1333 bytes]
+  tfandroid/app/src/main/AndroidManifest.xml [747 bytes]
+  tfandroid/app/build.gradle.kts [522 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: FOUND: tfandroid/app/src/main/assets/index.html
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-Android-Project-1.9.4.zip
+ARCHIVE SIZE: 44026 bytes
+MEMBER COUNT: 8
+ZIP INTEGRITY: OK
+CONTENTS:
+  tfandroid/README.md [2437 bytes]
+  tfandroid/app/build.gradle.kts [522 bytes]
+  tfandroid/app/src/main/AndroidManifest.xml [747 bytes]
+  tfandroid/app/src/main/assets/index.html [138381 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1333 bytes]
+  tfandroid/build.gradle.kts [142 bytes]
+  tfandroid/gradle.properties [103 bytes]
+  tfandroid/settings.gradle.kts [284 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: FOUND: tfandroid/app/src/main/assets/index.html
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
+ARCHIVE: TacticForge-FM-Android-Project.zip
+ARCHIVE SIZE: 27627 bytes
+MEMBER COUNT: 9
+ZIP INTEGRITY: OK
+CONTENTS:
+  tfandroid/.github/workflows/build-apk.yml [787 bytes]
+  tfandroid/README.md [532 bytes]
+  tfandroid/app/build.gradle.kts [334 bytes]
+  tfandroid/app/src/main/AndroidManifest.xml [747 bytes]
+  tfandroid/app/src/main/assets/index.html [78382 bytes]
+  tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1333 bytes]
+  tfandroid/build.gradle.kts [142 bytes]
+  tfandroid/gradle.properties [103 bytes]
+  tfandroid/settings.gradle.kts [284 bytes]
+REQUIRED FILE CHECK:
+  tfandroid/app/src/main/assets/index.html: FOUND: tfandroid/app/src/main/assets/index.html
+  tfandroid/app/src/main/assets/styles.css: NOT FOUND
+  tfandroid/app/src/main/assets/app.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.js: NOT FOUND
+  tfandroid/app/src/main/assets/data/world.json: NOT FOUND
+
