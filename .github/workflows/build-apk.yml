@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
 
-          yes | "$SDKMANAGER" --licenses || true
+          yes | "$SDKMANAGER" --licenses
 
           "$SDKMANAGER" --install \
             "platform-tools" \
@@ -62,7 +62,7 @@ jobs:
           import re
           import stat
           import zipfile
-          from pathlib import Path, PurePosixPath
+          from pathlib import PurePosixPath, Path
 
           version = os.environ["RELEASE_VERSION"]
           archive_path = Path(
@@ -117,7 +117,7 @@ jobs:
 
                   if stat.S_ISLNK(item.external_attr >> 16):
                       raise SystemExit(
-                          f"Symbolic link in Android ZIP: {item.filename}"
+                          f"Symbolic link rejected: {item.filename}"
                       )
 
               root_gradle = archive.read(
@@ -141,7 +141,7 @@ jobs:
               or "<html" not in embedded_html.lower()
           ):
               raise SystemExit(
-                  "HTML inside Android ZIP is not a valid HTML document"
+                  "HTML inside Android ZIP is not valid HTML."
               )
 
           if (
@@ -150,7 +150,7 @@ jobs:
           ):
               raise SystemExit(
                   "HTML inside Android ZIP does not match version "
-                  f"{version}. The root HTML file is not used."
+                  f"{version}."
               )
 
           checks = {
@@ -262,7 +262,6 @@ jobs:
               project_dir / "app/src/main/AndroidManifest.xml",
               project_dir / "app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt",
               project_dir / "app/src/main/assets/index.html",
-              project_dir / "gradlew",
           ]
 
           missing = [
@@ -280,8 +279,10 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build APK
         shell: bash
@@ -290,8 +291,8 @@ jobs:
 
           cd project/tfandroid
 
-          chmod +x gradlew
-          ./gradlew --no-daemon clean assembleDebug
+          gradle --version
+          gradle --no-daemon clean assembleDebug
 
       - name: Verify APK
         shell: bash
