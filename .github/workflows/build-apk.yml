@@ -94,6 +94,7 @@ jobs:
 
               with archive:
                   members = archive.infolist()
+
                   reports.append(
                       (label, [m.filename for m in members[:100]])
                   )
@@ -180,6 +181,7 @@ jobs:
 
               for label, names in reports:
                   print("\nARCHIVE:", label)
+
                   for name in names:
                       print(" ", name)
 
@@ -266,17 +268,56 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Configure Java and Kotlin JVM 17
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > "$RUNNER_TEMP/tacticforge-jvm17.init.gradle" <<'GRADLE'
+          allprojects {
+              tasks.withType(
+                  org.gradle.api.tasks.compile.JavaCompile
+              ).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+
+              tasks.configureEach { task ->
+                  if (
+                      task.name.toLowerCase().contains('kotlin')
+                      && task.hasProperty('kotlinOptions')
+                  ) {
+                      task.kotlinOptions.jvmTarget = '17'
+                  }
+              }
+          }
+          GRADLE
+
+          echo "Java target: 17"
+          echo "Kotlin target: 17"
+
       - name: Build debug APK
         shell: bash
         working-directory: project
         run: |
           set -euo pipefail
 
+          INIT_SCRIPT="$RUNNER_TEMP/tacticforge-jvm17.init.gradle"
+
           if [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew --no-daemon --stacktrace clean assembleDebug
+
+            ./gradlew \
+              --no-daemon \
+              --stacktrace \
+              --init-script "$INIT_SCRIPT" \
+              clean assembleDebug
           else
-            gradle --no-daemon --stacktrace clean assembleDebug
+            gradle \
+              --no-daemon \
+              --stacktrace \
+              --init-script "$INIT_SCRIPT" \
+              clean assembleDebug
           fi
 
       - name: Verify APK
@@ -307,6 +348,11 @@ jobs:
 
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          if [ ! -f "$AAPT" ] || [ ! -f "$APKSIGNER" ]; then
+            echo "::error::APK verification tools not found."
+            exit 1
+          fi
 
           "$AAPT" dump badging "$APK" \
             > "$RUNNER_TEMP/tacticforge-badging.txt"
