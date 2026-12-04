@@ -34,20 +34,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager -perm -111 -print -quit)"
-
           if [ -z "$SDKMANAGER" ]; then
             echo "Android SDK manager not found."
             exit 1
           fi
-
-          echo "Using SDK manager: $SDKMANAGER"
-
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
           set -o pipefail
-
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -57,7 +51,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           python3 - <<'PY'
           import json
           import os
@@ -94,42 +87,21 @@ jobs:
               missing = sorted(required - names)
 
               if missing:
-                  raise SystemExit(
-                      "Missing project files: " + ", ".join(missing)
-                  )
+                  raise SystemExit("Missing project files: " + ", ".join(missing))
 
               for item in z.infolist():
                   p = PurePosixPath(item.filename)
-
                   if p.is_absolute() or ".." in p.parts or "\\" in item.filename:
                       raise SystemExit(f"Unsafe ZIP path: {item.filename}")
-
                   if stat.S_ISLNK(item.external_attr >> 16):
                       raise SystemExit(f"Symbolic link rejected: {item.filename}")
 
-              html = z.read(
-                  "tfandroid/app/src/main/assets/index.html"
-              ).decode("utf-8")
-
-              app_js = z.read(
-                  "tfandroid/app/src/main/assets/app.js"
-              ).decode("utf-8")
-
-              app_gradle = z.read(
-                  "tfandroid/app/build.gradle.kts"
-              ).decode("utf-8")
-
-              root_gradle = z.read(
-                  "tfandroid/build.gradle.kts"
-              ).decode("utf-8")
-
-              manifest = z.read(
-                  "tfandroid/app/src/main/AndroidManifest.xml"
-              ).decode("utf-8")
-
-              world = json.loads(
-                  z.read("tfandroid/app/src/main/assets/data/world.json")
-              )
+              html = z.read("tfandroid/app/src/main/assets/index.html").decode("utf-8")
+              app_js = z.read("tfandroid/app/src/main/assets/app.js").decode("utf-8")
+              app_gradle = z.read("tfandroid/app/build.gradle.kts").decode("utf-8")
+              root_gradle = z.read("tfandroid/build.gradle.kts").decode("utf-8")
+              manifest = z.read("tfandroid/app/src/main/AndroidManifest.xml").decode("utf-8")
+              world = json.loads(z.read("tfandroid/app/src/main/assets/data/world.json"))
 
           if f"<title>TacticForge FM {version}</title>" not in html:
               raise SystemExit("HTML title does not match release version.")
@@ -151,7 +123,6 @@ jobs:
               raise SystemExit("Expected six competitions.")
 
           ids = [club["id"] for club in world["clubs"]]
-
           if len(ids) != len(set(ids)):
               raise SystemExit("Duplicate club IDs found.")
 
@@ -173,9 +144,7 @@ jobs:
           }
 
           if counts != expected_counts:
-              raise SystemExit(
-                  f"Competition club counts mismatch: {counts}"
-              )
+              raise SystemExit(f"Competition club counts mismatch: {counts}")
 
           if len(world.get("verifiedPlayers", [])) < 5:
               raise SystemExit("Verified player seed set is incomplete.")
@@ -183,37 +152,24 @@ jobs:
           checks = {
               "Android Gradle Plugin 8.7.3":
                   'id("com.android.application") version "8.7.3"' in root_gradle,
-
               "Kotlin plugin 2.0.21":
                   'id("org.jetbrains.kotlin.android") version "2.0.21"' in root_gradle,
-
               "application ID":
                   'applicationId = "com.mamzerov.tacticforge"' in app_gradle,
-
               "version name":
                   f'versionName = "{version}"' in app_gradle,
-
               "compile SDK 35":
                   re.search(r"\bcompileSdk\s*=\s*35\b", app_gradle) is not None,
-
               "landscape orientation":
                   'android:screenOrientation="landscape"' in manifest,
           }
 
-          failed = [
-              name for name, ok in checks.items()
-              if not ok
-          ]
+          failed = [name for name, ok in checks.items() if not ok]
 
           if failed:
-              raise SystemExit(
-                  "Project configuration mismatch: " + ", ".join(failed)
-              )
+              raise SystemExit("Project configuration mismatch: " + ", ".join(failed))
 
-          print(
-              "Project archive, 120 clubs, six leagues "
-              "and career engine passed validation."
-          )
+          print("Project archive, 120 clubs, six leagues and career engine passed validation.")
           print("Competition sizes:", counts)
           PY
 
@@ -221,7 +177,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           python3 - <<'PY'
           import stat
           import zipfile
@@ -240,14 +195,10 @@ jobs:
                       or ".." in member.parts
                       or "\\" in item.filename
                   ):
-                      raise SystemExit(
-                          f"Unsafe archive path: {item.filename}"
-                      )
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
 
                   if stat.S_ISLNK(item.external_attr >> 16):
-                      raise SystemExit(
-                          f"Symbolic link rejected: {item.filename}"
-                      )
+                      raise SystemExit(f"Symbolic link rejected: {item.filename}")
 
                   if not member.parts or member.parts[0] != "tfandroid":
                       continue
@@ -263,7 +214,6 @@ jobs:
                       dest.mkdir(parents=True, exist_ok=True)
                   else:
                       dest.parent.mkdir(parents=True, exist_ok=True)
-
                       with z.open(item) as src:
                           dest.write_bytes(src.read())
 
@@ -275,16 +225,10 @@ jobs:
               target / "app/src/main/assets/app.js",
           ]
 
-          missing = [
-              str(path)
-              for path in must_exist
-              if not path.is_file()
-          ]
+          missing = [str(path) for path in must_exist if not path.is_file()]
 
           if missing:
-              raise SystemExit(
-                  "Incomplete extraction: " + ", ".join(missing)
-              )
+              raise SystemExit("Incomplete extraction: " + ", ".join(missing))
 
           print("Android project extracted successfully.")
           PY
@@ -298,9 +242,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           cd project/tfandroid
-
           gradle --version
           gradle --no-daemon clean assembleDebug
 
@@ -310,7 +252,6 @@ jobs:
           set -euo pipefail
 
           APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
-
           test -s "$APK"
 
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
