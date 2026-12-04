@@ -1,301 +1,376 @@
-/* TacticForge FM 1.9.5 Match Engine Upgrade */
-
-let matchSpeed = 1;
-let showPlayerNames = false;
-
-function mountMatchEngineControls() {
-  const matchPanel = document.getElementById('matchPanel');
-  const controls = matchPanel?.querySelector('.controls');
-
-  if (!matchPanel || !controls ||
-      document.getElementById('match-engine-tools')) return;
-
-  const tools = document.createElement('section');
-  tools.className = 'panel';
-  tools.id = 'match-engine-tools';
-
-  tools.innerHTML = `
-    <div class="tf-engine-toolbar">
-      <label class="tf-engine-field">Скорость матча
-        <select id="match-engine-speed">
-          <option value="1">1× · Обычная</option>
-          <option value="2">2× · Быстрее</option>
-          <option value="4">4× · Очень быстро</option>
-        </select>
-      </label>
-
-      <label class="tf-engine-field">Тактика в матче
-        <select id="match-engine-style">
-          <option value="pos">Владение + контрпрессинг</option>
-          <option value="press">Высокий прессинг</option>
-          <option value="counter">Контратаки</option>
-          <option value="direct">Прямой футбол</option>
-          <option value="balanced">Сбалансированно</option>
-        </select>
-      </label>
-
-      <label class="tf-engine-toggle">
-        <input id="match-engine-names" type="checkbox">
-        Показывать имена игроков
-      </label>
-
-      <span id="match-engine-status">
-        22 футболиста · симуляция по характеристикам
-      </span>
-    </div>`;
-
-  controls.insertAdjacentElement('afterend', tools);
-
-  if (!document.getElementById('tf-match-engine-style')) {
-    const css = document.createElement('style');
-
-    css.id = 'tf-match-engine-style';
-    css.textContent = `
-      #match-engine-tools { margin-top:9px; }
-
-      #match-engine-tools .tf-engine-toolbar {
-        display:flex;
-        align-items:end;
-        flex-wrap:wrap;
-        gap:12px;
-      }
-
-      #match-engine-tools .tf-engine-field {
-        display:flex;
-        flex-direction:column;
-        gap:5px;
-        min-width:175px;
-        margin:0;
-      }
-
-      #match-engine-tools select {
-        min-width:175px;
-      }
-
-      #match-engine-tools .tf-engine-toggle {
-        display:flex;
-        align-items:center;
-        gap:8px;
-        margin:0 4px 8px;
-      }
-
-      #match-engine-tools .tf-engine-toggle input {
-        width:18px;
-        height:18px;
-        accent-color:#62e6a3;
-      }
-
-      #match-engine-tools #match-engine-status {
-        color:#9aadc3;
-        font-size:11px;
-        margin:0 0 10px auto;
-      }
-
-      .stats {
-        grid-template-columns:repeat(auto-fit,minmax(96px,1fr));
-      }
-
-      @media(orientation:portrait) {
-        #match-engine-tools #match-engine-status {
-          margin-left:0;
-          width:100%;
-        }
-      }
-    `;
+name: TacticForge FM APK Build 1.9.4
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tacticforge-fm-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build TacticForge FM 1.9.4 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      RELEASE_VERSION: '1.9.4'
+      ANDROID_COMPILE_SDK: '35'
+      ANDROID_BUILD_TOOLS: '35.0.0'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Locate Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK was not found"
+            exit 1
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER="$(command -v sdkmanager || true)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" \
+              -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+          fi
+
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found"
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import os
+          import subprocess
+
+          result = subprocess.run(
+              [
+                  os.environ["SDKMANAGER"],
+                  "--sdk_root=" + os.environ["ANDROID_HOME"],
+                  "--licenses"
+              ],
+              input="y\n" * 100,
+              text=True,
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+              timeout=180
+          )
+
+          print(result.stdout)
+
+          if result.returncode != 0:
+              raise SystemExit("Android SDK licenses failed")
+          PY
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Validate release files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import os
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          version = os.environ["RELEASE_VERSION"]
+
+          html = Path(f"TacticForge-FM-{version}-index.html")
+          archive = Path(
+              f"TacticForge-FM-Android-Project-{version}.zip"
+          )
+
+          expected_title = f"<title>TacticForge FM {version}</title>"
+          expected_marker = f"BUILD {version} · UI REFRESH"
+
+          if not html.is_file():
+              raise SystemExit(f"HTML file missing: {html}")
+
+          if not archive.is_file():
+              raise SystemExit(f"Android ZIP missing: {archive}")
+
+          html_text = html.read_text(encoding="utf-8-sig")
+
+          if expected_title not in html_text:
+              raise SystemExit(
+                  "Standalone HTML title mismatch"
+              )
+
+          if expected_marker not in html_text:
+              raise SystemExit(
+                  "Standalone HTML version marker mismatch"
+              )
+
+          with zipfile.ZipFile(archive) as z:
+              corrupt = z.testzip()
+
+              if corrupt:
+                  raise SystemExit(f"Corrupt ZIP member: {corrupt}")
+
+              names = {item.filename for item in z.infolist()}
+
+              for item in z.infolist():
+                  member = PurePosixPath(item.filename)
+
+                  if (
+                      member.is_absolute()
+                      or ".." in member.parts
+                      or "\\" in item.filename
+                  ):
+                      raise SystemExit(
+                          f"Unsafe ZIP path: {item.filename}"
+                      )
+
+                  if stat.S_ISLNK(item.external_attr >> 16):
+                      raise SystemExit(
+                          f"Symbolic link rejected: {item.filename}"
+                      )
+
+              required = [
+                  "tfandroid/settings.gradle.kts",
+                  "tfandroid/build.gradle.kts",
+                  "tfandroid/app/build.gradle.kts",
+                  "tfandroid/app/src/main/AndroidManifest.xml",
+                  "tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt",
+                  "tfandroid/app/src/main/assets/index.html"
+              ]
+
+              missing = [name for name in required if name not in names]
+
+              if missing:
+                  raise SystemExit(
+                      "Missing Android project files: "
+                      + ", ".join(missing)
+                  )
+
+          print("Release HTML and Android ZIP passed validation.")
+          PY
+
+      - name: Extract Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import os
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          version = os.environ["RELEASE_VERSION"]
+
+          archive = Path(
+              f"TacticForge-FM-Android-Project-{version}.zip"
+          )
+
+          html = Path(f"TacticForge-FM-{version}-index.html")
+
+          project = Path("project/tfandroid")
+          project.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  member = PurePosixPath(item.filename)
+
+                  if (
+                      member.is_absolute()
+                      or ".." in member.parts
+                      or "\\" in item.filename
+                  ):
+                      raise SystemExit(
+                          f"Unsafe archive path: {item.filename}"
+                      )
+
+                  if stat.S_ISLNK(item.external_attr >> 16):
+                      raise SystemExit(
+                          f"Symbolic link rejected: {item.filename}"
+                      )
+
+                  if member.parts[:1] != ("tfandroid",):
+                      continue
+
+                  relative = member.parts[1:]
+
+                  if not relative:
+                      continue
+
+                  if "__pycache__" in relative:
+                      continue
+
+                  if member.suffix in {".pyc", ".pyo"}:
+                      continue
+
+                  target = project.joinpath(*relative)
 
-    document.head.appendChild(css);
-  }
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(
+                          parents=True,
+                          exist_ok=True
+                      )
 
-  const speed = document.getElementById('match-engine-speed');
-  const styleSelect = document.getElementById('match-engine-style');
-  const names = document.getElementById('match-engine-names');
+                      with z.open(item) as source:
+                          target.write_bytes(source.read())
 
-  if (styleSelect) {
-    styleSelect.value = state?.style || current?.style || 'balanced';
-  }
+          required = [
+              project / "settings.gradle.kts",
+              project / "build.gradle.kts",
+              project / "app/build.gradle.kts",
+              project / "app/src/main/AndroidManifest.xml",
+              project / "app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt"
+          ]
 
-  speed?.addEventListener('change', () => {
-    const selected = Number(speed.value);
+          missing = [str(path) for path in required if not path.is_file()]
 
-    matchSpeed = [1, 2, 4].includes(selected)
-      ? selected : 1;
+          if missing:
+              raise SystemExit(
+                  "Extracted project is incomplete: "
+                  + ", ".join(missing)
+              )
 
-    const status = document.getElementById('match-engine-status');
+          assets = project / "app/src/main/assets"
+          assets.mkdir(parents=True, exist_ok=True)
 
-    if (status) {
-      status.textContent =
-        `Скорость ${matchSpeed}× · 22 футболиста · симуляция по характеристикам`;
-    }
-  });
+          (assets / "index.html").write_bytes(html.read_bytes())
 
-  styleSelect?.addEventListener('change', () => {
-    const selected = [
-      'pos', 'press', 'counter', 'direct', 'balanced'
-    ].includes(styleSelect.value)
-      ? styleSelect.value : 'balanced';
+          print("Android project extracted.")
+          print("Version 1.9.4 HTML installed.")
+          PY
 
-    if (current) current.style = selected;
-    if (state) state.style = selected;
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-    const labels = {
-      pos: 'Владение + контрпрессинг',
-      press: 'Высокий прессинг',
-      counter: 'Контратаки',
-      direct: 'Прямой футбол',
-      balanced: 'Сбалансированно'
-    };
+      - name: Verify build environment
+        shell: bash
+        run: |
+          set -euo pipefail
 
-    if (state) note(`Тактика изменена: ${labels[selected]}.`);
-  });
+          java -version
+          gradle --version
 
-  names?.addEventListener('change', () => {
-    showPlayerNames = !!names.checked;
-    draw();
-  });
-}
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
 
-/* Динамическая смена игровой философии */
+          test -f project/tfandroid/app/build.gradle.kts
+          test -f project/tfandroid/app/src/main/assets/index.html
 
-teamStyle = function(team) {
-  if (team !== 'home') return 'balanced';
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
 
-  return state?.style || current?.style || 'balanced';
-};
+          gradle \
+            --no-daemon \
+            --stacktrace \
+            --warning-mode all \
+            -p project/tfandroid \
+            clean assembleDebug
 
-/* Дополнительная статистика */
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
 
-const baseUpdateStats = updateStats;
+          APK="project/tfandroid/app/build/outputs/apk/debug/app-debug.apk"
 
-updateStats = function(dt = 0) {
-  baseUpdateStats(dt);
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-  const s = state;
-  if (!s) return;
+          test -s "$APK"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
 
-  const onTarget =
-    document.getElementById('match-ontarget');
+          "$AAPT" dump badging "$APK" \
+            > "$RUNNER_TEMP/tacticforge-badging.txt"
 
-  const accuracy =
-    document.getElementById('match-pass-accuracy');
+          grep -Fq "package: name='com.mamzerov.tacticforge'" \
+            "$RUNNER_TEMP/tacticforge-badging.txt"
 
-  if (onTarget) {
-    onTarget.textContent =
-      `${s.shotsOnTarget[0]} : ${s.shotsOnTarget[1]}`;
-  }
+          grep -Fq "versionName='${RELEASE_VERSION}'" \
+            "$RUNNER_TEMP/tacticforge-badging.txt"
 
-  if (accuracy) {
-    const attempts =
-      s.passAttempts[0] + s.passAttempts[1];
+          "$APKSIGNER" verify --verbose "$APK"
 
-    const completed =
-      s.passes[0] + s.passes[1];
+          python3 - "$APK" "$RELEASE_VERSION" <<'PY'
+          import sys
+          import zipfile
 
-    accuracy.textContent = attempts
-      ? `${Math.round(completed / attempts * 100)}%`
-      : '—';
-  }
-};
+          apk, version = sys.argv[1:]
 
-function addMatchMetrics() {
-  const root =
-    document.querySelector('#matchPanel .stats');
+          title = f"<title>TacticForge FM {version}</title>".encode()
+          marker = f"BUILD {version} · UI REFRESH".encode()
 
-  if (!root ||
-      document.getElementById('match-ontarget')) return;
+          with zipfile.ZipFile(apk) as z:
+              html = z.read("assets/index.html")
 
-  function makeStat(id, label, value = '0 : 0') {
-    const item = document.createElement('div');
-    item.className = 'stat';
+          if title not in html:
+              raise SystemExit("APK HTML title mismatch")
 
-    const number = document.createElement('b');
-    number.id = id;
-    number.textContent = value;
+          if marker not in html:
+              raise SystemExit("APK HTML marker mismatch")
 
-    const caption = document.createElement('span');
-    caption.textContent = label;
+          print("APK contains the correct 1.9.4 HTML.")
+          PY
 
-    item.append(number, caption);
-    root.appendChild(item);
-  }
+          mkdir -p artifacts
 
-  makeStat('match-ontarget', 'Удары в створ');
-  makeStat('match-pass-accuracy', 'Точность передач', '—');
-}
+          cp "$APK" \
+            "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk"
 
-/* Улучшенная визуализация поля */
+          sha256sum \
+            "artifacts/TacticForge-FM-${RELEASE_VERSION}-debug.apk" \
+            > artifacts/SHA256SUMS.txt
 
-const baseDraw = draw;
+          echo "TacticForge FM ${RELEASE_VERSION}" \
+            > artifacts/BUILD_INFO.txt
 
-draw = function() {
-  baseDraw();
-
-  if (!state || !ctx) return;
-
-  ctx.save();
-
-  const owner = state.ball?.owner;
-
-  if (owner) {
-    ctx.beginPath();
-    ctx.arc(owner.x, owner.y, 20, 0, Math.PI * 2);
-    ctx.strokeStyle = '#ffe08a';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  if (showPlayerNames) {
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-
-    for (const player of [...state.home, ...state.away]) {
-      const label =
-        String(player.name || player.pos || player.num).slice(0, 18);
-
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,.78)';
-      ctx.strokeText(label, player.x, player.y + 17, 100);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, player.x, player.y + 17, 100);
-    }
-  }
-
-  ctx.restore();
-};
-
-/* Ускорение с безопасными подшагами физики */
-
-loop = function(timestamp) {
-  if (!state || !state.running) return;
-
-  const realDt = Math.min(
-    0.05,
-    Math.max(0, (timestamp - last) / 1000 || 0)
-  );
-
-  last = timestamp;
-
-  let remaining = realDt * matchSpeed;
-  const maxStep = 1 / 30;
-
-  while (remaining > 0.000001 && state.running) {
-    const step = Math.min(remaining, maxStep);
-
-    tick(step);
-    remaining -= step;
-  }
-
-  draw();
-
-  if (state.running) {
-    raf = requestAnimationFrame(loop);
-  }
-};
-
-/* Инициализация */
-
-mountMatchEngineControls();
-addMatchMetrics();
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-1.9.4-debug-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
