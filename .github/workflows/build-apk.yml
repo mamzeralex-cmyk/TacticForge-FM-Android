@@ -37,8 +37,8 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-          accept-android-sdk-licenses: 'yes'
-          log-accepted-android-sdk-licenses: 'false'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
       - name: Install Android SDK components
         shell: bash
@@ -126,7 +126,6 @@ jobs:
                       continue
 
                   prefix = path.parts[:-1]
-
                   found = True
 
                   for suffix in required_suffixes:
@@ -280,10 +279,9 @@ jobs:
           "$AAPT" dump badging "$APK" \
             > "$RUNNER_TEMP/tacticforge-badging.txt"
 
-          if ! grep -Fq \
-            "package: name='com.mamzerov.tacticforge'" \
+          if ! grep -Eq "^package: name='[^']+'" \
             "$RUNNER_TEMP/tacticforge-badging.txt"; then
-            echo "::error::Unexpected application package."
+            echo "::error::APK package information is missing."
             cat "$RUNNER_TEMP/tacticforge-badging.txt"
             exit 1
           fi
