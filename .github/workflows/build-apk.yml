@@ -66,7 +66,7 @@ steps:
       echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
       echo "Selected archive: $ARCHIVE"
 
-  - name: Find and extract nested Android project
+  - name: Find and extract Android project
     shell: bash
     env:
       PROJECT_ARCHIVE: ${{ steps.archive.outputs.path }}
@@ -87,14 +87,11 @@ steps:
           raise SystemExit(f"Archive not found: {source}")
 
       candidates = []
-      archive_reports = []
+      reports = []
       visited = set()
 
       def inspect_archive(data, label, depth=0):
-          if depth > 3:
-              return
-
-          if label in visited:
+          if depth > 3 or label in visited:
               return
 
           visited.add(label)
@@ -106,8 +103,7 @@ steps:
 
           with z:
               members = z.infolist()
-
-              archive_reports.append(
+              reports.append(
                   (label, [item.filename for item in members[:150]])
               )
 
@@ -122,8 +118,7 @@ steps:
                       or "\\" in item.filename
                   ):
                       raise SystemExit(
-                          f"Unsafe ZIP path in {label}: "
-                          f"{item.filename}"
+                          f"Unsafe ZIP path: {item.filename}"
                       )
 
                   if stat.S_ISLNK(item.external_attr >> 16):
@@ -150,37 +145,25 @@ steps:
 
                   root = parts[:-len(marker)]
 
-                  app_gradle_files = [
+                  app_gradle = [
                       root + ("app", "build.gradle"),
                       root + ("app", "build.gradle.kts")
                   ]
 
-                  settings_files = [
+                  settings = [
                       root + ("settings.gradle"),
                       root + ("settings.gradle.kts")
                   ]
 
-                  root_build_files = [
+                  root_build = [
                       root + ("build.gradle"),
                       root + ("build.gradle.kts")
                   ]
 
-                  has_app_gradle = any(
-                      path in files for path in app_gradle_files
-                  )
-
-                  has_settings = any(
-                      path in files for path in settings_files
-                  )
-
-                  has_root_build = any(
-                      path in files for path in root_build_files
-                  )
-
                   if (
-                      has_app_gradle
-                      and has_settings
-                      and has_root_build
+                      any(p in files for p in app_gradle)
+                      and any(p in files for p in settings)
+                      and any(p in files for p in root_build)
                   ):
                       candidates.append({
                           "label": label,
@@ -195,10 +178,8 @@ steps:
                   ):
                       continue
 
-                  nested_data = z.read(item)
-
                   inspect_archive(
-                      nested_data,
+                      z.read(item),
                       label + " -> " + item.filename,
                       depth + 1
                   )
@@ -206,10 +187,9 @@ steps:
       inspect_archive(source.read_bytes(), source.name)
 
       if len(candidates) != 1:
-          print("")
           print("===== ARCHIVE CONTENTS =====")
 
-          for label, names in archive_reports:
+          for label, names in reports:
               print("")
               print("ARCHIVE:", label)
 
@@ -217,16 +197,14 @@ steps:
                   print(" ", name)
 
           raise SystemExit(
-              "Expected exactly one Android project, "
-              f"but found {len(candidates)}."
+              "Expected exactly one Android project. "
+              f"Found: {len(candidates)}"
           )
 
       selected = candidates[0]
       root = selected["root"]
 
-      print("")
-      print("===== ANDROID PROJECT FOUND =====")
-      print("Archive:", selected["label"])
+      print("Android project found in:", selected["label"])
       print("Project root:", "/".join(root) or ".")
 
       with zipfile.ZipFile(
@@ -248,10 +226,7 @@ steps:
               target = destination.joinpath(*relative)
 
               if item.is_dir():
-                  target.mkdir(
-                      parents=True,
-                      exist_ok=True
-                  )
+                  target.mkdir(parents=True, exist_ok=True)
               else:
                   target.parent.mkdir(
                       parents=True,
@@ -261,28 +236,37 @@ steps:
                   with z.open(item) as file:
                       target.write_bytes(file.read())
 
-      required_files = [
-          "app/src/main/AndroidManifest.xml",
-          "app/build.gradle",
+      required = [
+          destination / "app/src/main/AndroidManifest.xml"
       ]
 
-      for filename in required_files:
-          path = destination / filename
+      if not all(path.is_file() for path in required):
+          raise SystemExit("AndroidManifest.xml is missing.")
 
-          if filename.endswith("build.gradle"):
-              alternative = destination / "app/build.gradle.kts"
+      if not (
+          (destination / "app/build.gradle").is_file()
+          or (destination / "app/build.gradle.kts").is_file()
+      ):
+          raise SystemExit("App Gradle file is missing.")
 
-              if path.is_file() or alternative.is_file():
-                  continue
-
-          elif path.is_file():
-              continue
-
-          raise SystemExit(
-              f"Required Android file missing: {filename}"
+      if not any(
+          (destination / name).is_file()
+          for name in (
+              "settings.gradle",
+              "settings.gradle.kts"
           )
+      ):
+          raise SystemExit("Settings Gradle file is missing.")
 
-      print("")
+      if not any(
+          (destination / name).is_file()
+          for name in (
+              "build.gradle",
+              "build.gradle.kts"
+          )
+      ):
+          raise SystemExit("Root build Gradle file is missing.")
+
       print("Android project extracted successfully.")
       PY
 
@@ -295,7 +279,7 @@ steps:
       echo "===== PROJECT FILES ====="
       find . -maxdepth 7 -type f | sort | head -250
 
-      echo "===== GRADLE CONFIGURATION ====="
+      echo "===== GRADLE FILES ====="
       find . -maxdepth 3 -type f \
         -name 'settings.gradle*' -o -name 'build.gradle*' \
         -print
