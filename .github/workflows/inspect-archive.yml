@@ -1,0 +1,132 @@
+name: Inspect TacticForge project archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    name: Inspect uploaded ZIP files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Inspect ZIP archive contents
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          archives = sorted(
+              p for p in Path('.').glob('*.zip') if p.is_file()
+          )
+
+          lines = [
+              'TACTICFORGE ARCHIVE INSPECTION',
+              'This report lists archive members only.',
+              'No files were extracted or changed.',
+              ''
+          ]
+
+          if not archives:
+              lines.append('NO ZIP ARCHIVES FOUND IN REPOSITORY ROOT.')
+
+          for archive in archives:
+              lines.extend([
+                  f'ARCHIVE: {archive.name}',
+                  f'ARCHIVE SIZE: {archive.stat().st_size} bytes',
+              ])
+
+              try:
+                  with zipfile.ZipFile(archive, 'r') as zf:
+                      infos = zf.infolist()
+                      names = [item.filename for item in infos]
+                      bad_member = zf.testzip()
+
+                      lines.append(f'MEMBER COUNT: {len(infos)}')
+                      lines.append(
+                          'ZIP INTEGRITY: ' +
+                          ('OK' if bad_member is None
+                           else 'FAILED at ' + bad_member)
+                      )
+                      lines.append('CONTENTS:')
+
+                      if not infos:
+                          lines.append('  (archive is empty)')
+
+                      for item in infos:
+                          lines.append(
+                              f'  {item.filename} [{item.file_size} bytes]'
+                          )
+
+                      required_suffixes = [
+                          'tfandroid/app/src/main/assets/index.html',
+                          'tfandroid/app/src/main/assets/styles.css',
+                          'tfandroid/app/src/main/assets/app.js',
+                          'tfandroid/app/src/main/assets/data/world.js',
+                          'tfandroid/app/src/main/assets/data/world.json',
+                      ]
+
+                      lines.append('REQUIRED FILE CHECK:')
+
+                      for required in required_suffixes:
+                          matches = [
+                              name for name in names
+                              if name == required
+                              or name.endswith('/' + required)
+                          ]
+
+                          lines.append(
+                              f'  {required}: ' +
+                              (
+                                  'FOUND: ' + ', '.join(matches)
+                                  if matches else 'NOT FOUND'
+                              )
+                          )
+
+              except (zipfile.BadZipFile, OSError) as exc:
+                  lines.append(
+                      f'ZIP READ ERROR: {type(exc).__name__}: {exc}'
+                  )
+
+              lines.append('')
+
+          report = Path('diagnostics/ARCHIVE_INSPECTION.txt')
+          report.parent.mkdir(parents=True, exist_ok=True)
+          report.write_text(
+              '\n'.join(lines) + '\n',
+              encoding='utf-8'
+          )
+
+          print('\n'.join(lines))
+          print(f'Wrote report: {report}')
+          PY
+
+      - name: Publish inspection report
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add diagnostics/ARCHIVE_INSPECTION.txt
+
+          if git diff --cached --quiet; then
+            echo "Inspection report is already up to date."
+          else
+            git commit -m "Add ZIP archive inspection report"
+            git push origin HEAD:main
+          fi
