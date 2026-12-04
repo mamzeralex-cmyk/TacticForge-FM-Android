@@ -7,21 +7,21 @@ on:
       - master
     paths:
       - '.github/workflows/build-apk.yml'
-      - '**.zip'
+      - 'TacticForge-FM-2.0.0-Repository-Update.zip'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tacticforge-build-${{ github.ref }}
+  group: tacticforge-fm-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build TacticForge FM APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -33,66 +33,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Locate project archive
-        id: locate
+      - name: Select project archive
+        id: archive
         shell: bash
         run: |
           set -euo pipefail
 
-          mapfile -t ARCHIVES < <(
-            find . -maxdepth 1 -type f \
-              -iname 'TacticForge*.zip' | sort
-          )
+          ARCHIVE="TacticForge-FM-2.0.0-Repository-Update.zip"
 
-          if [ "${#ARCHIVES[@]}" -eq 0 ]; then
-            echo "No TacticForge ZIP archive found."
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "::error::Project archive not found: $ARCHIVE"
             exit 1
           fi
 
-          if [ "${#ARCHIVES[@]}" -gt 1 ]; then
-            echo "Multiple project archives found:"
-            printf '%s\n' "${ARCHIVES[@]}"
-            echo "Keep only one project archive in the repository root."
-            exit 1
-          fi
+          echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "Selected archive: $ARCHIVE"
 
-          ARCHIVE="${ARCHIVES[0]#./}"
-
-          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
-
-          echo "Selected project archive: $ARCHIVE"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK components
         shell: bash
         run: |
           set -euo pipefail
 
-          SDKMANAGER="$(
-            find "${ANDROID_HOME}" \
-              -type f \
-              -name sdkmanager \
-              -perm -111 \
-              -print -quit
-          )"
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android SDK manager not found."
-            exit 1
-          fi
-
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses
-          set -o pipefail
-
-          "$SDKMANAGER" --install \
+          sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Validate project archive
+      - name: Validate and extract Android project
         shell: bash
         env:
-          PROJECT_ARCHIVE: ${{ steps.locate.outputs.archive }}
+          PROJECT_ARCHIVE: ${{ steps.archive.outputs.path }}
         run: |
           set -euo pipefail
 
@@ -100,42 +73,23 @@ jobs:
           import os
           import stat
           import zipfile
-          from pathlib import PurePosixPath
+          from pathlib import Path, PurePosixPath
 
-          archive = os.environ["PROJECT_ARCHIVE"]
+          archive = Path(os.environ["PROJECT_ARCHIVE"])
+          destination = Path("project")
 
-          required = [
-              "tfandroid/settings.gradle.kts",
-              "tfandroid/build.gradle.kts",
-              "tfandroid/gradle.properties",
-              "tfandroid/app/build.gradle.kts",
-              "tfandroid/app/src/main/AndroidManifest.xml",
-              "tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt",
-              "tfandroid/app/src/main/assets/index.html",
-          ]
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
 
           with zipfile.ZipFile(archive) as z:
               bad = z.testzip()
 
               if bad:
-                  raise SystemExit(
-                      f"Corrupt ZIP member: {bad}"
-                  )
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
 
-              names = set(z.namelist())
+              members = z.infolist()
 
-              missing = [
-                  path for path in required
-                  if path not in names
-              ]
-
-              if missing:
-                  raise SystemExit(
-                      "Missing actual Android project files: "
-                      + ", ".join(missing)
-                  )
-
-              for item in z.infolist():
+              for item in members:
                   path = PurePosixPath(item.filename)
 
                   if (
@@ -152,96 +106,114 @@ jobs:
                           f"Symbolic link rejected: {item.filename}"
                       )
 
-          print("Project archive validation successful.")
-          print("All required Android project files found.")
-          PY
+              required_suffixes = [
+                  ("settings.gradle.kts",),
+                  ("build.gradle.kts",),
+                  ("app", "build.gradle.kts"),
+                  ("app", "src", "main", "AndroidManifest.xml"),
+                  ("app", "src", "main", "assets", "index.html"),
+              ]
 
-      - name: Extract Android project
-        shell: bash
-        env:
-          PROJECT_ARCHIVE: ${{ steps.locate.outputs.archive }}
-        run: |
-          set -euo pipefail
+              candidates = []
 
-          python3 - <<'PY'
-          import os
-          import stat
-          import zipfile
-          from pathlib import Path, PurePosixPath
+              for item in members:
+                  path = PurePosixPath(item.filename)
 
-          source = Path(os.environ["PROJECT_ARCHIVE"])
-          target = Path("project/tfandroid")
-
-          target.mkdir(parents=True, exist_ok=True)
-
-          with zipfile.ZipFile(source) as z:
-              for item in z.infolist():
-                  member = PurePosixPath(item.filename)
-
-                  if (
-                      member.is_absolute()
-                      or ".." in member.parts
-                      or "\\" in item.filename
-                  ):
-                      raise SystemExit(
-                          f"Unsafe archive path: {item.filename}"
-                      )
-
-                  if stat.S_ISLNK(item.external_attr >> 16):
-                      raise SystemExit(
-                          f"Symbolic link rejected: {item.filename}"
-                      )
-
-                  if (
-                      not member.parts
-                      or member.parts[0] != "tfandroid"
-                  ):
+                  if path.name != "settings.gradle.kts":
                       continue
 
-                  relative = member.parts[1:]
+                  prefix = path.parts[:-1]
+
+                  found = True
+
+                  for suffix in required_suffixes[1:]:
+                      expected = prefix + suffix
+
+                      if not any(
+                          PurePosixPath(entry.filename).parts == expected
+                          for entry in members
+                          if not entry.is_dir()
+                      ):
+                          found = False
+                          break
+
+                  if found:
+                      candidates.append(prefix)
+
+              candidates = list(dict.fromkeys(candidates))
+
+              if len(candidates) != 1:
+                  raise SystemExit(
+                      "Could not uniquely identify Android project root. "
+                      f"Found {len(candidates)} candidates: {candidates}"
+                  )
+
+              root = candidates[0]
+
+              print("Android project root:", "/".join(root) or ".")
+
+              destination.mkdir(parents=True, exist_ok=True)
+
+              for item in members:
+                  path = PurePosixPath(item.filename)
+
+                  if path.parts[:len(root)] != root:
+                      continue
+
+                  relative = path.parts[len(root):]
 
                   if not relative:
                       continue
 
-                  destination = target.joinpath(*relative)
+                  target = destination.joinpath(*relative)
 
                   if item.is_dir():
-                      destination.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
+                      target.mkdir(parents=True, exist_ok=True)
                   else:
-                      destination.parent.mkdir(
+                      target.parent.mkdir(
                           parents=True,
                           exist_ok=True
                       )
 
-                      with z.open(item) as src:
-                          destination.write_bytes(src.read())
+                      with z.open(item) as source:
+                          target.write_bytes(source.read())
 
-          required = [
-              target / "settings.gradle.kts",
-              target / "build.gradle.kts",
-              target / "gradle.properties",
-              target / "app/build.gradle.kts",
-              target / "app/src/main/AndroidManifest.xml",
-              target / "app/src/main/assets/index.html",
+          required_files = [
+              destination / "settings.gradle.kts",
+              destination / "build.gradle.kts",
+              destination / "app/build.gradle.kts",
+              destination / "app/src/main/AndroidManifest.xml",
+              destination / "app/src/main/assets/index.html",
           ]
 
           missing = [
               str(path)
-              for path in required
+              for path in required_files
               if not path.is_file()
           ]
 
           if missing:
               raise SystemExit(
-                  "Extraction incomplete: "
+                  "Android extraction incomplete: "
                   + ", ".join(missing)
               )
 
           print("Android project extracted successfully.")
           PY
+
+      - name: Inspect Android project
+        shell: bash
+        working-directory: project
+        run: |
+          set -euo pipefail
+
+          echo "===== PROJECT FILES ====="
+          find . -maxdepth 4 -type f | sort | head -200
+
+          echo "===== GRADLE CONFIGURATION ====="
+          cat settings.gradle.kts
+          cat build.gradle.kts
+          cat app/build.gradle.kts
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -250,19 +222,18 @@ jobs:
 
       - name: Build debug APK
         shell: bash
-        working-directory: project/tfandroid
+        working-directory: project
         run: |
           set -euo pipefail
 
-          gradle --version
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon --stacktrace clean assembleDebug
+          else
+            gradle --no-daemon --stacktrace clean assembleDebug
+          fi
 
-          gradle \
-            --no-daemon \
-            --stacktrace \
-            clean \
-            assembleDebug
-
-      - name: Verify APK
+      - name: Locate and verify APK
         shell: bash
         run: |
           set -euo pipefail
@@ -270,26 +241,35 @@ jobs:
           mkdir -p artifacts
 
           mapfile -t APKS < <(
-            find project/tfandroid \
+            find project \
               -type f \
               -path '*/build/outputs/apk/debug/*.apk' \
               -print
           )
 
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "Debug APK was not generated."
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected one debug APK, found ${#APKS[@]}"
+            printf '%s\n' "${APKS[@]}"
             exit 1
           fi
 
           APK="${APKS[0]}"
 
           if [ ! -s "$APK" ]; then
-            echo "APK is empty."
+            echo "::error::APK is empty."
             exit 1
           fi
 
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$(find "$ANDROID_HOME/build-tools" \
+            -type f -name aapt | sort -V | tail -n 1)"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" \
+            -type f -name apksigner | sort -V | tail -n 1)"
+
+          if [ -z "$AAPT" ] || [ -z "$APKSIGNER" ]; then
+            echo "::error::Android APK verification tools not found."
+            exit 1
+          fi
 
           "$AAPT" dump badging "$APK" \
             > "$RUNNER_TEMP/tacticforge-badging.txt"
@@ -297,30 +277,27 @@ jobs:
           if ! grep -Fq \
             "package: name='com.mamzerov.tacticforge'" \
             "$RUNNER_TEMP/tacticforge-badging.txt"; then
-
-            echo "Unexpected Android package name."
+            echo "::error::Unexpected application package."
             cat "$RUNNER_TEMP/tacticforge-badging.txt"
             exit 1
           fi
 
           "$APKSIGNER" verify --verbose "$APK"
 
-          cp "$APK" \
-            artifacts/TacticForge-FM-debug.apk
+          cp "$APK" artifacts/TacticForge-FM-debug.apk
 
-          sha256sum \
-            artifacts/TacticForge-FM-debug.apk \
+          sha256sum artifacts/TacticForge-FM-debug.apk \
             > artifacts/SHA256SUMS.txt
 
-          echo "TacticForge FM" \
+          echo "TacticForge FM Android build" \
             > artifacts/BUILD_INFO.txt
 
-          echo "APK successfully verified."
+          echo "APK verification successful."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-FM-debug-APK
+          name: TacticForge-FM-Android-APK
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14
