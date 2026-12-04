@@ -60,13 +60,15 @@ jobs:
 
           if [ ! -f "$ARCHIVE" ]; then
             echo "::error::Project archive not found: $ARCHIVE"
+            echo "Available ZIP files:"
+            find . -maxdepth 2 -type f -name '*.zip' -print
             exit 1
           fi
 
           echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
           echo "Selected archive: $ARCHIVE"
 
-      - name: Validate and extract Android project
+      - name: Find and extract Android project
         shell: bash
         env:
           PROJECT_ARCHIVE: ${{ steps.archive.outputs.path }}
@@ -87,7 +89,6 @@ jobs:
 
           with zipfile.ZipFile(archive) as z:
               bad = z.testzip()
-
               if bad:
                   raise SystemExit(f"Corrupt ZIP member: {bad}")
 
@@ -110,41 +111,65 @@ jobs:
                           f"Symbolic link rejected: {item.filename}"
                       )
 
-              required_suffixes = [
-                  ("build.gradle.kts",),
-                  ("app", "build.gradle.kts"),
-                  ("app", "src", "main", "AndroidManifest.xml"),
-                  ("app", "src", "main", "assets", "index.html"),
-              ]
+              files = {
+                  PurePosixPath(item.filename).parts: item
+                  for item in members
+                  if not item.is_dir()
+              }
 
               candidates = []
 
-              for item in members:
-                  path = PurePosixPath(item.filename)
-
-                  if path.name != "settings.gradle.kts":
+              for parts in files:
+                  if len(parts) < 4:
                       continue
 
-                  prefix = path.parts[:-1]
-                  found = True
+                  if parts[-3:] != (
+                      "src", "main", "AndroidManifest.xml"
+                  ):
+                      continue
 
-                  for suffix in required_suffixes:
-                      expected = prefix + suffix
+                  if parts[-4] != "app":
+                      continue
 
-                      if not any(
-                          PurePosixPath(entry.filename).parts == expected
-                          for entry in members
-                          if not entry.is_dir()
-                      ):
-                          found = False
-                          break
+                  root = parts[:-4]
 
-                  if found:
-                      candidates.append(prefix)
+                  app_gradle_kts = root + ("app", "build.gradle.kts")
+                  app_gradle = root + ("app", "build.gradle")
+
+                  if (
+                      app_gradle_kts not in files
+                      and app_gradle not in files
+                  ):
+                      continue
+
+                  settings_kts = root + ("settings.gradle.kts",)
+                  settings_gradle = root + ("settings.gradle")
+
+                  root_gradle_kts = root + ("build.gradle.kts",)
+                  root_gradle = root + ("build.gradle")
+
+                  has_settings = (
+                      settings_kts in files
+                      or settings_gradle in files
+                  )
+
+                  has_root_build = (
+                      root_gradle_kts in files
+                      or root_gradle in files
+                  )
+
+                  if not has_settings and not has_root_build:
+                      continue
+
+                  candidates.append(root)
 
               candidates = list(dict.fromkeys(candidates))
 
               if len(candidates) != 1:
+                  print("ZIP contents:")
+                  for item in members[:100]:
+                      print(" ", item.filename)
+
                   raise SystemExit(
                       "Could not uniquely identify Android project root. "
                       f"Found {len(candidates)} candidates: {candidates}"
@@ -153,7 +178,7 @@ jobs:
               root = candidates[0]
 
               print(
-                  "Android project root:",
+                  "Detected Android project root:",
                   "/".join(root) or "."
               )
 
@@ -173,10 +198,7 @@ jobs:
                   target = destination.joinpath(*relative)
 
                   if item.is_dir():
-                      target.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
+                      target.mkdir(parents=True, exist_ok=True)
                   else:
                       target.parent.mkdir(
                           parents=True,
@@ -186,25 +208,30 @@ jobs:
                       with z.open(item) as source:
                           target.write_bytes(source.read())
 
-          required_files = [
-              destination / "settings.gradle.kts",
-              destination / "build.gradle.kts",
+          required = [
+              destination / "app/src/main/AndroidManifest.xml"
+          ]
+
+          gradle_files = [
               destination / "app/build.gradle.kts",
-              destination / "app/src/main/AndroidManifest.xml",
-              destination / "app/src/main/assets/index.html",
+              destination / "app/build.gradle"
           ]
 
-          missing = [
-              str(path)
-              for path in required_files
-              if not path.is_file()
+          if not all(path.is_file() for path in required):
+              raise SystemExit("AndroidManifest.xml is missing.")
+
+          if not any(path.is_file() for path in gradle_files):
+              raise SystemExit("App Gradle file is missing.")
+
+          root_gradle_files = [
+              destination / "settings.gradle.kts",
+              destination / "settings.gradle",
+              destination / "build.gradle.kts",
+              destination / "build.gradle"
           ]
 
-          if missing:
-              raise SystemExit(
-                  "Android extraction incomplete: "
-                  + ", ".join(missing)
-              )
+          if not any(path.is_file() for path in root_gradle_files):
+              raise SystemExit("Root Gradle configuration is missing.")
 
           print("Android project extracted successfully.")
           PY
@@ -216,12 +243,12 @@ jobs:
           set -euo pipefail
 
           echo "===== PROJECT FILES ====="
-          find . -maxdepth 5 -type f | sort | head -200
+          find . -maxdepth 7 -type f | sort | head -250
 
-          echo "===== GRADLE CONFIGURATION ====="
-          cat settings.gradle.kts
-          cat build.gradle.kts
-          cat app/build.gradle.kts
+          echo "===== GRADLE FILES ====="
+          find . -maxdepth 3 -type f \
+            \( -name 'settings.gradle*' -o -name 'build.gradle*' \) \
+            -print
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -270,11 +297,6 @@ jobs:
 
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-
-          if [ ! -f "$AAPT" ] || [ ! -f "$APKSIGNER" ]; then
-            echo "::error::APK verification tools not found."
-            exit 1
-          fi
 
           "$AAPT" dump badging "$APK" \
             > "$RUNNER_TEMP/tacticforge-badging.txt"
