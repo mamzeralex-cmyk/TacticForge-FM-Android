@@ -1,0 +1,131 @@
+name: TacticForge FM 1.9.4 Restore and Rebuild
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  restore-and-trigger-build:
+    name: Restore original 1.9.4 files and start APK build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout complete repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Require main branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Run this recovery workflow on the main branch only."
+            exit 1
+          fi
+
+      - name: Restore verified original 1.9.4 files
+        shell: bash
+        env:
+          RECOVERY_COMMIT: cade95d4594e4f103e6c941d6f6bbe4845e2c863
+        run: |
+          set -euo pipefail
+
+          git cat-file -e "${RECOVERY_COMMIT}^{commit}"
+
+          git show "${RECOVERY_COMMIT}:TacticForge-FM-1.9.4-index.html" \
+            > TacticForge-FM-1.9.4-index.html
+
+          git show "${RECOVERY_COMMIT}:TacticForge-FM-Android-Project-1.9.4.zip" \
+            > TacticForge-FM-Android-Project-1.9.4.zip
+
+          python3 - <<'PY'
+          import re
+          import zipfile
+          from pathlib import Path
+
+          html_path = Path("TacticForge-FM-1.9.4-index.html")
+          zip_path = Path("TacticForge-FM-Android-Project-1.9.4.zip")
+          html = html_path.read_text(encoding="utf-8-sig")
+
+          if not html.lstrip().lower().startswith("<!doctype html>"):
+              raise SystemExit("Recovered HTML is not an HTML document")
+          if "<title>TacticForge FM 1.9.4</title>" not in html:
+              raise SystemExit("Recovered HTML has the wrong title")
+          if not re.search(r"BUILD\s+1\.9\.4\s*·\s*UI\s+REFRESH", html):
+              raise SystemExit("Recovered HTML does not contain the verified 1.9.4 marker")
+          if not zip_path.is_file() or zip_path.stat().st_size == 0:
+              raise SystemExit("Recovered Android project ZIP is missing or empty")
+
+          required = {
+              "tfandroid/settings.gradle.kts",
+              "tfandroid/build.gradle.kts",
+              "tfandroid/app/build.gradle.kts",
+              "tfandroid/app/src/main/AndroidManifest.xml",
+              "tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt",
+              "tfandroid/app/src/main/assets/index.html",
+          }
+
+          with zipfile.ZipFile(zip_path) as archive:
+              corrupt = archive.testzip()
+              if corrupt:
+                  raise SystemExit(f"ZIP integrity check failed: {corrupt}")
+              names = set(archive.namelist())
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit("Android archive is missing: " + ", ".join(missing))
+
+              embedded = archive.read(
+                  "tfandroid/app/src/main/assets/index.html"
+              ).decode("utf-8-sig")
+              app_gradle = archive.read(
+                  "tfandroid/app/build.gradle.kts"
+              ).decode("utf-8")
+
+          if "<title>TacticForge FM 1.9.4</title>" not in embedded:
+              raise SystemExit("Android archive does not contain the 1.9.4 game HTML")
+          if not re.search(r"BUILD\s+1\.9\.4\s*·\s*UI\s+REFRESH", embedded):
+              raise SystemExit("Android archive HTML marker is incorrect")
+          if 'applicationId = "com.mamzerov.tacticforge"' not in app_gradle:
+              raise SystemExit("Android application ID is incorrect")
+          if 'versionName = "1.9.4"' not in app_gradle:
+              raise SystemExit("Android versionName is not 1.9.4")
+          if not re.search(r"\bversionCode\s*=\s*5\b", app_gradle):
+              raise SystemExit("Android versionCode is not 5")
+
+          print("Verified original HTML and Android project recovered from commit cade95d.")
+          print(f"HTML size: {html_path.stat().st_size} bytes")
+          print(f"Android ZIP size: {zip_path.stat().st_size} bytes")
+          PY
+
+      - name: Commit restored files to main
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            TacticForge-FM-1.9.4-index.html \
+            TacticForge-FM-Android-Project-1.9.4.zip
+
+          if git diff --cached --quiet; then
+            echo "The original 1.9.4 files are already restored."
+          else
+            git commit -m "Restore original TacticForge FM 1.9.4 release files"
+            git push origin HEAD:main
+          fi
+
+      - name: Dispatch the existing APK build workflow
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run build-apk.yml --ref main
+          echo "The existing APK build workflow was dispatched on main."
