@@ -33,15 +33,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK components
+      - name: Accept Android SDK licenses and install components
         shell: bash
         run: |
           set -euo pipefail
 
-          sdkmanager --install \
+          SDKMANAGER="$(find "${ANDROID_HOME}" -type f -name sdkmanager -perm -111 | head -n 1)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android SDK manager not found."
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
@@ -256,6 +262,7 @@ jobs:
               project_dir / "app/src/main/AndroidManifest.xml",
               project_dir / "app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt",
               project_dir / "app/src/main/assets/index.html",
+              project_dir / "gradlew",
           ]
 
           missing = [
@@ -283,13 +290,8 @@ jobs:
 
           cd project/tfandroid
 
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew --no-daemon clean assembleDebug
-          else
-            echo "Gradle wrapper is missing from Android project."
-            exit 1
-          fi
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleDebug
 
       - name: Verify APK
         shell: bash
