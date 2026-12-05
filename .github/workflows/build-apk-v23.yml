@@ -1,0 +1,916 @@
+name: TacticForge FM 2.2.0 Player Profiles APK Build
+
+"on":
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '.github/workflows/build-apk-v23.yml'
+      - 'TacticForge-FM-2.0.0-Repository-Update.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tacticforge-fm-220-profiles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build TacticForge FM 2.2.0 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Extract nested Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import io
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          source = Path('TacticForge-FM-2.0.0-Repository-Update.zip')
+          if not source.is_file():
+              raise SystemExit(f'Project archive not found: {source}')
+
+          candidates = []
+          reports = []
+
+          def inspect(data, label, depth=0):
+              if depth > 3:
+                  return
+              try:
+                  archive = zipfile.ZipFile(io.BytesIO(data))
+              except zipfile.BadZipFile:
+                  return
+
+              with archive:
+                  members = archive.infolist()
+                  files = {}
+                  reports.append((label, len(members)))
+
+                  for member in members:
+                      path = PurePosixPath(member.filename)
+                      if path.is_absolute() or '..' in path.parts or '\\' in member.filename:
+                          raise SystemExit(f'Unsafe archive path: {member.filename}')
+                      if stat.S_ISLNK(member.external_attr >> 16):
+                          raise SystemExit(f'Symbolic link rejected: {member.filename}')
+                      if not member.is_dir():
+                          files[path.parts] = member
+
+                  marker = ('app', 'src', 'main', 'AndroidManifest.xml')
+                  for parts in files:
+                      if len(parts) < 4 or parts[-4:] != marker:
+                          continue
+                      root = parts[:-4]
+                      app_gradle = (root + ('app', 'build.gradle'), root + ('app', 'build.gradle.kts'))
+                      settings = (root + ('settings.gradle',), root + ('settings.gradle.kts',))
+                      root_gradle = (root + ('build.gradle',), root + ('build.gradle.kts',))
+                      if any(p in files for p in app_gradle) and any(p in files for p in settings) and any(p in files for p in root_gradle):
+                          candidates.append({'data': data, 'root': root, 'label': label})
+
+                  for member in members:
+                      if not member.is_dir() and member.filename.lower().endswith('.zip'):
+                          inspect(archive.read(member), label + ' -> ' + member.filename, depth + 1)
+
+          inspect(source.read_bytes(), source.name)
+          if len(candidates) != 1:
+              print('Archive scan:', reports)
+              raise SystemExit(f'Expected exactly one Android project, found {len(candidates)}')
+
+          selected = candidates[0]
+          root = selected['root']
+          destination = Path('project')
+          destination.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(io.BytesIO(selected['data'])) as archive:
+              for member in archive.infolist():
+                  path = PurePosixPath(member.filename)
+                  if path.parts[:len(root)] != root:
+                      continue
+                  relative = path.parts[len(root):]
+                  if not relative:
+                      continue
+                  target = destination.joinpath(*relative)
+                  if member.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with archive.open(member) as input_file:
+                          target.write_bytes(input_file.read())
+
+          required = [
+              'app/src/main/AndroidManifest.xml',
+              'app/src/main/assets/index.html',
+          ]
+          for name in required:
+              if not (destination / name).is_file():
+                  raise SystemExit(f'Missing required Android file: {name}')
+          if not any((destination / name).is_file() for name in ('app/build.gradle', 'app/build.gradle.kts')):
+              raise SystemExit('Missing app/build.gradle or app/build.gradle.kts')
+          if not any((destination / name).is_file() for name in ('settings.gradle', 'settings.gradle.kts')):
+              raise SystemExit('Missing settings.gradle or settings.gradle.kts')
+          if not any((destination / name).is_file() for name in ('build.gradle', 'build.gradle.kts')):
+              raise SystemExit('Missing root build.gradle or build.gradle.kts')
+
+          print('Android project extracted:', selected['label'])
+          print('Project root inside archive:', '/'.join(root) or '.')
+          PY
+
+      - name: Apply TacticForge FM 2.1 interface
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          test -s "$ASSETS/index.html"
+          cat > "$ASSETS/tf-v21.css" <<'CSS'
+          :root{color-scheme:dark;--tf-bg:#07101d;--tf-surface:#101b2c;--tf-surface-2:#152238;--tf-line:rgba(151,174,214,.15);--tf-text:#edf3ff;--tf-muted:#94a5bf;--tf-purple:#8267f3;--tf-blue:#4c8dff;--tf-green:#57d6a0;--tf-radius:20px}
+          *{box-sizing:border-box}
+          html{background:var(--tf-bg);scroll-behavior:smooth}
+          body{margin:0!important;min-height:100vh;background:radial-gradient(ellipse at 80% -15%,rgba(81,89,190,.18),transparent 42%),linear-gradient(145deg,#07101d 0%,#091424 58%,#0b1425 100%)!important;color:var(--tf-text)!important;font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif!important}
+          button,input,select{font:inherit}
+          .app{width:min(100%,1600px)!important;max-width:1600px!important;min-height:100vh;margin:0 auto!important;padding:22px!important}
+          .top{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px!important;padding:15px 20px!important;border:1px solid var(--tf-line)!important;border-radius:18px!important;background:rgba(9,18,33,.88)!important;backdrop-filter:blur(18px);box-shadow:0 12px 35px rgba(0,0,0,.2)}
+          .brand{font-size:20px!important;font-weight:900!important;letter-spacing:.13em!important;color:#f5f7ff!important}.brand span{color:#8f7cff!important}
+          .topmeta{display:flex;align-items:center;gap:12px;color:#b5c3d9!important;font-size:12px!important}.topmeta .badge{padding:7px 10px;border:1px solid rgba(130,103,243,.34);border-radius:999px;background:rgba(130,103,243,.12);color:#c6bbff!important;font-size:10px!important;font-weight:800;letter-spacing:.09em}
+          .layout{display:grid!important;grid-template-columns:238px minmax(0,1fr)!important;gap:20px!important;align-items:start!important}
+          .nav{position:sticky;top:94px;display:flex!important;flex-direction:column!important;gap:7px!important;min-width:0;padding:14px!important;border:1px solid var(--tf-line)!important;border-radius:20px!important;background:linear-gradient(180deg,rgba(17,29,48,.98),rgba(11,21,36,.98))!important;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+          .tf-nav-heading{padding:4px 10px 12px;color:#647894;font-size:10px;font-weight:900;letter-spacing:.16em}.tf-nav-footer{margin-top:12px;padding:13px 10px 5px;border-top:1px solid var(--tf-line);color:#667a98;font-size:10px;line-height:1.55;letter-spacing:.05em}
+          .nav button{display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;min-height:48px!important;margin:0!important;padding:10px 12px!important;border:1px solid transparent!important;border-radius:13px!important;background:transparent!important;color:#9eafca!important;text-align:left!important;font-size:13px!important;font-weight:650!important;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+          .nav button:hover{background:rgba(127,149,190,.09)!important;color:#fff!important;transform:translateX(2px)}
+          .nav button.active{border-color:rgba(139,119,255,.25)!important;background:linear-gradient(100deg,rgba(116,91,234,.24),rgba(65,118,219,.1))!important;color:#fff!important;box-shadow:inset 3px 0 0 #927fff,0 8px 18px rgba(45,37,110,.13)}
+          .tf-nav-icon{display:inline-grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:9px;background:rgba(134,157,196,.09);font-size:16px}.nav button.active .tf-nav-icon{background:rgba(144,125,255,.2)}.tf-nav-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          main{min-width:0!important;width:100%!important}.page{display:none}.page.active{display:block;animation:tf-enter .22s ease both}@keyframes tf-enter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+          .page h2{margin:0 0 16px!important;color:#eff4ff!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.02em}
+          .hero{position:relative;isolation:isolate;overflow:hidden;display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(250px,.78fr)!important;align-items:stretch!important;gap:18px!important;min-height:280px;margin:0 0 18px!important;padding:26px!important;border:1px solid rgba(135,145,245,.24)!important;border-radius:24px!important;background:radial-gradient(ellipse at 78% 12%,rgba(111,107,244,.25),transparent 38%),linear-gradient(112deg,#121d37 0%,#16234a 48%,#101b31 100%)!important;box-shadow:0 22px 48px rgba(0,0,0,.2)}
+          .hero:before{content:"";position:absolute;z-index:-1;right:13%;bottom:-95px;width:410px;height:235px;border:2px solid rgba(164,185,255,.17);border-radius:50% 50% 0 0;transform:perspective(220px) rotateX(28deg);background:repeating-linear-gradient(90deg,transparent 0 48px,rgba(170,194,255,.08) 49px 50px),linear-gradient(180deg,rgba(42,120,105,.26),rgba(12,45,57,.04));box-shadow:0 -22px 55px rgba(125,133,255,.07)}
+          .hero:after{content:"";position:absolute;z-index:-1;right:5%;top:20px;width:310px;height:90px;background:radial-gradient(ellipse,rgba(208,224,255,.2),transparent 68%);filter:blur(10px);pointer-events:none}
+          .hero>div:first-child{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;padding:5px 0}
+          .tf-crest{display:grid;place-items:center;width:68px;height:68px;margin:0 0 17px;border:1px solid rgba(255,255,255,.32);border-radius:19px;background:linear-gradient(145deg,rgba(143,123,255,.96),rgba(59,121,221,.88));box-shadow:0 12px 28px rgba(42,44,124,.34),inset 0 1px 0 rgba(255,255,255,.32);color:#fff;font-size:22px;font-weight:950;letter-spacing:-.05em;text-shadow:0 2px 6px rgba(0,0,0,.18)}
+          .hero .pill{display:inline-flex!important;align-items:center;margin:0 0 10px!important;padding:6px 10px!important;border:1px solid rgba(175,164,255,.25)!important;border-radius:999px!important;background:rgba(141,122,255,.13)!important;color:#c9c0ff!important;font-size:10px!important;font-weight:850!important;letter-spacing:.13em}
+          .hero h1{max-width:680px;margin:0 0 10px!important;color:#fff!important;font-size:clamp(25px,3vw,39px)!important;font-weight:900!important;line-height:1.08!important;letter-spacing:-.045em!important}
+          .hero .muted{max-width:570px;color:#b5c3dc!important;font-size:13px!important;line-height:1.65!important}
+          .hero .row{display:flex;flex-wrap:wrap;gap:9px!important;margin-top:18px!important}
+          .hero .row button,#nextEvent,#nextDay{min-height:44px!important;padding:11px 16px!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;font-size:12px!important;font-weight:800!important}
+          #nextEvent{background:linear-gradient(110deg,#8b70ff,#4e84f0)!important;color:#fff!important;box-shadow:0 9px 22px rgba(99,83,222,.28)}#nextDay{background:rgba(255,255,255,.08)!important;color:#e5edff!important}
+          .hero>.panel{position:relative;z-index:1;align-self:stretch;margin:0!important;padding:20px!important;border:1px solid rgba(185,199,255,.17)!important;border-radius:18px!important;background:rgba(7,15,30,.63)!important;box-shadow:0 14px 36px rgba(0,0,0,.16);backdrop-filter:blur(12px)}
+          .hero>.panel h2{font-size:14px!important;letter-spacing:.02em}.hero>.panel label{display:block;margin:10px 0 7px;color:#879ab8;font-size:11px;font-weight:750}.hero select{width:100%;min-height:42px;padding:9px 11px;border:1px solid rgba(165,183,224,.2)!important;border-radius:10px!important;background:#14233b!important;color:#eef3ff!important}
+          #nextFixture{margin-top:14px!important;padding:14px!important;border:1px solid rgba(103,131,232,.23)!important;border-radius:13px!important;background:linear-gradient(125deg,rgba(84,101,194,.2),rgba(47,113,139,.13))!important;color:#e5edff!important;font-size:12px!important;line-height:1.65!important}
+          .hero>.panel p{font-size:11px!important;line-height:1.5!important}
+          .metrics{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0 0 14px!important}
+          .metric{min-width:0;padding:17px!important;border:1px solid var(--tf-line)!important;border-radius:17px!important;background:linear-gradient(150deg,rgba(20,34,55,.98),rgba(13,25,42,.98))!important;box-shadow:0 10px 25px rgba(0,0,0,.12)}
+          .metric small{display:block;margin-bottom:10px;color:#8da0bd!important;font-size:10px!important;font-weight:800!important;letter-spacing:.09em;text-transform:uppercase}.metric b{display:block;color:#f5f7ff!important;font-size:clamp(18px,2vw,25px)!important;font-weight:900!important;letter-spacing:-.04em}.metric .muted{display:block;margin-top:6px;color:#8294b0!important;font-size:10px!important}
+          .tf-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+          .tf-summary-card{position:relative;overflow:hidden;min-width:0;padding:16px 17px;border:1px solid var(--tf-line);border-radius:17px;background:linear-gradient(145deg,rgba(18,33,54,.96),rgba(12,24,41,.96))}
+          .tf-summary-card:after{content:"";position:absolute;right:-28px;top:-35px;width:110px;height:110px;border-radius:50%;background:rgba(127,108,243,.08);filter:blur(2px)}
+          .tf-summary-label{display:block;color:#8599b7;font-size:9px;font-weight:900;letter-spacing:.13em}.tf-summary-value{display:block;margin:9px 0 4px;color:#f1f5ff;font-size:22px;font-weight:900;letter-spacing:-.04em}.tf-summary-note{display:block;color:#8fa1bc;font-size:10px;line-height:1.45}
+          .panel{min-width:0;margin:0 0 15px!important;padding:20px!important;border:1px solid var(--tf-line)!important;border-radius:19px!important;background:linear-gradient(150deg,rgba(17,30,49,.97),rgba(12,23,39,.97))!important;box-shadow:0 12px 28px rgba(0,0,0,.12)}
+          .tf-home-lower{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:14px;align-items:stretch}.tf-home-lower>.panel{margin:0!important}.tf-news-panel{position:relative;overflow:hidden}.tf-news-panel:before{content:"";position:absolute;right:-45px;bottom:-75px;width:180px;height:180px;border-radius:50%;background:rgba(87,111,225,.09)}.tf-news-kicker{display:block;margin:0 0 10px;color:#9e8fff;font-size:9px;font-weight:900;letter-spacing:.15em}.tf-news-item{position:relative;margin:0 0 12px;padding:12px;border:1px solid rgba(151,174,214,.11);border-radius:13px;background:rgba(122,145,184,.055)}.tf-news-item:last-child{margin-bottom:0}.tf-news-item b{display:block;margin-bottom:5px;color:#eaf0ff;font-size:12px}.tf-news-item span{display:block;color:#8fa2be;font-size:10px;line-height:1.55}
+          .event{display:grid!important;grid-template-columns:78px minmax(0,1fr) auto!important;gap:10px!important;align-items:center!important;padding:12px 0!important;border-bottom:1px solid rgba(151,174,214,.1)!important;color:#d9e3f5!important;font-size:11px!important}.event:last-child{border-bottom:0!important}.event .day{color:#91a5c5!important;font-size:10px!important}.event .match{overflow:hidden;text-overflow:ellipsis}.event .result{color:#a99aff!important;font-weight:800}
+          .notice{padding:13px!important;border:1px solid rgba(117,145,201,.17)!important;border-radius:13px!important;background:rgba(91,124,186,.08)!important;color:#aabbd5!important;font-size:11px!important;line-height:1.6!important}
+          .toolbar{display:flex!important;flex-wrap:wrap!important;gap:10px!important;margin:12px 0 16px!important}.toolbar input,.toolbar select,input,select{min-height:42px;padding:10px 12px;border:1px solid rgba(151,174,214,.2)!important;border-radius:11px!important;background:#0d1a2c!important;color:#eaf0ff!important;outline:none}.toolbar input{flex:1;min-width:160px}.toolbar input:focus,.toolbar select:focus{border-color:rgba(142,122,255,.7)!important;box-shadow:0 0 0 3px rgba(142,122,255,.12)}
+          .clubgrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important;gap:12px!important}.club,.playercard{min-width:0;padding:15px!important;border:1px solid var(--tf-line)!important;border-radius:16px!important;background:linear-gradient(145deg,#14233a,#101d31)!important;color:#e9f0ff!important}.club strong,.playercard strong{display:block;margin-bottom:7px;color:#f3f6ff!important;font-size:13px!important}.club small,.playercard small{display:block;margin:5px 0;color:#91a4c0!important;font-size:10px!important;line-height:1.5}.club .pill{display:inline-flex;margin:5px 5px 0 0!important;padding:5px 8px!important;border-radius:999px!important;background:rgba(133,113,255,.14)!important;color:#c7bdff!important;font-size:9px!important}
+          button{cursor:pointer;transition:filter .15s ease,transform .15s ease}button:hover:not(:disabled){filter:brightness(1.12)}button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.42;cursor:not-allowed}
+          button.secondary,.toolbar button{padding:9px 13px;border:1px solid rgba(145,165,204,.18)!important;border-radius:10px!important;background:rgba(122,145,184,.1)!important;color:#dce7fa!important;font-size:11px!important;font-weight:750}
+          .stats{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;margin:12px 0}.stat{padding:8px 5px;border:1px solid rgba(145,165,204,.1);border-radius:9px;background:rgba(6,15,27,.42);text-align:center}.stat b{display:block;color:#fff;font-size:13px}.stat small{font-size:8px!important}
+          .tablewrap{overflow-x:auto;border:1px solid var(--tf-line);border-radius:13px}table{width:100%;border-collapse:collapse;min-width:520px;color:#dce6f7;font-size:11px}th,td{padding:11px 9px;border-bottom:1px solid rgba(151,174,214,.1);text-align:left}th{background:rgba(120,143,190,.1);color:#98aaca;font-size:9px;letter-spacing:.08em;text-transform:uppercase}tbody tr:nth-child(even){background:rgba(117,138,178,.035)}tbody tr:hover{background:rgba(132,112,255,.08)}
+          .calendar-grid{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:5px!important}.cal-head,.cal-cell{min-width:0;padding:7px 4px!important;border:1px solid rgba(151,174,214,.1)!important;border-radius:9px!important;background:rgba(10,21,36,.7)!important;color:#dce7fa!important;font-size:9px!important}.cal-head{text-align:center;color:#8fa3c3!important}.cal-cell{min-height:68px!important}.cal-cell.today{border-color:#907cff!important;background:rgba(122,103,243,.16)!important}.cal-cell .ev{display:block;margin-top:4px;overflow:hidden;color:#a99aff!important;font-size:8px!important;text-overflow:ellipsis}
+          .foot{margin:18px 0 0!important;padding:15px!important;border-top:1px solid var(--tf-line)!important;color:#627693!important;text-align:center!important;font-size:9px!important;letter-spacing:.08em}
+          .modal{background:rgba(2,7,15,.78)!important;backdrop-filter:blur(8px)}.modalbox{border:1px solid var(--tf-line)!important;border-radius:19px!important;background:#101d31!important;color:#eaf0ff!important;box-shadow:0 25px 70px rgba(0,0,0,.45)}
+          .good{color:#69dcae!important}.warn{color:#ffcb78!important}.empty{padding:20px;color:#8498b7;text-align:center;font-size:11px}
+          @media(max-width:1050px){.app{padding:14px!important}.layout{grid-template-columns:205px minmax(0,1fr)!important;gap:14px!important}.hero{grid-template-columns:minmax(0,1fr) 250px!important;padding:21px!important}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+          @media(max-width:700px){.app{padding:9px!important}.top{top:0;gap:8px;margin-bottom:10px!important;padding:12px!important;border-radius:14px!important}.brand{font-size:15px!important}.topmeta{gap:7px;font-size:10px!important}.topmeta .badge{font-size:8px!important;padding:6px 7px}.layout{display:flex!important;flex-direction:column!important;gap:10px!important}.nav{position:sticky;top:64px;z-index:25;flex-direction:row!important;gap:5px!important;width:100%;padding:7px!important;overflow-x:auto;scrollbar-width:none;border-radius:14px!important}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 48px;width:48px!important;min-width:48px!important;min-height:46px!important;justify-content:center!important;padding:7px!important}.tf-nav-heading,.tf-nav-footer,.tf-nav-label{display:none!important}.tf-nav-icon{width:29px;height:29px;flex-basis:29px}.hero{grid-template-columns:1fr!important;gap:13px!important;min-height:0;padding:18px!important;border-radius:19px!important}.hero:before{right:-55px;bottom:-105px;width:310px;height:190px}.hero>div:first-child{padding:3px 0}.tf-crest{width:55px;height:55px;margin-bottom:12px;border-radius:15px;font-size:19px}.hero h1{font-size:27px!important}.hero>.panel{padding:15px!important}.metrics{gap:8px!important}.metric{padding:12px!important;border-radius:13px!important}.metric b{font-size:20px!important}.tf-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tf-summary-card{padding:13px;border-radius:13px}.tf-summary-value{font-size:18px}.tf-home-lower{grid-template-columns:1fr;gap:10px}.panel{padding:15px!important;border-radius:15px!important}.clubgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.club,.playercard{padding:11px!important}.stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}.event{grid-template-columns:65px minmax(0,1fr) auto!important;gap:6px!important}.toolbar input{min-width:0}.cal-cell{min-height:54px!important;padding:5px 3px!important}}
+          @media(max-width:390px){.topmeta .badge{display:none}.clubgrid{grid-template-columns:1fr!important}.tf-summary-grid{grid-template-columns:1fr 1fr}.hero .row{width:100%}.hero .row button{flex:1}}
+          @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+          /* TacticForge FM 2.2.0: classic vertical icon rail */
+          .app{max-width:none!important;width:100%!important;margin:0!important;padding:18px 18px 18px 108px!important;transition:padding-left .22s ease}
+          .layout{display:block!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;margin-top:0!important}
+          .nav{position:fixed!important;left:0!important;top:0!important;bottom:0!important;z-index:60!important;width:88px!important;height:100vh!important;height:100dvh!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;overflow-x:hidden!important;overflow-y:auto!important;padding:14px 10px 16px!important;border:1px solid rgba(174,207,235,.22)!important;border-left:0!important;border-radius:0 17px 17px 0!important;background:linear-gradient(180deg,#315d7c 0%,#254b68 48%,#1d3e59 100%)!important;box-shadow:8px 0 28px rgba(0,0,0,.24)!important;scrollbar-width:none}
+          .nav::-webkit-scrollbar{display:none}
+          .tf-nav-heading{display:none!important}
+          .tf-nav-toggle{display:grid!important;place-items:center!important;flex:0 0 54px!important;width:64px!important;height:54px!important;min-height:54px!important;margin:0 0 8px!important;padding:0!important;border:1px solid rgba(226,241,255,.18)!important;border-radius:11px!important;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(7,28,47,.12))!important;color:#dceeff!important;font-size:34px!important;font-weight:400!important;line-height:1!important;box-shadow:inset 0 1px rgba(255,255,255,.1),0 5px 12px rgba(0,0,0,.12)!important}
+          .nav button[data-page]{display:grid!important;place-items:center!important;flex:0 0 64px!important;width:64px!important;min-width:64px!important;height:64px!important;min-height:64px!important;margin:0!important;padding:7px!important;border:1px solid rgba(222,239,255,.16)!important;border-radius:11px!important;background:linear-gradient(180deg,rgba(232,244,255,.10),rgba(5,27,45,.12))!important;color:#d9e8f7!important;text-align:center!important;box-shadow:inset 0 1px rgba(255,255,255,.08),0 4px 10px rgba(0,0,0,.12)!important;transform:none!important}
+          .nav button[data-page]:hover{background:linear-gradient(180deg,rgba(242,249,255,.2),rgba(5,27,45,.16))!important;color:#fff!important;transform:translateY(-1px)!important}
+          .nav button[data-page].active{border-color:rgba(255,125,125,.65)!important;background:linear-gradient(145deg,#c82027,#8d0911)!important;color:#fff!important;box-shadow:inset 0 1px rgba(255,255,255,.22),0 0 0 2px rgba(255,60,67,.12),0 7px 15px rgba(0,0,0,.22)!important}
+          .tf-nav-icon{display:grid!important;place-items:center!important;flex:0 0 42px!important;width:42px!important;height:42px!important;border-radius:9px!important;background:transparent!important;color:currentColor!important;font-size:26px!important}
+          .tf-nav-icon svg{display:block;width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+          .tf-nav-label{display:none!important}
+          .tf-nav-footer{display:none!important}
+          body.tf-nav-expanded .app{padding-left:232px!important}
+          body.tf-nav-expanded .nav{width:212px!important;align-items:stretch!important;padding-left:12px!important;padding-right:12px!important}
+          body.tf-nav-expanded .tf-nav-heading{display:block!important;padding:5px 9px 8px!important;color:#c5d9ec!important;font-size:9px!important;letter-spacing:.13em!important}
+          body.tf-nav-expanded .nav button[data-page]{display:flex!important;justify-content:flex-start!important;gap:12px!important;width:100%!important;min-width:0!important;flex:0 0 54px!important;height:54px!important;min-height:54px!important;padding:7px 10px!important;text-align:left!important}
+          body.tf-nav-expanded .tf-nav-label{display:block!important;overflow:hidden!important;color:inherit!important;font-size:12px!important;font-weight:750!important;white-space:nowrap!important;text-overflow:ellipsis!important}
+          body.tf-nav-expanded .tf-nav-footer{display:block!important;margin-top:auto!important;padding:12px 8px 4px!important;border-top:1px solid rgba(220,239,255,.18)!important;color:#b5cbe0!important;font-size:9px!important}
+          body.tf-nav-expanded .tf-nav-toggle{width:100%!important;justify-content:start!important;padding-left:19px!important}
+          @media(max-width:700px){
+            .app{padding:8px 8px 12px 72px!important}
+            .top{position:relative!important;top:auto!important;margin:0 0 10px!important;padding:10px!important;border-radius:12px!important}
+            .brand{font-size:14px!important;letter-spacing:.08em!important}
+            .topmeta{gap:5px!important;font-size:9px!important}
+            .topmeta .badge{font-size:7px!important;padding:5px 6px!important}
+            .nav{width:64px!important;padding:9px 6px 12px!important;gap:7px!important;border-radius:0 13px 13px 0!important}
+            .tf-nav-toggle{flex-basis:48px!important;width:50px!important;height:48px!important;min-height:48px!important;margin-bottom:5px!important;font-size:29px!important}
+            .nav button[data-page]{flex-basis:50px!important;width:50px!important;min-width:50px!important;height:50px!important;min-height:50px!important;padding:5px!important;border-radius:9px!important}
+            .tf-nav-icon{flex-basis:36px!important;width:36px!important;height:36px!important}
+            .tf-nav-icon svg{width:25px;height:25px}
+            body.tf-nav-expanded .app{padding-left:198px!important}
+            body.tf-nav-expanded .nav{width:188px!important;padding-left:10px!important;padding-right:10px!important}
+            body.tf-nav-expanded .nav button[data-page]{flex-basis:49px!important;height:49px!important;min-height:49px!important}
+            body.tf-nav-expanded .tf-nav-label{font-size:11px!important}
+            .hero{grid-template-columns:1fr!important}
+            .metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+            .tf-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+            .tf-home-lower{grid-template-columns:1fr!important}
+            .clubgrid{grid-template-columns:1fr!important}
+          }
+          @media(max-width:380px){.app{padding-left:68px!important}.nav{width:60px!important}.nav button[data-page]{width:46px!important;min-width:46px!important;flex-basis:46px!important;height:48px!important;min-height:48px!important}.tf-nav-toggle{width:46px!important}.tf-nav-icon svg{width:23px;height:23px}.topmeta .badge{display:none!important}}
+          @media(prefers-reduced-motion:reduce){.app,.nav,.nav button{transition:none!important}}
+          CSS
+
+          cat > "$ASSETS/tf-v21.js" <<'JS'
+          (() => {
+            'use strict';
+            const byId = (id) => document.getElementById(id);
+            const game = window.TFGame;
+            const world = game && typeof game.getWorld === 'function' ? game.getWorld() : null;
+            const nav = document.querySelector('.nav');
+            const home = byId('page-home');
+            if (!nav || !home || !world || !game) {
+              console.error('TacticForge 2.1 UI: required game elements were not found.');
+              return;
+            }
+
+            const icon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+            const navItems = {
+              home: [icon('<path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h14V9.5M9 21v-7h6v7"/>'), 'Главная'],
+              clubs: [icon('<path d="M12 2.5 4.5 5.3v6.1c0 4.7 3.1 8.3 7.5 10.1 4.4-1.8 7.5-5.4 7.5-10.1V5.3L12 2.5Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>'), 'Клубы и лиги'],
+              squad: [icon('<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.5-3.5 2.5-5.3 6.2-5.3s5.7 1.8 6.2 5.3"/><path d="M16 5.2a3.1 3.1 0 0 1 0 5.9M17.3 15c2.2.5 3.4 2.1 3.9 5"/>'), 'Футболисты'],
+              calendar: [icon('<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M7 2.5v4M17 2.5v4M3 9h18M7 13h3M14 13h3M7 17h3"/>'), 'Календарь'],
+              table: [icon('<path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/><path d="M2 9h4M8 4h4M14 13h4"/>'), 'Турнирная таблица'],
+              transfers: [icon('<path d="M4 7h15l-3.5-3.5M20 17H5l3.5 3.5"/><path d="M19 7v4M5 17v-4"/>'), 'Трансферы'],
+              save: [icon('<path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h9V3M7 21v-7h10v7"/>'), 'Сохранение']
+            };
+
+            if (!nav.querySelector('.tf-nav-heading')) {
+              const heading = document.createElement('div');
+              heading.className = 'tf-nav-heading';
+              heading.textContent = 'МЕНЮ МЕНЕДЖЕРА';
+              nav.prepend(heading);
+            }
+
+            if (!nav.querySelector('.tf-nav-toggle')) {
+              const toggle = document.createElement('button');
+              toggle.type = 'button';
+              toggle.className = 'tf-nav-toggle';
+              toggle.innerHTML = '<span aria-hidden="true">›</span>';
+              toggle.title = 'Развернуть или свернуть меню';
+              toggle.setAttribute('aria-label', 'Развернуть или свернуть меню');
+              toggle.setAttribute('aria-expanded', 'false');
+              toggle.addEventListener('click', () => {
+                const expanded = document.body.classList.toggle('tf-nav-expanded');
+                toggle.setAttribute('aria-expanded', String(expanded));
+                toggle.querySelector('span').textContent = expanded ? '‹' : '›';
+              });
+              nav.prepend(toggle);
+            }
+
+            nav.querySelectorAll('button[data-page]').forEach((button) => {
+              const key = button.dataset.page;
+              const item = navItems[key];
+              if (!item) return;
+              button.innerHTML = `<span class="tf-nav-icon" aria-hidden="true">${item[0]}</span><span class="tf-nav-label">${item[1]}</span>`;
+              button.title = item[1];
+              button.setAttribute('aria-label', item[1]);
+            });
+
+            if (!nav.querySelector('.tf-nav-footer')) {
+              const footer = document.createElement('div');
+              footer.className = 'tf-nav-footer';
+              footer.innerHTML = 'TACTICFORGE FM<br>MANAGER DESK · 2.2.0';
+              nav.append(footer);
+            }
+
+            const intro = home.querySelector('.hero > div:first-child');
+            if (intro && !intro.querySelector('.tf-crest')) {
+              const crest = document.createElement('div');
+              crest.className = 'tf-crest';
+              crest.setAttribute('aria-label', 'Эмблема клуба');
+              crest.textContent = 'TF';
+              intro.prepend(crest);
+            }
+
+            const pill = home.querySelector('.hero .pill');
+            if (pill) pill.textContent = 'КАРЬЕРА МЕНЕДЖЕРА · СЕЗОН';
+            const nextEventButton = byId('nextEvent');
+            const nextDayButton = byId('nextDay');
+            if (nextEventButton) nextEventButton.textContent = 'К следующему матчу  →';
+            if (nextDayButton) nextDayButton.textContent = 'Следующий день';
+
+            const metrics = home.querySelector('.metrics');
+            let summary = home.querySelector('.tf-summary-grid');
+            if (!summary && metrics) {
+              summary = document.createElement('div');
+              summary.className = 'tf-summary-grid';
+              summary.innerHTML = `
+                <article class="tf-summary-card"><span class="tf-summary-label">БЮДЖЕТ КЛУБА</span><strong class="tf-summary-value" id="tf21-budget">—</strong><small class="tf-summary-note">Доступно на трансферы</small></article>
+                <article class="tf-summary-card"><span class="tf-summary-label">СОСТАВ КОМАНДЫ</span><strong class="tf-summary-value" id="tf21-squad">—</strong><small class="tf-summary-note" id="tf21-squad-note">Футболисты основного клуба</small></article>
+                <article class="tf-summary-card"><span class="tf-summary-label">СИЛА КЛУБА</span><strong class="tf-summary-value" id="tf21-strength">—</strong><small class="tf-summary-note" id="tf21-league">Текущий чемпионат</small></article>`;
+              metrics.insertAdjacentElement('afterend', summary);
+            }
+
+            const events = byId('homeEvents');
+            const eventsPanel = events && events.closest('.panel');
+            let lower = home.querySelector('.tf-home-lower');
+            if (!lower && eventsPanel) {
+              lower = document.createElement('div');
+              lower.className = 'tf-home-lower';
+              eventsPanel.parentNode.insertBefore(lower, eventsPanel);
+              lower.append(eventsPanel);
+              const news = document.createElement('section');
+              news.className = 'panel tf-news-panel';
+              news.innerHTML = '<span class="tf-news-kicker">КЛУБНЫЙ ЦЕНТР</span><h2>Новости и дела клуба</h2><div id="tf21-news-list"></div>';
+              lower.append(news);
+            }
+
+            const money = (value) => {
+              const amount = Number(value);
+              if (!Number.isFinite(amount)) return '—';
+              if (amount >= 1000000000) return `€${(amount / 1000000000).toFixed(2).replace('.', ',')} млрд`;
+              if (amount >= 1000000) return `€${(amount / 1000000).toFixed(1).replace('.', ',')} млн`;
+              return `€${Math.round(amount).toLocaleString('ru-RU')}`;
+            };
+            const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+            const initials = (name) => String(name || 'TF').trim().split(/\s+/).slice(0, 3).map((part) => part[0] || '').join('').toUpperCase();
+
+            function refreshDashboard() {
+              const state = game.state;
+              if (!state) return;
+              const club = world.clubs.find((item) => item.id === state.managedClubId);
+              if (!club) return;
+
+              const crest = home.querySelector('.tf-crest');
+              if (crest) crest.textContent = initials(club.shortName || club.name);
+
+              const budget = byId('tf21-budget');
+              if (budget) budget.textContent = money(state.cash);
+
+              const squad = state.players.filter((player) => player.clubId === club.id);
+              const squadValue = byId('tf21-squad');
+              if (squadValue) squadValue.textContent = squad.length.toLocaleString('ru-RU');
+              const squadNote = byId('tf21-squad-note');
+              if (squadNote) {
+                const averageAge = squad.length ? (squad.reduce((total, player) => total + Number(player.age || 0), 0) / squad.length) : 0;
+                squadNote.textContent = squad.length ? `Средний возраст ${averageAge.toFixed(1).replace('.', ',')} года` : 'В клубе пока нет игроков';
+              }
+
+              const strength = byId('tf21-strength');
+              if (strength) strength.textContent = `${club.strength} / 100`;
+              const league = byId('tf21-league');
+              if (league) league.textContent = `${club.league} · ${club.city}`;
+
+              const badge = document.querySelector('.topmeta .badge');
+              if (badge) badge.textContent = 'MANAGER DESK · 2.2.0';
+              const footer = document.querySelector('.foot');
+              if (footer) footer.textContent = 'TACTICFORGE FM 2.2.0 · ОФЛАЙН-КАРЬЕРА · СОХРАНЕНИЕ НА УСТРОЙСТВЕ';
+
+              const newsList = byId('tf21-news-list');
+              if (newsList) {
+                const lastTransfer = Array.isArray(state.transferLog) && state.transferLog.length
+                  ? state.transferLog[state.transferLog.length - 1]
+                  : null;
+                const windowStatus = byId('metricWindow')?.textContent || 'Неизвестно';
+                const nextFixture = byId('nextFixture')?.innerText?.replace(/\s+/g, ' ').trim() || 'Календарь обновляется';
+                const activityTitle = lastTransfer ? 'Последняя трансферная сделка' : 'Трансферная активность';
+                const activityText = lastTransfer
+                  ? `${lastTransfer.player}: ${lastTransfer.from} → ${lastTransfer.to}. Сумма ${money(lastTransfer.fee)}.`
+                  : 'Пока нет завершённых сделок. Изучите рынок и подготовьте предложения.';
+                newsList.innerHTML = `
+                  <article class="tf-news-item"><b>Ближайший матч</b><span>${safe(nextFixture)}</span></article>
+                  <article class="tf-news-item"><b>${safe(activityTitle)}</b><span>${safe(activityText)}</span></article>
+                  <article class="tf-news-item"><b>Трансферное окно</b><span>${safe(windowStatus)}. Бюджет клуба: ${safe(money(state.cash))}.</span></article>`;
+              }
+            }
+
+            refreshDashboard();
+            const watchedIds = ['welcome', 'clubSummary', 'topDate', 'topSeason', 'metricDate', 'metricWeek', 'metricPlayers', 'metricClubs', 'metricWindow', 'windowDates', 'nextFixture', 'homeEvents', 'saveInfo'];
+            const observer = new MutationObserver(() => {
+              if (refreshQueued) return;
+              refreshQueued = true;
+              requestAnimationFrame(() => {
+                refreshQueued = false;
+                refreshDashboard();
+              });
+            });
+            let refreshQueued = false;
+            watchedIds.map(byId).filter(Boolean).forEach((element) => observer.observe(element, {
+              childList: true, characterData: true, subtree: true
+            }));
+            window.addEventListener('storage', refreshDashboard);
+            document.addEventListener('visibilitychange', () => {
+              if (!document.hidden) refreshDashboard();
+            });
+
+            if (typeof game.selfTest === 'function') {
+              const test = game.selfTest();
+              if (!test.ok) console.warn('TacticForge career self-test reported issues:', test.errors);
+              else console.info('TacticForge FM 2.2.0 UI connected to career engine:', test.clubs, 'clubs,', test.players, 'players.');
+            }
+          })();
+          JS
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          html_path = Path('project/app/src/main/assets/index.html')
+          html = html_path.read_text(encoding='utf-8')
+          required = ('./styles.css', './data/world.js', './app.js')
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit('Unexpected WebView entry file. Missing references: ' + ', '.join(missing))
+          if '</head>' not in html or '</body>' not in html:
+              raise SystemExit('index.html is missing its closing head/body tags')
+
+          html = html.replace('TacticForge FM 2.0.0', 'TacticForge FM 2.2.0')
+          html = html.replace('WORLD DATABASE · 2.0.0', 'MANAGER DESK · 2.2.0')
+          if 'tf-v21.css' not in html:
+              html = html.replace('</head>', '<link rel="stylesheet" href="./tf-v21.css"></head>', 1)
+          if 'tf-v21.js' not in html:
+              html = html.replace('</body>', '<script src="./tf-v21.js"></script></body>', 1)
+          html_path.write_text(html, encoding='utf-8')
+
+          css = Path('project/app/src/main/assets/tf-v21.css')
+          js = Path('project/app/src/main/assets/tf-v21.js')
+          if not css.is_file() or not js.is_file() or 'tf-v21.css' not in html or 'tf-v21.js' not in html:
+              raise SystemExit('TacticForge 2.1 interface overlay was not applied correctly')
+          print('TacticForge FM 2.1 interface overlay applied.')
+          print('Original app.js and world database were preserved.')
+          PY
+
+          node --check "$ASSETS/tf-v21.js"
+
+      - name: Apply TacticForge FM 2.2 player profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          test -s "$ASSETS/index.html"
+          cat > "$ASSETS/tf-player-cards.css" <<'CSS'
+          /* TacticForge FM 2.2.0 · player cards and detailed profile */
+          #playersGrid .playercard,
+          #transferGrid .playercard{
+            position:relative;overflow:hidden;display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-areas:"portrait title" "portrait meta" "stats stats" "source source" "open open";gap:7px 12px;align-content:start;min-width:0;padding:13px!important;border:1px solid rgba(146,169,211,.18)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(24,38,64,.98),rgba(10,18,33,.98))!important;box-shadow:0 10px 24px rgba(0,0,0,.18);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease
+          }
+          #playersGrid .playercard:before,#transferGrid .playercard:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#9a83ff,#4b91ff);opacity:.8}
+          #playersGrid .playercard:hover,#transferGrid .playercard:hover{transform:translateY(-2px);border-color:rgba(143,124,255,.55)!important;box-shadow:0 15px 32px rgba(0,0,0,.27)}
+          .tf-player-card-portrait{grid-area:portrait;position:relative;display:grid;place-items:center;align-self:start;width:68px;height:82px;overflow:hidden;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:radial-gradient(circle at 50% 23%,rgba(255,255,255,.2),transparent 30%),linear-gradient(155deg,#5165a0,#253a68 65%,#14233d);color:#fff;font-size:23px;font-weight:950;letter-spacing:-.05em;text-shadow:0 2px 8px #111;box-shadow:inset 0 1px rgba(255,255,255,.15)}
+          .tf-player-card-portrait:after{content:"";position:absolute;bottom:-22px;width:62px;height:55px;border-radius:50% 50% 0 0;background:linear-gradient(135deg,#d9e5f7,#6f86ac);opacity:.38}
+          .tf-player-card-portrait span{position:relative;z-index:1;margin-top:-17px}
+          #playersGrid .playercard>strong,#transferGrid .playercard>strong{grid-area:title;align-self:end;min-width:0;overflow:hidden;color:#f4f6ff!important;font-size:15px!important;font-weight:850!important;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+          #playersGrid .playercard>.muted,#transferGrid .playercard>.muted{grid-area:meta;align-self:start;min-width:0;color:#9eafca!important;font-size:11px!important;line-height:1.45}
+          #playersGrid .playercard .stats{grid-area:stats;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:3px 0 0!important}
+          #playersGrid .playercard .stat{min-width:0;padding:8px 4px!important;border:1px solid rgba(143,166,205,.1);border-radius:9px!important;background:rgba(112,135,177,.09)!important}
+          #playersGrid .playercard .stat b{overflow:hidden;color:#f0f3ff;font-size:14px!important;text-overflow:ellipsis;white-space:nowrap}
+          #playersGrid .playercard .stat small{display:block;color:#8093b3!important;font-size:8px!important;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+          #playersGrid .playercard>small.tf-player-source-line{grid-area:source;align-self:center;font-size:10px!important}
+          #playersGrid .playercard>[data-player],#transferGrid .playercard>[data-player]{grid-area:open;width:100%;margin:2px 0 0!important;padding:10px 12px!important;border:1px solid rgba(140,120,255,.35)!important;border-radius:10px!important;background:linear-gradient(100deg,rgba(120,95,238,.22),rgba(55,113,206,.17))!important;color:#e5e0ff!important;font-size:11px!important;font-weight:850!important}
+          #playersGrid .playercard>[data-player]:active,#transferGrid .playercard>[data-player]:active{transform:scale(.985)}
+          .tf-player-card-position{position:absolute;right:9px;top:9px;padding:4px 6px;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:rgba(5,12,25,.45);color:#d8e4ff;font-size:9px;font-weight:900;letter-spacing:.06em}
+          
+          #modal .modalbox.tf-player-modal{width:min(1160px,100%);max-width:1160px;max-height:94vh;padding:14px!important;border:1px solid rgba(151,173,215,.24)!important;border-radius:20px!important;background:linear-gradient(145deg,#111d31,#0a1221 72%)!important;box-shadow:0 28px 90px rgba(0,0,0,.55)}
+          #modal .modalbox.tf-player-modal #modalClose{position:sticky;top:0;z-index:5;float:right;margin:0 0 8px 10px;padding:8px 12px!important;border:1px solid rgba(159,180,222,.18);border-radius:9px;background:#1a2942!important;color:#dce7ff!important;font-size:11px}
+          .tf-player-profile{clear:both;color:#edf3ff}
+          .tf-player-top{display:grid;grid-template-columns:168px minmax(230px,1fr) minmax(250px,.88fr);gap:14px;align-items:stretch}
+          .tf-player-collectible{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:224px;overflow:hidden;padding:13px;border:1px solid rgba(246,211,122,.68);border-radius:15px;background:radial-gradient(circle at 55% 18%,rgba(255,255,255,.32),transparent 25%),linear-gradient(155deg,#c9943b 0%,#f0c66c 44%,#9f6b2b 100%);color:#241b10;box-shadow:inset 0 0 0 3px rgba(255,246,199,.16),0 12px 25px rgba(0,0,0,.22)}
+          .tf-player-collectible:after{content:"";position:absolute;inset:auto -25px -52px;width:200px;height:180px;border:1px solid rgba(255,255,255,.25);border-radius:50%;box-shadow:0 0 0 12px rgba(255,255,255,.06),0 0 0 25px rgba(255,255,255,.04)}
+          .tf-player-card-brand{position:relative;z-index:1;font-size:9px;font-weight:950;letter-spacing:.16em}
+          .tf-player-card-art{position:relative;z-index:1;display:grid;place-items:center;flex:1;min-height:95px;margin:8px 0;color:#fff;text-shadow:0 3px 8px rgba(34,24,12,.3)}
+          .tf-player-card-art svg{width:88px;height:100px;filter:drop-shadow(0 6px 6px rgba(51,35,13,.25))}
+          .tf-player-card-name{position:relative;z-index:1;padding-top:8px;border-top:1px solid rgba(67,44,17,.25);font-size:14px;font-weight:950;letter-spacing:.04em;text-align:center;text-transform:uppercase}
+          .tf-player-card-role{position:relative;z-index:1;margin-top:3px;text-align:center;font-size:11px;font-weight:800}
+          .tf-player-card-grade{position:relative;z-index:1;display:flex;justify-content:center;gap:3px;margin-top:7px;color:#8d3c24;font-size:14px;letter-spacing:1px}
+          .tf-player-identity{min-width:0;padding:16px;border:1px solid rgba(141,163,204,.14);border-radius:15px;background:linear-gradient(145deg,rgba(27,42,68,.76),rgba(13,22,39,.94))}
+          .tf-player-kicker{color:#8e9fbd;font-size:9px;font-weight:900;letter-spacing:.17em;text-transform:uppercase}
+          .tf-player-name{margin:8px 0 4px;color:#fff;font-size:clamp(22px,3vw,34px);font-weight:950;line-height:1.08;letter-spacing:-.04em;overflow-wrap:anywhere}
+          .tf-player-subline{display:flex;flex-wrap:wrap;gap:7px 12px;margin:8px 0 13px;color:#b1c0d9;font-size:12px}
+          .tf-player-subline span{display:inline-flex;align-items:center;gap:5px}
+          .tf-player-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 13px}
+          .tf-player-tag{padding:5px 8px;border:1px solid rgba(143,124,255,.25);border-radius:7px;background:rgba(125,105,235,.11);color:#d7ceff;font-size:10px;font-weight:800}
+          .tf-player-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+          .tf-player-fact{padding:9px;border:1px solid rgba(142,164,203,.11);border-radius:9px;background:rgba(5,12,24,.34)}
+          .tf-player-fact small{display:block;color:#7f91ae;font-size:8px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+          .tf-player-fact b{display:block;margin-top:4px;color:#f1f5ff;font-size:14px;font-weight:900;overflow-wrap:anywhere}
+          .tf-player-pitch-box{display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:13px;border:1px solid rgba(141,163,204,.14);border-radius:15px;background:linear-gradient(155deg,#14233b,#0d192c)}
+          .tf-player-pitch-title{margin-bottom:8px;color:#e7edfc;font-size:12px;font-weight:900}
+          .tf-player-pitch{width:100%;height:auto;max-height:190px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:linear-gradient(180deg,#102b35,#0b202e)}
+          .tf-player-pitch-note{margin-top:8px;color:#8ea4c3;font-size:10px;text-align:center}
+          .tf-player-attributes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+          .tf-player-attribute-group{min-width:0;padding:12px;border:1px solid rgba(140,163,205,.14);border-radius:13px;background:linear-gradient(180deg,rgba(24,37,61,.96),rgba(12,21,37,.98))}
+          .tf-player-attribute-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(150,171,210,.13);color:#edf2ff;font-size:11px;font-weight:950;letter-spacing:.04em;text-transform:uppercase}
+          .tf-player-attribute-heading span{color:#788dad;font-size:9px;font-weight:700}
+          .tf-player-attribute-row{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;align-items:center;min-height:30px;padding:4px 7px;border-radius:7px;color:#c1cde0;font-size:11px}
+          .tf-player-attribute-row:nth-child(even){background:rgba(111,132,174,.08)}
+          .tf-player-attribute-row b{display:grid;place-items:center;min-width:30px;height:24px;border-radius:6px;background:#203d64;color:#e5edff;font-size:12px;font-weight:950}
+          .tf-player-attribute-row b.tf-rating-low{background:#a84b35;color:#fff}.tf-player-attribute-row b.tf-rating-mid{background:#bd8a2c;color:#fff}.tf-player-attribute-row b.tf-rating-good{background:#245d9b;color:#fff}.tf-player-attribute-row b.tf-rating-elite{background:#287b58;color:#fff}
+          .tf-player-profile-foot{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:11px;padding:9px 3px 1px;color:#8498b7;font-size:9px}
+          .tf-player-source{display:inline-flex;align-items:center;gap:6px}
+          .tf-player-source:before{content:"";width:7px;height:7px;border-radius:50%;background:#57d6a0;box-shadow:0 0 10px rgba(87,214,160,.45)}
+          .tf-player-source.generated:before{background:#8c9bb4;box-shadow:none}
+          @media(max-width:900px){.tf-player-top{grid-template-columns:145px minmax(0,1fr)}.tf-player-pitch-box{grid-column:1/-1}.tf-player-pitch{max-height:155px}.tf-player-attributes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+          @media(max-width:600px){#modal{padding:6px!important;align-items:flex-start!important}#modal .modalbox.tf-player-modal{max-height:calc(100dvh - 12px);padding:9px!important;border-radius:14px!important}.tf-player-top{grid-template-columns:96px minmax(0,1fr);gap:8px}.tf-player-collectible{min-height:172px;padding:8px;border-radius:11px}.tf-player-card-art{min-height:65px;margin:3px 0}.tf-player-card-art svg{width:63px;height:75px}.tf-player-card-name{font-size:10px}.tf-player-card-role{font-size:9px}.tf-player-card-grade{font-size:10px}.tf-player-identity{padding:11px;border-radius:11px}.tf-player-name{font-size:21px}.tf-player-subline{gap:5px 8px;font-size:10px}.tf-player-facts{gap:5px}.tf-player-fact{padding:7px}.tf-player-fact small{font-size:7px}.tf-player-fact b{font-size:11px}.tf-player-pitch-box{padding:9px;border-radius:11px}.tf-player-pitch{max-height:125px}.tf-player-attributes{grid-template-columns:1fr;gap:7px;margin-top:8px}.tf-player-attribute-group{padding:10px}.tf-player-attribute-row{min-height:27px;font-size:10px}.tf-player-profile-foot{align-items:flex-start;flex-direction:column;gap:5px}.#playersGrid .playercard .stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+          @media(prefers-reduced-motion:reduce){#playersGrid .playercard,#transferGrid .playercard{transition:none}}
+          CSS
+          cat > "$ASSETS/tf-player-cards.js" <<'JS'
+          (() => {
+            'use strict';
+          
+            const game = window.TFGame;
+            if (!game || typeof game.getPlayer !== 'function') {
+              console.error('TacticForge player profiles: game API is unavailable.');
+              return;
+            }
+          
+            const $ = (selector, root = document) => root.querySelector(selector);
+            const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+            const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+            const number = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+            const initials = (name) => String(name || 'TF').trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
+            const positionNames = {
+              GK: 'Вратарь', RB: 'Правый защитник', RWB: 'Правый латераль', CB: 'Центральный защитник',
+              LB: 'Левый защитник', LWB: 'Левый латераль', DM: 'Опорный полузащитник', CM: 'Центральный полузащитник',
+              LM: 'Левый полузащитник', RM: 'Правый полузащитник', AM: 'Атакующий полузащитник',
+              LW: 'Левый вингер', RW: 'Правый вингер', CF: 'Оттянутый нападающий', ST: 'Нападающий'
+            };
+            const flags = {
+              'Англия': '🇬🇧', 'Шотландия': '🇬🇧', 'Уэльс': '🇬🇧', 'Ирландия': '🇮🇪', 'Испания': '🇪🇸',
+              'Аргентина': '🇦🇷', 'Уругвай': '🇺🇾', 'Бразилия': '🇧🇷', 'Германия': '🇩🇪', 'Австрия': '🇦🇹',
+              'Швейцария': '🇨🇭', 'Дания': '🇩🇰', 'Италия': '🇮🇹', 'Франция': '🇫🇷', 'Сенегал': '🇸🇳',
+              'Алжир': '🇩🇿', 'Марокко': '🇲🇦'
+            };
+            const attributeGroups = [
+              { title: 'Техника', note: 'Работа с мячом', keys: [
+                ['firstTouch', 'Первое касание'], ['passing', 'Пас'], ['dribbling', 'Дриблинг'],
+                ['technique', 'Техника'], ['finishing', 'Завершение'], ['tackling', 'Отбор']
+              ]},
+              { title: 'Ментальность', note: 'Игровое мышление', keys: [
+                ['vision', 'Видение поля'], ['decisions', 'Решения'], ['positioning', 'Выбор позиции'],
+                ['workRate', 'Работоспособность'], ['composure', 'Хладнокровие']
+              ]},
+              { title: 'Физика', note: 'Атлетические качества', keys: [
+                ['pace', 'Скорость'], ['stamina', 'Выносливость'], ['strength', 'Сила']
+              ]}
+            ];
+            const pitchCoords = {
+              GK: [160, 158], RB: [273, 119], RWB: [260, 104], CB: [205, 132], LB: [47, 119], LWB: [60, 104],
+              DM: [160, 111], CM: [160, 86], LM: [56, 76], RM: [264, 76], AM: [160, 57],
+              LW: [60, 34], RW: [260, 34], CF: [160, 22], ST: [160, 13]
+            };
+          
+            function money(value) {
+              const amount = number(value);
+              if (amount === null) return 'Нет данных';
+              if (amount >= 1_000_000_000) return `€${(amount / 1_000_000_000).toFixed(2).replace('.', ',')} млрд`;
+              if (amount >= 1_000_000) return `€${(amount / 1_000_000).toFixed(1).replace('.', ',')} млн`;
+              if (amount >= 1_000) return `€${Math.round(amount).toLocaleString('ru-RU')}`;
+              return `€${Math.round(amount)}`;
+            }
+          
+            function contractDate(value) {
+              if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return 'Нет данных';
+              const [year, month, day] = value.split('-');
+              return `${day}.${month}.${year}`;
+            }
+          
+            function ratingClass(value) {
+              if (value === null) return '';
+              if (value <= 8) return 'tf-rating-low';
+              if (value <= 12) return 'tf-rating-mid';
+              if (value <= 16) return 'tf-rating-good';
+              return 'tf-rating-elite';
+            }
+          
+            function pitchMarkup(positions) {
+              const markers = positions.map((position) => {
+                const point = pitchCoords[position];
+                if (!point) return '';
+                return `<circle cx="${point[0]}" cy="${point[1]}" r="7" fill="#8c76ff" stroke="#fff" stroke-width="2"><title>${esc(positionNames[position] || position)}</title></circle>`;
+              }).join('');
+              return `<svg class="tf-player-pitch" viewBox="0 0 320 180" role="img" aria-label="Позиции игрока на поле">
+                <rect x="8" y="8" width="304" height="164" rx="3" fill="none" stroke="rgba(225,239,255,.65)" stroke-width="1.5"/>
+                <path d="M8 90H312M95 8V45H225V8M95 172V135H225V172M125 8V29H195V8M125 172V151H195V172" fill="none" stroke="rgba(225,239,255,.42)" stroke-width="1.2"/>
+                <circle cx="160" cy="90" r="21" fill="none" stroke="rgba(225,239,255,.42)" stroke-width="1.2"/>
+                <circle cx="160" cy="90" r="2" fill="rgba(225,239,255,.5)"/>${markers}</svg>`;
+            }
+          
+            function attributeGroupMarkup(group, attributes) {
+              const rows = group.keys.map(([key, label]) => {
+                const value = number(attributes && attributes[key]);
+                const display = value === null ? '—' : String(Math.round(value));
+                return `<div class="tf-player-attribute-row"><span>${label}</span><b class="${ratingClass(value)}">${display}</b></div>`;
+              }).join('');
+              return `<section class="tf-player-attribute-group"><div class="tf-player-attribute-heading">${group.title}<span>${group.note}</span></div>${rows}</section>`;
+            }
+          
+            function profileMarkup(player) {
+              const positions = Array.isArray(player.positions) && player.positions.length
+                ? player.positions.filter((position) => typeof position === 'string') : [];
+              const primary = player.primaryPosition || positions[0] || '—';
+              const nationality = player.nationality || 'Не указана';
+              const flag = flags[nationality] || '🌍';
+              const age = number(player.age);
+              const currentAbility = number(player.ca);
+              const potential = number(player.pa);
+              const value = money(player.marketValue);
+              const wage = money(player.weeklyWage);
+              const contract = contractDate(player.contractUntil);
+              const club = player.clubName || 'Без клуба';
+              const role = positionNames[primary] || primary;
+              const dataSource = player.isReal
+                ? `Проверенная запись${player.source ? ` · ${esc(player.source)}` : ''}`
+                : 'Сгенерированный игрок игрового мира';
+              const sourceClass = player.isReal ? 'verified' : 'generated';
+              const tags = positions.map((position) => `<span class="tf-player-tag">${esc(position)} · ${esc(positionNames[position] || position)}</span>`).join('');
+              const attrs = attributeGroups.map((group) => attributeGroupMarkup(group, player.attributes)).join('');
+              const shirt = `<svg viewBox="0 0 100 112" aria-hidden="true"><path d="M29 12 39 5h22l10 7 22 12-10 23-13-7v65H30V40l-13 7L7 24Z" fill="#253d70" stroke="rgba(255,255,255,.78)" stroke-width="2.5"/><path d="M39 5q11 13 22 0" fill="none" stroke="#d7e4ff" stroke-width="3"/><path d="M32 46h36M32 55h36" stroke="rgba(255,255,255,.15)" stroke-width="2"/><text x="50" y="78" fill="#fff" font-size="25" font-weight="900" text-anchor="middle">${esc(initials(player.name))}</text></svg>`;
+          
+              return `<div class="tf-player-profile">
+                <div class="tf-player-top">
+                  <section class="tf-player-collectible" aria-label="Карточка футболиста">
+                    <div class="tf-player-card-brand">TACTICFORGE · PLAYER</div>
+                    <div class="tf-player-card-art">${shirt}</div>
+                    <div class="tf-player-card-name">${esc(player.name || 'Без имени')}</div>
+                    <div class="tf-player-card-role">${esc(role)}</div>
+                    <div class="tf-player-card-grade">${currentAbility === null ? 'CA —' : `CA ${currentAbility}`} · ${potential === null ? 'PA —' : `PA ${potential}`}</div>
+                  </section>
+                  <section class="tf-player-identity">
+                    <div class="tf-player-kicker">Профиль футболиста</div>
+                    <h2 class="tf-player-name">${esc(player.name || 'Без имени')}</h2>
+                    <div class="tf-player-subline"><span>${flag} ${esc(nationality)}</span><span>${age === null ? 'Возраст не указан' : `${age} лет`}</span><span>🏟 ${esc(club)}</span></div>
+                    <div class="tf-player-tags">${tags || '<span class="tf-player-tag">Позиция не указана</span>'}</div>
+                    <div class="tf-player-facts">
+                      <div class="tf-player-fact"><small>Рыночная стоимость</small><b>${value}</b></div>
+                      <div class="tf-player-fact"><small>Зарплата в неделю</small><b>${wage}</b></div>
+                      <div class="tf-player-fact"><small>Контракт до</small><b>${contract}</b></div>
+                      <div class="tf-player-fact"><small>Потенциал развития</small><b>${currentAbility === null || potential === null ? 'Нет данных' : `+${Math.max(0, potential - currentAbility)} пунктов`}</b></div>
+                    </div>
+                  </section>
+                  <section class="tf-player-pitch-box">
+                    <div class="tf-player-pitch-title">Позиции на футбольном поле</div>
+                    ${pitchMarkup(positions)}
+                    <div class="tf-player-pitch-note">Подсвечены все доступные позиции игрока</div>
+                  </section>
+                </div>
+                <div class="tf-player-attributes">${attrs}</div>
+                <div class="tf-player-profile-foot"><span class="tf-player-source ${sourceClass}">${dataSource}</span><span>Данные карьеры · профиль игрока</span></div>
+              </div>`;
+            }
+          
+            function openProfile(player) {
+              if (!player) return;
+              const modal = $('#modal');
+              const box = $('.modalbox', modal);
+              const content = $('#modalContent');
+              if (!modal || !box || !content) {
+                console.error('TacticForge player profiles: modal container is missing.');
+                return;
+              }
+              box.classList.add('tf-player-modal');
+              content.innerHTML = profileMarkup(player);
+              modal.classList.add('open');
+              modal.setAttribute('aria-label', `Профиль футболиста ${player.name || ''}`);
+            }
+          
+            function decoratePlayerCards(root = document) {
+              $$('.playercard', root).forEach((card) => {
+                const trigger = $('[data-player]', card);
+                if (!trigger || card.dataset.tfPlayerDecorated === 'true') return;
+                const player = game.getPlayer(trigger.dataset.player);
+                if (!player) return;
+                card.dataset.tfPlayerDecorated = 'true';
+                card.classList.add('tf-player-list-card');
+                const smalls = $$('small', card);
+                if (smalls.length > 1) smalls[1].classList.add('tf-player-source-line');
+                const portrait = document.createElement('div');
+                portrait.className = 'tf-player-card-portrait';
+                portrait.setAttribute('aria-hidden', 'true');
+                portrait.innerHTML = `<span>${esc(initials(player.name))}</span><i class="tf-player-card-position">${esc(player.primaryPosition || '—')}</i>`;
+                card.prepend(portrait);
+                trigger.textContent = 'Открыть профиль  ↗';
+                trigger.setAttribute('aria-label', `Открыть профиль ${player.name || 'футболиста'}`);
+              });
+            }
+          
+            function addTransferProfileButtons(root = document) {
+              $$('#transferGrid .playercard', root).forEach((card) => {
+                const purchase = $('[data-buy]', card);
+                if (!purchase || $('[data-player]', card)) return;
+                const player = game.state.players.find((item) => item.id === purchase.dataset.buy);
+                if (!player) return;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'secondary';
+                button.dataset.player = player.id;
+                button.textContent = 'Профиль игрока';
+                button.style.cssText = 'width:100%;margin-top:8px';
+                purchase.before(button);
+              });
+            }
+          
+            // Capture before the original list handler so the upgraded profile replaces the legacy text modal.
+            document.addEventListener('click', (event) => {
+              const trigger = event.target && event.target.closest ? event.target.closest('[data-player]') : null;
+              if (!trigger) return;
+              const player = game.getPlayer(trigger.dataset.player);
+              if (!player) return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.stopImmediatePropagation();
+              openProfile(player);
+            }, true);
+          
+            const modal = $('#modal');
+            const modalClose = $('#modalClose');
+            if (modalClose) modalClose.addEventListener('click', () => {
+              const box = $('.modalbox', modal);
+              if (box) box.classList.remove('tf-player-modal');
+            });
+            if (modal) modal.addEventListener('click', (event) => {
+              if (event.target === modal) {
+                const box = $('.modalbox', modal);
+                if (box) box.classList.remove('tf-player-modal');
+              }
+            });
+            document.addEventListener('keydown', (event) => {
+              if (event.key === 'Escape' && modal && modal.classList.contains('open')) {
+                modal.classList.remove('open');
+                const box = $('.modalbox', modal);
+                if (box) box.classList.remove('tf-player-modal');
+              }
+            });
+          
+            const playerGrid = $('#playersGrid');
+            const transferGrid = $('#transferGrid');
+            if (playerGrid) {
+              decoratePlayerCards(playerGrid);
+              if (typeof MutationObserver !== 'undefined') {
+                new MutationObserver(() => decoratePlayerCards(playerGrid)).observe(playerGrid, { childList: true });
+              }
+            }
+            if (transferGrid) {
+              addTransferProfileButtons();
+              if (typeof MutationObserver !== 'undefined') {
+                new MutationObserver(() => addTransferProfileButtons()).observe(transferGrid, { childList: true, subtree: true });
+              }
+            }
+          
+            console.info('TacticForge FM player profile module loaded.');
+          })();
+          JS
+          python3 - <<'PY'
+          from pathlib import Path
+
+          html_path = Path('project/app/src/main/assets/index.html')
+          html = html_path.read_text(encoding='utf-8')
+          if '</head>' not in html or '</body>' not in html:
+              raise SystemExit('index.html is missing closing head/body tags')
+          if './app.js' not in html or './styles.css' not in html:
+              raise SystemExit('Unexpected WebView entry file. Core assets are not linked.')
+          if 'tf-player-cards.css' not in html:
+              html = html.replace('</head>', '<link rel="stylesheet" href="./tf-player-cards.css"></head>', 1)
+          if 'tf-player-cards.js' not in html:
+              html = html.replace('</body>', '<script src="./tf-player-cards.js"></script></body>', 1)
+          html_path.write_text(html, encoding='utf-8')
+
+          for name in ('tf-player-cards.css', 'tf-player-cards.js'):
+              path = Path('project/app/src/main/assets') / name
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f'Player profile asset missing or empty: {name}')
+          if 'tf-player-cards.css' not in html or 'tf-player-cards.js' not in html:
+              raise SystemExit('Player profile scripts were not linked from index.html')
+          print('TacticForge FM 2.2 player profile assets installed.')
+          print('Original career engine, world database, and player data preserved.')
+          PY
+          node --check "$ASSETS/tf-player-cards.js"
+
+      - name: Configure Java JVM target 17
+        shell: bash
+        working-directory: project
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          app = Path('app')
+          groovy = app / 'build.gradle'
+          kotlin = app / 'build.gradle.kts'
+          marker = 'TacticForge CI Java 17 configuration'
+
+          if groovy.is_file():
+              build_file = groovy
+              addition = '''\n// TacticForge CI Java 17 configuration\nandroid {\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n}\n'''
+          elif kotlin.is_file():
+              build_file = kotlin
+              addition = '''\n// TacticForge CI Java 17 configuration\nandroid {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n}\n'''
+          else:
+              raise SystemExit('Android app Gradle file not found')
+
+          original = build_file.read_text(encoding='utf-8')
+          if marker not in original:
+              build_file.write_text(original.rstrip() + '\n' + addition, encoding='utf-8')
+          print('Java source and target compatibility set to 17 in', build_file)
+          PY
+
+      - name: Inspect final WebView assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          for file in index.html styles.css app.js tf-v21.css tf-v21.js tf-player-cards.css tf-player-cards.js data/world.js; do
+            test -s "$ASSETS/$file"
+            printf '%-20s %8s bytes\n' "$file" "$(wc -c < "$ASSETS/$file")"
+          done
+          grep -q 'tf-v21.css' "$ASSETS/index.html"
+          grep -q 'tf-v21.js' "$ASSETS/index.html"
+          grep -q 'tf-player-cards.css' "$ASSETS/index.html"
+          grep -q 'tf-player-cards.js' "$ASSETS/index.html"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        shell: bash
+        working-directory: project
+        run: |
+          set -euo pipefail
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon --stacktrace clean assembleDebug
+          else
+            gradle --no-daemon --stacktrace clean assembleDebug
+          fi
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          mapfile -t APKS < <(find project -type f -path '*/build/outputs/apk/debug/*.apk' -print)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one debug APK, found ${#APKS[@]}"
+            printf '%s\n' "${APKS[@]}"
+            exit 1
+          fi
+          APK="${APKS[0]}"
+          test -s "$APK"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
+          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tacticforge-badging.txt"
+          "$APKSIGNER" verify --verbose "$APK"
+          cp "$APK" artifacts/TacticForge-FM-2.2.0-debug.apk
+          sha256sum artifacts/TacticForge-FM-2.2.0-debug.apk > artifacts/SHA256SUMS.txt
+          printf 'TacticForge FM 2.2.0\n' > artifacts/BUILD_INFO.txt
+          echo 'APK verification successful.'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.2.0-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
