@@ -1,0 +1,508 @@
+name: TacticForge FM 2.1 APK Build
+
+"on":
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '.github/workflows/build-apk-v21.yml'
+      - 'TacticForge-FM-2.0.0-Repository-Update.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tacticforge-fm-21-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build TacticForge FM 2.1 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Extract nested Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import io
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          source = Path('TacticForge-FM-2.0.0-Repository-Update.zip')
+          if not source.is_file():
+              raise SystemExit(f'Project archive not found: {source}')
+
+          candidates = []
+          reports = []
+
+          def inspect(data, label, depth=0):
+              if depth > 3:
+                  return
+              try:
+                  archive = zipfile.ZipFile(io.BytesIO(data))
+              except zipfile.BadZipFile:
+                  return
+
+              with archive:
+                  members = archive.infolist()
+                  files = {}
+                  reports.append((label, len(members)))
+
+                  for member in members:
+                      path = PurePosixPath(member.filename)
+                      if path.is_absolute() or '..' in path.parts or '\\' in member.filename:
+                          raise SystemExit(f'Unsafe archive path: {member.filename}')
+                      if stat.S_ISLNK(member.external_attr >> 16):
+                          raise SystemExit(f'Symbolic link rejected: {member.filename}')
+                      if not member.is_dir():
+                          files[path.parts] = member
+
+                  marker = ('app', 'src', 'main', 'AndroidManifest.xml')
+                  for parts in files:
+                      if len(parts) < 4 or parts[-4:] != marker:
+                          continue
+                      root = parts[:-4]
+                      app_gradle = (root + ('app', 'build.gradle'), root + ('app', 'build.gradle.kts'))
+                      settings = (root + ('settings.gradle',), root + ('settings.gradle.kts',))
+                      root_gradle = (root + ('build.gradle',), root + ('build.gradle.kts',))
+                      if any(p in files for p in app_gradle) and any(p in files for p in settings) and any(p in files for p in root_gradle):
+                          candidates.append({'data': data, 'root': root, 'label': label})
+
+                  for member in members:
+                      if not member.is_dir() and member.filename.lower().endswith('.zip'):
+                          inspect(archive.read(member), label + ' -> ' + member.filename, depth + 1)
+
+          inspect(source.read_bytes(), source.name)
+          if len(candidates) != 1:
+              print('Archive scan:', reports)
+              raise SystemExit(f'Expected exactly one Android project, found {len(candidates)}')
+
+          selected = candidates[0]
+          root = selected['root']
+          destination = Path('project')
+          destination.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(io.BytesIO(selected['data'])) as archive:
+              for member in archive.infolist():
+                  path = PurePosixPath(member.filename)
+                  if path.parts[:len(root)] != root:
+                      continue
+                  relative = path.parts[len(root):]
+                  if not relative:
+                      continue
+                  target = destination.joinpath(*relative)
+                  if member.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with archive.open(member) as input_file:
+                          target.write_bytes(input_file.read())
+
+          required = [
+              'app/src/main/AndroidManifest.xml',
+              'app/src/main/assets/index.html',
+          ]
+          for name in required:
+              if not (destination / name).is_file():
+                  raise SystemExit(f'Missing required Android file: {name}')
+          if not any((destination / name).is_file() for name in ('app/build.gradle', 'app/build.gradle.kts')):
+              raise SystemExit('Missing app/build.gradle or app/build.gradle.kts')
+          if not any((destination / name).is_file() for name in ('settings.gradle', 'settings.gradle.kts')):
+              raise SystemExit('Missing settings.gradle or settings.gradle.kts')
+          if not any((destination / name).is_file() for name in ('build.gradle', 'build.gradle.kts')):
+              raise SystemExit('Missing root build.gradle or build.gradle.kts')
+
+          print('Android project extracted:', selected['label'])
+          print('Project root inside archive:', '/'.join(root) or '.')
+          PY
+
+      - name: Apply TacticForge FM 2.1 interface
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          test -s "$ASSETS/index.html"
+          cat > "$ASSETS/tf-v21.css" <<'CSS'
+          :root{color-scheme:dark;--tf-bg:#07101d;--tf-surface:#101b2c;--tf-surface-2:#152238;--tf-line:rgba(151,174,214,.15);--tf-text:#edf3ff;--tf-muted:#94a5bf;--tf-purple:#8267f3;--tf-blue:#4c8dff;--tf-green:#57d6a0;--tf-radius:20px}
+          *{box-sizing:border-box}
+          html{background:var(--tf-bg);scroll-behavior:smooth}
+          body{margin:0!important;min-height:100vh;background:radial-gradient(ellipse at 80% -15%,rgba(81,89,190,.18),transparent 42%),linear-gradient(145deg,#07101d 0%,#091424 58%,#0b1425 100%)!important;color:var(--tf-text)!important;font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif!important}
+          button,input,select{font:inherit}
+          .app{width:min(100%,1600px)!important;max-width:1600px!important;min-height:100vh;margin:0 auto!important;padding:22px!important}
+          .top{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px!important;padding:15px 20px!important;border:1px solid var(--tf-line)!important;border-radius:18px!important;background:rgba(9,18,33,.88)!important;backdrop-filter:blur(18px);box-shadow:0 12px 35px rgba(0,0,0,.2)}
+          .brand{font-size:20px!important;font-weight:900!important;letter-spacing:.13em!important;color:#f5f7ff!important}.brand span{color:#8f7cff!important}
+          .topmeta{display:flex;align-items:center;gap:12px;color:#b5c3d9!important;font-size:12px!important}.topmeta .badge{padding:7px 10px;border:1px solid rgba(130,103,243,.34);border-radius:999px;background:rgba(130,103,243,.12);color:#c6bbff!important;font-size:10px!important;font-weight:800;letter-spacing:.09em}
+          .layout{display:grid!important;grid-template-columns:238px minmax(0,1fr)!important;gap:20px!important;align-items:start!important}
+          .nav{position:sticky;top:94px;display:flex!important;flex-direction:column!important;gap:7px!important;min-width:0;padding:14px!important;border:1px solid var(--tf-line)!important;border-radius:20px!important;background:linear-gradient(180deg,rgba(17,29,48,.98),rgba(11,21,36,.98))!important;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+          .tf-nav-heading{padding:4px 10px 12px;color:#647894;font-size:10px;font-weight:900;letter-spacing:.16em}.tf-nav-footer{margin-top:12px;padding:13px 10px 5px;border-top:1px solid var(--tf-line);color:#667a98;font-size:10px;line-height:1.55;letter-spacing:.05em}
+          .nav button{display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;min-height:48px!important;margin:0!important;padding:10px 12px!important;border:1px solid transparent!important;border-radius:13px!important;background:transparent!important;color:#9eafca!important;text-align:left!important;font-size:13px!important;font-weight:650!important;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+          .nav button:hover{background:rgba(127,149,190,.09)!important;color:#fff!important;transform:translateX(2px)}
+          .nav button.active{border-color:rgba(139,119,255,.25)!important;background:linear-gradient(100deg,rgba(116,91,234,.24),rgba(65,118,219,.1))!important;color:#fff!important;box-shadow:inset 3px 0 0 #927fff,0 8px 18px rgba(45,37,110,.13)}
+          .tf-nav-icon{display:inline-grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:9px;background:rgba(134,157,196,.09);font-size:16px}.nav button.active .tf-nav-icon{background:rgba(144,125,255,.2)}.tf-nav-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          main{min-width:0!important;width:100%!important}.page{display:none}.page.active{display:block;animation:tf-enter .22s ease both}@keyframes tf-enter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+          .page h2{margin:0 0 16px!important;color:#eff4ff!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.02em}
+          .hero{position:relative;isolation:isolate;overflow:hidden;display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(250px,.78fr)!important;align-items:stretch!important;gap:18px!important;min-height:280px;margin:0 0 18px!important;padding:26px!important;border:1px solid rgba(135,145,245,.24)!important;border-radius:24px!important;background:radial-gradient(ellipse at 78% 12%,rgba(111,107,244,.25),transparent 38%),linear-gradient(112deg,#121d37 0%,#16234a 48%,#101b31 100%)!important;box-shadow:0 22px 48px rgba(0,0,0,.2)}
+          .hero:before{content:"";position:absolute;z-index:-1;right:13%;bottom:-95px;width:410px;height:235px;border:2px solid rgba(164,185,255,.17);border-radius:50% 50% 0 0;transform:perspective(220px) rotateX(28deg);background:repeating-linear-gradient(90deg,transparent 0 48px,rgba(170,194,255,.08) 49px 50px),linear-gradient(180deg,rgba(42,120,105,.26),rgba(12,45,57,.04));box-shadow:0 -22px 55px rgba(125,133,255,.07)}
+          .hero:after{content:"";position:absolute;z-index:-1;right:5%;top:20px;width:310px;height:90px;background:radial-gradient(ellipse,rgba(208,224,255,.2),transparent 68%);filter:blur(10px);pointer-events:none}
+          .hero>div:first-child{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;padding:5px 0}
+          .tf-crest{display:grid;place-items:center;width:68px;height:68px;margin:0 0 17px;border:1px solid rgba(255,255,255,.32);border-radius:19px;background:linear-gradient(145deg,rgba(143,123,255,.96),rgba(59,121,221,.88));box-shadow:0 12px 28px rgba(42,44,124,.34),inset 0 1px 0 rgba(255,255,255,.32);color:#fff;font-size:22px;font-weight:950;letter-spacing:-.05em;text-shadow:0 2px 6px rgba(0,0,0,.18)}
+          .hero .pill{display:inline-flex!important;align-items:center;margin:0 0 10px!important;padding:6px 10px!important;border:1px solid rgba(175,164,255,.25)!important;border-radius:999px!important;background:rgba(141,122,255,.13)!important;color:#c9c0ff!important;font-size:10px!important;font-weight:850!important;letter-spacing:.13em}
+          .hero h1{max-width:680px;margin:0 0 10px!important;color:#fff!important;font-size:clamp(25px,3vw,39px)!important;font-weight:900!important;line-height:1.08!important;letter-spacing:-.045em!important}
+          .hero .muted{max-width:570px;color:#b5c3dc!important;font-size:13px!important;line-height:1.65!important}
+          .hero .row{display:flex;flex-wrap:wrap;gap:9px!important;margin-top:18px!important}
+          .hero .row button,#nextEvent,#nextDay{min-height:44px!important;padding:11px 16px!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;font-size:12px!important;font-weight:800!important}
+          #nextEvent{background:linear-gradient(110deg,#8b70ff,#4e84f0)!important;color:#fff!important;box-shadow:0 9px 22px rgba(99,83,222,.28)}#nextDay{background:rgba(255,255,255,.08)!important;color:#e5edff!important}
+          .hero>.panel{position:relative;z-index:1;align-self:stretch;margin:0!important;padding:20px!important;border:1px solid rgba(185,199,255,.17)!important;border-radius:18px!important;background:rgba(7,15,30,.63)!important;box-shadow:0 14px 36px rgba(0,0,0,.16);backdrop-filter:blur(12px)}
+          .hero>.panel h2{font-size:14px!important;letter-spacing:.02em}.hero>.panel label{display:block;margin:10px 0 7px;color:#879ab8;font-size:11px;font-weight:750}.hero select{width:100%;min-height:42px;padding:9px 11px;border:1px solid rgba(165,183,224,.2)!important;border-radius:10px!important;background:#14233b!important;color:#eef3ff!important}
+          #nextFixture{margin-top:14px!important;padding:14px!important;border:1px solid rgba(103,131,232,.23)!important;border-radius:13px!important;background:linear-gradient(125deg,rgba(84,101,194,.2),rgba(47,113,139,.13))!important;color:#e5edff!important;font-size:12px!important;line-height:1.65!important}
+          .hero>.panel p{font-size:11px!important;line-height:1.5!important}
+          .metrics{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0 0 14px!important}
+          .metric{min-width:0;padding:17px!important;border:1px solid var(--tf-line)!important;border-radius:17px!important;background:linear-gradient(150deg,rgba(20,34,55,.98),rgba(13,25,42,.98))!important;box-shadow:0 10px 25px rgba(0,0,0,.12)}
+          .metric small{display:block;margin-bottom:10px;color:#8da0bd!important;font-size:10px!important;font-weight:800!important;letter-spacing:.09em;text-transform:uppercase}.metric b{display:block;color:#f5f7ff!important;font-size:clamp(18px,2vw,25px)!important;font-weight:900!important;letter-spacing:-.04em}.metric .muted{display:block;margin-top:6px;color:#8294b0!important;font-size:10px!important}
+          .tf-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+          .tf-summary-card{position:relative;overflow:hidden;min-width:0;padding:16px 17px;border:1px solid var(--tf-line);border-radius:17px;background:linear-gradient(145deg,rgba(18,33,54,.96),rgba(12,24,41,.96))}
+          .tf-summary-card:after{content:"";position:absolute;right:-28px;top:-35px;width:110px;height:110px;border-radius:50%;background:rgba(127,108,243,.08);filter:blur(2px)}
+          .tf-summary-label{display:block;color:#8599b7;font-size:9px;font-weight:900;letter-spacing:.13em}.tf-summary-value{display:block;margin:9px 0 4px;color:#f1f5ff;font-size:22px;font-weight:900;letter-spacing:-.04em}.tf-summary-note{display:block;color:#8fa1bc;font-size:10px;line-height:1.45}
+          .panel{min-width:0;margin:0 0 15px!important;padding:20px!important;border:1px solid var(--tf-line)!important;border-radius:19px!important;background:linear-gradient(150deg,rgba(17,30,49,.97),rgba(12,23,39,.97))!important;box-shadow:0 12px 28px rgba(0,0,0,.12)}
+          .tf-home-lower{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:14px;align-items:stretch}.tf-home-lower>.panel{margin:0!important}.tf-news-panel{position:relative;overflow:hidden}.tf-news-panel:before{content:"";position:absolute;right:-45px;bottom:-75px;width:180px;height:180px;border-radius:50%;background:rgba(87,111,225,.09)}.tf-news-kicker{display:block;margin:0 0 10px;color:#9e8fff;font-size:9px;font-weight:900;letter-spacing:.15em}.tf-news-item{position:relative;margin:0 0 12px;padding:12px;border:1px solid rgba(151,174,214,.11);border-radius:13px;background:rgba(122,145,184,.055)}.tf-news-item:last-child{margin-bottom:0}.tf-news-item b{display:block;margin-bottom:5px;color:#eaf0ff;font-size:12px}.tf-news-item span{display:block;color:#8fa2be;font-size:10px;line-height:1.55}
+          .event{display:grid!important;grid-template-columns:78px minmax(0,1fr) auto!important;gap:10px!important;align-items:center!important;padding:12px 0!important;border-bottom:1px solid rgba(151,174,214,.1)!important;color:#d9e3f5!important;font-size:11px!important}.event:last-child{border-bottom:0!important}.event .day{color:#91a5c5!important;font-size:10px!important}.event .match{overflow:hidden;text-overflow:ellipsis}.event .result{color:#a99aff!important;font-weight:800}
+          .notice{padding:13px!important;border:1px solid rgba(117,145,201,.17)!important;border-radius:13px!important;background:rgba(91,124,186,.08)!important;color:#aabbd5!important;font-size:11px!important;line-height:1.6!important}
+          .toolbar{display:flex!important;flex-wrap:wrap!important;gap:10px!important;margin:12px 0 16px!important}.toolbar input,.toolbar select,input,select{min-height:42px;padding:10px 12px;border:1px solid rgba(151,174,214,.2)!important;border-radius:11px!important;background:#0d1a2c!important;color:#eaf0ff!important;outline:none}.toolbar input{flex:1;min-width:160px}.toolbar input:focus,.toolbar select:focus{border-color:rgba(142,122,255,.7)!important;box-shadow:0 0 0 3px rgba(142,122,255,.12)}
+          .clubgrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important;gap:12px!important}.club,.playercard{min-width:0;padding:15px!important;border:1px solid var(--tf-line)!important;border-radius:16px!important;background:linear-gradient(145deg,#14233a,#101d31)!important;color:#e9f0ff!important}.club strong,.playercard strong{display:block;margin-bottom:7px;color:#f3f6ff!important;font-size:13px!important}.club small,.playercard small{display:block;margin:5px 0;color:#91a4c0!important;font-size:10px!important;line-height:1.5}.club .pill{display:inline-flex;margin:5px 5px 0 0!important;padding:5px 8px!important;border-radius:999px!important;background:rgba(133,113,255,.14)!important;color:#c7bdff!important;font-size:9px!important}
+          button{cursor:pointer;transition:filter .15s ease,transform .15s ease}button:hover:not(:disabled){filter:brightness(1.12)}button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.42;cursor:not-allowed}
+          button.secondary,.toolbar button{padding:9px 13px;border:1px solid rgba(145,165,204,.18)!important;border-radius:10px!important;background:rgba(122,145,184,.1)!important;color:#dce7fa!important;font-size:11px!important;font-weight:750}
+          .stats{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;margin:12px 0}.stat{padding:8px 5px;border:1px solid rgba(145,165,204,.1);border-radius:9px;background:rgba(6,15,27,.42);text-align:center}.stat b{display:block;color:#fff;font-size:13px}.stat small{font-size:8px!important}
+          .tablewrap{overflow-x:auto;border:1px solid var(--tf-line);border-radius:13px}table{width:100%;border-collapse:collapse;min-width:520px;color:#dce6f7;font-size:11px}th,td{padding:11px 9px;border-bottom:1px solid rgba(151,174,214,.1);text-align:left}th{background:rgba(120,143,190,.1);color:#98aaca;font-size:9px;letter-spacing:.08em;text-transform:uppercase}tbody tr:nth-child(even){background:rgba(117,138,178,.035)}tbody tr:hover{background:rgba(132,112,255,.08)}
+          .calendar-grid{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:5px!important}.cal-head,.cal-cell{min-width:0;padding:7px 4px!important;border:1px solid rgba(151,174,214,.1)!important;border-radius:9px!important;background:rgba(10,21,36,.7)!important;color:#dce7fa!important;font-size:9px!important}.cal-head{text-align:center;color:#8fa3c3!important}.cal-cell{min-height:68px!important}.cal-cell.today{border-color:#907cff!important;background:rgba(122,103,243,.16)!important}.cal-cell .ev{display:block;margin-top:4px;overflow:hidden;color:#a99aff!important;font-size:8px!important;text-overflow:ellipsis}
+          .foot{margin:18px 0 0!important;padding:15px!important;border-top:1px solid var(--tf-line)!important;color:#627693!important;text-align:center!important;font-size:9px!important;letter-spacing:.08em}
+          .modal{background:rgba(2,7,15,.78)!important;backdrop-filter:blur(8px)}.modalbox{border:1px solid var(--tf-line)!important;border-radius:19px!important;background:#101d31!important;color:#eaf0ff!important;box-shadow:0 25px 70px rgba(0,0,0,.45)}
+          .good{color:#69dcae!important}.warn{color:#ffcb78!important}.empty{padding:20px;color:#8498b7;text-align:center;font-size:11px}
+          @media(max-width:1050px){.app{padding:14px!important}.layout{grid-template-columns:205px minmax(0,1fr)!important;gap:14px!important}.hero{grid-template-columns:minmax(0,1fr) 250px!important;padding:21px!important}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+          @media(max-width:700px){.app{padding:9px!important}.top{top:0;gap:8px;margin-bottom:10px!important;padding:12px!important;border-radius:14px!important}.brand{font-size:15px!important}.topmeta{gap:7px;font-size:10px!important}.topmeta .badge{font-size:8px!important;padding:6px 7px}.layout{display:flex!important;flex-direction:column!important;gap:10px!important}.nav{position:sticky;top:64px;z-index:25;flex-direction:row!important;gap:5px!important;width:100%;padding:7px!important;overflow-x:auto;scrollbar-width:none;border-radius:14px!important}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 48px;width:48px!important;min-width:48px!important;min-height:46px!important;justify-content:center!important;padding:7px!important}.tf-nav-heading,.tf-nav-footer,.tf-nav-label{display:none!important}.tf-nav-icon{width:29px;height:29px;flex-basis:29px}.hero{grid-template-columns:1fr!important;gap:13px!important;min-height:0;padding:18px!important;border-radius:19px!important}.hero:before{right:-55px;bottom:-105px;width:310px;height:190px}.hero>div:first-child{padding:3px 0}.tf-crest{width:55px;height:55px;margin-bottom:12px;border-radius:15px;font-size:19px}.hero h1{font-size:27px!important}.hero>.panel{padding:15px!important}.metrics{gap:8px!important}.metric{padding:12px!important;border-radius:13px!important}.metric b{font-size:20px!important}.tf-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tf-summary-card{padding:13px;border-radius:13px}.tf-summary-value{font-size:18px}.tf-home-lower{grid-template-columns:1fr;gap:10px}.panel{padding:15px!important;border-radius:15px!important}.clubgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.club,.playercard{padding:11px!important}.stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}.event{grid-template-columns:65px minmax(0,1fr) auto!important;gap:6px!important}.toolbar input{min-width:0}.cal-cell{min-height:54px!important;padding:5px 3px!important}}
+          @media(max-width:390px){.topmeta .badge{display:none}.clubgrid{grid-template-columns:1fr!important}.tf-summary-grid{grid-template-columns:1fr 1fr}.hero .row{width:100%}.hero .row button{flex:1}}
+          @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+          CSS
+
+          cat > "$ASSETS/tf-v21.js" <<'JS'
+          (() => {
+            'use strict';
+            const byId = (id) => document.getElementById(id);
+            const game = window.TFGame;
+            const world = game && typeof game.getWorld === 'function' ? game.getWorld() : null;
+            const nav = document.querySelector('.nav');
+            const home = byId('page-home');
+            if (!nav || !home || !world || !game) {
+              console.error('TacticForge 2.1 UI: required game elements were not found.');
+              return;
+            }
+
+            const navItems = {
+              home: ['🏠', 'Обзор'],
+              clubs: ['🏟️', 'Клубы и лиги'],
+              squad: ['👥', 'Футболисты'],
+              calendar: ['📅', 'Календарь'],
+              table: ['🏆', 'Турнирная таблица'],
+              transfers: ['💶', 'Трансферы'],
+              save: ['💾', 'Сохранение']
+            };
+
+            if (!nav.querySelector('.tf-nav-heading')) {
+              const heading = document.createElement('div');
+              heading.className = 'tf-nav-heading';
+              heading.textContent = 'МЕНЮ МЕНЕДЖЕРА';
+              nav.prepend(heading);
+            }
+
+            nav.querySelectorAll('button[data-page]').forEach((button) => {
+              const key = button.dataset.page;
+              const item = navItems[key];
+              if (!item) return;
+              button.innerHTML = `<span class="tf-nav-icon" aria-hidden="true">${item[0]}</span><span class="tf-nav-label">${item[1]}</span>`;
+              button.title = item[1];
+              button.setAttribute('aria-label', item[1]);
+            });
+
+            if (!nav.querySelector('.tf-nav-footer')) {
+              const footer = document.createElement('div');
+              footer.className = 'tf-nav-footer';
+              footer.innerHTML = 'TACTICFORGE FM<br>MANAGER DESK · 2.1';
+              nav.append(footer);
+            }
+
+            const intro = home.querySelector('.hero > div:first-child');
+            if (intro && !intro.querySelector('.tf-crest')) {
+              const crest = document.createElement('div');
+              crest.className = 'tf-crest';
+              crest.setAttribute('aria-label', 'Эмблема клуба');
+              crest.textContent = 'TF';
+              intro.prepend(crest);
+            }
+
+            const pill = home.querySelector('.hero .pill');
+            if (pill) pill.textContent = 'КАРЬЕРА МЕНЕДЖЕРА · СЕЗОН';
+            const nextEventButton = byId('nextEvent');
+            const nextDayButton = byId('nextDay');
+            if (nextEventButton) nextEventButton.textContent = 'К следующему матчу  →';
+            if (nextDayButton) nextDayButton.textContent = 'Следующий день';
+
+            const metrics = home.querySelector('.metrics');
+            let summary = home.querySelector('.tf-summary-grid');
+            if (!summary && metrics) {
+              summary = document.createElement('div');
+              summary.className = 'tf-summary-grid';
+              summary.innerHTML = `
+                <article class="tf-summary-card"><span class="tf-summary-label">БЮДЖЕТ КЛУБА</span><strong class="tf-summary-value" id="tf21-budget">—</strong><small class="tf-summary-note">Доступно на трансферы</small></article>
+                <article class="tf-summary-card"><span class="tf-summary-label">СОСТАВ КОМАНДЫ</span><strong class="tf-summary-value" id="tf21-squad">—</strong><small class="tf-summary-note" id="tf21-squad-note">Футболисты основного клуба</small></article>
+                <article class="tf-summary-card"><span class="tf-summary-label">СИЛА КЛУБА</span><strong class="tf-summary-value" id="tf21-strength">—</strong><small class="tf-summary-note" id="tf21-league">Текущий чемпионат</small></article>`;
+              metrics.insertAdjacentElement('afterend', summary);
+            }
+
+            const events = byId('homeEvents');
+            const eventsPanel = events && events.closest('.panel');
+            let lower = home.querySelector('.tf-home-lower');
+            if (!lower && eventsPanel) {
+              lower = document.createElement('div');
+              lower.className = 'tf-home-lower';
+              eventsPanel.parentNode.insertBefore(lower, eventsPanel);
+              lower.append(eventsPanel);
+              const news = document.createElement('section');
+              news.className = 'panel tf-news-panel';
+              news.innerHTML = '<span class="tf-news-kicker">КЛУБНЫЙ ЦЕНТР</span><h2>Новости и дела клуба</h2><div id="tf21-news-list"></div>';
+              lower.append(news);
+            }
+
+            const money = (value) => {
+              const amount = Number(value);
+              if (!Number.isFinite(amount)) return '—';
+              if (amount >= 1000000000) return `€${(amount / 1000000000).toFixed(2).replace('.', ',')} млрд`;
+              if (amount >= 1000000) return `€${(amount / 1000000).toFixed(1).replace('.', ',')} млн`;
+              return `€${Math.round(amount).toLocaleString('ru-RU')}`;
+            };
+            const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+            const initials = (name) => String(name || 'TF').trim().split(/\s+/).slice(0, 3).map((part) => part[0] || '').join('').toUpperCase();
+
+            function refreshDashboard() {
+              const state = game.state;
+              if (!state) return;
+              const club = world.clubs.find((item) => item.id === state.managedClubId);
+              if (!club) return;
+
+              const crest = home.querySelector('.tf-crest');
+              if (crest) crest.textContent = initials(club.shortName || club.name);
+
+              const budget = byId('tf21-budget');
+              if (budget) budget.textContent = money(state.cash);
+
+              const squad = state.players.filter((player) => player.clubId === club.id);
+              const squadValue = byId('tf21-squad');
+              if (squadValue) squadValue.textContent = squad.length.toLocaleString('ru-RU');
+              const squadNote = byId('tf21-squad-note');
+              if (squadNote) {
+                const averageAge = squad.length ? (squad.reduce((total, player) => total + Number(player.age || 0), 0) / squad.length) : 0;
+                squadNote.textContent = squad.length ? `Средний возраст ${averageAge.toFixed(1).replace('.', ',')} года` : 'В клубе пока нет игроков';
+              }
+
+              const strength = byId('tf21-strength');
+              if (strength) strength.textContent = `${club.strength} / 100`;
+              const league = byId('tf21-league');
+              if (league) league.textContent = `${club.league} · ${club.city}`;
+
+              const badge = document.querySelector('.topmeta .badge');
+              if (badge) badge.textContent = 'MANAGER DESK · 2.1.0';
+              const footer = document.querySelector('.foot');
+              if (footer) footer.textContent = 'TACTICFORGE FM 2.1.0 · ОФЛАЙН-КАРЬЕРА · СОХРАНЕНИЕ НА УСТРОЙСТВЕ';
+
+              const newsList = byId('tf21-news-list');
+              if (newsList) {
+                const lastTransfer = Array.isArray(state.transferLog) && state.transferLog.length
+                  ? state.transferLog[state.transferLog.length - 1]
+                  : null;
+                const windowStatus = byId('metricWindow')?.textContent || 'Неизвестно';
+                const nextFixture = byId('nextFixture')?.innerText?.replace(/\s+/g, ' ').trim() || 'Календарь обновляется';
+                const activityTitle = lastTransfer ? 'Последняя трансферная сделка' : 'Трансферная активность';
+                const activityText = lastTransfer
+                  ? `${lastTransfer.player}: ${lastTransfer.from} → ${lastTransfer.to}. Сумма ${money(lastTransfer.fee)}.`
+                  : 'Пока нет завершённых сделок. Изучите рынок и подготовьте предложения.';
+                newsList.innerHTML = `
+                  <article class="tf-news-item"><b>Ближайший матч</b><span>${safe(nextFixture)}</span></article>
+                  <article class="tf-news-item"><b>${safe(activityTitle)}</b><span>${safe(activityText)}</span></article>
+                  <article class="tf-news-item"><b>Трансферное окно</b><span>${safe(windowStatus)}. Бюджет клуба: ${safe(money(state.cash))}.</span></article>`;
+              }
+            }
+
+            refreshDashboard();
+            const watchedIds = ['welcome', 'clubSummary', 'topDate', 'topSeason', 'metricDate', 'metricWeek', 'metricPlayers', 'metricClubs', 'metricWindow', 'windowDates', 'nextFixture', 'homeEvents', 'saveInfo'];
+            const observer = new MutationObserver(() => {
+              if (refreshQueued) return;
+              refreshQueued = true;
+              requestAnimationFrame(() => {
+                refreshQueued = false;
+                refreshDashboard();
+              });
+            });
+            let refreshQueued = false;
+            watchedIds.map(byId).filter(Boolean).forEach((element) => observer.observe(element, {
+              childList: true, characterData: true, subtree: true
+            }));
+            window.addEventListener('storage', refreshDashboard);
+            document.addEventListener('visibilitychange', () => {
+              if (!document.hidden) refreshDashboard();
+            });
+
+            if (typeof game.selfTest === 'function') {
+              const test = game.selfTest();
+              if (!test.ok) console.warn('TacticForge career self-test reported issues:', test.errors);
+              else console.info('TacticForge FM 2.1 UI connected to career engine:', test.clubs, 'clubs,', test.players, 'players.');
+            }
+          })();
+          JS
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          html_path = Path('project/app/src/main/assets/index.html')
+          html = html_path.read_text(encoding='utf-8')
+          required = ('./styles.css', './data/world.js', './app.js')
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit('Unexpected WebView entry file. Missing references: ' + ', '.join(missing))
+          if '</head>' not in html or '</body>' not in html:
+              raise SystemExit('index.html is missing its closing head/body tags')
+
+          html = html.replace('TacticForge FM 2.0.0', 'TacticForge FM 2.1.0')
+          html = html.replace('WORLD DATABASE · 2.0.0', 'MANAGER DESK · 2.1.0')
+          if 'tf-v21.css' not in html:
+              html = html.replace('</head>', '<link rel="stylesheet" href="./tf-v21.css"></head>', 1)
+          if 'tf-v21.js' not in html:
+              html = html.replace('</body>', '<script src="./tf-v21.js"></script></body>', 1)
+          html_path.write_text(html, encoding='utf-8')
+
+          css = Path('project/app/src/main/assets/tf-v21.css')
+          js = Path('project/app/src/main/assets/tf-v21.js')
+          if not css.is_file() or not js.is_file() or 'tf-v21.css' not in html or 'tf-v21.js' not in html:
+              raise SystemExit('TacticForge 2.1 interface overlay was not applied correctly')
+          print('TacticForge FM 2.1 interface overlay applied.')
+          print('Original app.js and world database were preserved.')
+          PY
+
+          node --check "$ASSETS/tf-v21.js"
+
+      - name: Configure Java JVM target 17
+        shell: bash
+        working-directory: project
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          app = Path('app')
+          groovy = app / 'build.gradle'
+          kotlin = app / 'build.gradle.kts'
+          marker = 'TacticForge CI Java 17 configuration'
+
+          if groovy.is_file():
+              build_file = groovy
+              addition = '''\n// TacticForge CI Java 17 configuration\nandroid {\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n}\n'''
+          elif kotlin.is_file():
+              build_file = kotlin
+              addition = '''\n// TacticForge CI Java 17 configuration\nandroid {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n}\n'''
+          else:
+              raise SystemExit('Android app Gradle file not found')
+
+          original = build_file.read_text(encoding='utf-8')
+          if marker not in original:
+              build_file.write_text(original.rstrip() + '\n' + addition, encoding='utf-8')
+          print('Java source and target compatibility set to 17 in', build_file)
+          PY
+
+      - name: Inspect final WebView assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          for file in index.html styles.css app.js tf-v21.css tf-v21.js data/world.js; do
+            test -s "$ASSETS/$file"
+            printf '%-20s %8s bytes\n' "$file" "$(wc -c < "$ASSETS/$file")"
+          done
+          grep -q 'tf-v21.css' "$ASSETS/index.html"
+          grep -q 'tf-v21.js' "$ASSETS/index.html"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        shell: bash
+        working-directory: project
+        run: |
+          set -euo pipefail
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon --stacktrace clean assembleDebug
+          else
+            gradle --no-daemon --stacktrace clean assembleDebug
+          fi
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          mapfile -t APKS < <(find project -type f -path '*/build/outputs/apk/debug/*.apk' -print)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one debug APK, found ${#APKS[@]}"
+            printf '%s\n' "${APKS[@]}"
+            exit 1
+          fi
+          APK="${APKS[0]}"
+          test -s "$APK"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
+          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tacticforge-badging.txt"
+          "$APKSIGNER" verify --verbose "$APK"
+          cp "$APK" artifacts/TacticForge-FM-2.1.0-debug.apk
+          sha256sum artifacts/TacticForge-FM-2.1.0-debug.apk > artifacts/SHA256SUMS.txt
+          printf 'TacticForge FM 2.1.0\n' > artifacts/BUILD_INFO.txt
+          echo 'APK verification successful.'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.1.0-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
