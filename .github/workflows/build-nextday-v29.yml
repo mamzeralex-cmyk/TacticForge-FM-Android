@@ -1,0 +1,374 @@
+name: TacticForge FM 2.5.1 Top Right Next Day Button
+
+"on":
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '.github/workflows/build-nextday-v29.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: tacticforge-fm-251-nextday-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build TacticForge FM 2.5.1 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the verified 2.5.0 Portal APK
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.0-Portal-APK
+          run-id: 47593496742
+          github-token: ${{ github.token }}
+          path: base-apk
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "build-tools;35.0.0"
+
+      - name: Create next-day control patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p patched artifacts
+          cat > patched/tf-next-day.js <<'TfnJs'
+          (() => {
+            'use strict';
+
+            const ID = 'tf-next-day-control';
+            const LABEL_PATTERN = /следующ(?:ий|его)?\s+день|след\.?\s*день|next\s+day|advance\s+day/i;
+            let sourceButton = null;
+            let busyUntil = 0;
+            let observer = null;
+
+            const normalize = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+
+            function elementLabel(element) {
+              return normalize([
+                element.textContent,
+                element.getAttribute('aria-label'),
+                element.getAttribute('title'),
+                element.value
+              ].filter(Boolean).join(' '));
+            }
+
+            function findSourceButton() {
+              const candidates = Array.from(document.querySelectorAll(
+                'button, [role="button"], a, input[type="button"], input[type="submit"]'
+              )).filter((element) =>
+                element.isConnected &&
+                element.dataset.tfNextDaySource !== 'true' &&
+                !element.closest(`#${ID}`)
+              );
+
+              const byLabel = candidates.find((element) => LABEL_PATTERN.test(elementLabel(element)));
+              if (byLabel) return byLabel;
+
+              const byHook = candidates.find((element) => {
+                const hints = normalize([
+                  element.id,
+                  typeof element.className === 'string' ? element.className : '',
+                  element.getAttribute('data-action'),
+                  element.getAttribute('data-testid')
+                ].join(' '));
+                return /(?:next|advance)[-_ ]?day|day[-_ ]?next/i.test(hints);
+              });
+
+              return byHook || null;
+            }
+
+            function moveSourceOffscreen(element) {
+              if (!element || element.dataset.tfNextDaySource === 'true') return;
+              element.dataset.tfNextDaySource = 'true';
+              element.setAttribute('aria-hidden', 'true');
+              element.style.setProperty('position', 'fixed', 'important');
+              element.style.setProperty('left', '-10000px', 'important');
+              element.style.setProperty('top', '0', 'important');
+              element.style.setProperty('width', '1px', 'important');
+              element.style.setProperty('height', '1px', 'important');
+              element.style.setProperty('min-width', '1px', 'important');
+              element.style.setProperty('min-height', '1px', 'important');
+              element.style.setProperty('padding', '0', 'important');
+              element.style.setProperty('margin', '0', 'important');
+              element.style.setProperty('opacity', '0', 'important');
+              element.style.setProperty('overflow', 'hidden', 'important');
+              element.style.setProperty('pointer-events', 'none', 'important');
+            }
+
+            function currentDate() {
+              const state = window.TFGame && window.TFGame.state;
+              return state && state.date ? String(state.date) : '';
+            }
+
+            function ensureControl() {
+              let host = document.getElementById(ID);
+              if (!host) {
+                host = document.createElement('div');
+                host.id = ID;
+                host.innerHTML = '<button type="button" class="tf-next-day-button" aria-label="Перейти к следующему дню"><span aria-hidden="true">▶</span><b>Следующий день</b></button>';
+                document.body.appendChild(host);
+                host.querySelector('button').addEventListener('click', () => {
+                  sync();
+                  if (!sourceButton || !sourceButton.isConnected || sourceButton.disabled ||
+                      sourceButton.getAttribute('aria-disabled') === 'true' || Date.now() < busyUntil) {
+                    return;
+                  }
+                  const before = currentDate();
+                  busyUntil = Date.now() + 5000;
+                  sync();
+                  sourceButton.click();
+                  const startedAt = Date.now();
+                  const waitForChange = window.setInterval(() => {
+                    const after = currentDate();
+                    if ((before && after && before !== after) || Date.now() - startedAt > 5000) {
+                      window.clearInterval(waitForChange);
+                      busyUntil = 0;
+                      sync();
+                    }
+                  }, 250);
+                });
+              }
+              return host.querySelector('button');
+            }
+
+            function sync() {
+              const control = ensureControl();
+              if (!sourceButton || !sourceButton.isConnected) {
+                sourceButton = findSourceButton();
+                if (sourceButton) moveSourceOffscreen(sourceButton);
+              }
+
+              const disabled = !sourceButton ||
+                sourceButton.disabled ||
+                sourceButton.getAttribute('aria-disabled') === 'true' ||
+                Date.now() < busyUntil;
+
+              control.disabled = Boolean(disabled);
+              control.title = sourceButton
+                ? 'Перейти к следующему игровому дню'
+                : 'Кнопка перехода станет доступна после загрузки игрового экрана';
+              control.setAttribute('aria-busy', Date.now() < busyUntil ? 'true' : 'false');
+            }
+
+            function start() {
+              if (!document.body) {
+                window.setTimeout(start, 50);
+                return;
+              }
+              sync();
+              if (!observer && document.documentElement) {
+                observer = new MutationObserver(() => sync());
+                observer.observe(document.documentElement, { childList: true, subtree: true });
+              }
+              window.setInterval(sync, 900);
+            }
+
+            if (document.readyState === 'loading') {
+              document.addEventListener('DOMContentLoaded', start, { once: true });
+            } else {
+              start();
+            }
+            console.info('TacticForge FM 2.5.1 next-day control loaded.');
+          })();
+          TfnJs
+
+          cat > patched/tf-next-day.css <<'TfnCss'
+          #tf-next-day-control {
+            position: fixed;
+            top: max(10px, env(safe-area-inset-top));
+            right: max(10px, env(safe-area-inset-right));
+            z-index: 10000;
+            pointer-events: none;
+            padding: 0;
+          }
+          #tf-next-day-control .tf-next-day-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 38px;
+            max-width: min(230px, calc(100vw - 20px));
+            padding: 8px 13px;
+            border: 1px solid rgba(133, 177, 255, .55);
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2875d8, #174a91);
+            box-shadow: 0 7px 22px rgba(0, 0, 0, .32), inset 0 1px rgba(255,255,255,.16);
+            color: #fff;
+            font: 800 11px/1.1 system-ui, sans-serif;
+            letter-spacing: .01em;
+            white-space: nowrap;
+            pointer-events: auto;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+          }
+          #tf-next-day-control .tf-next-day-button span {
+            font-size: 10px;
+            color: #dceaff;
+          }
+          #tf-next-day-control .tf-next-day-button:active {
+            transform: translateY(1px);
+            filter: brightness(1.12);
+          }
+          #tf-next-day-control .tf-next-day-button:disabled {
+            border-color: rgba(130, 148, 174, .25);
+            background: linear-gradient(135deg, #39485e, #273448);
+            color: #8d9db3;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: .8;
+          }
+          @media (max-width: 420px) {
+            #tf-next-day-control .tf-next-day-button {
+              min-height: 35px;
+              gap: 6px;
+              padding: 7px 10px;
+              font-size: 10px;
+            }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #tf-next-day-control .tf-next-day-button { transition: none; }
+          }
+          TfnCss
+
+          node --check patched/tf-next-day.js
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          base_dir = Path('base-apk')
+          apks = sorted(base_dir.rglob('*.apk'))
+          if len(apks) != 1:
+              raise SystemExit(f'Expected exactly one 2.5.0 base APK, found {len(apks)}: {apks}')
+
+          source = apks[0]
+          destination = Path('patched/TacticForge-FM-2.5.1-unsigned.apk')
+          js_data = Path('patched/tf-next-day.js').read_bytes()
+          css_data = Path('patched/tf-next-day.css').read_bytes()
+
+          with zipfile.ZipFile(source, 'r') as zin:
+              names = set(zin.namelist())
+              required = {'assets/index.html', 'assets/app.js', 'assets/tf-inbox.js', 'assets/tf-inbox.css'}
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit('2.5.0 base APK is missing required assets: ' + ', '.join(missing))
+
+              html = zin.read('assets/index.html').decode('utf-8')
+              if '</head>' not in html or '</body>' not in html:
+                  raise SystemExit('assets/index.html is missing closing head/body tags')
+              if 'tf-next-day.js' in html or 'tf-next-day.css' in html:
+                  raise SystemExit('Next-day patch already exists; refusing duplicate injection')
+
+              html = html.replace('2.5.0', '2.5.1')
+              html = html.replace('</head>', '<link rel="stylesheet" href="./tf-next-day.css"></head>', 1)
+              html = html.replace('</body>', '<script src="./tf-next-day.js"></script></body>', 1)
+
+              replaced = {
+                  'assets/index.html': html.encode('utf-8'),
+                  'assets/tf-next-day.js': js_data,
+                  'assets/tf-next-day.css': css_data,
+              }
+
+              with zipfile.ZipFile(destination, 'w') as zout:
+                  for info in zin.infolist():
+                      name = info.filename
+                      if name in replaced:
+                          continue
+                      upper = name.upper()
+                      is_signature = (
+                          upper.startswith('META-INF/') and
+                          (upper.endswith('.SF') or upper.endswith('.RSA') or
+                           upper.endswith('.DSA') or upper.endswith('.EC') or
+                           upper.endswith('/MANIFEST.MF'))
+                      )
+                      if is_signature:
+                          continue
+                      zout.writestr(info, zin.read(name))
+                  for name, data in replaced.items():
+                      zout.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
+
+          with zipfile.ZipFile(destination, 'r') as check:
+              final_names = check.namelist()
+              for name in ('assets/index.html', 'assets/tf-next-day.js', 'assets/tf-next-day.css',
+                           'assets/tf-inbox.js', 'assets/tf-inbox.css'):
+                  if final_names.count(name) != 1:
+                      raise SystemExit(f'APK asset verification failed: {name}')
+              final_html = check.read('assets/index.html').decode('utf-8')
+              if 'tf-next-day.js' not in final_html or 'tf-next-day.css' not in final_html:
+                  raise SystemExit('Next-day assets are not linked from index.html')
+              if 'tf-inbox.js' not in final_html:
+                  raise SystemExit('Portal script reference was not preserved')
+              if check.testzip() is not None:
+                  raise SystemExit('Patched APK ZIP integrity test failed')
+
+          print('Base APK:', source)
+          print('Patched APK:', destination)
+          print('Next-day JS bytes:', len(js_data), 'CSS bytes:', len(css_data))
+          print('APK ZIP integrity and all required asset references verified.')
+          PY
+
+      - name: Align and sign APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$BUILD_TOOLS/zipalign"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/tacticforge-debug.keystore" \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          "$BUILD_TOOLS/zipalign" -f -v 4 \
+            patched/TacticForge-FM-2.5.1-unsigned.apk \
+            patched/TacticForge-FM-2.5.1-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/tacticforge-debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out artifacts/TacticForge-FM-2.5.1-Next-Day-debug.apk \
+            patched/TacticForge-FM-2.5.1-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs artifacts/TacticForge-FM-2.5.1-Next-Day-debug.apk
+          "$BUILD_TOOLS/aapt" dump badging artifacts/TacticForge-FM-2.5.1-Next-Day-debug.apk > "$RUNNER_TEMP/tf-badging.txt"
+          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tf-badging.txt"
+          grep -Eq "^application:" "$RUNNER_TEMP/tf-badging.txt"
+          sha256sum artifacts/TacticForge-FM-2.5.1-Next-Day-debug.apk > artifacts/SHA256SUMS.txt
+          printf 'TacticForge FM 2.5.1 · Top-right Next Day control\n' > artifacts/BUILD_INFO.txt
+          echo 'TacticForge FM 2.5.1 APK signed and verified successfully.'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.1-Next-Day-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
