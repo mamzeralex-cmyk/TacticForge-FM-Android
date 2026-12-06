@@ -1,0 +1,663 @@
+name: TacticForge FM 2.5.2 Day Transition Experience
+
+"on":
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '.github/workflows/build-day-transition-v30.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: tacticforge-fm-252-day-transition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build TacticForge FM 2.5.2 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the verified 2.5.1 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.1-Next-Day-APK
+          run-id: 47594264060
+          github-token: ${{ github.token }}
+          path: base-apk
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "build-tools;35.0.0"
+
+      - name: Create animated day-transition patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p patched artifacts
+          cat > patched/tf-day-transition.js <<'TfnJs'
+          (() => {
+            'use strict';
+
+            if (window.__TF_DAY_TRANSITION_V30) return;
+            window.__TF_DAY_TRANSITION_V30 = true;
+
+            const OVERLAY_ID = 'tf-day-transition-overlay';
+            const CONTROL_SELECTOR = '#tf-next-day-control .tf-next-day-button';
+            const TYPE_LABELS = {
+              player: 'Игроки', club: 'Руководство', staff: 'Персонал',
+              scout: 'Скауты', other: 'Другие клубы'
+            };
+            let running = false;
+            let audioContext = null;
+
+            const stateNow = () => window.TFGame && window.TFGame.state ? window.TFGame.state : null;
+            const dateText = (value) => {
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return String(value || '');
+              const date = new Date(`${value}T12:00:00Z`);
+              return date.toLocaleDateString('ru-RU', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+              });
+            };
+            const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+
+            function softChime() {
+              try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!audioContext) audioContext = new AudioCtx();
+                if (audioContext.state === 'suspended') audioContext.resume();
+                const start = audioContext.currentTime + 0.02;
+                [587.33, 783.99].forEach((frequency, index) => {
+                  const oscillator = audioContext.createOscillator();
+                  const gain = audioContext.createGain();
+                  oscillator.type = 'sine';
+                  oscillator.frequency.value = frequency;
+                  gain.gain.setValueAtTime(0.0001, start + index * 0.13);
+                  gain.gain.exponentialRampToValueAtTime(0.045, start + index * 0.13 + 0.025);
+                  gain.gain.exponentialRampToValueAtTime(0.0001, start + index * 0.13 + 0.30);
+                  oscillator.connect(gain);
+                  gain.connect(audioContext.destination);
+                  oscillator.start(start + index * 0.13);
+                  oscillator.stop(start + index * 0.13 + 0.32);
+                });
+              } catch (_) {
+                // Audio is decorative. The transition must work without it.
+              }
+            }
+
+            function ensureOverlay() {
+              let overlay = document.getElementById(OVERLAY_ID);
+              if (overlay) return overlay;
+              overlay = document.createElement('div');
+              overlay.id = OVERLAY_ID;
+              overlay.className = 'tf-day-overlay';
+              overlay.setAttribute('role', 'dialog');
+              overlay.setAttribute('aria-modal', 'true');
+              overlay.setAttribute('aria-live', 'polite');
+              overlay.innerHTML = `
+                <section class="tf-day-card">
+                  <div class="tf-day-kicker">TACTICFORGE FM · КАРЬЕРА</div>
+                  <div class="tf-day-emblem" aria-hidden="true"><span>⚽</span></div>
+                  <div class="tf-day-stage">ОБНОВЛЕНИЕ ФУТБОЛЬНОГО МИРА</div>
+                  <h2 class="tf-day-title">Переходим к следующему дню</h2>
+                  <p class="tf-day-date"></p>
+                  <div class="tf-day-progress"><i></i></div>
+                  <p class="tf-day-status">Обновляем календарь, команду и события…</p>
+                  <div class="tf-day-summary" hidden></div>
+                  <div class="tf-day-actions" hidden></div>
+                </section>`;
+              document.body.appendChild(overlay);
+              requestAnimationFrame(() => overlay.classList.add('is-visible'));
+              return overlay;
+            }
+
+            function showIntro(date) {
+              const overlay = ensureOverlay();
+              overlay.querySelector('.tf-day-stage').textContent = 'ОБНОВЛЕНИЕ ФУТБОЛЬНОГО МИРА';
+              overlay.querySelector('.tf-day-title').textContent = 'Переходим к следующему дню';
+              overlay.querySelector('.tf-day-date').textContent = dateText(date);
+              overlay.querySelector('.tf-day-status').textContent = 'Обновляем календарь, команду и события…';
+              overlay.querySelector('.tf-day-progress').hidden = false;
+              overlay.querySelector('.tf-day-summary').hidden = true;
+              overlay.querySelector('.tf-day-actions').hidden = true;
+              overlay.querySelector('.tf-day-card').classList.remove('is-complete', 'is-error');
+            }
+
+            function showError(message) {
+              const overlay = ensureOverlay();
+              overlay.querySelector('.tf-day-stage').textContent = 'ПРОВЕРКА ПЕРЕХОДА';
+              overlay.querySelector('.tf-day-title').textContent = 'Не удалось подтвердить смену дня';
+              overlay.querySelector('.tf-day-status').textContent = message;
+              overlay.querySelector('.tf-day-progress').hidden = true;
+              overlay.querySelector('.tf-day-summary').hidden = true;
+              const actions = overlay.querySelector('.tf-day-actions');
+              actions.hidden = false;
+              actions.innerHTML = '<button type="button" class="tf-day-primary" data-tf-day-close>Закрыть</button>';
+              overlay.querySelector('.tf-day-card').classList.add('is-error');
+            }
+
+            function currentMatches(state, date) {
+              const schedule = state && state.schedule;
+              if (!schedule || typeof schedule !== 'object') return { available: false, matches: [] };
+              const clubId = state.managedClubId;
+              const matches = Object.values(schedule).flat().filter((match) =>
+                match && match.date === date && !match.played &&
+                (match.homeId === clubId || match.awayId === clubId)
+              );
+              return { available: true, matches };
+            }
+
+            function matchLabel(match, state) {
+              try {
+                const clubs = (window.TFGame.getWorld().clubs || []);
+                const home = clubs.find((club) => club.id === match.homeId);
+                const away = clubs.find((club) => club.id === match.awayId);
+                const homeName = home ? home.name : 'Хозяева';
+                const awayName = away ? away.name : 'Гости';
+                return `${homeName} — ${awayName}`;
+              } catch (_) {
+                return 'Матч первой команды';
+              }
+            }
+
+            function appendSummaryRow(container, icon, title, detail) {
+              const row = document.createElement('div');
+              row.className = 'tf-day-summary-row';
+              const symbol = document.createElement('span');
+              symbol.className = 'tf-day-summary-icon';
+              symbol.textContent = icon;
+              const copy = document.createElement('span');
+              copy.className = 'tf-day-summary-copy';
+              const heading = document.createElement('b');
+              heading.textContent = title;
+              const description = document.createElement('small');
+              description.textContent = detail;
+              copy.append(heading, description);
+              row.append(symbol, copy);
+              container.appendChild(row);
+            }
+
+            function finishTransition(newDate, beforeIds, inboxWasAvailable) {
+              const state = stateNow();
+              if (!state) return;
+              const overlay = ensureOverlay();
+              const summary = overlay.querySelector('.tf-day-summary');
+              const actions = overlay.querySelector('.tf-day-actions');
+              const card = overlay.querySelector('.tf-day-card');
+              const messages = Array.isArray(state.tfInbox)
+                ? state.tfInbox.filter((message) => message && !beforeIds.has(String(message.id)))
+                : [];
+              const unread = messages.filter((message) => message.unread).length;
+              const tasks = messages.filter((message) => message.requiresAction && !message.repliedAt).length;
+              const byType = {};
+              messages.forEach((message) => {
+                const key = TYPE_LABELS[message.type] ? message.type : 'other';
+                byType[key] = (byType[key] || 0) + 1;
+              });
+
+              overlay.querySelector('.tf-day-stage').textContent = 'КАЛЕНДАРЬ ОБНОВЛЁН';
+              overlay.querySelector('.tf-day-title').textContent = 'Новый день наступил';
+              overlay.querySelector('.tf-day-date').textContent = dateText(newDate);
+              overlay.querySelector('.tf-day-status').textContent = 'Краткая сводка событий вашей карьеры';
+              overlay.querySelector('.tf-day-progress').hidden = true;
+              summary.hidden = false;
+              summary.innerHTML = '';
+
+              if (messages.length) {
+                const detail = Object.entries(byType)
+                  .map(([key, count]) => `${TYPE_LABELS[key] || 'Другие клубы'}: ${count}`)
+                  .join(' · ');
+                appendSummaryRow(summary, '✉', `Новых сообщений: ${messages.length}`, detail);
+                if (unread) appendSummaryRow(summary, '●', 'Непрочитанные', `${unread} новых сообщений ждут вашего внимания`);
+                if (tasks) appendSummaryRow(summary, '✓', 'Требуют решения', `${tasks} сообщений требуют ответа`);
+              } else if (inboxWasAvailable) {
+                appendSummaryRow(summary, '✉', 'Портал сообщений', 'Новых сообщений за этот переход нет');
+              }
+
+              const matchInfo = currentMatches(state, newDate);
+              if (matchInfo.available && matchInfo.matches.length) {
+                const match = matchInfo.matches[0];
+                appendSummaryRow(summary, '⚽', 'Сегодня матч', matchLabel(match, state));
+                if (matchInfo.matches.length > 1) {
+                  appendSummaryRow(summary, '▦', 'Другие матчи команды', `Ещё ${matchInfo.matches.length - 1} игр запланировано на сегодня`);
+                }
+              } else if (matchInfo.available) {
+                appendSummaryRow(summary, '▦', 'Календарь команды', 'Матч первой команды на сегодня не назначен');
+              }
+
+              if (!summary.children.length) {
+                appendSummaryRow(summary, '✓', 'День обновлён', 'Календарь и состояние карьеры готовы к работе');
+              }
+
+              actions.hidden = false;
+              actions.innerHTML = '<button type="button" class="tf-day-primary" data-tf-day-close>Продолжить</button>';
+              if (messages.length) {
+                const portalButton = document.createElement('button');
+                portalButton.type = 'button';
+                portalButton.className = 'tf-day-secondary';
+                portalButton.dataset.tfDayPortal = 'true';
+                portalButton.textContent = 'Открыть портал';
+                actions.appendChild(portalButton);
+              }
+              card.classList.add('is-complete');
+              softChime();
+            }
+
+            function beginTransition() {
+              if (running) return;
+              const state = stateNow();
+              if (!state || !state.date) return;
+              const startDate = String(state.date);
+              const beforeIds = new Set((Array.isArray(state.tfInbox) ? state.tfInbox : [])
+                .map((message) => String(message && message.id)));
+              const inboxWasAvailable = Array.isArray(state.tfInbox);
+              try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !audioContext) audioContext = new AudioCtx();
+                if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+              } catch (_) {
+                // Audio remains optional on WebView builds without Web Audio support.
+              }
+              running = true;
+              showIntro(startDate);
+
+              const startedAt = Date.now();
+              let changedDate = '';
+              const dateWatcher = window.setInterval(() => {
+                const latest = stateNow();
+                const value = latest && latest.date ? String(latest.date) : '';
+                if (value && value !== startDate) {
+                  changedDate = value;
+                  window.clearInterval(dateWatcher);
+                  const overlay = ensureOverlay();
+                  overlay.querySelector('.tf-day-stage').textContent = 'ДАТА ИЗМЕНИЛАСЬ';
+                  overlay.querySelector('.tf-day-title').textContent = 'Готовим новый игровой день';
+                  overlay.querySelector('.tf-day-date').textContent = dateText(changedDate);
+                  overlay.querySelector('.tf-day-status').textContent = 'Собираем сообщения и проверяем календарь…';
+
+                  const settleStarted = Date.now();
+                  const settleWatcher = window.setInterval(() => {
+                    const current = stateNow();
+                    const inboxReady = !Array.isArray(current && current.tfInbox) ||
+                      String(current.tfInboxLastDate || '') === String(current.date || '');
+                    const waitedEnough = Date.now() - settleStarted >= 1300;
+                    if ((inboxReady && waitedEnough) || Date.now() - settleStarted >= 4500) {
+                      window.clearInterval(settleWatcher);
+                      finishTransition(changedDate, beforeIds, inboxWasAvailable);
+                    }
+                  }, 150);
+                  return;
+                }
+                if (Date.now() - startedAt > 10000) {
+                  window.clearInterval(dateWatcher);
+                  showError('Игровая дата не изменилась. Закройте окно и проверьте состояние карьеры.');
+                  running = false;
+                }
+              }, 120);
+            }
+
+            document.addEventListener('click', (event) => {
+              const target = event.target instanceof Element ? event.target.closest(CONTROL_SELECTOR) : null;
+              if (!target || target.disabled || running) return;
+              beginTransition();
+            }, true);
+
+            document.addEventListener('click', (event) => {
+              const close = event.target instanceof Element ? event.target.closest('[data-tf-day-close]') : null;
+              if (close) {
+                const overlay = document.getElementById(OVERLAY_ID);
+                if (overlay) {
+                  overlay.classList.remove('is-visible');
+                  window.setTimeout(() => overlay.remove(), 220);
+                }
+                running = false;
+                return;
+              }
+              const portal = event.target instanceof Element ? event.target.closest('[data-tf-day-portal]') : null;
+              if (portal) {
+                const overlay = document.getElementById(OVERLAY_ID);
+                if (overlay) {
+                  overlay.classList.remove('is-visible');
+                  window.setTimeout(() => overlay.remove(), 220);
+                }
+                running = false;
+                const portalButton = document.querySelector('.tf-inbox-nav');
+                if (portalButton) window.setTimeout(() => portalButton.click(), 230);
+              }
+            });
+
+            console.info('TacticForge FM 2.5.2 day-transition experience loaded.');
+          })();
+          TfnJs
+
+          cat > patched/tf-day-transition.css <<'TfnCss'
+          #tf-day-transition-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 20000;
+            display: grid;
+            place-items: center;
+            padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+            background: rgba(3, 8, 17, .82);
+            -webkit-backdrop-filter: blur(9px);
+            backdrop-filter: blur(9px);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .24s ease, visibility .24s ease;
+          }
+          #tf-day-transition-overlay.is-visible { opacity: 1; visibility: visible; }
+          #tf-day-transition-overlay .tf-day-card {
+            position: relative;
+            width: min(100%, 430px);
+            max-height: min(88vh, 690px);
+            overflow: auto;
+            padding: 22px 19px 18px;
+            border: 1px solid rgba(126, 164, 221, .28);
+            border-radius: 20px;
+            background: radial-gradient(circle at 50% 0, rgba(53, 105, 176, .25), transparent 42%), linear-gradient(155deg, #14243a, #0a1423 72%);
+            box-shadow: 0 25px 90px rgba(0,0,0,.58), inset 0 1px rgba(255,255,255,.07);
+            color: #edf4ff;
+            text-align: center;
+            transform: translateY(18px) scale(.97);
+            transition: transform .32s cubic-bezier(.2,.8,.2,1);
+          }
+          #tf-day-transition-overlay.is-visible .tf-day-card { transform: translateY(0) scale(1); }
+          #tf-day-transition-overlay .tf-day-kicker {
+            color: #86a9d8;
+            font: 850 9px/1.2 system-ui, sans-serif;
+            letter-spacing: .2em;
+          }
+          #tf-day-transition-overlay .tf-day-emblem {
+            display: grid;
+            place-items: center;
+            width: 66px;
+            height: 66px;
+            margin: 18px auto 13px;
+            border: 1px solid rgba(137, 183, 245, .3);
+            border-radius: 19px;
+            background: linear-gradient(145deg, rgba(54, 114, 191, .32), rgba(31, 57, 91, .35));
+            box-shadow: 0 0 34px rgba(56, 126, 213, .19), inset 0 1px rgba(255,255,255,.08);
+          }
+          #tf-day-transition-overlay .tf-day-emblem span {
+            display: inline-block;
+            font-size: 30px;
+            animation: tf-day-float 1.8s ease-in-out infinite;
+          }
+          #tf-day-transition-overlay .tf-day-stage {
+            color: #7e9bc0;
+            font: 900 8px/1.3 system-ui, sans-serif;
+            letter-spacing: .16em;
+          }
+          #tf-day-transition-overlay .tf-day-title {
+            margin: 8px 0 6px;
+            color: #f3f7ff;
+            font: 850 21px/1.18 system-ui, sans-serif;
+          }
+          #tf-day-transition-overlay .tf-day-date {
+            margin: 0 0 17px;
+            color: #a9bfdc;
+            font: 650 12px/1.4 system-ui, sans-serif;
+            text-transform: capitalize;
+          }
+          #tf-day-transition-overlay .tf-day-progress {
+            width: 100%;
+            height: 5px;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(132, 159, 198, .16);
+          }
+          #tf-day-transition-overlay .tf-day-progress i {
+            display: block;
+            width: 38%;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #3985df, #7cc5ff);
+            box-shadow: 0 0 14px rgba(89, 169, 255, .6);
+            animation: tf-day-progress 1.45s ease-in-out infinite;
+          }
+          #tf-day-transition-overlay .tf-day-status {
+            margin: 12px 0 0;
+            color: #8299b8;
+            font: 550 10px/1.45 system-ui, sans-serif;
+          }
+          #tf-day-transition-overlay .tf-day-summary {
+            display: grid;
+            gap: 7px;
+            margin-top: 16px;
+            text-align: left;
+          }
+          #tf-day-transition-overlay .tf-day-summary[hidden] { display: none; }
+          #tf-day-transition-overlay .tf-day-summary-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 9px 10px;
+            border: 1px solid rgba(136, 166, 207, .14);
+            border-radius: 11px;
+            background: rgba(118, 150, 195, .07);
+          }
+          #tf-day-transition-overlay .tf-day-summary-icon {
+            display: grid;
+            place-items: center;
+            flex: 0 0 30px;
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: rgba(65, 123, 194, .19);
+            color: #acd0ff;
+            font-size: 15px;
+          }
+          #tf-day-transition-overlay .tf-day-summary-copy { display: grid; gap: 3px; min-width: 0; }
+          #tf-day-transition-overlay .tf-day-summary-copy b {
+            color: #e8f1ff;
+            font: 800 10px/1.25 system-ui, sans-serif;
+          }
+          #tf-day-transition-overlay .tf-day-summary-copy small {
+            color: #91a7c5;
+            font: 550 9px/1.35 system-ui, sans-serif;
+            overflow-wrap: anywhere;
+          }
+          #tf-day-transition-overlay .tf-day-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 17px;
+          }
+          #tf-day-transition-overlay .tf-day-actions[hidden] { display: none; }
+          #tf-day-transition-overlay .tf-day-actions button {
+            min-height: 39px;
+            padding: 9px 15px;
+            border-radius: 10px;
+            font: 850 10px/1 system-ui, sans-serif;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+          }
+          #tf-day-transition-overlay .tf-day-primary {
+            min-width: 145px;
+            border: 1px solid rgba(133, 186, 255, .45);
+            background: linear-gradient(135deg, #347fd4, #1d559c);
+            color: #fff;
+            box-shadow: 0 7px 20px rgba(24, 88, 159, .25);
+          }
+          #tf-day-transition-overlay .tf-day-secondary {
+            border: 1px solid rgba(144, 170, 207, .22);
+            background: rgba(94, 122, 161, .13);
+            color: #bfd1ea;
+          }
+          #tf-day-transition-overlay .tf-day-card.is-complete .tf-day-emblem {
+            border-color: rgba(103, 210, 169, .32);
+            background: linear-gradient(145deg, rgba(53, 154, 119, .27), rgba(31, 79, 74, .3));
+          }
+          #tf-day-transition-overlay .tf-day-card.is-complete .tf-day-emblem span {
+            animation: tf-day-arrive .55s cubic-bezier(.2,.8,.2,1) both;
+          }
+          #tf-day-transition-overlay .tf-day-card.is-error .tf-day-emblem {
+            border-color: rgba(237, 142, 128, .35);
+            background: rgba(160, 68, 61, .19);
+          }
+          @keyframes tf-day-progress {
+            0% { transform: translateX(-115%); }
+            100% { transform: translateX(280%); }
+          }
+          @keyframes tf-day-float {
+            0%, 100% { transform: translateY(0) rotate(-5deg); }
+            50% { transform: translateY(-4px) rotate(5deg); }
+          }
+          @keyframes tf-day-arrive {
+            0% { transform: scale(.65) rotate(-18deg); }
+            65% { transform: scale(1.16) rotate(7deg); }
+            100% { transform: scale(1) rotate(0); }
+          }
+          @media (max-width: 390px) {
+            #tf-day-transition-overlay .tf-day-card { padding: 18px 13px 14px; border-radius: 16px; }
+            #tf-day-transition-overlay .tf-day-title { font-size: 18px; }
+            #tf-day-transition-overlay .tf-day-emblem { width: 56px; height: 56px; margin: 14px auto 10px; }
+            #tf-day-transition-overlay .tf-day-summary-row { padding: 8px; gap: 8px; }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #tf-day-transition-overlay, #tf-day-transition-overlay .tf-day-card { transition: none; }
+            #tf-day-transition-overlay .tf-day-emblem span, #tf-day-transition-overlay .tf-day-progress i { animation: none; }
+          }
+          TfnCss
+
+          node --check patched/tf-day-transition.js
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          base_dir = Path('base-apk')
+          apks = sorted(base_dir.rglob('*.apk'))
+          if len(apks) != 1:
+              raise SystemExit(f'Expected exactly one 2.5.1 base APK, found {len(apks)}: {apks}')
+          source = apks[0]
+          destination = Path('patched/TacticForge-FM-2.5.2-unsigned.apk')
+          js_data = Path('patched/tf-day-transition.js').read_bytes()
+          css_data = Path('patched/tf-day-transition.css').read_bytes()
+
+          with zipfile.ZipFile(source, 'r') as zin:
+              names = set(zin.namelist())
+              required = {
+                  'assets/index.html', 'assets/app.js', 'assets/tf-inbox.js',
+                  'assets/tf-inbox.css', 'assets/tf-next-day.js', 'assets/tf-next-day.css'
+              }
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit('2.5.1 base APK is missing required assets: ' + ', '.join(missing))
+              html = zin.read('assets/index.html').decode('utf-8')
+              if '</head>' not in html or '</body>' not in html:
+                  raise SystemExit('assets/index.html is missing closing head/body tags')
+              if 'tf-day-transition.js' in html or 'tf-day-transition.css' in html:
+                  raise SystemExit('Day-transition patch already exists; refusing duplicate injection')
+              html = html.replace('2.5.1', '2.5.2')
+              html = html.replace('</head>', '<link rel="stylesheet" href="./tf-day-transition.css"></head>', 1)
+              html = html.replace('</body>', '<script src="./tf-day-transition.js"></script></body>', 1)
+
+              replaced = {
+                  'assets/index.html': html.encode('utf-8'),
+                  'assets/tf-day-transition.js': js_data,
+                  'assets/tf-day-transition.css': css_data,
+              }
+              with zipfile.ZipFile(destination, 'w') as zout:
+                  for info in zin.infolist():
+                      name = info.filename
+                      if name in replaced:
+                          continue
+                      upper = name.upper()
+                      is_signature = (
+                          upper.startswith('META-INF/') and
+                          (upper.endswith('.SF') or upper.endswith('.RSA') or
+                           upper.endswith('.DSA') or upper.endswith('.EC') or
+                           upper.endswith('/MANIFEST.MF'))
+                      )
+                      if is_signature:
+                          continue
+                      zout.writestr(info, zin.read(name))
+                  for name, data in replaced.items():
+                      zout.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
+
+          with zipfile.ZipFile(destination, 'r') as check:
+              final_names = check.namelist()
+              required_final = required | {'assets/tf-day-transition.js', 'assets/tf-day-transition.css'}
+              for name in required_final:
+                  if final_names.count(name) != 1:
+                      raise SystemExit(f'APK asset verification failed: {name}')
+              final_html = check.read('assets/index.html').decode('utf-8')
+              if 'tf-day-transition.js' not in final_html or 'tf-day-transition.css' not in final_html:
+                  raise SystemExit('Day-transition assets are not linked from index.html')
+              if 'tf-next-day.js' not in final_html or 'tf-inbox.js' not in final_html:
+                  raise SystemExit('Existing next-day or Portal script reference was not preserved')
+              if check.testzip() is not None:
+                  raise SystemExit('Patched APK ZIP integrity test failed')
+
+          print('Base APK:', source)
+          print('Patched APK:', destination)
+          print('Transition JS bytes:', len(js_data), 'CSS bytes:', len(css_data))
+          print('APK ZIP integrity and all required asset references verified.')
+          PY
+
+      - name: Align and sign APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$BUILD_TOOLS/zipalign"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/tacticforge-debug.keystore" \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          "$BUILD_TOOLS/zipalign" -f -v 4 \
+            patched/TacticForge-FM-2.5.2-unsigned.apk \
+            patched/TacticForge-FM-2.5.2-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/tacticforge-debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out artifacts/TacticForge-FM-2.5.2-Day-Transition-debug.apk \
+            patched/TacticForge-FM-2.5.2-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs artifacts/TacticForge-FM-2.5.2-Day-Transition-debug.apk
+          "$BUILD_TOOLS/aapt" dump badging artifacts/TacticForge-FM-2.5.2-Day-Transition-debug.apk > "$RUNNER_TEMP/tf-badging.txt"
+          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tf-badging.txt"
+          grep -Eq '^application:' "$RUNNER_TEMP/tf-badging.txt"
+          sha256sum artifacts/TacticForge-FM-2.5.2-Day-Transition-debug.apk > artifacts/SHA256SUMS.txt
+          printf 'TacticForge FM 2.5.2 · Animated day transition and daily summary\n' > artifacts/BUILD_INFO.txt
+          echo 'TacticForge FM 2.5.2 APK signed and verified successfully.'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.2-Day-Transition-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
