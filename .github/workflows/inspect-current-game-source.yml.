@@ -13,26 +13,25 @@ permissions:
 
 jobs:
   inspect:
-    name: Inspect current game source
+    name: Deep source inspection
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Prepare inspection
         shell: bash
         run: |
           set -euo pipefail
 
+          python3 --version
           mkdir -p inspection/report
 
-          echo "Repository inspection started."
-          echo "Branch: $GITHUB_REF_NAME"
-          echo "Commit: $GITHUB_SHA"
-
-      - name: Inspect repository and archives
+      - name: Analyze game source
         shell: bash
         run: |
           set -euo pipefail
@@ -42,175 +41,361 @@ jobs:
           import re
           import zipfile
           from pathlib import Path
+          from collections import Counter
 
-          root = Path(".")
-          output = Path("inspection/report")
-          output.mkdir(parents=True, exist_ok=True)
+          ROOT = Path(".")
+          OUT = Path("inspection/report")
+          OUT.mkdir(parents=True, exist_ok=True)
 
-          report = []
-          matches = []
+          MAX_FILE_SIZE = 5 * 1024 * 1024
+          MAX_ARCHIVE_TOTAL = 100 * 1024 * 1024
+          MAX_ARCHIVE_FILES = 5000
 
-          ignored = {
+          IGNORE = {
               ".git",
-              "inspection",
+              "node_modules",
               "__pycache__",
-              "node_modules"
+              ".gradle",
+              "build",
+              "inspection"
           }
 
-          source_extensions = {
-              ".html", ".htm", ".js", ".css",
-              ".json", ".xml", ".java", ".kt",
-              ".gradle", ".kts"
+          SOURCE_EXT = {
+              ".html", ".htm", ".js", ".mjs",
+              ".css", ".json", ".xml",
+              ".java", ".kt", ".gradle", ".kts"
           }
 
-          patterns = re.compile(
-              r"match|fixture|kickoff|simulate|nextday|"
-              r"tactic|player|score|goal|canvas|"
-              r"matchengine|match_engine",
+          KEYWORDS = re.compile(
+              r"match|fixture|kickoff|simulate|"
+              r"nextday|tactic|player|score|goal|"
+              r"canvas|webview|javascriptinterface|"
+              r"matchengine|match_engine|"
+              r"startmatch|matchscreen",
               re.IGNORECASE
           )
 
-          def ignored_path(path):
-              return any(part in ignored for part in path.parts)
+          HTML_FILES = []
+          JS_FILES = []
+          ANDROID_FILES = []
+          ARCHIVES = []
+          MATCHES = []
+          ERRORS = []
+          FILES = []
+          COUNTS = Counter()
 
-          def add_source(name, content):
-              if not patterns.search(name):
-                  pass
+          def ignored(path):
+              return any(part in IGNORE for part in path.parts)
 
-              try:
-                  lines = content.decode(
-                      "utf-8", errors="replace"
-                  ).splitlines()
-              except Exception:
+          def add_source(name, data):
+              if len(data) > MAX_FILE_SIZE:
+                  ERRORS.append(
+                      f"Skipped oversized source: {name}"
+                  )
                   return
 
-              for number, line in enumerate(lines, 1):
-                  if patterns.search(line):
-                      matches.append(
-                          f"{name}:{number}: {line[:500]}"
+              text = data.decode(
+                  "utf-8",
+                  errors="replace"
+              )
+
+              suffix = Path(name).suffix.lower()
+
+              if suffix in {".html", ".htm"}:
+                  HTML_FILES.append(name)
+
+              if suffix in {".js", ".mjs"}:
+                  JS_FILES.append(name)
+
+              if Path(name).name == "AndroidManifest.xml":
+                  ANDROID_FILES.append(name)
+
+              for number, line in enumerate(
+                  text.splitlines(), 1
+              ):
+                  if KEYWORDS.search(line):
+                      MATCHES.append(
+                          f"{name}:{number}: {line[:350]}"
                       )
 
-          report.append("# TacticForge source inspection")
-          report.append("")
-          report.append(f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}")
-          report.append(f"Branch: {os.environ.get('GITHUB_REF_NAME', 'unknown')}")
-          report.append("")
-
-          files = []
-
-          for path in root.rglob("*"):
-              if not path.is_file() or ignored_path(path):
-                  continue
-
-              files.append(path)
-
-          files.sort()
-
-          report.append("## Repository files")
-          report.append("")
-
-          for path in files:
-              report.append(str(path))
-
-              if path.suffix.lower() in source_extensions:
-                  try:
-                      add_source(
-                          str(path),
-                          path.read_bytes()
-                      )
-                  except Exception as error:
-                      report.append(
-                          f"READ ERROR: {path}: {error}"
-                      )
-
-          report.append("")
-          report.append("## ZIP archives")
-          report.append("")
-
-          archives = [
-              path for path in files
-              if path.suffix.lower() == ".zip"
-          ]
-
-          if not archives:
-              report.append("No ZIP archives found.")
-
-          for archive in archives:
-              report.append(f"### {archive}")
-              report.append("")
+          def inspect_archive(path):
+              ARCHIVES.append(str(path))
 
               try:
-                  with zipfile.ZipFile(archive) as zf:
-                      entries = zf.infolist()
+                  with zipfile.ZipFile(path) as archive:
+                      entries = archive.infolist()
+
+                      if len(entries) > MAX_ARCHIVE_FILES:
+                          ERRORS.append(
+                              f"Archive file limit exceeded: {path}"
+                          )
+                          return
+
+                      total = 0
 
                       for entry in entries:
                           if entry.is_dir():
                               continue
 
                           name = entry.filename
-                          report.append(name)
-
                           suffix = Path(name).suffix.lower()
 
-                          if suffix in source_extensions:
-                              try:
-                                  add_source(
-                                      f"{archive}!/{name}",
-                                      zf.read(entry)
-                                  )
-                              except Exception as error:
-                                  report.append(
-                                      f"READ ERROR: {name}: {error}"
-                                  )
+                          if suffix not in SOURCE_EXT:
+                              continue
+
+                          if entry.file_size > MAX_FILE_SIZE:
+                              continue
+
+                          total += entry.file_size
+
+                          if total > MAX_ARCHIVE_TOTAL:
+                              ERRORS.append(
+                                  f"Archive scan size limit reached: {path}"
+                              )
+                              break
+
+                          try:
+                              data = archive.read(entry)
+                              add_source(
+                                  f"{path}!/{name}",
+                                  data
+                              )
+                          except Exception as error:
+                              ERRORS.append(
+                                  f"Archive read error: {name}: {error}"
+                              )
 
               except Exception as error:
-                  report.append(
-                      f"ARCHIVE ERROR: {error}"
+                  ERRORS.append(
+                      f"Invalid archive {path}: {error}"
                   )
 
-              report.append("")
+          def walk_repository():
+              for current, dirs, filenames in os.walk(ROOT):
+                  dirs[:] = [
+                      d for d in dirs
+                      if d not in IGNORE
+                  ]
 
-          report.append("## Match-related code")
-          report.append("")
+                  for filename in filenames:
+                      path = Path(current) / filename
 
-          if matches:
-              report.extend(matches[:3000])
-              report.append("")
+                      if ignored(path):
+                          continue
+
+                      FILES.append(str(path))
+                      COUNTS[path.suffix.lower()] += 1
+
+                      if path.suffix.lower() == ".zip":
+                          inspect_archive(path)
+                          continue
+
+                      if path.suffix.lower() in SOURCE_EXT:
+                          try:
+                              if path.stat().st_size > MAX_FILE_SIZE:
+                                  continue
+
+                              add_source(
+                                  str(path),
+                                  path.read_bytes()
+                              )
+                          except Exception as error:
+                              ERRORS.append(
+                                  f"Read error {path}: {error}"
+                              )
+
+          walk_repository()
+
+          # Search HTML files for connected JavaScript files.
+          HTML_LINKS = []
+
+          script_pattern = re.compile(
+              r'<script[^>]+src=["\']([^"\']+)',
+              re.IGNORECASE
+          )
+
+          for html in HTML_FILES:
+              if "!/" in html:
+                  continue
+
+              try:
+                  content = Path(html).read_text(
+                      encoding="utf-8",
+                      errors="replace"
+                  )
+
+                  for script in script_pattern.findall(content):
+                      HTML_LINKS.append(
+                          f"{html} -> {script}"
+                      )
+              except Exception:
+                  pass
+
+          # Rank likely game entry points.
+          candidates = []
+
+          for name in HTML_FILES:
+              lower = name.lower()
+              score = 0
+
+              if "index.html" in lower:
+                  score += 10
+
+              if "game" in lower:
+                  score += 5
+
+              if "match" in lower:
+                  score += 5
+
+              if "main" in lower:
+                  score += 3
+
+              if "assets" in lower:
+                  score += 2
+
+              candidates.append((score, name))
+
+          candidates.sort(
+              key=lambda item: (-item[0], item[1])
+          )
+
+          report = []
+
+          report.extend([
+              "# TacticForge Deep Source Inspection",
+              "",
+              f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}",
+              f"Branch: {os.environ.get('GITHUB_REF_NAME', 'unknown')}",
+              "",
+              "## Repository statistics",
+              "",
+              f"Total files: {len(FILES)}",
+              f"HTML files: {len(HTML_FILES)}",
+              f"JavaScript files: {len(JS_FILES)}",
+              f"ZIP archives: {len(ARCHIVES)}",
+              f"Matching code lines: {len(MATCHES)}",
+              "",
+              "## File extensions",
+              ""
+          ])
+
+          for extension, count in COUNTS.most_common():
               report.append(
-                  f"Total matching lines: {len(matches)}"
+                  f"{extension or '[no extension]'}: {count}"
               )
-          else:
+
+          report.extend([
+              "",
+              "## HTML files",
+              ""
+          ])
+
+          report.extend(HTML_FILES or ["None found"])
+
+          report.extend([
+              "",
+              "## JavaScript files",
+              ""
+          ])
+
+          report.extend(JS_FILES or ["None found"])
+
+          report.extend([
+              "",
+              "## Android manifests",
+              ""
+          ])
+
+          report.extend(ANDROID_FILES or ["None found"])
+
+          report.extend([
+              "",
+              "## Likely game entry points",
+              ""
+          ])
+
+          for score, name in candidates[:100]:
               report.append(
-                  "No matching code lines found."
+                  f"Score {score}: {name}"
               )
 
-          report.append("")
-          report.append("## Summary")
-          report.append("")
-          report.append(f"Repository files: {len(files)}")
-          report.append(f"ZIP archives: {len(archives)}")
-          report.append(f"Matching code lines: {len(matches)}")
+          report.extend([
+              "",
+              "## HTML JavaScript connections",
+              ""
+          ])
 
-          (output / "REPORT.md").write_text(
+          report.extend(
+              HTML_LINKS[:1000] or ["No script links found"]
+          )
+
+          report.extend([
+              "",
+              "## ZIP archives",
+              ""
+          ])
+
+          report.extend(
+              ARCHIVES or ["No ZIP archives found"]
+          )
+
+          report.extend([
+              "",
+              "## Match-related code",
+              ""
+          ])
+
+          report.extend(
+              MATCHES[:5000] or ["No matching code found"]
+          )
+
+          report.extend([
+              "",
+              "## Inspection errors and warnings",
+              ""
+          ])
+
+          report.extend(
+              ERRORS or ["No errors detected"]
+          )
+
+          (OUT / "REPORT.md").write_text(
               "\n".join(report),
               encoding="utf-8"
           )
 
-          (output / "MATCH_CODE.txt").write_text(
-              "\n".join(matches[:3000]),
+          (OUT / "MATCH_CODE.txt").write_text(
+              "\n".join(MATCHES[:5000]),
               encoding="utf-8"
           )
 
-          print("Inspection completed.")
-          print(f"Repository files: {len(files)}")
-          print(f"ZIP archives: {len(archives)}")
-          print(f"Matching lines: {len(matches)}")
+          (OUT / "HTML_FILES.txt").write_text(
+              "\n".join(HTML_FILES),
+              encoding="utf-8"
+          )
+
+          (OUT / "JS_FILES.txt").write_text(
+              "\n".join(JS_FILES),
+              encoding="utf-8"
+          )
+
+          (OUT / "HTML_SCRIPT_LINKS.txt").write_text(
+              "\n".join(HTML_LINKS),
+              encoding="utf-8"
+          )
+
+          print("Deep inspection completed.")
+          print(f"HTML: {len(HTML_FILES)}")
+          print(f"JavaScript: {len(JS_FILES)}")
+          print(f"Archives: {len(ARCHIVES)}")
+          print(f"Matches: {len(MATCHES)}")
+          print(f"Warnings: {len(ERRORS)}")
           PY
 
-      - name: Upload inspection results
+      - name: Upload inspection report
         uses: actions/upload-artifact@v4
         with:
-          name: TacticForge-Source-Inspection
+          name: TacticForge-Deep-Source-Inspection
           path: inspection/report/
           if-no-files-found: error
           retention-days: 7
