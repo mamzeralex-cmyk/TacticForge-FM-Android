@@ -1,0 +1,56 @@
+name: Find TacticForge 2.5.1 Sources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  search-history:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Search commit history
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "=== RECENT COMMITS ==="
+          git log --all -n 100 \
+            --date=short \
+            --pretty=format:"%h | %ad | %s"
+
+          echo
+          echo "=== COMMITS MENTIONING 2.5.1 ==="
+          git log --all --oneline \
+            --grep="2.5.1" \
+            -i
+
+          echo
+          echo "=== FILES WITH 2.5.1 IN THEIR NAMES ==="
+          git log --all --name-only --pretty=format: \
+            | sort -u \
+            | grep -Ei '2[._-]5[._-]1|2\.5' \
+            || true
+
+          echo
+          echo "=== HTML AND JS FILES IN CURRENT MAIN ==="
+          find . -type f \
+            \( -name "*.html" -o -name "*.js" -o -name "*.kt" \) \
+            -not -path "./.git/*" \
+            | sort
+
+          echo
+          echo "=== VERSION MARKERS IN CURRENT FILES ==="
+          grep -RniE \
+            '2\.5\.1|2\.5\.0|Следующий день|Профиль менеджера|Профиль футболиста' \
+            --include="*.html" \
+            --include="*.js" \
+            --exclude-dir=.git \
+            . || true
