@@ -1,0 +1,32 @@
+TACTICFORGE INNER ANDROID ARCHIVE REPORT
+
+INNER ARCHIVE: TacticForge-FM-Android-Project-2.0.0.zip
+FILES: 11
+
+CONTENTS:
+tfandroid/settings.gradle.kts [275 bytes]
+tfandroid/gradle.properties [103 bytes]
+tfandroid/build.gradle.kts [142 bytes]
+tfandroid/app/build.gradle.kts [339 bytes]
+tfandroid/app/src/main/AndroidManifest.xml [747 bytes]
+tfandroid/app/src/main/assets/app.js [25231 bytes]
+tfandroid/app/src/main/assets/index.html [6872 bytes]
+tfandroid/app/src/main/assets/styles.css [5807 bytes]
+tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt [1414 bytes]
+tfandroid/app/src/main/assets/data/world.json [44601 bytes]
+tfandroid/app/src/main/assets/data/world.js [30995 bytes]
+
+GRADLE AND ANDROID FILES:
+FOUND: tfandroid/settings.gradle.kts
+FOUND: tfandroid/gradle.properties
+FOUND: tfandroid/build.gradle.kts
+FOUND: tfandroid/app/build.gradle.kts
+FOUND: tfandroid/app/src/main/AndroidManifest.xml
+FOUND: tfandroid/app/src/main/java/com/mamzerov/tacticforge/MainActivity.kt
+
+HTML CHECK:
+HTML: tfandroid/app/src/main/assets/index.html
+SIZE: 6872 bytes
+INLINE CSS: False
+INLINE JS: True
+CANVAS: False
