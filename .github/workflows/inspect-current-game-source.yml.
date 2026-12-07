@@ -2,15 +2,9 @@ name: Inspect TacticForge Game Source
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/inspect-current-game-source.yml"
-      - "TacticForge-FM-2.0.0-Repository-Update.zip"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   inspect:
@@ -22,396 +16,108 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Inspect project archive
+      - name: Find Android archive
         shell: bash
         run: |
           set -euo pipefail
 
-          python3 <<'PY'
-          import io
-          import re
-          import shutil
-          import stat
-          import zipfile
-          from pathlib import Path, PurePosixPath
-
-          archive_path = Path(
-              "TacticForge-FM-2.0.0-Repository-Update.zip"
-          )
-
-          if not archive_path.is_file():
-              raise SystemExit(
-                  "ERROR: Project archive not found: "
-                  + str(archive_path)
-              )
-
-          reports = []
-          candidates = []
-
-          def inspect_archive(data, label, depth=0):
-              if depth > 3:
-                  return
-
-              try:
-                  archive = zipfile.ZipFile(io.BytesIO(data))
-              except zipfile.BadZipFile:
-                  return
-
-              with archive:
-                  members = archive.infolist()
-                  files = {}
-
-                  reports.append(
-                      (label, [m.filename for m in members[:200]])
-                  )
-
-                  for member in members:
-                      path = PurePosixPath(member.filename)
-
-                      if (
-                          path.is_absolute()
-                          or ".." in path.parts
-                          or "\\" in member.filename
-                      ):
-                          raise SystemExit(
-                              "Unsafe archive path: "
-                              + member.filename
-                          )
-
-                      if stat.S_ISLNK(
-                          member.external_attr >> 16
-                      ):
-                          raise SystemExit(
-                              "Symbolic link rejected: "
-                              + member.filename
-                          )
-
-                      if not member.is_dir():
-                          files[path.parts] = member
-
-                  marker = (
-                      "app",
-                      "src",
-                      "main",
-                      "AndroidManifest.xml"
-                  )
-
-                  for parts in files:
-                      if len(parts) < 4:
-                          continue
-
-                      if parts[-4:] != marker:
-                          continue
-
-                      root = parts[:-4]
-
-                      gradle_files = [
-                          root + ("build.gradle",),
-                          root + ("build.gradle.kts",),
-                      ]
-
-                      app_gradle_files = [
-                          root + ("app", "build.gradle"),
-                          root + ("app", "build.gradle.kts"),
-                      ]
-
-                      settings_files = [
-                          root + ("settings.gradle",),
-                          root + ("settings.gradle.kts",),
-                      ]
-
-                      if (
-                          any(p in files for p in gradle_files)
-                          and any(p in files for p in app_gradle_files)
-                          and any(p in files for p in settings_files)
-                      ):
-                          candidates.append({
-                              "data": data,
-                              "root": root,
-                              "label": label,
-                          })
-
-                  for member in members:
-                      if (
-                          not member.is_dir()
-                          and member.filename.lower().endswith(".zip")
-                      ):
-                          inspect_archive(
-                              archive.read(member),
-                              label + " -> " + member.filename,
-                              depth + 1
-                          )
-
-          inspect_archive(
-              archive_path.read_bytes(),
-              archive_path.name
-          )
-
-          if len(candidates) != 1:
-              print("Android projects found:", len(candidates))
-
-              for label, names in reports:
-                  print("\nARCHIVE:", label)
-                  for name in names:
-                      print(" ", name)
-
-              raise SystemExit(
-                  "Expected exactly one Android project. "
-                  "See archive listing above."
-              )
-
-          selected = candidates[0]
-          root = selected["root"]
-
-          print("Archive:", selected["label"])
-          print("Android project root:", "/".join(root) or ".")
-
-          extracted = Path("diagnostic_project")
-
-          if extracted.exists():
-              shutil.rmtree(extracted)
-
-          extracted.mkdir(parents=True)
-
-          with zipfile.ZipFile(
-              io.BytesIO(selected["data"])
-          ) as archive:
-              for member in archive.infolist():
-                  path = PurePosixPath(member.filename)
-
-                  if path.parts[:len(root)] != root:
-                      continue
-
-                  relative = path.parts[len(root):]
-
-                  if not relative:
-                      continue
-
-                  target = extracted.joinpath(*relative)
-
-                  if member.is_dir():
-                      target.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
-                  else:
-                      target.parent.mkdir(
-                          parents=True,
-                          exist_ok=True
-                      )
-                      target.write_bytes(
-                          archive.read(member)
-                      )
-
-          assets = (
-              extracted
-              / "app"
-              / "src"
-              / "main"
-              / "assets"
-          )
-
-          if not assets.is_dir():
-              raise SystemExit(
-                  "Android assets directory not found."
-              )
-
-          html_files = sorted(
-              p for p in assets.rglob("*")
-              if p.is_file()
-              and p.suffix.lower() in (".html", ".htm")
-          )
-
-          js_files = sorted(
-              p for p in assets.rglob("*")
-              if p.is_file()
-              and p.suffix.lower() == ".js"
-          )
-
-          output = Path("diagnostics/current-project")
-
-          if output.exists():
-              shutil.rmtree(output)
-
-          source = output / "source"
-          source.mkdir(parents=True)
-
-          copied = []
-
-          def copy_file(path, category):
-              if path.stat().st_size > 3 * 1024 * 1024:
-                  copied.append(
-                      f"SKIPPED (over 3 MB): {path}"
-                  )
-                  return
-
-              relative = path.relative_to(assets)
-              destination = source / category / relative
-
-              destination.parent.mkdir(
-                  parents=True,
-                  exist_ok=True
-              )
-
-              shutil.copy2(path, destination)
-
-              copied.append(
-                  f"{category}/{relative} "
-                  f"({path.stat().st_size} bytes)"
-              )
-
-          for path in html_files:
-              copy_file(path, "html")
-
-          for path in js_files:
-              copy_file(path, "js")
-
-          index_files = [
-              p for p in html_files
-              if p.name.lower() == "index.html"
-          ]
-
-          index_file = next(
-              (
-                  p for p in index_files
-                  if p.parent == assets
-              ),
-              index_files[0] if index_files else None
-          )
-
-          keywords = [
-              "match",
-              "fixture",
-              "nextday",
-              "simulate",
-              "kickoff",
-              "player",
-              "tactic",
-              "canvas",
-              "score",
-              "goal",
-              "function"
-          ]
-
-          excerpts = []
-
-          for path in html_files + js_files:
-              content = path.read_text(
-                  encoding="utf-8",
-                  errors="replace"
-              )
-
-              lower = content.lower()
-
-              for keyword in keywords:
-                  position = 0
-                  count = 0
-
-                  while count < 4:
-                      found = lower.find(keyword, position)
-
-                      if found < 0:
-                          break
-
-                      start = max(0, found - 150)
-                      end = min(
-                          len(content),
-                          found + len(keyword) + 250
-                      )
-
-                      snippet = re.sub(
-                          r"\s+",
-                          " ",
-                          content[start:end]
-                      )
-
-                      excerpts.append(
-                          f"### {keyword} | {path}\n"
-                          f"{snippet}\n"
-                      )
-
-                      position = found + len(keyword)
-                      count += 1
-
-          report = [
-              "# TacticForge source inspection",
-              "",
-              f"Archive: {selected['label']}",
-              "",
-              f"Android root: {'/'.join(root) or '.'}",
-              "",
-              f"HTML files: {len(html_files)}",
-              f"JavaScript files: {len(js_files)}",
-              "",
-              "## HTML files",
-              ""
-          ]
-
-          report.extend(
-              f"- {p.relative_to(assets)}"
-              for p in html_files
-          )
-
-          report += [
-              "",
-              "## JavaScript files",
-              ""
-          ]
-
-          report.extend(
-              f"- {p.relative_to(assets)}"
-              for p in js_files
-          )
-
-          report += [
-              "",
-              "## Main HTML",
-              "",
-              str(index_file) if index_file else "index.html not found",
-              "",
-              "## Copied source files",
-              ""
-          ]
-
-          report.extend(
-              f"- {item}" for item in copied
-          )
-
-          report += [
-              "",
-              "## Match-related code excerpts",
-              ""
-          ]
-
-          report.extend(excerpts[:100])
-
-          output.mkdir(parents=True, exist_ok=True)
-
-          (output / "report.md").write_text(
-              "\n".join(report) + "\n",
-              encoding="utf-8"
-          )
-
-          print("Inspection completed.")
-          print("HTML files:", len(html_files))
-          print("JavaScript files:", len(js_files))
-          print("Report:", output / "report.md")
-          PY
-
-      - name: Commit diagnostic results
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add diagnostics/current-project/
-
-          if git diff --cached --quiet; then
-            echo "No diagnostic changes."
-            exit 0
+          ARCHIVE="TacticForge-FM-2.0.0-Repository-Update.zip"
+
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "Archive not found: $ARCHIVE"
+            echo "ZIP files in repository:"
+            find . -maxdepth 4 -type f -iname "*.zip"
+            exit 1
           fi
 
-          git commit -m "Add TacticForge source inspection report"
-          git push
+          echo "Found archive: $ARCHIVE"
+
+      - name: Extract and inspect project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p inspection/extracted
+          mkdir -p inspection/report
+
+          unzip -q \
+            "TacticForge-FM-2.0.0-Repository-Update.zip" \
+            -d inspection/extracted
+
+          echo "# TacticForge source inspection" \
+            > inspection/report/REPORT.md
+
+          echo "" >> inspection/report/REPORT.md
+          echo "## Project files" >> inspection/report/REPORT.md
+
+          find inspection/extracted -type f \
+            | sort \
+            >> inspection/report/REPORT.md
+
+          echo "" >> inspection/report/REPORT.md
+          echo "## HTML files" >> inspection/report/REPORT.md
+
+          find inspection/extracted -type f \
+            \( -iname "*.html" -o -iname "*.htm" \) \
+            | sort \
+            >> inspection/report/REPORT.md
+
+          echo "" >> inspection/report/REPORT.md
+          echo "## JavaScript files" >> inspection/report/REPORT.md
+
+          find inspection/extracted -type f \
+            -iname "*.js" \
+            | sort \
+            >> inspection/report/REPORT.md
+
+          echo "" >> inspection/report/REPORT.md
+          echo "## Android manifests" >> inspection/report/REPORT.md
+
+          find inspection/extracted -type f \
+            -name "AndroidManifest.xml" \
+            | sort \
+            >> inspection/report/REPORT.md
+
+          echo "" >> inspection/report/REPORT.md
+          echo "## Match-related code" >> inspection/report/REPORT.md
+
+          if grep -RniE \
+            "match|fixture|kickoff|simulate|nextday|tactic|player|score|goal|canvas" \
+            inspection/extracted \
+            --include="*.js" \
+            --include="*.html" \
+            > inspection/report/MATCH_CODE.txt; then
+            echo "Match-related code found."
+          else
+            echo "No matching code found." \
+              > inspection/report/MATCH_CODE.txt
+          fi
+
+          echo "" >> inspection/report/REPORT.md
+          echo "## File counts" >> inspection/report/REPORT.md
+
+          echo "HTML files:" \
+            >> inspection/report/REPORT.md
+
+          find inspection/extracted -type f \
+            \( -iname "*.html" -o -iname "*.htm" \) \
+            | wc -l \
+            >> inspection/report/REPORT.md
+
+          echo "JavaScript files:" \
+            >> inspection/report/REPORT.md
+
+          find inspection/extracted -type f \
+            -iname "*.js" \
+            | wc -l \
+            >> inspection/report/REPORT.md
+
+          echo "Inspection completed."
+
+      - name: Upload inspection results
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-Source-Inspection
+          path: inspection/
+          if-no-files-found: error
+          retention-days: 7
