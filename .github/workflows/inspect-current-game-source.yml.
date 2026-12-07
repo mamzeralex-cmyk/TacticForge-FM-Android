@@ -1,123 +1,216 @@
 name: Inspect TacticForge Game Source
 
-on:
+"on":
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-current-game-source.yml"
 
 permissions:
   contents: read
 
 jobs:
   inspect:
-    name: Inspect Android project
+    name: Inspect current game source
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find Android archive
+      - name: Prepare inspection
         shell: bash
         run: |
           set -euo pipefail
 
-          ARCHIVE="TacticForge-FM-2.0.0-Repository-Update.zip"
-
-          if [ ! -f "$ARCHIVE" ]; then
-            echo "Archive not found: $ARCHIVE"
-            echo "ZIP files in repository:"
-            find . -maxdepth 4 -type f -iname "*.zip"
-            exit 1
-          fi
-
-          echo "Found archive: $ARCHIVE"
-
-      - name: Extract and inspect project
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p inspection/extracted
           mkdir -p inspection/report
 
-          unzip -q \
-            "TacticForge-FM-2.0.0-Repository-Update.zip" \
-            -d inspection/extracted
+          echo "Repository inspection started."
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
 
-          echo "# TacticForge source inspection" \
-            > inspection/report/REPORT.md
+      - name: Inspect repository and archives
+        shell: bash
+        run: |
+          set -euo pipefail
 
-          echo "" >> inspection/report/REPORT.md
-          echo "## Project files" >> inspection/report/REPORT.md
+          python3 <<'PY'
+          import os
+          import re
+          import zipfile
+          from pathlib import Path
 
-          find inspection/extracted -type f \
-            | sort \
-            >> inspection/report/REPORT.md
+          root = Path(".")
+          output = Path("inspection/report")
+          output.mkdir(parents=True, exist_ok=True)
 
-          echo "" >> inspection/report/REPORT.md
-          echo "## HTML files" >> inspection/report/REPORT.md
+          report = []
+          matches = []
 
-          find inspection/extracted -type f \
-            \( -iname "*.html" -o -iname "*.htm" \) \
-            | sort \
-            >> inspection/report/REPORT.md
+          ignored = {
+              ".git",
+              "inspection",
+              "__pycache__",
+              "node_modules"
+          }
 
-          echo "" >> inspection/report/REPORT.md
-          echo "## JavaScript files" >> inspection/report/REPORT.md
+          source_extensions = {
+              ".html", ".htm", ".js", ".css",
+              ".json", ".xml", ".java", ".kt",
+              ".gradle", ".kts"
+          }
 
-          find inspection/extracted -type f \
-            -iname "*.js" \
-            | sort \
-            >> inspection/report/REPORT.md
+          patterns = re.compile(
+              r"match|fixture|kickoff|simulate|nextday|"
+              r"tactic|player|score|goal|canvas|"
+              r"matchengine|match_engine",
+              re.IGNORECASE
+          )
 
-          echo "" >> inspection/report/REPORT.md
-          echo "## Android manifests" >> inspection/report/REPORT.md
+          def ignored_path(path):
+              return any(part in ignored for part in path.parts)
 
-          find inspection/extracted -type f \
-            -name "AndroidManifest.xml" \
-            | sort \
-            >> inspection/report/REPORT.md
+          def add_source(name, content):
+              if not patterns.search(name):
+                  pass
 
-          echo "" >> inspection/report/REPORT.md
-          echo "## Match-related code" >> inspection/report/REPORT.md
+              try:
+                  lines = content.decode(
+                      "utf-8", errors="replace"
+                  ).splitlines()
+              except Exception:
+                  return
 
-          if grep -RniE \
-            "match|fixture|kickoff|simulate|nextday|tactic|player|score|goal|canvas" \
-            inspection/extracted \
-            --include="*.js" \
-            --include="*.html" \
-            > inspection/report/MATCH_CODE.txt; then
-            echo "Match-related code found."
-          else
-            echo "No matching code found." \
-              > inspection/report/MATCH_CODE.txt
-          fi
+              for number, line in enumerate(lines, 1):
+                  if patterns.search(line):
+                      matches.append(
+                          f"{name}:{number}: {line[:500]}"
+                      )
 
-          echo "" >> inspection/report/REPORT.md
-          echo "## File counts" >> inspection/report/REPORT.md
+          report.append("# TacticForge source inspection")
+          report.append("")
+          report.append(f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}")
+          report.append(f"Branch: {os.environ.get('GITHUB_REF_NAME', 'unknown')}")
+          report.append("")
 
-          echo "HTML files:" \
-            >> inspection/report/REPORT.md
+          files = []
 
-          find inspection/extracted -type f \
-            \( -iname "*.html" -o -iname "*.htm" \) \
-            | wc -l \
-            >> inspection/report/REPORT.md
+          for path in root.rglob("*"):
+              if not path.is_file() or ignored_path(path):
+                  continue
 
-          echo "JavaScript files:" \
-            >> inspection/report/REPORT.md
+              files.append(path)
 
-          find inspection/extracted -type f \
-            -iname "*.js" \
-            | wc -l \
-            >> inspection/report/REPORT.md
+          files.sort()
 
-          echo "Inspection completed."
+          report.append("## Repository files")
+          report.append("")
+
+          for path in files:
+              report.append(str(path))
+
+              if path.suffix.lower() in source_extensions:
+                  try:
+                      add_source(
+                          str(path),
+                          path.read_bytes()
+                      )
+                  except Exception as error:
+                      report.append(
+                          f"READ ERROR: {path}: {error}"
+                      )
+
+          report.append("")
+          report.append("## ZIP archives")
+          report.append("")
+
+          archives = [
+              path for path in files
+              if path.suffix.lower() == ".zip"
+          ]
+
+          if not archives:
+              report.append("No ZIP archives found.")
+
+          for archive in archives:
+              report.append(f"### {archive}")
+              report.append("")
+
+              try:
+                  with zipfile.ZipFile(archive) as zf:
+                      entries = zf.infolist()
+
+                      for entry in entries:
+                          if entry.is_dir():
+                              continue
+
+                          name = entry.filename
+                          report.append(name)
+
+                          suffix = Path(name).suffix.lower()
+
+                          if suffix in source_extensions:
+                              try:
+                                  add_source(
+                                      f"{archive}!/{name}",
+                                      zf.read(entry)
+                                  )
+                              except Exception as error:
+                                  report.append(
+                                      f"READ ERROR: {name}: {error}"
+                                  )
+
+              except Exception as error:
+                  report.append(
+                      f"ARCHIVE ERROR: {error}"
+                  )
+
+              report.append("")
+
+          report.append("## Match-related code")
+          report.append("")
+
+          if matches:
+              report.extend(matches[:3000])
+              report.append("")
+              report.append(
+                  f"Total matching lines: {len(matches)}"
+              )
+          else:
+              report.append(
+                  "No matching code lines found."
+              )
+
+          report.append("")
+          report.append("## Summary")
+          report.append("")
+          report.append(f"Repository files: {len(files)}")
+          report.append(f"ZIP archives: {len(archives)}")
+          report.append(f"Matching code lines: {len(matches)}")
+
+          (output / "REPORT.md").write_text(
+              "\n".join(report),
+              encoding="utf-8"
+          )
+
+          (output / "MATCH_CODE.txt").write_text(
+              "\n".join(matches[:3000]),
+              encoding="utf-8"
+          )
+
+          print("Inspection completed.")
+          print(f"Repository files: {len(files)}")
+          print(f"ZIP archives: {len(archives)}")
+          print(f"Matching lines: {len(matches)}")
+          PY
 
       - name: Upload inspection results
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-Source-Inspection
-          path: inspection/
+          path: inspection/report/
           if-no-files-found: error
           retention-days: 7
