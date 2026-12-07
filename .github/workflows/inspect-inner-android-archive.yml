@@ -1,0 +1,112 @@
+name: Inspect Inner Android Archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inspect nested Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from io import BytesIO
+
+          outer = Path("TacticForge-FM-2.0.0-Repository-Update.zip")
+          report = ["TACTICFORGE INNER ANDROID ARCHIVE REPORT", ""]
+
+          if not outer.exists():
+              raise SystemExit("Outer archive not found")
+
+          with ZipFile(outer) as z:
+              candidates = [
+                  n for n in z.namelist()
+                  if n.endswith("TacticForge-FM-Android-Project-2.0.0.zip")
+              ]
+
+              if not candidates:
+                  raise SystemExit("Nested Android archive not found")
+
+              nested_data = z.read(candidates[0])
+
+          with ZipFile(BytesIO(nested_data)) as inner:
+              bad = inner.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+
+              names = inner.namelist()
+              report.append(f"INNER ARCHIVE: {candidates[0]}")
+              report.append(f"FILES: {len(names)}")
+              report.append("")
+
+              report.append("CONTENTS:")
+              for name in names:
+                  info = inner.getinfo(name)
+                  report.append(f"{name} [{info.file_size} bytes]")
+
+              report.append("")
+              report.append("GRADLE AND ANDROID FILES:")
+
+              for name in names:
+                  if (
+                      name.endswith((".gradle", ".gradle.kts",
+                                     "gradle.properties",
+                                     "gradle-wrapper.properties",
+                                     "AndroidManifest.xml",
+                                     "MainActivity.kt"))
+                  ):
+                      report.append(f"FOUND: {name}")
+
+              report.append("")
+              report.append("HTML CHECK:")
+
+              html_files = [
+                  n for n in names
+                  if n.endswith(".html")
+              ]
+
+              for name in html_files:
+                  data = inner.read(name)
+                  text = data.decode("utf-8", errors="replace")
+                  report.append(f"HTML: {name}")
+                  report.append(f"SIZE: {len(data)} bytes")
+                  report.append(
+                      f"INLINE CSS: {'<style' in text.lower()}"
+                  )
+                  report.append(
+                      f"INLINE JS: {'<script' in text.lower()}"
+                  )
+                  report.append(
+                      f"CANVAS: {'<canvas' in text.lower()}"
+                  )
+
+          out = Path("diagnostics/INNER_ANDROID_ARCHIVE.txt")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text("\n".join(report) + "\n", encoding="utf-8")
+
+          print("\n".join(report))
+          PY
+
+      - name: Save report
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diagnostics/INNER_ANDROID_ARCHIVE.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Inspect inner Android project archive"
+            git push origin HEAD:main
+          fi
