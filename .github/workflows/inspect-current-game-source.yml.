@@ -1,0 +1,565 @@
+name: Inspect TacticForge Game Source
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Android archive
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 <<'PY'
+          import hashlib
+          import io
+          import re
+          import shutil
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+          from html.parser import HTMLParser
+
+          archive_path = Path(
+              "TacticForge-FM-2.0.0-Repository-Update.zip"
+          )
+
+          if not archive_path.is_file():
+              raise SystemExit(
+                  "Android project archive not found."
+              )
+
+          candidates = []
+          reports = []
+
+          def inspect_zip(data, label, depth=0):
+              if depth > 3:
+                  return
+
+              try:
+                  archive = zipfile.ZipFile(
+                      io.BytesIO(data)
+                  )
+              except zipfile.BadZipFile:
+                  return
+
+              with archive:
+                  members = archive.infolist()
+                  files = {}
+
+                  reports.append(
+                      (label, [
+                          item.filename
+                          for item in members[:100]
+                      ])
+                  )
+
+                  for member in members:
+                      path = PurePosixPath(member.filename)
+
+                      if (
+                          path.is_absolute()
+                          or ".." in path.parts
+                          or "\\" in member.filename
+                      ):
+                          raise SystemExit(
+                              "Unsafe archive path: "
+                              + member.filename
+                          )
+
+                      if stat.S_ISLNK(
+                          member.external_attr >> 16
+                      ):
+                          raise SystemExit(
+                              "Symbolic link rejected: "
+                              + member.filename
+                          )
+
+                      if not member.is_dir():
+                          files[path.parts] = member
+
+                  marker = (
+                      "app",
+                      "src",
+                      "main",
+                      "AndroidManifest.xml",
+                  )
+
+                  for parts in files:
+                      if len(parts) < 4:
+                          continue
+
+                      if parts[-4:] != marker:
+                          continue
+
+                      root = parts[:-4]
+
+                      app_gradle = (
+                          root + ("app", "build.gradle"),
+                          root + ("app", "build.gradle.kts"),
+                      )
+
+                      settings = (
+                          root + ("settings.gradle",),
+                          root + ("settings.gradle.kts",),
+                      )
+
+                      root_gradle = (
+                          root + ("build.gradle",),
+                          root + ("build.gradle.kts",),
+                      )
+
+                      if (
+                          any(x in files for x in app_gradle)
+                          and any(x in files for x in settings)
+                          and any(x in files for x in root_gradle)
+                      ):
+                          candidates.append({
+                              "data": data,
+                              "root": root,
+                              "label": label,
+                          })
+
+                  for member in members:
+                      if (
+                          not member.is_dir()
+                          and member.filename.lower().endswith(".zip")
+                      ):
+                          inspect_zip(
+                              archive.read(member),
+                              label + " -> " + member.filename,
+                              depth + 1,
+                          )
+
+          inspect_zip(
+              archive_path.read_bytes(),
+              archive_path.name
+          )
+
+          if len(candidates) != 1:
+              for label, names in reports:
+                  print("\nARCHIVE:", label)
+                  for name in names:
+                      print(" ", name)
+
+              raise SystemExit(
+                  "Expected exactly one Android project; found "
+                  + str(len(candidates))
+              )
+
+          selected = candidates[0]
+          root = selected["root"]
+
+          print("Selected archive:", selected["label"])
+          print("Android root:", "/".join(root) or ".")
+
+          extracted = Path("diagnostic_project")
+          extracted.mkdir(exist_ok=True)
+
+          with zipfile.ZipFile(
+              io.BytesIO(selected["data"])
+          ) as archive:
+              for member in archive.infolist():
+                  path = PurePosixPath(member.filename)
+
+                  if path.parts[:len(root)] != root:
+                      continue
+
+                  relative = path.parts[len(root):]
+
+                  if not relative:
+                      continue
+
+                  target = extracted.joinpath(*relative)
+
+                  if member.is_dir():
+                      target.mkdir(
+                          parents=True,
+                          exist_ok=True
+                      )
+                  else:
+                      target.parent.mkdir(
+                          parents=True,
+                          exist_ok=True
+                      )
+                      target.write_bytes(
+                          archive.read(member)
+                      )
+
+          assets = (
+              extracted / "app" / "src" / "main" / "assets"
+          )
+
+          if not assets.is_dir():
+              raise SystemExit(
+                  "Android assets directory not found."
+              )
+
+          output = Path("diagnostics/current-project")
+
+          if output.exists():
+              shutil.rmtree(output)
+
+          source_output = output / "source"
+          source_output.mkdir(parents=True)
+
+          asset_files = sorted(
+              path for path in assets.rglob("*")
+              if path.is_file()
+          )
+
+          html_files = sorted(
+              path for path in asset_files
+              if path.suffix.lower() in (".html", ".htm")
+          )
+
+          js_files = sorted(
+              path for path in asset_files
+              if path.suffix.lower() == ".js"
+          )
+
+          MAX_SIZE = 3 * 1024 * 1024
+          copied = []
+
+          def copy_source(src, destination):
+              size = src.stat().st_size
+
+              if size > MAX_SIZE:
+                  copied.append(
+                      (str(src), size, "SKIPPED: too large")
+                  )
+                  return
+
+              destination.parent.mkdir(
+                  parents=True,
+                  exist_ok=True
+              )
+              shutil.copy2(src, destination)
+
+              digest = hashlib.sha256(
+                  destination.read_bytes()
+              ).hexdigest()
+
+              copied.append(
+                  (
+                      str(destination),
+                      size,
+                      digest
+                  )
+              )
+
+          for path in html_files:
+              relative = path.relative_to(assets)
+
+              copy_source(
+                  path,
+                  source_output / "html" / relative
+              )
+
+          for path in js_files:
+              relative = path.relative_to(assets)
+
+              copy_source(
+                  path,
+                  source_output / "js" / relative
+              )
+
+          class ScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.scripts = []
+                  self.current = None
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() != "script":
+                      return
+
+                  attributes = dict(attrs)
+
+                  self.current = {
+                      "src": attributes.get("src", ""),
+                      "type": attributes.get("type", ""),
+                      "content": []
+                  }
+
+                  self.scripts.append(self.current)
+
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current["content"].append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script":
+                      self.current = None
+
+          index_files = [
+              path for path in html_files
+              if path.name.lower() == "index.html"
+          ]
+
+          index_file = None
+
+          if index_files:
+              index_file = next(
+                  (
+                      path for path in index_files
+                      if path.parent == assets
+                  ),
+                  index_files[0]
+              )
+
+          script_records = []
+          inline_count = 0
+
+          if index_file:
+              parser = ScriptParser()
+
+              html_text = index_file.read_text(
+                  encoding="utf-8",
+                  errors="replace"
+              )
+
+              parser.feed(html_text)
+
+              for number, script in enumerate(
+                  parser.scripts, start=1
+              ):
+                  src = script["src"]
+
+                  if src:
+                      script_records.append(
+                          f"External script: {src}"
+                      )
+                  else:
+                      content = "".join(
+                          script["content"]
+                      )
+
+                      if content.strip():
+                          inline_count += 1
+
+                          destination = (
+                              source_output
+                              / "inline-scripts"
+                              / f"inline_{inline_count:03}.js"
+                          )
+
+                          destination.parent.mkdir(
+                              parents=True,
+                              exist_ok=True
+                          )
+
+                          destination.write_text(
+                              content,
+                              encoding="utf-8"
+                          )
+
+                          script_records.append(
+                              f"Inline script: {destination}"
+                              f" ({len(content)} characters)"
+                          )
+
+          activity_files = list(
+              (extracted / "app" / "src" / "main")
+              .rglob("MainActivity.kt")
+          )
+
+          for activity in activity_files:
+              copy_source(
+                  activity,
+                  source_output
+                  / "android"
+                  / "MainActivity.kt"
+              )
+
+          text_sources = []
+
+          for path in html_files + js_files:
+              try:
+                  text_sources.append(
+                      (str(path), path.read_text(
+                          encoding="utf-8",
+                          errors="replace"
+                      ))
+                  )
+              except OSError:
+                  pass
+
+          keywords = [
+              "match",
+              "fixture",
+              "nextday",
+              "simulate",
+              "kickoff",
+              "calendar",
+              "player",
+              "tactic",
+              "canvas",
+              "webview",
+              "score",
+              "goal",
+          ]
+
+          matches = []
+
+          for filename, content in text_sources:
+              lower = content.lower()
+
+              for keyword in keywords:
+                  start = 0
+                  count = 0
+
+                  while count < 5:
+                      position = lower.find(keyword, start)
+
+                      if position < 0:
+                          break
+
+                      left = max(0, position - 180)
+                      right = min(
+                          len(content),
+                          position + len(keyword) + 240
+                      )
+
+                      snippet = content[left:right]
+                      snippet = re.sub(
+                          r"\s+",
+                          " ",
+                          snippet
+                      )
+
+                      matches.append(
+                          f"### {keyword} in {filename}\n"
+                          f"`{snippet}`\n"
+                      )
+
+                      start = position + len(keyword)
+                      count += 1
+
+          functions = []
+
+          function_pattern = re.compile(
+              r"\bfunction\s+([A-Za-z_$][\w$]*)\s*\("
+          )
+
+          for filename, content in text_sources:
+              names = sorted(set(
+                  function_pattern.findall(content)
+              ))
+
+              if names:
+                  functions.append(
+                      f"### {filename}\n"
+                      + ", ".join(names[:150])
+                  )
+
+          report = [
+              "# TacticForge source inspection",
+              "",
+              f"Archive: `{selected['label']}`",
+              "",
+              "Android project root inside archive: "
+              + "`" + ("/".join(root) or ".") + "`",
+              "",
+              f"Assets directory: `{assets}`",
+              "",
+              "## Asset files",
+              ""
+          ]
+
+          for path in asset_files:
+              report.append(
+                  f"- `{path.relative_to(assets)}` "
+                  f"({path.stat().st_size} bytes)"
+              )
+
+          report += [
+              "",
+              "## HTML files",
+              ""
+          ]
+
+          for path in html_files:
+              report.append(
+                  f"- `{path.relative_to(assets)}` "
+                  f"({path.stat().st_size} bytes)"
+              )
+
+          report += [
+              "",
+              "## Script tags in index.html",
+              ""
+          ]
+
+          report.extend(script_records or ["No script tags found."])
+
+          report += [
+              "",
+              "## JavaScript function names",
+              ""
+          ]
+
+          report.extend(functions or ["No functions found."])
+
+          report += [
+              "",
+              "## Source copy status",
+              ""
+          ]
+
+          for filename, size, digest in copied:
+              report.append(
+                  f"- `{filename}` | {size} bytes | {digest}"
+              )
+
+          report += [
+              "",
+              "## Match-related source excerpts",
+              ""
+          ]
+
+          report.extend(
+              matches[:100] or ["No matching source fragments found."]
+          )
+
+          output.mkdir(parents=True, exist_ok=True)
+
+          (output / "report.md").write_text(
+              "\n".join(report) + "\n",
+              encoding="utf-8"
+          )
+
+          print("Inspection finished.")
+          print("HTML files:", len(html_files))
+          print("JavaScript files:", len(js_files))
+          print("Inline scripts:", inline_count)
+          print("Report:", output / "report.md")
+          PY
+
+      - name: Commit inspection report
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add diagnostics/current-project/
+
+          if git diff --cached --quiet; then
+            echo "No diagnostic changes."
+            exit 0
+          fi
+
+          git commit -m "Inspect current TacticForge game source"
+          git push
