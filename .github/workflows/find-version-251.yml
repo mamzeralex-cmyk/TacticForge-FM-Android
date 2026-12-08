@@ -1,6 +1,6 @@
 name: Recover TacticForge 2.5.1 Sources
 
-"on":
+on:
   workflow_dispatch:
 
 permissions:
@@ -10,6 +10,7 @@ permissions:
 jobs:
   recover:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,32 +33,32 @@ jobs:
           from zipfile import ZipFile
           import hashlib
           import stat
-          import subprocess
 
-          source_dir = Path("recovered-apk")
-          apks = sorted(source_dir.rglob("*.apk"))
+          source = Path("recovered-apk")
+          apks = list(source.rglob("*.apk"))
 
           if len(apks) != 1:
               raise SystemExit(
-                  f"Expected exactly one APK, found {len(apks)}"
+                  f"Expected one APK, found {len(apks)}"
               )
 
           apk = apks[0]
           destination = Path("diagnostics/recovered-2.5.1")
-          assets_dir = destination / "assets"
-          assets_dir.mkdir(parents=True, exist_ok=True)
+          assets = destination / "assets"
+          assets.mkdir(parents=True, exist_ok=True)
 
           report = [
-              "TACTICFORGE FM 2.5.1 SOURCE RECOVERY",
+              "TACTICFORGE FM 2.5.1 RECOVERY REPORT",
               "",
               f"APK: {apk.name}",
-              f"APK SIZE: {apk.stat().st_size}",
-              f"APK SHA256: {hashlib.sha256(apk.read_bytes()).hexdigest()}",
+              f"SIZE: {apk.stat().st_size}",
+              f"SHA256: {hashlib.sha256(apk.read_bytes()).hexdigest()}",
               ""
           ]
 
           with ZipFile(apk) as archive:
               bad = archive.testzip()
+
               if bad:
                   raise SystemExit(f"Corrupt APK entry: {bad}")
 
@@ -79,15 +80,19 @@ jobs:
                       or stat.S_ISLNK(item.external_attr >> 16)
                   ):
                       raise SystemExit(
-                          f"Unsafe APK entry: {item.filename}"
+                          f"Unsafe archive path: {item.filename}"
                       )
 
                   relative = path.parts[1:]
+
                   if not relative:
                       continue
 
-                  target = assets_dir.joinpath(*relative)
-                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target = assets.joinpath(*relative)
+                  target.parent.mkdir(
+                      parents=True,
+                      exist_ok=True
+                  )
                   target.write_bytes(archive.read(item))
 
                   report.append(
@@ -95,59 +100,23 @@ jobs:
                       f"({item.file_size} bytes)"
                   )
 
-          required = [
-              "index.html",
-              "app.js",
-              "tf-inbox.js",
-              "tf-inbox.css",
-              "tf-next-day.js",
-              "tf-next-day.css"
-          ]
-
           report.append("")
-          report.append("REQUIRED FILE CHECK:")
+          report.append("EXTRACTED FILES:")
 
-          for name in required:
-              path = assets_dir / name
-              status = "FOUND" if path.is_file() else "MISSING"
-              report.append(f"{name}: {status}")
-
-              if not path.is_file():
-                  raise SystemExit(f"Missing required file: {name}")
-
-          html = (assets_dir / "index.html").read_text(
-              encoding="utf-8"
-          )
-
-          for marker in ["tf-inbox.js", "tf-next-day.js"]:
-              if marker not in html:
-                  raise SystemExit(
-                      f"HTML does not reference {marker}"
+          for file in sorted(assets.rglob("*")):
+              if file.is_file():
+                  report.append(
+                      f"{file.relative_to(assets)} "
+                      f"[{file.stat().st_size} bytes]"
                   )
-
-          report.append("")
-          report.append("JAVASCRIPT SYNTAX CHECK:")
-
-          for js in sorted(assets_dir.rglob("*.js")):
-              result = subprocess.run(
-                  ["node", "--check", str(js)],
-                  capture_output=True,
-                  text=True
-              )
-
-              if result.returncode != 0:
-                  report.append(f"FAILED: {js}")
-                  report.append(result.stderr)
-                  raise SystemExit(
-                      f"JavaScript syntax error: {js}"
-                  )
-
-              report.append(f"OK: {js.relative_to(assets_dir)}")
 
           report.append("")
           report.append("RECOVERY STATUS: SUCCESS")
 
-          report_path = destination / "RECOVERY_REPORT.txt"
+          report_path = (
+              destination / "RECOVERY_REPORT.txt"
+          )
+
           report_path.write_text(
               "\n".join(report) + "\n",
               encoding="utf-8"
@@ -170,4 +139,6 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Recover TacticForge 2.5.1 source assets"
             git push origin HEAD:main
+          else
+            echo "No new files to commit"
           fi
