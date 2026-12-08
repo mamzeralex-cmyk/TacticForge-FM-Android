@@ -486,7 +486,7 @@ jobs:
           print('Next-day JS bytes:', len(js_data), 'CSS bytes:', len(css_data))
           print('APK ZIP integrity and all required asset references verified.')
           PY
-                - name: Align and sign APK
+      - name: Align and sign APK
         shell: bash
         run: |
           set -euo pipefail
@@ -523,4 +523,3 @@ jobs:
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14
-          
