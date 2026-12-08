@@ -24,86 +24,56 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          test -s "TacticForge_FM_index.html" || {
-            echo "::error::TacticForge_FM_index.html is missing"
+          if [[ ! -s TacticForge_FM_index.html ]]; then
+            echo "::error::New HTML file is missing"
             exit 1
-          }
+          fi
 
-          test -s "TacticForge-FM-Android-Project.zip" || {
-            echo "::error::Outer project ZIP is missing"
+          if [[ ! -s TacticForge-FM-Android-Project.zip ]]; then
+            echo "::error::Android project ZIP is missing"
             exit 1
-          }
+          fi
 
-          echo "Required files found."
-
-      - name: Extract outer archive
+      - name: Extract Android project
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          OUTER="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
           ROOT="$RUNNER_TEMP/tf-project"
 
           mkdir -p "$ROOT"
 
-          unzip -q "$OUTER" -d "$ROOT"
+          unzip -q \
+            TacticForge-FM-Android-Project.zip \
+            -d "$ROOT"
 
-          echo "Outer archive extracted."
-          find "$ROOT" -maxdepth 3 -type f -print
+          echo "Extracted archive contents:"
+          find "$ROOT" -maxdepth 4 -type f -print
 
-      - name: Extract inner Android archive
+      - name: Locate project and install new interface
         shell: bash
         run: |
           set -Eeuo pipefail
 
           ROOT="$RUNNER_TEMP/tf-project"
-          ANDROID_ROOT="$RUNNER_TEMP/tf-android"
-
-          INNER_ZIP="$(find "$ROOT" -type f \
-            -name 'TacticForge-FM-Android-Project-1.9.1.zip' \
-            -print -quit)"
-
-          if [[ -z "$INNER_ZIP" ]]; then
-            echo "::error::Inner Android ZIP not found."
-            find "$ROOT" -type f -print
-            exit 1
-          fi
-
-          mkdir -p "$ANDROID_ROOT"
-          unzip -q "$INNER_ZIP" -d "$ANDROID_ROOT"
-
-          echo "Inner Android archive extracted."
-          find "$ANDROID_ROOT" -maxdepth 5 -type f \
-            \( -name 'settings.gradle' \
-            -o -name 'settings.gradle.kts' \
-            -o -name 'build.gradle' \
-            -o -name 'build.gradle.kts' \) -print
-
-      - name: Locate Android project and install interface
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          ROOT="$RUNNER_TEMP/tf-android"
-
           PROJECT_DIR=""
 
           while IFS= read -r SETTINGS; do
             CANDIDATE="$(dirname "$SETTINGS")"
 
-            if [[ -f "$CANDIDATE/app/build.gradle" || \
-                  -f "$CANDIDATE/app/build.gradle.kts" ]]; then
+            if [[ -f "$CANDIDATE/app/build.gradle.kts" || \
+                  -f "$CANDIDATE/app/build.gradle" ]]; then
               PROJECT_DIR="$CANDIDATE"
               break
             fi
           done < <(
             find "$ROOT" -type f \
-              \( -name 'settings.gradle' \
-              -o -name 'settings.gradle.kts' \) -print
+              \( -name settings.gradle.kts \
+              -o -name settings.gradle \) -print
           )
 
           if [[ -z "$PROJECT_DIR" ]]; then
-            echo "::error::Android Gradle project not found."
+            echo "::error::Android Gradle project not found"
             find "$ROOT" -maxdepth 7 -type f -print
             exit 1
           fi
@@ -111,24 +81,31 @@ jobs:
           ASSETS="$PROJECT_DIR/app/src/main/assets"
           mkdir -p "$ASSETS"
 
-          cp "$GITHUB_WORKSPACE/TacticForge_FM_index.html" \
-             "$ASSETS/index.html"
+          cp TacticForge_FM_index.html "$ASSETS/index.html"
 
-          test -s "$ASSETS/index.html"
+          if [[ ! -s "$ASSETS/index.html" ]]; then
+            echo "::error::New interface installation failed"
+            exit 1
+          fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project: $PROJECT_DIR"
-          echo "New interface installed."
+          echo "Android project found: $PROJECT_DIR"
+          echo "New interface installed successfully"
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -140,16 +117,9 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          sudo apt-get update
-          sudo apt-get install -y nodejs
-
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
-
-          html = Path("TacticForge_FM_index.html").read_text(
-              encoding="utf-8"
-          )
 
           class ScriptParser(HTMLParser):
               def __init__(self):
@@ -159,7 +129,9 @@ jobs:
 
               def handle_starttag(self, tag, attrs):
                   if tag == "script":
-                      self.inside = True
+                      attributes = dict(attrs)
+                      if not attributes.get("src"):
+                          self.inside = True
 
               def handle_endtag(self, tag):
                   if tag == "script":
@@ -169,25 +141,29 @@ jobs:
                   if self.inside:
                       self.parts.append(data)
 
+          html = Path("TacticForge_FM_index.html").read_text(
+              encoding="utf-8"
+          )
+
           parser = ScriptParser()
           parser.feed(html)
+
+          if not parser.parts:
+              raise SystemExit("No inline JavaScript found")
 
           Path("/tmp/tf-inline.js").write_text(
               "\n".join(parser.parts),
               encoding="utf-8"
           )
 
-          if not parser.parts:
-              raise SystemExit("No inline JavaScript found")
-
-          print("JavaScript extracted.")
+          print("Inline JavaScript extracted.")
           PY
 
           node --check /tmp/tf-inline.js
 
           echo "JavaScript syntax check passed."
 
-      - name: Build debug APK
+      - name: Build APK
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -204,16 +180,21 @@ jobs:
             -print -quit)"
 
           if [[ -z "$APK" ]]; then
-            echo "::error::APK was not generated."
+            echo "::error::APK was not generated"
             exit 1
           fi
 
           mkdir -p apk-output
-          cp "$APK" apk-output/TacticForge-Classic-debug.apk
 
-          test -s apk-output/TacticForge-Classic-debug.apk
+          cp "$APK" \
+            apk-output/TacticForge-Classic-debug.apk
 
-          ls -lh apk-output/TacticForge-Classic-debug.apk
+          if [[ ! -s apk-output/TacticForge-Classic-debug.apk ]]; then
+            echo "::error::APK file is empty"
+            exit 1
+          fi
+
+          ls -lh apk-output/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
