@@ -19,63 +19,107 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check tools and locate project archive
+      - name: Check required files
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          echo "Repository files:"
-          ls -la
+          test -s "TacticForge_FM_index.html" || {
+            echo "::error::TacticForge_FM_index.html is missing"
+            exit 1
+          }
 
-          ZIP_PATH="$(find . -maxdepth 3 -type f -iname '*.zip' -print -quit)"
+          test -s "TacticForge-FM-Android-Project.zip" || {
+            echo "::error::Outer project ZIP is missing"
+            exit 1
+          }
 
-          if [[ -z "$ZIP_PATH" ]]; then
-            echo "::error::No ZIP archive found."
+          echo "Required files found."
+
+      - name: Extract outer archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          OUTER="$GITHUB_WORKSPACE/TacticForge-FM-Android-Project.zip"
+          ROOT="$RUNNER_TEMP/tf-project"
+
+          mkdir -p "$ROOT"
+
+          unzip -q "$OUTER" -d "$ROOT"
+
+          echo "Outer archive extracted."
+          find "$ROOT" -maxdepth 3 -type f -print
+
+      - name: Extract inner Android archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          ROOT="$RUNNER_TEMP/tf-project"
+          ANDROID_ROOT="$RUNNER_TEMP/tf-android"
+
+          INNER_ZIP="$(find "$ROOT" -type f \
+            -name 'TacticForge-FM-Android-Project-1.9.1.zip' \
+            -print -quit)"
+
+          if [[ -z "$INNER_ZIP" ]]; then
+            echo "::error::Inner Android ZIP not found."
+            find "$ROOT" -type f -print
             exit 1
           fi
 
-          echo "Using project archive: $ZIP_PATH"
+          mkdir -p "$ANDROID_ROOT"
+          unzip -q "$INNER_ZIP" -d "$ANDROID_ROOT"
 
-          mkdir -p "$RUNNER_TEMP/tf-project"
-          unzip -q "$ZIP_PATH" -d "$RUNNER_TEMP/tf-project"
-
-          if [[ ! -f "TacticForge_FM_index.html" ]]; then
-            echo "::error::New HTML file is missing."
-            exit 1
-          fi
+          echo "Inner Android archive extracted."
+          find "$ANDROID_ROOT" -maxdepth 5 -type f \
+            \( -name 'settings.gradle' \
+            -o -name 'settings.gradle.kts' \
+            -o -name 'build.gradle' \
+            -o -name 'build.gradle.kts' \) -print
 
       - name: Locate Android project and install interface
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          ROOT="$RUNNER_TEMP/tf-project"
+          ROOT="$RUNNER_TEMP/tf-android"
 
-          PROJECT_DIR="$(find "$ROOT" -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -print \
-            | while IFS= read -r settings; do
-                candidate="$(dirname "$settings")"
-                if [[ -f "$candidate/app/build.gradle" || -f "$candidate/app/build.gradle.kts" ]]; then
-                  echo "$candidate"
-                  break
-                fi
-              done)"
+          PROJECT_DIR=""
+
+          while IFS= read -r SETTINGS; do
+            CANDIDATE="$(dirname "$SETTINGS")"
+
+            if [[ -f "$CANDIDATE/app/build.gradle" || \
+                  -f "$CANDIDATE/app/build.gradle.kts" ]]; then
+              PROJECT_DIR="$CANDIDATE"
+              break
+            fi
+          done < <(
+            find "$ROOT" -type f \
+              \( -name 'settings.gradle' \
+              -o -name 'settings.gradle.kts' \) -print
+          )
 
           if [[ -z "$PROJECT_DIR" ]]; then
-            echo "::error::Android project not found."
-            find "$ROOT" -maxdepth 6 -type f | head -120
+            echo "::error::Android Gradle project not found."
+            find "$ROOT" -maxdepth 7 -type f -print
             exit 1
           fi
 
           ASSETS="$PROJECT_DIR/app/src/main/assets"
           mkdir -p "$ASSETS"
 
-          cp TacticForge_FM_index.html "$ASSETS/index.html"
+          cp "$GITHUB_WORKSPACE/TacticForge_FM_index.html" \
+             "$ASSETS/index.html"
 
           test -s "$ASSETS/index.html"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "New interface installed successfully."
+          echo "Android project: $PROJECT_DIR"
+          echo "New interface installed."
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -91,26 +135,85 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          sudo apt-get update
+          sudo apt-get install -y nodejs
+
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          html = Path("TacticForge_FM_index.html").read_text(
+              encoding="utf-8"
+          )
+
+          class ScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.parts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      self.inside = True
+
+              def handle_endtag(self, tag):
+                  if tag == "script":
+                      self.inside = False
+
+              def handle_data(self, data):
+                  if self.inside:
+                      self.parts.append(data)
+
+          parser = ScriptParser()
+          parser.feed(html)
+
+          Path("/tmp/tf-inline.js").write_text(
+              "\n".join(parser.parts),
+              encoding="utf-8"
+          )
+
+          if not parser.parts:
+              raise SystemExit("No inline JavaScript found")
+
+          print("JavaScript extracted.")
+          PY
+
+          node --check /tmp/tf-inline.js
+
+          echo "JavaScript syntax check passed."
+
       - name: Build debug APK
         shell: bash
         run: |
           set -Eeuo pipefail
+
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
-      - name: Locate APK
+      - name: Verify APK
         shell: bash
         run: |
           set -Eeuo pipefail
 
-          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          APK="$(find "$PROJECT_DIR" -type f \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -print -quit)"
 
           if [[ -z "$APK" ]]; then
-            echo "::error::APK not found."
+            echo "::error::APK was not generated."
             exit 1
           fi
 
           mkdir -p apk-output
           cp "$APK" apk-output/TacticForge-Classic-debug.apk
+
+          test -s apk-output/TacticForge-Classic-debug.apk
+
+          ls -lh apk-output/TacticForge-Classic-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
