@@ -198,7 +198,7 @@
         }
       }));
     }
-        updateBall(dt) {
+    updateBall(dt) {
       const b = this.ball;
       if (b.target) {
         const dx = b.target.x - b.x, dy = b.target.y - b.y;
