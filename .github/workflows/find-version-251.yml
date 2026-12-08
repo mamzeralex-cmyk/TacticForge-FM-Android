@@ -1,56 +1,173 @@
-name: Find TacticForge 2.5.1 Sources
+name: Recover TacticForge 2.5.1 Sources
 
-on:
+"on":
   workflow_dispatch:
 
 permissions:
-  contents: read
+  actions: read
+  contents: write
 
 jobs:
-  search-history:
+  recover:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout full Git history
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Search commit history
+      - name: Download verified 2.5.1 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.1-Next-Day-APK
+          run-id: 47594264060
+          github-token: ${{ github.token }}
+          path: recovered-apk
+
+      - name: Extract original game assets
         shell: bash
         run: |
           set -euo pipefail
 
-          echo "=== RECENT COMMITS ==="
-          git log --all -n 100 \
-            --date=short \
-            --pretty=format:"%h | %ad | %s"
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib
+          import stat
+          import subprocess
 
-          echo
-          echo "=== COMMITS MENTIONING 2.5.1 ==="
-          git log --all --oneline \
-            --grep="2.5.1" \
-            -i
+          source_dir = Path("recovered-apk")
+          apks = sorted(source_dir.rglob("*.apk"))
 
-          echo
-          echo "=== FILES WITH 2.5.1 IN THEIR NAMES ==="
-          git log --all --name-only --pretty=format: \
-            | sort -u \
-            | grep -Ei '2[._-]5[._-]1|2\.5' \
-            || true
+          if len(apks) != 1:
+              raise SystemExit(
+                  f"Expected exactly one APK, found {len(apks)}"
+              )
 
-          echo
-          echo "=== HTML AND JS FILES IN CURRENT MAIN ==="
-          find . -type f \
-            \( -name "*.html" -o -name "*.js" -o -name "*.kt" \) \
-            -not -path "./.git/*" \
-            | sort
+          apk = apks[0]
+          destination = Path("diagnostics/recovered-2.5.1")
+          assets_dir = destination / "assets"
+          assets_dir.mkdir(parents=True, exist_ok=True)
 
-          echo
-          echo "=== VERSION MARKERS IN CURRENT FILES ==="
-          grep -RniE \
-            '2\.5\.1|2\.5\.0|Следующий день|Профиль менеджера|Профиль футболиста' \
-            --include="*.html" \
-            --include="*.js" \
-            --exclude-dir=.git \
-            . || true
+          report = [
+              "TACTICFORGE FM 2.5.1 SOURCE RECOVERY",
+              "",
+              f"APK: {apk.name}",
+              f"APK SIZE: {apk.stat().st_size}",
+              f"APK SHA256: {hashlib.sha256(apk.read_bytes()).hexdigest()}",
+              ""
+          ]
+
+          with ZipFile(apk) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt APK entry: {bad}")
+
+              members = [
+                  item for item in archive.infolist()
+                  if item.filename.startswith("assets/")
+                  and not item.is_dir()
+              ]
+
+              if not members:
+                  raise SystemExit("No assets found in APK")
+
+              for item in members:
+                  path = PurePosixPath(item.filename)
+
+                  if (
+                      path.is_absolute()
+                      or ".." in path.parts
+                      or stat.S_ISLNK(item.external_attr >> 16)
+                  ):
+                      raise SystemExit(
+                          f"Unsafe APK entry: {item.filename}"
+                      )
+
+                  relative = path.parts[1:]
+                  if not relative:
+                      continue
+
+                  target = assets_dir.joinpath(*relative)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(archive.read(item))
+
+                  report.append(
+                      f"EXTRACTED: {item.filename} "
+                      f"({item.file_size} bytes)"
+                  )
+
+          required = [
+              "index.html",
+              "app.js",
+              "tf-inbox.js",
+              "tf-inbox.css",
+              "tf-next-day.js",
+              "tf-next-day.css"
+          ]
+
+          report.append("")
+          report.append("REQUIRED FILE CHECK:")
+
+          for name in required:
+              path = assets_dir / name
+              status = "FOUND" if path.is_file() else "MISSING"
+              report.append(f"{name}: {status}")
+
+              if not path.is_file():
+                  raise SystemExit(f"Missing required file: {name}")
+
+          html = (assets_dir / "index.html").read_text(
+              encoding="utf-8"
+          )
+
+          for marker in ["tf-inbox.js", "tf-next-day.js"]:
+              if marker not in html:
+                  raise SystemExit(
+                      f"HTML does not reference {marker}"
+                  )
+
+          report.append("")
+          report.append("JAVASCRIPT SYNTAX CHECK:")
+
+          for js in sorted(assets_dir.rglob("*.js")):
+              result = subprocess.run(
+                  ["node", "--check", str(js)],
+                  capture_output=True,
+                  text=True
+              )
+
+              if result.returncode != 0:
+                  report.append(f"FAILED: {js}")
+                  report.append(result.stderr)
+                  raise SystemExit(
+                      f"JavaScript syntax error: {js}"
+                  )
+
+              report.append(f"OK: {js.relative_to(assets_dir)}")
+
+          report.append("")
+          report.append("RECOVERY STATUS: SUCCESS")
+
+          report_path = destination / "RECOVERY_REPORT.txt"
+          report_path.write_text(
+              "\n".join(report) + "\n",
+              encoding="utf-8"
+          )
+
+          print("\n".join(report))
+          PY
+
+      - name: Save recovered sources
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add diagnostics/recovered-2.5.1/
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Recover TacticForge 2.5.1 source assets"
+            git push origin HEAD:main
+          fi
