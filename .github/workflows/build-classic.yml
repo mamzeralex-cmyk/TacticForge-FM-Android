@@ -24,15 +24,15 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          if [[ ! -s TacticForge_FM_index.html ]]; then
+          test -s TacticForge_FM_index.html || {
             echo "::error::New HTML file is missing"
             exit 1
-          fi
+          }
 
-          if [[ ! -s TacticForge-FM-Android-Project.zip ]]; then
-            echo "::error::Android project ZIP is missing"
+          test -s TacticForge-FM-Android-Project.zip || {
+            echo "::error::Android ZIP is missing"
             exit 1
-          fi
+          }
 
       - name: Extract Android project
         shell: bash
@@ -40,17 +40,14 @@ jobs:
           set -Eeuo pipefail
 
           ROOT="$RUNNER_TEMP/tf-project"
-
           mkdir -p "$ROOT"
 
-          unzip -q \
-            TacticForge-FM-Android-Project.zip \
-            -d "$ROOT"
+          unzip -q TacticForge-FM-Android-Project.zip -d "$ROOT"
 
-          echo "Extracted archive contents:"
+          echo "Archive contents:"
           find "$ROOT" -maxdepth 4 -type f -print
 
-      - name: Locate project and install new interface
+      - name: Locate project and install interface
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -73,8 +70,7 @@ jobs:
           )
 
           if [[ -z "$PROJECT_DIR" ]]; then
-            echo "::error::Android Gradle project not found"
-            find "$ROOT" -maxdepth 7 -type f -print
+            echo "::error::Android project not found"
             exit 1
           fi
 
@@ -83,15 +79,41 @@ jobs:
 
           cp TacticForge_FM_index.html "$ASSETS/index.html"
 
-          if [[ ! -s "$ASSETS/index.html" ]]; then
-            echo "::error::New interface installation failed"
-            exit 1
-          fi
+          test -s "$ASSETS/index.html"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Android project found: $PROJECT_DIR"
-          echo "New interface installed successfully"
+          echo "Android project: $PROJECT_DIR"
+          echo "New interface installed"
+
+      - name: Configure Java and Kotlin JVM target
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          FILE="$PROJECT_DIR/app/build.gradle.kts"
+
+          if [[ ! -f "$FILE" ]]; then
+            echo "::error::app/build.gradle.kts not found"
+            exit 1
+          fi
+
+          cat >> "$FILE" <<'GRADLE'
+
+          // TacticForge Classic: align Java and Kotlin targets.
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          GRADLE
+
+          echo "Java and Kotlin JVM targets configured to 17."
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -155,8 +177,6 @@ jobs:
               "\n".join(parser.parts),
               encoding="utf-8"
           )
-
-          print("Inline JavaScript extracted.")
           PY
 
           node --check /tmp/tf-inline.js
@@ -186,13 +206,9 @@ jobs:
 
           mkdir -p apk-output
 
-          cp "$APK" \
-            apk-output/TacticForge-Classic-debug.apk
+          cp "$APK" apk-output/TacticForge-Classic-debug.apk
 
-          if [[ ! -s apk-output/TacticForge-Classic-debug.apk ]]; then
-            echo "::error::APK file is empty"
-            exit 1
-          fi
+          test -s apk-output/TacticForge-Classic-debug.apk
 
           ls -lh apk-output/
 
