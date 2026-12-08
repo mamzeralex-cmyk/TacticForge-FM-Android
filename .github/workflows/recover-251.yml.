@@ -1,0 +1,128 @@
+name: Recover TacticForge 2.5.1 Sources
+run-name: Recover TacticForge 2.5.1 Sources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download original 2.5.1 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.1-Next-Day-APK
+          run-id: 47594264060
+          github-token: ${{ github.token }}
+          path: recovered-apk
+
+      - name: Extract game assets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib
+          import stat
+
+          apks = list(Path("recovered-apk").rglob("*.apk"))
+
+          if len(apks) != 1:
+              raise SystemExit(f"Expected one APK, found {len(apks)}")
+
+          apk = apks[0]
+          destination = Path("diagnostics/recovered-2.5.1")
+          assets = destination / "assets"
+          assets.mkdir(parents=True, exist_ok=True)
+
+          report = [
+              "TACTICFORGE FM 2.5.1 RECOVERY",
+              f"APK: {apk.name}",
+              f"SIZE: {apk.stat().st_size}",
+              f"SHA256: {hashlib.sha256(apk.read_bytes()).hexdigest()}",
+              ""
+          ]
+
+          with ZipFile(apk) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt APK entry: {bad}")
+
+              members = [
+                  item for item in archive.infolist()
+                  if item.filename.startswith("assets/")
+                  and not item.is_dir()
+              ]
+
+              if not members:
+                  raise SystemExit("No assets found in APK")
+
+              for item in members:
+                  path = PurePosixPath(item.filename)
+
+                  if (
+                      path.is_absolute()
+                      or ".." in path.parts
+                      or stat.S_ISLNK(item.external_attr >> 16)
+                  ):
+                      raise SystemExit(f"Unsafe path: {item.filename}")
+
+                  relative = path.parts[1:]
+                  if not relative:
+                      continue
+
+                  target = assets.joinpath(*relative)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(archive.read(item))
+
+                  report.append(
+                      f"EXTRACTED: {item.filename} ({item.file_size} bytes)"
+                  )
+
+          report.append("")
+          report.append("RECOVERED FILES:")
+
+          for file in sorted(assets.rglob("*")):
+              if file.is_file():
+                  report.append(
+                      f"{file.relative_to(assets)} "
+                      f"[{file.stat().st_size} bytes]"
+                  )
+
+          report.append("")
+          report.append("STATUS: SUCCESS")
+
+          (destination / "RECOVERY_REPORT.txt").write_text(
+              "\n".join(report) + "\n",
+              encoding="utf-8"
+          )
+
+          print("\n".join(report))
+          PY
+
+      - name: Commit recovered files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add diagnostics/recovered-2.5.1/
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Recover TacticForge 2.5.1 game assets"
+            git push origin HEAD:main
+          else
+            echo "No new files to commit"
+          fi
