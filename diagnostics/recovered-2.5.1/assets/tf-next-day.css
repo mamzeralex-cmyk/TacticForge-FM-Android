@@ -1,0 +1,55 @@
+#tf-next-day-control {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 10000;
+  pointer-events: none;
+  padding: 0;
+}
+#tf-next-day-control .tf-next-day-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  max-width: min(230px, calc(100vw - 20px));
+  padding: 8px 13px;
+  border: 1px solid rgba(133, 177, 255, .55);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2875d8, #174a91);
+  box-shadow: 0 7px 22px rgba(0, 0, 0, .32), inset 0 1px rgba(255,255,255,.16);
+  color: #fff;
+  font: 800 11px/1.1 system-ui, sans-serif;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#tf-next-day-control .tf-next-day-button span {
+  font-size: 10px;
+  color: #dceaff;
+}
+#tf-next-day-control .tf-next-day-button:active {
+  transform: translateY(1px);
+  filter: brightness(1.12);
+}
+#tf-next-day-control .tf-next-day-button:disabled {
+  border-color: rgba(130, 148, 174, .25);
+  background: linear-gradient(135deg, #39485e, #273448);
+  color: #8d9db3;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: .8;
+}
+@media (max-width: 420px) {
+  #tf-next-day-control .tf-next-day-button {
+    min-height: 35px;
+    gap: 6px;
+    padding: 7px 10px;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tf-next-day-control .tf-next-day-button { transition: none; }
+}

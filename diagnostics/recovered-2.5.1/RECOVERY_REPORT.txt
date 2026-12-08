@@ -1,0 +1,43 @@
+TACTICFORGE FM 2.5.1 RECOVERY
+APK: TacticForge-FM-2.5.1-Next-Day-debug.apk
+SIZE: 805169
+SHA256: cecfd077bf6cd2aff1bd5b0d7e9456cfe6bdf5aecb4e92e761c9962c46f863ca
+
+EXTRACTED: assets/data/world.js (30995 bytes)
+EXTRACTED: assets/data/world.json (44601 bytes)
+EXTRACTED: assets/styles.css (5807 bytes)
+EXTRACTED: assets/tf-compact.css (17512 bytes)
+EXTRACTED: assets/tf-manager-profile.css (9478 bytes)
+EXTRACTED: assets/tf-manager-profile.js (16649 bytes)
+EXTRACTED: assets/tf-micro.css (16000 bytes)
+EXTRACTED: assets/tf-player-cards.css (11459 bytes)
+EXTRACTED: assets/tf-player-cards.js (13762 bytes)
+EXTRACTED: assets/app.js (25900 bytes)
+EXTRACTED: assets/tf-inbox.js (42338 bytes)
+EXTRACTED: assets/tf-inbox.css (9420 bytes)
+EXTRACTED: assets/tf-v21.js (10241 bytes)
+EXTRACTED: assets/tf-v21.css (26410 bytes)
+EXTRACTED: assets/index.html (7408 bytes)
+EXTRACTED: assets/tf-next-day.js (5046 bytes)
+EXTRACTED: assets/tf-next-day.css (1503 bytes)
+
+RECOVERED FILES:
+app.js [25900 bytes]
+data/world.js [30995 bytes]
+data/world.json [44601 bytes]
+index.html [7408 bytes]
+styles.css [5807 bytes]
+tf-compact.css [17512 bytes]
+tf-inbox.css [9420 bytes]
+tf-inbox.js [42338 bytes]
+tf-manager-profile.css [9478 bytes]
+tf-manager-profile.js [16649 bytes]
+tf-micro.css [16000 bytes]
+tf-next-day.css [1503 bytes]
+tf-next-day.js [5046 bytes]
+tf-player-cards.css [11459 bytes]
+tf-player-cards.js [13762 bytes]
+tf-v21.css [26410 bytes]
+tf-v21.js [10241 bytes]
+
+STATUS: SUCCESS

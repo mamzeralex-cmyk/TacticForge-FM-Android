@@ -1,0 +1,247 @@
+/* TacticForge FM 2.4.1 · compact density layer. Keeps the existing game engine untouched. */
+:root{--tf-compact-gap:8px;--tf-compact-radius:13px}
+.app{padding-top:10px!important;padding-right:10px!important;padding-bottom:12px!important}
+.top{gap:10px!important;margin-bottom:10px!important;padding:9px 13px!important;border-radius:14px!important}
+.brand{font-size:18px!important;letter-spacing:.1em!important}
+.topmeta{gap:7px!important;font-size:10px!important}
+.topmeta .badge{padding:5px 8px!important;font-size:9px!important}
+.page h2{margin-bottom:10px!important;font-size:17px!important}
+.hero{min-height:218px!important;gap:12px!important;margin-bottom:12px!important;padding:16px!important;border-radius:18px!important}
+.hero h1{margin-bottom:7px!important;font-size:clamp(22px,2.7vw,32px)!important}
+.hero .muted{font-size:12px!important;line-height:1.5!important}
+.hero .row{gap:7px!important;margin-top:12px!important}
+.hero .row button,#nextEvent,#nextDay{min-height:38px!important;padding:8px 12px!important;font-size:11px!important}
+.hero>.panel{padding:13px!important;border-radius:14px!important}
+.hero>.panel h2{margin-bottom:8px!important;font-size:13px!important}
+.hero select{min-height:37px!important;padding:7px 9px!important}
+.metrics{gap:8px!important;margin-bottom:10px!important}
+.metric{padding:10px!important;border-radius:13px!important}
+.metric small{margin-bottom:6px!important;font-size:9px!important}
+.metric b{font-size:clamp(17px,1.8vw,22px)!important}
+.metric .muted{margin-top:4px!important;font-size:9px!important}
+.panel,.card{margin-bottom:10px!important;padding:13px!important;border-radius:14px!important}
+.panel h2,.card h2{margin-bottom:9px!important;font-size:15px!important}
+.tf-home-lower{gap:9px!important}
+.tf-news-item{margin-bottom:8px!important;padding:9px!important;border-radius:10px!important}
+.tf-news-item b{margin-bottom:3px!important;font-size:11px!important}
+.tf-news-item span{font-size:9px!important;line-height:1.4!important}
+.tf-news-kicker{margin-bottom:7px!important}
+.event{grid-template-columns:68px minmax(0,1fr) auto!important;gap:7px!important;padding:8px 0!important;font-size:10px!important}
+.notice{padding:9px 10px!important;border-radius:10px!important;font-size:10px!important;line-height:1.45!important}
+.toolbar{gap:7px!important;margin:8px 0 10px!important}
+.toolbar input,.toolbar select,input,select{min-height:36px!important;padding:7px 9px!important;border-radius:9px!important;font-size:11px!important}
+.toolbar input{min-width:120px!important}
+.clubgrid,#playersGrid,#transferGrid{gap:8px!important}
+.club,.playercard{padding:11px!important;border-radius:13px!important}
+.club strong,.playercard strong{margin-bottom:4px!important;font-size:12px!important}
+.club small,.playercard small{margin:3px 0!important;font-size:9px!important;line-height:1.4!important}
+button{border-radius:9px}
+button.secondary,.toolbar button{min-height:34px!important;padding:7px 10px!important;font-size:10px!important}
+.stats{gap:5px!important;margin:8px 0!important}
+.stat{padding:6px 4px!important;border-radius:8px!important}
+.stat b{font-size:12px!important}
+.stat small{font-size:8px!important}
+.tablewrap{border-radius:10px!important}
+table{min-width:470px!important;font-size:10px!important}
+th,td{padding:7px 7px!important}
+th{font-size:8px!important}
+.calendar-grid{gap:3px!important}
+.cal-head,.cal-cell{padding:5px 3px!important;border-radius:7px!important;font-size:8px!important}
+.cal-cell{min-height:54px!important}
+.cal-cell .ev{margin-top:3px!important;font-size:7px!important}
+.foot{margin-top:10px!important;padding:10px!important;font-size:9px!important}
+.modalbox{padding:12px!important;border-radius:14px!important}
+
+/* Smaller player tiles and a denser, still readable player profile. */
+#playersGrid .playercard,#transferGrid .playercard{grid-template-columns:56px minmax(0,1fr)!important;gap:5px 9px!important;padding:9px!important;border-radius:12px!important}
+.tf-player-card-portrait{width:56px!important;height:68px!important;border-radius:9px!important;font-size:19px!important}
+.tf-player-card-portrait:after{width:51px!important;height:46px!important;bottom:-19px!important}
+#playersGrid .playercard>strong,#transferGrid .playercard>strong{font-size:13px!important}
+#playersGrid .playercard>.muted,#transferGrid .playercard>.muted{font-size:10px!important}
+#playersGrid .playercard .stats{gap:4px!important;margin-top:1px!important}
+#playersGrid .playercard .stat{padding:5px 3px!important}
+#playersGrid .playercard .stat b{font-size:12px!important}
+#playersGrid .playercard>[data-player],#transferGrid .playercard>[data-player]{min-height:32px!important;margin-top:0!important;padding:7px 9px!important;font-size:10px!important}
+#modal .modalbox.tf-player-modal{max-height:92dvh!important;padding:11px!important;border-radius:15px!important}
+.tf-player-top{grid-template-columns:140px minmax(0,1fr) minmax(0,.82fr)!important;gap:9px!important}
+.tf-player-collectible{min-height:188px!important;padding:10px!important;border-radius:12px!important}
+.tf-player-card-art{min-height:76px!important;margin:5px 0!important}
+.tf-player-card-art svg{width:72px!important;height:84px!important}
+.tf-player-card-name{padding-top:6px!important;font-size:12px!important}
+.tf-player-card-role{font-size:10px!important}
+.tf-player-card-grade{margin-top:5px!important;font-size:12px!important}
+.tf-player-identity{padding:12px!important;border-radius:12px!important}
+.tf-player-name{margin:6px 0 3px!important;font-size:clamp(19px,2.5vw,27px)!important}
+.tf-player-subline{gap:5px 8px!important;margin:6px 0 9px!important;font-size:10px!important}
+.tf-player-tags{gap:4px!important;margin-bottom:8px!important}
+.tf-player-tag{padding:4px 6px!important;font-size:9px!important}
+.tf-player-facts{gap:5px!important}
+.tf-player-fact{padding:7px!important;border-radius:8px!important}
+.tf-player-fact b{margin-top:3px!important;font-size:12px!important}
+.tf-player-pitch-box{padding:9px!important;border-radius:12px!important}
+.tf-player-pitch-title{margin-bottom:5px!important;font-size:11px!important}
+.tf-player-pitch{max-height:155px!important}
+.tf-player-pitch-note{margin-top:5px!important;font-size:9px!important}
+.tf-player-attributes{gap:7px!important;margin-top:9px!important}
+.tf-player-attribute-group{padding:9px!important;border-radius:10px!important}
+.tf-player-attribute-heading{margin-bottom:5px!important;padding-bottom:5px!important;font-size:10px!important}
+.tf-player-attribute-row{min-height:25px!important;grid-template-columns:minmax(0,1fr) 28px!important;gap:6px!important;padding:3px 5px!important;font-size:10px!important}
+.tf-player-attribute-row b{min-width:27px!important;height:21px!important;font-size:10px!important}
+.tf-player-profile-foot{margin-top:8px!important;padding-top:6px!important;font-size:8px!important}
+
+/* Compact manager creation form and manager identity page. */
+.tfm-page-heading{gap:9px!important;margin:1px 0 10px!important}
+.tfm-page-heading h2{font-size:clamp(19px,2.5vw,25px)!important}
+.tfm-page-heading p{font-size:10px!important}
+.tfm-page-mark{width:42px!important;height:42px!important;border-radius:11px!important;font-size:14px!important}
+.tfm-form-layout{gap:9px!important}
+.tfm-form-intro{padding:17px!important;border-radius:14px!important}
+.tfm-form-intro h3{margin:12px 0 8px!important;font-size:clamp(21px,2.6vw,28px)!important}
+.tfm-form-intro p{font-size:10px!important;line-height:1.5!important}
+.tfm-intro-stamp{left:17px!important;bottom:16px!important;font-size:22px!important}
+.tfm-form-panel{padding:14px!important;border-radius:14px!important}
+.tfm-fields-grid{gap:7px!important}
+.tfm-field input,.tfm-field select{min-height:36px!important;padding:7px 9px!important;font-size:11px!important}
+.tfm-form-actions{gap:8px!important;margin-top:9px!important}
+.tfm-form-actions .tfm-primary-button{min-height:36px!important;padding:8px 12px!important}
+.tfm-profile-hero{grid-template-columns:minmax(170px,.62fr) minmax(0,1.5fr)!important;gap:9px!important}
+.tfm-manager-id-card{min-height:278px!important;padding:13px!important;border-radius:15px!important}
+.tfm-manager-portrait{width:116px!important;height:116px!important;margin:15px 0 9px!important;border-radius:17px!important;font-size:38px!important}
+.tfm-manager-id-card h3{margin:5px 0 2px!important;font-size:18px!important}
+.tfm-manager-id-card p{margin-bottom:10px!important;font-size:9px!important}
+.tfm-profile-summary{padding:15px!important;border-radius:14px!important}
+.tfm-profile-summary h3{font-size:clamp(20px,2.6vw,28px)!important}
+.tfm-profile-chips{gap:5px!important;margin-bottom:12px!important}
+.tfm-profile-chips span{padding:5px 7px!important;font-size:8px!important}
+.tfm-profile-summary-line{gap:3px!important;padding:8px 0!important}
+.tfm-profile-summary-line b{font-size:11px!important}
+.tfm-profile-summary .tfm-primary-button{margin-top:8px!important}
+.tfm-details-grid{gap:7px!important;margin-top:9px!important}
+.tfm-detail-card{padding:10px!important;border-radius:10px!important}
+.tfm-detail-card span{margin-bottom:5px!important;font-size:7px!important}
+.tfm-detail-card b{font-size:12px!important}
+.tfm-detail-card small{margin-top:3px!important;font-size:8px!important}
+.tfm-save-note{margin-top:8px!important;padding:8px 10px!important;font-size:9px!important}
+
+@media(max-width:900px){
+  .tf-player-top{grid-template-columns:125px minmax(0,1fr)!important;gap:8px!important}
+  .tf-player-pitch-box{grid-column:1/-1!important}
+  .tf-player-pitch{max-height:135px!important}
+  .tf-player-attributes{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .tfm-details-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .tfm-profile-hero{grid-template-columns:minmax(150px,.6fr) minmax(0,1.4fr)!important}
+}
+@media(max-width:700px){
+  .app{padding-top:6px!important;padding-right:6px!important;padding-bottom:9px!important}
+  .top{gap:6px!important;margin-bottom:8px!important;padding:7px 9px!important;border-radius:11px!important}
+  .brand{font-size:14px!important}
+  .topmeta{gap:4px!important;font-size:8px!important}
+  .topmeta .badge{padding:4px 5px!important;font-size:7px!important}
+  .page h2{margin-bottom:8px!important;font-size:15px!important}
+  .hero{min-height:0!important;gap:8px!important;margin-bottom:8px!important;padding:12px!important;border-radius:14px!important}
+  .hero h1{margin-bottom:5px!important;font-size:22px!important}
+  .hero .muted{font-size:10px!important;line-height:1.4!important}
+  .hero .row{gap:6px!important;margin-top:8px!important}
+  .hero .row button,#nextEvent,#nextDay{min-height:35px!important;padding:7px 9px!important;font-size:10px!important}
+  .hero>.panel{padding:10px!important;border-radius:11px!important}
+  .metrics{gap:6px!important;margin-bottom:8px!important}
+  .metric{padding:8px!important;border-radius:10px!important}
+  .metric small{font-size:8px!important}
+  .metric b{font-size:17px!important}
+  .metric .muted{font-size:8px!important}
+  .panel,.card{margin-bottom:8px!important;padding:10px!important;border-radius:11px!important}
+  .panel h2,.card h2{margin-bottom:7px!important;font-size:13px!important}
+  .tf-home-lower{gap:7px!important}
+  .tf-news-item{margin-bottom:6px!important;padding:8px!important}
+  .event{grid-template-columns:56px minmax(0,1fr) auto!important;gap:5px!important;padding:7px 0!important;font-size:9px!important}
+  .notice{padding:8px!important;font-size:9px!important}
+  .toolbar{gap:5px!important;margin:7px 0 8px!important}
+  .toolbar input,.toolbar select,input,select{min-height:34px!important;padding:6px 8px!important;font-size:10px!important}
+  .clubgrid,#playersGrid,#transferGrid{gap:6px!important}
+  .club,.playercard{padding:8px!important;border-radius:10px!important}
+  .club strong,.playercard strong{font-size:11px!important}
+  .club small,.playercard small{font-size:8px!important}
+  .tablewrap{border-radius:8px!important}
+  table{min-width:430px!important;font-size:9px!important}
+  th,td{padding:6px 5px!important}
+  .cal-head,.cal-cell{padding:4px 2px!important;font-size:7px!important}
+  .cal-cell{min-height:46px!important}
+  #playersGrid .playercard,#transferGrid .playercard{grid-template-columns:48px minmax(0,1fr)!important;gap:4px 7px!important;padding:7px!important}
+  .tf-player-card-portrait{width:48px!important;height:59px!important;font-size:16px!important}
+  .tf-player-card-portrait:after{width:43px!important;height:39px!important}
+  #playersGrid .playercard>strong,#transferGrid .playercard>strong{font-size:11px!important}
+  #playersGrid .playercard>.muted,#transferGrid .playercard>.muted{font-size:8px!important}
+  #playersGrid .playercard .stat{padding:4px 2px!important}
+  #playersGrid .playercard .stat b{font-size:10px!important}
+  #playersGrid .playercard .stat small{font-size:7px!important}
+  #playersGrid .playercard>[data-player],#transferGrid .playercard>[data-player]{min-height:30px!important;padding:6px!important;font-size:9px!important}
+  #modal{padding:4px!important}
+  #modal .modalbox.tf-player-modal{width:calc(100vw - 56px)!important;max-height:calc(100dvh - 8px)!important;padding:7px!important;border-radius:11px!important}
+  .tf-player-top{grid-template-columns:78px minmax(0,1fr)!important;gap:6px!important}
+  .tf-player-collectible{min-height:142px!important;padding:6px!important;border-radius:9px!important}
+  .tf-player-card-brand{font-size:7px!important}
+  .tf-player-card-art{min-height:52px!important;margin:2px 0!important}
+  .tf-player-card-art svg{width:52px!important;height:61px!important}
+  .tf-player-card-name{padding-top:4px!important;font-size:9px!important}
+  .tf-player-card-role{font-size:8px!important}
+  .tf-player-card-grade{margin-top:3px!important;font-size:9px!important}
+  .tf-player-identity{padding:8px!important;border-radius:9px!important}
+  .tf-player-kicker{font-size:7px!important}
+  .tf-player-name{font-size:17px!important}
+  .tf-player-subline{gap:4px 6px!important;margin:4px 0 6px!important;font-size:8px!important}
+  .tf-player-tag{padding:3px 5px!important;font-size:8px!important}
+  .tf-player-facts{gap:4px!important}
+  .tf-player-fact{padding:5px!important}
+  .tf-player-fact small{font-size:6px!important}
+  .tf-player-fact b{font-size:10px!important}
+  .tf-player-pitch-box{padding:7px!important;border-radius:9px!important}
+  .tf-player-pitch{max-height:105px!important}
+  .tf-player-attributes{grid-template-columns:1fr!important;gap:5px!important;margin-top:6px!important}
+  .tf-player-attribute-group{padding:7px!important;border-radius:8px!important}
+  .tf-player-attribute-heading{margin-bottom:4px!important;padding-bottom:4px!important;font-size:9px!important}
+  .tf-player-attribute-row{min-height:22px!important;font-size:9px!important}
+  .tf-player-attribute-row b{min-width:24px!important;height:19px!important;font-size:9px!important}
+  .tf-player-profile-foot{margin-top:5px!important;padding-top:4px!important;font-size:7px!important}
+  .tfm-page-heading{margin-bottom:7px!important}
+  .tfm-page-heading h2{font-size:18px!important}
+  .tfm-page-heading p{font-size:9px!important}
+  .tfm-page-mark{width:36px!important;height:36px!important;font-size:12px!important}
+  .tfm-form-layout{gap:7px!important}
+  .tfm-form-intro{min-height:142px!important;padding:13px!important;border-radius:11px!important}
+  .tfm-form-intro h3{margin:8px 0 5px!important;font-size:21px!important}
+  .tfm-form-intro p{font-size:9px!important}
+  .tfm-intro-stamp{left:13px!important;bottom:11px!important;font-size:18px!important}
+  .tfm-form-panel{padding:10px!important;border-radius:11px!important}
+  .tfm-fields-grid{gap:6px!important}
+  .tfm-field input,.tfm-field select{min-height:34px!important;padding:6px 8px!important;font-size:10px!important}
+  .tfm-profile-hero{grid-template-columns:1fr!important;gap:7px!important}
+  .tfm-manager-id-card{min-height:218px!important;padding:10px!important;border-radius:12px!important}
+  .tfm-manager-portrait{width:88px!important;height:88px!important;margin:9px 0 6px!important;border-radius:13px!important;font-size:30px!important}
+  .tfm-manager-id-card h3{font-size:16px!important}
+  .tfm-manager-id-card p{margin-bottom:7px!important;font-size:8px!important}
+  .tfm-profile-summary{padding:11px!important;border-radius:11px!important}
+  .tfm-profile-summary h3{font-size:21px!important}
+  .tfm-profile-chips{gap:4px!important;margin-bottom:8px!important}
+  .tfm-profile-chips span{padding:4px 6px!important;font-size:7px!important}
+  .tfm-profile-summary-line{padding:6px 0!important}
+  .tfm-profile-summary-line small{font-size:7px!important}
+  .tfm-profile-summary-line b{font-size:10px!important}
+  .tfm-details-grid{gap:5px!important;margin-top:7px!important}
+  .tfm-detail-card{padding:8px!important;border-radius:8px!important}
+  .tfm-detail-card span{font-size:6px!important}
+  .tfm-detail-card b{font-size:11px!important}
+  .tfm-detail-card small{font-size:7px!important}
+}
+@media(max-width:380px){
+  .topmeta .badge{display:none!important}
+  .metrics{gap:5px!important}
+  .metric{padding:7px!important}
+  .hero{padding:10px!important}
+  .clubgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .event{grid-template-columns:48px minmax(0,1fr) auto!important}
+  .tf-player-top{grid-template-columns:70px minmax(0,1fr)!important}
+  .tf-player-collectible{min-height:132px!important}
+  .tf-player-name{font-size:15px!important}
+  .tfm-details-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(prefers-reduced-motion:reduce){.page.active{animation:none!important}}
