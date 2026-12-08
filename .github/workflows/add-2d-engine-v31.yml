@@ -1,4 +1,4 @@
-name: Add TacticForge 2D Match Engine Core
+name: Add Match FX Module
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 jobs:
-  add-match-engine:
+  add-match-fx:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -15,447 +15,114 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create 2D match engine file
+      - name: Create match FX module
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p tfandroid/app/src/main/assets/js
-          cat > tfandroid/app/src/main/assets/js/tacticforge_match_engine.js <<'TFACTORY_ENGINE_EOF'
-          /* TacticForge FM 2D Match Engine Core
-           * Standalone engine module. No external libraries required.
-           * Integrates through window.TacticForgeMatchEngine.
-           */
+          cat > tfandroid/app/src/main/assets/js/tacticforge_match_fx.js <<'TF_FX_EOF'
           (function (global) {
             "use strict";
+            const api = global.TacticForgeMatchEngine;
+            if (!api || !api.MatchEngine) return;
+            const proto = api.MatchEngine.prototype;
+            if (proto._tfFxPatched) return;
+            proto._tfFxPatched = true;
 
-            const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-            const rand = (min, max) => min + Math.random() * (max - min);
+            const origShoot = proto.shoot;
+            const origUpdateBall = proto.updateBall;
+            const origDraw = proto.draw;
+            const origDrawPlayer = proto.drawPlayer;
 
-            const FORMATIONS = {
-              "4-3-3": [
-                ["GK", 0.06, 0.50], ["LB", 0.24, 0.15], ["LCB", 0.20, 0.39],
-                ["RCB", 0.20, 0.61], ["RB", 0.24, 0.85], ["DM", 0.39, 0.50],
-                ["LCM", 0.48, 0.32], ["RCM", 0.48, 0.68], ["LW", 0.70, 0.17],
-                ["ST", 0.77, 0.50], ["RW", 0.70, 0.83]
-              ],
-              "4-2-3-1": [
-                ["GK", 0.06, 0.50], ["LB", 0.24, 0.15], ["LCB", 0.20, 0.39],
-                ["RCB", 0.20, 0.61], ["RB", 0.24, 0.85], ["LDM", 0.38, 0.39],
-                ["RDM", 0.38, 0.61], ["LW", 0.61, 0.17], ["CAM", 0.65, 0.50],
-                ["RW", 0.61, 0.83], ["ST", 0.79, 0.50]
-              ],
-              "4-4-2": [
-                ["GK", 0.06, 0.50], ["LB", 0.24, 0.15], ["LCB", 0.20, 0.39],
-                ["RCB", 0.20, 0.61], ["RB", 0.24, 0.85], ["LM", 0.43, 0.13],
-                ["LCM", 0.43, 0.40], ["RCM", 0.43, 0.60], ["RM", 0.43, 0.87],
-                ["LST", 0.76, 0.38], ["RST", 0.78, 0.62]
-              ]
-            };
-
-            function playerDefaults(player, index, teamId) {
-              const a = player.attributes || {};
-              return {
-                id: String(player.id ?? `${teamId}-${index + 1}`),
-                name: player.name || `Player ${index + 1}`,
-                role: player.role || "CM",
-                x: 0, y: 0, tx: 0, ty: 0,
-                speed: clamp(Number(a.pace ?? a.speed ?? 60), 1, 100),
-                passing: clamp(Number(a.passing ?? 60), 1, 100),
-                shooting: clamp(Number(a.shooting ?? 60), 1, 100),
-                defending: clamp(Number(a.defending ?? 60), 1, 100),
-                stamina: clamp(Number(a.stamina ?? 85), 1, 100),
-                decision: clamp(Number(a.decisions ?? a.vision ?? 60), 1, 100),
-                side: teamId
-              };
+            function fxOf(self) {
+              if (!self._fx) self._fx = { trail: [], shot: null };
+              return self._fx;
             }
 
-            class MatchEngine {
-              constructor(options) {
-                const opts = options || {};
-                this.canvas = typeof opts.canvas === "string"
-                  ? document.querySelector(opts.canvas) : opts.canvas;
-                if (!this.canvas || !this.canvas.getContext) {
-                  throw new Error("MatchEngine requires a canvas element.");
-                }
-                this.ctx = this.canvas.getContext("2d");
-                this.width = 1050;
-                this.height = 680;
-                this.minute = 0;
-                this.second = 0;
-                this.speed = 1;
-                this.paused = true;
-                this.finished = false;
-                this.events = [];
-                this.trail = [];
-                this.score = [0, 0];
-                this.lastFrame = 0;
-                this.frameHandle = null;
-                this.shotContext = null;
-                this.ball = { x: 0.5, y: 0.5, vx: 0, vy: 0, owner: null, target: null };
-                this.settings = Object.assign({
-                  homeName: "Home", awayName: "Away",
-                  homeColor: "#e34b58", awayColor: "#4b83d5",
-                  formationHome: "4-3-3", formationAway: "4-2-3-1",
-                  minutes: 90, onEvent: null, onScore: null, onMinute: null
-                }, opts);
-                this.teams = [
-                  this.makeTeam(opts.homePlayers, 0, this.settings.formationHome),
-                  this.makeTeam(opts.awayPlayers, 1, this.settings.formationAway)
-                ];
-                this.ball.x = this.width / 2;
-                this.ball.y = this.height / 2;
-                this._resizeHandler = () => this.resize();
-                global.addEventListener("resize", this._resizeHandler);
-                this.resize();
-                this.draw();
-              }
+            proto.shoot = function (player) {
+              const fx = fxOf(this);
+              const goalX = player.side === 0 ? this.width - 18 : 18;
+              const goalY = this.height / 2 + (Math.random() * 96 - 48);
+              const acc = Math.max(0.1, Math.min(1, (player.shooting || 60) / 100));
+              const targetY = Math.max(24, Math.min(this.height - 24, goalY + (Math.random() * 2 - 1) * (1 - acc) * 90));
+              const dx = goalX - this.ball.x, dy = targetY - this.ball.y;
+              const dist = Math.max(1, Math.hypot(dx, dy));
+              if (typeof origShoot === "function") origShoot.call(this, player);
+              this.ball.owner = null;
+              this.ball.target = null;
+              this.ball.vx = (dx / dist) * 520;
+              this.ball.vy = (dy / dist) * 520;
+              fx.shot = { shooter: player, side: player.side };
+            };
 
-              makeTeam(input, side, formationName) {
-                const source = Array.isArray(input) ? input.slice(0, 11) : [];
-                while (source.length < 11) source.push({ name: `Player ${source.length + 1}` });
-                const formation = FORMATIONS[formationName] || FORMATIONS["4-3-3"];
-                const players = source.map((p, i) => playerDefaults(p, i, side));
-                players.forEach((p, i) => {
-                  const spot = formation[i];
-                  let x = spot[1] * this.width;
-                  let y = spot[2] * this.height;
-                  if (side === 1) x = this.width - x;
-                  p.role = p.role || spot[0];
-                  p.homeX = x; p.homeY = y;
-                  p.x = x; p.y = y; p.tx = x; p.ty = y;
-                });
-                return { side, players, formation: formationName };
-              }
+            proto.updateBall = function (dt) {
+              const fx = fxOf(this);
+              if (typeof origUpdateBall === "function") origUpdateBall.call(this, dt);
+              const b = this.ball;
+              if (!b) return;
+              fx.trail.push({ x: b.x, y: b.y });
+              if (fx.trail.length > 10) fx.trail.shift();
 
-              resize() {
-                const rect = this.canvas.getBoundingClientRect();
-                const dpr = Math.max(1, global.devicePixelRatio || 1);
-                const w = Math.max(320, Math.floor(rect.width || this.width));
-                const h = Math.floor(w * 0.648);
-                this.canvas.width = Math.floor(w * dpr);
-                this.canvas.height = Math.floor(h * dpr);
-                this.canvas.style.height = `${h}px`;
-                this.ctx.setTransform(dpr * w / this.width, 0, 0, dpr * h / this.height, 0, 0);
-                this.draw();
-              }
-
-              start() {
-                if (this.finished) return;
-                this.paused = false;
-                this.lastFrame = 0;
-                if (!this.frameHandle) this.frameHandle = requestAnimationFrame(t => this.loop(t));
-              }
-
-              pause() { this.paused = true; }
-              resume() { if (!this.finished) this.start(); }
-              setSpeed(value) { this.speed = clamp(Number(value) || 1, 1, 4); }
-              destroy() {
-                if (this.frameHandle) cancelAnimationFrame(this.frameHandle);
-                this.frameHandle = null;
-                global.removeEventListener("resize", this._resizeHandler);
-              }
-
-              loop(timestamp) {
-                this.frameHandle = null;
-                if (!this.paused && !this.finished) {
-                  const dt = this.lastFrame ? Math.min(0.05, (timestamp - this.lastFrame) / 1000) : 0;
-                  this.lastFrame = timestamp;
-                  this.update(dt * this.speed);
-                  this.draw();
-                  this.frameHandle = requestAnimationFrame(t => this.loop(t));
-                }
-              }
-
-              update(dt) {
-                this.clockAccumulator = (this.clockAccumulator || 0) + dt;
-                while (this.clockAccumulator >= 1) {
-                  this.clockAccumulator -= 1;
-                  this.second += 1;
-                  if (this.second >= 60) {
-                    this.second = 0;
-                    this.minute += 1;
-                    if (typeof this.settings.onMinute === "function") this.settings.onMinute(this.minute);
-                    if (this.minute === 45) this.addEvent("half-time", "Перерыв");
-                    if (this.minute >= this.settings.minutes) {
-                      this.finished = true; this.paused = true;
-                      this.addEvent("full-time", "Матч завершён");
-                      break;
+              if (fx.shot && !b.owner && !b.target) {
+                const inGoalY = Math.abs(b.y - this.height / 2) <= 68;
+                const keeper = this.teams?.[1 - fx.shot.side]?.players?.[0] || null;
+                const hitRight = fx.shot.side === 0 && b.x >= this.width - 24;
+                const hitLeft = fx.shot.side === 1 && b.x <= 24;
+                if (hitRight || hitLeft) {
+                  const shooter = fx.shot.shooter;
+                  const side = fx.shot.side;
+                  fx.shot = null;
+                  if (inGoalY) {
+                    const saved = keeper && Math.abs(b.y - keeper.y) <= 28;
+                    if (!saved && Math.random() < 0.72) {
+                      this.score[side] = (this.score[side] || 0) + 1;
+                      this.addEvent?.("goal", `ГОЛ! ${shooter.name}`, { side, playerId: shooter.id });
+                      this.settings?.onScore?.(this.score.slice());
+                      this.resetAfterGoal?.();
+                    } else if (keeper) {
+                      b.owner = keeper; b.vx = 0; b.vy = 0;
+                      this.addEvent?.("save", "Вратарь отражает удар");
                     }
                   }
                 }
-                this.updateTactics(dt);
-                this.updateBall(dt);
-                this.updatePlayers(dt);
-                this.checkPossession();
               }
-
-              updateTactics(dt) {
-                const b = this.ball;
-                const owner = b.owner;
-                this.teams.forEach(team => team.players.forEach(p => {
-                  const attackDirection = team.side === 0 ? 1 : -1;
-                  const isOwnerTeam = owner && owner.side === team.side;
-                  let targetX = p.homeX, targetY = p.homeY;
-                  if (p.role === "GK") {
-                    targetX += attackDirection * 5;
-                    targetY = clamp(b.y, this.height * 0.40, this.height * 0.60);
-                  } else if (isOwnerTeam && p !== owner) {
-                    targetX += attackDirection * (p.role.includes("ST") || p.role === "LW" || p.role === "RW" ? 65 : 28);
-                    targetY += (b.y - this.height / 2) * 0.18;
-                  } else if (owner && !isOwnerTeam) {
-                    targetX += (b.x - p.homeX) * 0.12;
-                    targetY += (b.y - p.homeY) * 0.12;
-                  }
-                  if (p === owner) { targetX = b.x; targetY = b.y; }
-                  p.tx = clamp(targetX, 28, this.width - 28);
-                  p.ty = clamp(targetY, 35, this.height - 35);
-                }));
-              }
-
-              updatePlayers(dt) {
-                this.teams.forEach(team => team.players.forEach(p => {
-                  if (p === this.ball.owner) { p.x = this.ball.x; p.y = this.ball.y; return; }
-                  const dx = p.tx - p.x, dy = p.ty - p.y;
-                  const distance = Math.hypot(dx, dy);
-                  const step = (42 + p.speed * 1.15) * dt;
-                  if (distance > 1) {
-                    const move = Math.min(distance, step);
-                    p.x += dx / distance * move;
-                    p.y += dy / distance * move;
-                  }
-                }));
-              }
-
-              updateBall(dt) {
-                const b = this.ball;
-                if (b.target) {
-                  const dx = b.target.x - b.x, dy = b.target.y - b.y;
-                  const d = Math.hypot(dx, dy);
-                  const move = Math.min(d, 520 * dt);
-                  if (d > 2) { b.x += dx / d * move; b.y += dy / d * move; }
-                  else { b.owner = b.target; b.target = null; b.vx = 0; b.vy = 0; this.shotContext = null; }
-                } else if (!b.owner) {
-                  b.x += b.vx * dt; b.y += b.vy * dt;
-                                    b.vx *= 0.988; b.vy *= 0.988;
-                  this.resolveShotAtGoal();
-                  if (b.x < 18 || b.x > this.width - 18) b.vx *= -0.65;
-                  if (b.y < 18 || b.y > this.height - 18) b.vy *= -0.65;
-                  b.x = clamp(b.x, 18, this.width - 18);
-                  b.y = clamp(b.y, 18, this.height - 18);
-                } else {
-                  const owner = b.owner;
-                  b.x = owner.x + (owner.side === 0 ? 10 : -10);
-                  b.y = owner.y;
-                  if (Math.random() < 0.0025 * dt * 60) this.chooseAction(owner);
-                }
-
-                this.trail.push({ x: b.x, y: b.y });
-                if (this.trail.length > 10) this.trail.shift();
-              }
-
-              chooseAction(owner) {
-                const team = this.teams[owner.side];
-                const attackDirection = owner.side === 0 ? 1 : -1;
-                const goalDistance = owner.side === 0 ? this.width - owner.x : owner.x;
-                const pressure = this.nearestOpponent(owner).distance;
-                const shootChance = clamp((owner.shooting / 100) * (1 - goalDistance / this.width) * 0.75, 0.03, 0.62);
-                if (goalDistance < 255 && Math.random() < shootChance) {
-                  this.shoot(owner);
-                  return;
-                }
-                const teammates = team.players.filter(p => p !== owner);
-                const forward = teammates.filter(p => (p.x - owner.x) * attackDirection > 18);
-                const pool = forward.length && Math.random() < 0.68 ? forward : teammates;
-                const target = pool.reduce((best, p) => {
-                  const score = p.passing + p.decision * 0.4 - Math.abs(p.y - owner.y) * 0.04;
-                  return !best || score > best.score ? { p, score } : best;
-                }, null);
-                if (target && (pressure < 90 || Math.random() < 0.28)) this.pass(owner, target.p);
-                else {
-                  owner.tx = clamp(owner.x + attackDirection * rand(35, 85), 25, this.width - 25);
-                  owner.ty = clamp(owner.y + rand(-35, 35), 25, this.height - 25);
-                }
-              }
-
-              nearestOpponent(player) {
-                let best = { distance: Infinity, player: null };
-                this.teams[1 - player.side].players.forEach(p => {
-                  const d = Math.hypot(p.x - player.x, p.y - player.y);
-                  if (d < best.distance) best = { distance: d, player: p };
-                });
-                return best;
-              }
-
-              pass(from, to) {
-                this.shotContext = null;
-                this.ball.owner = null;
-                this.ball.target = to;
-                this.addEvent("pass", `${from.name} отдаёт пас`);
-              }
-
-              shoot(player) {
-                const goalX = player.side === 0 ? this.width - 18 : 18;
-                const goalY = this.height / 2 + rand(-48, 48);
-                const accuracy = player.shooting / 100;
-                const targetY = clamp(goalY + rand(-1, 1) * (1 - accuracy) * 95, 24, this.height - 24);
-                this.ball.owner = null;
-                this.ball.target = null;
-                const dx = goalX - this.ball.x, dy = targetY - this.ball.y;
-                const d = Math.max(1, Math.hypot(dx, dy));
-                this.ball.vx = dx / d * 520;
-                this.ball.vy = dy / d * 520;
-                this.shotContext = { shooter: player, side: player.side };
-                this.addEvent("shot", `${player.name} наносит удар`);
-              }
-
-              resolveShotAtGoal() {
-                if (!this.shotContext) return;
-                const b = this.ball;
-                const { shooter, side } = this.shotContext;
-                const goalHalf = 68;
-                const inGoalY = Math.abs(b.y - this.height / 2) <= goalHalf;
-                const keeper = this.teams[1 - side].players[0];
-
-                if (side === 0 && b.x >= this.width - 24) {
-                  this.shotContext = null;
-                  if (!inGoalY) return;
-                  const keeperReach = Math.abs(b.y - keeper.y) <= 28;
-                  if (!keeperReach && Math.random() < 0.72) {
-                    this.score[0] += 1;
-                    this.addEvent("goal", `ГОЛ! ${shooter.name}`, { side: 0, playerId: shooter.id });
-                    if (typeof this.settings.onScore === "function") this.settings.onScore(this.score.slice());
-                    this.resetAfterGoal();
-                  } else {
-                    b.owner = keeper; b.vx = 0; b.vy = 0;
-                    this.addEvent("save", "Вратарь отражает удар");
-                  }
-                } else if (side === 1 && b.x <= 24) {
-                  this.shotContext = null;
-                  if (!inGoalY) return;
-                  const keeperReach = Math.abs(b.y - keeper.y) <= 28;
-                  if (!keeperReach && Math.random() < 0.72) {
-                    this.score[1] += 1;
-                    this.addEvent("goal", `ГОЛ! ${shooter.name}`, { side: 1, playerId: shooter.id });
-                    if (typeof this.settings.onScore === "function") this.settings.onScore(this.score.slice());
-                    this.resetAfterGoal();
-                  } else {
-                    b.owner = keeper; b.vx = 0; b.vy = 0;
-                    this.addEvent("save", "Вратарь отражает удар");
-                  }
-                }
-              }
-
-              resetAfterGoal() {
-                this.trail = [];
-                this.shotContext = null;
-                this.ball = { x: this.width / 2, y: this.height / 2, vx: 0, vy: 0, owner: null, target: null };
-                this.teams.forEach(team => team.players.forEach(p => {
-                  p.x = p.homeX; p.y = p.homeY; p.tx = p.homeX; p.ty = p.homeY;
-                }));
-                const kickoff = this.teams[1 - (this.score[0] > this.score[1] ? 0 : 1)].players[9];
-                this.ball.owner = kickoff || null;
-              }
-
-              checkPossession() {
-                if (this.ball.owner || this.ball.target || this.shotContext) return;
-                let nearest = null, distance = 25;
-                this.teams.forEach(team => team.players.forEach(p => {
-                  const d = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
-                  if (d < distance) { nearest = p; distance = d; }
-                }));
-                if (nearest) { this.ball.owner = nearest; this.ball.vx = 0; this.ball.vy = 0; }
-              }
-
-              addEvent(type, text, data) {
-                const event = Object.assign({ type, text, minute: this.minute }, data || {});
-                this.events.push(event);
-                if (typeof this.settings.onEvent === "function") this.settings.onEvent(event);
-              }
-
-              draw() {
-                const c = this.ctx, w = this.width, h = this.height;
-                c.clearRect(0, 0, w, h);
-                c.fillStyle = "#176b43"; c.fillRect(0, 0, w, h);
-                c.strokeStyle = "rgba(255,255,255,.78)"; c.lineWidth = 3;
-                c.strokeRect(18, 18, w - 36, h - 36);
-                c.beginPath(); c.moveTo(w / 2, 18); c.lineTo(w / 2, h - 18); c.stroke();
-                c.beginPath(); c.arc(w / 2, h / 2, 78, 0, Math.PI * 2); c.stroke();
-                c.strokeRect(18, h / 2 - 150, 145, 300);
-                c.strokeRect(w - 163, h / 2 - 150, 145, 300);
-                c.strokeRect(18, h / 2 - 70, 48, 140);
-                c.strokeRect(w - 66, h / 2 - 70, 48, 140);
-                c.fillStyle = "rgba(255,255,255,.16)";
-                for (let i = 1; i < 8; i++) c.fillRect(w * i / 8, 18, 1, h - 36);
-
-                for (let i = 1; i < this.trail.length; i++) {
-                  const a = this.trail[i - 1], b = this.trail[i];
-                  c.strokeStyle = `rgba(255,255,255,${(i / this.trail.length) * 0.35})`;
-                  c.lineWidth = 3;
-                  c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
-                }
-
-                this.teams.forEach(team => team.players.forEach(p => this.drawPlayer(p)));
-                c.fillStyle = "#fff"; c.beginPath(); c.arc(this.ball.x, this.ball.y, 7, 0, Math.PI * 2); c.fill();
-                c.strokeStyle = "#222"; c.lineWidth = 1.2; c.stroke();
-
-                c.fillStyle = "rgba(10,18,30,.76)";
-                c.fillRect(w / 2 - 84, 22, 168, 44);
-                c.strokeStyle = "rgba(255,255,255,.22)";
-                c.lineWidth = 1.5;
-                c.strokeRect(w / 2 - 84, 22, 168, 44);
-                c.fillStyle = "#fff"; c.font = "bold 20px Arial"; c.textAlign = "center";
-                c.fillText(`${this.score[0]}  :  ${this.score[1]}`, w / 2, 44);
-                c.font = "bold 12px Arial"; c.fillStyle = "#cbd5e1";
-                c.fillText(`${this.minute}'`, w / 2, 60);
-              }
-
-              drawPlayer(p) {
-                const c = this.ctx;
-                const color = p.side === 0 ? this.settings.homeColor : this.settings.awayColor;
-                if (this.ball.owner === p) {
-                  c.strokeStyle = "#fde047";
-                  c.lineWidth = 2.5;
-                  c.beginPath(); c.arc(p.x, p.y, 16.5, 0, Math.PI * 2); c.stroke();
-                }
-                c.fillStyle = "rgba(0,0,0,.28)";
-                c.beginPath(); c.ellipse(p.x + 2, p.y + 5, 12, 7, 0, 0, Math.PI * 2); c.fill();
-                c.fillStyle = color; c.beginPath(); c.arc(p.x, p.y, 12, 0, Math.PI * 2); c.fill();
-                c.strokeStyle = "#fff"; c.lineWidth = 2; c.stroke();
-                c.fillStyle = "#fff"; c.font = "bold 9px Arial"; c.textAlign = "center";
-                c.fillText(p.role.slice(0, 3), p.x, p.y + 3);
-              }
-
-              getState() {
-                return {
-                  minute: this.minute, second: this.second, score: this.score.slice(),
-                  paused: this.paused, finished: this.finished,
-                  events: this.events.slice(),
-                  teams: this.teams.map(t => t.players.map(p => ({
-                    id: p.id, name: p.name, x: p.x, y: p.y, role: p.role
-                  })))
-                };
-              }
-            }
-
-            global.TacticForgeMatchEngine = {
-              MatchEngine,
-              formations: Object.keys(FORMATIONS),
-              version: "0.2.0-core"
             };
-          })(window);
-          TFACTORY_ENGINE_EOF
-          node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
-      - name: Commit engine source
-        shell: bash
-        run: |
-          set -euo pipefail
+            proto.drawPlayer = function (p) {
+              const c = this.ctx;
+              if (c && this.ball?.owner === p) {
+                c.save();
+                c.strokeStyle = "#fde047";
+                c.lineWidth = 2.5;
+                c.beginPath();
+                c.arc(p.x, p.y, 16.5, 0, Math.PI * 2);
+                c.stroke();
+                c.restore();
+              }
+              origDrawPlayer?.call(this, p);
+            };
+
+            proto.draw = function () {
+              origDraw?.call(this);
+              const fx = fxOf(this);
+              const c = this.ctx;
+              if (!c) return;
+              c.save();
+              for (let i = 1; i < fx.trail.length; i++) {
+                const a = fx.trail[i - 1], b = fx.trail[i];
+                c.strokeStyle = `rgba(255,255,255,${(i / fx.trail.length) * 0.35})`;
+                c.lineWidth = 3;
+                c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+              }
+              c.restore();
+            };
+
+            api.fxVersion = "0.2.0-fx";
+          })(window);
+          TF_FX_EOF
+          node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          if git diff --cached --quiet; then
-            echo "No changes to commit."
-            exit 0
-          fi
-          git commit -m "Add TacticForge 2D match engine core"
-          git push
+          git add tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          git diff --cached --quiet || (git commit -m "Add TacticForge 2D match FX module" && git push)
+          
