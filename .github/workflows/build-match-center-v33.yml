@@ -1,0 +1,1702 @@
+name: TacticForge FM 2.6.0 2D Match Center Preview v33
+run-name: TacticForge FM 2.6.0 2D Match Center Preview v33
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: tacticforge-fm-260-2d-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build isolated 2D Match Center preview APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify recovered 2.5.1 source bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="diagnostics/recovered-2.5.1/assets"
+          test -s "$BASE/index.html"
+          test -s "$BASE/app.js"
+          test -s "$BASE/styles.css"
+          test -s "$BASE/data/world.js"
+          test -s "$BASE/data/world.json"
+          test -s "$BASE/tf-inbox.js"
+          test -s "$BASE/tf-next-day.js"
+          test -s "diagnostics/recovered-2.5.1/RECOVERY_REPORT.txt"
+          grep -q 'TacticForge FM 2.5.1' "$BASE/index.html"
+          echo "Recovered 2.5.1 game assets are present."
+
+      - name: Download original APK to preserve app identity
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.5.1-Next-Day-APK
+          run-id: 47594264060
+          github-token: ${{ github.token }}
+          path: base-apk
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Extract the Android wrapper project
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import io
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          source = Path('TacticForge-FM-2.0.0-Repository-Update.zip')
+          if not source.is_file():
+              raise SystemExit(f'Android wrapper archive not found: {source}')
+
+          candidates = []
+          reports = []
+
+          def inspect(data, label, depth=0):
+              if depth > 3:
+                  return
+              try:
+                  archive = zipfile.ZipFile(io.BytesIO(data))
+              except zipfile.BadZipFile:
+                  return
+              with archive:
+                  members = archive.infolist()
+                  files = {}
+                  reports.append((label, len(members)))
+                  for member in members:
+                      path = PurePosixPath(member.filename)
+                      if path.is_absolute() or '..' in path.parts or '\\' in member.filename:
+                          raise SystemExit(f'Unsafe archive path: {member.filename}')
+                      if stat.S_ISLNK(member.external_attr >> 16):
+                          raise SystemExit(f'Symbolic link rejected: {member.filename}')
+                      if not member.is_dir():
+                          files[path.parts] = member
+                  marker = ('app', 'src', 'main', 'AndroidManifest.xml')
+                  for parts in files:
+                      if len(parts) < 4 or parts[-4:] != marker:
+                          continue
+                      root = parts[:-4]
+                      app_gradle = (root + ('app', 'build.gradle'), root + ('app', 'build.gradle.kts'))
+                      settings = (root + ('settings.gradle',), root + ('settings.gradle.kts',))
+                      root_gradle = (root + ('build.gradle',), root + ('build.gradle.kts',))
+                      if any(item in files for item in app_gradle) and any(item in files for item in settings) and any(item in files for item in root_gradle):
+                          candidates.append({'data': data, 'root': root, 'label': label})
+                  for member in members:
+                      if not member.is_dir() and member.filename.lower().endswith('.zip'):
+                          inspect(archive.read(member), label + ' -> ' + member.filename, depth + 1)
+
+          inspect(source.read_bytes(), source.name)
+          if len(candidates) != 1:
+              print('Archive scan:', reports)
+              raise SystemExit(f'Expected exactly one Android project, found {len(candidates)}')
+
+          selected = candidates[0]
+          root = selected['root']
+          destination = Path('project')
+          destination.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(io.BytesIO(selected['data'])) as archive:
+              for member in archive.infolist():
+                  path = PurePosixPath(member.filename)
+                  if path.parts[:len(root)] != root:
+                      continue
+                  relative = path.parts[len(root):]
+                  if not relative:
+                      continue
+                  target = destination.joinpath(*relative)
+                  if member.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(archive.read(member))
+
+          required = [
+              'app/src/main/AndroidManifest.xml',
+              'app/src/main/assets/index.html',
+          ]
+          for name in required:
+              if not (destination / name).is_file():
+                  raise SystemExit(f'Missing Android wrapper file: {name}')
+          if not any((destination / name).is_file() for name in ('app/build.gradle', 'app/build.gradle.kts')):
+              raise SystemExit('Missing app/build.gradle(.kts)')
+          if not any((destination / name).is_file() for name in ('settings.gradle', 'settings.gradle.kts')):
+              raise SystemExit('Missing settings.gradle(.kts)')
+          if not any((destination / name).is_file() for name in ('build.gradle', 'build.gradle.kts')):
+              raise SystemExit('Missing root build.gradle(.kts)')
+          print('Android wrapper extracted from:', selected['label'])
+          print('Wrapper root:', '/'.join(root) or '.')
+          PY
+
+      - name: Restore exact 2.5.1 game assets into isolated build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import shutil
+          from pathlib import Path
+
+          source = Path('diagnostics/recovered-2.5.1/assets')
+          destination = Path('project/app/src/main/assets')
+          if not (source / 'index.html').is_file():
+              raise SystemExit('Recovered source index.html is missing')
+          if destination.exists():
+              shutil.rmtree(destination)
+          shutil.copytree(source, destination)
+          print('Restored', sum(1 for path in destination.rglob('*') if path.is_file()), 'recovered 2.5.1 assets.')
+          PY
+
+      - name: Add corrected 2D match engine core
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          cat > "$ASSETS/tacticforge_match_engine.js" <<'TF_ENGINE_JS'
+          /* TacticForge FM 2D Match Engine Core v0.3.0
+           * Standalone canvas engine. It does not alter career data by itself.
+           * Integration code supplies two starting XIs and consumes onScore/onEvent.
+           */
+          (function (global) {
+            'use strict';
+          
+            const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+            const randomBetween = (min, max) => min + Math.random() * (max - min);
+          
+            // Coordinates are normalized to the engine's 1050 x 680 pitch.
+            const FORMATIONS = {
+              '4-3-3': [
+                ['GK', 0.06, 0.50], ['LB', 0.24, 0.15], ['CB', 0.20, 0.39],
+                ['CB', 0.20, 0.61], ['RB', 0.24, 0.85], ['DM', 0.39, 0.50],
+                ['CM', 0.48, 0.32], ['CM', 0.48, 0.68], ['LW', 0.70, 0.17],
+                ['ST', 0.77, 0.50], ['RW', 0.70, 0.83]
+              ],
+              '4-2-3-1': [
+                ['GK', 0.06, 0.50], ['LB', 0.24, 0.15], ['CB', 0.20, 0.39],
+                ['CB', 0.20, 0.61], ['RB', 0.24, 0.85], ['DM', 0.38, 0.39],
+                ['DM', 0.38, 0.61], ['LW', 0.61, 0.17], ['AM', 0.65, 0.50],
+                ['RW', 0.61, 0.83], ['ST', 0.79, 0.50]
+              ],
+              '4-4-2': [
+                ['GK', 0.06, 0.50], ['LB', 0.24, 0.15], ['CB', 0.20, 0.39],
+                ['CB', 0.20, 0.61], ['RB', 0.24, 0.85], ['LM', 0.43, 0.13],
+                ['CM', 0.43, 0.40], ['CM', 0.43, 0.60], ['RM', 0.43, 0.87],
+                ['ST', 0.76, 0.38], ['ST', 0.78, 0.62]
+              ]
+            };
+          
+            function readAttribute(attributes, names, fallback) {
+              for (const name of names) {
+                const raw = Number(attributes && attributes[name]);
+                if (Number.isFinite(raw) && raw > 0) {
+                  // TacticForge career attributes are 1..20. Accept 1..100 as well.
+                  return clamp(raw <= 20 ? raw * 5 : raw, 1, 100);
+                }
+              }
+              return fallback;
+            }
+          
+            function createPlayer(input, index, teamId, formationRole) {
+              const player = input || {};
+              const attributes = player.attributes && typeof player.attributes === 'object'
+                ? player.attributes : {};
+              const role = String(player.role || formationRole || player.primaryPosition || 'CM').toUpperCase();
+              const goalkeeperSkill = readAttribute(
+                attributes,
+                ['goalkeeping', 'reflexes', 'handling', 'positioning', 'tackling'],
+                role === 'GK' ? 65 : 35
+              );
+          
+              const requiredStats = {
+                pace: readAttribute(attributes, ['pace', 'speed'], Number.NaN),
+                passing: readAttribute(attributes, ['passing'], Number.NaN),
+                shooting: readAttribute(attributes, ['shooting', 'finishing'], Number.NaN),
+                tackling: readAttribute(attributes, ['tackling', 'defending'], Number.NaN),
+                stamina: readAttribute(attributes, ['stamina'], Number.NaN),
+                decisions: readAttribute(attributes, ['decisions', 'vision'], Number.NaN)
+              };
+              const missingStats = Object.entries(requiredStats).filter(([, value]) => !Number.isFinite(value));
+              if (missingStats.length) {
+                throw new Error(`Player ${player.name || player.id || index + 1} is missing required attributes: ${missingStats.map(([key]) => key).join(', ')}`);
+              }
+          
+              return {
+                id: String(player.id ?? `${teamId}-${index + 1}`),
+                name: String(player.name || `Player ${index + 1}`),
+                role,
+                x: 0,
+                y: 0,
+                tx: 0,
+                ty: 0,
+                homeX: 0,
+                homeY: 0,
+                speed: requiredStats.pace,
+                passing: requiredStats.passing,
+                shooting: requiredStats.shooting,
+                defending: requiredStats.tackling,
+                stamina: requiredStats.stamina,
+                decision: requiredStats.decisions,
+                goalkeeping: goalkeeperSkill,
+                side: teamId
+              };
+            }
+          
+            class MatchEngine {
+              constructor(options) {
+                const opts = options || {};
+                this.canvas = typeof opts.canvas === 'string'
+                  ? global.document.querySelector(opts.canvas)
+                  : opts.canvas;
+          
+                if (!this.canvas || typeof this.canvas.getContext !== 'function') {
+                  throw new Error('MatchEngine requires a canvas element or selector.');
+                }
+          
+                this.ctx = this.canvas.getContext('2d');
+                if (!this.ctx) throw new Error('Canvas 2D context is unavailable.');
+          
+                this.width = 1050;
+                this.height = 680;
+                this.minute = 0;
+                this.second = 0;
+                this.speed = 1;
+                this.paused = true;
+                this.finished = false;
+                this.halfTimeFired = false;
+                this.halfTimeSwitched = false;
+                this.events = [];
+                this.score = [0, 0];
+                this.lastFrame = 0;
+                this.clockAccumulator = 0;
+                this.frameHandle = null;
+                this.destroyed = false;
+                this.ball = {
+                  x: this.width / 2,
+                  y: this.height / 2,
+                  vx: 0,
+                  vy: 0,
+                  owner: null,
+                  target: null,
+                  shot: null
+                };
+          
+                this.settings = Object.assign({
+                  homeName: 'Хозяева',
+                  awayName: 'Гости',
+                  homeColor: '#e34b58',
+                  awayColor: '#4b83d5',
+                  formationHome: '4-3-3',
+                  formationAway: '4-2-3-1',
+                  minutes: 90,
+                  clockRate: 60, // 60 simulated match-seconds per real second
+                  onEvent: null,
+                  onScore: null,
+                  onMinute: null,
+                  onFinish: null
+                }, opts);
+          
+                this.teams = [
+                  this.makeTeam(opts.homePlayers, 0, this.settings.formationHome),
+                  this.makeTeam(opts.awayPlayers, 1, this.settings.formationAway)
+                ];
+                this.kickoff(0);
+          
+                this._resizeHandler = () => this.resize();
+                global.addEventListener('resize', this._resizeHandler, { passive: true });
+                this.resize();
+                this.draw();
+              }
+          
+              makeTeam(input, side, formationName) {
+                if (!Array.isArray(input) || input.length < 11) {
+                  throw new Error(`Team ${side + 1} needs a complete starting XI (11 players).`);
+                }
+          
+                const formation = FORMATIONS[formationName] || FORMATIONS['4-3-3'];
+                const players = input.slice(0, 11).map((player, index) => {
+                  const spot = formation[index];
+                  const converted = createPlayer(player, index, side, spot[0]);
+                  const x = spot[1] * this.width;
+                  const y = spot[2] * this.height;
+                  converted.homeX = side === 0 ? x : this.width - x;
+                  converted.homeY = y;
+                  converted.x = converted.homeX;
+                  converted.y = converted.homeY;
+                  converted.tx = converted.homeX;
+                  converted.ty = converted.homeY;
+                  return converted;
+                });
+          
+                const ids = players.map(player => player.id);
+                if (new Set(ids).size !== ids.length) {
+                  throw new Error(`Team ${side + 1} contains duplicate player IDs.`);
+                }
+          
+                if (!players.some(player => player.role === 'GK')) {
+                  throw new Error(`Team ${side + 1} has no goalkeeper in its starting XI.`);
+                }
+          
+                return { side, players, formation: FORMATIONS[formationName] ? formationName : '4-3-3' };
+              }
+          
+              attackingDirection(side) {
+                const homeAttacksRight = !this.halfTimeSwitched;
+                return side === 0
+                  ? (homeAttacksRight ? 1 : -1)
+                  : (homeAttacksRight ? -1 : 1);
+              }
+          
+              kickoff(side) {
+                const team = this.teams[side];
+                if (!team) return;
+                const taker = team.players
+                  .filter(player => player.role !== 'GK')
+                  .sort((a, b) => {
+                    const da = Math.abs(a.x - this.width / 2) + Math.abs(a.y - this.height / 2) * 0.25;
+                    const db = Math.abs(b.x - this.width / 2) + Math.abs(b.y - this.height / 2) * 0.25;
+                    return da - db;
+                  })[0];
+                if (!taker) return;
+                this.ball.x = this.width / 2;
+                this.ball.y = this.height / 2;
+                this.ball.vx = 0;
+                this.ball.vy = 0;
+                this.ball.owner = taker;
+                this.ball.target = null;
+                this.ball.shot = null;
+                taker.x = this.ball.x;
+                taker.y = this.ball.y;
+                taker.tx = this.ball.x;
+                taker.ty = this.ball.y;
+              }
+          
+              switchEnds() {
+                this.halfTimeSwitched = true;
+                this.teams.forEach(team => team.players.forEach(player => {
+                  player.x = this.width - player.x;
+                  player.homeX = this.width - player.homeX;
+                  player.tx = this.width - player.tx;
+                }));
+                this.ball.x = this.width - this.ball.x;
+                this.ball.vx = -this.ball.vx;
+                this.ball.shot = null;
+                this.ball.target = null;
+                this.ball.owner = null;
+                this.kickoff(1);
+              }
+          
+              resize() {
+                if (this.destroyed) return;
+                const rect = this.canvas.getBoundingClientRect();
+                const dpr = Math.max(1, Number(global.devicePixelRatio) || 1);
+                const width = Math.max(320, Math.floor(rect.width || this.width));
+                const height = Math.max(208, Math.floor(width * this.height / this.width));
+                this.canvas.width = Math.floor(width * dpr);
+                this.canvas.height = Math.floor(height * dpr);
+                this.canvas.style.height = `${height}px`;
+                this.ctx.setTransform(dpr * width / this.width, 0, 0, dpr * height / this.height, 0, 0);
+                this.draw();
+              }
+          
+              start() {
+                if (this.destroyed || this.finished) return;
+                this.paused = false;
+                this.lastFrame = 0;
+                if (!this.frameHandle) this.frameHandle = global.requestAnimationFrame(timestamp => this.loop(timestamp));
+              }
+          
+              pause() {
+                this.paused = true;
+              }
+          
+              resume() {
+                if (!this.finished) this.start();
+              }
+          
+              setSpeed(value) {
+                this.speed = clamp(Number(value) || 1, 1, 4);
+              }
+          
+              destroy() {
+                this.destroyed = true;
+                this.paused = true;
+                if (this.frameHandle) global.cancelAnimationFrame(this.frameHandle);
+                this.frameHandle = null;
+                global.removeEventListener('resize', this._resizeHandler);
+              }
+          
+              loop(timestamp) {
+                this.frameHandle = null;
+                if (this.destroyed || this.paused || this.finished) return;
+                const dt = this.lastFrame ? Math.min(0.05, Math.max(0, (timestamp - this.lastFrame) / 1000)) : 0;
+                this.lastFrame = timestamp;
+                this.update(dt * this.speed);
+                this.draw();
+                if (!this.paused && !this.finished && !this.destroyed) {
+                  this.frameHandle = global.requestAnimationFrame(next => this.loop(next));
+                }
+              }
+          
+              update(dt) {
+                if (this.finished || dt <= 0) return;
+                const clockRate = clamp(Number(this.settings.clockRate) || 1, 1, 120);
+                this.clockAccumulator += dt * clockRate;
+                while (this.clockAccumulator >= 1 && !this.finished) {
+                  this.clockAccumulator -= 1;
+                  this.second += 1;
+                  if (this.second >= 60) {
+                    this.second = 0;
+                    this.minute += 1;
+                    if (typeof this.settings.onMinute === 'function') this.settings.onMinute(this.minute);
+                    if (this.minute === 45 && !this.halfTimeFired) {
+                      this.halfTimeFired = true;
+                      this.addEvent('half-time', 'Перерыв');
+                      this.switchEnds();
+                    }
+                    if (this.minute >= this.settings.minutes) {
+                      this.finished = true;
+                      this.paused = true;
+                      this.addEvent('full-time', 'Матч завершён');
+                      if (typeof this.settings.onFinish === 'function') {
+                        this.settings.onFinish(this.getState());
+                      }
+                    }
+                  }
+                }
+          
+                if (!this.finished) {
+                  this.updateTactics();
+                  this.updateBall(dt);
+                  this.updatePlayers(dt);
+                  this.checkPossession();
+                }
+              }
+          
+              updateTactics() {
+                const ball = this.ball;
+                const owner = ball.owner;
+                this.teams.forEach(team => {
+                  team.players.forEach(player => {
+                    const direction = this.attackingDirection(team.side);
+                    const ownsBall = owner && owner.side === team.side;
+                    let targetX = player.homeX;
+                    let targetY = player.homeY;
+          
+                    if (player.role === 'GK') targetX += direction * 7;
+                    if (ownsBall && player !== owner) {
+                      const attackingRole = /^(ST|CF|LW|RW|AM)$/.test(player.role);
+                      targetX += direction * (attackingRole ? 68 : 28);
+                      targetY += (ball.y - this.height / 2) * 0.16;
+                    } else if (owner && !ownsBall) {
+                      targetX += (ball.x - player.homeX) * 0.12;
+                      targetY += (ball.y - player.homeY) * 0.12;
+                    }
+          
+                    if (player === owner) {
+                      targetX = ball.x;
+                      targetY = ball.y;
+                    }
+                    player.tx = clamp(targetX, 28, this.width - 28);
+                    player.ty = clamp(targetY, 35, this.height - 35);
+                  });
+                });
+              }
+          
+              updatePlayers(dt) {
+                this.teams.forEach(team => {
+                  team.players.forEach(player => {
+                    if (player === this.ball.owner) {
+                      player.x = this.ball.x;
+                      player.y = this.ball.y;
+                      return;
+                    }
+                    const dx = player.tx - player.x;
+                    const dy = player.ty - player.y;
+                    const distance = Math.hypot(dx, dy);
+                    const step = (42 + player.speed * 1.15) * dt;
+                    if (distance > 1) {
+                      const movement = Math.min(distance, step);
+                      player.x += dx / distance * movement;
+                      player.y += dy / distance * movement;
+                    }
+                  });
+                });
+              }
+          
+              updateBall(dt) {
+                const ball = this.ball;
+                if (ball.target) {
+                  const dx = ball.target.x - ball.x;
+                  const dy = ball.target.y - ball.y;
+                  const distance = Math.hypot(dx, dy);
+                  const movement = Math.min(distance, 520 * dt);
+                  if (distance > 2) {
+                    ball.x += dx / distance * movement;
+                    ball.y += dy / distance * movement;
+                  } else {
+                    ball.owner = ball.target;
+                    ball.target = null;
+                    ball.vx = 0;
+                    ball.vy = 0;
+                  }
+                  return;
+                }
+          
+                if (ball.owner) {
+                  const owner = ball.owner;
+                  ball.x = owner.x + (owner.side === 0 ? 10 : -10);
+                  ball.y = owner.y;
+                  if (Math.random() < 0.006 * dt * 60) this.chooseAction(owner);
+                  return;
+                }
+          
+                const previousX = ball.x;
+                const previousY = ball.y;
+                const nextX = ball.x + ball.vx * dt;
+                const nextY = ball.y + ball.vy * dt;
+                ball.x = nextX;
+                ball.y = nextY;
+          
+                if (ball.shot) {
+                  const shotDirection = ball.shot.direction;
+                  const crossedGoalLine = shotDirection > 0
+                    ? previousX < this.width - 18 && nextX >= this.width - 18
+                    : previousX > 18 && nextX <= 18;
+          
+                  if (crossedGoalLine) {
+                    this.resolveShot();
+                    return;
+                  }
+          
+                  if (nextY < 18 || nextY > this.height - 18) {
+                    this.addEvent('miss', `${ball.shot.shooter.name} промахивается`);
+                    ball.shot = null;
+                    ball.vx *= 0.25;
+                    ball.vy *= -0.3;
+                    ball.y = clamp(ball.y, 18, this.height - 18);
+                  }
+                  return;
+                }
+          
+                ball.vx *= 0.985;
+                ball.vy *= 0.985;
+                if (ball.x < 18 || ball.x > this.width - 18) ball.vx *= -0.65;
+                if (ball.y < 18 || ball.y > this.height - 18) ball.vy *= -0.65;
+                ball.x = clamp(ball.x, 18, this.width - 18);
+                ball.y = clamp(ball.y, 18, this.height - 18);
+              }
+          
+              chooseAction(player) {
+                const team = this.teams[player.side];
+                const direction = this.attackingDirection(player.side);
+                const goalDistance = direction > 0 ? this.width - player.x : player.x;
+                const pressure = this.nearestOpponent(player).distance;
+                const shootChance = clamp((player.shooting / 100) * (1 - goalDistance / this.width) * 0.8, 0.02, 0.58);
+          
+                if (goalDistance < 285 && Math.random() < shootChance) {
+                  this.shoot(player);
+                  return;
+                }
+          
+                const teammates = team.players.filter(candidate => candidate !== player);
+                const forward = teammates.filter(candidate => (candidate.x - player.x) * direction > 18);
+                const pool = forward.length && Math.random() < 0.68 ? forward : teammates;
+                const target = pool.reduce((best, candidate) => {
+                  const score = candidate.passing + candidate.decision * 0.4 - Math.abs(candidate.y - player.y) * 0.04;
+                  return !best || score > best.score ? { player: candidate, score } : best;
+                }, null);
+          
+                if (target) {
+                  this.pass(player, target.player);
+                } else {
+                  this.addEvent('carry', `${player.name} продвигается с мячом`);
+                }
+              }
+          
+              nearestOpponent(player) {
+                let best = { distance: Infinity, player: null };
+                this.teams[1 - player.side].players.forEach(candidate => {
+                  const distance = Math.hypot(candidate.x - player.x, candidate.y - player.y);
+                  if (distance < best.distance) best = { distance, player: candidate };
+                });
+                return best;
+              }
+          
+              pass(from, to) {
+                this.ball.owner = null;
+                this.ball.target = to;
+                this.ball.shot = null;
+                this.ball.vx = 0;
+                this.ball.vy = 0;
+                this.addEvent('pass', `${from.name} отдаёт пас`);
+              }
+          
+              shoot(player) {
+                const direction = this.attackingDirection(player.side);
+                const goalX = direction === 1 ? this.width - 12 : 12;
+                const accuracy = player.shooting / 100;
+                const spread = 12 + (1 - accuracy) * 150;
+                const targetY = this.height / 2 + randomBetween(-spread, spread);
+                const dx = goalX - this.ball.x;
+                const dy = targetY - this.ball.y;
+                const distance = Math.max(1, Math.hypot(dx, dy));
+          
+                this.ball.owner = null;
+                this.ball.target = null;
+                this.ball.shot = { side: player.side, direction, shooter: player, targetY };
+                this.ball.vx = dx / distance * 620;
+                this.ball.vy = dy / distance * 620;
+                this.addEvent('shot', `${player.name} наносит удар`);
+              }
+          
+              resolveShot() {
+                const shot = this.ball.shot;
+                if (!shot) return;
+                const onTarget = Math.abs(shot.targetY - this.height / 2) <= 52;
+                const defendingTeam = this.teams[1 - shot.side];
+                const goalkeeper = defendingTeam.players.find(player => player.role === 'GK');
+          
+                if (!onTarget) {
+                  this.addEvent('miss', `${shot.shooter.name} бьёт мимо ворот`);
+                  this.ball.x = shot.direction > 0 ? this.width - 18 : 18;
+                  this.ball.vx = shot.direction > 0 ? -115 : 115;
+                  this.ball.vy *= 0.2;
+                  this.ball.shot = null;
+                  return;
+                }
+          
+                const keeperSkill = goalkeeper ? goalkeeper.goalkeeping : 40;
+                const shotPower = shot.shooter.shooting;
+                const saveChance = clamp(0.58 + keeperSkill * 0.003 - shotPower * 0.0015, 0.20, 0.78);
+          
+                if (Math.random() < saveChance) {
+                  this.addEvent('save', goalkeeper
+                    ? `${goalkeeper.name} отражает удар ${shot.shooter.name}`
+                    : 'Удар отражён');
+                  this.ball.x = shot.direction > 0 ? this.width - 42 : 42;
+                  this.ball.y = this.height / 2 + randomBetween(-38, 38);
+                  this.ball.vx = shot.direction > 0 ? -70 : 70;
+                  this.ball.vy = randomBetween(-45, 45);
+                  this.ball.owner = goalkeeper || null;
+                  if (goalkeeper) {
+                    this.ball.x = goalkeeper.x;
+                    this.ball.y = goalkeeper.y;
+                  }
+                } else {
+                  this.score[shot.side] += 1;
+                  this.addEvent('goal', `ГОЛ! ${shot.shooter.name}`, { scorerId: shot.shooter.id, side: shot.side });
+                  if (typeof this.settings.onScore === 'function') {
+                    this.settings.onScore(this.score.slice(), this.getState());
+                  }
+                  this.ball.x = this.width / 2;
+                  this.ball.y = this.height / 2;
+                  this.ball.vx = 0;
+                  this.ball.vy = 0;
+                  this.ball.owner = null;
+                  this.ball.target = null;
+                  this.ball.shot = null;
+                  this.kickoff(1 - shot.side);
+                  return;
+                }
+          
+                this.ball.target = null;
+                this.ball.shot = null;
+              }
+          
+              checkPossession() {
+                if (this.ball.owner || this.ball.target || this.ball.shot) return;
+                let nearest = null;
+                let nearestDistance = 25;
+                this.teams.forEach(team => {
+                  team.players.forEach(player => {
+                    const distance = Math.hypot(player.x - this.ball.x, player.y - this.ball.y);
+                    if (distance < nearestDistance) {
+                      nearest = player;
+                      nearestDistance = distance;
+                    }
+                  });
+                });
+                if (nearest) {
+                  this.ball.owner = nearest;
+                  this.ball.vx = 0;
+                  this.ball.vy = 0;
+                }
+              }
+          
+              addEvent(type, text, data) {
+                const event = Object.assign({ type, text, minute: this.minute }, data || {});
+                this.events.push(event);
+                if (typeof this.settings.onEvent === 'function') this.settings.onEvent(event);
+              }
+          
+              draw() {
+                const context = this.ctx;
+                const width = this.width;
+                const height = this.height;
+                context.clearRect(0, 0, width, height);
+                context.fillStyle = '#176b43';
+                context.fillRect(0, 0, width, height);
+                context.strokeStyle = 'rgba(255,255,255,.82)';
+                context.lineWidth = 3;
+                context.strokeRect(18, 18, width - 36, height - 36);
+                context.beginPath();
+                context.moveTo(width / 2, 18);
+                context.lineTo(width / 2, height - 18);
+                context.stroke();
+                context.beginPath();
+                context.arc(width / 2, height / 2, 78, 0, Math.PI * 2);
+                context.stroke();
+                context.strokeRect(18, height / 2 - 150, 145, 300);
+                context.strokeRect(width - 163, height / 2 - 150, 145, 300);
+                context.strokeRect(18, height / 2 - 70, 48, 140);
+                context.strokeRect(width - 66, height / 2 - 70, 48, 140);
+          
+                this.teams.forEach(team => team.players.forEach(player => this.drawPlayer(player)));
+                context.fillStyle = '#fff';
+                context.beginPath();
+                context.arc(this.ball.x, this.ball.y, 7, 0, Math.PI * 2);
+                context.fill();
+                context.strokeStyle = '#222';
+                context.lineWidth = 1;
+                context.stroke();
+          
+                context.fillStyle = 'rgba(0,0,0,.68)';
+                context.fillRect(width / 2 - 95, 22, 190, 48);
+                context.fillStyle = '#fff';
+                context.font = 'bold 22px Arial';
+                context.textAlign = 'center';
+                context.fillText(`${this.score[0]}  :  ${this.score[1]}`, width / 2, 50);
+                context.font = '14px Arial';
+                context.fillText(`${this.minute}'`, width / 2, 88);
+              }
+          
+              drawPlayer(player) {
+                const context = this.ctx;
+                const color = player.side === 0 ? this.settings.homeColor : this.settings.awayColor;
+                context.fillStyle = 'rgba(0,0,0,.28)';
+                context.beginPath();
+                context.ellipse(player.x + 2, player.y + 5, 12, 7, 0, 0, Math.PI * 2);
+                context.fill();
+                context.fillStyle = color;
+                context.beginPath();
+                context.arc(player.x, player.y, 12, 0, Math.PI * 2);
+                context.fill();
+                context.strokeStyle = '#fff';
+                context.lineWidth = 2;
+                context.stroke();
+                context.fillStyle = '#fff';
+                context.font = 'bold 9px Arial';
+                context.textAlign = 'center';
+                context.fillText(player.role.slice(0, 3), player.x, player.y + 3);
+              }
+          
+              getState() {
+                return {
+                  minute: this.minute,
+                  second: this.second,
+                  score: this.score.slice(),
+                  paused: this.paused,
+                  finished: this.finished,
+                  events: this.events.slice(),
+                  teams: this.teams.map(team => team.players.map(player => ({
+                    id: player.id,
+                    name: player.name,
+                    x: player.x,
+                    y: player.y,
+                    role: player.role
+                  })))
+                };
+              }
+            }
+          
+            global.TacticForgeMatchEngine = {
+              MatchEngine,
+              formations: Object.keys(FORMATIONS),
+              version: '0.3.0'
+            };
+          })(window);
+          TF_ENGINE_JS
+
+      - name: Add career and 2D match integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          cat > "$ASSETS/tf-match-center.js" <<'TF_MATCH_CENTER_JS'
+          /* TacticForge FM 2D Match Center v0.1.0
+           * Integrates the canvas engine with recovered 2.5.1 career data.
+           * It leaves the original career engine and save schema intact.
+           */
+          (function (global) {
+            'use strict';
+          
+            const game = global.TFGame;
+            const EngineApi = global.TacticForgeMatchEngine;
+            if (!game || !game.state || typeof game.advanceDay !== 'function') {
+              console.error('TacticForge Match Center: career engine is unavailable.');
+              return;
+            }
+            if (!EngineApi || typeof EngineApi.MatchEngine !== 'function') {
+              console.error('TacticForge Match Center: 2D engine is unavailable.');
+              return;
+            }
+          
+            const FORMATIONS = {
+              '4-3-3': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'],
+              '4-2-3-1': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LW', 'AM', 'RW', 'ST'],
+              '4-4-2': ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST']
+            };
+          
+            const $ = (selector, root = document) => root.querySelector(selector);
+            const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+            const clubList = () => game.getWorld().clubs || game.state.clubs || [];
+            const clubById = (id) => clubList().find((club) => club.id === id) || null;
+            const allMatches = (state) => Object.values(state.schedule || {}).flat();
+            const getNextFixture = (state) => allMatches(state)
+              .filter((match) =>
+                !match.played &&
+                (match.homeId === state.managedClubId || match.awayId === state.managedClubId) &&
+                match.date >= state.date
+              )
+              .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+          
+            function roleAlternatives(role) {
+              const alternatives = {
+                GK: ['GK'],
+                LB: ['LB', 'LWB', 'RB', 'LM'],
+                CB: ['CB', 'SW', 'DM'],
+                RB: ['RB', 'RWB', 'LB', 'RM'],
+                DM: ['DM', 'CM', 'CB'],
+                CM: ['CM', 'DM', 'AM', 'LM', 'RM'],
+                LW: ['LW', 'LM', 'AM', 'ST'],
+                RW: ['RW', 'RM', 'AM', 'ST'],
+                AM: ['AM', 'CM', 'LW', 'RW', 'ST'],
+                LM: ['LM', 'LW', 'CM', 'LB'],
+                RM: ['RM', 'RW', 'CM', 'RB'],
+                ST: ['ST', 'CF', 'LW', 'RW'],
+                CF: ['CF', 'ST', 'AM']
+              };
+              return alternatives[role] || [role];
+            }
+          
+            function playerRoleFit(player, role) {
+              const positions = Array.isArray(player.positions) ? player.positions.map(String) : [];
+              const primary = String(player.primaryPosition || '').toUpperCase();
+              const alternatives = roleAlternatives(role);
+              if (primary === role) return 1000;
+              if (positions.includes(role)) return 900;
+              const alternativeIndex = alternatives.indexOf(primary);
+              if (alternativeIndex > 0) return 780 - alternativeIndex * 35;
+              const positionIndex = positions.findIndex((position) => alternatives.includes(position));
+              if (positionIndex >= 0) return 720 - positionIndex * 15;
+              const group = String(player.group || '').toUpperCase();
+              if (role === 'GK') return group === 'GK' ? 600 : -1000;
+              if (['LB', 'CB', 'RB'].includes(role)) return group === 'DF' ? 450 : 0;
+              if (['DM', 'CM', 'AM', 'LM', 'RM'].includes(role)) return group === 'MF' ? 450 : 0;
+              if (['LW', 'RW', 'ST', 'CF'].includes(role)) return group === 'FW' ? 450 : 0;
+              return 0;
+            }
+          
+            function validateEngineAttributes(player) {
+              const attributes = player.attributes || {};
+              const required = {
+                pace: attributes.pace,
+                passing: attributes.passing,
+                shooting: attributes.shooting ?? attributes.finishing,
+                tackling: attributes.tackling,
+                stamina: attributes.stamina,
+                decisions: attributes.decisions ?? attributes.vision
+              };
+              const missing = Object.entries(required).filter(([, value]) => {
+                const numeric = Number(value);
+                return !Number.isFinite(numeric) || numeric < 1 || numeric > 20;
+              }).map(([name]) => name);
+              if (String(player.primaryPosition || '').toUpperCase() === 'GK') {
+                const keeperValues = [attributes.goalkeeping, attributes.reflexes, attributes.handling, attributes.positioning, attributes.tackling];
+                if (!keeperValues.some((value) => Number.isFinite(Number(value)) && Number(value) >= 1 && Number(value) <= 20)) {
+                  missing.push('goalkeeping/positioning');
+                }
+              }
+              if (missing.length) {
+                throw new Error(`${player.name || player.id}: нет корректных характеристик ${missing.join(', ')} (ожидается шкала 1–20).`);
+              }
+            }
+          
+            function selectStartingXI(state, clubId, formationName) {
+              const formation = FORMATIONS[formationName] ? formationName : '4-3-3';
+              const roster = state.players.filter((player) => player.clubId === clubId);
+              if (roster.length < 11) {
+                throw new Error(`В составе клуба ${clubById(clubId)?.name || clubId} меньше 11 футболистов.`);
+              }
+          
+              const selected = [];
+              const used = new Set();
+              for (const role of FORMATIONS[formation]) {
+                const candidates = roster
+                  .filter((player) => !used.has(String(player.id)))
+                  .map((player) => ({
+                    player,
+                    fit: playerRoleFit(player, role),
+                    quality: Number(player.ca) || 0
+                  }))
+                  .sort((a, b) => b.fit - a.fit || b.quality - a.quality);
+                const chosen = candidates[0];
+                if (!chosen || (role === 'GK' && chosen.fit < 500)) {
+                  throw new Error(`Не удалось подобрать игрока на позицию ${role} для клуба ${clubById(clubId)?.name || clubId}.`);
+                }
+                validateEngineAttributes(chosen.player);
+                used.add(String(chosen.player.id));
+                const attributes = Object.assign({}, chosen.player.attributes);
+                attributes.shooting = attributes.shooting ?? attributes.finishing;
+                attributes.goalkeeping = attributes.goalkeeping ?? attributes.reflexes ?? attributes.handling ?? attributes.positioning;
+                selected.push(Object.assign({}, chosen.player, {
+                  id: String(chosen.player.id),
+                  role,
+                  attributes
+                }));
+              }
+              if (selected.length !== 11 || new Set(selected.map((player) => player.id)).size !== 11) {
+                throw new Error('Ошибка формирования стартового состава: нужны 11 разных игроков.');
+              }
+              return selected;
+            }
+          
+            function applyResult(state, match, homeGoals, awayGoals, events) {
+              if (!match || match.played) throw new Error('Этот матч уже сыгран или отсутствует.');
+              const homeTable = state.standings?.[match.leagueId]?.[match.homeId];
+              const awayTable = state.standings?.[match.leagueId]?.[match.awayId];
+              if (!homeTable || !awayTable) throw new Error('Не найдена строка одного из клубов в турнирной таблице.');
+          
+              const h = Math.max(0, Math.floor(Number(homeGoals) || 0));
+              const a = Math.max(0, Math.floor(Number(awayGoals) || 0));
+              match.homeGoals = h;
+              match.awayGoals = a;
+              match.played = true;
+          
+              homeTable.played += 1;
+              awayTable.played += 1;
+              homeTable.gf += h;
+              homeTable.ga += a;
+              awayTable.gf += a;
+              awayTable.ga += h;
+              if (h > a) {
+                homeTable.w += 1;
+                awayTable.l += 1;
+                homeTable.pts += 3;
+              } else if (h < a) {
+                awayTable.w += 1;
+                homeTable.l += 1;
+                awayTable.pts += 3;
+              } else {
+                homeTable.d += 1;
+                awayTable.d += 1;
+                homeTable.pts += 1;
+                awayTable.pts += 1;
+              }
+          
+              if (!Array.isArray(state.tfMatchLog)) state.tfMatchLog = [];
+              state.tfMatchLog.push({
+                date: match.date,
+                leagueId: match.leagueId,
+                homeId: match.homeId,
+                awayId: match.awayId,
+                homeGoals: h,
+                awayGoals: a,
+                mode: '2d',
+                events: Array.isArray(events) ? events.slice(-80) : []
+              });
+              if (state.tfMatchLog.length > 500) state.tfMatchLog.splice(0, state.tfMatchLog.length - 500);
+            }
+          
+            let overlay = null;
+            let engine = null;
+            let activeMatch = null;
+            let matchEvents = [];
+            let selectedHomeFormation = '4-3-3';
+            let selectedAwayFormation = '4-2-3-1';
+            let originalAdvanceDay = null;
+            let originalNextDayClick = null;
+          
+            function injectStyles() {
+              if ($('#tf-match-center-style')) return;
+              const style = document.createElement('style');
+              style.id = 'tf-match-center-style';
+              style.textContent = `
+                #tf-match-center{position:fixed;inset:0;z-index:10050;overflow:auto;background:radial-gradient(ellipse at 50% -20%,#193d5e,#07111f 55%);color:#edf4ff;font:14px system-ui,-apple-system,Segoe UI,sans-serif;padding:12px}
+                #tf-match-center *{box-sizing:border-box}
+                #tf-match-center .tfmc-shell{max-width:1180px;margin:0 auto}
+                #tf-match-center .tfmc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 14px;border-bottom:1px solid #2a405d}
+                #tf-match-center .tfmc-brand{font-weight:950;letter-spacing:.1em;color:#9be7c2}
+                #tf-match-center .tfmc-muted{color:#8fa4bf;font-size:12px}
+                #tf-match-center .tfmc-card{margin-top:12px;padding:14px;border:1px solid #2b4563;border-radius:16px;background:linear-gradient(145deg,#13243a,#0c192a);box-shadow:0 12px 30px #0004}
+                #tf-match-center .tfmc-teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;text-align:center}
+                #tf-match-center .tfmc-team{font-size:clamp(14px,2.2vw,20px);font-weight:850;overflow-wrap:anywhere}
+                #tf-match-center .tfmc-score{font-size:clamp(26px,5vw,40px);font-weight:950;letter-spacing:.04em;white-space:nowrap}
+                #tf-match-center .tfmc-minute{margin-top:3px;color:#99e5bd;font-weight:800;font-size:12px}
+                #tf-match-center .tfmc-pitch-wrap{margin-top:12px;border:1px solid #38644f;border-radius:12px;overflow:hidden;background:#176b43}
+                #tf-match-center canvas{display:block;width:100%;height:auto;max-height:58vh;object-fit:contain;background:#176b43}
+                #tf-match-center .tfmc-controls{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:12px}
+                #tf-match-center button,#tf-match-center select{border:1px solid #35516f;border-radius:10px;padding:10px 13px;background:#1a304a;color:#edf4ff;font:inherit;font-weight:750}
+                #tf-match-center button.primary{background:linear-gradient(110deg,#5bdaa0,#46a9d2);color:#071b1c;border:0}
+                #tf-match-center button:disabled{opacity:.42}
+                #tf-match-center .tfmc-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.7fr);gap:12px}
+                #tf-match-center .tfmc-events{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+                #tf-match-center .tfmc-event{padding:7px 9px;border-radius:8px;background:#0a1726;color:#c5d5e8;font-size:12px}
+                #tf-match-center .tfmc-error{padding:10px;border:1px solid #9a4848;border-radius:10px;background:#381d29;color:#ffcaca;white-space:pre-wrap}
+                #tf-match-center .tfmc-lineups{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+                #tf-match-center .tfmc-lineups ul{margin:8px 0 0;padding-left:22px;color:#c2d2e7;font-size:12px;line-height:1.55}
+                #tf-match-center .tfmc-status{margin-top:10px;text-align:center;color:#a6bad2;font-size:12px}
+                @media(max-width:700px){#tf-match-center{padding:7px}#tf-match-center .tfmc-grid{grid-template-columns:1fr}#tf-match-center .tfmc-lineups{grid-template-columns:1fr}#tf-match-center .tfmc-card{padding:10px}#tf-match-center canvas{max-height:48vh}}
+              `;
+              document.head.appendChild(style);
+            }
+          
+            function matchLabels(match) {
+              const home = clubById(match.homeId);
+              const away = clubById(match.awayId);
+              if (!home || !away) throw new Error('Не удалось определить клубы для выбранного матча.');
+              return { home, away };
+            }
+          
+            function addOverlay(match) {
+              injectStyles();
+              if (overlay) overlay.remove();
+              const { home, away } = matchLabels(match);
+              overlay = document.createElement('div');
+              overlay.id = 'tf-match-center';
+              overlay.innerHTML = `
+                <div class="tfmc-shell">
+                  <header class="tfmc-head"><div><div class="tfmc-brand">TACTICFORGE · MATCH CENTER</div><div class="tfmc-muted">${esc(match.date)} · ${esc(home.league || 'Чемпионат')}</div></div><div class="tfmc-muted">2D SIMULATION · PROTOTYPE</div></header>
+                  <section class="tfmc-card">
+                    <div class="tfmc-teams"><div class="tfmc-team" id="tfmc-home-name">${esc(home.name)}</div><div><div class="tfmc-score" id="tfmc-score">0 : 0</div><div class="tfmc-minute" id="tfmc-minute">ПРЕДМАТЧЕВАЯ ПОДГОТОВКА</div></div><div class="tfmc-team" id="tfmc-away-name">${esc(away.name)}</div></div>
+                    <div class="tfmc-pitch-wrap"><canvas id="tfmc-pitch" aria-label="Двумерная симуляция футбольного матча"></canvas></div>
+                    <div class="tfmc-controls" id="tfmc-pregame-controls">
+                      <label>Схема ${esc(home.name)} <select id="tfmc-home-formation"><option>4-3-3</option><option>4-2-3-1</option><option>4-4-2</option></select></label>
+                      <label>Схема ${esc(away.name)} <select id="tfmc-away-formation"><option>4-2-3-1</option><option>4-3-3</option><option>4-4-2</option></select></label>
+                      <button type="button" class="primary" id="tfmc-start">Начать матч</button>
+                      <button type="button" id="tfmc-cancel">Вернуться</button>
+                    </div>
+                    <div class="tfmc-controls" id="tfmc-live-controls" hidden>
+                      <button type="button" id="tfmc-pause">Пауза</button>
+                      <button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button>
+                      <button type="button" class="primary" id="tfmc-finish" disabled>Завершить матч и продолжить день</button>
+                    </div>
+                    <div class="tfmc-status" id="tfmc-status">Составы формируются из футболистов выбранных клубов. Карьера не будет изменена до завершения матча.</div>
+                  </section>
+                  <div class="tfmc-grid">
+                    <section class="tfmc-card"><b>Ход матча</b><div class="tfmc-events" id="tfmc-events"><div class="tfmc-event">Судья готов к началу встречи.</div></div></section>
+                    <section class="tfmc-card"><b>Составы</b><div class="tfmc-lineups"><div><b>${esc(home.name)}</b><ul id="tfmc-home-lineup"></ul></div><div><b>${esc(away.name)}</b><ul id="tfmc-away-lineup"></ul></div></div></section>
+                  </div>
+                  <div id="tfmc-error" class="tfmc-error" hidden></div>
+                </div>`;
+              document.body.appendChild(overlay);
+          
+              const homeSelect = $('#tfmc-home-formation', overlay);
+              const awaySelect = $('#tfmc-away-formation', overlay);
+              homeSelect.value = selectedHomeFormation;
+              awaySelect.value = selectedAwayFormation;
+              homeSelect.addEventListener('change', () => {
+                selectedHomeFormation = homeSelect.value;
+                refreshLineups();
+              });
+              awaySelect.addEventListener('change', () => {
+                selectedAwayFormation = awaySelect.value;
+                refreshLineups();
+              });
+              $('#tfmc-cancel', overlay).addEventListener('click', closePregame);
+              $('#tfmc-start', overlay).addEventListener('click', startMatch);
+              $('#tfmc-pause', overlay).addEventListener('click', togglePause);
+              $('#tfmc-finish', overlay).addEventListener('click', finishAndAdvance);
+              overlay.querySelectorAll('[data-speed]').forEach((button) => {
+                button.addEventListener('click', () => {
+                  if (engine) engine.setSpeed(Number(button.dataset.speed));
+                  setStatus(`Скорость симуляции: ${button.dataset.speed}×`);
+                });
+              });
+              refreshLineups();
+            }
+          
+            let homeXI = [];
+            let awayXI = [];
+            function refreshLineups() {
+              if (!activeMatch || !overlay) return;
+              const state = game.state;
+              try {
+                homeXI = selectStartingXI(state, activeMatch.homeId, selectedHomeFormation);
+                awayXI = selectStartingXI(state, activeMatch.awayId, selectedAwayFormation);
+                $('#tfmc-home-lineup', overlay).innerHTML = homeXI.map((player) => `<li>${esc(player.name)} · ${esc(player.role)} · CA ${Number(player.ca) || '—'}</li>`).join('');
+                $('#tfmc-away-lineup', overlay).innerHTML = awayXI.map((player) => `<li>${esc(player.name)} · ${esc(player.role)} · CA ${Number(player.ca) || '—'}</li>`).join('');
+                $('#tfmc-error', overlay).hidden = true;
+                $('#tfmc-start', overlay).disabled = false;
+                setStatus(`Стартовые составы готовы: 11 на 11. Средний CA: ${averageCA(homeXI)} против ${averageCA(awayXI)}.`);
+              } catch (error) {
+                homeXI = [];
+                awayXI = [];
+                $('#tfmc-start', overlay).disabled = true;
+                showError(error);
+              }
+            }
+          
+            function averageCA(players) {
+              return players.length ? Math.round(players.reduce((sum, player) => sum + (Number(player.ca) || 0), 0) / players.length) : 0;
+            }
+          
+            function setStatus(message) {
+              if (overlay && $('#tfmc-status', overlay)) $('#tfmc-status', overlay).textContent = message;
+            }
+          
+            function showError(error) {
+              if (!overlay) return;
+              const box = $('#tfmc-error', overlay);
+              box.hidden = false;
+              box.textContent = error && error.message ? error.message : String(error);
+              setStatus('Матч пока не запущен. Игровая дата и сохранение не изменены.');
+            }
+          
+            function appendMatchEvent(event) {
+              if (!overlay) return;
+              matchEvents.push(event);
+              if (matchEvents.length > 80) matchEvents.shift();
+              const list = $('#tfmc-events', overlay);
+              const item = document.createElement('div');
+              item.className = 'tfmc-event';
+              item.textContent = `${String(event.minute).padStart(2, '0')}′ · ${event.text}`;
+              list.prepend(item);
+              while (list.children.length > 24) list.removeChild(list.lastElementChild);
+            }
+          
+            function startMatch() {
+              if (!activeMatch || !overlay || !homeXI.length || !awayXI.length) return;
+              try {
+                const canvas = $('#tfmc-pitch', overlay);
+                engine = new EngineApi.MatchEngine({
+                  canvas,
+                  homePlayers: homeXI,
+                  awayPlayers: awayXI,
+                  homeName: matchLabels(activeMatch).home.name,
+                  awayName: matchLabels(activeMatch).away.name,
+                  homeColor: '#547cff',
+                  awayColor: '#e65f76',
+                  formationHome: selectedHomeFormation,
+                  formationAway: selectedAwayFormation,
+                  minutes: 90,
+                  clockRate: 60,
+                  onEvent: appendMatchEvent,
+                  onScore: (score) => {
+                    $('#tfmc-score', overlay).textContent = `${score[0]} : ${score[1]}`;
+                  },
+                  onMinute: (minute) => {
+                    const period = minute < 45 ? 'ПЕРВЫЙ ТАЙМ' : minute === 45 ? 'ПЕРЕРЫВ' : 'ВТОРОЙ ТАЙМ';
+                    $('#tfmc-minute', overlay).textContent = `${minute}′ · ${period}`;
+                  },
+                  onFinish: (result) => {
+                    $('#tfmc-minute', overlay).textContent = 'МАТЧ ЗАВЕРШЁН';
+                    $('#tfmc-pause', overlay).disabled = true;
+                    $('#tfmc-finish', overlay).disabled = false;
+                    setStatus(`Финальный свисток: ${result.score[0]} : ${result.score[1]}. Результат готов к записи в карьеру.`);
+                    appendMatchEvent({ minute: result.minute, text: 'Финальный свисток.' });
+                  }
+                });
+                $('#tfmc-pregame-controls', overlay).hidden = true;
+                $('#tfmc-live-controls', overlay).hidden = false;
+                $('#tfmc-minute', overlay).textContent = '0′ · ПЕРВЫЙ ТАЙМ';
+                setStatus('Матч идёт. Одна игровая минута проходит примерно за одну реальную секунду при скорости 1×.');
+                engine.start();
+              } catch (error) {
+                if (engine) engine.destroy();
+                engine = null;
+                showError(error);
+              }
+            }
+          
+            function togglePause() {
+              if (!engine) return;
+              const button = $('#tfmc-pause', overlay);
+              if (engine.paused) {
+                engine.resume();
+                button.textContent = 'Пауза';
+                setStatus('Симуляция продолжается.');
+              } else {
+                engine.pause();
+                button.textContent = 'Продолжить';
+                setStatus('Матч на паузе.');
+              }
+            }
+          
+            function closePregame() {
+              if (engine) return;
+              if (overlay) overlay.remove();
+              overlay = null;
+              activeMatch = null;
+            }
+          
+            function finishAndAdvance() {
+              if (!engine || !engine.finished || !activeMatch) return;
+              const state = game.state;
+              const homeTable = state.standings?.[activeMatch.leagueId]?.[activeMatch.homeId];
+              const awayTable = state.standings?.[activeMatch.leagueId]?.[activeMatch.awayId];
+              if (!homeTable || !awayTable) {
+                showError(new Error('Не найдены строки клубов в турнирной таблице. Результат не записан.'));
+                return;
+              }
+          
+              const oldMatch = { played: activeMatch.played, homeGoals: activeMatch.homeGoals, awayGoals: activeMatch.awayGoals };
+              const oldHome = { ...homeTable };
+              const oldAway = { ...awayTable };
+              const hadMatchLog = Array.isArray(state.tfMatchLog);
+              const oldMatchLog = hadMatchLog ? state.tfMatchLog.slice() : null;
+          
+              try {
+                const score = engine.score.slice();
+                applyResult(state, activeMatch, score[0], score[1], matchEvents);
+                if (game.save() === false) {
+                  Object.assign(activeMatch, oldMatch);
+                  Object.assign(homeTable, oldHome);
+                  Object.assign(awayTable, oldAway);
+                  if (hadMatchLog) state.tfMatchLog = oldMatchLog;
+                  else delete state.tfMatchLog;
+                  throw new Error('Сохранение не удалось. Результат матча отменён, повторите попытку.');
+                }
+              } catch (error) {
+                showError(error);
+                return;
+              }
+          
+              engine.destroy();
+              engine = null;
+              if (overlay) overlay.remove();
+              overlay = null;
+              activeMatch = null;
+              matchEvents = [];
+              originalAdvanceDay();
+            }
+          
+            function launchFixture(match) {
+              if (!match || match.played) return false;
+              if (activeMatch) return true;
+              activeMatch = match;
+              matchEvents = [];
+              addOverlay(match);
+              return true;
+            }
+          
+            function interceptDayControls() {
+              const nextDayButton = $('#nextDay');
+              const nextEventButton = $('#nextEvent');
+              if (!nextDayButton || !nextEventButton) {
+                console.error('TacticForge Match Center: career day controls were not found.');
+                return;
+              }
+              originalAdvanceDay = game.advanceDay;
+              originalNextDayClick = nextDayButton.onclick;
+          
+              nextDayButton.onclick = function (event) {
+                const fixture = allMatches(game.state).find((match) =>
+                  !match.played && match.date === game.state.date &&
+                  (match.homeId === game.state.managedClubId || match.awayId === game.state.managedClubId)
+                );
+                if (fixture) {
+                  event?.preventDefault?.();
+                  launchFixture(fixture);
+                  return;
+                }
+                if (typeof originalNextDayClick === 'function') originalNextDayClick.call(this, event);
+                else originalAdvanceDay();
+              };
+          
+              nextEventButton.onclick = function (event) {
+                event?.preventDefault?.();
+                if (activeMatch) return;
+                const fixture = getNextFixture(game.state);
+                if (!fixture) {
+                  setStatus('Больше нет запланированных матчей вашей команды.');
+                  if (typeof originalAdvanceDay === 'function') originalAdvanceDay();
+                  return;
+                }
+                let guard = 0;
+                while (game.state.date < fixture.date && guard < 740) {
+                  originalAdvanceDay();
+                  guard += 1;
+                }
+                if (game.state.date !== fixture.date) {
+                  console.error('TacticForge Match Center: fixture date could not be reached safely.');
+                  return;
+                }
+                launchFixture(fixture);
+              };
+            }
+          
+            function start() {
+              interceptDayControls();
+              console.info('TacticForge FM 2D Match Center v0.1.0 loaded.');
+            }
+          
+            global.TFMatchCenter = Object.freeze({
+              version: '0.1.0',
+              formations: Object.keys(FORMATIONS),
+              getNextFixture,
+              selectStartingXI,
+              applyResult
+            });
+            start();
+          })(window);
+          TF_MATCH_CENTER_JS
+
+      - name: Connect match center to the recovered game entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="project/app/src/main/assets"
+          test -s "$ASSETS/index.html"
+          test -s "$ASSETS/tacticforge_match_engine.js"
+          test -s "$ASSETS/tf-match-center.js"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          html_path = Path('project/app/src/main/assets/index.html')
+          html = html_path.read_text(encoding='utf-8')
+          marker = '<script src="./tf-next-day.js"></script>'
+          additions = marker + '<script src="./tacticforge_match_engine.js"></script><script src="./tf-match-center.js"></script>'
+          if './tf-match-center.js' not in html:
+              if marker not in html:
+                  raise SystemExit('Could not find the recovered 2.5.1 script insertion point.')
+              html = html.replace(marker, additions, 1)
+          html = html.replace('<title>TacticForge FM 2.5.1</title>', '<title>TacticForge FM 2.6.0 2D Match Center Preview</title>')
+          html = html.replace('MANAGER DESK · 2.5.1', 'MANAGER DESK · 2.6.0 PREVIEW')
+          html = html.replace('TacticForge FM 2.5.1 · офлайн-режим', 'TacticForge FM 2.6.0 · 2D MATCH CENTER PREVIEW · офлайн-режим')
+          html_path.write_text(html, encoding='utf-8')
+
+          for reference in ('./styles.css', './data/world.js', './app.js', './tf-inbox.js', './tf-next-day.js', './tacticforge_match_engine.js', './tf-match-center.js'):
+              if reference not in html:
+                  raise SystemExit(f'Entry point is missing reference: {reference}')
+          print('2D Match Center scripts are connected after the original 2.5.1 modules.')
+          PY
+          node --check "$ASSETS/tacticforge_match_engine.js"
+          node --check "$ASSETS/tf-match-center.js"
+          cat > "$RUNNER_TEMP/test-engine.js" <<'TEST_ENGINE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const assert = require('assert');
+          
+          const ctx2d = {
+            clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+            arc() {}, strokeRect() {}, ellipse() {}, fill() {}, fillText() {}, setTransform() {},
+            set fillStyle(v) {}, set strokeStyle(v) {}, set lineWidth(v) {}, set font(v) {}, set textAlign(v) {}
+          };
+          const fakeCanvas = {
+            style: {},
+            width: 0,
+            height: 0,
+            getContext: () => ctx2d,
+            getBoundingClientRect: () => ({ width: 1050 })
+          };
+          const fakeWindow = {
+            document: { querySelector: () => fakeCanvas },
+            devicePixelRatio: 1,
+            addEventListener() {},
+            removeEventListener() {},
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame() {}
+          };
+          const engineContext = { window: fakeWindow, console, Math, Number, Set, Object, Array, String, Error };
+          vm.createContext(engineContext);
+          vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), engineContext);
+          const Engine = fakeWindow.TacticForgeMatchEngine.MatchEngine;
+          const roles = ['GK','LB','CB','CB','RB','DM','CM','CM','LW','ST','RW'];
+          function makeTeam(prefix) {
+            return Array.from({ length: 22 }, (_, i) => {
+              const role = roles[i % 11];
+              return {
+                id: `${prefix}-${i}`,
+                name: `${prefix} Player ${i}`,
+                role,
+                attributes: {
+                  pace: 10, passing: 11, finishing: 12, tackling: 10,
+                  stamina: 13, decisions: 12, positioning: role === 'GK' ? 14 : 9
+                }
+              };
+            });
+          }
+          let finishState = null;
+          const engine = new Engine({
+            canvas: fakeCanvas,
+            homePlayers: makeTeam('H').slice(0, 11),
+            awayPlayers: makeTeam('A').slice(0, 11),
+            minutes: 90,
+            clockRate: 60,
+            onFinish: (state) => { finishState = state; }
+          });
+          assert(engine.ball.owner, 'Kickoff should assign a player in possession.');
+          assert(Math.abs(engine.ball.x - 525) < 1, 'Kickoff ball should start at pitch center.');
+          for (let frame = 0; frame < 90 * 60; frame += 1) engine.update(1 / 60);
+          assert.strictEqual(engine.minute, 90, 'Clock should reach 90 minutes in about 90 real seconds.');
+          assert.strictEqual(engine.finished, true, 'Engine should finish at full time.');
+          assert(finishState, 'onFinish should fire.');
+          assert(engine.halfTimeSwitched, 'Teams should switch ends at half-time.');
+          assert(engine.events.some((event) => event.type === 'half-time'), 'Half-time event should exist.');
+          assert(engine.events.some((event) => event.type === 'full-time'), 'Full-time event should exist.');
+          engine.destroy();
+          console.log('ENGINE TESTS PASSED', JSON.stringify({
+            minute: finishState.minute,
+            score: finishState.score,
+            eventCount: finishState.events.length, eventTypes: finishState.events.map(e => e.type),
+            version: fakeWindow.TacticForgeMatchEngine.version
+          }));
+          TEST_ENGINE
+          cat > "$RUNNER_TEMP/test-match-center.js" <<'TEST_CENTER'
+          const fs = require('fs');
+          const vm = require('vm');
+          const assert = require('assert');
+          
+          const nextDay = { onclick() {}, addEventListener() {} };
+          const nextEvent = { onclick() {}, addEventListener() {} };
+          const fakeDocument = {
+            querySelector(selector) {
+              if (selector === '#nextDay') return nextDay;
+              if (selector === '#nextEvent') return nextEvent;
+              return null;
+            }
+          };
+          const roles = ['GK','LB','CB','CB','RB','DM','CM','CM','LW','ST','RW'];
+          function roster(clubId) {
+            return Array.from({ length: 22 }, (_, index) => {
+              const role = roles[index % roles.length];
+              const group = role === 'GK' ? 'GK' : ['LB','CB','RB'].includes(role) ? 'DF' : ['LW','ST','RW'].includes(role) ? 'FW' : 'MF';
+              return {
+                id: `${clubId}-${index}`, clubId, name: `${clubId} Player ${index}`,
+                primaryPosition: role, positions: [role], group, ca: 80, pa: 100,
+                attributes: { pace: 10, passing: 11, finishing: 12, tackling: 10, stamina: 13, decisions: 12, vision: 12, positioning: role === 'GK' ? 14 : 9 }
+              };
+            });
+          }
+          const match = { id: 'm1', leagueId: 'eng-pl', homeId: 'c1', awayId: 'c2', date: '2026-07-01', played: false, homeGoals: null, awayGoals: null };
+          const state = {
+            date: '2026-07-01', managedClubId: 'c1',
+            players: [...roster('c1'), ...roster('c2')],
+            schedule: { 'eng-pl': [match] },
+            standings: { 'eng-pl': { c1: { played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }, c2: { played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 } } }
+          };
+          const clubs = [{ id: 'c1', name: 'Home FC', league: 'Premier League' }, { id: 'c2', name: 'Away FC', league: 'Premier League' }];
+          const game = { state, getWorld: () => ({ clubs }), save() {}, advanceDay() { state.date = '2026-07-02'; } };
+          const windowStub = { TFGame: game, TacticForgeMatchEngine: { MatchEngine: function () {} } };
+          const context = { window: windowStub, document: fakeDocument, console, Math, Number, Object, Array, String, Set, Error };
+          vm.createContext(context);
+          vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
+          const api = windowStub.TFMatchCenter;
+          assert(api, 'Match Center API should be registered.');
+          const xi = api.selectStartingXI(state, 'c1', '4-3-3');
+          assert.strictEqual(xi.length, 11);
+          assert.strictEqual(new Set(xi.map((p) => p.id)).size, 11);
+          assert.strictEqual(xi[0].role, 'GK');
+          const resultMatch = { ...match, played: false };
+          api.applyResult(state, resultMatch, 2, 1, [{ minute: 5, type: 'goal', text: 'Test goal' }]);
+          assert.strictEqual(resultMatch.played, true);
+          assert.strictEqual(resultMatch.homeGoals, 2);
+          assert.strictEqual(state.standings['eng-pl'].c1.pts, 3);
+          assert.strictEqual(state.standings['eng-pl'].c2.l, 1);
+          assert.strictEqual(state.tfMatchLog.length, 1);
+          console.log('MATCH CENTER TESTS PASSED', JSON.stringify({
+            selectedXI: xi.length,
+            selectedGoalkeeper: xi[0].name,
+            played: resultMatch.played,
+            pointsHome: state.standings['eng-pl'].c1.pts,
+            matchLogEntries: state.tfMatchLog.length,
+            version: api.version
+          }));
+          TEST_CENTER
+          node "$RUNNER_TEMP/test-engine.js" "$ASSETS/tacticforge_match_engine.js"
+          node "$RUNNER_TEMP/test-match-center.js" "$ASSETS/tf-match-center.js"
+
+      - name: Verify app identity and increment version code
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metadata
+          mapfile -t BASE_APKS < <(find base-apk -type f -name '*.apk' -print)
+          if [ "${#BASE_APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one original APK, found ${#BASE_APKS[@]}"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "${BASE_APKS[0]}" > metadata/base-badging.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          badging = Path('metadata/base-badging.txt').read_text(encoding='utf-8')
+          match = re.search(r"^package: name='([^']+)' versionCode='(\d+)'", badging, re.M)
+          if not match:
+              raise SystemExit('Could not read package name/versionCode from the known 2.5.1 APK')
+          base_package_name = match.group(1)
+          package_name = base_package_name + '.matchpreview'
+          if package_name.endswith('.matchpreview.matchpreview'):
+              package_name = base_package_name + '.preview2'
+          new_version_code = int(match.group(2)) + 1
+          candidates = [Path('project/app/build.gradle.kts'), Path('project/app/build.gradle')]
+          gradle_file = next((path for path in candidates if path.is_file()), None)
+          if not gradle_file:
+              raise SystemExit('App Gradle file was not found')
+          text = gradle_file.read_text(encoding='utf-8')
+          is_kts = gradle_file.suffix == '.kts'
+
+          def replace_or_insert(key, value, pattern):
+              global text
+              replacement = pattern(value)
+              updated, count = re.subn(r'(?m)^(\s*' + key + r'\s*(?:=\s*)?)[\"\'][^\"\']*[\"\']|(?m)^(\s*' + key + r'\s*(?:=\s*)?)\d+', replacement, text, count=1)
+              if count:
+                  text = updated
+                  return
+              opening = re.search(r'(?m)^(\s*defaultConfig\s*\{)', text)
+              if not opening:
+                  raise SystemExit(f'Could not locate defaultConfig to add {key}')
+              insertion = ('\n        ' + key + (' = ' if is_kts else ' ') + value)
+              index = opening.end()
+              text = text[:index] + insertion + text[index:]
+
+          # Set applicationId even if the historical wrapper used a different package.
+          app_pattern = r'(?m)^(\s*applicationId\s*(?:=\s*)?)[\"\'][^\"\']+[\"\']'
+          app_match = re.search(app_pattern, text)
+          app_value = f'"{package_name}"' if is_kts else f"'{package_name}'"
+          if app_match:
+              text = re.sub(app_pattern, lambda m: m.group(1) + app_value, text, count=1)
+          else:
+              opening = re.search(r'(?m)^(\s*defaultConfig\s*\{)', text)
+              if not opening:
+                  raise SystemExit('Could not locate defaultConfig to insert original package name')
+              text = text[:opening.end()] + '\n        applicationId' + (' = ' if is_kts else ' ') + app_value + text[opening.end():]
+
+          version_code_pattern = r'(?m)^(\s*versionCode\s*(?:=\s*)?)\d+'
+          if re.search(version_code_pattern, text):
+              text = re.sub(version_code_pattern, lambda m: m.group(1) + str(new_version_code), text, count=1)
+          else:
+              opening = re.search(r'(?m)^(\s*defaultConfig\s*\{)', text)
+              if not opening:
+                  raise SystemExit('Could not locate defaultConfig to insert versionCode')
+              text = text[:opening.end()] + '\n        versionCode' + (' = ' if is_kts else ' ') + str(new_version_code) + text[opening.end():]
+
+          name_pattern = r'(?m)^(\s*versionName\s*(?:=\s*)?)[\"\'][^\"\']*[\"\']'
+          name_value = '"2.6.0-preview"' if is_kts else "'2.6.0-preview'"
+          if re.search(name_pattern, text):
+              text = re.sub(name_pattern, lambda m: m.group(1) + name_value, text, count=1)
+          else:
+              opening = re.search(r'(?m)^(\s*defaultConfig\s*\{)', text)
+              if not opening:
+                  raise SystemExit('Could not locate defaultConfig to insert versionName')
+              text = text[:opening.end()] + '\n        versionName' + (' = ' if is_kts else ' ') + name_value + text[opening.end():]
+
+          # Prevent the known Java 8 vs Kotlin 17 target mismatch.
+          text = re.sub(r'JavaVersion\.VERSION_1_8', 'JavaVersion.VERSION_17', text)
+          text = re.sub(r'(?m)(jvmTarget\s*=\s*[\"\'])1\.8([\"\'])', r'\g<1>17\2', text)
+          if 'compileOptions' not in text:
+              block = ('\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }' if is_kts else '\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }')
+              opening = re.search(r'(?m)^\s*android\s*\{', text)
+              if not opening:
+                  raise SystemExit('Could not locate android block to set Java 17 compile options')
+              text = text[:opening.end()] + block + text[opening.end():]
+          if 'kotlinOptions' not in text:
+              kotlin_block = ('\n    kotlinOptions { jvmTarget = "17" }' if is_kts else "\n    kotlinOptions { jvmTarget = '17' }")
+              opening = re.search(r'(?m)^\s*android\s*\{', text)
+              text = text[:opening.end()] + kotlin_block + text[opening.end():]
+          gradle_file.write_text(text, encoding='utf-8')
+          Path('metadata/BASE_PACKAGE.txt').write_text(base_package_name + '\n', encoding='utf-8')
+          Path('metadata/PREVIEW_PACKAGE.txt').write_text(package_name + '\n', encoding='utf-8')
+          Path('metadata/BASE_VERSION_CODE.txt').write_text(str(new_version_code) + '\n', encoding='utf-8')
+          print('Original package:', base_package_name)
+          print('Preview package:', package_name)
+          print('New versionCode:', new_version_code)
+          print('Updated Gradle file:', gradle_file)
+          PY
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        shell: bash
+        working-directory: project
+        run: |
+          set -euo pipefail
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon --stacktrace clean assembleDebug
+          else
+            gradle --no-daemon --stacktrace clean assembleDebug
+          fi
+
+      - name: Verify APK, package continuity and embedded match engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          mapfile -t APKS < <(find project -type f -path '*/build/outputs/apk/debug/*.apk' -print)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one debug APK, found ${#APKS[@]}"
+            printf '%s\n' "${APKS[@]}"
+            exit 1
+          fi
+          APK="${APKS[0]}"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > metadata/new-badging.txt
+          EXPECTED_PACKAGE="$(cat metadata/PREVIEW_PACKAGE.txt)"
+          ACTUAL_PACKAGE="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" metadata/new-badging.txt | head -n1)"
+          if [ "$ACTUAL_PACKAGE" != "$EXPECTED_PACKAGE" ]; then
+            echo "Package mismatch: expected $EXPECTED_PACKAGE, got $ACTUAL_PACKAGE"
+            exit 1
+          fi
+          EXPECTED_VERSION_CODE="$(cat metadata/BASE_VERSION_CODE.txt)"
+          ACTUAL_VERSION_CODE="$(sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" metadata/new-badging.txt | head -n1)"
+          if [ "$ACTUAL_VERSION_CODE" != "$EXPECTED_VERSION_CODE" ]; then
+            echo "Version code mismatch: expected $EXPECTED_VERSION_CODE, got $ACTUAL_VERSION_CODE"
+            exit 1
+          fi
+          unzip -l "$APK" | grep -q 'assets/tacticforge_match_engine.js'
+          unzip -l "$APK" | grep -q 'assets/tf-match-center.js'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" artifacts/TacticForge-FM-2.6.0-2D-Match-Center-preview.apk
+          sha256sum artifacts/TacticForge-FM-2.6.0-2D-Match-Center-preview.apk > artifacts/SHA256SUMS.txt
+          cp diagnostics/recovered-2.5.1/RECOVERY_REPORT.txt artifacts/BASE-RECOVERY-REPORT.txt
+          printf 'TacticForge FM 2.6.0 2D Match Center Preview\n' > artifacts/BUILD_INFO.txt
+          printf 'Original package: %s\n' "$(cat metadata/BASE_PACKAGE.txt)" >> artifacts/BUILD_INFO.txt
+          printf 'Preview package: %s\n' "$EXPECTED_PACKAGE" >> artifacts/BUILD_INFO.txt
+          printf 'Version code: %s\n' "$(cat metadata/BASE_VERSION_CODE.txt)" >> artifacts/BUILD_INFO.txt
+          echo 'APK verification successful; preview uses a separate package so the installed 2.5.1 app is not overwritten.'
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-2.6.0-2D-Match-Center-Preview
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
