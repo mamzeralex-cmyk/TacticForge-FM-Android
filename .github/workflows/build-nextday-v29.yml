@@ -70,12 +70,15 @@ jobs:
             'use strict';
 
             const ID = 'tf-next-day-control';
-            const LABEL_PATTERN = /следующ(?:ий|его)?\s+день|след\.?\s*день|next\s+day|advance\s+day/i;
+            const STATUS_ID = 'tf-next-day-status';
+            const LABEL_PATTERN = /следующ(?:ий|его)?\s+день|след\.?\s*день|next\s+day|advance\s+day|дальше/i;
+            const DATE_PATTERN = /\b\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\b|\b(?:день|day)\s*#?\s*\d+\b/i;
             const BUSY_TIMEOUT_MS = 8000;
 
             let sourceButton = null;
             let busyUntil = 0;
             let syncScheduled = false;
+            let lastActionText = 'ожидание';
 
             const normalize = (value) => String(value || '').replace(/\s+/g, ' ').trim();
 
@@ -90,14 +93,18 @@ jobs:
 
             function findSourceButton() {
               const candidates = Array.from(document.querySelectorAll(
-                'button, [role="button"], a, input[type="button"], input[type="submit"]'
+                'button, [role="button"], a, input[type="button"], input[type="submit"], div[onclick], span[onclick]'
               )).filter((element) =>
                 element.isConnected &&
                 element.dataset.tfNextDaySource !== 'true' &&
-                !element.closest(`#${ID}`)
+                !element.closest(`#${ID}`) &&
+                !element.closest(`#${STATUS_ID}`)
               );
 
-              const byLabel = candidates.find((element) => LABEL_PATTERN.test(elementLabel(element)));
+              const byLabel = candidates.find((element) => {
+                const label = elementLabel(element);
+                return label.length > 0 && label.length <= 80 && LABEL_PATTERN.test(label);
+              });
               if (byLabel) return byLabel;
 
               return candidates.find((element) => {
@@ -105,9 +112,10 @@ jobs:
                   element.id,
                   typeof element.className === 'string' ? element.className : '',
                   element.getAttribute('data-action'),
-                  element.getAttribute('data-testid')
+                  element.getAttribute('data-testid'),
+                  element.getAttribute('onclick') || ''
                 ].join(' '));
-                return /(?:next|advance)[-_ ]?day|day[-_ ]?next/i.test(hints);
+                return /(?:next|advance)[-_ ]?day|day[-_ ]?next|nextday/i.test(hints);
               }) || null;
             }
 
@@ -124,9 +132,46 @@ jobs:
               const g = window.TFGame;
               const state = g && g.state;
               if (state) {
-                return String(state.date ?? state.currentDate ?? state.day ?? '');
+                const raw = state.date ?? state.currentDate ?? state.day;
+                if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+                  return String(raw).trim();
+                }
               }
-              return sourceButton ? normalize(sourceButton.textContent) : '';
+
+              const headerNodes = Array.from(document.querySelectorAll('header, nav, [class*="header"], [class*="top"], [class*="date"], [class*="day"]'))
+                .filter((el) => !el.closest(`#${ID}`) && !el.closest(`#${STATUS_ID}`));
+
+              for (const el of headerNodes) {
+                const text = normalize(el.textContent);
+                if (!text || text.length > 120) continue;
+                const match = text.match(DATE_PATTERN);
+                if (match) return match[0];
+              }
+
+              return '';
+            }
+
+            function triggerElementClick(element) {
+              if (!element) return;
+              if (typeof element.focus === 'function') {
+                try { element.focus({ preventScroll: true }); } catch (_) {}
+              }
+              try {
+                element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+                element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+                element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+              } catch (_) {}
+              element.click();
+            }
+
+            function ensureStatusBox() {
+              let box = document.getElementById(STATUS_ID);
+              if (!box) {
+                box = document.createElement('div');
+                box.id = STATUS_ID;
+                document.body.appendChild(box);
+              }
+              return box;
             }
 
             function ensureControl() {
@@ -149,28 +194,35 @@ jobs:
                     sourceButton.getAttribute('aria-disabled') === 'true' ||
                     Date.now() < busyUntil
                   ) {
+                    lastActionText = !sourceButton ? 'кнопка игры не найдена' : 'ожидание / недоступна';
+                    sync();
                     return;
                   }
 
-                  const before = getGameMarker();
+                  const before = getGameMarker() || '(пусто)';
                   busyUntil = Date.now() + BUSY_TIMEOUT_MS;
+                  lastActionText = `клик (${before} -> ...)`;
                   sync();
 
-                  sourceButton.click();
+                  triggerElementClick(sourceButton);
 
                   const startedAt = Date.now();
                   const timer = window.setInterval(() => {
-                    const after = getGameMarker();
-                    const changed = before && after && before !== after;
+                    const after = getGameMarker() || '(пусто)';
+                    const changed = before !== '(пусто)' && after !== '(пусто)' && before !== after;
                     const timedOut = Date.now() - startedAt >= BUSY_TIMEOUT_MS;
                     if (changed || timedOut) {
                       window.clearInterval(timer);
                       busyUntil = 0;
+                      lastActionText = changed
+                        ? `сменилось: ${before} → ${after}`
+                        : `без изменений за 8с (${before} → ${after})`;
                       sync();
                     }
                   }, 250);
                 });
               }
+              ensureStatusBox();
               return host.querySelector('button');
             }
 
@@ -181,6 +233,8 @@ jobs:
               }
 
               const control = ensureControl();
+              const statusBox = ensureStatusBox();
+
               if (!sourceButton || !sourceButton.isConnected) {
                 sourceButton = findSourceButton();
                 if (sourceButton) hideSourceButton(sourceButton);
@@ -194,8 +248,14 @@ jobs:
               control.disabled = Boolean(sourceDisabled || isBusy);
               control.title = sourceButton
                 ? 'Перейти к следующему игровому дню'
-                : 'Кнопка перехода станет доступна после загрузки игрового экрана';
+                : 'Кнопка перехода не найдена на текущем экране';
               control.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+
+              const srcInfo = sourceButton
+                ? `${sourceButton.tagName.toLowerCase()} "${elementLabel(sourceButton).slice(0, 24) || sourceButton.id || 'hook'}"`
+                : 'не найдена';
+              const dayInfo = getGameMarker() || 'н/д';
+              statusBox.textContent = `src: ${srcInfo} | day: ${dayInfo} | ${lastActionText}`;
             }
 
             function scheduleSync() {
@@ -232,6 +292,23 @@ jobs:
             z-index: 10000;
             pointer-events: none;
             padding: 0;
+          }
+          #tf-next-day-status {
+            position: fixed;
+            top: calc(max(10px, env(safe-area-inset-top)) + 43px);
+            right: max(10px, env(safe-area-inset-right));
+            z-index: 10000;
+            max-width: min(290px, calc(100vw - 20px));
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(12, 18, 28, .82);
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: #cfe0f5;
+            font: 600 10px/1.25 ui-monospace, SFMono-Regular, Menlo, monospace;
+            pointer-events: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
           #tf-next-day-control .tf-next-day-button {
             display: inline-flex;
@@ -275,6 +352,10 @@ jobs:
               gap: 6px;
               padding: 7px 10px;
               font-size: 10px;
+            }
+            #tf-next-day-status {
+              top: calc(max(10px, env(safe-area-inset-top)) + 40px);
+              font-size: 9px;
             }
           }
           @media (prefers-reduced-motion: reduce) {
