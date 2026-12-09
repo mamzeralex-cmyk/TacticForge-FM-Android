@@ -279,7 +279,7 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest JS modules, 2D match screen, and match launch hook
+      - name: Overlay latest JS modules, 2D match screen, and next-match launcher
         shell: bash
         run: |
           set -euo pipefail
@@ -446,6 +446,7 @@ jobs:
                   try {
                     var ctx = readContext();
                     var payload = {
+                      matchIndex: ctx.matchIndex || 1,
                       homeName: ctx.homeName || "ХОЗ",
                       awayName: ctx.awayName || "ГОС",
                       home: snap.score.home,
@@ -493,6 +494,10 @@ jobs:
                   d.textContent = t;
                   logEl.prepend(d);
                 };
+
+                if (ctx.matchIndex) {
+                  pushLog("Матч #" + ctx.matchIndex + ": " + (ctx.homeName || "ХОЗ") + " — " + (ctx.awayName || "ГОС"), false);
+                }
 
                 var EngineCtor = window.TacticForgeMatchEngine
                   ? (typeof window.TacticForgeMatchEngine === "function"
@@ -551,270 +556,4 @@ jobs:
                 }
 
                 if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
-                  try {
-                    fx = window.TacticForgeMatchFX.attach(engine);
-                  } catch (err) {
-                    pushLog("Ошибка FX: " + (err && err.message ? err.message : String(err)), true);
-                  }
-                }
-
-                selFormation.addEventListener("change", function () {
-                  if (engine && typeof engine.setTeamTactic === "function") {
-                    engine.setTeamTactic("home", { formation: selFormation.value });
-                  }
-                  saveResult(engine ? engine.getSnapshot() : null);
-                });
-
-                selMentality.addEventListener("change", function () {
-                  if (engine && typeof engine.setTeamTactic === "function") {
-                    engine.setTeamTactic("home", { mentality: selMentality.value });
-                  }
-                  saveResult(engine ? engine.getSnapshot() : null);
-                });
-
-                function loop(now) {
-                  var rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-                  lastTime = now;
-                  if (engine) {
-                    if (running) {
-                      engine.step(rawDt * speedMultiplier);
-                    } else {
-                      engine.draw();
-                    }
-                    syncHud(engine.getSnapshot());
-                  }
-                  raf = requestAnimationFrame(loop);
-                }
-
-                btnToggle.addEventListener("click", function () {
-                  running = !running;
-                  btnToggle.textContent = running ? "Пауза" : "Продолжить";
-                  statusEl.textContent = running ? "Матч идёт" : "Пауза";
-                  lastTime = performance.now();
-                });
-
-                btnSpeed.addEventListener("click", function () {
-                  speedMultiplier = speedMultiplier === 1 ? 2 : (speedMultiplier === 2 ? 4 : 1);
-                  btnSpeed.textContent = "Скорость: " + speedMultiplier + "x";
-                });
-
-                if (engine) {
-                  engine.draw();
-                  syncHud(engine.getSnapshot());
-                  raf = requestAnimationFrame(loop);
-                } else {
-                  var extraErr = window.__tfErrors && window.__tfErrors.length
-                    ? " (" + window.__tfErrors[window.__tfErrors.length - 1] + ")"
-                    : "";
-                  pushLog("Ошибка: движок матча не загружен" + extraErr, true);
-                }
-              })();
-            </script>
-          </body>
-          </html>
-          EOF
-
-          cat <<'EOF' > "$ASSETS_DIR/tf-next-match-hook.html"
-          <script id="tf-next-match-hook">
-          (function () {
-            "use strict";
-            var CTX_KEY = "tf_match_context";
-
-            function captureContextAndGo() {
-              var ctx = { homeName: "ХОЗ", awayName: "ГОС", formation: "4-3-3", mentality: "balanced" };
-              try {
-                var bodyText = (document.body && document.body.innerText) ? document.body.innerText : "";
-                var vsMatch = bodyText.match(/([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z0-9\s\.-]{1,18}?)\s*(?:vs\.?|—|-|против)\s*([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z0-9\s\.-]{1,18})/i);
-                if (vsMatch) {
-                  ctx.homeName = vsMatch[1].trim().split("\n").pop().trim();
-                  ctx.awayName = vsMatch[2].trim().split("\n")[0].trim();
-                }
-                if (bodyText.indexOf("4-4-2") !== -1) ctx.formation = "4-4-2";
-                else if (bodyText.indexOf("4-2-3-1") !== -1) ctx.formation = "4-2-3-1";
-                else if (bodyText.indexOf("4-3-3") !== -1) ctx.formation = "4-3-3";
-
-                var lowerBody = bodyText.toLowerCase();
-                if (lowerBody.indexOf("атак") !== -1) ctx.mentality = "attacking";
-                else if (lowerBody.indexOf("оборон") !== -1) ctx.mentality = "defensive";
-
-                localStorage.setItem(CTX_KEY, JSON.stringify(ctx));
-              } catch (e) {}
-
-              window.location.href = "match-2d.html";
-            }
-
-            document.addEventListener("click", function (ev) {
-              var el = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
-              if (!el) return;
-              var txt = (el.textContent || "").trim().toLowerCase();
-              if (txt.indexOf("следующий матч") !== -1 || txt.indexOf("сыграть матч") !== -1 || txt.indexOf("к матчу") !== -1) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                captureContextAndGo();
-              }
-            }, true);
-          })();
-          </script>
-          EOF
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          assets = Path("project/app/src/main/assets")
-          index_path = assets / "index.html"
-          hook_path = assets / "tf-next-match-hook.html"
-
-          if index_path.is_file() and hook_path.is_file():
-              html = index_path.read_text(encoding="utf-8")
-              hook = hook_path.read_text(encoding="utf-8")
-              hook_path.unlink(missing_ok=True)
-
-              if "tf-next-match-hook" not in html:
-                  if "</body>" in html:
-                      html = html.replace("</body>", hook + "\n</body>", 1)
-                  else:
-                      html = html + hook
-                  index_path.write_text(html, encoding="utf-8")
-                  print("Injected next-match hook into index.html")
-          PY
-
-          ls -la "$ASSETS_DIR" "$ASSETS_DIR/js"
-
-      - name: Configure Java JVM target 17
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          app = Path("app")
-          groovy = app / "build.gradle"
-          kotlin = app / "build.gradle.kts"
-          marker = "TacticForge CI Java 17 configuration"
-
-          if groovy.is_file():
-              build_file = groovy
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          """
-          elif kotlin.is_file():
-              build_file = kotlin
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-          """
-          else:
-              raise SystemExit("Android Gradle file not found")
-
-          original = build_file.read_text(encoding="utf-8")
-          if marker not in original:
-              build_file.write_text(
-                  original.rstrip() + "\n" + addition + "\n",
-                  encoding="utf-8",
-              )
-              print("Updated:", build_file)
-          else:
-              print("Java 17 configuration already present in:", build_file)
-          PY
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew \
-              --no-daemon \
-              --stacktrace \
-              clean assembleDebug
-          else
-            gradle \
-              --no-daemon \
-              --stacktrace \
-              clean assembleDebug
-          fi
-
-      - name: Collect and verify APK
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          rm -rf artifacts
-          mkdir -p artifacts
-
-          mapfile -t APKS < <(
-            find project \
-              -type f \
-              -name '*.apk' \
-              -path '*/build/outputs/apk/*' \
-              ! -name '*-unsigned.apk' \
-              -print
-          )
-
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            mapfile -t APKS < <(
-              find project \
-                -type f \
-                -name '*.apk' \
-                -print
-            )
-          fi
-
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::No APK files found in project"
-            exit 1
-          fi
-
-          printf 'Found APKs:\n%s\n' "${APKS[@]}"
-
-          APK="${APKS[0]}"
-          for candidate in "${APKS[@]}"; do
-            if [[ "$candidate" == *"/debug/"* ]]; then
-              APK="$candidate"
-              break
-            fi
-          done
-
-          if [ ! -s "$APK" ]; then
-            echo "::error::Selected APK is empty: $APK"
-            exit 1
-          fi
-
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-
-          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
-          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tacticforge-badging.txt"
-          "$APKSIGNER" verify --verbose "$APK"
-
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-          sha256sum artifacts/TacticForge-FM-debug.apk > artifacts/SHA256SUMS.txt
-          ls -lh artifacts/
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/*
-          if-no-files-found: error
-          retention-days: 14
+       
