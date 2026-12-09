@@ -277,7 +277,7 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest JS modules, 2D match screen, and match button
+      - name: Overlay latest JS modules, 2D match screen, and side menu
         shell: bash
         run: |
           set -euo pipefail
@@ -355,7 +355,7 @@ jobs:
                 border-radius: 6px;
                 font-size: 12px;
                 color: #cbd5e1;
-                max-height: 110px;
+                max-height: 140px;
                 overflow-y: auto;
               }
             </style>
@@ -385,6 +385,21 @@ jobs:
             </div>
             <canvas id="matchCanvas" width="1050" height="680"></canvas>
             <div id="log" class="log">Стартовый свисток</div>
+            <script>
+              window.__tfErrors = [];
+              window.addEventListener("error", function (ev) {
+                const msg = (ev && ev.message ? ev.message : "Script error") +
+                  (ev && ev.filename ? " (" + ev.filename.split("/").pop() + ":" + (ev.lineno || 0) + ")" : "");
+                window.__tfErrors.push(msg);
+                const logEl = document.getElementById("log");
+                if (logEl) {
+                  const d = document.createElement("div");
+                  d.style.color = "#f87171";
+                  d.textContent = "ERR: " + msg;
+                  logEl.prepend(d);
+                }
+              });
+            </script>
             <script src="js/tacticforge_match_engine.js"></script>
             <script src="js/tacticforge_match_fx.js"></script>
             <script>
@@ -401,10 +416,11 @@ jobs:
                 const logEl = document.getElementById("log");
 
                 let lastLogged = "";
-                const pushLog = (t) => {
+                const pushLog = (t, isErr) => {
                   if (!t || t === lastLogged) return;
                   lastLogged = t;
                   const d = document.createElement("div");
+                  if (isErr) d.style.color = "#f87171";
                   d.textContent = t;
                   logEl.prepend(d);
                 };
@@ -426,30 +442,41 @@ jobs:
                   scoreText.textContent = snap.score.home + " : " + snap.score.away;
                   minuteText.textContent = snap.minute + "'";
                   statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
-                  if (snap.lastEvent) pushLog(snap.lastEvent);
+                  if (snap.lastEvent) pushLog(snap.lastEvent, false);
                 }
 
-                const engine = EngineCtor ? new EngineCtor({
-                  canvas: canvas,
-                  width: canvas.width,
-                  height: canvas.height,
-                  homeFormation: selFormation.value,
-                  homeMentality: selMentality.value,
-                  onFx: function (payload) {
-                    if (fx && typeof fx.pushFx === "function") {
-                      fx.pushFx(payload);
-                    }
-                  },
-                  onAfterDraw: function () {
-                    if (fx && typeof fx.draw === "function") {
-                      fx.draw();
-                    }
-                  },
-                  onStateChange: syncHud
-                }) : null;
+                let engine = null;
+                if (EngineCtor) {
+                  try {
+                    engine = new EngineCtor({
+                      canvas: canvas,
+                      width: canvas.width,
+                      height: canvas.height,
+                      homeFormation: selFormation.value,
+                      homeMentality: selMentality.value,
+                      onFx: function (payload) {
+                        if (fx && typeof fx.pushFx === "function") {
+                          fx.pushFx(payload);
+                        }
+                      },
+                      onAfterDraw: function () {
+                        if (fx && typeof fx.draw === "function") {
+                          fx.draw();
+                        }
+                      },
+                      onStateChange: syncHud
+                    });
+                  } catch (err) {
+                    pushLog("Ошибка инициализации движка: " + (err && err.message ? err.message : String(err)), true);
+                  }
+                }
 
                 if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
-                  fx = window.TacticForgeMatchFX.attach(engine);
+                  try {
+                    fx = window.TacticForgeMatchFX.attach(engine);
+                  } catch (err) {
+                    pushLog("Ошибка FX: " + (err && err.message ? err.message : String(err)), true);
+                  }
                 }
 
                 selFormation.addEventListener("change", function () {
@@ -495,7 +522,10 @@ jobs:
                   syncHud(engine.getSnapshot());
                   raf = requestAnimationFrame(loop);
                 } else {
-                  pushLog("Ошибка: движок матча не загружен");
+                  const extraErr = window.__tfErrors && window.__tfErrors.length
+                    ? " (" + window.__tfErrors[window.__tfErrors.length - 1] + ")"
+                    : "";
+                  pushLog("Ошибка: движок матча не загружен" + extraErr, true);
                 }
               })();
             </script>
@@ -504,226 +534,40 @@ jobs:
           EOF
 
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           index_path = Path("project/app/src/main/assets/index.html")
           if index_path.is_file():
               html = index_path.read_text(encoding="utf-8")
 
-              for old_marker in ("tf-2d-match-launcher", "tf-match-navigation-hook", "tf-inline-match-btn"):
-                  if old_marker in html:
-                      import re
-                      html = re.sub(
-                          r'<[^>]*id=["\']?' + re.escape(old_marker) + r'["\']?[^>]*>.*?</(?:div|script|a)>',
-                          "",
-                          html,
-                          flags=re.DOTALL | re.IGNORECASE,
-                      )
+              for old_marker in (
+                  "tf-2d-match-launcher",
+                  "tf-match-navigation-hook",
+                  "tf-inline-match-btn",
+                  "tf-inline-match-bar",
+                  "tf-match-entry-injector",
+                  "tf-side-menu-root"
+              ):
+                  html = re.sub(
+                      r'<[^>]*id=["\']?' + re.escape(old_marker) + r'["\']?[^>]*>.*?</(?:div|script|a|aside|nav|style)>',
+                      "",
+                      html,
+                      flags=re.DOTALL | re.IGNORECASE,
+                  )
 
-              marker = "tf-match-entry-injector"
+              marker = "tf-side-menu-bundle"
               if marker not in html:
-                  injector = """
-          <script id="tf-match-entry-injector">
-          (function () {
-            "use strict";
-            function injectMatchButtons() {
-              if (document.getElementById("tf-inline-match-btn")) return;
-              const nodes = Array.from(document.querySelectorAll("button, a, [role='button']"));
-              const nextMatchBtn = nodes.find(function (el) {
-                const t = (el.textContent || "").trim().toLowerCase();
-                return t.includes("следующий матч") || t.includes("к матчу") || t.includes("сыграть");
-              });
-
-              const btn = document.createElement("a");
-              btn.id = "tf-inline-match-btn";
-              btn.href = "match-2d.html";
-              btn.textContent = "Играть матч";
-              btn.style.cssText = [
-                "display:inline-flex",
-                "align-items:center",
-                "justify-content:center",
-                "padding:8px 14px",
-                "margin:0 6px",
-                "border-radius:8px",
-                "background:#16a34a",
-                "color:#ffffff",
-                "font-family:Arial,sans-serif",
-                "font-size:13px",
-                "font-weight:700",
-                "text-decoration:none",
-                "border:1px solid #22c55e",
-                "cursor:pointer"
-              ].join(";");
-
-              if (nextMatchBtn && nextMatchBtn.parentElement) {
-                nextMatchBtn.parentElement.insertBefore(btn, nextMatchBtn);
-              } else if (document.body) {
-                const topBar = document.createElement("div");
-                topBar.id = "tf-inline-match-bar";
-                topBar.style.cssText = "display:flex;justify-content:flex-end;padding:8px 12px;background:#0f172a;border-bottom:1px solid #1e293b;";
-                topBar.appendChild(btn);
-                document.body.insertBefore(topBar, document.body.firstChild);
-              }
-            }
-
-            if (document.readyState === "loading") {
-              document.addEventListener("DOMContentLoaded", injectMatchButtons);
-            } else {
-              injectMatchButtons();
-            }
-            setTimeout(injectMatchButtons, 600);
-          })();
-          </script>
-          """
-                  if "</body>" in html:
-                      html = html.replace("</body>", injector + "\n</body>", 1)
-                  else:
-                      html = html + injector
-                  index_path.write_text(html, encoding="utf-8")
-                  print("Injected match entry button near match action in index.html")
-              else:
-                  print("Match entry injector already present in index.html")
-          else:
-              print("index.html not found in project assets")
-          PY
-
-          ls -la "$ASSETS_DIR" "$ASSETS_DIR/js"
-
-      - name: Configure Java JVM target 17
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          app = Path("app")
-          groovy = app / "build.gradle"
-          kotlin = app / "build.gradle.kts"
-          marker = "TacticForge CI Java 17 configuration"
-
-          if groovy.is_file():
-              build_file = groovy
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          """
-          elif kotlin.is_file():
-              build_file = kotlin
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-          """
-          else:
-              raise SystemExit("Android Gradle file not found")
-
-          original = build_file.read_text(encoding="utf-8")
-          if marker not in original:
-              build_file.write_text(
-                  original.rstrip() + "\n" + addition + "\n",
-                  encoding="utf-8",
-              )
-              print("Updated:", build_file)
-          else:
-              print("Java 17 configuration already present in:", build_file)
-          PY
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew \
-              --no-daemon \
-              --stacktrace \
-              clean assembleDebug
-          else
-            gradle \
-              --no-daemon \
-              --stacktrace \
-              clean assembleDebug
-          fi
-
-      - name: Collect and verify APK
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          rm -rf artifacts
-          mkdir -p artifacts
-
-          mapfile -t APKS < <(
-            find project \
-              -type f \
-              -name '*.apk' \
-              -path '*/build/outputs/apk/*' \
-              ! -name '*-unsigned.apk' \
-              -print
-          )
-
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            mapfile -t APKS < <(
-              find project \
-                -type f \
-                -name '*.apk' \
-                -print
-            )
-          fi
-
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::No APK files found in project"
-            exit 1
-          fi
-
-          printf 'Found APKs:\n%s\n' "${APKS[@]}"
-
-          APK="${APKS[0]}"
-          for candidate in "${APKS[@]}"; do
-            if [[ "$candidate" == *"/debug/"* ]]; then
-              APK="$candidate"
-              break
-            fi
-          done
-
-          if [ ! -s "$APK" ]; then
-            echo "::error::Selected APK is empty: $APK"
-            exit 1
-          fi
-
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-
-          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
-          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tacticforge-badging.txt"
-          "$APKSIGNER" verify --verbose "$APK"
-
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-          sha256sum artifacts/TacticForge-FM-debug.apk > artifacts/SHA256SUMS.txt
-          ls -lh artifacts/
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/*
-          if-no-files-found: error
-          retention-days: 14
+                  bundle = """
+          <style id="tf-side-menu-bundle">
+            #tf-side-menu-toggle {
+              position: fixed;
+              left: 10px;
+              top: 50%;
+              transform: translateY(-50%);
+              z-index: 99990;
+              writing-mode: vertical-rl;
+              text-orientation: mixed;
+              padding: 12px 6px;
+              border-radius: 0 10px 10px 0;
+ 
