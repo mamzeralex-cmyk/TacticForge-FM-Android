@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TacticForge 2D Match Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #0b1320;
+      color: #f1f5f9;
+      font-family: Arial, sans-serif;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    button {
+      padding: 8px 14px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #334155;
+    }
+    .status {
+      margin-left: auto;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .canvas-box {
+      width: 100%;
+      background: #14532d;
+      border: 2px solid #1e293b;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #15803d;
+    }
+    .log {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="toolbar">
+      <button id="btnToggle" type="button">Старт / Пауза</button>
+      <button id="btnPass" type="button">Тест: Пас</button>
+      <button id="btnShot" type="button">Тест: Удар</button>
+      <button id="btnSave" type="button">Тест: Сейв</button>
+      <button id="btnGoal" type="button">Тест: Гол</button>
+      <div id="status" class="status">Ожидание запуска...</div>
+    </div>
+
+    <div class="canvas-box">
+      <canvas id="matchCanvas" width="1050" height="680"></canvas>
+    </div>
+
+    <div id="log" class="log">Лог событий появится здесь...</div>
+  </div>
+
+  <script src="./tacticforge_match_engine.js"></script>
+  <script src="./tacticforge_match_fx.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const canvas = document.getElementById("matchCanvas");
+      const statusEl = document.getElementById("status");
+      const logEl = document.getElementById("log");
+
+      function addLog(msg) {
+        const line = document.createElement("div");
+        line.textContent = msg;
+        logEl.prepend(line);
+      }
+
+      if (!window.TacticForgeMatchEngine) {
+        statusEl.textContent = "Не найден window.TacticForgeMatchEngine";
+        addLog("Ошибка: проверь путь ./tacticforge_match_engine.js");
+        return;
+      }
+
+      const EngineCtor =
+        typeof window.TacticForgeMatchEngine === "function"
+          ? window.TacticForgeMatchEngine
+          : window.TacticForgeMatchEngine.MatchEngine;
+
+      let engine = null;
+      let fx = null;
+      let running = false;
+      let rafId = null;
+
+      function createEngine() {
+        if (!EngineCtor) {
+          addLog("Конструктор движка не найден в window.TacticForgeMatchEngine");
+          return null;
+        }
+
+        const instance = new EngineCtor({
+          canvas: canvas,
+          width: canvas.width,
+          height: canvas.height,
+          onFx: function (payload) {
+            if (payload && payload.type) {
+              addLog("FX: " + payload.type + (payload.player && payload.player.name ? " (" + payload.player.name + ")" : ""));
+            }
+          },
+          onAfterDraw: function () {
+            if (fx && typeof fx.draw === "function") {
+              fx.draw();
+            }
+          }
+        });
+
+        if (window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
+          fx = window.TacticForgeMatchFX.attach(instance);
+          addLog("TacticForgeMatchFX подключён (версия: " + (window.TacticForgeMatchFX.version || "unknown") + ")");
+        } else {
+          addLog("TacticForgeMatchFX не найден — отрисовка только движком");
+        }
+
+        return instance;
+      }
+
+      function drawFallbackField() {
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#15803d";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "rgba(255,255,255,0.75)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 30);
+        ctx.lineTo(canvas.width / 2, canvas.height - 30);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height / 2, 70, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function loop() {
+        if (!running) return;
+
+        if (engine && typeof engine.step === "function") {
+          engine.step();
+        } else if (engine && typeof engine.update === "function") {
+          engine.update(1 / 60);
+          if (typeof engine.draw === "function") engine.draw();
+        } else {
+          drawFallbackField();
+          if (fx && typeof fx.draw === "function") fx.draw();
+        }
+
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function triggerTestFx(type) {
+        if (!engine) {
+          engine = createEngine();
+        }
+        const ctx = canvas.getContext("2d");
+        if (!engine && ctx) {
+          drawFallbackField();
+        }
+        if (fx && typeof fx.pushFx === "function") {
+          if (type === "pass") {
+            fx.pushFx({
+              type: "pass",
+              from: { x: 260, y: 340 },
+              to: { x: 560, y: 260 }
+            });
+          } else if (type === "shot") {
+            fx.pushFx({
+              type: "shot",
+              from: { x: 640, y: 320 },
+              to: { x: 980, y: 340 }
+            });
+          } else if (type === "save") {
+            fx.pushFx({
+              type: "save",
+              x: 965,
+              y: 340,
+              player: { name: "Вратарь" }
+            });
+          } else if (type === "goal") {
+            fx.pushFx({
+              type: "goal",
+              x: 990,
+              y: 340,
+              player: { name: "Нападающий" }
+            });
+          }
+          if (!running && typeof fx.draw === "function") {
+            fx.draw();
+          }
+        } else {
+          addLog("Не удалось отправить тестовый эффект: " + type);
+        }
+      }
+
+      document.getElementById("btnToggle").addEventListener("click", function () {
+        if (!engine) {
+          engine = createEngine();
+        }
+        running = !running;
+        statusEl.textContent = running ? "Идёт симуляция" : "Пауза";
+        if (running) {
+          loop();
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+        }
+      });
+
+      document.getElementById("btnPass").addEventListener("click", function () {
+        triggerTestFx("pass");
+      });
+      document.getElementById("btnShot").addEventListener("click", function () {
+        triggerTestFx("shot");
+      });
+      document.getElementById("btnSave").addEventListener("click", function () {
+        triggerTestFx("save");
+      });
+      document.getElementById("btnGoal").addEventListener("click", function () {
+        triggerTestFx("goal");
+      });
+
+      try {
+        engine = createEngine();
+        drawFallbackField();
+        statusEl.textContent = "Готово к запуску";
+      } catch (err) {
+        statusEl.textContent = "Ошибка инициализации";
+        addLog("Исключение: " + (err && err.message ? err.message : String(err)));
+        drawFallbackField();
+      }
+    })();
+  </script>
+</body>
+</html>
