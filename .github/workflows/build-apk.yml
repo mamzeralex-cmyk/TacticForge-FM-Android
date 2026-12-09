@@ -312,6 +312,10 @@ jobs:
                 gap: 8px;
                 align-items: center;
                 margin-bottom: 10px;
+                background: #0f172a;
+                padding: 10px;
+                border-radius: 8px;
+                border: 1px solid #1e293b;
               }
               button, a.btn {
                 padding: 8px 12px;
@@ -322,6 +326,13 @@ jobs:
                 font-size: 13px;
                 text-decoration: none;
                 cursor: pointer;
+              }
+              .scoreboard {
+                font-size: 16px;
+                font-weight: bold;
+                padding: 4px 10px;
+                background: #1e293b;
+                border-radius: 6px;
               }
               .status {
                 margin-left: auto;
@@ -351,123 +362,114 @@ jobs:
           </head>
           <body>
             <div class="bar">
-              <a class="btn" href="index.html">Назад в карьеру</a>
-              <button id="btnToggle" type="button">Старт / Пауза</button>
-              <button id="btnPass" type="button">Пас</button>
-              <button id="btnShot" type="button">Удар</button>
-              <button id="btnSave" type="button">Сейв</button>
-              <button id="btnGoal" type="button">Гол</button>
-              <span id="status" class="status">Готово</span>
+              <a class="btn" href="index.html">Карьера</a>
+              <button id="btnToggle" type="button">Пауза</button>
+              <button id="btnSpeed" type="button">Скорость: 1x</button>
+              <div class="scoreboard">
+                <span style="color:#f87171;">ХОЗ</span>
+                <span id="scoreText">0 : 0</span>
+                <span style="color:#60a5fa;">ГОС</span>
+                <span id="minuteText" style="color:#94a3b8;margin-left:6px;">1'</span>
+              </div>
+              <span id="status" class="status">Матч идёт</span>
             </div>
             <canvas id="matchCanvas" width="1050" height="680"></canvas>
-            <div id="log" class="log">2D Match Center готов</div>
+            <div id="log" class="log">Стартовый свисток</div>
             <script src="js/tacticforge_match_engine.js"></script>
             <script src="js/tacticforge_match_fx.js"></script>
             <script>
               (function () {
                 "use strict";
                 const canvas = document.getElementById("matchCanvas");
+                const btnToggle = document.getElementById("btnToggle");
+                const btnSpeed = document.getElementById("btnSpeed");
+                const scoreText = document.getElementById("scoreText");
+                const minuteText = document.getElementById("minuteText");
                 const statusEl = document.getElementById("status");
                 const logEl = document.getElementById("log");
-                const log = (t) => {
+
+                let lastLogged = "";
+                const pushLog = (t) => {
+                  if (!t || t === lastLogged) return;
+                  lastLogged = t;
                   const d = document.createElement("div");
                   d.textContent = t;
                   logEl.prepend(d);
                 };
+
                 const EngineCtor = window.TacticForgeMatchEngine
                   ? (typeof window.TacticForgeMatchEngine === "function"
                       ? window.TacticForgeMatchEngine
                       : window.TacticForgeMatchEngine.MatchEngine)
                   : null;
-                let engine = null;
+
                 let fx = null;
-                let running = false;
+                let running = true;
+                let speedMultiplier = 1;
+                let lastTime = performance.now();
                 let raf = null;
 
-                function drawField() {
-                  const ctx = canvas.getContext("2d");
-                  if (!ctx) return;
-                  ctx.fillStyle = "#15803d";
-                  ctx.fillRect(0, 0, canvas.width, canvas.height);
-                  ctx.strokeStyle = "rgba(255,255,255,0.75)";
-                  ctx.lineWidth = 3;
-                  ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
-                  ctx.beginPath();
-                  ctx.moveTo(canvas.width / 2, 30);
-                  ctx.lineTo(canvas.width / 2, canvas.height - 30);
-                  ctx.stroke();
-                  ctx.beginPath();
-                  ctx.arc(canvas.width / 2, canvas.height / 2, 70, 0, Math.PI * 2);
-                  ctx.stroke();
+                function syncHud(snap) {
+                  if (!snap) return;
+                  scoreText.textContent = snap.score.home + " : " + snap.score.away;
+                  minuteText.textContent = snap.minute + "'";
+                  statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
+                  if (snap.lastEvent) pushLog(snap.lastEvent);
                 }
 
-                function initEngine() {
-                  if (!EngineCtor) {
-                    log("Движок не найден");
-                    return null;
-                  }
-                  const inst = new EngineCtor({
-                    canvas: canvas,
-                    width: canvas.width,
-                    height: canvas.height,
-                    onFx: function (p) {
-                      if (p && p.type) log("FX: " + p.type);
-                    },
-                    onAfterDraw: function () {
-                      if (fx && typeof fx.draw === "function") fx.draw();
+                const engine = EngineCtor ? new EngineCtor({
+                  canvas: canvas,
+                  width: canvas.width,
+                  height: canvas.height,
+                  onFx: function (payload) {
+                    if (fx && typeof fx.pushFx === "function") {
+                      fx.pushFx(payload);
                     }
-                  });
-                  if (window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
-                    fx = window.TacticForgeMatchFX.attach(inst);
-                    log("FX подключён");
+                  },
+                  onAfterDraw: function () {
+                    if (fx && typeof fx.draw === "function") {
+                      fx.draw();
+                    }
+                  },
+                  onStateChange: syncHud
+                }) : null;
+
+                if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
+                  fx = window.TacticForgeMatchFX.attach(engine);
+                }
+
+                function loop(now) {
+                  const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+                  lastTime = now;
+                  if (engine) {
+                    if (running) {
+                      engine.step(rawDt * speedMultiplier);
+                    } else {
+                      engine.draw();
+                    }
+                    syncHud(engine.getSnapshot());
                   }
-                  return inst;
+                  raf = requestAnimationFrame(loop);
                 }
 
-                function frame() {
-                  if (!running) return;
-                  if (engine && typeof engine.step === "function") {
-                    engine.step();
-                  } else if (engine && typeof engine.update === "function") {
-                    engine.update(1 / 60);
-                    if (typeof engine.draw === "function") engine.draw();
-                  } else {
-                    drawField();
-                    if (fx && typeof fx.draw === "function") fx.draw();
-                  }
-                  raf = requestAnimationFrame(frame);
-                }
-
-                function sendFx(type) {
-                  if (!engine) engine = initEngine();
-                  if (!fx || typeof fx.pushFx !== "function") return;
-                  if (type === "pass") fx.pushFx({ type: "pass", from: { x: 260, y: 340 }, to: { x: 560, y: 260 } });
-                  if (type === "shot") fx.pushFx({ type: "shot", from: { x: 640, y: 320 }, to: { x: 980, y: 340 } });
-                  if (type === "save") fx.pushFx({ type: "save", x: 965, y: 340, player: { name: "Вратарь" } });
-                  if (type === "goal") fx.pushFx({ type: "goal", x: 990, y: 340, player: { name: "Нападающий" } });
-                  if (!running && typeof fx.draw === "function") fx.draw();
-                }
-
-                document.getElementById("btnToggle").addEventListener("click", function () {
-                  if (!engine) engine = initEngine();
+                btnToggle.addEventListener("click", function () {
                   running = !running;
-                  statusEl.textContent = running ? "Идёт матч" : "Пауза";
-                  if (running) frame();
-                  else if (raf) cancelAnimationFrame(raf);
+                  btnToggle.textContent = running ? "Пауза" : "Продолжить";
+                  statusEl.textContent = running ? "Матч идёт" : "Пауза";
+                  lastTime = performance.now();
                 });
-                document.getElementById("btnPass").addEventListener("click", () => sendFx("pass"));
-                document.getElementById("btnShot").addEventListener("click", () => sendFx("shot"));
-                document.getElementById("btnSave").addEventListener("click", () => sendFx("save"));
-                document.getElementById("btnGoal").addEventListener("click", () => sendFx("goal"));
 
-                try {
-                  engine = initEngine();
-                  drawField();
-                  statusEl.textContent = "Готово к запуску";
-                } catch (e) {
-                  drawField();
-                  statusEl.textContent = "Ошибка";
-                  log(e && e.message ? e.message : String(e));
+                btnSpeed.addEventListener("click", function () {
+                  speedMultiplier = speedMultiplier === 1 ? 2 : (speedMultiplier === 2 ? 4 : 1);
+                  btnSpeed.textContent = "Скорость: " + speedMultiplier + "x";
+                });
+
+                if (engine) {
+                  engine.draw();
+                  syncHud(engine.getSnapshot());
+                  raf = requestAnimationFrame(loop);
+                } else {
+                  pushLog("Ошибка: движок матча не загружен");
                 }
               })();
             </script>
