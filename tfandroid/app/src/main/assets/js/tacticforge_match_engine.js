@@ -21,12 +21,12 @@
       { number: 4, name: "Центр. защ. Л", role: "CB", homeX: 0.20, homeY: 0.38 },
       { number: 5, name: "Центр. защ. П", role: "CB", homeX: 0.20, homeY: 0.62 },
       { number: 2, name: "Правый защ.", role: "RB", homeX: 0.22, homeY: 0.83 },
-      { number: 8, name: "Центр. хав Л", role: "CM", homeX: 0.42, homeY: 0.28 },
-      { number: 6, name: "Опорник", role: "CDM", homeX: 0.36, homeY: 0.50 },
-      { number: 10, name: "Центр. хав П", role: "CAM", homeX: 0.48, homeY: 0.72 },
-      { number: 7, name: "Левый вингер", role: "LW", homeX: 0.67, homeY: 0.20 },
-      { number: 9, name: "Центрфорвард", role: "ST", homeX: 0.72, homeY: 0.50 },
-      { number: 11, "name": "Правый вингер", role: "RW", homeX: 0.67, homeY: 0.80 }
+      { number: 8, name: "Центр. хав Л", role: "CM", homeX: 0.44, homeY: 0.29 },
+      { number: 6, name: "Опорник", role: "CDM", homeX: 0.35, homeY: 0.50 },
+      { number: 10, name: "Центр. хав П", role: "CAM", homeX: 0.50, homeY: 0.70 },
+      { number: 7, name: "Левый вингер", role: "LW", homeX: 0.68, homeY: 0.19 },
+      { number: 9, name: "Центрфорвард", role: "ST", homeX: 0.73, homeY: 0.50 },
+      { number: 11, name: "Правый вингер", role: "RW", homeX: 0.68, homeY: 0.81 }
     ],
     "4-2-3-1": [
       { number: 1, name: "Вратарь", role: "GK", homeX: 0.06, homeY: 0.50 },
@@ -46,33 +46,36 @@
   const TACTIC_PROFILES = {
     balanced: {
       label: "Баланс",
-      lineShift: 0.24,
-      lateralShift: 0.16,
-      pressRadius: 120,
-      passBias: 0.036,
-      shotChance: 0.044,
-      forwardBonus: 1.0,
-      speedMult: 1.0
+      attackShiftX: 0.26,
+      defenseShiftX: 0.16,
+      lateralShiftY: 0.16,
+      pressRadius: 135,
+      passInterval: 0.72,
+      shotChance: 0.055,
+      forwardBias: 1.15,
+      speedMult: 1.02
     },
     attacking: {
       label: "Атака",
-      lineShift: 0.34,
-      lateralShift: 0.20,
-      pressRadius: 155,
-      passBias: 0.042,
-      shotChance: 0.062,
-      forwardBonus: 1.45,
-      speedMult: 1.07
+      attackShiftX: 0.36,
+      defenseShiftX: 0.22,
+      lateralShiftY: 0.20,
+      pressRadius: 170,
+      passInterval: 0.58,
+      shotChance: 0.075,
+      forwardBias: 1.55,
+      speedMult: 1.09
     },
     defensive: {
       label: "Оборона",
-      lineShift: 0.14,
-      lateralShift: 0.13,
-      pressRadius: 95,
-      passBias: 0.030,
-      shotChance: 0.028,
-      forwardBonus: 0.65,
-      speedMult: 0.98
+      attackShiftX: 0.18,
+      defenseShiftX: 0.10,
+      lateralShiftY: 0.13,
+      pressRadius: 105,
+      passInterval: 0.80,
+      shotChance: 0.036,
+      forwardBias: 0.80,
+      speedMult: 0.99
     }
   };
 
@@ -82,6 +85,14 @@
 
   function dist(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  function isDefenderRole(role) {
+    return role === "CB" || role === "LB" || role === "RB" || role === "CDM";
+  }
+
+  function isAttackerRole(role) {
+    return role === "ST" || role === "LW" || role === "RW" || role === "CAM" || role === "LAM" || role === "RAM";
   }
 
   class MatchEngine {
@@ -114,6 +125,7 @@
       this.durationSeconds = 90 * 60;
       this.timeScale = 45;
       this.actionCooldown = 0;
+      this.dribbleTimer = 0;
       this.resetCooldown = 0;
       this.statusText = "Матч идёт";
       this.lastEvent = "Стартовый свисток";
@@ -122,8 +134,6 @@
       this.ball = {
         x: this.width / 2,
         y: this.height / 2,
-        vx: 0,
-        vy: 0,
         ownerId: null,
         passToId: null,
         inFlight: false,
@@ -186,6 +196,11 @@
           const px = this.padX + normX * this.pitchWidth;
           const py = this.padY + normY * this.pitchHeight;
           const role = tpl.role || "CM";
+          const rating = Number(tpl.rating || tpl.overall || 75);
+          const pace = Number(tpl.pace || tpl.speed || rating);
+          const passing = Number(tpl.passing || tpl.pass || rating);
+          const shooting = Number(tpl.shooting || tpl.shot || rating);
+          const gkSkill = Number(tpl.gk || tpl.reflexes || rating);
 
           this.players.push({
             id: `${side}-${idx + 1}`,
@@ -199,8 +214,13 @@
             y: py,
             targetX: px,
             targetY: py,
-            speed: role === "GK" ? 110 : (role === "ST" || role === "LW" || role === "RW") ? 152 : 140,
-            rating: tpl.rating || 76
+            speed: role === "GK"
+              ? 105 + (gkSkill - 75) * 0.6
+              : (132 + (pace - 75) * 0.9) * (isAttackerRole(role) ? 1.07 : 1.0),
+            rating,
+            passing,
+            shooting,
+            gkSkill
           });
         });
       };
@@ -224,20 +244,19 @@
       this.ball.inFlight = false;
       this.ball.passToId = null;
       this.pendingShot = null;
-      this.actionCooldown = 0.45;
+      this.dribbleTimer = 0;
+      this.actionCooldown = 0.4;
       this.assignInitialPossession(kickoffSide || "home");
     }
 
     assignInitialPossession(side) {
-      const candidates = this.players.filter(
-        (p) => p.side === side && p.role !== "GK"
-      );
+      const candidates = this.players.filter((p) => p.side === side && p.role !== "GK");
       const kicker =
-        candidates.find((p) => p.role === "ST" || p.role === "CAM" || p.role === "CM") ||
+        candidates.find((p) => p.role === "CAM" || p.role === "CM" || p.role === "ST") ||
         candidates[0];
       if (kicker) {
         this.ball.ownerId = kicker.id;
-        kicker.x = this.width / 2 + (side === "home" ? -14 : 14);
+        kicker.x = this.width / 2 + (side === "home" ? -16 : 16);
         kicker.y = this.height / 2;
         this.ball.x = kicker.x;
         this.ball.y = kicker.y;
@@ -260,6 +279,12 @@
         x: side === "home" ? this.padX : this.padX + this.pitchWidth,
         y: this.height / 2
       };
+    }
+
+    // Положительное значение означает продвижение к чужим воротам
+    getForwardProgress(side, fromPoint, toPoint) {
+      const dir = side === "home" ? 1 : -1;
+      return (toPoint.x - fromPoint.x) * dir;
     }
 
     emitFx(payload) {
@@ -336,7 +361,7 @@
         );
         const cx = from.x + proj * (to.x - from.x);
         const cy = from.y + proj * (to.y - from.y);
-        if (Math.hypot(opp.x - cx, opp.y - cy) < 17) {
+        if (Math.hypot(opp.x - cx, opp.y - cy) < 16) {
           return false;
         }
       }
@@ -376,51 +401,55 @@
       const nx = dirX / len;
       const ny = dirY / len;
 
-      // Ведение мяча с учётом тактики и обхода ближайшего прессингующего
       const closestOpp = this.players
         .filter((p) => p.side !== owner.side && p.role !== "GK")
         .sort((a, b) => dist(a, owner) - dist(b, owner))[0];
 
-      let lateralAvoid = Math.cos(this.matchSeconds * 0.35 + owner.number) * 24;
-      if (closestOpp && dist(closestOpp, owner) < 48) {
-        lateralAvoid += closestOpp.y > owner.y ? -42 : 42;
+      // Игрок с мячом целенаправленно двигается к чужим воротам
+      const dribblePush = (isDefenderRole(owner.role) ? 55 : 95) * profile.forwardBias;
+      let lateralAvoid = Math.sin(this.matchSeconds * 0.45 + owner.number) * 20;
+      if (closestOpp && dist(closestOpp, owner) < 44) {
+        lateralAvoid += closestOpp.y > owner.y ? -46 : 46;
       }
 
-      const advanceStep = 65 * profile.forwardBonus;
       owner.targetX = clamp(
-        owner.x + nx * advanceStep,
+        owner.x + nx * dribblePush,
         this.padX + 26,
         this.padX + this.pitchWidth - 26
       );
       owner.targetY = clamp(
-        owner.y + ny * 36 + lateralAvoid,
+        owner.y + ny * 32 + lateralAvoid,
         this.padY + 24,
         this.padY + this.pitchHeight - 24
       );
 
       this.ball.x = owner.x + nx * 10;
       this.ball.y = owner.y + ny * 10;
+      this.dribbleTimer += dt;
 
       if (this.actionCooldown > 0) return;
 
       const distToGoal = dist(owner, goal);
-      const inShootingZone = distToGoal < this.pitchWidth * (owner.side === "home" && profile === TACTIC_PROFILES.attacking ? 0.31 : 0.26);
+      const inShootingZone = distToGoal < this.pitchWidth * 0.28;
 
-      if (inShootingZone && this.hasClearLane(owner, goal, owner.side) && Math.random() < profile.shotChance) {
+      // Удар по воротам в атакующей зоне
+      if (inShootingZone && !isDefenderRole(owner.role) && this.hasClearLane(owner, goal, owner.side) && Math.random() < profile.shotChance) {
         this.performShot(owner);
         return;
       }
 
+      // Отбор мяча соперником при сближении
       if (closestOpp && dist(closestOpp, owner) < 20 && Math.random() < 0.024) {
         this.ball.ownerId = closestOpp.id;
-        this.actionCooldown = 0.55;
-        this.recordEvent(`${this.getMinute()}' Отбор мяча: ${closestOpp.name}`);
+        this.dribbleTimer = 0;
+        this.actionCooldown = 0.5;
+        this.recordEvent(`${this.getMinute()}' Отбор: ${closestOpp.name}`);
         return;
       }
 
-      const underPressure = closestOpp && dist(closestOpp, owner) < 36;
-      const passProbability = underPressure ? profile.passBias * 2.1 : profile.passBias;
-      if (Math.random() < passProbability) {
+      // Передача вперёд / в развитие атаки
+      const underPressure = closestOpp && dist(closestOpp, owner) < 38;
+      if (this.dribbleTimer > profile.passInterval || underPressure || (isDefenderRole(owner.role) && this.dribbleTimer > 0.35)) {
         this.performPass(owner);
       }
     }
@@ -433,23 +462,41 @@
 
       const profile = this.getProfile(passer.side);
       const goal = this.getGoalCenter(passer.side);
-      const currentGoalDist = dist(passer, goal);
       const opponents = this.players.filter((p) => p.side !== passer.side && p.role !== "GK");
+      const inOwnThird = passer.side === "home"
+        ? passer.x < this.padX + this.pitchWidth * 0.32
+        : passer.x > this.padX + this.pitchWidth * 0.68;
 
       const scored = teammates
         .map((mate) => {
           const d = dist(passer, mate);
-          const forwardGain = (currentGoalDist - dist(mate, goal)) * profile.forwardBonus;
+          const forwardGain = this.getForwardProgress(passer.side, passer, mate);
           const nearestOppToMate = opponents.reduce(
             (minD, opp) => Math.min(minD, dist(opp, mate)),
             999
           );
-          const openBonus = clamp(nearestOppToMate * 0.85, 0, 95);
-          const laneBonus = this.hasClearLane(passer, mate, passer.side) ? 55 : -65;
-          const tooFarPenalty = d > this.pitchWidth * 0.46 ? -130 : 0;
+          const openBonus = clamp(nearestOppToMate * 0.8, 0, 90);
+          const laneBonus = this.hasClearLane(passer, mate, passer.side) ? 55 : -70;
+
+          // В своей трети поля строго штрафуем пасы назад к своим воротам
+          let backPassPenalty = 0;
+          if (forwardGain < -12) {
+            backPassPenalty = inOwnThird ? -260 : -85;
+          }
+
+          const lineProgressionBonus = forwardGain > 15 ? forwardGain * 1.15 * profile.forwardBias : 0;
+          const distancePenalty = d > this.pitchWidth * 0.52 ? -120 : 0;
+
           return {
             mate,
-            score: forwardGain + openBonus + laneBonus + tooFarPenalty - d * 0.14 + Math.random() * 28
+            score:
+              lineProgressionBonus +
+              openBonus +
+              laneBonus +
+              backPassPenalty +
+              distancePenalty -
+              d * 0.12 +
+              Math.random() * 24
           };
         })
         .sort((a, b) => b.score - a.score);
@@ -462,12 +509,13 @@
       this.ball.inFlight = true;
       this.ball.passToId = target.id;
       this.ball.flightTime = 0;
-      this.ball.flightDuration = clamp(dist(from, to) / 590, 0.20, 0.60);
+      this.ball.flightDuration = clamp(dist(from, to) / 620, 0.18, 0.55);
       this.ball.startX = from.x;
       this.ball.startY = from.y;
       this.ball.endX = to.x;
       this.ball.endY = to.y;
-      this.actionCooldown = 0.42;
+      this.dribbleTimer = 0;
+      this.actionCooldown = 0.35;
 
       this.emitFx({ type: "pass", from, to, player: passer, target });
     }
@@ -477,10 +525,10 @@
       const goal = this.getGoalCenter(shooter.side);
       const gk = this.players.find((p) => p.side === defendingSide && p.role === "GK");
 
-      // Целимся в угол, противоположный положению вратаря
       const gkY = gk ? gk.y : this.height / 2;
-      const aimOffset = gkY > goal.y ? -26 - Math.random() * 14 : 26 + Math.random() * 14;
-      const targetY = clamp(goal.y + aimOffset, goal.y - 42, goal.y + 42);
+      const spread = clamp(36 - (shooter.shooting - 75) * 0.4, 14, 42);
+      const aimOffset = gkY > goal.y ? -spread : spread;
+      const targetY = clamp(goal.y + aimOffset + (Math.random() - 0.5) * 18, goal.y - 42, goal.y + 42);
       const from = { x: this.ball.x, y: this.ball.y };
       const to = { x: goal.x, y: targetY };
 
@@ -488,12 +536,13 @@
       this.ball.inFlight = true;
       this.ball.passToId = null;
       this.ball.flightTime = 0;
-      this.ball.flightDuration = clamp(dist(from, to) / 780, 0.18, 0.42);
+      this.ball.flightDuration = clamp(dist(from, to) / 820, 0.16, 0.38);
       this.ball.startX = from.x;
       this.ball.startY = from.y;
       this.ball.endX = to.x;
       this.ball.endY = to.y;
-      this.actionCooldown = 0.75;
+      this.dribbleTimer = 0;
+      this.actionCooldown = 0.65;
       this.pendingShot = { shooter, defendingSide, gk, to };
 
       this.emitFx({ type: "shot", from, to, player: shooter });
@@ -508,209 +557,4 @@
       if (shotInfo) {
         const { shooter, defendingSide, gk, to } = shotInfo;
         const gkDist = gk ? Math.abs((gk.y || this.height / 2) - to.y) : 999;
-        const saved = gk && gkDist < 34 && Math.random() < 0.56;
-
-        if (saved) {
-          this.emitFx({ type: "save", x: to.x, y: to.y, player: gk });
-          this.recordEvent(`${this.getMinute()}' Сейв вратаря: ${gk.name}!`);
-          const defender =
-            this.players.find((p) => p.side === defendingSide && (p.role === "CB" || p.role === "CDM")) || gk;
-          this.ball.ownerId = defender.id;
-          this.actionCooldown = 0.5;
-          return;
-        }
-
-        if (shooter.side === "home") {
-          this.score.home += 1;
-        } else {
-          this.score.away += 1;
-        }
-
-        this.emitFx({ type: "goal", x: to.x, y: to.y, player: shooter });
-        this.recordEvent(
-          `${this.getMinute()}' ГОЛ! ${shooter.name} (${this.score.home} : ${this.score.away})`
-        );
-        this.resetCooldown = 1.25;
-        this.resetPositionsForKickoff(defendingSide);
-        return;
-      }
-
-      const intended = this.getPlayerById(this.ball.passToId);
-      this.ball.passToId = null;
-
-      if (intended) {
-        const interceptor = this.players.find(
-          (p) => p.side !== intended.side && p.role !== "GK" && dist(p, this.ball) < 19
-        );
-        if (interceptor && Math.random() < 0.30) {
-          this.ball.ownerId = interceptor.id;
-          this.actionCooldown = 0.45;
-          this.recordEvent(`${this.getMinute()}' Перехват: ${interceptor.name}`);
-          return;
-        }
-        this.ball.ownerId = intended.id;
-        this.actionCooldown = 0.32;
-      }
-    }
-
-    updatePlayersMovement(dt) {
-      const ballNormX = clamp((this.ball.x - this.padX) / this.pitchWidth, 0, 1);
-      const ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
-      const owner = this.getPlayerById(this.ball.ownerId);
-      const ballOwnerSide = owner ? owner.side : null;
-
-      // Находим ближайшего полевого игрока каждой команды к мячу для умного прессинга
-      const closestBySide = { home: null, away: null };
-      ["home", "away"].forEach((side) => {
-        const fieldPlayers = this.players.filter((p) => p.side === side && p.role !== "GK");
-        fieldPlayers.sort((a, b) => dist(a, this.ball) - dist(b, this.ball));
-        closestBySide[side] = fieldPlayers[0] || null;
-      });
-
-      this.players.forEach((p) => {
-        const profile = this.getProfile(p.side);
-        const shiftX = (ballNormX - 0.5) * profile.lineShift;
-        const shiftY = (ballNormY - 0.5) * profile.lateralShift;
-
-        if (p.role === "GK") {
-          const ownGoal = this.getOwnGoalCenter(p.side);
-          const gkX = ownGoal.x + (p.side === "home" ? 28 : -28);
-          const gkY = clamp(
-            this.height / 2 + (this.ball.y - this.height / 2) * 0.38,
-            this.height / 2 - 52,
-            this.height / 2 + 52
-          );
-          p.targetX = gkX;
-          p.targetY = gkY;
-        } else if (p.id !== this.ball.ownerId) {
-          let zoneNormX = clamp(p.baseNormX + shiftX, 0.11, 0.89);
-          let zoneNormY = clamp(p.baseNormY + shiftY, 0.11, 0.89);
-
-          // Если команда владеет мячом — атакующие/хавы делают рывки в свободные зоны
-          if (ballOwnerSide === p.side && (p.role === "ST" || p.role === "LW" || p.role === "RW" || p.role === "CAM" || p.role === "LAM" || p.role === "RAM")) {
-            const forwardDir = p.side === "home" ? 0.09 : -0.09;
-            zoneNormX = clamp(zoneNormX + forwardDir * profile.forwardBonus, 0.15, 0.90);
-            zoneNormY = clamp(zoneNormY + Math.sin(this.matchSeconds * 0.4 + p.number) * 0.08, 0.12, 0.88);
-          }
-
-          let tx = this.padX + zoneNormX * this.pitchWidth;
-          let ty = this.padY + zoneNormY * this.pitchHeight;
-
-          // Если мяч у соперника — ближайший игрок выдвигается в прессинг по тактике
-          if (ballOwnerSide && ballOwnerSide !== p.side && closestBySide[p.side] && closestBySide[p.side].id === p.id) {
-            const dBall = dist(p, this.ball);
-            if (dBall < profile.pressRadius * 2.1) {
-              tx = this.ball.x;
-              ty = this.ball.y;
-            }
-          }
-
-          p.targetX = clamp(tx, this.padX + 20, this.padX + this.pitchWidth - 20);
-          p.targetY = clamp(ty, this.padY + 20, this.padY + this.pitchHeight - 20);
-        }
-
-        const dx = p.targetX - p.x;
-        const dy = p.targetY - p.y;
-        const d = Math.hypot(dx, dy);
-        if (d > 1) {
-          const stepDist = Math.min(d, p.speed * profile.speedMult * dt);
-          p.x += (dx / d) * stepDist;
-          p.y += (dy / d) * stepDist;
-        }
-      });
-    }
-
-    drawPitch(ctx) {
-      const stripes = 10;
-      const stripeW = this.pitchWidth / stripes;
-      for (let i = 0; i < stripes; i++) {
-        ctx.fillStyle = i % 2 === 0 ? "#15803d" : "#166534";
-        ctx.fillRect(this.padX + i * stripeW, this.padY, stripeW, this.pitchHeight);
-      }
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(this.padX, this.padY, this.pitchWidth, this.pitchHeight);
-
-      const midX = this.padX + this.pitchWidth / 2;
-      const midY = this.padY + this.pitchHeight / 2;
-      ctx.beginPath();
-      ctx.moveTo(midX, this.padY);
-      ctx.lineTo(midX, this.padY + this.pitchHeight);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(midX, midY, 68, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const penW = this.pitchWidth * 0.16;
-      const penH = this.pitchHeight * 0.56;
-      const penTop = midY - penH / 2;
-      ctx.strokeRect(this.padX, penTop, penW, penH);
-      ctx.strokeRect(this.padX + this.pitchWidth - penW, penTop, penW, penH);
-
-      const goalH = 92;
-      const goalTop = midY - goalH / 2;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#f8fafc";
-      ctx.strokeRect(this.padX - 14, goalTop, 14, goalH);
-      ctx.strokeRect(this.padX + this.pitchWidth, goalTop, 14, goalH);
-    }
-
-    drawPlayers(ctx) {
-      this.players.forEach((p) => {
-        const isHome = p.side === "home";
-        const hasBall = p.id === this.ball.ownerId;
-
-        if (hasBall) {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(250, 204, 21, 0.28)";
-          ctx.fill();
-        }
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
-        ctx.fillStyle = isHome ? "#ef4444" : "#3b82f6";
-        ctx.fill();
-        ctx.lineWidth = hasBall ? 3 : 2;
-        ctx.strokeStyle = hasBall ? "#facc15" : "#ffffff";
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 10px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(p.role, p.x, p.y);
-      });
-    }
-
-    drawBall(ctx) {
-      ctx.beginPath();
-      ctx.arc(this.ball.x, this.ball.y, 6.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#0f172a";
-      ctx.stroke();
-    }
-
-    draw() {
-      if (!this.canvas) return;
-      const ctx = this.canvas.getContext("2d");
-      if (!ctx) return;
-
-      ctx.clearRect(0, 0, this.width, this.height);
-      this.drawPitch(ctx);
-      this.drawPlayers(ctx);
-      this.drawBall(ctx);
-
-      if (this.onAfterDraw) {
-        this.onAfterDraw(ctx);
-      }
-    }
-  }
-
-  global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
-})(typeof window !== "undefined" ? window : globalThis);
+        const saveChance = clamp(0.45 + ((gk ? gk.gkSkill : 75) - (shooter.shooting || 75
