@@ -576,9 +576,7 @@ jobs:
               clean assembleDebug
           fi
 
-      - name: Verify APK
+      - name: Collect and verify APK
         shell: bash
         run: |
           set -euo pipefail
-
-          
