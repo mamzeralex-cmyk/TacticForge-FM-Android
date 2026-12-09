@@ -69,25 +69,29 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          app = Path("app")
-          groovy = app / "build.gradle"
-          kotlin = app / "build.gradle.kts"
+          root = Path(".")
+          candidates = [
+              p for p in root.rglob("*")
+              if p.is_file() and p.name in ("build.gradle", "build.gradle.kts")
+              and p.parent != root
+          ]
+
+          if not candidates:
+              print("===== tfandroid directory listing =====")
+              for item in sorted(root.rglob("*")):
+                  print(" ", item)
+              raise SystemExit("Android module Gradle file not found")
+
           marker = "TacticForge CI Java 17 configuration"
 
-          if groovy.is_file():
-              build_file = groovy
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          """
-          elif kotlin.is_file():
-              build_file = kotlin
-              addition = """
+          for build_file in candidates:
+              original = build_file.read_text(encoding="utf-8")
+              if marker in original:
+                  print("Already configured:", build_file)
+                  continue
+
+              if build_file.suffix == ".kts":
+                  addition = """
           // TacticForge CI Java 17 configuration
           android {
               compileOptions {
@@ -96,18 +100,22 @@ jobs:
               }
           }
           """
-          else:
-              raise SystemExit("Android Gradle file not found")
+              else:
+                  addition = """
+          // TacticForge CI Java 17 configuration
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          """
 
-          original = build_file.read_text(encoding="utf-8")
-          if marker not in original:
               build_file.write_text(
                   original.rstrip() + "\n" + addition + "\n",
                   encoding="utf-8",
               )
               print("Updated:", build_file)
-          else:
-              print("Java 17 configuration already present in:", build_file)
           PY
 
       - name: Set up Gradle
@@ -186,3 +194,4 @@ jobs:
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14
+          
