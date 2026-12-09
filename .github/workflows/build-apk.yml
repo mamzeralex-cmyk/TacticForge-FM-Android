@@ -277,7 +277,7 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest JS modules, 2D match screen, and match navigation
+      - name: Overlay latest JS modules, 2D match screen, and match button
         shell: bash
         run: |
           set -euo pipefail
@@ -362,7 +362,7 @@ jobs:
           </head>
           <body>
             <div class="bar">
-              <a class="btn" href="index.html">Карьера</a>
+              <a class="btn" href="index.html">В карьеру</a>
               <button id="btnToggle" type="button">Пауза</button>
               <button id="btnSpeed" type="button">Скорость: 1x</button>
               <select id="selFormation" title="Схема">
@@ -509,52 +509,80 @@ jobs:
           index_path = Path("project/app/src/main/assets/index.html")
           if index_path.is_file():
               html = index_path.read_text(encoding="utf-8")
-              # Удаляем старую плашку, если она уже была вшита
-              old_block = """
-          <div id="tf-2d-match-launcher" style="position:fixed;right:14px;bottom:14px;z-index:99999;">
-            <a href="match-2d.html" style="display:inline-block;padding:10px 14px;border-radius:8px;background:#16a34a;color:#ffffff;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">2D-матч</a>
-          </div>
-          """
-              html = html.replace(old_block, "")
 
-              marker = "tf-match-navigation-hook"
+              for old_marker in ("tf-2d-match-launcher", "tf-match-navigation-hook", "tf-inline-match-btn"):
+                  if old_marker in html:
+                      import re
+                      html = re.sub(
+                          r'<[^>]*id=["\']?' + re.escape(old_marker) + r'["\']?[^>]*>.*?</(?:div|script|a)>',
+                          "",
+                          html,
+                          flags=re.DOTALL | re.IGNORECASE,
+                      )
+
+              marker = "tf-match-entry-injector"
               if marker not in html:
-                  hook = """
-          <script id="tf-match-navigation-hook">
+                  injector = """
+          <script id="tf-match-entry-injector">
           (function () {
             "use strict";
-            function goToMatch() {
-              window.location.href = "match-2d.html";
-            }
-            document.addEventListener("click", function (ev) {
-              const target = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
-              if (!target) return;
-              const href = (target.getAttribute("href") || "").toLowerCase();
-              if (href.includes("match-2d.html")) return;
-              const txt = (target.textContent || "").trim().toLowerCase();
-              if (
-                txt.includes("следующий матч") ||
-                txt.includes("к матчу") ||
-                txt.includes("сыграть матч") ||
-                txt.includes("начать матч") ||
-                txt === "матч"
-              ) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                goToMatch();
+            function injectMatchButtons() {
+              if (document.getElementById("tf-inline-match-btn")) return;
+              const nodes = Array.from(document.querySelectorAll("button, a, [role='button']"));
+              const nextMatchBtn = nodes.find(function (el) {
+                const t = (el.textContent || "").trim().toLowerCase();
+                return t.includes("следующий матч") || t.includes("к матчу") || t.includes("сыграть");
+              });
+
+              const btn = document.createElement("a");
+              btn.id = "tf-inline-match-btn";
+              btn.href = "match-2d.html";
+              btn.textContent = "Играть матч";
+              btn.style.cssText = [
+                "display:inline-flex",
+                "align-items:center",
+                "justify-content:center",
+                "padding:8px 14px",
+                "margin:0 6px",
+                "border-radius:8px",
+                "background:#16a34a",
+                "color:#ffffff",
+                "font-family:Arial,sans-serif",
+                "font-size:13px",
+                "font-weight:700",
+                "text-decoration:none",
+                "border:1px solid #22c55e",
+                "cursor:pointer"
+              ].join(";");
+
+              if (nextMatchBtn && nextMatchBtn.parentElement) {
+                nextMatchBtn.parentElement.insertBefore(btn, nextMatchBtn);
+              } else if (document.body) {
+                const topBar = document.createElement("div");
+                topBar.id = "tf-inline-match-bar";
+                topBar.style.cssText = "display:flex;justify-content:flex-end;padding:8px 12px;background:#0f172a;border-bottom:1px solid #1e293b;";
+                topBar.appendChild(btn);
+                document.body.insertBefore(topBar, document.body.firstChild);
               }
-            }, true);
+            }
+
+            if (document.readyState === "loading") {
+              document.addEventListener("DOMContentLoaded", injectMatchButtons);
+            } else {
+              injectMatchButtons();
+            }
+            setTimeout(injectMatchButtons, 600);
           })();
           </script>
           """
                   if "</body>" in html:
-                      html = html.replace("</body>", hook + "\n</body>", 1)
+                      html = html.replace("</body>", injector + "\n</body>", 1)
                   else:
-                      html = html + hook
+                      html = html + injector
                   index_path.write_text(html, encoding="utf-8")
-                  print("Installed clean match navigation hook in index.html")
+                  print("Injected match entry button near match action in index.html")
               else:
-                  print("Match navigation hook already present in index.html")
+                  print("Match entry injector already present in index.html")
           else:
               print("index.html not found in project assets")
           PY
