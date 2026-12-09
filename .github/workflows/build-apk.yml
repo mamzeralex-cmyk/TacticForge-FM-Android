@@ -279,7 +279,7 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest JS modules, 2D match screen, and side menu
+      - name: Overlay latest JS modules, 2D match screen, and career bridge
         shell: bash
         run: |
           set -euo pipefail
@@ -330,11 +330,14 @@ jobs:
                 cursor: pointer;
               }
               .scoreboard {
-                font-size: 16px;
+                font-size: 15px;
                 font-weight: bold;
-                padding: 4px 10px;
+                padding: 5px 10px;
                 background: #1e293b;
                 border-radius: 6px;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
               }
               .status {
                 margin-left: auto;
@@ -364,7 +367,7 @@ jobs:
           </head>
           <body>
             <div class="bar">
-              <a class="btn" href="index.html">В карьеру</a>
+              <a id="btnBackCareer" class="btn" href="index.html">В карьеру</a>
               <button id="btnToggle" type="button">Пауза</button>
               <button id="btnSpeed" type="button">Скорость: 1x</button>
               <select id="selFormation" title="Схема">
@@ -378,10 +381,10 @@ jobs:
                 <option value="defensive">Оборона</option>
               </select>
               <div class="scoreboard">
-                <span style="color:#f87171;">ХОЗ</span>
+                <span id="homeLabel" style="color:#f87171;">ХОЗ</span>
                 <span id="scoreText">0 : 0</span>
-                <span style="color:#60a5fa;">ГОС</span>
-                <span id="minuteText" style="color:#94a3b8;margin-left:6px;">1'</span>
+                <span id="awayLabel" style="color:#60a5fa;">ГОС</span>
+                <span id="minuteText" style="color:#94a3b8;margin-left:4px;">1'</span>
               </div>
               <span id="status" class="status">Матч идёт</span>
             </div>
@@ -407,15 +410,59 @@ jobs:
             <script>
               (function () {
                 "use strict";
+                var CTX_KEY = "tf_match_context";
+                var RES_KEY = "tf_last_match_result";
+
+                function readContext() {
+                  try {
+                    var raw = localStorage.getItem(CTX_KEY);
+                    return raw ? JSON.parse(raw) : {};
+                  } catch (e) {
+                    return {};
+                  }
+                }
+
+                function saveResult(snap) {
+                  if (!snap) return;
+                  try {
+                    var ctx = readContext();
+                    var payload = {
+                      homeName: ctx.homeName || "ХОЗ",
+                      awayName: ctx.awayName || "ГОС",
+                      home: snap.score.home,
+                      away: snap.score.away,
+                      minute: snap.minute,
+                      statusText: snap.statusText,
+                      lastEvent: snap.lastEvent,
+                      formation: selFormation.value,
+                      mentality: selMentality.value,
+                      updatedAt: Date.now()
+                    };
+                    localStorage.setItem(RES_KEY, JSON.stringify(payload));
+                  } catch (e) {}
+                }
+
+                var ctx = readContext();
                 var canvas = document.getElementById("matchCanvas");
                 var btnToggle = document.getElementById("btnToggle");
                 var btnSpeed = document.getElementById("btnSpeed");
                 var selFormation = document.getElementById("selFormation");
                 var selMentality = document.getElementById("selMentality");
+                var homeLabel = document.getElementById("homeLabel");
+                var awayLabel = document.getElementById("awayLabel");
                 var scoreText = document.getElementById("scoreText");
                 var minuteText = document.getElementById("minuteText");
                 var statusEl = document.getElementById("status");
                 var logEl = document.getElementById("log");
+
+                if (ctx.formation && selFormation.querySelector('option[value="' + ctx.formation + '"]')) {
+                  selFormation.value = ctx.formation;
+                }
+                if (ctx.mentality && selMentality.querySelector('option[value="' + ctx.mentality + '"]')) {
+                  selMentality.value = ctx.mentality;
+                }
+                if (homeLabel && ctx.homeName) homeLabel.textContent = ctx.homeName.slice(0, 12);
+                if (awayLabel && ctx.awayName) awayLabel.textContent = ctx.awayName.slice(0, 12);
 
                 var lastLogged = "";
                 var pushLog = function (t, isErr) {
@@ -445,6 +492,7 @@ jobs:
                   minuteText.textContent = snap.minute + "'";
                   statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
                   if (snap.lastEvent) pushLog(snap.lastEvent, false);
+                  saveResult(snap);
                 }
 
                 var engine = null;
@@ -485,12 +533,14 @@ jobs:
                   if (engine && typeof engine.setTeamTactic === "function") {
                     engine.setTeamTactic("home", { formation: selFormation.value });
                   }
+                  saveResult(engine ? engine.getSnapshot() : null);
                 });
 
                 selMentality.addEventListener("change", function () {
                   if (engine && typeof engine.setTeamTactic === "function") {
                     engine.setTeamTactic("home", { mentality: selMentality.value });
                   }
+                  saveResult(engine ? engine.getSnapshot() : null);
                 });
 
                 function loop(now) {
@@ -508,428 +558,4 @@ jobs:
                 }
 
                 btnToggle.addEventListener("click", function () {
-                  running = !running;
-                  btnToggle.textContent = running ? "Пауза" : "Продолжить";
-                  statusEl.textContent = running ? "Матч идёт" : "Пауза";
-                  lastTime = performance.now();
-                });
-
-                btnSpeed.addEventListener("click", function () {
-                  speedMultiplier = speedMultiplier === 1 ? 2 : (speedMultiplier === 2 ? 4 : 1);
-                  btnSpeed.textContent = "Скорость: " + speedMultiplier + "x";
-                });
-
-                if (engine) {
-                  engine.draw();
-                  syncHud(engine.getSnapshot());
-                  raf = requestAnimationFrame(loop);
-                } else {
-                  var extraErr = window.__tfErrors && window.__tfErrors.length
-                    ? " (" + window.__tfErrors[window.__tfErrors.length - 1] + ")"
-                    : "";
-                  pushLog("Ошибка: движок матча не загружен" + extraErr, true);
-                }
-              })();
-            </script>
-          </body>
-          </html>
-          EOF
-
-          cat <<'EOF' > "$ASSETS_DIR/tf-side-menu-snippet.html"
-          <style id="tf-side-menu-v2">
-            #tf-side-menu-toggle {
-              position: fixed;
-              left: 0;
-              top: 50%;
-              transform: translateY(-50%);
-              z-index: 99990;
-              writing-mode: vertical-rl;
-              text-orientation: mixed;
-              padding: 12px 6px;
-              border-radius: 0 10px 10px 0;
-              border: 1px solid #334155;
-              border-left: none;
-              background: rgba(15, 23, 42, 0.94);
-              color: #f8fafc;
-              font-family: Arial, sans-serif;
-              font-size: 12px;
-              font-weight: 700;
-              letter-spacing: 1px;
-              cursor: pointer;
-              box-shadow: 2px 4px 14px rgba(0, 0, 0, 0.45);
-            }
-            #tf-side-menu-backdrop {
-              display: none;
-              position: fixed;
-              inset: 0;
-              z-index: 99995;
-              background: rgba(2, 6, 23, 0.65);
-            }
-            #tf-side-menu-backdrop.open {
-              display: block;
-            }
-            #tf-side-drawer {
-              position: fixed;
-              top: 0;
-              left: 0;
-              bottom: 0;
-              width: 230px;
-              max-width: 78vw;
-              z-index: 99999;
-              background: #0f172a;
-              border-right: 1px solid #334155;
-              color: #f8fafc;
-              font-family: Arial, sans-serif;
-              padding: 14px 12px;
-              display: flex;
-              flex-direction: column;
-              gap: 8px;
-              transform: translateX(-100%);
-              transition: transform 0.2s ease;
-              box-shadow: 6px 0 24px rgba(0, 0, 0, 0.55);
-            }
-            #tf-side-drawer.open {
-              transform: translateX(0);
-            }
-            .tf-drawer-head {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              padding-bottom: 10px;
-              margin-bottom: 4px;
-              border-bottom: 1px solid #1e293b;
-              font-size: 14px;
-              font-weight: 700;
-            }
-            .tf-drawer-close {
-              background: #1e293b;
-              color: #f8fafc;
-              border: 1px solid #334155;
-              border-radius: 6px;
-              padding: 4px 8px;
-              font-size: 12px;
-              cursor: pointer;
-            }
-            .tf-drawer-btn, .tf-drawer-link {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              width: 100%;
-              padding: 10px 12px;
-              border-radius: 8px;
-              border: 1px solid #334155;
-              background: #1e293b;
-              color: #f8fafc;
-              font-size: 13px;
-              font-weight: 600;
-              text-decoration: none;
-              text-align: left;
-              cursor: pointer;
-            }
-            .tf-drawer-match {
-              background: #15803d;
-              border-color: #22c55e;
-              color: #ffffff;
-            }
-            .tf-drawer-sep {
-              height: 1px;
-              background: #1e293b;
-              margin: 4px 0;
-            }
-            .tf-drawer-label {
-              font-size: 11px;
-              color: #94a3b8;
-              text-transform: uppercase;
-              letter-spacing: 0.6px;
-              padding: 2px 4px;
-            }
-            #tf-drawer-sections {
-              display: flex;
-              flex-direction: column;
-              gap: 6px;
-              overflow-y: auto;
-            }
-          </style>
-          <button id="tf-side-menu-toggle" type="button" aria-label="Открыть меню">МЕНЮ</button>
-          <div id="tf-side-menu-backdrop"></div>
-          <aside id="tf-side-drawer" aria-label="Боковое меню">
-            <div class="tf-drawer-head">
-              <span>TacticForge FM</span>
-              <button id="tf-side-menu-close" class="tf-drawer-close" type="button">✕</button>
-            </div>
-            <a class="tf-drawer-link tf-drawer-match" href="match-2d.html">2D-матч →</a>
-            <button id="tf-drawer-next-match" class="tf-drawer-btn" type="button">Следующий матч</button>
-            <div class="tf-drawer-sep"></div>
-            <div class="tf-drawer-label">Разделы карьеры</div>
-            <div id="tf-drawer-sections"></div>
-          </aside>
-          <script id="tf-side-menu-script">
-          (function () {
-            "use strict";
-            var toggleBtn = document.getElementById("tf-side-menu-toggle");
-            var closeBtn = document.getElementById("tf-side-menu-close");
-            var backdrop = document.getElementById("tf-side-menu-backdrop");
-            var drawer = document.getElementById("tf-side-drawer");
-            var nextBtn = document.getElementById("tf-drawer-next-match");
-            var sectionsBox = document.getElementById("tf-drawer-sections");
-
-            function setOpen(open) {
-              if (!drawer || !backdrop) return;
-              drawer.classList.toggle("open", open);
-              backdrop.classList.toggle("open", open);
-            }
-
-            function collectCareerNav() {
-              if (!sectionsBox) return;
-              sectionsBox.innerHTML = "";
-              var candidates = Array.from(document.querySelectorAll("nav a, nav button, header a, header button, [role='tab']"));
-              var seen = new Set();
-              var added = 0;
-
-              for (var i = 0; i < candidates.length; i++) {
-                if (added >= 8) break;
-                var el = candidates[i];
-                if (drawer && drawer.contains(el)) continue;
-                if (el === toggleBtn) continue;
-                var txt = (el.textContent || "").trim();
-                if (!txt || txt.length > 24) continue;
-                var lower = txt.toLowerCase();
-                if (lower.indexOf("следующий матч") !== -1 || lower.indexOf("2d-матч") !== -1) continue;
-                if (seen.has(lower)) continue;
-                seen.add(lower);
-                added += 1;
-
-                (function (targetEl, labelText) {
-                  var b = document.createElement("button");
-                  b.type = "button";
-                  b.className = "tf-drawer-btn";
-                  b.textContent = labelText;
-                  b.addEventListener("click", function () {
-                    targetEl.click();
-                    setOpen(false);
-                  });
-                  sectionsBox.appendChild(b);
-                })(el, txt);
-              }
-
-              if (added === 0) {
-                var empty = document.createElement("div");
-                empty.style.cssText = "font-size:12px;color:#64748b;padding:4px;";
-                empty.textContent = "Главный экран карьеры";
-                sectionsBox.appendChild(empty);
-              }
-            }
-
-            if (toggleBtn) toggleBtn.addEventListener("click", function () {
-              collectCareerNav();
-              setOpen(true);
-            });
-            if (closeBtn) closeBtn.addEventListener("click", function () { setOpen(false); });
-            if (backdrop) backdrop.addEventListener("click", function () { setOpen(false); });
-
-            if (nextBtn) {
-              nextBtn.addEventListener("click", function () {
-                setOpen(false);
-                var all = Array.from(document.querySelectorAll("button, a, [role='button']"));
-                var orig = null;
-                for (var i = 0; i < all.length; i++) {
-                  if (drawer && drawer.contains(all[i])) continue;
-                  var t = (all[i].textContent || "").trim().toLowerCase();
-                  if (t.indexOf("следующий матч") !== -1) {
-                    orig = all[i];
-                    break;
-                  }
-                }
-                if (orig) orig.click();
-              });
-            }
-
-            setTimeout(collectCareerNav, 500);
-          })();
-          </script>
-          EOF
-
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-
-          assets = Path("project/app/src/main/assets")
-          index_path = assets / "index.html"
-          snippet_path = assets / "tf-side-menu-snippet.html"
-
-          if index_path.is_file() and snippet_path.is_file():
-              html = index_path.read_text(encoding="utf-8")
-              snippet = snippet_path.read_text(encoding="utf-8")
-              snippet_path.unlink(missing_ok=True)
-
-              old_ids = [
-                  "tf-2d-match-launcher",
-                  "tf-match-navigation-hook",
-                  "tf-inline-match-btn",
-                  "tf-inline-match-bar",
-                  "tf-match-entry-injector",
-                  "tf-side-menu-root",
-                  "tf-side-menu-bundle",
-                  "tf-side-menu-v2",
-                  "tf-side-menu-toggle",
-                  "tf-side-menu-backdrop",
-                  "tf-side-drawer",
-                  "tf-side-menu-script"
-              ]
-              for old_id in old_ids:
-                  pattern = r"<(?:div|script|a|aside|nav|style|button)[^>]*id=[\"']?" + re.escape(old_id) + r"[\"']?[^>]*>.*?</(?:div|script|a|aside|nav|style|button)>"
-                  html = re.sub(pattern, "", html, flags=re.DOTALL | re.IGNORECASE)
-
-              if "tf-side-menu-v2" not in html:
-                  if "</body>" in html:
-                      html = html.replace("</body>", snippet + "\n</body>", 1)
-                  else:
-                      html = html + snippet
-                  index_path.write_text(html, encoding="utf-8")
-                  print("Injected side menu snippet into index.html")
-              else:
-                  print("Side menu snippet already present in index.html")
-          else:
-              print("index.html or snippet not found in project assets")
-          PY
-
-          ls -la "$ASSETS_DIR" "$ASSETS_DIR/js"
-
-      - name: Configure Java JVM target 17
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          app = Path("app")
-          groovy = app / "build.gradle"
-          kotlin = app / "build.gradle.kts"
-          marker = "TacticForge CI Java 17 configuration"
-
-          if groovy.is_file():
-              build_file = groovy
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          """
-          elif kotlin.is_file():
-              build_file = kotlin
-              addition = """
-          // TacticForge CI Java 17 configuration
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-          """
-          else:
-              raise SystemExit("Android Gradle file not found")
-
-          original = build_file.read_text(encoding="utf-8")
-          if marker not in original:
-              build_file.write_text(
-                  original.rstrip() + "\n" + addition + "\n",
-                  encoding="utf-8",
-              )
-              print("Updated:", build_file)
-          else:
-              print("Java 17 configuration already present in:", build_file)
-          PY
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew \
-              --no-daemon \
-              --stacktrace \
-              clean assembleDebug
-          else
-            gradle \
-              --no-daemon \
-              --stacktrace \
-              clean assembleDebug
-          fi
-
-      - name: Collect and verify APK
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          rm -rf artifacts
-          mkdir -p artifacts
-
-          mapfile -t APKS < <(
-            find project \
-              -type f \
-              -name '*.apk' \
-              -path '*/build/outputs/apk/*' \
-              ! -name '*-unsigned.apk' \
-              -print
-          )
-
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            mapfile -t APKS < <(
-              find project \
-                -type f \
-                -name '*.apk' \
-                -print
-            )
-          fi
-
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::No APK files found in project"
-            exit 1
-          fi
-
-          printf 'Found APKs:\n%s\n' "${APKS[@]}"
-
-          APK="${APKS[0]}"
-          for candidate in "${APKS[@]}"; do
-            if [[ "$candidate" == *"/debug/"* ]]; then
-              APK="$candidate"
-              break
-            fi
-          done
-
-          if [ ! -s "$APK" ]; then
-            echo "::error::Selected APK is empty: $APK"
-            exit 1
-          fi
-
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-
-          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
-          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tacticforge-badging.txt"
-          "$APKSIGNER" verify --verbose "$APK"
-
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-          sha256sum artifacts/TacticForge-FM-debug.apk > artifacts/SHA256SUMS.txt
-          ls -lh artifacts/
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/*
-          if-no-files-found: error
-          retention-days: 14
+           
