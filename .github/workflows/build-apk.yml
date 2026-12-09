@@ -541,33 +541,32 @@ jobs:
           if index_path.is_file():
               html = index_path.read_text(encoding="utf-8")
 
-              for old_marker in (
+              for old_id in (
                   "tf-2d-match-launcher",
                   "tf-match-navigation-hook",
                   "tf-inline-match-btn",
                   "tf-inline-match-bar",
                   "tf-match-entry-injector",
-                  "tf-side-menu-root"
+                  "tf-side-menu-root",
+                  "tf-side-menu-bundle",
+                  "tf-side-menu-toggle",
+                  "tf-side-menu-backdrop",
+                  "tf-side-drawer",
+                  "tf-side-menu-script"
               ):
                   html = re.sub(
-                      r'<[^>]*id=["\']?' + re.escape(old_marker) + r'["\']?[^>]*>.*?</(?:div|script|a|aside|nav|style)>',
+                      r"<(div|script|a|aside|nav|style|button)[^>]*id=[\"']?" + re.escape(old_id) + r"[\"']?[^>]*>.*?</\1>",
                       "",
                       html,
                       flags=re.DOTALL | re.IGNORECASE,
                   )
 
-              marker = "tf-side-menu-bundle"
+              marker = "tf-side-menu-v2"
               if marker not in html:
-                  bundle = """
-          <style id="tf-side-menu-bundle">
+                  bundle = r"""
+          <style id="tf-side-menu-v2">
             #tf-side-menu-toggle {
               position: fixed;
-              left: 10px;
+              left: 0;
               top: 50%;
-              transform: translateY(-50%);
-              z-index: 99990;
-              writing-mode: vertical-rl;
-              text-orientation: mixed;
-              padding: 12px 6px;
-              border-radius: 0 10px 10px 0;
- 
+              transform: translateY(-50%
