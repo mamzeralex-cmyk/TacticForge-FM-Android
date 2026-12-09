@@ -1,13 +1,13 @@
 name: TacticForge FM APK Build
 
-"on":
+on:
   push:
     branches:
       - main
       - master
     paths:
       - '.github/workflows/build-apk.yml'
-      - 'TacticForge-FM-2.0.0-Repository-Update.zip'
+      - 'tfandroid/**'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify 2D engine assets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -d tfandroid
+          test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          ls -la tfandroid/app/src/main/assets/
+          ls -la tfandroid/app/src/main/assets/js/
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -50,226 +60,9 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Select project archive
-        id: archive
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          ARCHIVE="TacticForge-FM-2.0.0-Repository-Update.zip"
-
-          if [ ! -f "$ARCHIVE" ]; then
-            echo "::error::Archive not found: $ARCHIVE"
-            exit 1
-          fi
-
-          echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
-
-      - name: Extract nested Android project
-        shell: bash
-        env:
-          PROJECT_ARCHIVE: ${{ steps.archive.outputs.path }}
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          import io
-          import os
-          import stat
-          import zipfile
-          from pathlib import Path, PurePosixPath
-
-          source = Path(os.environ["PROJECT_ARCHIVE"])
-          candidates = []
-          reports = []
-
-          def inspect(data, label, depth=0):
-              if depth > 3:
-                  return
-
-              try:
-                  archive = zipfile.ZipFile(io.BytesIO(data))
-              except zipfile.BadZipFile:
-                  return
-
-              with archive:
-                  members = archive.infolist()
-
-                  reports.append(
-                      (label, [m.filename for m in members[:100]])
-                  )
-
-                  files = {}
-
-                  for member in members:
-                      path = PurePosixPath(member.filename)
-
-                      if (
-                          path.is_absolute()
-                          or ".." in path.parts
-                          or "\\" in member.filename
-                      ):
-                          raise SystemExit(
-                              f"Unsafe archive path: {member.filename}"
-                          )
-
-                      if stat.S_ISLNK(member.external_attr >> 16):
-                          raise SystemExit(
-                              f"Symbolic link rejected: {member.filename}"
-                          )
-
-                      if not member.is_dir():
-                          files[path.parts] = member
-
-                  for parts in files:
-                      marker = (
-                          "app",
-                          "src",
-                          "main",
-                          "AndroidManifest.xml",
-                      )
-
-                      if len(parts) < 4 or parts[-4:] != marker:
-                          continue
-
-                      root = parts[:-4]
-
-                      app_gradle = (
-                          root + ("app", "build.gradle"),
-                          root + ("app", "build.gradle.kts"),
-                      )
-
-                      settings = (
-                          root + ("settings.gradle",),
-                          root + ("settings.gradle.kts",),
-                      )
-
-                      root_gradle = (
-                          root + ("build.gradle",),
-                          root + ("build.gradle.kts",),
-                      )
-
-                      if (
-                          any(p in files for p in app_gradle)
-                          and any(p in files for p in settings)
-                          and any(p in files for p in root_gradle)
-                      ):
-                          candidates.append({
-                              "data": data,
-                              "root": root,
-                              "label": label,
-                          })
-
-                  for member in members:
-                      if (
-                          not member.is_dir()
-                          and member.filename.lower().endswith(".zip")
-                      ):
-                          inspect(
-                              archive.read(member),
-                              label + " -> " + member.filename,
-                              depth + 1,
-                          )
-
-          if not source.is_file():
-              raise SystemExit(f"Archive not found: {source}")
-
-          inspect(source.read_bytes(), source.name)
-
-          if len(candidates) != 1:
-              print("===== ARCHIVE CONTENTS =====")
-
-              for label, names in reports:
-                  print("\nARCHIVE:", label)
-
-                  for name in names:
-                      print(" ", name)
-
-              raise SystemExit(
-                  f"Expected one Android project, found {len(candidates)}"
-              )
-
-          selected = candidates[0]
-          root = selected["root"]
-
-          print("Project archive:", selected["label"])
-          print("Project root:", "/".join(root) or ".")
-
-          destination = Path("project")
-          destination.mkdir(parents=True, exist_ok=True)
-
-          with zipfile.ZipFile(
-              io.BytesIO(selected["data"])
-          ) as archive:
-
-              for member in archive.infolist():
-                  path = PurePosixPath(member.filename)
-
-                  if path.parts[:len(root)] != root:
-                      continue
-
-                  relative = path.parts[len(root):]
-
-                  if not relative:
-                      continue
-
-                  target = destination.joinpath(*relative)
-
-                  if member.is_dir():
-                      target.mkdir(
-                          parents=True,
-                          exist_ok=True,
-                      )
-                  else:
-                      target.parent.mkdir(
-                          parents=True,
-                          exist_ok=True,
-                      )
-
-                      with archive.open(member) as src:
-                          target.write_bytes(src.read())
-
-          required = [
-              "app/src/main/AndroidManifest.xml",
-          ]
-
-          for filename in required:
-              if not (destination / filename).is_file():
-                  raise SystemExit(f"Missing required file: {filename}")
-
-          if not any(
-              (destination / name).is_file()
-              for name in (
-                  "app/build.gradle",
-                  "app/build.gradle.kts",
-              )
-          ):
-              raise SystemExit("Missing app/build.gradle")
-
-          if not any(
-              (destination / name).is_file()
-              for name in (
-                  "settings.gradle",
-                  "settings.gradle.kts",
-              )
-          ):
-              raise SystemExit("Missing settings.gradle")
-
-          if not any(
-              (destination / name).is_file()
-              for name in (
-                  "build.gradle",
-                  "build.gradle.kts",
-              )
-          ):
-              raise SystemExit("Missing root build.gradle")
-
-          print("Android project extracted successfully.")
-          PY
-
       - name: Configure Java JVM target 17
         shell: bash
-        working-directory: project
+        working-directory: tfandroid
         run: |
           set -euo pipefail
 
@@ -277,15 +70,12 @@ jobs:
           from pathlib import Path
 
           app = Path("app")
-
           groovy = app / "build.gradle"
           kotlin = app / "build.gradle.kts"
-
           marker = "TacticForge CI Java 17 configuration"
 
           if groovy.is_file():
               build_file = groovy
-
               addition = """
           // TacticForge CI Java 17 configuration
           android {
@@ -295,10 +85,8 @@ jobs:
               }
           }
           """
-
           elif kotlin.is_file():
               build_file = kotlin
-
               addition = """
           // TacticForge CI Java 17 configuration
           android {
@@ -308,46 +96,19 @@ jobs:
               }
           }
           """
-
           else:
               raise SystemExit("Android Gradle file not found")
 
           original = build_file.read_text(encoding="utf-8")
-
-          if marker in original:
-              raise SystemExit(
-                  "Java 17 configuration already exists. "
-                  "Refusing to duplicate it."
+          if marker not in original:
+              build_file.write_text(
+                  original.rstrip() + "\n" + addition + "\n",
+                  encoding="utf-8",
               )
-
-          build_file.write_text(
-              original.rstrip() + "\n" + addition + "\n",
-              encoding="utf-8",
-          )
-
-          print("Updated:", build_file)
-          print("Java sourceCompatibility: 17")
-          print("Java targetCompatibility: 17")
-          print("Kotlin target remains 17")
+              print("Updated:", build_file)
+          else:
+              print("Java 17 configuration already present in:", build_file)
           PY
-
-          echo "===== APP GRADLE CONFIGURATION ====="
-
-          if [ -f app/build.gradle ]; then
-            tail -25 app/build.gradle
-          else
-            tail -25 app/build.gradle.kts
-          fi
-
-      - name: Inspect project
-        shell: bash
-        working-directory: project
-        run: |
-          set -euo pipefail
-
-          echo "===== PROJECT FILES ====="
-
-          find . -maxdepth 7 -type f | sort | head -250
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -356,13 +117,12 @@ jobs:
 
       - name: Build debug APK
         shell: bash
-        working-directory: project
+        working-directory: tfandroid
         run: |
           set -euo pipefail
 
           if [ -f gradlew ]; then
             chmod +x gradlew
-
             ./gradlew \
               --no-daemon \
               --stacktrace \
@@ -382,7 +142,7 @@ jobs:
           mkdir -p artifacts
 
           mapfile -t APKS < <(
-            find project \
+            find tfandroid \
               -type f \
               -path '*/build/outputs/apk/debug/*.apk' \
               -print
