@@ -35,7 +35,6 @@ jobs:
 
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
-          ls -la tfandroid/app/src/main/assets/
           ls -la tfandroid/app/src/main/assets/js/
 
       - name: Set up Java 17
@@ -278,13 +277,16 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest assets into project
+      - name: Overlay latest JS modules into project
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p project/app/src/main/assets
-          cp -r tfandroid/app/src/main/assets/. project/app/src/main/assets/
+          mkdir -p project/app/src/main/assets/js
+          cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js \
+            project/app/src/main/assets/js/tacticforge_match_engine.js
+          cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js \
+            project/app/src/main/assets/js/tacticforge_match_fx.js
           ls -la project/app/src/main/assets/
           ls -la project/app/src/main/assets/js/
 
@@ -414,3 +416,4 @@ jobs:
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14
+          
