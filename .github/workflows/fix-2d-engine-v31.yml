@@ -87,5 +87,16 @@ jobs:
           fi
 
           git commit -m "Fix 2D match engine JavaScript source"
-          git pull --rebase origin main
-          git push origin main
+
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git reset --soft origin/main
+            git add tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+            if git diff --cached --quiet; then
+              echo "Already up to date with origin/main."
+              exit 0
+            fi
+            git commit -m "Fix 2D match engine JavaScript source"
+            git push origin HEAD:main
+          fi
+          
