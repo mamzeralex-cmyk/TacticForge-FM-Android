@@ -1,5 +1,5 @@
 /* TacticForge FM 2D Match Engine Core
- * Standalone first-stage engine module. No external libraries required.
+ * Standalone 2D match simulation module. No external libraries required.
  * Integrates through window.TacticForgeMatchEngine.
  */
 (function (global) {
@@ -39,6 +39,8 @@
       y: 0,
       tx: 0,
       ty: 0,
+      homeX: 0,
+      homeY: 0,
       speed: clamp(Number(a.pace ?? a.speed ?? 60), 1, 100),
       passing: clamp(Number(a.passing ?? 60), 1, 100),
       shooting: clamp(Number(a.shooting ?? 60), 1, 100),
@@ -106,6 +108,8 @@
         this.makeTeam(opts.awayPlayers, 1, this.settings.formationAway)
       ];
 
+      this.resetKickoff(0);
+
       this._resizeHandler = () => this.resize();
       if (typeof global.addEventListener === "function") {
         global.addEventListener("resize", this._resizeHandler);
@@ -139,6 +143,33 @@
       });
 
       return { side, players, formation: formationName };
+    }
+
+    resetKickoff(kickoffSide) {
+      this.shotState = null;
+      this.goalResetTimer = 0;
+      this.ball = {
+        x: this.width / 2,
+        y: this.height / 2,
+        vx: 0,
+        vy: 0,
+        owner: null,
+        target: null
+      };
+
+      this.teams.forEach(team => {
+        team.players.forEach(p => {
+          p.x = p.homeX;
+          p.y = p.homeY;
+          p.tx = p.homeX;
+          p.ty = p.homeY;
+        });
+      });
+
+      const side = kickoffSide === 1 ? 1 : 0;
+      const kickoffPlayer = this.teams[side].players[9] || this.teams[side].players[0] || null;
+      this.ball.owner = kickoffPlayer;
+      this.lastTouchPlayer = kickoffPlayer;
     }
 
     resize() {
@@ -233,7 +264,7 @@
       this.checkPossession();
     }
 
-    updateTactics(dt) {
+    updateTactics() {
       const b = this.ball;
       const owner = b.owner;
 
@@ -248,12 +279,12 @@
             targetX += attackDirection * 5;
             targetY = clamp(b.y, this.height / 2 - 62, this.height / 2 + 62);
           } else if (isOwnerTeam && p !== owner) {
-            const forwardShift = p.role.includes("ST") || p.role === "LW" || p.role === "RW" ? 68 : 28;
+            const forwardShift = p.role.includes("ST") || p.role === "LW" || p.role === "RW" ? 72 : 30;
             targetX += attackDirection * forwardShift;
-            targetY += (b.y - this.height / 2) * 0.18;
+            targetY += (b.y - this.height / 2) * 0.2;
           } else if (owner && !isOwnerTeam) {
-            targetX += (b.x - p.homeX) * 0.14;
-            targetY += (b.y - p.homeY) * 0.14;
+            targetX += (b.x - p.homeX) * 0.16;
+            targetY += (b.y - p.homeY) * 0.16;
           }
 
           if (p === owner) {
@@ -318,7 +349,7 @@
         const dx = b.target.x - b.x;
         const dy = b.target.y - b.y;
         const d = Math.hypot(dx, dy);
-        const move = Math.min(d, 540 * dt);
+        const move = Math.min(d, 560 * dt);
         if (d > 2) {
           b.x += (dx / d) * move;
           b.y += (dy / d) * move;
@@ -342,37 +373,38 @@
         const owner = b.owner;
         b.x = owner.x + (owner.side === 0 ? 10 : -10);
         b.y = owner.y;
-        if (Math.random() < 0.003 * dt * 60) {
+        if (Math.random() < 0.0035 * dt * 60) {
           this.chooseAction(owner);
         }
       }
-                  }
-                chooseAction(owner) {
+    }
+
+    chooseAction(owner) {
       const team = this.teams[owner.side];
       const attackDirection = owner.side === 0 ? 1 : -1;
       const goalDistance = owner.side === 0 ? this.width - owner.x : owner.x;
       const pressure = this.nearestOpponent(owner).distance;
       const shootChance = clamp(
-        (owner.shooting / 100) * (1 - goalDistance / this.width) * 0.78,
-        0.03,
-        0.65
+        (owner.shooting / 100) * (1 - goalDistance / this.width) * 0.8,
+        0.04,
+        0.68
       );
 
-      if (goalDistance < 265 && Math.random() < shootChance) {
+      if (goalDistance < 270 && Math.random() < shootChance) {
         this.shoot(owner);
         return;
       }
 
       const teammates = team.players.filter(p => p !== owner);
       const forward = teammates.filter(p => (p.x - owner.x) * attackDirection > 18);
-      const pool = forward.length && Math.random() < 0.7 ? forward : teammates;
+      const pool = forward.length && Math.random() < 0.72 ? forward : teammates;
 
       const target = pool.reduce((best, p) => {
         const score = p.passing + p.decision * 0.4 - Math.abs(p.y - owner.y) * 0.04;
         return !best || score > best.score ? { p, score } : best;
       }, null);
 
-      if (target && (pressure < 92 || Math.random() < 0.3)) {
+      if (target && (pressure < 95 || Math.random() < 0.32)) {
         this.pass(owner, target.p);
       } else {
         owner.tx = clamp(owner.x + attackDirection * rand(35, 85), 25, this.width - 25);
@@ -411,7 +443,7 @@
       const goalY = this.height / 2 + rand(-46, 46);
       const accuracy = player.shooting / 100;
       const targetY = clamp(
-        goalY + rand(-1, 1) * (1 - accuracy) * 115,
+        goalY + rand(-1, 1) * (1 - accuracy) * 110,
         this.height / 2 - 95,
         this.height / 2 + 95
       );
@@ -423,7 +455,7 @@
       const dx = goalX - startX;
       const dy = targetY - startY;
       const d = Math.max(1, Math.hypot(dx, dy));
-      const speed = 520;
+      const speed = 530;
 
       this.ball.vx = (dx / d) * speed;
       this.ball.vy = (dy / d) * speed;
@@ -454,9 +486,9 @@
       const onTarget = Math.abs(impactY - this.height / 2) <= 72;
       const goalRoll = Math.random();
       const goalProbability = clamp(
-        (shooter.shooting / 100) * (1 - Math.abs(impactY - this.height / 2) / this.height) * 0.22,
-        0.02,
-        0.18
+        (shooter.shooting / 100) * (1 - Math.abs(impactY - this.height / 2) / this.height) * 0.24,
+        0.03,
+        0.2
       );
 
       if (onTarget && goalRoll < goalProbability) {
@@ -492,29 +524,8 @@
     }
 
     resetAfterGoal() {
-      this.shotState = null;
-      this.goalResetTimer = 0;
-      this.ball = {
-        x: this.width / 2,
-        y: this.height / 2,
-        vx: 0,
-        vy: 0,
-        owner: null,
-        target: null
-      };
-
-      this.teams.forEach(team => {
-        team.players.forEach(p => {
-          p.x = p.homeX;
-          p.y = p.homeY;
-          p.tx = p.homeX;
-          p.ty = p.homeY;
-        });
-      });
-
       const kickoffSide = this.score[0] > this.score[1] ? 1 : 0;
-      const kickoff = this.teams[kickoffSide].players[9] || this.teams[kickoffSide].players[0];
-      this.ball.owner = kickoff || null;
+      this.resetKickoff(kickoffSide);
     }
 
     checkPossession() {
@@ -668,6 +679,6 @@
   global.TacticForgeMatchEngine = {
     MatchEngine,
     formations: Object.keys(FORMATIONS),
-    version: "0.2.0-core"
+    version: "0.3.0-core"
   };
 })(window);
