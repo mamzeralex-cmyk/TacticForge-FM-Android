@@ -17,15 +17,15 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Restore JavaScript source
+      - name: Restore and validate JavaScript source
         shell: bash
         run: |
           set -euo pipefail
 
           git fetch origin main
-          git reset --hard origin/main
+          git checkout -B main origin/main
 
-          python3 <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
 
           workflow = Path(".github/workflows/add-2d-engine-v31.yml")
@@ -43,12 +43,10 @@ jobs:
               raise SystemExit("ERROR: Start marker not found")
 
           content = source.split(start_marker, 1)[1]
-
           if end_marker not in content:
               raise SystemExit("ERROR: End marker not found")
 
           content = content.split(end_marker, 1)[0]
-
           lines = content.splitlines()
           if not lines:
               raise SystemExit("ERROR: Empty JavaScript source")
@@ -58,27 +56,19 @@ jobs:
               for line in lines
           ]
 
-          javascript = "\n".join(lines)
-          javascript = javascript.replace("\\n", "\n")
-          javascript = javascript.strip() + "\n"
-
+          javascript = "\n".join(lines).replace("\\n", "\n").strip() + "\n"
           target.parent.mkdir(parents=True, exist_ok=True)
           target.write_text(javascript, encoding="utf-8")
 
-          print("JavaScript source restored.")
-          print("Size:", target.stat().st_size)
+          print("Restored:", target)
+          print("Bytes:", target.stat().st_size)
           PY
-
-      - name: Validate JavaScript
-        run: |
-          set -euo pipefail
 
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
-          echo "JavaScript syntax is valid."
-
-      - name: Commit corrected engine
+      - name: Commit and push
+        shell: bash
         run: |
           set -euo pipefail
 
@@ -88,14 +78,13 @@ jobs:
           git add tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
           if git diff --cached --quiet; then
-            echo "No changes detected."
+            echo "No changes to commit."
             exit 0
           fi
 
           git commit -m "Fix 2D match engine JavaScript source"
 
-          if ! git push origin HEAD:main; then
+          if ! git push origin main; then
             git pull --rebase origin main
-            git push origin HEAD:main
+            git push origin main
           fi
-          
