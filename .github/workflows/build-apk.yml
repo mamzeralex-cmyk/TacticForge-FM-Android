@@ -279,7 +279,7 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest JS modules, 2D match screen, and career bridge
+      - name: Overlay latest JS modules, 2D match screen, and match launch hook
         shell: bash
         run: |
           set -euo pipefail
@@ -344,6 +344,19 @@ jobs:
                 font-size: 12px;
                 color: #94a3b8;
               }
+              .stats-strip {
+                margin-top: 8px;
+                padding: 8px 10px;
+                background: #0f172a;
+                border: 1px solid #1e293b;
+                border-radius: 6px;
+                font-size: 12px;
+                color: #cbd5e1;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                gap: 8px;
+              }
               canvas {
                 display: block;
                 width: 100%;
@@ -353,14 +366,14 @@ jobs:
                 border-radius: 8px;
               }
               .log {
-                margin-top: 10px;
+                margin-top: 8px;
                 padding: 8px 10px;
                 background: #0f172a;
                 border: 1px solid #1e293b;
                 border-radius: 6px;
                 font-size: 12px;
                 color: #cbd5e1;
-                max-height: 140px;
+                max-height: 120px;
                 overflow-y: auto;
               }
             </style>
@@ -389,6 +402,12 @@ jobs:
               <span id="status" class="status">Матч идёт</span>
             </div>
             <canvas id="matchCanvas" width="1050" height="680"></canvas>
+            <div id="statsStrip" class="stats-strip">
+              <span>Владение: 50% — 50%</span>
+              <span>Удары: 0 — 0</span>
+              <span>В створ: 0 — 0</span>
+              <span>Пасы: 0 — 0</span>
+            </div>
             <div id="log" class="log">Стартовый свисток</div>
             <script>
               window.__tfErrors = [];
@@ -453,6 +472,7 @@ jobs:
                 var scoreText = document.getElementById("scoreText");
                 var minuteText = document.getElementById("minuteText");
                 var statusEl = document.getElementById("status");
+                var statsStrip = document.getElementById("statsStrip");
                 var logEl = document.getElementById("log");
 
                 if (ctx.formation && selFormation.querySelector('option[value="' + ctx.formation + '"]')) {
@@ -492,6 +512,15 @@ jobs:
                   minuteText.textContent = snap.minute + "'";
                   statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
                   if (snap.lastEvent) pushLog(snap.lastEvent, false);
+                  if (statsStrip && snap.stats) {
+                    var h = snap.stats.home;
+                    var a = snap.stats.away;
+                    statsStrip.innerHTML =
+                      "<span>Владение: " + h.possession + "% — " + a.possession + "%</span>" +
+                      "<span>Удары: " + h.shots + " — " + a.shots + "</span>" +
+                      "<span>В створ: " + h.onTarget + " — " + a.onTarget + "</span>" +
+                      "<span>Пасы: " + h.passes + " — " + a.passes + "</span>";
+                  }
                   saveResult(snap);
                 }
 
@@ -585,160 +614,13 @@ jobs:
           </html>
           EOF
 
-          cat <<'EOF' > "$ASSETS_DIR/tf-side-menu-snippet.html"
-          <style id="tf-side-menu-v2">
-            #tf-side-menu-toggle {
-              position: fixed;
-              left: 0;
-              top: 50%;
-              transform: translateY(-50%);
-              z-index: 99990;
-              writing-mode: vertical-rl;
-              text-orientation: mixed;
-              padding: 12px 6px;
-              border-radius: 0 10px 10px 0;
-              border: 1px solid #334155;
-              border-left: none;
-              background: rgba(15, 23, 42, 0.94);
-              color: #f8fafc;
-              font-family: Arial, sans-serif;
-              font-size: 12px;
-              font-weight: 700;
-              letter-spacing: 1px;
-              cursor: pointer;
-              box-shadow: 2px 4px 14px rgba(0, 0, 0, 0.45);
-            }
-            #tf-side-menu-backdrop {
-              display: none;
-              position: fixed;
-              inset: 0;
-              z-index: 99995;
-              background: rgba(2, 6, 23, 0.65);
-            }
-            #tf-side-menu-backdrop.open {
-              display: block;
-            }
-            #tf-side-drawer {
-              position: fixed;
-              top: 0;
-              left: 0;
-              bottom: 0;
-              width: 235px;
-              max-width: 80vw;
-              z-index: 99999;
-              background: #0f172a;
-              border-right: 1px solid #334155;
-              color: #f8fafc;
-              font-family: Arial, sans-serif;
-              padding: 14px 12px;
-              display: flex;
-              flex-direction: column;
-              gap: 8px;
-              transform: translateX(-100%);
-              transition: transform 0.2s ease;
-              box-shadow: 6px 0 24px rgba(0, 0, 0, 0.55);
-            }
-            #tf-side-drawer.open {
-              transform: translateX(0);
-            }
-            .tf-drawer-head {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              padding-bottom: 10px;
-              margin-bottom: 4px;
-              border-bottom: 1px solid #1e293b;
-              font-size: 14px;
-              font-weight: 700;
-            }
-            .tf-drawer-close {
-              background: #1e293b;
-              color: #f8fafc;
-              border: 1px solid #334155;
-              border-radius: 6px;
-              padding: 4px 8px;
-              font-size: 12px;
-              cursor: pointer;
-            }
-            .tf-drawer-btn, .tf-drawer-link {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              width: 100%;
-              padding: 10px 12px;
-              border-radius: 8px;
-              border: 1px solid #334155;
-              background: #1e293b;
-              color: #f8fafc;
-              font-size: 13px;
-              font-weight: 600;
-              text-decoration: none;
-              text-align: left;
-              cursor: pointer;
-            }
-            .tf-drawer-match {
-              background: #15803d;
-              border-color: #22c55e;
-              color: #ffffff;
-            }
-            .tf-drawer-result {
-              padding: 8px 10px;
-              border-radius: 8px;
-              background: #131c31;
-              border: 1px solid #1e293b;
-              font-size: 12px;
-              color: #cbd5e1;
-              line-height: 1.35;
-            }
-            .tf-drawer-sep {
-              height: 1px;
-              background: #1e293b;
-              margin: 4px 0;
-            }
-            .tf-drawer-label {
-              font-size: 11px;
-              color: #94a3b8;
-              text-transform: uppercase;
-              letter-spacing: 0.6px;
-              padding: 2px 4px;
-            }
-            #tf-drawer-sections {
-              display: flex;
-              flex-direction: column;
-              gap: 6px;
-              overflow-y: auto;
-            }
-          </style>
-          <button id="tf-side-menu-toggle" type="button" aria-label="Открыть меню">МЕНЮ</button>
-          <div id="tf-side-menu-backdrop"></div>
-          <aside id="tf-side-drawer" aria-label="Боковое меню">
-            <div class="tf-drawer-head">
-              <span>TacticForge FM</span>
-              <button id="tf-side-menu-close" class="tf-drawer-close" type="button">✕</button>
-            </div>
-            <a id="tf-drawer-open-match" class="tf-drawer-link tf-drawer-match" href="match-2d.html">2D-матч →</a>
-            <button id="tf-drawer-next-match" class="tf-drawer-btn" type="button">Следующий матч</button>
-            <div id="tf-drawer-last-result" class="tf-drawer-result" style="display:none;"></div>
-            <div class="tf-drawer-sep"></div>
-            <div class="tf-drawer-label">Разделы карьеры</div>
-            <div id="tf-drawer-sections"></div>
-          </aside>
-          <script id="tf-side-menu-script">
+          cat <<'EOF' > "$ASSETS_DIR/tf-next-match-hook.html"
+          <script id="tf-next-match-hook">
           (function () {
             "use strict";
             var CTX_KEY = "tf_match_context";
-            var RES_KEY = "tf_last_match_result";
 
-            var toggleBtn = document.getElementById("tf-side-menu-toggle");
-            var closeBtn = document.getElementById("tf-side-menu-close");
-            var backdrop = document.getElementById("tf-side-menu-backdrop");
-            var drawer = document.getElementById("tf-side-drawer");
-            var openMatchLink = document.getElementById("tf-drawer-open-match");
-            var nextBtn = document.getElementById("tf-drawer-next-match");
-            var resultBox = document.getElementById("tf-drawer-last-result");
-            var sectionsBox = document.getElementById("tf-drawer-sections");
-
-            function detectMatchContext() {
+            function captureContextAndGo() {
               var ctx = { homeName: "ХОЗ", awayName: "ГОС", formation: "4-3-3", mentality: "balanced" };
               try {
                 var bodyText = (document.body && document.body.innerText) ? document.body.innerText : "";
@@ -757,164 +639,43 @@ jobs:
 
                 localStorage.setItem(CTX_KEY, JSON.stringify(ctx));
               } catch (e) {}
-              return ctx;
+
+              window.location.href = "match-2d.html";
             }
 
-            function renderLastResult() {
-              if (!resultBox) return;
-              try {
-                var raw = localStorage.getItem(RES_KEY);
-                if (!raw) {
-                  resultBox.style.display = "none";
-                  return;
-                }
-                var res = JSON.parse(raw);
-                if (!res || typeof res.home !== "number" || typeof res.away !== "number") {
-                  resultBox.style.display = "none";
-                  return;
-                }
-                resultBox.style.display = "block";
-                resultBox.innerHTML =
-                  "<div style='font-weight:700;color:#f8fafc;margin-bottom:2px;'>Последний матч (" + (res.minute || 90) + "')</div>" +
-                  "<div>" + (res.homeName || "ХОЗ") + " <b>" + res.home + " : " + res.away + "</b> " + (res.awayName || "ГОС") + "</div>" +
-                  (res.lastEvent ? "<div style='color:#94a3b8;margin-top:2px;'>" + res.lastEvent + "</div>" : "");
-              } catch (e) {
-                resultBox.style.display = "none";
+            document.addEventListener("click", function (ev) {
+              var el = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
+              if (!el) return;
+              var txt = (el.textContent || "").trim().toLowerCase();
+              if (txt.indexOf("следующий матч") !== -1 || txt.indexOf("сыграть матч") !== -1 || txt.indexOf("к матчу") !== -1) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                captureContextAndGo();
               }
-            }
-
-            function setOpen(open) {
-              if (!drawer || !backdrop) return;
-              if (open) {
-                detectMatchContext();
-                renderLastResult();
-                collectCareerNav();
-              }
-              drawer.classList.toggle("open", open);
-              backdrop.classList.toggle("open", open);
-            }
-
-            function collectCareerNav() {
-              if (!sectionsBox) return;
-              sectionsBox.innerHTML = "";
-              var candidates = Array.from(document.querySelectorAll("nav a, nav button, header a, header button, [role='tab']"));
-              var seen = new Set();
-              var added = 0;
-
-              for (var i = 0; i < candidates.length; i++) {
-                if (added >= 8) break;
-                var el = candidates[i];
-                if (drawer && drawer.contains(el)) continue;
-                if (el === toggleBtn) continue;
-                var txt = (el.textContent || "").trim();
-                if (!txt || txt.length > 24) continue;
-                var lower = txt.toLowerCase();
-                if (lower.indexOf("следующий матч") !== -1 || lower.indexOf("2d-матч") !== -1) continue;
-                if (seen.has(lower)) continue;
-                seen.add(lower);
-                added += 1;
-
-                (function (targetEl, labelText) {
-                  var b = document.createElement("button");
-                  b.type = "button";
-                  b.className = "tf-drawer-btn";
-                  b.textContent = labelText;
-                  b.addEventListener("click", function () {
-                    targetEl.click();
-                    setOpen(false);
-                  });
-                  sectionsBox.appendChild(b);
-                })(el, txt);
-              }
-
-              if (added === 0) {
-                var empty = document.createElement("div");
-                empty.style.cssText = "font-size:12px;color:#64748b;padding:4px;";
-                empty.textContent = "Главный экран карьеры";
-                sectionsBox.appendChild(empty);
-              }
-            }
-
-            if (openMatchLink) {
-              openMatchLink.addEventListener("click", function () {
-                detectMatchContext();
-              });
-            }
-
-            if (toggleBtn) toggleBtn.addEventListener("click", function () {
-              setOpen(true);
-            });
-            if (closeBtn) closeBtn.addEventListener("click", function () { setOpen(false); });
-            if (backdrop) backdrop.addEventListener("click", function () { setOpen(false); });
-
-            if (nextBtn) {
-              nextBtn.addEventListener("click", function () {
-                setOpen(false);
-                var all = Array.from(document.querySelectorAll("button, a, [role='button']"));
-                var orig = null;
-                for (var i = 0; i < all.length; i++) {
-                  if (drawer && drawer.contains(all[i])) continue;
-                  var t = (all[i].textContent || "").trim().toLowerCase();
-                  if (t.indexOf("следующий матч") !== -1) {
-                    orig = all[i];
-                    break;
-                  }
-                }
-                if (orig) orig.click();
-              });
-            }
-
-            setTimeout(function () {
-              detectMatchContext();
-              renderLastResult();
-              collectCareerNav();
-            }, 500);
+            }, true);
           })();
           </script>
           EOF
 
           python3 - <<'PY'
-          import re
           from pathlib import Path
 
           assets = Path("project/app/src/main/assets")
           index_path = assets / "index.html"
-          snippet_path = assets / "tf-side-menu-snippet.html"
+          hook_path = assets / "tf-next-match-hook.html"
 
-          if index_path.is_file() and snippet_path.is_file():
+          if index_path.is_file() and hook_path.is_file():
               html = index_path.read_text(encoding="utf-8")
-              snippet = snippet_path.read_text(encoding="utf-8")
-              snippet_path.unlink(missing_ok=True)
+              hook = hook_path.read_text(encoding="utf-8")
+              hook_path.unlink(missing_ok=True)
 
-              old_ids = [
-                  "tf-2d-match-launcher",
-                  "tf-match-navigation-hook",
-                  "tf-inline-match-btn",
-                  "tf-inline-match-bar",
-                  "tf-match-entry-injector",
-                  "tf-side-menu-root",
-                  "tf-side-menu-bundle",
-                  "tf-side-menu-v2",
-                  "tf-side-menu-toggle",
-                  "tf-side-menu-backdrop",
-                  "tf-side-drawer",
-                  "tf-side-menu-script"
-              ]
-              for old_id in old_ids:
-                  pattern = r"<(?:div|script|a|aside|nav|style|button)[^>]*id=[\"']?" + re.escape(old_id) + r"[\"']?[^>]*>.*?</(?:div|script|a|aside|nav|style|button)>"
-                  html = re.sub(pattern, "", html, flags=re.DOTALL | re.IGNORECASE)
-
-              if "tf-side-menu-v2" not in html:
+              if "tf-next-match-hook" not in html:
                   if "</body>" in html:
-                      html = html.replace("</body>", snippet + "\n</body>", 1)
+                      html = html.replace("</body>", hook + "\n</body>", 1)
                   else:
-                      html = html + snippet
+                      html = html + hook
                   index_path.write_text(html, encoding="utf-8")
-                  print("Injected side menu and career bridge into index.html")
-              else:
-                  print("Side menu snippet already present in index.html")
-          else:
-              print("index.html or snippet not found in project assets")
+                  print("Injected next-match hook into index.html")
           PY
 
           ls -la "$ASSETS_DIR" "$ASSETS_DIR/js"
