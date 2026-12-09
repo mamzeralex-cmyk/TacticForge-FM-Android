@@ -580,3 +580,63 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          rm -rf artifacts
+          mkdir -p artifacts
+
+          mapfile -t APKS < <(
+            find project \
+              -type f \
+              -name '*.apk' \
+              -path '*/build/outputs/apk/*' \
+              ! -name '*-unsigned.apk' \
+              -print
+          )
+
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            mapfile -t APKS < <(
+              find project \
+                -type f \
+                -name '*.apk' \
+                -print
+            )
+          fi
+
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No APK files found in project"
+            exit 1
+          fi
+
+          printf 'Found APKs:\n%s\n' "${APKS[@]}"
+
+          APK="${APKS[0]}"
+          for candidate in "${APKS[@]}"; do
+            if [[ "$candidate" == *"/debug/"* ]]; then
+              APK="$candidate"
+              break
+            fi
+          done
+
+          if [ ! -s "$APK" ]; then
+            echo "::error::Selected APK is empty: $APK"
+            exit 1
+          fi
+
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/tacticforge-badging.txt"
+          grep -Eq "^package: name='[^']+'" "$RUNNER_TEMP/tacticforge-badging.txt"
+          "$APKSIGNER" verify --verbose "$APK"
+
+          cp "$APK" artifacts/TacticForge-FM-debug.apk
+          sha256sum artifacts/TacticForge-FM-debug.apk > artifacts/SHA256SUMS.txt
+          ls -lh artifacts/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
