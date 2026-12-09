@@ -518,4 +518,223 @@ jobs:
                   (shooter.shooting / 100) * (1 - Math.abs(impactY - this.height / 2) / this.height) * 0.24,
                   0.03,
                   0.2
-           
+                );
+
+                if (onTarget && goalRoll < goalProbability) {
+                  this.score[shooter.side] += 1;
+                  this.ball.vx = 0;
+                  this.ball.vy = 0;
+                  this.goalResetTimer = 1.6;
+                  this.addEvent("goal", `ГОЛ! ${shooter.name}`, { side: shooter.side, playerId: shooter.id });
+                  this.emitFx({
+                    type: "goal",
+                    x: this.ball.x,
+                    y: this.ball.y,
+                    side: shooter.side,
+                    player: shooter,
+                    score: this.score.slice()
+                  });
+                  if (typeof this.settings.onScore === "function") {
+                    this.settings.onScore(this.score.slice());
+                  }
+                } else {
+                  this.ball.vx = 0;
+                  this.ball.vy = 0;
+                  this.ball.owner = keeper || null;
+                  this.addEvent("save", "Вратарь отражает удар");
+                  this.emitFx({
+                    type: "save",
+                    x: this.ball.x,
+                    y: this.ball.y,
+                    side: defendingSide,
+                    player: keeper || null
+                  });
+                }
+              }
+
+              resetAfterGoal() {
+                const kickoffSide = this.score[0] > this.score[1] ? 1 : 0;
+                this.resetKickoff(kickoffSide);
+              }
+
+              checkPossession() {
+                if (this.ball.owner || this.ball.target || this.shotState || this.goalResetTimer > 0) return;
+
+                let nearest = null;
+                let distance = 24;
+
+                this.teams.forEach(team => {
+                  team.players.forEach(p => {
+                    const d = Math.hypot(p.x - this.ball.x, p.y - this.ball.y);
+                    if (d < distance) {
+                      nearest = p;
+                      distance = d;
+                    }
+                  });
+                });
+
+                if (nearest) {
+                  const previousTouch = this.lastTouchPlayer;
+                  if (previousTouch && previousTouch.side !== nearest.side) {
+                    this.emitFx({
+                      type: "intercept",
+                      x: nearest.x,
+                      y: nearest.y,
+                      side: nearest.side,
+                      player: nearest
+                    });
+                  }
+                  this.ball.owner = nearest;
+                  this.ball.vx = 0;
+                  this.ball.vy = 0;
+                  this.lastTouchPlayer = nearest;
+                }
+              }
+
+              addEvent(type, text, data) {
+                const event = Object.assign({ type, text, minute: this.minute }, data || {});
+                this.events.push(event);
+                if (typeof this.settings.onEvent === "function") {
+                  this.settings.onEvent(event);
+                }
+              }
+
+              emitFx(fxPayload) {
+                if (typeof this.settings.onFx === "function") {
+                  this.settings.onFx(Object.assign({ minute: this.minute }, fxPayload));
+                }
+              }
+
+              draw() {
+                const c = this.ctx;
+                const w = this.width;
+                const h = this.height;
+
+                c.clearRect(0, 0, w, h);
+                c.fillStyle = "#176b43";
+                c.fillRect(0, 0, w, h);
+
+                c.strokeStyle = "rgba(255,255,255,.78)";
+                c.lineWidth = 3;
+                c.strokeRect(18, 18, w - 36, h - 36);
+
+                c.beginPath();
+                c.moveTo(w / 2, 18);
+                c.lineTo(w / 2, h - 18);
+                c.stroke();
+
+                c.beginPath();
+                c.arc(w / 2, h / 2, 78, 0, Math.PI * 2);
+                c.stroke();
+
+                c.strokeRect(18, h / 2 - 150, 145, 300);
+                c.strokeRect(w - 163, h / 2 - 150, 145, 300);
+                c.strokeRect(18, h / 2 - 70, 48, 140);
+                c.strokeRect(w - 66, h / 2 - 70, 48, 140);
+
+                c.fillStyle = "rgba(255,255,255,.16)";
+                for (let i = 1; i < 8; i++) {
+                  c.fillRect((w * i) / 8, 18, 1, h - 36);
+                }
+
+                this.teams.forEach(team => team.players.forEach(p => this.drawPlayer(p)));
+
+                c.fillStyle = "#fff";
+                c.beginPath();
+                c.arc(this.ball.x, this.ball.y, 7, 0, Math.PI * 2);
+                c.fill();
+                c.strokeStyle = "#222";
+                c.lineWidth = 1;
+                c.stroke();
+
+                c.fillStyle = "rgba(0,0,0,.62)";
+                c.fillRect(w / 2 - 72, 24, 144, 38);
+                c.fillStyle = "#fff";
+                c.font = "bold 22px Arial";
+                c.textAlign = "center";
+                c.fillText(`${this.score[0]}  :  ${this.score[1]}`, w / 2, 51);
+                c.font = "14px Arial";
+                c.fillText(`${this.minute}'`, w / 2, 78);
+
+                if (typeof this.settings.onAfterDraw === "function") {
+                  this.settings.onAfterDraw(this);
+                }
+              }
+
+              drawPlayer(p) {
+                const c = this.ctx;
+                const color = p.side === 0 ? this.settings.homeColor : this.settings.awayColor;
+
+                c.fillStyle = "rgba(0,0,0,.28)";
+                c.beginPath();
+                c.ellipse(p.x + 2, p.y + 5, 12, 7, 0, 0, Math.PI * 2);
+                c.fill();
+
+                c.fillStyle = color;
+                c.beginPath();
+                c.arc(p.x, p.y, 12, 0, Math.PI * 2);
+                c.fill();
+
+                c.strokeStyle = this.ball.owner === p ? "#ffd54f" : "#fff";
+                c.lineWidth = this.ball.owner === p ? 2.5 : 2;
+                c.stroke();
+
+                c.fillStyle = "#fff";
+                c.font = "bold 9px Arial";
+                c.textAlign = "center";
+                c.fillText(p.role.slice(0, 3), p.x, p.y + 3);
+              }
+
+              getState() {
+                return {
+                  minute: this.minute,
+                  second: this.second,
+                  score: this.score.slice(),
+                  paused: this.paused,
+                  finished: this.finished,
+                  events: this.events.slice(),
+                  teams: this.teams.map(t => t.players.map(p => ({
+                    id: p.id,
+                    name: p.name,
+                    x: p.x,
+                    y: p.y,
+                    role: p.role,
+                    fatigue: p.fatigue
+                  })))
+                };
+              }
+            }
+
+            global.TacticForgeMatchEngine = {
+              MatchEngine,
+              formations: Object.keys(FORMATIONS),
+              version: "0.3.0-core"
+            };
+          })(window);
+          TFACTORY_ENGINE_EOF
+
+          test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          echo "JavaScript syntax is valid."
+
+      - name: Commit and push
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+
+          if git diff --cached --quiet; then
+            echo "No changes detected."
+            exit 0
+          fi
+
+          git commit -m "Fix 2D match engine JavaScript source"
+
+          if ! git push origin main; then
+            git pull --rebase origin main
+            git push origin main
+          fi
