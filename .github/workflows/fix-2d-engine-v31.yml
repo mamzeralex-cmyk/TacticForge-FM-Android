@@ -13,6 +13,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Restore JavaScript source
         shell: bash
@@ -79,6 +82,32 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          git fetch origin main
+          git checkout -B main origin/main
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          workflow = Path(".github/workflows/add-2d-engine-v31.yml")
+          target = Path("tfandroid/app/src/main/assets/js/tacticforge_match_engine.js")
+
+          source = workflow.read_text(encoding="utf-8")
+          start_marker = (
+              "cat > tfandroid/app/src/main/assets/js/"
+              "tacticforge_match_engine.js <<'TFACTORY_ENGINE_EOF'"
+          )
+          end_marker = "TFACTORY_ENGINE_EOF"
+
+          content = source.split(start_marker, 1)[1].split(end_marker, 1)[0]
+          lines = [
+              line[10:] if line.startswith("          ") else line
+              for line in content.splitlines()
+          ]
+          javascript = "\n".join(lines).replace("\\n", "\n").strip() + "\n"
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_text(javascript, encoding="utf-8")
+          PY
+
           git add tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
           if git diff --cached --quiet; then
@@ -87,16 +116,6 @@ jobs:
           fi
 
           git commit -m "Fix 2D match engine JavaScript source"
-
-          if ! git push origin HEAD:main; then
-            git fetch origin main
-            git reset --soft origin/main
-            git add tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-            if git diff --cached --quiet; then
-              echo "Already up to date with origin/main."
-              exit 0
-            fi
-            git commit -m "Fix 2D match engine JavaScript source"
-            git push origin HEAD:main
-          fi
+          git pull --rebase origin main
+          git push origin main
           
