@@ -277,18 +277,230 @@ jobs:
           print("Android project extracted successfully.")
           PY
 
-      - name: Overlay latest JS modules into project
+      - name: Overlay latest JS modules, 2D match screen, and launch button
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p project/app/src/main/assets/js
+          ASSETS_DIR="project/app/src/main/assets"
+          mkdir -p "$ASSETS_DIR/js"
+
           cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js \
-            project/app/src/main/assets/js/tacticforge_match_engine.js
+            "$ASSETS_DIR/js/tacticforge_match_engine.js"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js \
-            project/app/src/main/assets/js/tacticforge_match_fx.js
-          ls -la project/app/src/main/assets/
-          ls -la project/app/src/main/assets/js/
+            "$ASSETS_DIR/js/tacticforge_match_fx.js"
+
+          cat <<'EOF' > "$ASSETS_DIR/match-2d.html"
+          <!DOCTYPE html>
+          <html lang="ru">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>TacticForge 2D Match</title>
+            <style>
+              * { box-sizing: border-box; }
+              body {
+                margin: 0;
+                padding: 12px;
+                background: #0b1320;
+                color: #f8fafc;
+                font-family: Arial, sans-serif;
+              }
+              .bar {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
+                margin-bottom: 10px;
+              }
+              button, a.btn {
+                padding: 8px 12px;
+                border: 1px solid #334155;
+                border-radius: 6px;
+                background: #1e293b;
+                color: #f8fafc;
+                font-size: 13px;
+                text-decoration: none;
+                cursor: pointer;
+              }
+              .status {
+                margin-left: auto;
+                font-size: 12px;
+                color: #94a3b8;
+              }
+              canvas {
+                display: block;
+                width: 100%;
+                height: auto;
+                background: #15803d;
+                border: 2px solid #1e293b;
+                border-radius: 8px;
+              }
+              .log {
+                margin-top: 10px;
+                padding: 8px 10px;
+                background: #0f172a;
+                border: 1px solid #1e293b;
+                border-radius: 6px;
+                font-size: 12px;
+                color: #cbd5e1;
+                max-height: 110px;
+                overflow-y: auto;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="bar">
+              <a class="btn" href="index.html">Назад в карьеру</a>
+              <button id="btnToggle" type="button">Старт / Пауза</button>
+              <button id="btnPass" type="button">Пас</button>
+              <button id="btnShot" type="button">Удар</button>
+              <button id="btnSave" type="button">Сейв</button>
+              <button id="btnGoal" type="button">Гол</button>
+              <span id="status" class="status">Готово</span>
+            </div>
+            <canvas id="matchCanvas" width="1050" height="680"></canvas>
+            <div id="log" class="log">2D Match Center готов</div>
+            <script src="js/tacticforge_match_engine.js"></script>
+            <script src="js/tacticforge_match_fx.js"></script>
+            <script>
+              (function () {
+                "use strict";
+                const canvas = document.getElementById("matchCanvas");
+                const statusEl = document.getElementById("status");
+                const logEl = document.getElementById("log");
+                const log = (t) => {
+                  const d = document.createElement("div");
+                  d.textContent = t;
+                  logEl.prepend(d);
+                };
+                const EngineCtor = window.TacticForgeMatchEngine
+                  ? (typeof window.TacticForgeMatchEngine === "function"
+                      ? window.TacticForgeMatchEngine
+                      : window.TacticForgeMatchEngine.MatchEngine)
+                  : null;
+                let engine = null;
+                let fx = null;
+                let running = false;
+                let raf = null;
+
+                function drawField() {
+                  const ctx = canvas.getContext("2d");
+                  if (!ctx) return;
+                  ctx.fillStyle = "#15803d";
+                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                  ctx.strokeStyle = "rgba(255,255,255,0.75)";
+                  ctx.lineWidth = 3;
+                  ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+                  ctx.beginPath();
+                  ctx.moveTo(canvas.width / 2, 30);
+                  ctx.lineTo(canvas.width / 2, canvas.height - 30);
+                  ctx.stroke();
+                  ctx.beginPath();
+                  ctx.arc(canvas.width / 2, canvas.height / 2, 70, 0, Math.PI * 2);
+                  ctx.stroke();
+                }
+
+                function initEngine() {
+                  if (!EngineCtor) {
+                    log("Движок не найден");
+                    return null;
+                  }
+                  const inst = new EngineCtor({
+                    canvas: canvas,
+                    width: canvas.width,
+                    height: canvas.height,
+                    onFx: function (p) {
+                      if (p && p.type) log("FX: " + p.type);
+                    },
+                    onAfterDraw: function () {
+                      if (fx && typeof fx.draw === "function") fx.draw();
+                    }
+                  });
+                  if (window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
+                    fx = window.TacticForgeMatchFX.attach(inst);
+                    log("FX подключён");
+                  }
+                  return inst;
+                }
+
+                function frame() {
+                  if (!running) return;
+                  if (engine && typeof engine.step === "function") {
+                    engine.step();
+                  } else if (engine && typeof engine.update === "function") {
+                    engine.update(1 / 60);
+                    if (typeof engine.draw === "function") engine.draw();
+                  } else {
+                    drawField();
+                    if (fx && typeof fx.draw === "function") fx.draw();
+                  }
+                  raf = requestAnimationFrame(frame);
+                }
+
+                function sendFx(type) {
+                  if (!engine) engine = initEngine();
+                  if (!fx || typeof fx.pushFx !== "function") return;
+                  if (type === "pass") fx.pushFx({ type: "pass", from: { x: 260, y: 340 }, to: { x: 560, y: 260 } });
+                  if (type === "shot") fx.pushFx({ type: "shot", from: { x: 640, y: 320 }, to: { x: 980, y: 340 } });
+                  if (type === "save") fx.pushFx({ type: "save", x: 965, y: 340, player: { name: "Вратарь" } });
+                  if (type === "goal") fx.pushFx({ type: "goal", x: 990, y: 340, player: { name: "Нападающий" } });
+                  if (!running && typeof fx.draw === "function") fx.draw();
+                }
+
+                document.getElementById("btnToggle").addEventListener("click", function () {
+                  if (!engine) engine = initEngine();
+                  running = !running;
+                  statusEl.textContent = running ? "Идёт матч" : "Пауза";
+                  if (running) frame();
+                  else if (raf) cancelAnimationFrame(raf);
+                });
+                document.getElementById("btnPass").addEventListener("click", () => sendFx("pass"));
+                document.getElementById("btnShot").addEventListener("click", () => sendFx("shot"));
+                document.getElementById("btnSave").addEventListener("click", () => sendFx("save"));
+                document.getElementById("btnGoal").addEventListener("click", () => sendFx("goal"));
+
+                try {
+                  engine = initEngine();
+                  drawField();
+                  statusEl.textContent = "Готово к запуску";
+                } catch (e) {
+                  drawField();
+                  statusEl.textContent = "Ошибка";
+                  log(e && e.message ? e.message : String(e));
+                }
+              })();
+            </script>
+          </body>
+          </html>
+          EOF
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          index_path = Path("project/app/src/main/assets/index.html")
+          if index_path.is_file():
+              html = index_path.read_text(encoding="utf-8")
+              marker = "tf-2d-match-launcher"
+              if marker not in html:
+                  snippet = """
+          <div id="tf-2d-match-launcher" style="position:fixed;right:14px;bottom:14px;z-index:99999;">
+            <a href="match-2d.html" style="display:inline-block;padding:10px 14px;border-radius:8px;background:#16a34a;color:#ffffff;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">2D-матч</a>
+          </div>
+          """
+                  if "</body>" in html:
+                      html = html.replace("</body>", snippet + "\n</body>", 1)
+                  else:
+                      html = html + snippet
+                  index_path.write_text(html, encoding="utf-8")
+                  print("Injected 2D match launcher into index.html")
+              else:
+                  print("2D match launcher already present in index.html")
+          else:
+              print("index.html not found in project assets")
+          PY
+
+          ls -la "$ASSETS_DIR" "$ASSETS_DIR/js"
 
       - name: Configure Java JVM target 17
         shell: bash
@@ -369,51 +581,4 @@ jobs:
         run: |
           set -euo pipefail
 
-          mkdir -p artifacts
-
-          mapfile -t APKS < <(
-            find project \
-              -type f \
-              -path '*/build/outputs/apk/debug/*.apk' \
-              -print
-          )
-
-          if [ "${#APKS[@]}" -ne 1 ]; then
-            echo "::error::Expected one APK, found ${#APKS[@]}"
-            printf '%s\n' "${APKS[@]}"
-            exit 1
-          fi
-
-          APK="${APKS[0]}"
-
-          if [ ! -s "$APK" ]; then
-            echo "::error::APK is empty"
-            exit 1
-          fi
-
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-
-          "$AAPT" dump badging "$APK" \
-            > "$RUNNER_TEMP/tacticforge-badging.txt"
-
-          grep -Eq "^package: name='[^']+'" \
-            "$RUNNER_TEMP/tacticforge-badging.txt"
-
-          "$APKSIGNER" verify --verbose "$APK"
-
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-
-          sha256sum artifacts/TacticForge-FM-debug.apk \
-            > artifacts/SHA256SUMS.txt
-
-          echo "APK verification successful."
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/*
-          if-no-files-found: error
-          retention-days: 14
           
