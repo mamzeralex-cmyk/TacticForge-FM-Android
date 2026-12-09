@@ -1,23 +1,192 @@
-<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08111e"><title>TacticForge FM 2.0.0</title><!-- BUILD 2.0.0 · WORLD DATABASE --><link rel="stylesheet" href="./styles.css"></head>
-<body><div class="app">
-<header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span></div></header>
-<div class="layout"><nav class="nav" aria-label="Главная навигация">
-<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="save">💾 Сохранение</button></nav>
-<main>
-<section class="page active" id="page-home"><div class="hero"><div><div class="pill">КАРЬЕРА · 2026/27</div><h1 id="welcome">Добро пожаловать в футбольный мир</h1><p class="muted" id="clubSummary">Выберите клуб и начните карьеру менеджера.</p><div class="row"><button id="nextDay">Следующий день ▶</button><button class="secondary" id="nextEvent">К следующему матчу</button></div></div><div class="panel"><h2>Моя команда</h2><label for="managedClub">Выбрать клуб</label><select id="managedClub"></select><div class="notice" id="nextFixture">Календарь готовится…</div><p class="muted">Дата движется независимо от реального времени. Карьеру можно продолжать после 2040 года.</p></div></div>
-<div class="metrics"><div class="metric"><small>Дата карьеры</small><b id="metricDate">01.07.2026</b><span class="muted" id="metricWeek">Неделя 1</span></div><div class="metric"><small>Игроков в базе</small><b id="metricPlayers">3 000+</b><span class="muted">Глобальная база</span></div><div class="metric"><small>Клубов</small><b id="metricClubs">120</b><span class="muted">6 чемпионатов</span></div><div class="metric"><small>Трансферное окно</small><b id="metricWindow">Открыто</b><span class="muted" id="windowDates">Лето · 01.07–31.08</span></div></div>
-<div class="panel"><h2>Ближайшие события</h2><div id="homeEvents"></div></div><div class="notice">Сохранение работает локально на устройстве. Не очищайте данные приложения, чтобы не потерять карьеру.</div></section>
-<section class="page" id="page-clubs"><div class="panel"><h2>Футбольные клубы · сезон 2026/27</h2><div class="toolbar"><select id="leagueFilter"><option value="all">Все чемпионаты</option></select><input id="clubSearch" placeholder="Поиск клуба, города, стадиона"></div><div id="clubsGrid" class="clubgrid"></div></div></section>
-<section class="page" id="page-squad"><div class="panel"><h2>База футболистов</h2><div class="toolbar"><select id="playerClubFilter"><option value="managed">Мой клуб</option><option value="all">Все игроки</option></select><input id="playerSearch" placeholder="Имя, позиция, национальность"></div><div class="notice">Реальные игроки отмечены значком ✓ и имеют источник проверки. Остальные записи в этой первой сборке являются сгенерированными игроками мира, а не выдаются за реальных футболистов.</div><div id="playerCount" class="muted"></div><div id="playersGrid" class="clubgrid"></div></div></section>
-<section class="page" id="page-calendar"><div class="panel"><div class="toolbar"><h2 style="margin:0;flex:1">Календарь карьеры</h2><button class="secondary" id="prevMonth">◀</button><b id="monthLabel"></b><button class="secondary" id="nextMonth">▶</button></div><div class="calendar-grid" id="calendarHead"></div><div class="calendar-grid" id="calendarGrid"></div><div class="notice">Матчи выбранной команды, тренировки и даты трансферных окон отмечаются в календаре.</div><div id="dayEvents"></div></div></section>
-<section class="page" id="page-table"><div class="panel"><h2>Турнирная таблица</h2><div class="toolbar"><select id="tableLeague"></select></div><div class="tablewrap"><table><thead><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th></tr></thead><tbody id="tableBody"></tbody></table></div></div></section>
-<section class="page" id="page-transfers"><div class="panel"><h2>Трансферный рынок</h2><div id="transferStatus" class="notice"></div><div class="toolbar"><input id="transferSearch" placeholder="Поиск игрока"><select id="transferPosition"><option value="all">Все позиции</option><option>GK</option><option>DF</option><option>MF</option><option>FW</option></select></div><div id="transferGrid" class="clubgrid"></div></div></section>
-<section class="page" id="page-save"><div class="panel"><h2>Сохранение карьеры</h2><p class="muted">Автосохранение включено после каждого игрового дня. Можно экспортировать резервную копию JSON и импортировать её позже.</p><div class="row"><button id="exportSave">Экспортировать сохранение</button><label class="secondary" style="padding:10px;border-radius:10px;text-align:center;cursor:pointer">Импортировать JSON<input id="importSave" type="file" accept="application/json" style="display:none"></label></div><button class="secondary" id="resetCareer">Новая карьера / сброс</button><div id="saveInfo" class="notice"></div></div></section>
-</main></div><footer class="foot">TacticForge FM 2.0.0 · офлайн-режим · карьера без ограничения по году</footer></div>
-<div class="modal" id="modal"><div class="modalbox"><button class="secondary" id="modalClose" style="float:right">Закрыть</button><div id="modalContent"></div></div></div>
-<script src="./data/world.js"></script>
-<script src="./js/tacticforge_match_engine.js"></script>
-<script src="./js/tacticforge_match_fx.js"></script>
-<script src="./app.js"></script>
-</body></html>
+/* TacticForge FM 2D Match FX Layer
+ * Visual effects module for TacticForgeMatchEngine (0.2.0-core).
+ * Integrates through window.TacticForgeMatchFX.
+ */
+(function (global) {
+  "use strict";
+
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  class MatchFX {
+    constructor(engine, options) {
+      if (!engine || !engine.ctx) {
+        throw new Error("MatchFX requires a MatchEngine instance.");
+      }
+
+      this.engine = engine;
+      this.ctx = engine.ctx;
+      this.options = Object.assign({
+        duration: 0.75,
+        bannerDuration: 1.45,
+        showBanners: true
+      }, options || {});
+
+      this.effects = [];
+      this.banners = [];
+      this.lastTick = 0;
+    }
+
+    pushFx(fx) {
+      if (!fx || !fx.type) return;
+      const now = typeof performance !== "undefined" && performance.now
+        ? performance.now()
+        : Date.now();
+      const ttl = fx.type === "goal" ? 1.5 : this.options.duration;
+
+      this.effects.push(Object.assign({}, fx, {
+        age: 0,
+        ttl,
+        createdAt: now
+      }));
+
+      if (this.options.showBanners && (fx.type === "goal" || fx.type === "save")) {
+        const isGoal = fx.type === "goal";
+        this.banners.push({
+          text: isGoal ? "ГОЛ!" : "СЕЙВ!",
+          subtext: fx.player && fx.player.name ? fx.player.name : "",
+          accent: isGoal ? "#ffd54f" : "#64b5f6",
+          age: 0,
+          ttl: this.options.bannerDuration
+        });
+      }
+    }
+
+    update(dt) {
+      const step = clamp(Number(dt) || 0, 0, 0.1);
+      if (step <= 0) return;
+
+      this.effects = this.effects.filter(item => {
+        item.age += step;
+        return item.age < item.ttl;
+      });
+
+      this.banners = this.banners.filter(banner => {
+        banner.age += step;
+        return banner.age < banner.ttl;
+      });
+    }
+
+    stepFrame() {
+      const now = typeof performance !== "undefined" && performance.now
+        ? performance.now()
+        : Date.now();
+      const dt = this.lastTick ? (now - this.lastTick) / 1000 : 1 / 60;
+      this.lastTick = now;
+      this.update(dt);
+    }
+
+    draw() {
+      this.stepFrame();
+      const c = this.ctx;
+      if (!c) return;
+
+      c.save();
+
+      this.effects.forEach(fx => {
+        const progress = clamp(fx.age / fx.ttl, 0, 1);
+        const alpha = 1 - progress;
+
+        if (fx.type === "pass" && fx.from && fx.to) {
+          c.strokeStyle = `rgba(255, 255, 255, ${(alpha * 0.65).toFixed(3)})`;
+          c.lineWidth = 2.2 * (1 - progress * 0.4);
+          c.setLineDash([7, 5]);
+          c.beginPath();
+          c.moveTo(fx.from.x, fx.from.y);
+          c.lineTo(fx.to.x, fx.to.y);
+          c.stroke();
+          c.setLineDash([]);
+        } else if (fx.type === "shot" && fx.from && fx.to) {
+          c.strokeStyle = `rgba(255, 193, 7, ${(alpha * 0.88).toFixed(3)})`;
+          c.lineWidth = 4 * (1 - progress * 0.35);
+          c.beginPath();
+          c.moveTo(fx.from.x, fx.from.y);
+          c.lineTo(fx.to.x, fx.to.y);
+          c.stroke();
+        } else if (fx.type === "intercept" && typeof fx.x === "number" && typeof fx.y === "number") {
+          const radius = 10 + progress * 24;
+          c.strokeStyle = `rgba(129, 212, 250, ${(alpha * 0.85).toFixed(3)})`;
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+          c.stroke();
+        } else if (fx.type === "save" && typeof fx.x === "number" && typeof fx.y === "number") {
+          const radius = 12 + progress * 28;
+          c.strokeStyle = `rgba(100, 181, 246, ${(alpha * 0.9).toFixed(3)})`;
+          c.lineWidth = 3;
+          c.beginPath();
+          c.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+          c.stroke();
+        } else if (fx.type === "goal" && typeof fx.x === "number" && typeof fx.y === "number") {
+          const radius = 16 + progress * 54;
+          c.strokeStyle = `rgba(255, 213, 79, ${(alpha * 0.95).toFixed(3)})`;
+          c.lineWidth = 4;
+          c.beginPath();
+          c.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+          c.stroke();
+        }
+      });
+
+      if (this.banners.length > 0) {
+        const banner = this.banners[this.banners.length - 1];
+        const progress = clamp(banner.age / banner.ttl, 0, 1);
+        const alpha = progress < 0.75 ? 1 : clamp((1 - progress) / 0.25, 0, 1);
+        const w = this.engine.width || 1050;
+        const h = this.engine.height || 680;
+        const boxW = 280;
+        const boxH = banner.subtext ? 64 : 46;
+        const x = (w - boxW) / 2;
+        const y = h * 0.22;
+
+        c.globalAlpha = alpha;
+        c.fillStyle = "rgba(8, 17, 30, 0.84)";
+        c.fillRect(x, y, boxW, boxH);
+
+        c.strokeStyle = banner.accent;
+        c.lineWidth = 2;
+        c.strokeRect(x, y, boxW, boxH);
+
+        c.fillStyle = banner.accent;
+        c.font = "bold 24px Arial";
+        c.textAlign = "center";
+        c.fillText(banner.text, w / 2, y + 29);
+
+        if (banner.subtext) {
+          c.fillStyle = "#ffffff";
+          c.font = "13px Arial";
+          c.fillText(banner.subtext, w / 2, y + 50);
+        }
+      }
+
+      c.restore();
+    }
+
+    clear() {
+      this.effects = [];
+      this.banners = [];
+    }
+  }
+
+  function attach(engine, options) {
+    const fx = new MatchFX(engine, options);
+    const prevOnFx = engine.settings.onFx;
+    const prevOnAfterDraw = engine.settings.onAfterDraw;
+
+    engine.settings.onFx = function (payload) {
+      fx.pushFx(payload);
+      if (typeof prevOnFx === "function") prevOnFx(payload);
+    };
+
+    engine.settings.onAfterDraw = function (eng) {
+      fx.draw();
+      if (typeof prevOnAfterDraw === "function") prevOnAfterDraw(eng);
+    };
+
+    return fx;
+  }
+
+  global.TacticForgeMatchFX = {
+    MatchFX,
+    attach,
+    version: "0.1.0-fx"
+  };
+})(window);
