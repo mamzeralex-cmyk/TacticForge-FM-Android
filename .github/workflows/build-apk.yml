@@ -35,6 +35,8 @@ jobs:
 
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           ls -la tfandroid/app/src/main/assets/js/
 
       - name: Set up Java 17
@@ -388,12 +390,12 @@ jobs:
             <script>
               window.__tfErrors = [];
               window.addEventListener("error", function (ev) {
-                const msg = (ev && ev.message ? ev.message : "Script error") +
+                var msg = (ev && ev.message ? ev.message : "Script error") +
                   (ev && ev.filename ? " (" + ev.filename.split("/").pop() + ":" + (ev.lineno || 0) + ")" : "");
                 window.__tfErrors.push(msg);
-                const logEl = document.getElementById("log");
+                var logEl = document.getElementById("log");
                 if (logEl) {
-                  const d = document.createElement("div");
+                  var d = document.createElement("div");
                   d.style.color = "#f87171";
                   d.textContent = "ERR: " + msg;
                   logEl.prepend(d);
@@ -405,37 +407,37 @@ jobs:
             <script>
               (function () {
                 "use strict";
-                const canvas = document.getElementById("matchCanvas");
-                const btnToggle = document.getElementById("btnToggle");
-                const btnSpeed = document.getElementById("btnSpeed");
-                const selFormation = document.getElementById("selFormation");
-                const selMentality = document.getElementById("selMentality");
-                const scoreText = document.getElementById("scoreText");
-                const minuteText = document.getElementById("minuteText");
-                const statusEl = document.getElementById("status");
-                const logEl = document.getElementById("log");
+                var canvas = document.getElementById("matchCanvas");
+                var btnToggle = document.getElementById("btnToggle");
+                var btnSpeed = document.getElementById("btnSpeed");
+                var selFormation = document.getElementById("selFormation");
+                var selMentality = document.getElementById("selMentality");
+                var scoreText = document.getElementById("scoreText");
+                var minuteText = document.getElementById("minuteText");
+                var statusEl = document.getElementById("status");
+                var logEl = document.getElementById("log");
 
-                let lastLogged = "";
-                const pushLog = (t, isErr) => {
+                var lastLogged = "";
+                var pushLog = function (t, isErr) {
                   if (!t || t === lastLogged) return;
                   lastLogged = t;
-                  const d = document.createElement("div");
+                  var d = document.createElement("div");
                   if (isErr) d.style.color = "#f87171";
                   d.textContent = t;
                   logEl.prepend(d);
                 };
 
-                const EngineCtor = window.TacticForgeMatchEngine
+                var EngineCtor = window.TacticForgeMatchEngine
                   ? (typeof window.TacticForgeMatchEngine === "function"
                       ? window.TacticForgeMatchEngine
                       : window.TacticForgeMatchEngine.MatchEngine)
                   : null;
 
-                let fx = null;
-                let running = true;
-                let speedMultiplier = 1;
-                let lastTime = performance.now();
-                let raf = null;
+                var fx = null;
+                var running = true;
+                var speedMultiplier = 1;
+                var lastTime = performance.now();
+                var raf = null;
 
                 function syncHud(snap) {
                   if (!snap) return;
@@ -445,7 +447,7 @@ jobs:
                   if (snap.lastEvent) pushLog(snap.lastEvent, false);
                 }
 
-                let engine = null;
+                var engine = null;
                 if (EngineCtor) {
                   try {
                     engine = new EngineCtor({
@@ -492,7 +494,7 @@ jobs:
                 });
 
                 function loop(now) {
-                  const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+                  var rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
                   lastTime = now;
                   if (engine) {
                     if (running) {
@@ -522,7 +524,7 @@ jobs:
                   syncHud(engine.getSnapshot());
                   raf = requestAnimationFrame(loop);
                 } else {
-                  const extraErr = window.__tfErrors && window.__tfErrors.length
+                  var extraErr = window.__tfErrors && window.__tfErrors.length
                     ? " (" + window.__tfErrors[window.__tfErrors.length - 1] + ")"
                     : "";
                   pushLog("Ошибка: движок матча не загружен" + extraErr, true);
@@ -664,12 +666,12 @@ jobs:
           <script id="tf-side-menu-script">
           (function () {
             "use strict";
-            const toggleBtn = document.getElementById("tf-side-menu-toggle");
-            const closeBtn = document.getElementById("tf-side-menu-close");
-            const backdrop = document.getElementById("tf-side-menu-backdrop");
-            const drawer = document.getElementById("tf-side-drawer");
-            const nextBtn = document.getElementById("tf-drawer-next-match");
-            const sectionsBox = document.getElementById("tf-drawer-sections");
+            var toggleBtn = document.getElementById("tf-side-menu-toggle");
+            var closeBtn = document.getElementById("tf-side-menu-close");
+            var backdrop = document.getElementById("tf-side-menu-backdrop");
+            var drawer = document.getElementById("tf-side-drawer");
+            var nextBtn = document.getElementById("tf-drawer-next-match");
+            var sectionsBox = document.getElementById("tf-drawer-sections");
 
             function setOpen(open) {
               if (!drawer || !backdrop) return;
@@ -680,35 +682,38 @@ jobs:
             function collectCareerNav() {
               if (!sectionsBox) return;
               sectionsBox.innerHTML = "";
-              const candidates = Array.from(document.querySelectorAll("nav a, nav button, header a, header button, [role='tab']"));
-              const seen = new Set();
-              let added = 0;
+              var candidates = Array.from(document.querySelectorAll("nav a, nav button, header a, header button, [role='tab']"));
+              var seen = new Set();
+              var added = 0;
 
-              for (const el of candidates) {
+              for (var i = 0; i < candidates.length; i++) {
                 if (added >= 8) break;
+                var el = candidates[i];
                 if (drawer && drawer.contains(el)) continue;
                 if (el === toggleBtn) continue;
-                const txt = (el.textContent || "").trim();
+                var txt = (el.textContent || "").trim();
                 if (!txt || txt.length > 24) continue;
-                const lower = txt.toLowerCase();
-                if (lower.includes("следующий матч") || lower.includes("2d-матч")) continue;
+                var lower = txt.toLowerCase();
+                if (lower.indexOf("следующий матч") !== -1 || lower.indexOf("2d-матч") !== -1) continue;
                 if (seen.has(lower)) continue;
                 seen.add(lower);
                 added += 1;
 
-                const b = document.createElement("button");
-                b.type = "button";
-                b.className = "tf-drawer-btn";
-                b.textContent = txt;
-                b.addEventListener("click", function () {
-                  el.click();
-                  setOpen(false);
-                });
-                sectionsBox.appendChild(b);
+                (function (targetEl, labelText) {
+                  var b = document.createElement("button");
+                  b.type = "button";
+                  b.className = "tf-drawer-btn";
+                  b.textContent = labelText;
+                  b.addEventListener("click", function () {
+                    targetEl.click();
+                    setOpen(false);
+                  });
+                  sectionsBox.appendChild(b);
+                })(el, txt);
               }
 
               if (added === 0) {
-                const empty = document.createElement("div");
+                var empty = document.createElement("div");
                 empty.style.cssText = "font-size:12px;color:#64748b;padding:4px;";
                 empty.textContent = "Главный экран карьеры";
                 sectionsBox.appendChild(empty);
@@ -725,12 +730,16 @@ jobs:
             if (nextBtn) {
               nextBtn.addEventListener("click", function () {
                 setOpen(false);
-                const all = Array.from(document.querySelectorAll("button, a, [role='button']"));
-                const orig = all.find(function (el) {
-                  if (drawer && drawer.contains(el)) return false;
-                  const t = (el.textContent || "").trim().toLowerCase();
-                  return t.includes("следующий матч");
-                });
+                var all = Array.from(document.querySelectorAll("button, a, [role='button']"));
+                var orig = null;
+                for (var i = 0; i < all.length; i++) {
+                  if (drawer && drawer.contains(all[i])) continue;
+                  var t = (all[i].textContent || "").trim().toLowerCase();
+                  if (t.indexOf("следующий матч") !== -1) {
+                    orig = all[i];
+                    break;
+                  }
+                }
                 if (orig) orig.click();
               });
             }
