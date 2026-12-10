@@ -1299,6 +1299,7 @@ jobs:
                 pressing:livePress?livePress.value:"normal",
                 tempo:liveTempo?liveTempo.value:"normal"
               });
+              renderRoleControls("tfPlayerRoleControls");
               pushLog("Тренер изменил тактику: "+(liveMentality?liveMentality.options[liveMentality.selectedIndex].text:"Баланс")+", "+(liveStyle?liveStyle.options[liveStyle.selectedIndex].text:"Контроль мяча"));
               if(!running)engine.draw();
             }
