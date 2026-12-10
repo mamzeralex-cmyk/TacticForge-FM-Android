@@ -822,19 +822,31 @@
           }
         } else {
           // Out of possession: one player presses, the next screens the passing lane.
+          // Keep the block compact around the ball while preserving each player's line.
+          var compactness = isDefenderRole(p.role) ? 0.20 : (isMidfielderRole(p.role) ? 0.30 : 0.12);
+          zoneNormY = clamp(zoneNormY * (1 - compactness) + ballNormY * compactness, 0.09, 0.91);
+          if (owner) {
+            var ballCarrierNormX = clamp((owner.x - self.padX) / self.pitchWidth, 0, 1);
+            var linePull = isDefenderRole(p.role) ? 0.10 : 0.055;
+            zoneNormX = clamp(zoneNormX * (1 - linePull) + ballCarrierNormX * linePull, 0.12, 0.82);
+          }
           if (isDefenderRole(p.role)) {
             zoneNormX = clamp(p.baseNormX - 0.025 * dirSign, 0.12, 0.73);
           }
           if (closestBySide[p.side] && closestBySide[p.side].id === p.id) {
             var pressRange = profile.pressRadius * 1.65;
             if (dist(p, self.ball) < pressRange) {
-              tx = self.ball.x;
-              ty = self.ball.y;
+              // Approach from the goal side instead of running directly into the carrier.
+              var pressDx = ownGoal.x - self.ball.x;
+              var pressDy = ownGoal.y - self.ball.y;
+              var pressLen = Math.hypot(pressDx, pressDy) || 1;
+              tx = self.ball.x + (pressDx / pressLen) * 20;
+              ty = self.ball.y + (pressDy / pressLen) * 20;
             }
           } else if (secondBySide[p.side] && secondBySide[p.side].id === p.id && owner) {
-            // Cover the direct route from the ball carrier to the defending goal.
-            tx = owner.x + (ownGoal.x - owner.x) * 0.34;
-            ty = owner.y + (self.height / 2 - owner.y) * 0.18;
+            // The second defender screens the forward passing lane and protects the centre.
+            tx = owner.x + (ownGoal.x - owner.x) * 0.38;
+            ty = owner.y + (self.height / 2 - owner.y) * 0.24;
           }
         }
 
