@@ -1077,6 +1077,7 @@ jobs:
               running = false;
               stopLoop();
               populatePreMatchHub();
+              if (viewingModeSelect) viewingModeSelect.disabled = false;
               if (!currentFixture) {
                 pushLog("В календаре больше нет предстоящих матчей.");
               } else {
@@ -1275,6 +1276,7 @@ jobs:
               pushLog("Матч карьеры: " + currentClub + " — " + currentRival.name);
 
               viewingMode = viewingModeSelect ? viewingModeSelect.value : "highlights";
+              if (viewingModeSelect) viewingModeSelect.disabled = true;
               lastObservedMatchEvent = "";
               running = true;
               speed = viewingMode === "highlights" ? 4 : 1;
