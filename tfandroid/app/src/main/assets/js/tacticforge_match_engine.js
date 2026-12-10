@@ -432,6 +432,41 @@
       this.ball.y = this.ball.startY + (this.ball.endY - this.ball.startY) * smoothT;
       this.ball.z = Math.sin(t * Math.PI) * (this.ball.arcHeight || 0);
 
+      // Intercept passes while the ball is travelling, not only at the destination.
+      if (this.pendingAction && this.pendingAction.type === "pass") {
+        var receiver = this.pendingAction.target;
+        var interceptors = this.players.filter(function (p) {
+          return receiver && p.side !== receiver.side && p.role !== "GK";
+        });
+        var bestInterceptor = null;
+        var bestDistance = 18;
+        for (var ii = 0; ii < interceptors.length; ii++) {
+          var candidate = interceptors[ii];
+          var candidateDistance = dist(candidate, this.ball);
+          if (candidateDistance < bestDistance) {
+            bestDistance = candidateDistance;
+            bestInterceptor = candidate;
+          }
+        }
+        if (bestInterceptor) {
+          var receiverSkill = receiver ? (receiver.passing || receiver.rating || 76) : 76;
+          var tackleSkill = bestInterceptor.rating || 76;
+          var interceptionChance = clamp(0.18 + (tackleSkill - receiverSkill) * 0.006, 0.08, 0.42);
+          if (Math.random() < interceptionChance * Math.min(1, safeDt * 18)) {
+            var interceptedPasser = this.pendingAction.passer;
+            this.pendingAction = null;
+            this.ball.inFlight = false;
+            this.ball.passToId = null;
+            this.ball.ownerId = bestInterceptor.id;
+            this.ball.z = 0;
+            this.dribbleTimer = 0;
+            this.actionCooldown = 0.42;
+            this.recordEvent(this.getMinute() + "' Перехват в центре поля: " + bestInterceptor.name);
+            return;
+          }
+        }
+      }
+
       if (t >= 1) this.resolveBallArrival();
       return;
     }
@@ -536,6 +571,8 @@
       }, 999);
       var openBonus = clamp(nearestOppToMate * 0.85, 0, 95);
       var laneBonus = self.hasClearLane(passer, mate, passer.side) ? 60 : -75;
+      var receiverRoleBonus = isAttackerRole(mate.role) && forwardGain > 5 ? 24 : 0;
+      var pressuredReceiverPenalty = nearestOppToMate < 24 ? -55 : 0;
 
       var backPassPenalty = 0;
       if (forwardGain < -10) {
@@ -552,6 +589,8 @@
           lineProgressionBonus +
           openBonus +
           laneBonus +
+          receiverRoleBonus +
+          pressuredReceiverPenalty +
           switchFlankBonus +
           backPassPenalty +
           distancePenalty -
@@ -792,6 +831,28 @@
         p.y += (dy / d) * stepDist;
       }
     });
+
+    // Lightweight separation keeps teammates from occupying the same spot.
+    for (var i = 0; i < this.players.length; i++) {
+      for (var j = i + 1; j < this.players.length; j++) {
+        var a = this.players[i];
+        var b = this.players[j];
+        var dx2 = b.x - a.x;
+        var dy2 = b.y - a.y;
+        var d2 = Math.hypot(dx2, dy2);
+        if (d2 > 0 && d2 < 23) {
+          var push = (23 - d2) * 0.22;
+          var px = (dx2 / d2) * push;
+          var py = (dy2 / d2) * push;
+          if (a.id !== this.ball.ownerId) { a.x -= px; a.y -= py; }
+          if (b.id !== this.ball.ownerId) { b.x += px; b.y += py; }
+          a.x = clamp(a.x, this.padX + 8, this.padX + this.pitchWidth - 8);
+          b.x = clamp(b.x, this.padX + 8, this.padX + this.pitchWidth - 8);
+          a.y = clamp(a.y, this.padY + 8, this.padY + this.pitchHeight - 8);
+          b.y = clamp(b.y, this.padY + 8, this.padY + this.pitchHeight - 8);
+        }
+      }
+    }
   };
 
   MatchEngine.prototype.drawPitch = function (ctx) {
