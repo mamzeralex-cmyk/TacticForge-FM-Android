@@ -945,8 +945,10 @@ jobs:
                 canvas: canvas,
                 width: canvas.width,
                 height: canvas.height,
-                homeFormation: selForm ? selForm.value : "4-3-3",
-                homeMentality: selMent ? selMent.value : "balanced",
+                homeFormation: currentFixture.homeId === window.TFGame.state.managedClubId ? (selForm ? selForm.value : "4-3-3") : "4-3-3",
+                awayFormation: currentFixture.awayId === window.TFGame.state.managedClubId ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
+                homeMentality: currentFixture.homeId === window.TFGame.state.managedClubId ? (selMent ? selMent.value : "balanced") : "balanced",
+                awayMentality: currentFixture.awayId === window.TFGame.state.managedClubId ? (selMent ? selMent.value : "balanced") : "balanced",
                 homePlayers: buildEnginePlayers(currentFixture.homeId),
                 awayPlayers: buildEnginePlayers(currentFixture.awayId),
                 onMatchEnd: function (snap) {
@@ -1036,7 +1038,7 @@ jobs:
             if (selForm) {
               selForm.addEventListener("change", function () {
                 if (engine && typeof engine.setTeamTactic === "function") {
-                  engine.setTeamTactic("home", { formation: selForm.value });
+                  engine.setTeamTactic(currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home", { formation: selForm.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
                 }
                 populatePreMatchHub();
@@ -1046,7 +1048,7 @@ jobs:
             if (selMent) {
               selMent.addEventListener("change", function () {
                 if (engine && typeof engine.setTeamTactic === "function") {
-                  engine.setTeamTactic("home", { mentality: selMent.value });
+                  engine.setTeamTactic(currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home", { mentality: selMent.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
                 }
                 populatePreMatchHub();
