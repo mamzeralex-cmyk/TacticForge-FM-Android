@@ -807,24 +807,49 @@
           // Possession: create passing angles and make purposeful runs beyond the ball.
           var blendToBall = isAttackerRole(p.role) ? 0.30 : (isMidfielderRole(p.role) ? 0.22 : 0.12);
           zoneNormX = clamp(zoneNormX * (1 - blendToBall) + ballNormX * blendToBall + 0.045 * dirSign, 0.14, 0.91);
-          zoneNormY = clamp(zoneNormY + Math.sin(self.matchSeconds * 0.48 + p.number) * 0.045, 0.10, 0.90);
+          // Keep distinct attacking lanes: wide players stretch the pitch while central players stagger.
+          var laneSide = p.baseNormY < 0.5 ? -1 : 1;
+          var wideRole = p.role === "LW" || p.role === "RW" || p.role === "LM" || p.role === "RM";
+          var laneWidth = wideRole ? 0.085 : (isMidfielderRole(p.role) ? 0.025 : 0.012);
+          zoneNormY = clamp(
+            zoneNormY + laneSide * laneWidth + Math.sin(self.matchSeconds * 0.32 + p.number) * 0.012,
+            0.07, 0.93
+          );
 
           if (isAttackerRole(p.role)) {
-            var runDistance = p.role === "ST" ? 0.105 : 0.075;
+            var runDistance = p.role === "ST" ? 0.125 : 0.085;
             var ballAhead = (ballNormX - p.baseNormX) * dirSign;
-            zoneNormX = clamp(zoneNormX + dirSign * (ballAhead > 0.12 ? runDistance : runDistance * 0.55), 0.15, 0.94);
-            // Wingers stretch the pitch; central forwards attack the space between defenders.
-            if (p.role === "LW" || p.role === "LAM") zoneNormY = clamp(zoneNormY - 0.035, 0.08, 0.92);
-            if (p.role === "RW" || p.role === "RAM") zoneNormY = clamp(zoneNormY + 0.035, 0.08, 0.92);
+            var runTrigger = ballAhead > 0.08 ? runDistance : runDistance * 0.45;
+            // Make diagonal runs beyond the ball without dragging every attacker into the same lane.
+            zoneNormX = clamp(zoneNormX + dirSign * runTrigger, 0.15, 0.95);
+            if (p.role === "LW" || p.role === "LAM") {
+              zoneNormY = clamp(zoneNormY - (p.role === "LW" ? 0.025 : 0.012), 0.06, 0.94);
+            }
+            if (p.role === "RW" || p.role === "RAM") {
+              zoneNormY = clamp(zoneNormY + (p.role === "RW" ? 0.025 : 0.012), 0.06, 0.94);
+            }
+            if (p.role === "ST") {
+              // Centre-forward alternates between the central channel and a shoulder run.
+              zoneNormY = clamp(zoneNormY + Math.sin(self.matchSeconds * 0.22 + p.number) * 0.035, 0.20, 0.80);
+            }
           } else if (isMidfielderRole(p.role)) {
-            var supportDirection = (p.role === "CDM" ? 0.015 : 0.045) * dirSign;
-            zoneNormX = clamp(zoneNormX + supportDirection, 0.13, 0.88);
+            var supportDirection = (p.role === "CDM" ? 0.005 : (p.role === "CAM" ? 0.065 : 0.035)) * dirSign;
+            zoneNormX = clamp(zoneNormX + supportDirection, 0.13, 0.90);
+          } else if (p.role === "LB" || p.role === "RB") {
+            // Full-backs provide a measured overlap when the team is established in possession.
+            var ballInAdvancedHalf = (ballNormX - 0.48) * dirSign > 0;
+            if (ballInAdvancedHalf) zoneNormX = clamp(zoneNormX + dirSign * 0.055, 0.14, 0.86);
           }
         } else {
           // Out of possession: one player presses, the next screens the passing lane.
           // Keep the block compact around the ball while preserving each player's line.
-          var compactness = isDefenderRole(p.role) ? 0.20 : (isMidfielderRole(p.role) ? 0.30 : 0.12);
-          zoneNormY = clamp(zoneNormY * (1 - compactness) + ballNormY * compactness, 0.09, 0.91);
+          var compactness = isDefenderRole(p.role) ? 0.14 : (isMidfielderRole(p.role) ? 0.24 : 0.08);
+          var defensiveLaneSide = p.baseNormY < 0.5 ? -1 : 1;
+          var defensiveWidth = (p.role === "LB" || p.role === "RB" || p.role === "LW" || p.role === "RW") ? 0.035 : 0.008;
+          zoneNormY = clamp(
+            zoneNormY * (1 - compactness) + ballNormY * compactness + defensiveLaneSide * defensiveWidth,
+            0.08, 0.92
+          );
           if (owner) {
             var ballCarrierNormX = clamp((owner.x - self.padX) / self.pitchWidth, 0, 1);
             var linePull = isDefenderRole(p.role) ? 0.10 : 0.055;
