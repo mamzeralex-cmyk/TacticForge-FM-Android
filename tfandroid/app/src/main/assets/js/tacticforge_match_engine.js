@@ -1128,64 +1128,78 @@
     var right = Math.min(w - 5, this.padX + this.pitchWidth + 56);
     var top = 5;
     var bottom = Math.min(h - 5, this.padY + this.pitchHeight + 58);
+    var pitchBottom = this.padY + this.pitchHeight;
 
-    // Dark stadium bowl and illuminated stand tiers.
-    ctx.fillStyle = "#101827";
+    // Stadium bowl, stand tiers and roof beams.
+    ctx.fillStyle = "#0b1422";
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#263449";
-    ctx.fillRect(left, top, right - left, bottom - top);
-    ctx.fillStyle = "#34445a";
-    ctx.fillRect(left + 5, top + 5, right - left - 10, 12);
-    ctx.fillRect(left + 5, bottom - 17, right - left - 10, 12);
-    ctx.fillRect(left + 5, top + 5, 12, bottom - top - 10);
-    ctx.fillRect(right - 17, top + 5, 12, bottom - top - 10);
+    ctx.fillRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
+    ctx.fillStyle = "#40516a";
+    ctx.fillRect(left + 5, top + 5, Math.max(1, right - left - 10), 12);
+    ctx.fillRect(left + 5, bottom - 17, Math.max(1, right - left - 10), 12);
+    ctx.fillRect(left + 5, top + 5, 12, Math.max(1, bottom - top - 10));
+    ctx.fillRect(right - 17, top + 5, 12, Math.max(1, bottom - top - 10));
+    ctx.fillStyle = "#718096";
+    ctx.fillRect(left + 20, top + 20, 3, 5);
+    ctx.fillRect(right - 23, top + 20, 3, 5);
 
-    // Deterministic crowd dots: red, blue and neutral supporters.
-    var colors = ["#dc5265", "#4778b8", "#e7eaf0", "#d7a85a", "#8b9bb0"];
-    var crowdSeed = 17;
-    function nextCrowd() {
-      crowdSeed = (crowdSeed * 9301 + 49297) % 233280;
-      return crowdSeed / 233280;
+    // Crowd sectors: home colours on the left, away colours on the right.
+    var homeCrowd = ["#dc5265", "#b83250", "#e7eaf0", "#d7a85a"];
+    var awayCrowd = ["#4778b8", "#285b99", "#e7eaf0", "#d7a85a"];
+    var seed = 17;
+    function random() {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
     }
-    function supporter(x, y) {
+    function supporter(x, y, palette) {
       ctx.beginPath();
-      ctx.arc(x, y, 1.4 + nextCrowd() * 1.25, 0, Math.PI * 2);
-      ctx.fillStyle = colors[Math.floor(nextCrowd() * colors.length)];
+      ctx.arc(x, y, 1.3 + random() * 1.35, 0, Math.PI * 2);
+      ctx.fillStyle = palette[Math.floor(random() * palette.length)];
       ctx.fill();
     }
     for (var x = left + 22; x < right - 18; x += 10) {
-      for (var ty = 24; ty < Math.max(25, this.padY - 12); ty += 9) supporter(x, ty);
-      for (var by = this.padY + this.pitchHeight + 10; by < bottom - 23; by += 9) supporter(x, by);
+      var palette = x < (left + right) / 2 ? homeCrowd : awayCrowd;
+      for (var ty = 24; ty < Math.max(25, this.padY - 12); ty += 9) supporter(x, ty, palette);
+      for (var by = pitchBottom + 10; by < bottom - 23; by += 9) supporter(x, by, palette);
     }
     for (var y = top + 22; y < bottom - 18; y += 10) {
-      for (var lx = left + 22; lx < this.padX - 12; lx += 9) supporter(lx, y);
-      for (var rx = this.padX + this.pitchWidth + 12; rx < right - 18; rx += 9) supporter(rx, y);
+      for (var lx = left + 22; lx < this.padX - 12; lx += 9) supporter(lx, y, homeCrowd);
+      for (var rx = this.padX + this.pitchWidth + 12; rx < right - 18; rx += 9) supporter(rx, y, awayCrowd);
     }
 
-    // Dugouts with seats and substitutes on the near touchline.
-    var benchY = Math.min(h - 42, this.padY + this.pitchHeight + 24);
-    var benchW = Math.min(230, this.pitchWidth * 0.34);
-    var benchX = (w - benchW) / 2;
-    ctx.fillStyle = "rgba(7, 13, 24, 0.96)";
-    ctx.fillRect(benchX - 9, benchY - 5, benchW + 18, 30);
-    ctx.strokeStyle = "#9aa9bd";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(benchX - 9, benchY - 5, benchW + 18, 30);
-    ctx.fillStyle = "#64748b";
-    ctx.fillRect(benchX, benchY + 15, benchW, 4);
-    for (var bi = 0; bi < 10; bi++) {
-      var bx = benchX + 8 + bi * ((benchW - 16) / 9);
-      ctx.fillStyle = bi < 5 ? "#dc5265" : "#4778b8";
-      ctx.beginPath();
-      ctx.arc(bx, benchY + 7, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#dbe4ef";
-      ctx.fillRect(bx - 3, benchY + 12, 6, 3);
-    }
-    ctx.font = "bold 8px Arial";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#dbe4ef";
-    ctx.fillText("HOME / AWAY BENCH", w / 2, Math.min(h - 7, benchY + 37));
+    // Two separate dugouts, each with five visible substitute silhouettes.
+    var benchY = Math.min(h - 48, pitchBottom + 17);
+    var benchW = Math.max(74, Math.min(150, this.pitchWidth * 0.27));
+    var gap = Math.max(10, Math.min(26, this.pitchWidth * 0.05));
+    var totalW = benchW * 2 + gap;
+    var firstX = Math.max(4, (w - totalW) / 2);
+    var teams = [
+      { x: firstX, color: "#dc5265", label: "HOME SUBS" },
+      { x: firstX + benchW + gap, color: "#4778b8", label: "AWAY SUBS" }
+    ];
+    teams.forEach(function (team) {
+      ctx.fillStyle = "rgba(7, 13, 24, 0.98)";
+      ctx.fillRect(team.x, benchY, benchW, 24);
+      ctx.strokeStyle = team.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(team.x, benchY, benchW, 24);
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(team.x + 5, benchY + 16, benchW - 10, 3);
+      for (var i = 0; i < 5; i++) {
+        var sx = team.x + 12 + i * ((benchW - 24) / 4);
+        ctx.beginPath();
+        ctx.arc(sx, benchY + 7, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = team.color;
+        ctx.fill();
+        ctx.fillStyle = "#dbe4ef";
+        ctx.fillRect(sx - 2.5, benchY + 11, 5, 4);
+      }
+      ctx.font = "bold 7px Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(team.label, team.x + benchW / 2, Math.min(h - 5, benchY + 34));
+    });
   };
 
   MatchEngine.prototype.drawPitch = function (ctx) {
