@@ -1,5 +1,5 @@
 
-/* TACTICFORGE FM — LANDSCAPE UI 2.0 */
+/* TACTICFORGE FM — LANDSCAPE UI 3.0 */
 
 :root {
   color-scheme: dark;
@@ -20,79 +20,100 @@
 
 html,
 body {
-  min-width: 100%;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100%;
   min-height: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
   background: var(--tf-bg);
   color: var(--tf-text);
 }
 
 body {
-  overflow-x: hidden;
+  overflow-x: hidden !important;
   font-family: Arial, sans-serif;
 }
 
-/* Верхняя панель навигации */
+/* ГЛАВНАЯ НАВИГАЦИЯ — СВЕРХУ */
 
 #tf-fm-rail {
-  position: fixed;
-  inset: 0 0 auto 0;
-  width: 100%;
-  height: 62px;
-  padding: 5px 12px;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
-  background: rgba(8, 14, 24, .97);
-  border: 0;
-  border-bottom: 1px solid var(--tf-line);
-  backdrop-filter: blur(14px);
-  z-index: 99996;
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 58px !important;
+  min-height: 58px !important;
+  padding: 4px 10px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 7px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  white-space: nowrap !important;
+  background: rgba(8, 14, 24, .98) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--tf-line) !important;
+  z-index: 99996 !important;
+  scrollbar-width: none;
+}
+
+#tf-fm-rail::-webkit-scrollbar {
+  display: none;
 }
 
 #tfCareerNavGroup {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
+  justify-content: flex-start !important;
   gap: 6px !important;
-  width: auto !important;
-  flex: 0 0 auto;
+  width: max-content !important;
+  flex: 0 0 auto !important;
 }
 
 .tf-fm-rail-btn {
-  position: relative;
-  width: auto;
-  min-width: 68px;
-  min-height: 46px;
-  padding: 5px 11px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--tf-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .2px;
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 66px !important;
+  height: 48px !important;
+  min-height: 44px !important;
+  padding: 4px 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--tf-muted) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  text-align: center !important;
 }
 
 .tf-fm-rail-btn .ico {
-  font-size: 17px;
+  font-size: 17px !important;
+  line-height: 1.2 !important;
 }
 
 .tf-fm-rail-btn.active {
-  color: #fff;
-  background: rgba(56, 214, 174, .12);
-  border-color: rgba(56, 214, 174, .35);
+  color: #fff !important;
+  background: rgba(56, 214, 174, .13) !important;
+  border-color: rgba(56, 214, 174, .35) !important;
 }
 
 .tf-fm-rail-btn.active::before {
   content: "";
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 9px;
+  right: 9px;
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
@@ -100,36 +121,48 @@ body {
 }
 
 .tf-fm-rail-sep {
-  width: 1px;
-  height: 34px;
-  margin: 0 5px;
-  flex: 0 0 1px;
-  background: var(--tf-line);
+  width: 1px !important;
+  height: 32px !important;
+  margin: 0 4px !important;
+  flex: 0 0 1px !important;
+  background: var(--tf-line) !important;
 }
+
+/* УБИРАЕМ СТАРЫЙ ОТСТУП СЛЕВА */
 
 body.tf-fm-has-rail {
-  padding: 70px 0 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 58px 0 0 !important;
 }
 
-/* Основное окно */
+/* ОСНОВНОЙ ЭКРАН */
 
 #tf-career-match-modal {
-  position: fixed;
-  inset: 62px 0 0;
-  padding: 12px;
-  overflow-y: auto;
-  background: var(--tf-bg);
-  color: var(--tf-text);
+  position: fixed !important;
+  top: 58px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 10px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: var(--tf-bg) !important;
+  color: var(--tf-text) !important;
 }
 
 .tf-cm-box {
-  width: 100%;
-  max-width: none;
-  min-height: calc(100% - 20px);
-  margin: 0 auto;
-  padding: 14px;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 12px !important;
   border: 1px solid var(--tf-line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--tf-panel);
 }
 
@@ -138,38 +171,39 @@ body.tf-fm-has-rail {
   top: 0;
   z-index: 5;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
   border: 1px solid var(--tf-line);
-  border-radius: 9px;
-  background: rgba(13, 24, 39, .96);
-  backdrop-filter: blur(12px);
+  border-radius: 8px;
+  background: rgba(13, 24, 39, .97);
 }
 
 .tf-cm-title {
   color: #fff;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
 }
 
 .tf-cm-sub {
   color: var(--tf-muted);
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .tf-cm-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .tf-cm-box button,
 .tf-cm-box select {
-  min-height: 34px;
-  padding: 7px 12px;
+  min-height: 32px;
+  padding: 6px 10px;
   border: 1px solid #354a61;
   border-radius: 7px;
   background: var(--tf-panel2);
@@ -184,31 +218,33 @@ body.tf-fm-has-rail {
   color: #06251e;
 }
 
-/* Двухколоночная компоновка */
+/* ДВЕ КОЛОНКИ В ГОРИЗОНТАЛЬНОМ РЕЖИМЕ */
 
 .tf-hub-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: 14px;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
 }
 
 .tf-hub-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .tf-hub-card {
   min-width: 0;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--tf-line);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--tf-panel2);
 }
 
 .tf-hub-comp {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: var(--tf-accent);
   font-size: 10px;
   font-weight: 800;
@@ -217,7 +253,7 @@ body.tf-fm-has-rail {
 
 .tf-team-name {
   color: #fff;
-  font-size: clamp(16px, 1.6vw, 23px);
+  font-size: clamp(15px, 1.8vw, 22px);
   font-weight: 800;
 }
 
@@ -231,8 +267,8 @@ body.tf-fm-has-rail {
 }
 
 .tf-mini-pitch {
-  min-height: 145px;
-  padding: 10px;
+  min-height: 130px;
+  padding: 9px;
   border: 1px solid #28644d;
   border-radius: 8px;
   background: linear-gradient(135deg, #176342, #10452f);
@@ -258,11 +294,12 @@ body.tf-fm-has-rail {
 
 #tfCareerCanvas {
   display: block;
-  width: 100%;
-  max-height: calc(100vh - 180px);
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: calc(100dvh - 145px);
   object-fit: contain;
   border: 1px solid var(--tf-line);
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .tf-cm-stats,
@@ -273,39 +310,41 @@ body.tf-fm-has-rail {
   color: #d7e2ed;
 }
 
-/* Компактные экраны в горизонтальном режиме */
+/* ПЛАНШЕТЫ И НЕБОЛЬШИЕ ЭКРАНЫ */
 
 @media (orientation: landscape) and (max-height: 520px) {
   #tf-fm-rail {
-    height: 54px;
-    padding: 3px 8px;
+    height: 50px !important;
+    min-height: 50px !important;
+    padding: 2px 7px !important;
   }
 
   .tf-fm-rail-btn {
-    min-height: 42px;
+    height: 44px !important;
+    min-height: 40px !important;
   }
 
   body.tf-fm-has-rail {
-    padding-top: 60px !important;
+    padding-top: 50px !important;
   }
 
   #tf-career-match-modal {
-    top: 54px;
-    padding: 7px;
+    top: 50px !important;
+    padding: 6px !important;
   }
 
   .tf-cm-box {
-    padding: 8px;
+    padding: 8px !important;
   }
 
   .tf-cm-topbar {
-    padding: 6px 9px;
+    padding: 6px 8px;
     margin-bottom: 7px;
   }
 
   .tf-hub-grid,
   .tf-hub-col {
-    gap: 8px;
+    gap: 7px !important;
   }
 
   .tf-hub-card {
@@ -313,6 +352,6 @@ body.tf-fm-has-rail {
   }
 
   .tf-mini-pitch {
-    min-height: 105px;
+    min-height: 100px;
   }
 }
