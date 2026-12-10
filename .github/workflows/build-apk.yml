@@ -426,6 +426,118 @@ jobs:
               max-height: 95px;
               overflow-y: auto;
             }
+            /* Compact landscape match layout: pitch first, controls in a side panel. */
+            #tf-career-match-modal {
+              left: 72px;
+              padding: 5px;
+              overflow: hidden;
+            }
+            .tf-cm-box {
+              max-width: none;
+              width: 100%;
+              min-height: calc(100vh - 10px);
+              box-sizing: border-box;
+              padding: 6px;
+              border-radius: 7px;
+            }
+            .tf-cm-topbar {
+              padding: 5px 8px;
+              gap: 5px;
+              margin-bottom: 6px;
+            }
+            .tf-cm-title { font-size: 12px; }
+            .tf-cm-sub { font-size: 9px; }
+            .tf-cm-actions { gap: 4px; }
+            .tf-cm-box button, .tf-cm-box select {
+              padding: 4px 7px;
+              font-size: 10px;
+            }
+            .tf-cm-bar {
+              gap: 5px;
+              margin-bottom: 5px;
+            }
+            .tf-cm-score {
+              padding: 3px 7px;
+              font-size: 12px;
+            }
+            #tf-live-stage:not(.hidden) {
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) minmax(205px, 26%);
+              grid-template-rows: auto minmax(0, 1fr) auto auto;
+              gap: 5px 8px;
+              align-items: start;
+            }
+            #tf-live-stage .tf-cm-bar { grid-column: 1 / -1; }
+            #tfCareerCanvas {
+              grid-column: 1;
+              grid-row: 2;
+              width: 100%;
+              max-height: calc(100vh - 145px);
+              object-fit: contain;
+              border-radius: 5px;
+            }
+            #tfPlayerRoleControls {
+              grid-column: 2;
+              grid-row: 2 / span 3;
+              display: grid !important;
+              grid-template-columns: minmax(0, 1fr) !important;
+              gap: 4px !important;
+              margin: 0;
+              padding: 5px;
+              max-height: calc(100vh - 145px);
+              overflow-y: auto;
+              align-content: start;
+              font-size: 10px;
+            }
+            #tfPlayerRoleControls strong {
+              position: sticky;
+              top: -5px;
+              z-index: 2;
+              padding: 3px 0;
+              background: #0d1526;
+              font-size: 9px;
+            }
+            #tfPlayerRoleControls select {
+              width: 100%;
+              min-width: 0;
+              padding: 3px 5px;
+              font-size: 9px;
+            }
+            #tf-live-stage .tf-cm-stats:not(#tfPlayerRoleControls) {
+              grid-column: 1;
+              grid-row: 3;
+              margin-top: 0;
+              padding: 5px 7px;
+              gap: 5px;
+              font-size: 10px;
+            }
+            #tf-live-stage .tf-cm-log {
+              grid-column: 1;
+              grid-row: 4;
+              margin-top: 0;
+              padding: 5px 7px;
+              max-height: 48px;
+              font-size: 10px;
+            }
+            @media (max-width: 680px) {
+              #tf-career-match-modal { left: 68px; padding: 3px; }
+              #tf-live-stage:not(.hidden) {
+                grid-template-columns: minmax(0, 1fr) minmax(165px, 31%);
+                gap: 4px;
+              }
+              #tfPlayerRoleControls {
+                max-height: calc(100vh - 125px);
+              }
+              #tfCareerCanvas {
+                max-height: calc(100vh - 125px);
+              }
+            }
+            @media (max-height: 430px) {
+              .tf-cm-topbar { padding: 3px 6px; margin-bottom: 3px; }
+              #tfCareerCanvas { max-height: calc(100vh - 112px); }
+              #tfPlayerRoleControls { max-height: calc(100vh - 112px); }
+              .tf-cm-log { display: none; }
+            }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
