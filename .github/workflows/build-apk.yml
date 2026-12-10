@@ -50,25 +50,38 @@ jobs:
           set -euo pipefail
           ARCHIVE="TacticForge-FM-2.0.0-Repository-Update.zip"
           test -f "$ARCHIVE"
+          rm -rf project
           mkdir -p project
           unzip -q -o "$ARCHIVE" -d project
+          find project -maxdepth 5 -not -path '*/.*'
 
       - name: Copy JS modules
         run: |
           set -euo pipefail
-          ASSETS_DIR=$(find project -type d -path "*/app/src/main/assets" | head -n 1)
-          test -n "$ASSETS_DIR"
+          ASSETS_DIR=$(find project -type d -path "*/src/main/assets" | head -n 1 || true)
+          if [ -z "$ASSETS_DIR" ]; then
+            MAIN_DIR=$(find project -type d -path "*/src/main" | head -n 1 || true)
+            if [ -n "$MAIN_DIR" ]; then
+              ASSETS_DIR="$MAIN_DIR/assets"
+            else
+              ASSETS_DIR="project/app/src/main/assets"
+            fi
+          fi
           ASSETS_JS="$ASSETS_DIR/js"
+          echo "Target JS dir: $ASSETS_JS"
           mkdir -p "$ASSETS_JS"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_JS/"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_JS/"
+          ls -la "$ASSETS_JS"
 
       - name: Build debug APK
         run: |
           set -euo pipefail
-          GRADLE_ROOT=$(find project -name "build.gradle" -o -name "build.gradle.kts" | grep -E "/build\.gradle(\.kts)?$" | sort | head -n 1 | xargs dirname)
-          test -n "$GRADLE_ROOT"
-          cd "$GRADLE_ROOT"
+          GRADLE_FILE=$(find project -maxdepth 5 \( -name "gradlew" -o -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1 || true)
+          test -n "$GRADLE_FILE"
+          GRADLE_DIR=$(dirname "$GRADLE_FILE")
+          echo "Gradle dir: $GRADLE_DIR"
+          cd "$GRADLE_DIR"
           if [ -f gradlew ]; then
             chmod +x gradlew
             ./gradlew --no-daemon clean assembleDebug
@@ -80,7 +93,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          APK=$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1)
+          APK=$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)
           test -n "$APK"
           test -s "$APK"
           cp "$APK" artifacts/TacticForge-FM-debug.apk
