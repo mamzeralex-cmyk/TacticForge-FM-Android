@@ -657,6 +657,192 @@ jobs:
               .tf-cm-log { display: none; }
               #tf-career-match-modal { overflow-y: auto; }
             }
+
+            /* TacticForge pre-match redesign v2 — premium, readable landscape layout. */
+            #tf-career-match-modal {
+              background:
+                radial-gradient(ellipse at 82% 0%, rgba(30,64,110,.30), transparent 42%),
+                radial-gradient(ellipse at 8% 100%, rgba(120,35,65,.18), transparent 38%),
+                #080f1c;
+            }
+            .tf-cm-box {
+              background: linear-gradient(145deg, rgba(17,26,46,.98), rgba(10,17,31,.99));
+              border: 1px solid rgba(100,116,139,.28);
+              box-shadow: 0 16px 42px rgba(0,0,0,.28);
+            }
+            .tf-cm-topbar {
+              position: sticky;
+              top: 0;
+              z-index: 20;
+              background: linear-gradient(105deg, #101c32 0%, #17233c 58%, #251526 100%);
+              border: 1px solid rgba(96,165,250,.22);
+              box-shadow: 0 5px 18px rgba(0,0,0,.22);
+            }
+            .tf-cm-title-wrap { gap: 4px; }
+            .tf-cm-title {
+              font-size: 14px;
+              letter-spacing: .2px;
+              line-height: 1.2;
+            }
+            .tf-cm-sub { font-size: 10px; color: #a8b7cc; }
+            .tf-cm-box button, .tf-cm-box select {
+              min-height: 30px;
+              border-radius: 7px;
+              border-color: #34445f;
+              background: #17243a;
+              transition: background .15s ease, border-color .15s ease;
+            }
+            .tf-cm-box button:active { transform: translateY(1px); }
+            .tf-cm-box button.tf-go-btn {
+              background: linear-gradient(110deg, #087db8, #155e9b);
+              border-color: #38bdf8;
+              box-shadow: 0 3px 12px rgba(2,132,199,.22);
+              padding-left: 14px;
+              padding-right: 14px;
+            }
+            .tf-view-mode-card {
+              background: linear-gradient(100deg, #101d31, #151d30);
+              border: 1px solid rgba(96,165,250,.20);
+              border-radius: 9px;
+            }
+            .tf-view-mode-heading {
+              color: #93c5fd;
+              letter-spacing: .9px;
+            }
+            .tf-view-mode-option {
+              border: 1px solid rgba(71,85,105,.48);
+              background: rgba(15,23,42,.58);
+              border-radius: 7px;
+            }
+            .tf-view-mode-icon { filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+            #tfViewingMode { border-color: #47749c; }
+            .tf-hub-card {
+              position: relative;
+              overflow: hidden;
+              background: linear-gradient(145deg, rgba(17,29,49,.98), rgba(12,21,37,.98));
+              border: 1px solid rgba(100,116,139,.24);
+              border-radius: 9px;
+              box-shadow: 0 5px 16px rgba(0,0,0,.14);
+            }
+            .tf-hub-card::before {
+              content: "";
+              position: absolute;
+              left: 0; top: 0; bottom: 0;
+              width: 2px;
+              background: linear-gradient(180deg, #38bdf8, #9f3157);
+              opacity: .8;
+            }
+            .tf-hub-comp {
+              text-align: left;
+              color: #93c5fd;
+              font-size: 9px;
+              letter-spacing: .9px;
+              padding-left: 3px;
+            }
+            .tf-hub-col > .tf-hub-card:first-child {
+              background:
+                radial-gradient(ellipse at 50% 0%, rgba(56,189,248,.12), transparent 65%),
+                linear-gradient(145deg, #14243b, #101a2d);
+              border-color: rgba(56,189,248,.28);
+            }
+            .tf-vs-row { padding: 5px 2px 2px; }
+            .tf-team-name {
+              font-size: 13px;
+              font-weight: 800;
+              letter-spacing: .1px;
+            }
+            .tf-vs-text {
+              display: grid;
+              place-items: center;
+              width: 30px; height: 30px;
+              border-radius: 50%;
+              background: #202d43;
+              border: 1px solid #3b4b64;
+              color: #cbd5e1;
+              font-size: 10px;
+            }
+            .tf-stars { color: #fbbf24; }
+            .tf-fbadge { border-radius: 4px; }
+            .tf-venue-bar {
+              color: #a9b8cb;
+              border-top-color: rgba(100,116,139,.24);
+            }
+            #tfPlanCard .tf-hub-comp,
+            #tfTeamTalkCard .tf-hub-comp,
+            #tfPreMatchRolesCard .tf-hub-comp { margin-bottom: 7px; }
+            #tfPlanCard select, #tfTeamTalkCard select,
+            #tfTeamTalkCard button, #tfPreMatchRoleControls select {
+              border-radius: 6px;
+              min-height: 29px;
+            }
+            #tfPlanCard select:focus, #tfTeamTalkCard select:focus,
+            #tfViewingMode:focus, #tfPreMatchRoleControls select:focus {
+              outline: 2px solid rgba(56,189,248,.45);
+              outline-offset: 1px;
+            }
+            .tf-mini-pitch {
+              position: relative;
+              border: 1px solid rgba(187,247,208,.25);
+              background:
+                linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px),
+                linear-gradient(145deg, #17613d, #10452f);
+              background-size: 100% 50%, 25% 100%, auto;
+              box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+            }
+            .tf-pos-pill {
+              min-width: 22px;
+              text-align: center;
+              border: 1px solid rgba(255,255,255,.2);
+              box-shadow: 0 2px 5px rgba(0,0,0,.2);
+            }
+            .tf-pos-pill.home { background: #087db8; }
+            .tf-meta-lbl { color: #8296b2; font-weight: 800; }
+            .tf-meta-list { color: #dbe6f3; }
+            .tf-scout-split > div {
+              padding: 6px;
+              border-radius: 6px;
+              background: rgba(7,14,27,.42);
+              border: 1px solid rgba(100,116,139,.16);
+            }
+            #tfHubPundit, #tfTeamTalkReply {
+              border-left: 2px solid #a33b62;
+              background: linear-gradient(90deg, rgba(120,35,65,.16), rgba(17,26,46,.72));
+              color: #d5deeb;
+              line-height: 1.4;
+            }
+            #tfPreMatchRoleControls {
+              scrollbar-width: thin;
+              scrollbar-color: #405572 transparent;
+            }
+            .tf-prematch-role-list label {
+              padding: 5px;
+              border-radius: 6px;
+              background: rgba(7,14,27,.38);
+              border: 1px solid rgba(100,116,139,.18);
+            }
+            #tfMatchStartupNotice {
+              border-color: #d97706 !important;
+              background: linear-gradient(90deg, #451a03, #2c1c18) !important;
+              box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            }
+            @media (max-width:780px) and (orientation:landscape) {
+              .tf-cm-topbar { position: relative; }
+              .tf-cm-title { font-size: 12px; }
+              .tf-hub-card { padding: 7px 8px; }
+              .tf-hub-comp { font-size: 8px; }
+              .tf-team-name { font-size: 11px; }
+              .tf-view-mode-option { min-height: 30px; }
+              #tfPlanCard select, #tfTeamTalkCard select,
+              #tfTeamTalkCard button { min-height: 27px; }
+            }
+            @media (max-height:520px) and (orientation:landscape) {
+              .tf-cm-topbar { position: relative; }
+              .tf-hub-card { padding: 5px 7px; }
+              .tf-hub-comp { margin-bottom: 4px; }
+              .tf-mini-pitch { min-height: 72px; }
+            }
+
             /* Refined compact pre-match hub for landscape phones. */
             #tf-prematch-stage { display:flex; flex-direction:column; gap:6px; min-height:0; }
             .tf-view-mode-card {
@@ -748,8 +934,8 @@ jobs:
                   <div class="tf-view-mode-heading">КАК СМОТРЕТЬ МАТЧ?</div>
                   <div class="tf-view-mode-option">
                     <span class="tf-view-mode-icon">⚡</span>
-                    <span><strong>Опасные моменты</strong><small>Ускоренный матч с остановками у ворот</small></span>
-                  </label>
+                    <span><strong>Опасные моменты</strong><small>Ключевые атаки и моменты у ворот</small></span>
+                  </div>
                   <label class="tf-view-mode-option" for="tfViewingModeFull">
                     <span class="tf-view-mode-icon">▶</span>
                     <span><strong>Полный матч</strong><small>Непрерывная 2D-трансляция</small></span>
