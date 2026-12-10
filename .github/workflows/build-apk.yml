@@ -742,6 +742,7 @@ jobs:
               </div>
 
               <div id="tf-prematch-stage">
+                <div id="tfMatchStartupNotice" role="status" aria-live="polite" style="display:none;margin:8px 0;padding:10px 12px;border:1px solid #b45309;border-radius:8px;background:#451a03;color:#fde68a;font-size:13px;font-weight:700;"></div>
                 <div class="tf-view-mode-card">
                   <div class="tf-view-mode-heading">КАК СМОТРЕТЬ МАТЧ?</div>
                   <div class="tf-view-mode-option">
@@ -1001,6 +1002,7 @@ jobs:
             var statusEl = document.getElementById("tfLiveStatus");
             var statsEl = document.getElementById("tfLiveStats");
             var logEl = document.getElementById("tfLiveLog");
+            var startupNotice = document.getElementById("tfMatchStartupNotice");
             var canvas = document.getElementById("tfCareerCanvas");
 
             var hubHeaderClub = document.getElementById("tfHubHeaderClub");
@@ -1199,6 +1201,7 @@ jobs:
             function showPreMatchHub(advanceMatch, focusPlan) {
               running = false;
               stopLoop();
+              if (startupNotice) { startupNotice.textContent = ""; startupNotice.style.display = "none"; }
               populatePreMatchHub();
               if (viewingModeSelect) viewingModeSelect.disabled = false;
               if (!currentFixture) {
@@ -1208,17 +1211,22 @@ jobs:
                   ? (typeof window.TacticForgeMatchEngine === "function" ? window.TacticForgeMatchEngine : window.TacticForgeMatchEngine.MatchEngine)
                   : null;
                 if (PreviewCtor && window.TFGame && window.TFGame.state) {
-                  var previewManagedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
-                  engine = new PreviewCtor({
-                    width: 900, height: 520,
-                    homeFormation: previewManagedSide === "home" ? (selForm ? selForm.value : "4-3-3") : "4-3-3",
-                    awayFormation: previewManagedSide === "away" ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
-                    homeMentality: previewManagedSide === "home" ? (selMent ? selMent.value : "balanced") : "balanced",
-                    awayMentality: previewManagedSide === "away" ? (selMent ? selMent.value : "balanced") : "balanced",
-                    homePlayers: buildEnginePlayers(currentFixture.homeId),
-                    awayPlayers: buildEnginePlayers(currentFixture.awayId)
-                  });
-                  renderRoleControls("tfPreMatchRoleControls");
+                  try {
+                    var previewManagedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+                    engine = new PreviewCtor({
+                      width: 900, height: 520,
+                      homeFormation: previewManagedSide === "home" ? (selForm ? selForm.value : "4-3-3") : "4-3-3",
+                      awayFormation: previewManagedSide === "away" ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
+                      homeMentality: previewManagedSide === "home" ? (selMent ? selMent.value : "balanced") : "balanced",
+                      awayMentality: previewManagedSide === "away" ? (selMent ? selMent.value : "balanced") : "balanced",
+                      homePlayers: buildEnginePlayers(currentFixture.homeId),
+                      awayPlayers: buildEnginePlayers(currentFixture.awayId)
+                    });
+                    renderRoleControls("tfPreMatchRoleControls");
+                  } catch (previewError) {
+                    engine = null;
+                    if (window.console && console.warn) console.warn("TacticForge pre-match preview unavailable", previewError);
+                  }
                 }
               }
               if (prematchStage) prematchStage.classList.remove("hidden");
@@ -1232,8 +1240,16 @@ jobs:
               }
             }
 
+            function showStartupNotice(message) {
+              if (!startupNotice || !message) return;
+              startupNotice.textContent = String(message);
+              startupNotice.style.display = "block";
+            }
+
             function pushLog(msg) {
-              if (!msg || msg === lastEventText || !logEl) return;
+              if (!msg) return;
+              if (liveStage && liveStage.classList.contains("hidden")) showStartupNotice(msg);
+              if (msg === lastEventText || !logEl) return;
               lastEventText = msg;
               var item = document.createElement("div");
               item.textContent = msg;
@@ -1420,6 +1436,7 @@ jobs:
             }
             function start2DMatchUnsafe() {
               stopLoop();
+              if (startupNotice) { startupNotice.textContent = ""; startupNotice.style.display = "none"; }
               populatePreMatchHub();
               if (!window.TFGame || !window.TFGame.state || !window.TFGame.state.managedClubId) {
                 pushLog("Карьера ещё не загружена. Вернись в карьеру и открой центр матча снова.");
@@ -1438,8 +1455,16 @@ jobs:
                 return;
               }
 
-              if (!canvas || typeof canvas.getContext !== "function" || !canvas.getContext("2d")) {
-                pushLog("Матч не запущен: игровое поле не инициализировано. Закрой центр матча и открой его снова.");
+              if (!canvas || typeof canvas.getContext !== "function") {
+                pushLog("Матч не запущен: элемент игрового поля не найден (tfCareerCanvas).");
+                return;
+              }
+              if (!canvas.width || canvas.width < 320) canvas.width = 1050;
+              if (!canvas.height || canvas.height < 240) canvas.height = 680;
+              var matchContext = null;
+              try { matchContext = canvas.getContext("2d"); } catch (canvasError) {}
+              if (!matchContext) {
+                pushLog("Матч не запущен: Android WebView не создал 2D-контекст canvas. Перезапусти приложение и открой матч снова.");
                 return;
               }
               if (prematchStage) prematchStage.classList.add("hidden");
@@ -1479,6 +1504,14 @@ jobs:
                     ? window.TacticForgeMatchEngine
                     : window.TacticForgeMatchEngine.MatchEngine)
                 : null;
+              if (typeof Ctor !== "function") {
+                running = false;
+                pushLog("2D-движок не загружен. Проверь файл js/tacticforge_match_engine.js в APK.");
+                if (liveStage) liveStage.classList.add("hidden");
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (start2DBtn) start2DBtn.style.display = "inline-block";
+                return;
+              }
 
               try {
                 engine = Ctor ? new Ctor({
@@ -1512,6 +1545,7 @@ jobs:
               } catch (matchInitError) {
                 engine = null;
                 if (window.console && console.error) console.error("TacticForge match initialization failed", matchInitError);
+                showStartupNotice("Не удалось создать 2D-матч: " + (matchInitError && matchInitError.message ? matchInitError.message : "ошибка конструктора движка"));
                 pushLog("Ошибка запуска матча: " + (matchInitError && matchInitError.message ? matchInitError.message : "не удалось создать 2D-движок"));
               }
 
@@ -1553,6 +1587,7 @@ jobs:
                 if (start2DBtn) start2DBtn.style.display = "inline-block";
                 if (switchHubBtn) switchHubBtn.style.display = "none";
                 running = false;
+                showStartupNotice("2D-движок не создал матч. Подробности: проверь файл js/tacticforge_match_engine.js и журнал WebView.");
                 pushLog("Ошибка загрузки движка матча. Проверь файлы 2D-движка и консоль WebView.");
               }
             }
@@ -1569,6 +1604,7 @@ jobs:
                 if (start2DBtn) start2DBtn.style.display = "inline-block";
                 if (switchHubBtn) switchHubBtn.style.display = "none";
                 if (modal) modal.classList.add("open");
+                showStartupNotice("Ошибка запуска 2D-матча: " + (matchStartError && matchStartError.message ? matchStartError.message : "неизвестная ошибка"));
                 pushLog("Ошибка запуска матча: " + (matchStartError && matchStartError.message ? matchStartError.message : "неизвестная ошибка"));
               }
             }
