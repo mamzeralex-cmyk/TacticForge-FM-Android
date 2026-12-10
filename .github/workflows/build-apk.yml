@@ -611,6 +611,22 @@ jobs:
                               <option value="attacking">Атака</option>
                               <option value="defensive">Оборона</option>
                             </select>
+                            <select id="tfCmStyle" title="Стиль игры">
+                              <option value="possession">Контроль мяча</option>
+                              <option value="direct">Прямой футбол</option>
+                              <option value="counter">Контратаки</option>
+                              <option value="wide">Игра через фланги</option>
+                            </select>
+                            <select id="tfCmPress" title="Прессинг">
+                              <option value="normal">Обычный прессинг</option>
+                              <option value="high">Высокий прессинг</option>
+                              <option value="low">Низкий блок</option>
+                            </select>
+                            <select id="tfCmTempo" title="Темп">
+                              <option value="normal">Обычный темп</option>
+                              <option value="fast">Высокий темп</option>
+                              <option value="slow">Низкий темп</option>
+                            </select>
                           </div>
                         </div>
                         <div class="tf-mini-pitch">
@@ -620,6 +636,19 @@ jobs:
                           <div class="tf-pitch-line"><span class="tf-pos-pill home">GK</span></div>
                         </div>
                       </div>
+                    </div>
+                    <div class="tf-hub-card" id="tfTeamTalkCard">
+                      <div class="tf-hub-comp">КОМАНДНОЕ СОБРАНИЕ</div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                        <select id="tfTeamTalkTone" aria-label="Тон обращения">
+                          <option value="inspire">Вдохновить команду</option>
+                          <option value="demand">Потребовать победы</option>
+                          <option value="calm">Снять напряжение</option>
+                          <option value="confidence">Выразить доверие</option>
+                        </select>
+                        <button id="tfTeamTalkApply" type="button">Обратиться к команде</button>
+                      </div>
+                      <div id="tfTeamTalkReply" class="tf-pundit">Команда ждёт предматчевую установку тренера.</div>
                     </div>
                   </div>
 
@@ -738,6 +767,13 @@ jobs:
             var speedBtn = document.getElementById("tfCmSpeed");
             var selForm = document.getElementById("tfCmFormation");
             var selMent = document.getElementById("tfCmMentality");
+            var selStyle = document.getElementById("tfCmStyle");
+            var selPress = document.getElementById("tfCmPress");
+            var selTempo = document.getElementById("tfCmTempo");
+            var teamTalkTone = document.getElementById("tfTeamTalkTone");
+            var teamTalkApply = document.getElementById("tfTeamTalkApply");
+            var teamTalkReply = document.getElementById("tfTeamTalkReply");
+            var preMatchTalk = "balanced";
             var homeEl = document.getElementById("tfLiveHome");
             var awayEl = document.getElementById("tfLiveAway");
             var scoreEl = document.getElementById("tfLiveScore");
@@ -1230,6 +1266,29 @@ jobs:
                 populatePreMatchHub();
               });
             }
+            function applyPreMatchTactics() {
+              if (!engine || !currentFixture || !window.TFGame || !window.TFGame.state) return;
+              var side = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+              engine.setTeamTactic(side, {
+                style: selStyle ? selStyle.value : "possession",
+                pressing: selPress ? selPress.value : "normal",
+                tempo: selTempo ? selTempo.value : "normal"
+              });
+            }
+            [selStyle, selPress, selTempo].forEach(function(control) {
+              if (control) control.addEventListener("change", applyPreMatchTactics);
+            });
+            if (teamTalkApply) teamTalkApply.addEventListener("click", function() {
+              var tone = teamTalkTone ? teamTalkTone.value : "inspire";
+              var replies = {
+                inspire: "Игроки воодушевлены: тренер верит в команду. Выходите на поле и покажите свой футбол!",
+                demand: "Команда почувствовала требовательность. От игроков ждут полной самоотдачи и результата.",
+                calm: "Напряжение спало. Футболисты сосредоточены и спокойны перед стартом.",
+                confidence: "Игроки почувствовали доверие тренера. Команда готова взять ответственность на себя."
+              };
+              preMatchTalk = tone;
+              if (teamTalkReply) teamTalkReply.textContent = replies[tone] || replies.inspire;
+            });
 
             window.addEventListener("tf:fixture-ready", function () {
               showPreMatchHub(false, false);
