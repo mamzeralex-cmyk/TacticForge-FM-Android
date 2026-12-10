@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - feature/landscape-first-ui
   workflow_dispatch:
 
 permissions:
@@ -499,6 +500,20 @@ jobs:
               background: #0d1526;
               font-size: 9px;
             }
+            #tfLiveCoachPanel {
+              grid-column: 2;
+              grid-row: 5;
+              max-height: 170px;
+              overflow-y: auto;
+              align-content: start;
+            }
+            #tfLiveCoachPanel select {
+              width: 100%;
+              min-width: 0;
+              padding: 3px 4px;
+              font-size: 9px;
+            }
+            #tfLiveCoachPanel button { padding: 5px; font-size: 9px; }
             #tfPlayerRoleControls select {
               width: 100%;
               min-width: 0;
@@ -834,6 +849,7 @@ jobs:
                   <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ЗАМЕНИТЬ ИГРОКА<select id="tfSubOutgoing"></select></label>
                   <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ВЫПУСТИТЬ НА ПОЛЕ<select id="tfSubIncoming"></select></label>
                   <button id="tfSubApply" type="button" style="grid-column:1/-1;">Провести замену</button>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">СХЕМА<select id="tfLiveFormation"><option value="4-3-3">4-3-3</option><option value="4-4-2">4-4-2</option><option value="4-2-3-1">4-2-3-1</option></select></label>
                   <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">МЕНТАЛЬНОСТЬ<select id="tfLiveMentality"><option value="balanced">Баланс</option><option value="attacking">Атака</option><option value="defensive">Оборона</option></select></label>
                   <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">СТИЛЬ<select id="tfLiveStyle"><option value="possession">Контроль мяча</option><option value="direct">Прямой футбол</option><option value="counter">Контратаки</option><option value="wide">Фланги</option></select></label>
                   <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ПРЕССИНГ<select id="tfLivePress"><option value="normal">Обычный</option><option value="high">Высокий</option><option value="low">Низкий блок</option></select></label>
@@ -915,6 +931,7 @@ jobs:
             var subOutgoing = document.getElementById("tfSubOutgoing");
             var subIncoming = document.getElementById("tfSubIncoming");
             var subApply = document.getElementById("tfSubApply");
+            var liveFormation = document.getElementById("tfLiveFormation");
             var liveMentality = document.getElementById("tfLiveMentality");
             var liveStyle = document.getElementById("tfLiveStyle");
             var livePress = document.getElementById("tfLivePress");
@@ -1276,6 +1293,7 @@ jobs:
             function applyLiveTactics() {
               if(!engine)return;
               engine.setTeamTactic(managedSide,{
+                formation:liveFormation?liveFormation.value:"4-3-3",
                 mentality:liveMentality?liveMentality.value:"balanced",
                 style:liveStyle?liveStyle.value:"possession",
                 pressing:livePress?livePress.value:"normal",
@@ -1376,6 +1394,7 @@ jobs:
               var managedClubId = window.TFGame.state.managedClubId;
               var managedStarters = buildEnginePlayers(managedClubId);
               liveBench = buildEngineBench(managedClubId, managedStarters);
+              if(liveFormation)liveFormation.value=selForm?selForm.value:"4-3-3";
               if(liveMentality)liveMentality.value=selMent?selMent.value:"balanced";
               if(liveStyle)liveStyle.value=selStyle?selStyle.value:"possession";
               if(livePress)livePress.value=selPress?selPress.value:"normal";
