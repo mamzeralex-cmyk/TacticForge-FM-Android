@@ -1040,6 +1040,11 @@ jobs:
                   print("Injected FM rail, Pre-Match Hub and 2D match modal into:", index_path)
           PY
 
+      - name: Apply landscape-first Android and WebView layout
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-landscape.py project
+
       - name: Align Java and Kotlin JVM target to 17
         run: |
           set -euo pipefail
