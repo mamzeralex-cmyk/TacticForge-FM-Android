@@ -481,7 +481,7 @@ jobs:
             }
             #tfPlayerRoleControls {
               grid-column: 2;
-              grid-row: 2 / span 3;
+              grid-row: 3 / span 2;
               display: grid !important;
               grid-template-columns: minmax(0, 1fr) !important;
               gap: 4px !important;
@@ -502,7 +502,7 @@ jobs:
             }
             #tfLiveCoachPanel {
               grid-column: 2;
-              grid-row: 5;
+              grid-row: 2;
               max-height: 170px;
               overflow-y: auto;
               align-content: start;
