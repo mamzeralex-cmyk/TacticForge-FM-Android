@@ -116,13 +116,13 @@ assert.strictEqual(originalSettings.reduceMotion, false, "Reset must restore red
 assert.strictEqual(originalSettings.confirmTransfers, true, "Reset must restore transfer confirmation default");
 
 
-const homeMarkup = html.match(/<section id="tfHomeQuickNav"[\\s\\S]*?<\\/section>/);
+const homeMarkup = html.match(/<section id="tfHomeQuickNav"[\s\S]*?<\/section>/);
 assert.ok(homeMarkup, "Redesigned home quick navigation is missing");
 for (const page of ["squad", "calendar", "table", "transfers"]) {
   assert.ok(homeMarkup[0].includes('data-tf-home-page="' + page + '"'), "Missing home shortcut: " + page);
 }
 assert.ok(html.includes('id="tf-home-menu-redesign"'), "Home menu visual redesign stylesheet is missing");
-const homeRuntime = html.match(/<script id="tf-home-menu-runtime">([\\s\\S]*?)<\\/script>/);
+const homeRuntime = html.match(/<script id="tf-home-menu-runtime">([\s\S]*?)<\/script>/);
 assert.ok(homeRuntime, "Home menu navigation runtime is missing");
 let shortcutHandler;
 let shortcutClicked = false;
