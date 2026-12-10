@@ -33,8 +33,8 @@ if reset_old in app:
 elif reset_new not in app:
     raise SystemExit("Could not safely locate season rollover")
 
-buy_old = "if(!confirm(\`Купить \${p.name} за €\${p.marketValue.toLocaleString('ru-RU')}?\`))return;"
-buy_new = "if((!window.TFSettings||window.TFSettings.confirmTransfers!==false)&&!confirm(\`Купить \${p.name} за €\${p.marketValue.toLocaleString('ru-RU')}?\`))return;"
+buy_old = '''if(!confirm(`Купить ${p.name} за €${p.marketValue.toLocaleString('ru-RU')}?`))return;'''
+buy_new = '''if((!window.TFSettings||window.TFSettings.confirmTransfers!==false)&&!confirm(`Купить ${p.name} за €${p.marketValue.toLocaleString('ru-RU')}?`))return;'''
 if buy_old in app:
     app = app.replace(buy_old, buy_new, 1)
 elif buy_new not in app:
