@@ -205,6 +205,10 @@
         var tpl = tplList[idx];
         if (!tpl) return;
         p.role = tpl.role;
+        var compatibleDuties = this.getAvailablePlayerRoles(p.role);
+        if (compatibleDuties.indexOf(p.duty) === -1) {
+          p.duty = defaultDutyForPosition(p.role);
+        }
         p.baseNormX = side === "home" ? tpl.homeX : 1 - tpl.homeX;
         p.baseNormY = tpl.homeY;
       });
