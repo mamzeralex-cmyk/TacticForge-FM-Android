@@ -56,7 +56,9 @@ jobs:
       - name: Copy JS modules
         run: |
           set -euo pipefail
-          ASSETS_JS=$(find project -type d -path "*/app/src/main/assets" | head -n 1)/js
+          ASSETS_DIR=$(find project -type d -path "*/app/src/main/assets" | head -n 1)
+          test -n "$ASSETS_DIR"
+          ASSETS_JS="$ASSETS_DIR/js"
           mkdir -p "$ASSETS_JS"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_JS/"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_JS/"
@@ -64,8 +66,9 @@ jobs:
       - name: Build debug APK
         run: |
           set -euo pipefail
-          GRADLE_DIR=$(dirname "$(find project -maxdepth 4 -name "gradlew" -o -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)")
-          cd "$GRADLE_DIR"
+          GRADLE_ROOT=$(find project -name "build.gradle" -o -name "build.gradle.kts" | grep -E "/build\.gradle(\.kts)?$" | sort | head -n 1 | xargs dirname)
+          test -n "$GRADLE_ROOT"
+          cd "$GRADLE_ROOT"
           if [ -f gradlew ]; then
             chmod +x gradlew
             ./gradlew --no-daemon clean assembleDebug
