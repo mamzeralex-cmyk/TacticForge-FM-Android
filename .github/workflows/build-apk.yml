@@ -45,7 +45,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Prepare Android project and integrate FM UI + Pre-Match Hub + 2D match
+      - name: Prepare Android project and integrate FM sidebar + Pre-Match Hub + 2D match
         run: |
           set -euo pipefail
           rm -rf project
@@ -94,21 +94,27 @@ jobs:
               left: 0;
               top: 0;
               bottom: 0;
-              width: 48px;
+              width: 68px;
               z-index: 99996;
               background: #09101d;
               border-right: 1px solid #1e293b;
               display: flex;
               flex-direction: column;
               align-items: center;
-              padding: 8px 0;
-              gap: 4px;
+              padding: 6px 2px;
+              gap: 3px;
+              overflow-y: auto;
+              scrollbar-width: none;
               font-family: Arial, sans-serif;
+            }
+            #tf-fm-rail::-webkit-scrollbar {
+              display: none;
             }
             .tf-fm-rail-btn {
               position: relative;
-              width: 44px;
-              height: 44px;
+              width: 62px;
+              min-height: 40px;
+              flex-shrink: 0;
               border: none;
               border-radius: 6px;
               background: transparent;
@@ -119,38 +125,44 @@ jobs:
               justify-content: center;
               gap: 2px;
               cursor: pointer;
-              font-size: 8px;
+              font-size: 8.5px;
               font-weight: 600;
-              letter-spacing: 0.2px;
-              padding: 0;
+              line-height: 1.1;
+              letter-spacing: 0.1px;
+              padding: 3px 2px;
+              text-align: center;
             }
             .tf-fm-rail-btn .ico {
-              font-size: 14px;
+              font-size: 13px;
               line-height: 1;
             }
             .tf-fm-rail-btn:hover,
             .tf-fm-rail-btn.active {
-              background: rgba(56, 189, 248, 0.12);
+              background: rgba(56, 189, 248, 0.14);
               color: #f8fafc;
             }
             .tf-fm-rail-btn.active::before {
               content: "";
               position: absolute;
               left: 0;
-              top: 7px;
-              bottom: 7px;
+              top: 6px;
+              bottom: 6px;
               width: 3px;
               border-radius: 0 3px 3px 0;
               background: #38bdf8;
             }
             .tf-fm-rail-sep {
-              width: 26px;
+              width: 38px;
               height: 1px;
+              flex-shrink: 0;
               background: #1e293b;
-              margin: 4px 0;
+              margin: 3px 0;
+            }
+            .tf-fm-moved-source {
+              display: none !important;
             }
             body.tf-fm-has-rail {
-              padding-left: 48px;
+              padding-left: 68px;
             }
             #tf-career-match-modal {
               display: none;
@@ -158,7 +170,7 @@ jobs:
               top: 0;
               right: 0;
               bottom: 0;
-              left: 48px;
+              left: 68px;
               z-index: 99995;
               background: #0b1220;
               padding: 10px;
@@ -417,10 +429,8 @@ jobs:
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
-            <button id="tfNavOverview" class="tf-fm-rail-btn active" type="button" title="Карьера">
-              <span class="ico">▤</span>
-              <span>Клуб</span>
-            </button>
+            <div id="tfCareerNavGroup" style="display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;"></div>
+            <div id="tfCareerNavSep" class="tf-fm-rail-sep" style="display:none;"></div>
             <button id="tfNavHub" class="tf-fm-rail-btn" type="button" title="Pre-Match Hub">
               <span class="ico">◎</span>
               <span>Матч</span>
@@ -429,7 +439,6 @@ jobs:
               <span class="ico">❖</span>
               <span>Тактика</span>
             </button>
-            <div class="tf-fm-rail-sep"></div>
             <button id="tfNavMatch" class="tf-fm-rail-btn" type="button" title="2D Поле">
               <span class="ico">▶</span>
               <span>2D</span>
@@ -582,12 +591,23 @@ jobs:
               ["L", "W", "D", "L", "W"]
             ];
 
+            var CAREER_LABELS = [
+              { key: "обзор", label: "Обзор", ico: "▤" },
+              { key: "клубы и лиги", label: "Лиги", ico: "🏟" },
+              { key: "футболисты", label: "Состав", ico: "👥" },
+              { key: "календарь", label: "График", ico: "📅" },
+              { key: "турнирная таблица", label: "Таблица", ico: "🏆" },
+              { key: "трансферы", label: "Трансферы", ico: "⇄" },
+              { key: "сохранение", label: "Сейв", ico: "💾" }
+            ];
+
             if (document.body) {
               document.body.classList.add("tf-fm-has-rail");
             }
 
             var modal = document.getElementById("tf-career-match-modal");
-            var navOverview = document.getElementById("tfNavOverview");
+            var careerNavGroup = document.getElementById("tfCareerNavGroup");
+            var careerNavSep = document.getElementById("tfCareerNavSep");
             var navHub = document.getElementById("tfNavHub");
             var navTactics = document.getElementById("tfNavTactics");
             var navMatch = document.getElementById("tfNavMatch");
@@ -636,12 +656,78 @@ jobs:
             var matchCounter = 0;
             var currentRival = RIVALS[0];
             var currentClub = "Arsenal";
+            var movedButtons = [];
 
             function setActiveNav(btn) {
-              var items = [navOverview, navHub, navTactics, navMatch];
-              for (var i = 0; i < items.length; i++) {
-                if (!items[i]) continue;
-                items[i].classList.toggle("active", items[i] === btn);
+              var all = document.querySelectorAll("#tf-fm-rail .tf-fm-rail-btn");
+              for (var i = 0; i < all.length; i++) {
+                all[i].classList.toggle("active", all[i] === btn);
+              }
+            }
+
+            function hideSourceGrid(el) {
+              var cur = el ? el.parentElement : null;
+              for (var depth = 0; depth < 4 && cur; depth++) {
+                if (cur === document.body || cur.id === "tf-fm-rail" || cur.id === "tf-career-match-modal") break;
+                var text = (cur.innerText || "").toLowerCase();
+                var matches = 0;
+                for (var k = 0; k < CAREER_LABELS.length; k++) {
+                  if (text.indexOf(CAREER_LABELS[k].key) !== -1) matches += 1;
+                }
+                if (matches >= 3 && cur.children.length <= 12) {
+                  cur.classList.add("tf-fm-moved-source");
+                  break;
+                }
+                cur = cur.parentElement;
+              }
+            }
+
+            function moveCareerSectionsToRail() {
+              if (!careerNavGroup) return;
+              var candidates = document.querySelectorAll("button, a, [role='button'], div, span");
+              var added = 0;
+
+              for (var i = 0; i < CAREER_LABELS.length; i++) {
+                var spec = CAREER_LABELS[i];
+                var foundEl = null;
+
+                for (var j = 0; j < candidates.length; j++) {
+                  var el = candidates[j];
+                  if (el.closest("#tf-fm-rail") || el.closest("#tf-career-match-modal")) continue;
+                  var t = (el.textContent || "").trim().toLowerCase();
+                  if (t === spec.key && el.children.length <= 3) {
+                    foundEl = el.closest("button, a, [role='button']") || el;
+                    break;
+                  }
+                }
+
+                if (foundEl) {
+                  hideSourceGrid(foundEl);
+                  var btn = document.createElement("button");
+                  btn.type = "button";
+                  btn.className = "tf-fm-rail-btn" + (i === 0 ? " active" : "");
+                  btn.title = spec.label;
+                  btn.innerHTML = '<span class="ico">' + spec.ico + '</span><span>' + spec.label + '</span>';
+                  (function (targetEl, railBtn) {
+                    railBtn.addEventListener("click", function () {
+                      running = false;
+                      stopLoop();
+                      if (modal) modal.classList.remove("open");
+                      setActiveNav(railBtn);
+                      try {
+                        targetEl.classList.remove("tf-fm-moved-source");
+                        targetEl.click();
+                      } catch (e) {}
+                    });
+                  })(foundEl, btn);
+                  careerNavGroup.appendChild(btn);
+                  movedButtons.push(btn);
+                  added += 1;
+                }
+              }
+
+              if (added > 0 && careerNavSep) {
+                careerNavSep.style.display = "block";
               }
             }
 
@@ -824,10 +910,13 @@ jobs:
               running = false;
               stopLoop();
               if (modal) modal.classList.remove("open");
-              setActiveNav(navOverview);
+              if (movedButtons.length > 0) setActiveNav(movedButtons[0]);
             }
 
-            if (navOverview) navOverview.addEventListener("click", closeModalToCareer);
+            moveCareerSectionsToRail();
+            setTimeout(moveCareerSectionsToRail, 400);
+            setTimeout(moveCareerSectionsToRail, 1200);
+
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () { showPreMatchHub(false, true); });
             if (navMatch) navMatch.addEventListener("click", start2DMatch);
