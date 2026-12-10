@@ -2150,6 +2150,7 @@ jobs:
           Path("/tmp/tf-smart-dashboard-runtime.js").write_text(match.group(1), encoding="utf-8")
           PY
           node --check /tmp/tf-smart-dashboard-runtime.js
+          node scripts/test-manager-dashboard.js "$ASSETS_DIR"
 
       - name: Apply landscape-first Android and WebView layout
         run: |
