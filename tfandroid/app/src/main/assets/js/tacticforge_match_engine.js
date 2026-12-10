@@ -99,6 +99,33 @@
     return role === "ST" || role === "LW" || role === "RW" || role === "CAM" || role === "LAM" || role === "RAM";
   }
 
+  // Tactical duties add individual behaviour without replacing the player's base position.
+  var PLAYER_DUTIES = {
+    GK: ["sweeper_keeper", "traditional_keeper"],
+    CB: ["central_defender", "stopper", "cover_defender", "ball_playing_defender"],
+    FB: ["full_back", "wing_back", "inverted_full_back"],
+    DM: ["anchor", "half_back", "ball_winning_midfielder", "deep_lying_playmaker", "regista"],
+    CM: ["central_midfielder", "box_to_box", "mezzala", "advanced_playmaker", "carrilero"],
+    AM: ["attacking_midfielder", "trequartista", "shadow_striker"],
+    W: ["winger", "inverted_winger", "inside_forward", "wide_playmaker"],
+    ST: ["advanced_forward", "poacher", "target_forward", "pressing_forward", "deep_lying_forward", "false_nine"]
+  };
+
+  function defaultDutyForPosition(role) {
+    if (role === "GK") return "traditional_keeper";
+    if (role === "CB") return "central_defender";
+    if (role === "LB" || role === "RB") return "full_back";
+    if (role === "CDM") return "anchor";
+    if (role === "CM") return "central_midfielder";
+    if (role === "CAM" || role === "LAM" || role === "RAM") return "attacking_midfielder";
+    if (role === "LW" || role === "RW" || role === "LM" || role === "RM") return "winger";
+    return "advanced_forward";
+  }
+
+  function isWideDuty(duty) {
+    return duty === "winger" || duty === "wide_playmaker" || duty === "wing_back";
+  }
+
   function MatchEngine(options) {
     var opts = options || {};
     this.canvas = opts.canvas || null;
@@ -191,6 +218,33 @@
     );
   };
 
+  MatchEngine.prototype.setPlayerRole = function (side, playerId, duty) {
+    var player = this.getPlayerById(playerId);
+    if (!player || player.side !== side || typeof duty !== "string") return false;
+    var allowedGroup = player.role === "GK" ? "GK"
+      : player.role === "CB" ? "CB"
+      : (player.role === "LB" || player.role === "RB") ? "FB"
+      : player.role === "CDM" ? "DM"
+      : (player.role === "CM") ? "CM"
+      : (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") ? "AM"
+      : (player.role === "LW" || player.role === "RW" || player.role === "LM" || player.role === "RM") ? "W" : "ST";
+    if (PLAYER_DUTIES[allowedGroup].indexOf(duty) === -1) return false;
+    player.duty = duty;
+    this.recordEvent(this.getMinute() + "' Роль изменена: " + player.name);
+    return true;
+  };
+
+  MatchEngine.prototype.getAvailablePlayerRoles = function (position) {
+    var group = position === "GK" ? "GK"
+      : position === "CB" ? "CB"
+      : (position === "LB" || position === "RB") ? "FB"
+      : position === "CDM" ? "DM"
+      : position === "CM" ? "CM"
+      : (position === "CAM" || position === "LAM" || position === "RAM") ? "AM"
+      : (position === "LW" || position === "RW" || position === "LM" || position === "RM") ? "W" : "ST";
+    return (PLAYER_DUTIES[group] || []).slice();
+  };
+
   MatchEngine.prototype.getProfile = function (side) {
     var key = this.tactics[side] ? this.tactics[side].mentality : "balanced";
     return TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
@@ -236,6 +290,7 @@
           number: tpl.number || idx + 1,
           name: tpl.name || ((isHome ? "Хоз." : "Гост.") + " #" + (idx + 1)),
           role: role,
+          duty: tpl.duty || tpl.playerRole || defaultDutyForPosition(role),
           baseNormX: normX,
           baseNormY: normY,
           x: px,
@@ -503,7 +558,11 @@
       return;
     }
 
-    var dribblePush = (isDefenderRole(owner.role) ? 62 : 102) * profile.forwardBias;
+    var ownerDuty = owner.duty || defaultDutyForPosition(owner.role);
+    var dribbleFactor = ownerDuty === "regista" || ownerDuty === "deep_lying_playmaker" || ownerDuty === "advanced_playmaker" ? 0.78
+      : ownerDuty === "inside_forward" || ownerDuty === "inverted_winger" || ownerDuty === "mezzala" ? 1.18
+      : ownerDuty === "target_forward" ? 0.88 : 1;
+    var dribblePush = (isDefenderRole(owner.role) ? 62 : 102) * profile.forwardBias * dribbleFactor;
     var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 22;
     if (closestOpp && dist(closestOpp, owner) < 46) {
       lateralAvoid += closestOpp.y > owner.y ? -48 : 48;
@@ -571,7 +630,11 @@
       }, 999);
       var openBonus = clamp(nearestOppToMate * 0.85, 0, 95);
       var laneBonus = self.hasClearLane(passer, mate, passer.side) ? 60 : -75;
-      var receiverRoleBonus = isAttackerRole(mate.role) && forwardGain > 5 ? 24 : 0;
+      var mateDuty = mate.duty || defaultDutyForPosition(mate.role);
+      var receiverRoleBonus = (isAttackerRole(mate.role) && forwardGain > 5 ? 24 : 0) +
+        (mateDuty === "advanced_playmaker" || mateDuty === "regista" || mateDuty === "deep_lying_playmaker" ? 28 : 0) +
+        (mateDuty === "poacher" || mateDuty === "advanced_forward" || mateDuty === "inside_forward" ? 20 : 0) +
+        (mateDuty === "target_forward" && passDist < 180 ? 18 : 0);
       var pressuredReceiverPenalty = nearestOppToMate < 24 ? -55 : 0;
 
       var backPassPenalty = 0;
@@ -872,6 +935,47 @@
             // The second defender screens the forward passing lane and protects the centre.
             tx = owner.x + (ownGoal.x - owner.x) * 0.38;
             ty = owner.y + (self.height / 2 - owner.y) * 0.24;
+          }
+        }
+
+        // Individual tactical duties shape off-ball movement in possession and defence.
+        var duty = p.duty || defaultDutyForPosition(p.role);
+        if (hasTeamBall) {
+          if (duty === "winger" || duty === "wide_playmaker") {
+            zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.07 : 0.07), 0.04, 0.96);
+          } else if (duty === "inverted_winger" || duty === "inside_forward") {
+            zoneNormY = clamp(zoneNormY * 0.72 + 0.5 * 0.28, 0.18, 0.82);
+            zoneNormX = clamp(zoneNormX + dirSign * (duty === "inside_forward" ? 0.075 : 0.045), 0.15, 0.94);
+          } else if (duty === "false_nine" || duty === "deep_lying_forward") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.075, 0.18, 0.86);
+          } else if (duty === "poacher" || duty === "advanced_forward") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.065, 0.18, 0.96);
+          } else if (duty === "target_forward") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.035, 0.18, 0.93);
+          } else if (duty === "mezzala") {
+            zoneNormY = clamp(zoneNormY + (p.baseNormY < 0.5 ? -0.065 : 0.065), 0.06, 0.94);
+            zoneNormX = clamp(zoneNormX + dirSign * 0.045, 0.15, 0.92);
+          } else if (duty === "box_to_box") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.055, 0.14, 0.92);
+          } else if (duty === "anchor" || duty === "half_back") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.055, 0.12, 0.72);
+          } else if (duty === "wing_back") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.085, 0.16, 0.91);
+            zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.055 : 0.055), 0.04, 0.96);
+          } else if (duty === "inverted_full_back") {
+            zoneNormY = clamp(zoneNormY * 0.62 + 0.5 * 0.38, 0.22, 0.78);
+            zoneNormX = clamp(zoneNormX + dirSign * 0.015, 0.14, 0.82);
+          } else if (duty === "stopper") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.035, 0.12, 0.78);
+          } else if (duty === "cover_defender" || duty === "half_back") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.045, 0.10, 0.72);
+          }
+        } else {
+          if (duty === "ball_winning_midfielder" || duty === "pressing_forward" || duty === "stopper") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.035, 0.12, 0.84);
+          }
+          if (duty === "anchor" || duty === "cover_defender" || duty === "half_back") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.035, 0.10, 0.74);
           }
         }
 
