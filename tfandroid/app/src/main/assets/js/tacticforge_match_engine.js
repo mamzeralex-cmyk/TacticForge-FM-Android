@@ -215,6 +215,7 @@
     if (tacticCfg.style) this.tactics[side].style = tacticCfg.style;
     if (tacticCfg.pressing) this.tactics[side].pressing = tacticCfg.pressing;
     if (tacticCfg.tempo) this.tactics[side].tempo = tacticCfg.tempo;
+    if (typeof tacticCfg.motivation === "number") this.tactics[side].motivation = clamp(tacticCfg.motivation, 0.94, 1.10);
     this.recordEvent(
       this.getMinute() + "' Тактика (" + (side === "home" ? "ХОЗ" : "ГОС") + "): " +
       this.tactics[side].formation + " · " + TACTIC_PROFILES[this.tactics[side].mentality].label
@@ -275,6 +276,10 @@
     if (tactic.style === "direct") { profile.forwardBias *= 1.22; profile.passInterval *= 0.92; }
     if (tactic.style === "counter") { profile.forwardBias *= 1.16; profile.shotChance *= 1.08; }
     if (tactic.style === "wide") profile.lateralShiftY *= 1.28;
+    if (typeof tactic.motivation === "number") {
+      profile.shotChance *= tactic.motivation;
+      profile.forwardBias *= 1 + (tactic.motivation - 1) * 0.45;
+    }
     return profile;
   };
 
