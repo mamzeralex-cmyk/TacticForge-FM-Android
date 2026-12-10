@@ -854,7 +854,9 @@
       var shiftY = (ballNormY - 0.5) * profile.lateralShiftY;
 
       if (p.role === "GK") {
-        p.targetX = ownGoal.x + (p.side === "home" ? 26 : -26);
+        var keeperDuty = p.duty || "traditional_keeper";
+        var keeperStep = keeperDuty === "sweeper_keeper" && (hasTeamBall || Math.abs(ballNormX - (p.side === "home" ? 0 : 1)) > 0.18) ? 58 : 26;
+        p.targetX = ownGoal.x + (p.side === "home" ? keeperStep : -keeperStep);
         p.targetY = clamp(
           self.height / 2 + (self.ball.y - self.height / 2) * 0.42,
           self.height / 2 - self.goalHalfHeight,
@@ -941,7 +943,14 @@
         // Individual tactical duties shape off-ball movement in possession and defence.
         var duty = p.duty || defaultDutyForPosition(p.role);
         if (hasTeamBall) {
-          if (duty === "winger" || duty === "wide_playmaker") {
+          if (duty === "advanced_playmaker" || duty === "regista" || duty === "trequartista") {
+            zoneNormY = clamp(zoneNormY * 0.78 + 0.5 * 0.22, 0.16, 0.84);
+            zoneNormX = clamp(zoneNormX - dirSign * (duty === "regista" ? 0.045 : 0.005), 0.14, 0.84);
+          } else if (duty === "shadow_striker") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.105, 0.18, 0.96);
+          } else if (duty === "carrilero") {
+            zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.085 : 0.085), 0.04, 0.96);
+          } else if (duty === "winger" || duty === "wide_playmaker") {
             zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.07 : 0.07), 0.04, 0.96);
           } else if (duty === "inverted_winger" || duty === "inside_forward") {
             zoneNormY = clamp(zoneNormY * 0.72 + 0.5 * 0.28, 0.18, 0.82);
