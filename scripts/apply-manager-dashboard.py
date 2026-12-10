@@ -87,7 +87,9 @@ try{Object.assign(settings,defaults,JSON.parse(localStorage.getItem(KEY)||"{}"))
 window.TFSettings=settings;
 function saveSettings(){window.TFSettings=settings;localStorage.setItem(KEY,JSON.stringify(settings));document.body.classList.toggle("tf-reduce-motion",!!settings.reduceMotion);var note=document.getElementById("tfSettingsSaved");if(note)note.textContent="Сохранено автоматически";}
 function bind(id,key){var el=document.getElementById(id);if(!el)return;el.checked=!!settings[key];el.addEventListener("change",function(){settings[key]=el.checked;saveSettings()})}
-bind("tfSettingReset","confirmReset");bind("tfSettingMotion","reduceMotion");saveSettings();
+bind("tfSettingReset","confirmReset");bind("tfSettingMotion","reduceMotion");
+var resetAll=document.getElementById("tfSettingsReset");if(resetAll)resetAll.addEventListener("click",function(){setTimeout(function(){settings=window.TFSettings||settings;Object.assign(settings,defaults);window.TFSettings=settings;var resetControl=document.getElementById("tfSettingReset"),motionControl=document.getElementById("tfSettingMotion");if(resetControl)resetControl.checked=!!settings.confirmReset;if(motionControl)motionControl.checked=!!settings.reduceMotion;saveSettings()},0)});
+saveSettings();
 var game=window.TFGame,world=game&&game.getWorld?game.getWorld():null;
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function render(){
