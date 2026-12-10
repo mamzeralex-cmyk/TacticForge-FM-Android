@@ -1105,7 +1105,10 @@ jobs:
       - name: Integrate career calendar with the 2D match engine
         run: |
           set -euo pipefail
+          python3 -m py_compile scripts/integrate-career-match.py
           python3 scripts/integrate-career-match.py "$ASSETS_DIR"
+          node --check "$ASSETS_DIR/app.js"
+          node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
       - name: Apply landscape-first Android and WebView layout
         run: |
