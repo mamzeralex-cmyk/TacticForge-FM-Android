@@ -135,6 +135,7 @@ const shortcut = {
 };
 const targetNav = { click() { shortcutClicked = true; } };
 vm.runInNewContext(homeRuntime[1], {
+  window: {},
   document: {
     addEventListener() {},
     querySelectorAll() { return [shortcut]; },
