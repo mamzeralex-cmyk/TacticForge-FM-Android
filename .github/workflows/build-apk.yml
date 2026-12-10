@@ -829,6 +829,18 @@ jobs:
                 <div id="tfPlayerRoleControls" class="tf-cm-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;">
                   <strong style="grid-column:1/-1;">РОЛИ ФУТБОЛИСТОВ · выбери игрока и его игровую задачу</strong>
                 </div>
+                <div id="tfLiveCoachPanel" class="tf-cm-stats" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;">
+                  <strong style="grid-column:1/-1;color:#38bdf8;">ТРЕНЕРСКАЯ ПАНЕЛЬ · ИЗМЕНЕНИЯ ПО ХОДУ МАТЧА</strong>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ЗАМЕНИТЬ ИГРОКА<select id="tfSubOutgoing"></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ВЫПУСТИТЬ НА ПОЛЕ<select id="tfSubIncoming"></select></label>
+                  <button id="tfSubApply" type="button" style="grid-column:1/-1;">Провести замену</button>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">МЕНТАЛЬНОСТЬ<select id="tfLiveMentality"><option value="balanced">Баланс</option><option value="attacking">Атака</option><option value="defensive">Оборона</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">СТИЛЬ<select id="tfLiveStyle"><option value="possession">Контроль мяча</option><option value="direct">Прямой футбол</option><option value="counter">Контратаки</option><option value="wide">Фланги</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ПРЕССИНГ<select id="tfLivePress"><option value="normal">Обычный</option><option value="high">Высокий</option><option value="low">Низкий блок</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ТЕМП<select id="tfLiveTempo"><option value="normal">Обычный</option><option value="fast">Высокий</option><option value="slow">Низкий</option></select></label>
+                  <button id="tfLiveTacticApply" type="button" style="grid-column:1/-1;">Применить тактику</button>
+                  <small id="tfLiveCoachStatus" style="grid-column:1/-1;color:#94a3b8;">Замены: 0/5</small>
+                </div>
                 <div id="tfLiveStats" class="tf-cm-stats">
                   <span>Владение: 50% — 50%</span>
                   <span>Удары: 0 — 0</span>
@@ -900,6 +912,18 @@ jobs:
             var teamTalkTone = document.getElementById("tfTeamTalkTone");
             var teamTalkApply = document.getElementById("tfTeamTalkApply");
             var teamTalkReply = document.getElementById("tfTeamTalkReply");
+            var subOutgoing = document.getElementById("tfSubOutgoing");
+            var subIncoming = document.getElementById("tfSubIncoming");
+            var subApply = document.getElementById("tfSubApply");
+            var liveMentality = document.getElementById("tfLiveMentality");
+            var liveStyle = document.getElementById("tfLiveStyle");
+            var livePress = document.getElementById("tfLivePress");
+            var liveTempo = document.getElementById("tfLiveTempo");
+            var liveTacticApply = document.getElementById("tfLiveTacticApply");
+            var liveCoachStatus = document.getElementById("tfLiveCoachStatus");
+            var liveBench = [];
+            var substitutionsUsed = 0;
+            var managedSide = "home";
             var preMatchTalk = "balanced";
             var homeEl = document.getElementById("tfLiveHome");
             var awayEl = document.getElementById("tfLiveAway");
@@ -1217,8 +1241,48 @@ jobs:
               for (var i=0; i<selected.length; i++) if (!selected[i]) selected[i]=list.shift()||null;
               return selected.filter(Boolean).slice(0,11).map(function(p,i){
                 var at=p.attributes||{};
-                return {name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
+                return {sourceId:p.id||p.playerId||p.name,name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
               });
+            }
+            function buildEngineBench(clubId, starters) {
+              var game=window.TFGame;
+              var all=game&&game.getPlayersForClub?game.getPlayersForClub(clubId).slice():[];
+              var active={};
+              (starters||[]).forEach(function(p){active[String(p.sourceId)]=true;});
+              all.sort(function(a,b){return (Number(b.ca)||0)-(Number(a.ca)||0);});
+              return all.filter(function(p){return !active[String(p.id||p.playerId||p.name)];}).map(function(p){
+                var at=p.attributes||{};
+                return {sourceId:p.id||p.playerId||p.name,name:p.name||"Запасной",rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
+              });
+            }
+            function refreshSubstitutionControls() {
+              if(!engine||!subOutgoing||!subIncoming)return;
+              var active=engine.players.filter(function(p){return p.side===managedSide;});
+              var previous=subOutgoing.value;
+              subOutgoing.innerHTML="";
+              active.forEach(function(p){
+                var o=document.createElement("option");o.value=p.id;o.textContent=p.number+". "+p.name+" · "+p.role;subOutgoing.appendChild(o);
+              });
+              if(active.some(function(p){return p.id===previous;}))subOutgoing.value=previous;
+              var incomingPrevious=subIncoming.value;
+              subIncoming.innerHTML="";
+              liveBench.forEach(function(p){
+                var o=document.createElement("option");o.value=String(p.sourceId);o.textContent=p.name+" · "+Math.round(p.rating);subIncoming.appendChild(o);
+              });
+              if(liveBench.some(function(p){return String(p.sourceId)===incomingPrevious;}))subIncoming.value=incomingPrevious;
+              if(liveCoachStatus)liveCoachStatus.textContent="Замены: "+substitutionsUsed+"/5 · запасных: "+liveBench.length;
+              if(subApply)subApply.disabled=substitutionsUsed>=5||!liveBench.length||engine.finished;
+            }
+            function applyLiveTactics() {
+              if(!engine)return;
+              engine.setTeamTactic(managedSide,{
+                mentality:liveMentality?liveMentality.value:"balanced",
+                style:liveStyle?liveStyle.value:"possession",
+                pressing:livePress?livePress.value:"normal",
+                tempo:liveTempo?liveTempo.value:"normal"
+              });
+              pushLog("Тренер изменил тактику: "+(liveMentality?liveMentality.options[liveMentality.selectedIndex].text:"Баланс")+", "+(liveStyle?liveStyle.options[liveStyle.selectedIndex].text:"Контроль мяча"));
+              if(!running)engine.draw();
             }
             var preMatchPlayerSettings = {};
             function renderRoleControls(hostId) {
@@ -1306,6 +1370,16 @@ jobs:
               pushLog("Матч карьеры: " + currentClub + " — " + currentRival.name);
 
               viewingMode = viewingModeSelect ? viewingModeSelect.value : "highlights";
+              substitutionsUsed = 0;
+              liveBench = [];
+              managedSide = window.TFGame && window.TFGame.state && currentFixture.awayId === window.TFGame.state.managedClubId ? "away" : "home";
+              var managedClubId = window.TFGame.state.managedClubId;
+              var managedStarters = buildEnginePlayers(managedClubId);
+              liveBench = buildEngineBench(managedClubId, managedStarters);
+              if(liveMentality)liveMentality.value=selMent?selMent.value:"balanced";
+              if(liveStyle)liveStyle.value=selStyle?selStyle.value:"possession";
+              if(livePress)livePress.value=selPress?selPress.value:"normal";
+              if(liveTempo)liveTempo.value=selTempo?selTempo.value:"normal";
               if (viewingModeSelect) viewingModeSelect.disabled = true;
               lastObservedMatchEvent = "";
               running = true;
@@ -1330,8 +1404,8 @@ jobs:
                 awayFormation: currentFixture.awayId === window.TFGame.state.managedClubId ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
                 homeMentality: currentFixture.homeId === window.TFGame.state.managedClubId ? (selMent ? selMent.value : "balanced") : "balanced",
                 awayMentality: currentFixture.awayId === window.TFGame.state.managedClubId ? (selMent ? selMent.value : "balanced") : "balanced",
-                homePlayers: buildEnginePlayers(currentFixture.homeId),
-                awayPlayers: buildEnginePlayers(currentFixture.awayId),
+                homePlayers: currentFixture.homeId === managedClubId ? managedStarters : buildEnginePlayers(currentFixture.homeId),
+                awayPlayers: currentFixture.awayId === managedClubId ? managedStarters : buildEnginePlayers(currentFixture.awayId),
                 onMatchEnd: function (snap) {
                   running = false;
                   stopLoop();
@@ -1352,7 +1426,7 @@ jobs:
               }) : null;
 
               if (engine && currentFixture && window.TFGame && window.TFGame.state) {
-                var managedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+                managedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
                 var motivation = preMatchTalk === "inspire" ? 1.08 : preMatchTalk === "demand" ? 1.04 : preMatchTalk === "calm" ? 1.02 : 1.06;
                 engine.setTeamTactic(managedSide, {
                   style: selStyle ? selStyle.value : "possession",
@@ -1375,6 +1449,7 @@ jobs:
                 });
               }
               renderRoleControls("tfPlayerRoleControls");
+              refreshSubstitutionControls();
 
               if (modal) modal.classList.add("open");
               lastTs = performance.now();
@@ -1429,6 +1504,22 @@ jobs:
               });
             }
 
+            if (subApply) subApply.addEventListener("click", function(){
+              if(!engine||engine.finished||substitutionsUsed>=5)return;
+              var outgoing=engine.getPlayerById(subOutgoing.value);
+              var incomingIndex=liveBench.findIndex(function(p){return String(p.sourceId)===subIncoming.value;});
+              if(!outgoing||incomingIndex<0)return;
+              var incoming=liveBench[incomingIndex];
+              if(engine.substitutePlayer(managedSide,outgoing.id,incoming)){
+                liveBench.splice(incomingIndex,1);
+                substitutionsUsed++;
+                refreshSubstitutionControls();
+                renderRoleControls("tfPlayerRoleControls");
+                engine.draw();
+                pushLog("Замена выполнена: "+outgoing.name+" → "+incoming.name);
+              }
+            });
+            if(liveTacticApply)liveTacticApply.addEventListener("click",applyLiveTactics);
             if (speedBtn) {
               speedBtn.addEventListener("click", function () {
                 speed = speed === 1 ? 2 : (speed === 2 ? 4 : 1);
