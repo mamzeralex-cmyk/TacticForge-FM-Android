@@ -919,6 +919,10 @@ jobs:
                 pushLog("Нельзя начать матч: нет ближайшей встречи в календаре.");
                 return;
               }
+              if (window.TFGame && window.TFGame.state && currentFixture.date > window.TFGame.state.date) {
+                pushLog("Сначала нажми «К следующему матчу», чтобы перейти к дате встречи.");
+                return;
+              }
 
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
