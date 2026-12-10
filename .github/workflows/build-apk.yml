@@ -77,11 +77,17 @@ jobs:
       - name: Build debug APK
         run: |
           set -euo pipefail
-          GRADLE_FILE=$(find project -maxdepth 5 \( -name "gradlew" -o -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1 || true)
-          test -n "$GRADLE_FILE"
-          GRADLE_DIR=$(dirname "$GRADLE_FILE")
-          echo "Gradle dir: $GRADLE_DIR"
-          cd "$GRADLE_DIR"
+          SETTINGS_FILE=$(find project -maxdepth 6 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1 || true)
+          if [ -n "$SETTINGS_FILE" ]; then
+            GRADLE_ROOT=$(dirname "$SETTINGS_FILE")
+          else
+            GW_FILE=$(find project -maxdepth 6 -name "gradlew" | head -n 1 || true)
+            test -n "$GW_FILE"
+            GRADLE_ROOT=$(dirname "$GW_FILE")
+          fi
+          echo "Using Gradle root: $GRADLE_ROOT"
+          ls -la "$GRADLE_ROOT"
+          cd "$GRADLE_ROOT"
           if [ -f gradlew ]; then
             chmod +x gradlew
             ./gradlew --no-daemon clean assembleDebug
