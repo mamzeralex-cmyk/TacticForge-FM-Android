@@ -553,6 +553,18 @@ jobs:
             }
             #tfPlanCard .tf-mini-pitch { min-height: 118px; }
             #tfTeamTalkCard { margin-bottom: 2px; }
+            .tf-view-mode-wrap {
+              display:flex; flex-direction:column; gap:2px; color:#94a3b8;
+              font-size:9px; font-weight:700; letter-spacing:.04em;
+            }
+            .tf-view-mode-wrap select {
+              min-width:138px; max-width:180px; padding:6px 8px;
+              border:1px solid #334155; border-radius:7px;
+              background:#1e293b; color:#f8fafc; font-size:11px;
+            }
+            @media (max-width:780px) and (orientation:landscape) {
+              .tf-view-mode-wrap select { min-width:108px; max-width:126px; padding:5px; font-size:9px; }
+            }
             .tf-prematch-role-list {
               display: grid;
               grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -637,6 +649,12 @@ jobs:
                 <div class="tf-cm-actions">
                   <button id="tfCmClose" type="button">В карьеру</button>
                   <button id="tfSwitchHubBtn" type="button">Pre-Match Hub</button>
+                  <label class="tf-view-mode-wrap" for="tfViewingMode">Просмотр
+                    <select id="tfViewingMode" aria-label="Режим просмотра матча">
+                      <option value="highlights" selected>Опасные моменты</option>
+                      <option value="full">Полный матч</option>
+                    </select>
+                  </label>
                   <button id="tfStart2DBtn" class="tf-go-btn" type="button">Начать матч</button>
                 </div>
               </div>
@@ -836,6 +854,9 @@ jobs:
             var closeBtn = document.getElementById("tfCmClose");
             var switchHubBtn = document.getElementById("tfSwitchHubBtn");
             var start2DBtn = document.getElementById("tfStart2DBtn");
+            var viewingModeSelect = document.getElementById("tfViewingMode");
+            var viewingMode = "highlights";
+            var lastObservedMatchEvent = "";
             var prematchStage = document.getElementById("tf-prematch-stage");
             var liveStage = document.getElementById("tf-live-stage");
 
@@ -1125,7 +1146,19 @@ jobs:
               lastTs = now;
               if (engine) {
                 engine.step(dt * speed);
-                syncHud(engine.getSnapshot());
+                var frameSnap = engine.getSnapshot();
+                syncHud(frameSnap);
+                if (viewingMode === "highlights" && frameSnap.lastEvent &&
+                    frameSnap.lastEvent !== lastObservedMatchEvent &&
+                    /Удар по воротам|Мимо ворот|Сейв вратаря|ГОЛ!/.test(frameSnap.lastEvent)) {
+                  lastObservedMatchEvent = frameSnap.lastEvent;
+                  running = false;
+                  if (toggleBtn) toggleBtn.textContent = "Продолжить";
+                  if (statusEl) statusEl.textContent = "ОПАСНЫЙ МОМЕНТ · " + frameSnap.lastEvent;
+                  stopLoop();
+                  return;
+                }
+                if (frameSnap.lastEvent) lastObservedMatchEvent = frameSnap.lastEvent;
                 if (engine.finished) {
                   running = false;
                   stopLoop();
@@ -1241,10 +1274,15 @@ jobs:
               lastEventText = "";
               pushLog("Матч карьеры: " + currentClub + " — " + currentRival.name);
 
+              viewingMode = viewingModeSelect ? viewingModeSelect.value : "highlights";
+              lastObservedMatchEvent = "";
               running = true;
-              speed = 1;
+              speed = viewingMode === "highlights" ? 4 : 1;
               if (toggleBtn) toggleBtn.textContent = "Пауза";
-              if (speedBtn) speedBtn.textContent = "1x";
+              if (speedBtn) speedBtn.textContent = speed + "x";
+              if (statusEl) statusEl.textContent = viewingMode === "highlights"
+                ? "Опасные моменты · ускоренный просмотр"
+                : "Полный матч · непрерывная трансляция";
 
               var Ctor = window.TacticForgeMatchEngine
                 ? (typeof window.TacticForgeMatchEngine === "function"
