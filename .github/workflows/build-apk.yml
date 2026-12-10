@@ -26,10 +26,6 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          if grep -q 'tacticforge_match_fx.js' "$ASSETS_DIR/index.html"; then
-            echo "Legacy incompatible match FX script must not be loaded" >&2
-            exit 1
-          fi
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
 
       - name: Set up Java 17
@@ -1677,6 +1673,10 @@ jobs:
           set -euo pipefail
           python3 -m py_compile scripts/integrate-career-match.py
           python3 scripts/integrate-career-match.py "$ASSETS_DIR"
+          if grep -q 'tacticforge_match_fx.js' "$ASSETS_DIR/index.html"; then
+            echo "Legacy incompatible match FX script must not be loaded" >&2
+            exit 1
+          fi
           node --check "$ASSETS_DIR/app.js"
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
