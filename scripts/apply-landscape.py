@@ -26,7 +26,7 @@ if not html_files:
 for html_path in html_files:
     html = html_path.read_text(encoding="utf-8")
     if "id=\"tf-landscape-layer\"" not in html:
-        style = '<style id="tf-landscape-layer">\\n' + css + '\\n</style>\\n'
+        style = '<style id="tf-landscape-layer">\n' + css + '\n</style>\n'
         if re.search(r'</head>', html, re.I):
             html = re.sub(r'</head>', lambda _: style + '</head>', html, count=1, flags=re.I)
         elif re.search(r'</body>', html, re.I):
