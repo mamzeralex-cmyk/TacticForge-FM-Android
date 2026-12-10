@@ -9,6 +9,10 @@ if not html_path.is_file():
     raise SystemExit("Home menu redesign requires assets/index.html")
 
 html = html_path.read_text(encoding="utf-8")
+app_path = assets / "app.js"
+if not app_path.is_file():
+    raise SystemExit("Home menu navigation fix requires assets/app.js")
+app = app_path.read_text(encoding="utf-8")
 required = [
     'id="page-home"', 'id="welcome"', 'id="clubSummary"',
     'id="nextDay"', 'id="nextEvent"', 'class="metrics"', 'id="homeEvents"',
@@ -97,6 +101,15 @@ style = r"""
 @media(max-height:520px) and (orientation:landscape){#page-home{gap:7px}#page-home .hero{grid-template-columns:minmax(0,1.3fr) minmax(210px,.7fr);padding:8px;gap:8px}#page-home .hero h1{font-size:20px}#page-home #clubSummary{margin-bottom:6px;font-size:9px}.tf-home-eyebrow{margin-bottom:5px}#page-home .hero>.panel{padding:7px}#page-home .metric{padding:6px 8px}#tfHomeQuickNav{padding:7px 9px}.tf-home-shortcut{min-height:38px;padding:5px 7px!important}}
 </style>
 """
+# Expose the game's own page router so every entry point uses one navigation path.
+old_router = "function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));"
+new_router = "function showPage(name){if(!document.getElementById('page-'+name))return;window.TFNavigateToPage=showPage;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));"
+if old_router in app:
+    app = app.replace(old_router, new_router, 1)
+elif new_router not in app:
+    raise SystemExit("Could not locate the original page router; refusing unsafe navigation patch")
+app_path.write_text(app, encoding="utf-8")
+
 if 'id="tf-home-menu-redesign"' not in html:
     html = html.replace("</head>", style + "\n</head>", 1)
 
@@ -104,13 +117,22 @@ runtime = r"""
 <script id="tf-home-menu-runtime">
 (function(){
   "use strict";
+  function navigate(page){
+    if(typeof window.TFNavigateToPage==="function"){window.TFNavigateToPage(page);return;}
+    var target=document.querySelector('.nav button[data-page="'+page+'"]');
+    if(target)target.click();
+  }
+  document.addEventListener("click",function(event){
+    var nav=event.target.closest&&event.target.closest(".nav button[data-page]");
+    if(!nav)return;
+    if(typeof window.TFNavigateToPage==="function"){
+      event.preventDefault();
+      event.stopPropagation();
+      window.TFNavigateToPage(nav.getAttribute("data-page"));
+    }
+  },true);
   document.querySelectorAll("[data-tf-home-page]").forEach(function(button){
-    button.addEventListener("click",function(){
-      var page=button.getAttribute("data-tf-home-page");
-      var target=document.querySelector('.nav button[data-page="'+page+'"]');
-      if(!target)target=document.querySelector('#tf-fm-rail [data-tf-key="'+({squad:"футболисты",calendar:"календарь",table:"турнирная таблица",transfers:"трансферы"}[page]||"")+'"]');
-      if(target)target.click();
-    });
+    button.addEventListener("click",function(){navigate(button.getAttribute("data-tf-home-page"));});
   });
 })();
 </script>
