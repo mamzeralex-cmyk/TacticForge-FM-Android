@@ -784,15 +784,32 @@ jobs:
               }
             }
 
+            var currentFixture = null;
+            function clubById(id) {
+              return window.TFGame && window.TFGame.getClub ? window.TFGame.getClub(id) : null;
+            }
+            function fixtureDateLabel(value) {
+              if (!value) return "Дата не определена";
+              var p = value.split("-");
+              return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : value;
+            }
             function populatePreMatchHub() {
-              var info = detectCareerInfo();
-              currentClub = info.club;
-              currentRival = RIVALS[(Math.max(1, matchCounter) - 1) % RIVALS.length];
-              var hForm = FORMS[(Math.max(1, matchCounter) - 1) % FORMS.length];
-              var aForm = FORMS[matchCounter % FORMS.length];
-
-              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Pre-Match Hub";
-              if (hubHeaderDate) hubHeaderDate.textContent = info.dateStr + " · Premier League";
+              var game = window.TFGame;
+              currentFixture = game && game.getNextManagedFixture ? game.getNextManagedFixture() : null;
+              if (!currentFixture) {
+                currentClub = "Карьера";
+                currentRival = { name: "Нет следующего матча", style: "—", form: "—", key: "—", strengths: "—", weaknesses: "—" };
+                return;
+              }
+              var homeClub = clubById(currentFixture.homeId);
+              var awayClub = clubById(currentFixture.awayId);
+              currentClub = homeClub ? homeClub.name : "Хозяева";
+              currentRival = { name: awayClub ? awayClub.name : "Гости", style: "Тактика соперника", form: "4-4-2", key: "Состав команды", strengths: "Сильные стороны определяются составом.", weaknesses: "Слабые стороны определяются составом." };
+              var hForm = FORMS[(Math.max(1, currentFixture.round || 1) - 1) % FORMS.length];
+              var aForm = FORMS[(Math.max(1, currentFixture.round || 1)) % FORMS.length];
+              var comp = currentFixture.leagueId || "Чемпионат";
+              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · " + currentRival.name;
+              if (hubHeaderDate) hubHeaderDate.textContent = fixtureDateLabel(currentFixture.date) + " · " + comp;
               if (hubHomeName) hubHomeName.textContent = currentClub;
               if (hubAwayName) hubAwayName.textContent = currentRival.name;
               if (homeEl) homeEl.textContent = currentClub;
@@ -801,11 +818,9 @@ jobs:
               if (oppStyleEl) oppStyleEl.textContent = currentRival.style;
               if (oppFormEl) oppFormEl.textContent = currentRival.form;
               if (oppKeyEl) oppKeyEl.textContent = currentRival.key;
-              if (oppStrengthsEl) oppStrengthsEl.innerHTML = currentRival.strengths;
-              if (oppWeaknessesEl) oppWeaknessesEl.innerHTML = currentRival.weaknesses;
-              if (hubPunditEl) {
-                hubPunditEl.textContent = '"' + currentClub + ' — ' + currentRival.name + ': настрой «' + (selMent ? selMent.options[selMent.selectedIndex].text : "Баланс") + '», схема ' + (selForm ? selForm.value : "4-3-3") + '."';
-              }
+              if (oppStrengthsEl) oppStrengthsEl.textContent = currentRival.strengths;
+              if (oppWeaknessesEl) oppWeaknessesEl.textContent = currentRival.weaknesses;
+              if (hubPunditEl) hubPunditEl.textContent = currentClub + " — " + currentRival.name + ": тактическая подготовка к матчу карьеры.";
               renderFormBadges(hubHomeForm, hForm);
               renderFormBadges(hubAwayForm, aForm);
             }
@@ -813,9 +828,10 @@ jobs:
             function showPreMatchHub(advanceMatch, focusPlan) {
               running = false;
               stopLoop();
-              if (advanceMatch) matchCounter += 1;
-              else if (matchCounter === 0) matchCounter = 1;
               populatePreMatchHub();
+              if (!currentFixture) {
+                pushLog("В календаре больше нет предстоящих матчей.");
+              }
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
               if (switchHubBtn) switchHubBtn.style.display = "none";
@@ -866,14 +882,43 @@ jobs:
               if (engine) {
                 engine.step(dt * speed);
                 syncHud(engine.getSnapshot());
+                if (engine.finished) {
+                  running = false;
+                  stopLoop();
+                  if (toggleBtn) toggleBtn.textContent = "Матч завершён";
+                  return;
+                }
               }
               rafId = requestAnimationFrame(stepFrame);
             }
 
+            function buildEnginePlayers(clubId) {
+              var game = window.TFGame;
+              var list = game && game.getPlayersForClub ? game.getPlayersForClub(clubId).slice() : [];
+              list.sort(function(a,b){ return (Number(b.ca)||0) - (Number(a.ca)||0); });
+              function take(test) {
+                var idx = list.findIndex(test);
+                if (idx < 0) return null;
+                return list.splice(idx,1)[0];
+              }
+              var selected = [];
+              selected.push(take(function(p){ return /GK|KEEP|ВРАТ|ВР\b/i.test(String(p.primaryPosition||"")); }));
+              for (var d=0; d<4; d++) selected.push(take(function(p){ return /CB|LB|RB|DEF|ЗАЩ/i.test(String(p.primaryPosition||"")); }));
+              for (var m=0; m<3; m++) selected.push(take(function(p){ return /CM|DM|AM|MID|ПОЛУЗАЩ/i.test(String(p.primaryPosition||"")); }));
+              for (var a=0; a<3; a++) selected.push(take(function(p){ return /ST|LW|RW|FW|ATT|НАП/i.test(String(p.primaryPosition||"")); }));
+              for (var i=0; i<selected.length; i++) if (!selected[i]) selected[i]=list.shift()||null;
+              return selected.filter(Boolean).slice(0,11).map(function(p,i){
+                var at=p.attributes||{};
+                return {name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:Number(at.pace)||Number(p.ca)||75,passing:Number(at.passing)||Number(p.ca)||75,shooting:Number(at.finishing||at.shooting)||Number(p.ca)||75,gk:Number(at.reflexes||at.handling)||Number(p.ca)||75};
+              });
+            }
             function start2DMatch() {
               stopLoop();
-              if (matchCounter === 0) matchCounter = 1;
               populatePreMatchHub();
+              if (!currentFixture) {
+                pushLog("Нельзя начать матч: нет ближайшей встречи в календаре.");
+                return;
+              }
 
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
@@ -883,7 +928,7 @@ jobs:
 
               if (logEl) logEl.innerHTML = "";
               lastEventText = "";
-              pushLog("Матч #" + matchCounter + ": " + currentClub + " — " + currentRival.name);
+              pushLog("Матч карьеры: " + currentClub + " — " + currentRival.name);
 
               running = true;
               speed = 1;
@@ -902,6 +947,18 @@ jobs:
                 height: canvas.height,
                 homeFormation: selForm ? selForm.value : "4-3-3",
                 homeMentality: selMent ? selMent.value : "balanced",
+                homePlayers: buildEnginePlayers(currentFixture.homeId),
+                awayPlayers: buildEnginePlayers(currentFixture.awayId),
+                onMatchEnd: function (snap) {
+                  running = false;
+                  stopLoop();
+                  if (toggleBtn) toggleBtn.textContent = "Матч завершён";
+                  if (statusEl) statusEl.textContent = "Матч завершён · результат сохранён в карьере";
+                  var saved = window.TFGame && window.TFGame.recordManagedMatch
+                    ? window.TFGame.recordManagedMatch(currentFixture.id, snap.score.home, snap.score.away)
+                    : false;
+                  pushLog(saved ? "Результат внесён в календарь и турнирную таблицу." : "Не удалось сохранить результат в календаре.");
+                },
                 onFx: function (payload) {
                   if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
                 },
@@ -996,15 +1053,14 @@ jobs:
               });
             }
 
+            window.addEventListener("tf:fixture-ready", function () {
+              showPreMatchHub(false, false);
+            });
             document.addEventListener("click", function (ev) {
               var target = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
               if (!target || target.closest("#tf-fm-rail") || target.closest("#tf-career-match-modal")) return;
               var label = (target.textContent || "").trim().toLowerCase();
-              if (label.indexOf("следующий матч") !== -1) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                showPreMatchHub(true, false);
-              } else if (label.indexOf("сыграть матч") !== -1 || label.indexOf("начать матч") !== -1) {
+              if (label.indexOf("сыграть матч") !== -1 || label.indexOf("начать матч") !== -1) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 showPreMatchHub(false, false);
@@ -1039,6 +1095,11 @@ jobs:
                   index_path.write_text(html, encoding="utf-8")
                   print("Injected FM rail, Pre-Match Hub and 2D match modal into:", index_path)
           PY
+
+      - name: Integrate career calendar with the 2D match engine
+        run: |
+          set -euo pipefail
+          python3 scripts/integrate-career-match.py "$ASSETS_DIR"
 
       - name: Apply landscape-first Android and WebView layout
         run: |
