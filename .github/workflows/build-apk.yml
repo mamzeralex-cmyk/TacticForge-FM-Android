@@ -1378,6 +1378,10 @@ jobs:
                 return;
               }
 
+              if (!canvas || typeof canvas.getContext !== "function" || !canvas.getContext("2d")) {
+                pushLog("Матч не запущен: игровое поле не инициализировано. Закрой центр матча и открой его снова.");
+                return;
+              }
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
               if (switchHubBtn) switchHubBtn.style.display = "inline-block";
@@ -1416,7 +1420,8 @@ jobs:
                     : window.TacticForgeMatchEngine.MatchEngine)
                 : null;
 
-              engine = Ctor ? new Ctor({
+              try {
+                engine = Ctor ? new Ctor({
                 canvas: canvas,
                 width: canvas.width,
                 height: canvas.height,
@@ -1443,7 +1448,12 @@ jobs:
                   if (fx && typeof fx.draw === "function") fx.draw();
                 },
                 onStateChange: syncHud
-              }) : null;
+                }) : null;
+              } catch (matchInitError) {
+                engine = null;
+                if (window.console && console.error) console.error("TacticForge match initialization failed", matchInitError);
+                pushLog("Ошибка запуска матча: " + (matchInitError && matchInitError.message ? matchInitError.message : "не удалось создать 2D-движок"));
+              }
 
               if (engine && currentFixture && window.TFGame && window.TFGame.state) {
                 managedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
@@ -1478,7 +1488,12 @@ jobs:
                 syncHud(engine.getSnapshot());
                 rafId = requestAnimationFrame(stepFrame);
               } else {
-                pushLog("Ошибка загрузки движка матча");
+                if (liveStage) liveStage.classList.add("hidden");
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (start2DBtn) start2DBtn.style.display = "inline-block";
+                if (switchHubBtn) switchHubBtn.style.display = "none";
+                running = false;
+                pushLog("Ошибка загрузки движка матча. Проверь файлы 2D-движка и консоль WebView.");
               }
             }
 
@@ -1489,14 +1504,10 @@ jobs:
               if (movedButtons.length > 0) setActiveNav(movedButtons[0]);
             }
 
+            // The career rail is built once after the page markup is ready.
+            // Avoid observing the entire document and rescanning every node repeatedly:
+            // that caused unnecessary WebView CPU and memory pressure.
             syncCareerMenuToRail();
-            if (typeof MutationObserver === "function" && document.body) {
-              var obs = new MutationObserver(function () {
-                syncCareerMenuToRail();
-              });
-              obs.observe(document.body, { childList: true, subtree: true });
-            }
-            setInterval(syncCareerMenuToRail, 800);
 
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () { showPreMatchHub(false, true); });
