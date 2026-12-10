@@ -950,7 +950,25 @@ jobs:
                     if(!running)engine.draw();
                   }
                 });
-                row.appendChild(title);row.appendChild(select);host.appendChild(row);
+                var instructionLabel=document.createElement("span");
+                instructionLabel.textContent="ИНДИВИДУАЛЬНАЯ ИНСТРУКЦИЯ";
+                instructionLabel.style.cssText="font-size:8px;letter-spacing:.08em;color:#94a3b8;margin-top:3px;";
+                var instructionSelect=document.createElement("select");
+                instructionSelect.style.cssText="width:100%;min-width:0;";
+                var instructionLabels={balanced:"По умолчанию",hold_position:"Держать позицию",get_forward:"Чаще идти вперёд",move_inside:"Смещаться в центр",press_more:"Активнее прессинговать",safer_passing:"Играть надёжнее",shoot_more:"Чаще бить по воротам"};
+                (engine.getAvailablePlayerInstructions ? engine.getAvailablePlayerInstructions() : ["balanced"]).forEach(function(key){
+                  var option=document.createElement("option");option.value=key;option.textContent=instructionLabels[key]||key;
+                  if(key===(player.instruction||"balanced"))option.selected=true;
+                  instructionSelect.appendChild(option);
+                });
+                instructionSelect.addEventListener("change",function(){
+                  if(engine.setPlayerInstruction(managedSide,player.id,instructionSelect.value)){
+                    pushLog("Инструкция "+player.name+": "+(instructionLabels[instructionSelect.value]||instructionSelect.value));
+                    if(!running)engine.draw();
+                  }
+                });
+                row.appendChild(title);row.appendChild(select);
+                row.appendChild(instructionLabel);row.appendChild(instructionSelect);host.appendChild(row);
               });
             }
             function start2DMatch() {
