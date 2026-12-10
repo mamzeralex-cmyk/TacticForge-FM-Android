@@ -20,7 +20,7 @@ if old_click not in s:
 s = s.replace(old_click, new_click, 1)
 
 old_api = "careerLimit:'none'}};"
-new_api = """careerLimit:'none'},
+new_api = """careerLimit:'none'}},
 getNextManagedFixture:()=>Object.values(state.schedule).flat().filter(m=>(m.homeId===state.managedClubId||m.awayId===state.managedClubId)&&!m.played&&m.date>=state.date).sort((a,b)=>a.date.localeCompare(b.date))[0]||null,
 getClub:id=>W.clubs.find(c=>c.id===id)||null,
 getPlayersForClub:id=>state.players.filter(p=>p.clubId===id),
