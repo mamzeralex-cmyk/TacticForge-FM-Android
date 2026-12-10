@@ -1649,8 +1649,8 @@ jobs:
           node --check "$ASSETS_DIR/app.js"
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          html = Path("$ASSETS_DIR/index.html").read_text(encoding="utf-8")
+          import os, re
+          html = (Path(os.environ["ASSETS_DIR"]) / "index.html").read_text(encoding="utf-8")
           match = re.search(r'<script id="tf-blue-granate-runtime">(.*?)</script>', html, re.S)
           if not match:
               raise SystemExit("Blue-granate runtime script was not injected")
