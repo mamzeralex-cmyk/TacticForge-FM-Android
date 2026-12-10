@@ -553,17 +553,38 @@ jobs:
             }
             #tfPlanCard .tf-mini-pitch { min-height: 118px; }
             #tfTeamTalkCard { margin-bottom: 2px; }
-            .tf-view-mode-wrap {
-              display:flex; flex-direction:column; gap:2px; color:#94a3b8;
-              font-size:9px; font-weight:700; letter-spacing:.04em;
+            .tf-view-mode-card {
+              display:grid; grid-template-columns:1fr 1fr auto; align-items:center;
+              gap:8px; margin:0 0 8px; padding:8px 10px;
+              background:#0d1526; border:1px solid #1e293b; border-radius:8px;
             }
-            .tf-view-mode-wrap select {
-              min-width:138px; max-width:180px; padding:6px 8px;
-              border:1px solid #334155; border-radius:7px;
+            .tf-view-mode-heading {
+              grid-column:1/-1; color:#38bdf8; font-size:10px;
+              font-weight:800; letter-spacing:.7px;
+            }
+            .tf-view-mode-option {
+              display:flex; align-items:center; gap:7px; color:#e2e8f0;
+              font-size:11px; min-width:0;
+            }
+            .tf-view-mode-option strong { display:block; font-size:11px; }
+            .tf-view-mode-option small { display:block; color:#94a3b8; font-size:9px; }
+            .tf-view-mode-icon { font-size:19px; }
+            #tfViewingMode {
+              min-width:145px; max-width:190px; width:100%;
+              padding:7px 8px; border:1px solid #38bdf8; border-radius:7px;
               background:#1e293b; color:#f8fafc; font-size:11px;
             }
             @media (max-width:780px) and (orientation:landscape) {
-              .tf-view-mode-wrap select { min-width:108px; max-width:126px; padding:5px; font-size:9px; }
+              .tf-view-mode-card { grid-template-columns:1fr 1fr auto; padding:6px; gap:5px; margin-bottom:5px; }
+              .tf-view-mode-option { font-size:9px; gap:4px; }
+              .tf-view-mode-option strong { font-size:9px; }
+              .tf-view-mode-option small { font-size:8px; }
+              .tf-view-mode-icon { font-size:15px; }
+              #tfViewingMode { min-width:112px; max-width:130px; padding:5px; font-size:9px; }
+            }
+            @media (max-width:520px) {
+              .tf-view-mode-card { grid-template-columns:1fr 1fr; }
+              #tfViewingMode { grid-column:1/-1; max-width:none; }
             }
             .tf-prematch-role-list {
               display: grid;
@@ -649,17 +670,26 @@ jobs:
                 <div class="tf-cm-actions">
                   <button id="tfCmClose" type="button">В карьеру</button>
                   <button id="tfSwitchHubBtn" type="button">Pre-Match Hub</button>
-                  <label class="tf-view-mode-wrap" for="tfViewingMode">Просмотр
-                    <select id="tfViewingMode" aria-label="Режим просмотра матча">
-                      <option value="highlights" selected>Опасные моменты</option>
-                      <option value="full">Полный матч</option>
-                    </select>
-                  </label>
                   <button id="tfStart2DBtn" class="tf-go-btn" type="button">Начать матч</button>
                 </div>
               </div>
 
               <div id="tf-prematch-stage">
+                <div class="tf-view-mode-card">
+                  <div class="tf-view-mode-heading">КАК СМОТРЕТЬ МАТЧ?</div>
+                  <label class="tf-view-mode-option" for="tfViewingMode">
+                    <span class="tf-view-mode-icon">⚡</span>
+                    <span><strong>Опасные моменты</strong><small>Ускоренный матч с остановками у ворот</small></span>
+                  </label>
+                  <label class="tf-view-mode-option" for="tfViewingModeFull">
+                    <span class="tf-view-mode-icon">▶</span>
+                    <span><strong>Полный матч</strong><small>Непрерывная 2D-трансляция</small></span>
+                  </label>
+                  <select id="tfViewingMode" aria-label="Режим просмотра матча">
+                    <option value="highlights" selected>Опасные моменты</option>
+                    <option value="full">Полный матч</option>
+                  </select>
+                </div>
                 <div class="tf-hub-grid">
                   <div class="tf-hub-col">
                     <div class="tf-hub-card">
