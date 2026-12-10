@@ -12,7 +12,7 @@ html = html_path.read_text(encoding="utf-8")
 app = app_path.read_text(encoding="utf-8")
 
 # Keep exactly one Settings entry in the main navigation.
-html = re.sub(r'<button[^>]*data-page="settings"[^>]*>.*?</button>', '', html, flags=re.S)
+html = re.sub(r'<button\b[^>]*data-page\s*=\s*(["\'])settings\1[^>]*>.*?</button>', '', html, flags=re.S)
 save_button = '<button data-page="save">💾 Сохранение</button>'
 if save_button not in html:
     raise SystemExit("Could not locate the main navigation save entry")
