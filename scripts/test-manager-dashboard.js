@@ -115,4 +115,31 @@ assert.strictEqual(originalSettings.confirmReset, true, "Reset must restore rese
 assert.strictEqual(originalSettings.reduceMotion, false, "Reset must restore reduced motion default");
 assert.strictEqual(originalSettings.confirmTransfers, true, "Reset must restore transfer confirmation default");
 
+
+const homeMarkup = html.match(/<section id="tfHomeQuickNav"[\\s\\S]*?<\\/section>/);
+assert.ok(homeMarkup, "Redesigned home quick navigation is missing");
+for (const page of ["squad", "calendar", "table", "transfers"]) {
+  assert.ok(homeMarkup[0].includes('data-tf-home-page="' + page + '"'), "Missing home shortcut: " + page);
+}
+assert.ok(html.includes('id="tf-home-menu-redesign"'), "Home menu visual redesign stylesheet is missing");
+const homeRuntime = html.match(/<script id="tf-home-menu-runtime">([\\s\\S]*?)<\\/script>/);
+assert.ok(homeRuntime, "Home menu navigation runtime is missing");
+let shortcutHandler;
+let shortcutClicked = false;
+const shortcut = {
+  getAttribute(name) { return name === "data-tf-home-page" ? "squad" : null; },
+  addEventListener(name, fn) { if (name === "click") shortcutHandler = fn; }
+};
+const targetNav = { click() { shortcutClicked = true; } };
+vm.runInNewContext(homeRuntime[1], {
+  document: {
+    querySelectorAll() { return [shortcut]; },
+    querySelector(selector) {
+      return selector === '.nav button[data-page="squad"]' ? targetNav : null;
+    }
+  }
+}, { filename: "tf-home-menu-runtime.js" });
+assert.strictEqual(typeof shortcutHandler, "function", "Home shortcut click handler was not attached");
+shortcutHandler();
+assert.strictEqual(shortcutClicked, true, "Home shortcut did not navigate to the requested section");
 console.log("SMART DASHBOARD TEST PASSED: live career data, next fixture, recent form, squad metrics, shared settings persistence and reset.");
