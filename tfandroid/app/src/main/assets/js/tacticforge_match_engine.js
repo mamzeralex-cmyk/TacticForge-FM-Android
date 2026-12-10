@@ -51,7 +51,7 @@
       lateralShiftY: 0.16,
       pressRadius: 150,
       passInterval: 0.68,
-      shotChance: 0.065,
+      shotChance: 0.095,
       forwardBias: 1.20,
       speedMult: 1.03
     },
@@ -62,7 +62,7 @@
       lateralShiftY: 0.20,
       pressRadius: 185,
       passInterval: 0.55,
-      shotChance: 0.09,
+      shotChance: 0.13,
       forwardBias: 1.55,
       speedMult: 1.09
     },
@@ -73,7 +73,7 @@
       lateralShiftY: 0.13,
       pressRadius: 115,
       passInterval: 0.76,
-      shotChance: 0.045,
+      shotChance: 0.065,
       forwardBias: 0.88,
       speedMult: 1.00
     }
@@ -519,7 +519,7 @@
     if (this.actionCooldown > 0) return;
 
     var distToGoal = dist(owner, goal);
-    var inShootingZone = distToGoal < this.pitchWidth * 0.29;
+    var inShootingZone = distToGoal < this.pitchWidth * 0.36;
     var angleFactor = Math.max(0.25, 1 - Math.abs(owner.y - goal.y) / (this.pitchHeight * 0.65));
 
     if (
@@ -532,7 +532,7 @@
       return;
     }
 
-    if (closestOpp && dist(closestOpp, owner) < 19 && Math.random() < 0.025) {
+    if (closestOpp && dist(closestOpp, owner) < 25 && Math.random() < 0.035) {
       this.ball.ownerId = closestOpp.id;
       this.dribbleTimer = 0;
       this.actionCooldown = 0.45;
