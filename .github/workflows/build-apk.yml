@@ -1644,6 +1644,7 @@ jobs:
       - name: Apply blue-granate theme, settings and full-year calendar
         run: |
           set -euo pipefail
+          # Validate and package the latest full-year calendar and settings integration.
           python3 -m py_compile scripts/apply-blue-granate.py
           python3 scripts/apply-blue-granate.py "$ASSETS_DIR"
           node --check "$ASSETS_DIR/app.js"
