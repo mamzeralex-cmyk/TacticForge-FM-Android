@@ -87,21 +87,7 @@ jobs:
           echo "MAIN_DIR=$MAIN_DIR" >> "$GITHUB_ENV"
           echo "ASSETS_DIR=$ASSETS_DIR" >> "$GITHUB_ENV"
 
-          ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          assets_env = os.environ.get("ASSETS_DIR")
-          if assets_env:
-              assets = Path(assets_env)
-          else:
-              found = sorted(Path("project").glob("**/src/main/assets"))
-              assets = found[0] if found else Path("project/app/src/main/assets")
-
-          assets.mkdir(parents=True, exist_ok=True)
-          index_path = assets / "index.html"
-
-          career_match_block = """
+          cat <<'EOF' > /tmp/tf_career_match_block.html
           <style id="tf-career-match-style">
             #tf-career-play-btn {
               position: fixed;
@@ -189,11 +175,6 @@ jobs:
               font-size: 12px;
               font-weight: 600;
               cursor: pointer;
-            }
-            .tf-cm-box button.tf-primary-btn {
-              background: #ea580c;
-              border-color: #fb923c;
-              color: #ffffff;
             }
             .tf-cm-box button.tf-go-btn {
               background: #16a34a;
@@ -516,4 +497,11 @@ jobs:
           </div>
 
           <script src="js/tacticforge_match_engine.js"></script>
-     
+          <script src="js/tacticforge_match_fx.js"></script>
+          <script id="tf-career-match-script">
+          (function () {
+            "use strict";
+            var RIVALS = [
+              { name: "Chelsea", stars: "★★★★☆", style: "Контроль мяча", form: "4-3-3", key: "Palmer, C", strengths: "• Темп атак<br>• Прессинг<br>• Текущая форма", weaknesses: "• Зоны за спиной флангов" },
+              { name: "Liverpool", stars: "★★★★★", style: "Высокий прессинг", form: "4-3-3", key: "Salah, M", strengths: "• Скорость флангов<br>• Контратаки<br>• Реализация", weaknesses: "• Высокая линия защиты" },
+              { name: "Man City", 
