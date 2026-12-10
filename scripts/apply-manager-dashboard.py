@@ -84,7 +84,7 @@ runtime = r"""
 "use strict";
 var KEY="tf_fm_settings_v1",defaults={compact:false,showTraining:true,confirmTransfers:true,confirmReset:true,reduceMotion:false,calendarView:"year"},settings;
 try{settings=Object.assign({},defaults,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){settings=Object.assign({},defaults)}
-function saveSettings(){localStorage.setItem(KEY,JSON.stringify(settings));document.body.classList.toggle("tf-reduce-motion",!!settings.reduceMotion);var note=document.getElementById("tfSettingsSaved");if(note)note.textContent="Сохранено автоматически";}
+function saveSettings(){window.TFSettings=settings;localStorage.setItem(KEY,JSON.stringify(settings));document.body.classList.toggle("tf-reduce-motion",!!settings.reduceMotion);var note=document.getElementById("tfSettingsSaved");if(note)note.textContent="Сохранено автоматически";}
 function bind(id,key){var el=document.getElementById(id);if(!el)return;el.checked=!!settings[key];el.addEventListener("change",function(){settings[key]=el.checked;saveSettings()})}
 bind("tfSettingReset","confirmReset");bind("tfSettingMotion","reduceMotion");saveSettings();
 var game=window.TFGame,world=game&&game.getWorld?game.getWorld():null;
@@ -94,7 +94,7 @@ function render(){
  if(!grid||!state||!db)return;
  var clubs={};(db.clubs||[]).forEach(function(c){clubs[c.id]=c});
  var club=clubs[state.managedClubId];if(!club)return;
- var matches=(state.matchArchive||[]).concat.apply([],Object.values(state.schedule||{}));
+ var matches=(state.matchArchive||[]).slice();Object.values(state.schedule||{}).forEach(function(list){matches=matches.concat(list||[])});
  var next=matches.filter(function(m){return !m.played&&m.date>=state.date&&(m.homeId===club.id||m.awayId===club.id)}).sort(function(a,b){return a.date.localeCompare(b.date)})[0];
  var played=matches.filter(function(m){return m.played&&(m.homeId===club.id||m.awayId===club.id)}).sort(function(a,b){return b.date.localeCompare(a.date)}).slice(0,5).reverse();
  var squad=(state.players||[]).filter(function(p){return p.clubId===club.id}),age=squad.length?squad.reduce(function(n,p){return n+(Number(p.age)||0)},0)/squad.length:0,ca=squad.length?squad.reduce(function(n,p){return n+(Number(p.ca)||0)},0)/squad.length:0;
@@ -116,7 +116,6 @@ function render(){
 function refresh(){setTimeout(render,40)}
 ["nextDay","nextEvent","managedClub"].forEach(function(id){var el=document.getElementById(id);if(el){el.addEventListener("click",refresh);el.addEventListener("change",refresh)}});
 document.querySelectorAll('.nav button[data-page="home"]').forEach(function(b){b.addEventListener("click",refresh)});
-document.querySelectorAll('.nav button[data-page="settings"]').forEach(function(b){b.addEventListener("click",function(){bind("tfSettingReset","confirmReset");bind("tfSettingMotion","reduceMotion")})});
 render();
 })();
 </script>
