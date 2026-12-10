@@ -452,7 +452,7 @@
           var receiverSkill = receiver ? (receiver.passing || receiver.rating || 76) : 76;
           var tackleSkill = bestInterceptor.rating || 76;
           var interceptionChance = clamp(0.18 + (tackleSkill - receiverSkill) * 0.006, 0.08, 0.42);
-          if (Math.random() < interceptionChance * Math.min(1, safeDt * 18)) {
+          if (Math.random() < interceptionChance * Math.min(1, dt * 18)) {
             var interceptedPasser = this.pendingAction.passer;
             this.pendingAction = null;
             this.ball.inFlight = false;
