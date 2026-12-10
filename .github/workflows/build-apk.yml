@@ -27,6 +27,7 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          node scripts/test-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -1767,6 +1768,19 @@ jobs:
           fi
           node --check "$ASSETS_DIR/app.js"
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          html = (Path(os.environ["ASSETS_DIR"]) / "index.html").read_text(encoding="utf-8")
+          engine_tag = '<script src="js/tacticforge_match_engine.js"></script>'
+          match_tag = '<script id="tf-career-match-script">'
+          if engine_tag not in html or match_tag not in html or html.index(engine_tag) > html.index(match_tag):
+              raise SystemExit("2D engine must be loaded before the career match controller")
+          for required in ('id="tfCareerCanvas"', 'id="tfStart2DBtn"', 'id="tfMatchStartupNotice"', 'function start2DMatchUnsafe()'):
+              if required not in html:
+                  raise SystemExit("Missing required 2D match integration: " + required)
+          print("2D match HTML integration checks passed")
+          PY
 
       - name: Apply blue-granate theme, settings and full-year calendar
         run: |
