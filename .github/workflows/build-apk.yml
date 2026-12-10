@@ -26,6 +26,10 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          if grep -q 'tacticforge_match_fx.js' "$ASSETS_DIR/index.html"; then
+            echo "Legacy incompatible match FX script must not be loaded" >&2
+            exit 1
+          fi
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
 
       - name: Set up Java 17
@@ -869,7 +873,7 @@ jobs:
           </div>
 
           <script src="js/tacticforge_match_engine.js"></script>
-          <script src="js/tacticforge_match_fx.js"></script>
+          <!-- Legacy FX script disabled: it targets a different match-engine API and corrupts ball state. -->
           <script id="tf-career-match-script">
           (function () {
             "use strict";
@@ -1366,14 +1370,22 @@ jobs:
                 row.appendChild(instructionLabel);row.appendChild(instructionSelect);host.appendChild(row);
               });
             }
-            function start2DMatch() {
+            function start2DMatchUnsafe() {
               stopLoop();
               populatePreMatchHub();
+              if (!window.TFGame || !window.TFGame.state || !window.TFGame.state.managedClubId) {
+                pushLog("Карьера ещё не загружена. Вернись в карьеру и открой центр матча снова.");
+                return;
+              }
               if (!currentFixture) {
                 pushLog("Нельзя начать матч: нет ближайшей встречи в календаре.");
                 return;
               }
-              if (window.TFGame && window.TFGame.state && currentFixture.date > window.TFGame.state.date) {
+              if (currentFixture.homeId !== window.TFGame.state.managedClubId && currentFixture.awayId !== window.TFGame.state.managedClubId) {
+                pushLog("Ошибка матча: выбранная встреча не относится к управляемому клубу.");
+                return;
+              }
+              if (currentFixture.date > window.TFGame.state.date) {
                 pushLog("Сначала нажми «К следующему матчу», чтобы перейти к дате встречи.");
                 return;
               }
@@ -1494,6 +1506,22 @@ jobs:
                 if (switchHubBtn) switchHubBtn.style.display = "none";
                 running = false;
                 pushLog("Ошибка загрузки движка матча. Проверь файлы 2D-движка и консоль WebView.");
+              }
+            }
+
+            function start2DMatch() {
+              try {
+                return start2DMatchUnsafe();
+              } catch (matchStartError) {
+                running = false;
+                stopLoop();
+                if (window.console && console.error) console.error("TacticForge match startup error", matchStartError);
+                if (liveStage) liveStage.classList.add("hidden");
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (start2DBtn) start2DBtn.style.display = "inline-block";
+                if (switchHubBtn) switchHubBtn.style.display = "none";
+                if (modal) modal.classList.add("open");
+                pushLog("Ошибка запуска матча: " + (matchStartError && matchStartError.message ? matchStartError.message : "неизвестная ошибка"));
               }
             }
 
