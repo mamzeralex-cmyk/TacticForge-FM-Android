@@ -109,4 +109,10 @@ assert.strictEqual(saved.compact, true, "Existing compact setting was lost");
 assert.strictEqual(saved.confirmTransfers, false, "Existing transfer preference was lost");
 assert.strictEqual(saved.confirmReset, true, "Reset protection preference was lost");
 
-console.log("SMART DASHBOARD TEST PASSED: real career state, next fixture, recent form, squad metrics and shared persistent settings.");
+element("tfSettingsReset").listeners.click();
+assert.strictEqual(windowObject.TFSettings, originalSettings, "Reset must preserve the shared settings object");
+assert.strictEqual(originalSettings.confirmReset, true, "Reset must restore reset confirmation");
+assert.strictEqual(originalSettings.reduceMotion, false, "Reset must restore reduced motion default");
+assert.strictEqual(originalSettings.confirmTransfers, true, "Reset must restore transfer confirmation default");
+
+console.log("SMART DASHBOARD TEST PASSED: live career data, next fixture, recent form, squad metrics, shared settings persistence and reset.");
