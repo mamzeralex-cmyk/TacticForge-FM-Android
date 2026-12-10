@@ -82,8 +82,9 @@ runtime = r"""
 <script id="tf-smart-dashboard-runtime">
 (function(){
 "use strict";
-var KEY="tf_fm_settings_v1",defaults={compact:false,showTraining:true,confirmTransfers:true,confirmReset:true,reduceMotion:false,calendarView:"year"},settings;
-try{settings=Object.assign({},defaults,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){settings=Object.assign({},defaults)}
+var KEY="tf_fm_settings_v1",defaults={compact:false,showTraining:true,confirmTransfers:true,confirmReset:true,reduceMotion:false,calendarView:"year"},settings=window.TFSettings||{};
+try{Object.assign(settings,defaults,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){Object.assign(settings,defaults)}
+window.TFSettings=settings;
 function saveSettings(){window.TFSettings=settings;localStorage.setItem(KEY,JSON.stringify(settings));document.body.classList.toggle("tf-reduce-motion",!!settings.reduceMotion);var note=document.getElementById("tfSettingsSaved");if(note)note.textContent="Сохранено автоматически";}
 function bind(id,key){var el=document.getElementById(id);if(!el)return;el.checked=!!settings[key];el.addEventListener("change",function(){settings[key]=el.checked;saveSettings()})}
 bind("tfSettingReset","confirmReset");bind("tfSettingMotion","reduceMotion");saveSettings();
