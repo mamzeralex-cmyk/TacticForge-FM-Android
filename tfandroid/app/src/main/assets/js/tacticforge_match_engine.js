@@ -263,6 +263,41 @@
     return PLAYER_INSTRUCTIONS.slice();
   };
 
+  MatchEngine.prototype.substitutePlayer = function (side, outgoingId, replacement) {
+    var outgoing = this.getPlayerById(outgoingId);
+    if (!outgoing || outgoing.side !== side || !replacement || this.finished) return false;
+    var incomingId = replacement.sourceId || replacement.id || replacement.playerId || replacement.name;
+    if (incomingId && this.players.some(function (p) { return p.side === side && p.sourceId === incomingId; })) return false;
+    var slot = {
+      id: outgoing.id, side: outgoing.side, number: outgoing.number, role: outgoing.role,
+      duty: outgoing.duty, instruction: outgoing.instruction,
+      baseNormX: outgoing.baseNormX, baseNormY: outgoing.baseNormY,
+      x: outgoing.x, y: outgoing.y, targetX: outgoing.targetX, targetY: outgoing.targetY
+    };
+    var rating = Number(replacement.rating || replacement.ca || 75);
+    var pace = Number(replacement.pace || rating);
+    var incoming = {
+      id: slot.id, side: slot.side, number: slot.number,
+      name: replacement.name || "Запасной",
+      role: slot.role, duty: slot.duty || defaultDutyForPosition(slot.role),
+      instruction: slot.instruction || "balanced",
+      baseNormX: slot.baseNormX, baseNormY: slot.baseNormY,
+      x: slot.x, y: slot.y, targetX: slot.targetX, targetY: slot.targetY,
+      sourceId: incomingId || null,
+      rating: rating,
+      passing: Number(replacement.passing || rating),
+      shooting: Number(replacement.shooting || rating),
+      gkSkill: Number(replacement.gk || rating),
+      speed: slot.role === "GK" ? 112 + (Number(replacement.gk || rating) - 75) * 0.65
+        : (142 + (pace - 75) * 0.95) * (isAttackerRole(slot.role) ? 1.08 : 1)
+    };
+    var index = this.players.indexOf(outgoing);
+    this.players[index] = incoming;
+    if (this.ball.ownerId === outgoing.id) this.ball.ownerId = incoming.id;
+    this.recordEvent(this.getMinute() + "' Замена: " + outgoing.name + " → " + incoming.name);
+    return true;
+  };
+
   MatchEngine.prototype.getProfile = function (side) {
     var key = this.tactics[side] ? this.tactics[side].mentality : "balanced";
     var base = TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
@@ -333,6 +368,7 @@
           speed: role === "GK"
             ? 112 + (gkSkill - 75) * 0.65
             : (142 + (pace - 75) * 0.95) * (isAttackerRole(role) ? 1.08 : 1.0),
+          sourceId: tpl.sourceId || tpl.id || tpl.playerId || tpl.name || null,
           rating: rating,
           passing: passing,
           shooting: shooting,
