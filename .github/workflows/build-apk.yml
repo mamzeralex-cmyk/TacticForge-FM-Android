@@ -19,7 +19,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify JS engine assets
+      - name: Verify JS engine files
         run: |
           set -euo pipefail
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -45,7 +45,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Prepare project and copy JS modules
+      - name: Prepare Android project and copy JS modules
         run: |
           set -euo pipefail
           rm -rf project
@@ -55,45 +55,91 @@ jobs:
             unzip -q -o "TacticForge-FM-2.0.0-Repository-Update.zip" -d project
           fi
 
-          # Распаковываем вложенные zip-архивы, если они есть внутри project
           while IFS= read -r -d '' inner_zip; do
             unzip -q -o "$inner_zip" -d "${inner_zip%.zip}_extracted"
           done < <(find project -maxdepth 4 -type f -name "*.zip" -print0)
 
-          # Если в архиве не оказалось готового Android-проекта, берём tfandroid из репозитория
-          if [ -z "$(find project -maxdepth 5 -name "AndroidManifest.xml" | head -n 1)" ]; then
+          MANIFEST="$(find project -maxdepth 8 -path "*/src/main/AndroidManifest.xml" | head -n 1 || true)"
+          if [ -z "$MANIFEST" ]; then
             cp -r tfandroid/. project/
+            MANIFEST="$(find project -maxdepth 8 -path "*/src/main/AndroidManifest.xml" | head -n 1 || true)"
           fi
 
-          ASSETS_DIR=$(find project -type d -path "*/src/main/assets" | head -n 1)
-          if [ -z "$ASSETS_DIR" ]; then
-            MAIN_DIR=$(find project -type d -path "*/src/main" | head -n 1)
-            ASSETS_DIR="${MAIN_DIR:-project/app/src/main}/assets"
+          test -n "$MANIFEST"
+          MAIN_DIR="$(dirname "$MANIFEST")"
+          APP_DIR="$(dirname "$(dirname "$MAIN_DIR")")"
+          ROOT_DIR="$(dirname "$APP_DIR")"
+
+          if [ -f "$ROOT_DIR/gradlew" ] || [ -f "$ROOT_DIR/settings.gradle" ] || [ -f "$ROOT_DIR/settings.gradle.kts" ]; then
+            GRADLE_DIR="$ROOT_DIR"
+          else
+            GRADLE_DIR="$APP_DIR"
           fi
 
-          mkdir -p "$ASSETS_DIR/js"
-          cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_DIR/js/"
-          cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_DIR/js/"
-          echo "Assets copied to: $ASSETS_DIR/js"
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          echo "MAIN_DIR=$MAIN_DIR" >> "$GITHUB_ENV"
+
+          ASSETS_JS="$MAIN_DIR/assets/js"
+          mkdir -p "$ASSETS_JS"
+          cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_JS/"
+          cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_JS/"
+          ls -la "$ASSETS_JS"
+
+      - name: Align Java and Kotlin JVM target to 17
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          app_dir = Path(os.environ["APP_DIR"])
+          kts = app_dir / "build.gradle.kts"
+          groovy = app_dir / "build.gradle"
+          marker = "// TacticForge CI JVM 17 alignment"
+
+          if kts.is_file():
+              content = kts.read_text(encoding="utf-8")
+              if marker not in content:
+                  addition = f"""
+          {marker}
+          android {{
+              compileOptions {{
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }}
+              kotlinOptions {{
+                  jvmTarget = "17"
+              }}
+          }}
+          """
+                  kts.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
+                  print("Updated Kotlin build script:", kts)
+          elif groovy.is_file():
+              content = groovy.read_text(encoding="utf-8")
+              if marker not in content:
+                  addition = f"""
+          {marker}
+          android {{
+              compileOptions {{
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }}
+              kotlinOptions {{
+                  jvmTarget = "17"
+              }}
+          }}
+          """
+                  groovy.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
+                  print("Updated Groovy build script:", groovy)
+          PY
 
       - name: Build debug APK
         run: |
           set -euo pipefail
-          MANIFEST=$(find project -maxdepth 7 -path "*/src/main/AndroidManifest.xml" | head -n 1)
-          test -n "$MANIFEST"
-          APP_DIR=$(dirname "$(dirname "$(dirname "$MANIFEST")")")
-          GRADLE_DIR=$(dirname "$APP_DIR")
-
-          if [ ! -f "$GRADLE_DIR/build.gradle" ] && [ ! -f "$GRADLE_DIR/build.gradle.kts" ]; then
-            GRADLE_DIR="$APP_DIR"
-          fi
-
-          echo "Building in: $GRADLE_DIR"
-          ls -la "$GRADLE_DIR"
           cd "$GRADLE_DIR"
-
-          if [ -f gradlew ]; then
-            chmod +x gradlew
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
             ./gradlew --no-daemon clean assembleDebug
           else
             gradle --no-daemon clean assembleDebug
@@ -104,7 +150,7 @@ jobs:
           set -euo pipefail
           rm -rf artifacts
           mkdir -p artifacts
-          APK=$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1)
+          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
           test -n "$APK"
           test -s "$APK"
           cp "$APK" artifacts/TacticForge-FM-debug.apk
