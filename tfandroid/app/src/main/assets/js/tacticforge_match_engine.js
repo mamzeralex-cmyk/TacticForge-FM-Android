@@ -107,6 +107,7 @@
     this.onFx = typeof opts.onFx === "function" ? opts.onFx : null;
     this.onAfterDraw = typeof opts.onAfterDraw === "function" ? opts.onAfterDraw : null;
     this.onStateChange = typeof opts.onStateChange === "function" ? opts.onStateChange : null;
+    this.onMatchEnd = typeof opts.onMatchEnd === "function" ? opts.onMatchEnd : null;
 
     this.padX = 44;
     this.padY = 36;
@@ -140,6 +141,7 @@
     this.statusText = "Матч идёт";
     this.lastEvent = "Стартовый свисток";
     this.pendingAction = null;
+    this.finished = false;
 
     this.ball = {
       x: this.width / 2,
@@ -377,6 +379,7 @@
   };
 
   MatchEngine.prototype.update = function (dt) {
+    if (this.finished) return;
     var safeDt = clamp(dt === undefined ? 1 / 60 : dt, 0.001, 0.05);
 
     if (this.resetCooldown > 0) {
@@ -387,8 +390,10 @@
 
     this.matchSeconds = Math.min(this.durationSeconds, this.matchSeconds + safeDt * this.timeScale);
     if (this.matchSeconds >= this.durationSeconds) {
+      this.finished = true;
       this.statusText = "Матч завершён";
       this.recordEvent("Финальный свисток: " + this.score.home + " : " + this.score.away);
+      if (this.onMatchEnd) this.onMatchEnd(this.getSnapshot());
       return;
     }
 
