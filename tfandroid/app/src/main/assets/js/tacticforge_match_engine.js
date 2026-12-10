@@ -771,51 +771,79 @@
     var ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
     var owner = this.getPlayerById(this.ball.ownerId);
     var ballOwnerSide = owner ? owner.side : null;
-
     var closestBySide = { home: null, away: null };
+    var secondBySide = { home: null, away: null };
+
     ["home", "away"].forEach(function (side) {
       var fieldPlayers = self.players.filter(function (p) { return p.side === side && p.role !== "GK"; });
       fieldPlayers.sort(function (a, b) { return dist(a, self.ball) - dist(b, self.ball); });
       closestBySide[side] = fieldPlayers[0] || null;
+      secondBySide[side] = fieldPlayers[1] || null;
     });
 
     this.players.forEach(function (p) {
       var profile = self.getProfile(p.side);
       var hasTeamBall = ballOwnerSide === p.side;
       var dirSign = p.side === "home" ? 1 : -1;
+      var ownGoal = self.getOwnGoalCenter(p.side);
+      var goal = self.getGoalCenter(p.side);
       var shiftX = (hasTeamBall ? profile.attackShiftX : -profile.defenseShiftX) * dirSign;
       var shiftY = (ballNormY - 0.5) * profile.lateralShiftY;
 
       if (p.role === "GK") {
-        var ownGoal = self.getOwnGoalCenter(p.side);
-        var gkX = ownGoal.x + (p.side === "home" ? 26 : -26);
-        var gkY = clamp(
+        p.targetX = ownGoal.x + (p.side === "home" ? 26 : -26);
+        p.targetY = clamp(
           self.height / 2 + (self.ball.y - self.height / 2) * 0.42,
           self.height / 2 - self.goalHalfHeight,
           self.height / 2 + self.goalHalfHeight
         );
-        p.targetX = gkX;
-        p.targetY = gkY;
       } else if (p.id !== self.ball.ownerId) {
         var zoneNormX = clamp(p.baseNormX + shiftX, 0.13, 0.89);
         var zoneNormY = clamp(p.baseNormY + shiftY, 0.12, 0.88);
+        var tx;
+        var ty;
 
         if (hasTeamBall) {
-          var blendToBall = isAttackerRole(p.role) ? 0.26 : (isMidfielderRole(p.role) ? 0.18 : 0.10);
-          zoneNormX = clamp(zoneNormX * (1 - blendToBall) + ballNormX * blendToBall + 0.05 * dirSign, 0.16, 0.90);
-          zoneNormY = clamp(zoneNormY + Math.sin(self.matchSeconds * 0.55 + p.number) * 0.07, 0.12, 0.88);
-        } else if (isDefenderRole(p.role)) {
-          zoneNormX = clamp(p.baseNormX - 0.04 * dirSign, 0.13, 0.72);
+          // Possession: create passing angles and make purposeful runs beyond the ball.
+          var blendToBall = isAttackerRole(p.role) ? 0.30 : (isMidfielderRole(p.role) ? 0.22 : 0.12);
+          zoneNormX = clamp(zoneNormX * (1 - blendToBall) + ballNormX * blendToBall + 0.045 * dirSign, 0.14, 0.91);
+          zoneNormY = clamp(zoneNormY + Math.sin(self.matchSeconds * 0.48 + p.number) * 0.045, 0.10, 0.90);
+
+          if (isAttackerRole(p.role)) {
+            var runDistance = p.role === "ST" ? 0.105 : 0.075;
+            var ballAhead = (ballNormX - p.baseNormX) * dirSign;
+            zoneNormX = clamp(zoneNormX + dirSign * (ballAhead > 0.12 ? runDistance : runDistance * 0.55), 0.15, 0.94);
+            // Wingers stretch the pitch; central forwards attack the space between defenders.
+            if (p.role === "LW" || p.role === "LAM") zoneNormY = clamp(zoneNormY - 0.035, 0.08, 0.92);
+            if (p.role === "RW" || p.role === "RAM") zoneNormY = clamp(zoneNormY + 0.035, 0.08, 0.92);
+          } else if (isMidfielderRole(p.role)) {
+            var supportDirection = (p.role === "CDM" ? 0.015 : 0.045) * dirSign;
+            zoneNormX = clamp(zoneNormX + supportDirection, 0.13, 0.88);
+          }
+        } else {
+          // Out of possession: one player presses, the next screens the passing lane.
+          if (isDefenderRole(p.role)) {
+            zoneNormX = clamp(p.baseNormX - 0.025 * dirSign, 0.12, 0.73);
+          }
+          if (closestBySide[p.side] && closestBySide[p.side].id === p.id) {
+            var pressRange = profile.pressRadius * 1.65;
+            if (dist(p, self.ball) < pressRange) {
+              tx = self.ball.x;
+              ty = self.ball.y;
+            }
+          } else if (secondBySide[p.side] && secondBySide[p.side].id === p.id && owner) {
+            // Cover the direct route from the ball carrier to the defending goal.
+            tx = owner.x + (ownGoal.x - owner.x) * 0.34;
+            ty = owner.y + (self.height / 2 - owner.y) * 0.18;
+          }
         }
 
-        var tx = self.padX + zoneNormX * self.pitchWidth;
-        var ty = self.padY + zoneNormY * self.pitchHeight;
+        if (tx === undefined) tx = self.padX + zoneNormX * self.pitchWidth;
+        if (ty === undefined) ty = self.padY + zoneNormY * self.pitchHeight;
 
-        if (!hasTeamBall && closestBySide[p.side] && closestBySide[p.side].id === p.id) {
-          if (dist(p, self.ball) < profile.pressRadius * 2.4) {
-            tx = self.ball.x;
-            ty = self.ball.y;
-          }
+        // Nearby attackers offer a short passing option instead of clustering on the ball.
+        if (hasTeamBall && owner && isMidfielderRole(p.role) && dist(p, owner) < 70) {
+          ty += (p.baseNormY < 0.5 ? -1 : 1) * 22;
         }
 
         p.targetX = clamp(tx, self.padX + 18, self.padX + self.pitchWidth - 18);
@@ -826,13 +854,14 @@
       var dy = p.targetY - p.y;
       var d = Math.hypot(dx, dy);
       if (d > 1) {
-        var stepDist = Math.min(d, p.speed * profile.speedMult * dt);
+        var movementBoost = (!hasTeamBall && p.id === (closestBySide[p.side] && closestBySide[p.side].id)) ? 1.12 : 1;
+        var stepDist = Math.min(d, p.speed * profile.speedMult * movementBoost * dt);
         p.x += (dx / d) * stepDist;
         p.y += (dy / d) * stepDist;
       }
     });
 
-    // Lightweight separation keeps teammates from occupying the same spot.
+    // Lightweight separation prevents teammates and opponents from occupying the same spot.
     for (var i = 0; i < this.players.length; i++) {
       for (var j = i + 1; j < this.players.length; j++) {
         var a = this.players[i];
