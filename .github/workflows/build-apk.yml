@@ -430,7 +430,9 @@ jobs:
             #tf-career-match-modal {
               left: 72px;
               padding: 5px;
-              overflow: hidden;
+              overflow-x: hidden;
+              overflow-y: auto;
+              -webkit-overflow-scrolling: touch;
             }
             .tf-cm-box {
               max-width: none;
@@ -532,11 +534,49 @@ jobs:
                 max-height: calc(100vh - 125px);
               }
             }
+            /* Keep the pre-match controls reachable on short landscape phone screens. */
+            #tf-prematch-stage {
+              min-height: 0;
+              padding-bottom: 10px;
+            }
+            .tf-hub-grid {
+              grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+              align-items: start;
+            }
+            .tf-hub-col { min-width: 0; }
+            #tfPlanCard select,
+            #tfTeamTalkCard select,
+            #tfTeamTalkCard button {
+              width: 100%;
+              min-width: 0;
+              box-sizing: border-box;
+            }
+            #tfPlanCard .tf-mini-pitch { min-height: 118px; }
+            #tfTeamTalkCard { margin-bottom: 2px; }
+            @media (max-width: 780px) and (orientation: portrait) {
+              .tf-hub-grid { grid-template-columns: minmax(0, 1fr); }
+            }
+            @media (max-width: 780px) and (orientation: landscape) {
+              #tf-career-match-modal { left: 68px; padding: 3px; }
+              .tf-hub-grid {
+                grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+                gap: 5px;
+              }
+              .tf-hub-col { gap: 5px; }
+              .tf-hub-card { padding: 6px; }
+              .tf-hub-comp { margin-bottom: 5px; font-size: 9px; }
+              #tfPlanCard > div:nth-child(2) { gap: 5px !important; }
+              #tfPlanCard select,
+              #tfTeamTalkCard select,
+              #tfTeamTalkCard button { padding: 5px 6px; font-size: 10px; }
+              .tf-mini-pitch { min-height: 105px; padding: 5px; }
+            }
             @media (max-height: 430px) {
               .tf-cm-topbar { padding: 3px 6px; margin-bottom: 3px; }
               #tfCareerCanvas { max-height: calc(100vh - 112px); }
               #tfPlayerRoleControls { max-height: calc(100vh - 112px); }
               .tf-cm-log { display: none; }
+              #tf-career-match-modal { overflow-y: auto; }
             }
           </style>
 
