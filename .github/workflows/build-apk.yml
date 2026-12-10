@@ -1181,6 +1181,16 @@ jobs:
                 onStateChange: syncHud
               }) : null;
 
+              if (engine && currentFixture && window.TFGame && window.TFGame.state) {
+                var managedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+                var motivation = preMatchTalk === "inspire" ? 1.08 : preMatchTalk === "demand" ? 1.04 : preMatchTalk === "calm" ? 1.02 : 1.06;
+                engine.setTeamTactic(managedSide, {
+                  style: selStyle ? selStyle.value : "possession",
+                  pressing: selPress ? selPress.value : "normal",
+                  tempo: selTempo ? selTempo.value : "normal",
+                  motivation: motivation
+                });
+              }
               fx = null;
               if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
                 fx = window.TacticForgeMatchFX.attach(engine);
