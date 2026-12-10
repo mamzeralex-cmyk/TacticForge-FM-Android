@@ -561,6 +561,9 @@ jobs:
                   <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
                 </div>
                 <canvas id="tfCareerCanvas" width="1050" height="680"></canvas>
+                <div id="tfPlayerRoleControls" class="tf-cm-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;">
+                  <strong style="grid-column:1/-1;">РОЛИ ФУТБОЛИСТОВ · выбери игрока и его игровую задачу</strong>
+                </div>
                 <div id="tfLiveStats" class="tf-cm-stats">
                   <span>Владение: 50% — 50%</span>
                   <span>Удары: 0 — 0</span>
@@ -912,6 +915,44 @@ jobs:
                 return {name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
               });
             }
+            function renderRoleControls() {
+              var host = document.getElementById("tfPlayerRoleControls");
+              if (!host || !engine || !window.TFGame || !window.TFGame.state) return;
+              host.innerHTML = "<strong style='grid-column:1/-1;'>РОЛИ ФУТБОЛИСТОВ · выбери игровую задачу для каждого игрока</strong>";
+              var managedSide = currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+              var labels = {
+                traditional_keeper:"Классический вратарь", sweeper_keeper:"Вратарь-либеро",
+                central_defender:"Центральный защитник", stopper:"Стоппер", cover_defender:"Страхующий защитник", ball_playing_defender:"Разыгрывающий защитник",
+                full_back:"Крайний защитник", wing_back:"Латераль", inverted_full_back:"Инвертированный защитник",
+                anchor:"Якорь", half_back:"Опускающийся опорник", ball_winning_midfielder:"Опорник-разрушитель", deep_lying_playmaker:"Глубинный плеймейкер", regista:"Реджи́ста",
+                central_midfielder:"Центральный полузащитник", box_to_box:"Бокс-ту-бокс", mezzala:"Меццала", advanced_playmaker:"Продвинутый плеймейкер", carrilero:"Каррилеро",
+                attacking_midfielder:"Атакующий полузащитник", trequartista:"Треквартиста", shadow_striker:"Оттянутый нападающий",
+                winger:"Классический вингер", inverted_winger:"Инвертированный вингер", inside_forward:"Инсайд-форвард", wide_playmaker:"Фланговый плеймейкер",
+                advanced_forward:"Выдвинутый форвард", poacher:"Завершитель атак", target_forward:"Таргетмен", pressing_forward:"Прессингующий форвард", deep_lying_forward:"Оттянутый форвард", false_nine:"Ложная девятка"
+              };
+              engine.players.filter(function(p){return p.side===managedSide;}).forEach(function(player){
+                var row=document.createElement("label");
+                row.style.cssText="display:flex;flex-direction:column;gap:4px;font-size:10px;color:#cbd5e1;";
+                var title=document.createElement("span");
+                title.textContent=(player.number||"")+". "+player.name+" · "+player.role;
+                var select=document.createElement("select");
+                select.style.cssText="width:100%;min-width:0;";
+                var roles=engine.getAvailablePlayerRoles(player.role);
+                roles.forEach(function(duty){
+                  var option=document.createElement("option");
+                  option.value=duty;option.textContent=labels[duty]||duty;
+                  if(duty===(player.duty||""))option.selected=true;
+                  select.appendChild(option);
+                });
+                select.addEventListener("change",function(){
+                  if(engine.setPlayerRole(managedSide,player.id,select.value)){
+                    pushLog("Роль "+player.name+": "+(labels[select.value]||select.value));
+                    if(!running)engine.draw();
+                  }
+                });
+                row.appendChild(title);row.appendChild(select);host.appendChild(row);
+              });
+            }
             function start2DMatch() {
               stopLoop();
               populatePreMatchHub();
@@ -978,6 +1019,7 @@ jobs:
               if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
                 fx = window.TacticForgeMatchFX.attach(engine);
               }
+              renderRoleControls();
 
               if (modal) modal.classList.add("open");
               lastTs = performance.now();
