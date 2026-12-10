@@ -1641,6 +1641,23 @@ jobs:
           node --check "$ASSETS_DIR/app.js"
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
+      - name: Apply blue-granate theme, settings and full-year calendar
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/apply-blue-granate.py
+          python3 scripts/apply-blue-granate.py "$ASSETS_DIR"
+          node --check "$ASSETS_DIR/app.js"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("$ASSETS_DIR/index.html").read_text(encoding="utf-8")
+          match = re.search(r'<script id="tf-blue-granate-runtime">(.*?)</script>', html, re.S)
+          if not match:
+              raise SystemExit("Blue-granate runtime script was not injected")
+          Path("/tmp/tf-blue-granate-runtime.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/tf-blue-granate-runtime.js
+
       - name: Apply landscape-first Android and WebView layout
         run: |
           set -euo pipefail
