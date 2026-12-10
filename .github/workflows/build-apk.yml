@@ -348,11 +348,22 @@ jobs:
           </html>
           EOF
 
-          python3 - <<'PY'
+          MAIN_DIR="$MAIN_DIR" ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
           import os
           from pathlib import Path
 
-          assets = Path(os.environ["MAIN_DIR"]) / "assets"
+          assets_env = os.environ.get("ASSETS_DIR")
+          if assets_env:
+              assets = Path(assets_env)
+          else:
+              main_env = os.environ.get("MAIN_DIR")
+              if main_env:
+                  assets = Path(main_env) / "assets"
+              else:
+                  found = sorted(Path("project").glob("**/src/main/assets"))
+                  assets = found[0] if found else Path("project/app/src/main/assets")
+
+          assets.mkdir(parents=True, exist_ok=True)
           index_path = assets / "index.html"
 
           snippet = """
@@ -427,7 +438,7 @@ jobs:
                 ev.preventDefault();
                 ev.stopPropagation();
                 goMatch(true);
-              } else if (txt.indexOf("сыграть матч") !== -1 || txt.indexOf("к матчу") !== -1) {
+              } else if (txt.indexOf("сыграть матч") !== -1 || txt.indexOf("к матчу") !== -1 || txt.indexOf("начать матч") !== -1) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 goMatch(false);
@@ -455,11 +466,17 @@ jobs:
       - name: Align Java and Kotlin JVM target to 17
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          APP_DIR="$APP_DIR" python3 - <<'PY'
           import os
           from pathlib import Path
 
-          app_dir = Path(os.environ["APP_DIR"])
+          app_env = os.environ.get("APP_DIR")
+          if app_env:
+              app_dir = Path(app_env)
+          else:
+              found = sorted(Path("project").glob("**/app/build.gradle*"))
+              app_dir = found[0].parent if found else Path("project/app")
+
           kts = app_dir / "build.gradle.kts"
           groovy = app_dir / "build.gradle"
           marker = "// TacticForge CI JVM 17 alignment"
@@ -520,4 +537,9 @@ jobs:
           cp "$APK" artifacts/TacticForge-FM-debug.apk
           ls -lh artifacts/
 
-  
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-APK
+          path: artifacts/TacticForge-FM-debug.apk
+          if-no-files-found: error
