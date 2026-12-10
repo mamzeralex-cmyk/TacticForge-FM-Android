@@ -5,39 +5,27 @@ on:
     branches:
       - main
       - master
-    paths:
-      - '.github/workflows/build-apk.yml'
-      - 'TacticForge-FM-2.0.0-Repository-Update.zip'
-      - 'tfandroid/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: tacticforge-fm-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build TacticForge FM APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify 2D engine assets
-        shell: bash
+      - name: Check JS engine files
         run: |
           set -euo pipefail
-
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
-          ls -la tfandroid/app/src/main/assets/js/
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -48,512 +36,50 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools
+          packages: platform-tools;platforms;android-35;build-tools;35.0.0
           accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
 
-      - name: Install Android SDK components
-        shell: bash
+      - name: Extract project zip
         run: |
           set -euo pipefail
-
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Select project archive
-        id: archive
-        shell: bash
-        run: |
-          set -euo pipefail
-
           ARCHIVE="TacticForge-FM-2.0.0-Repository-Update.zip"
+          test -f "$ARCHIVE"
+          mkdir -p project
+          unzip -q -o "$ARCHIVE" -d project
 
-          if [ ! -f "$ARCHIVE" ]; then
-            echo "::error::Archive not found: $ARCHIVE"
-            exit 1
+      - name: Copy JS modules
+        run: |
+          set -euo pipefail
+          ASSETS_JS=$(find project -type d -path "*/app/src/main/assets" | head -n 1)/js
+          mkdir -p "$ASSETS_JS"
+          cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_JS/"
+          cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_JS/"
+
+      - name: Build debug APK
+        run: |
+          set -euo pipefail
+          GRADLE_DIR=$(dirname "$(find project -maxdepth 4 -name "gradlew" -o -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)")
+          cd "$GRADLE_DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon clean assembleDebug
+          else
+            gradle --no-daemon clean assembleDebug
           fi
 
-          echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
-
-      - name: Extract nested Android project
-        shell: bash
-        env:
-          PROJECT_ARCHIVE: ${{ steps.archive.outputs.path }}
+      - name: Collect APK
         run: |
           set -euo pipefail
+          mkdir -p artifacts
+          APK=$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1)
+          test -n "$APK"
+          test -s "$APK"
+          cp "$APK" artifacts/TacticForge-FM-debug.apk
+          ls -lh artifacts/
 
-          python3 - <<'PY'
-          import io
-          import os
-          import stat
-          import zipfile
-          from pathlib import Path, PurePosixPath
-
-          source = Path(os.environ["PROJECT_ARCHIVE"])
-          candidates = []
-          reports = []
-
-          def inspect(data, label, depth=0):
-              if depth > 3:
-                  return
-
-              try:
-                  archive = zipfile.ZipFile(io.BytesIO(data))
-              except zipfile.BadZipFile:
-                  return
-
-              with archive:
-                  members = archive.infolist()
-
-                  reports.append(
-                      (label, [m.filename for m in members[:100]])
-                  )
-
-                  files = {}
-
-                  for member in members:
-                      path = PurePosixPath(member.filename)
-
-                      if (
-                          path.is_absolute()
-                          or ".." in path.parts
-                          or "\\" in member.filename
-                      ):
-                          raise SystemExit(
-                              f"Unsafe archive path: {member.filename}"
-                          )
-
-                      if stat.S_ISLNK(member.external_attr >> 16):
-                          raise SystemExit(
-                              f"Symbolic link rejected: {member.filename}"
-                          )
-
-                      if not member.is_dir():
-                          files[path.parts] = member
-
-                  for parts in files:
-                      marker = (
-                          "app",
-                          "src",
-                          "main",
-                          "AndroidManifest.xml",
-                      )
-
-                      if len(parts) < 4 or parts[-4:] != marker:
-                          continue
-
-                      root = parts[:-4]
-
-                      app_gradle = (
-                          root + ("app", "build.gradle"),
-                          root + ("app", "build.gradle.kts"),
-                      )
-
-                      settings = (
-                          root + ("settings.gradle",),
-                          root + ("settings.gradle.kts",),
-                      )
-
-                      root_gradle = (
-                          root + ("build.gradle",),
-                          root + ("build.gradle.kts",),
-                      )
-
-                      if (
-                          any(p in files for p in app_gradle)
-                          and any(p in files for p in settings)
-                          and any(p in files for p in root_gradle)
-                      ):
-                          candidates.append({
-                              "data": data,
-                              "root": root,
-                              "label": label,
-                          })
-
-                  for member in members:
-                      if (
-                          not member.is_dir()
-                          and member.filename.lower().endswith(".zip")
-                      ):
-                          inspect(
-                              archive.read(member),
-                              label + " -> " + member.filename,
-                              depth + 1,
-                          )
-
-          if not source.is_file():
-              raise SystemExit(f"Archive not found: {source}")
-
-          inspect(source.read_bytes(), source.name)
-
-          if len(candidates) != 1:
-              print("===== ARCHIVE CONTENTS =====")
-
-              for label, names in reports:
-                  print("\nARCHIVE:", label)
-
-                  for name in names:
-                      print(" ", name)
-
-              raise SystemExit(
-                  f"Expected one Android project, found {len(candidates)}"
-              )
-
-          selected = candidates[0]
-          root = selected["root"]
-
-          print("Project archive:", selected["label"])
-          print("Project root:", "/".join(root) or ".")
-
-          destination = Path("project")
-          destination.mkdir(parents=True, exist_ok=True)
-
-          with zipfile.ZipFile(
-              io.BytesIO(selected["data"])
-          ) as archive:
-
-              for member in archive.infolist():
-                  path = PurePosixPath(member.filename)
-
-                  if path.parts[:len(root)] != root:
-                      continue
-
-                  relative = path.parts[len(root):]
-
-                  if not relative:
-                      continue
-
-                  target = destination.joinpath(*relative)
-
-                  if member.is_dir():
-                      target.mkdir(
-                          parents=True,
-                          exist_ok=True,
-                      )
-                  else:
-                      target.parent.mkdir(
-                          parents=True,
-                          exist_ok=True,
-                      )
-
-                      with archive.open(member) as src:
-                          target.write_bytes(src.read())
-
-          required = [
-              "app/src/main/AndroidManifest.xml",
-          ]
-
-          for filename in required:
-              if not (destination / filename).is_file():
-                  raise SystemExit(f"Missing required file: {filename}")
-
-          if not any(
-              (destination / name).is_file()
-              for name in (
-                  "app/build.gradle",
-                  "app/build.gradle.kts",
-              )
-          ):
-              raise SystemExit("Missing app/build.gradle")
-
-          if not any(
-              (destination / name).is_file()
-              for name in (
-                  "settings.gradle",
-                  "settings.gradle.kts",
-              )
-          ):
-              raise SystemExit("Missing settings.gradle")
-
-          if not any(
-              (destination / name).is_file()
-              for name in (
-                  "build.gradle",
-                  "build.gradle.kts",
-              )
-          ):
-              raise SystemExit("Missing root build.gradle")
-
-          print("Android project extracted successfully.")
-          PY
-
-      - name: Overlay latest JS modules, 2D match screen, and next-match launcher
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          ASSETS_DIR="project/app/src/main/assets"
-          mkdir -p "$ASSETS_DIR/js"
-
-          cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js \
-            "$ASSETS_DIR/js/tacticforge_match_engine.js"
-          cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js \
-            "$ASSETS_DIR/js/tacticforge_match_fx.js"
-
-          cat <<'EOF' > "$ASSETS_DIR/match-2d.html"
-          <!DOCTYPE html>
-          <html lang="ru">
-          <head>
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>TacticForge 2D Match</title>
-            <style>
-              * { box-sizing: border-box; }
-              body {
-                margin: 0;
-                padding: 12px;
-                background: #0b1320;
-                color: #f8fafc;
-                font-family: Arial, sans-serif;
-              }
-              .bar {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                align-items: center;
-                margin-bottom: 10px;
-                background: #0f172a;
-                padding: 10px;
-                border-radius: 8px;
-                border: 1px solid #1e293b;
-              }
-              button, select, a.btn {
-                padding: 8px 11px;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                background: #1e293b;
-                color: #f8fafc;
-                font-size: 13px;
-                text-decoration: none;
-                cursor: pointer;
-              }
-              .scoreboard {
-                font-size: 15px;
-                font-weight: bold;
-                padding: 5px 10px;
-                background: #1e293b;
-                border-radius: 6px;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-              }
-              .status {
-                margin-left: auto;
-                font-size: 12px;
-                color: #94a3b8;
-              }
-              .stats-strip {
-                margin-top: 8px;
-                padding: 8px 10px;
-                background: #0f172a;
-                border: 1px solid #1e293b;
-                border-radius: 6px;
-                font-size: 12px;
-                color: #cbd5e1;
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: space-between;
-                gap: 8px;
-              }
-              canvas {
-                display: block;
-                width: 100%;
-                height: auto;
-                background: #15803d;
-                border: 2px solid #1e293b;
-                border-radius: 8px;
-              }
-              .log {
-                margin-top: 8px;
-                padding: 8px 10px;
-                background: #0f172a;
-                border: 1px solid #1e293b;
-                border-radius: 6px;
-                font-size: 12px;
-                color: #cbd5e1;
-                max-height: 120px;
-                overflow-y: auto;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="bar">
-              <a id="btnBackCareer" class="btn" href="index.html">В карьеру</a>
-              <button id="btnToggle" type="button">Пауза</button>
-              <button id="btnSpeed" type="button">Скорость: 1x</button>
-              <select id="selFormation" title="Схема">
-                <option value="4-3-3">4-3-3</option>
-                <option value="4-4-2">4-4-2</option>
-                <option value="4-2-3-1">4-2-3-1</option>
-              </select>
-              <select id="selMentality" title="Тактика">
-                <option value="balanced">Баланс</option>
-                <option value="attacking">Атака</option>
-                <option value="defensive">Оборона</option>
-              </select>
-              <div class="scoreboard">
-                <span id="homeLabel" style="color:#f87171;">ХОЗ</span>
-                <span id="scoreText">0 : 0</span>
-                <span id="awayLabel" style="color:#60a5fa;">ГОС</span>
-                <span id="minuteText" style="color:#94a3b8;margin-left:4px;">1'</span>
-              </div>
-              <span id="status" class="status">Матч идёт</span>
-            </div>
-            <canvas id="matchCanvas" width="1050" height="680"></canvas>
-            <div id="statsStrip" class="stats-strip">
-              <span>Владение: 50% — 50%</span>
-              <span>Удары: 0 — 0</span>
-              <span>В створ: 0 — 0</span>
-              <span>Пасы: 0 — 0</span>
-            </div>
-            <div id="log" class="log">Стартовый свисток</div>
-            <script>
-              window.__tfErrors = [];
-              window.addEventListener("error", function (ev) {
-                var msg = (ev && ev.message ? ev.message : "Script error") +
-                  (ev && ev.filename ? " (" + ev.filename.split("/").pop() + ":" + (ev.lineno || 0) + ")" : "");
-                window.__tfErrors.push(msg);
-                var logEl = document.getElementById("log");
-                if (logEl) {
-                  var d = document.createElement("div");
-                  d.style.color = "#f87171";
-                  d.textContent = "ERR: " + msg;
-                  logEl.prepend(d);
-                }
-              });
-            </script>
-            <script src="js/tacticforge_match_engine.js"></script>
-            <script src="js/tacticforge_match_fx.js"></script>
-            <script>
-              (function () {
-                "use strict";
-                var CTX_KEY = "tf_match_context";
-                var RES_KEY = "tf_last_match_result";
-
-                function readContext() {
-                  try {
-                    var raw = localStorage.getItem(CTX_KEY);
-                    return raw ? JSON.parse(raw) : {};
-                  } catch (e) {
-                    return {};
-                  }
-                }
-
-                function saveResult(snap) {
-                  if (!snap) return;
-                  try {
-                    var ctx = readContext();
-                    var payload = {
-                      matchIndex: ctx.matchIndex || 1,
-                      homeName: ctx.homeName || "ХОЗ",
-                      awayName: ctx.awayName || "ГОС",
-                      home: snap.score.home,
-                      away: snap.score.away,
-                      minute: snap.minute,
-                      statusText: snap.statusText,
-                      lastEvent: snap.lastEvent,
-                      formation: selFormation.value,
-                      mentality: selMentality.value,
-                      updatedAt: Date.now()
-                    };
-                    localStorage.setItem(RES_KEY, JSON.stringify(payload));
-                  } catch (e) {}
-                }
-
-                var ctx = readContext();
-                var canvas = document.getElementById("matchCanvas");
-                var btnToggle = document.getElementById("btnToggle");
-                var btnSpeed = document.getElementById("btnSpeed");
-                var selFormation = document.getElementById("selFormation");
-                var selMentality = document.getElementById("selMentality");
-                var homeLabel = document.getElementById("homeLabel");
-                var awayLabel = document.getElementById("awayLabel");
-                var scoreText = document.getElementById("scoreText");
-                var minuteText = document.getElementById("minuteText");
-                var statusEl = document.getElementById("status");
-                var statsStrip = document.getElementById("statsStrip");
-                var logEl = document.getElementById("log");
-
-                if (ctx.formation && selFormation.querySelector('option[value="' + ctx.formation + '"]')) {
-                  selFormation.value = ctx.formation;
-                }
-                if (ctx.mentality && selMentality.querySelector('option[value="' + ctx.mentality + '"]')) {
-                  selMentality.value = ctx.mentality;
-                }
-                if (homeLabel && ctx.homeName) homeLabel.textContent = ctx.homeName.slice(0, 12);
-                if (awayLabel && ctx.awayName) awayLabel.textContent = ctx.awayName.slice(0, 12);
-
-                var lastLogged = "";
-                var pushLog = function (t, isErr) {
-                  if (!t || t === lastLogged) return;
-                  lastLogged = t;
-                  var d = document.createElement("div");
-                  if (isErr) d.style.color = "#f87171";
-                  d.textContent = t;
-                  logEl.prepend(d);
-                };
-
-                if (ctx.matchIndex) {
-                  pushLog("Матч #" + ctx.matchIndex + ": " + (ctx.homeName || "ХОЗ") + " — " + (ctx.awayName || "ГОС"), false);
-                }
-
-                var EngineCtor = window.TacticForgeMatchEngine
-                  ? (typeof window.TacticForgeMatchEngine === "function"
-                      ? window.TacticForgeMatchEngine
-                      : window.TacticForgeMatchEngine.MatchEngine)
-                  : null;
-
-                var fx = null;
-                var running = true;
-                var speedMultiplier = 1;
-                var lastTime = performance.now();
-                var raf = null;
-
-                function syncHud(snap) {
-                  if (!snap) return;
-                  scoreText.textContent = snap.score.home + " : " + snap.score.away;
-                  minuteText.textContent = snap.minute + "'";
-                  statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
-                  if (snap.lastEvent) pushLog(snap.lastEvent, false);
-                  if (statsStrip && snap.stats) {
-                    var h = snap.stats.home;
-                    var a = snap.stats.away;
-                    statsStrip.innerHTML =
-                      "<span>Владение: " + h.possession + "% — " + a.possession + "%</span>" +
-                      "<span>Удары: " + h.shots + " — " + a.shots + "</span>" +
-                      "<span>В створ: " + h.onTarget + " — " + a.onTarget + "</span>" +
-                      "<span>Пасы: " + h.passes + " — " + a.passes + "</span>";
-                  }
-                  saveResult(snap);
-                }
-
-                var engine = null;
-                if (EngineCtor) {
-                  try {
-                    engine = new EngineCtor({
-                      canvas: canvas,
-                      width: canvas.width,
-                      height: canvas.height,
-                      homeFormation: selFormation.value,
-                      homeMentality: selMentality.value,
-                      onFx: function (payload) {
-                        if (fx && typeof fx.pushFx === "function") {
-                          fx.pushFx(payload);
-                        }
-                      },
-                      onAfterDraw: function () {
-                        if (fx && typeof fx.draw === "function") {
-                          fx.draw();
-                        }
-                      },
-                      onStateChange: syncHud
-                    });
-                  } catch (err) {
-                    pushLog("Ошибка инициализации движка: " + (err && err.message ? err.message : String(err)), true);
-                  }
-                }
-
-                if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
-       
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TacticForge-FM-Android-APK
+          path: artifacts/TacticForge-FM-debug.apk
+          if-no-files-found: error
