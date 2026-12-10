@@ -909,7 +909,7 @@ jobs:
               for (var i=0; i<selected.length; i++) if (!selected[i]) selected[i]=list.shift()||null;
               return selected.filter(Boolean).slice(0,11).map(function(p,i){
                 var at=p.attributes||{};
-                return {name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:Number(at.pace)||Number(p.ca)||75,passing:Number(at.passing)||Number(p.ca)||75,shooting:Number(at.finishing||at.shooting)||Number(p.ca)||75,gk:Number(at.reflexes||at.handling)||Number(p.ca)||75};
+                return {name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
               });
             }
             function start2DMatch() {
