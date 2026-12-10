@@ -9,6 +9,8 @@ const vm = require("vm");
 const assets = process.argv[2];
 if (!assets) throw new Error("Usage: node scripts/test-manager-dashboard.js <assets-dir>");
 const html = fs.readFileSync(path.join(assets, "index.html"), "utf8");
+const appRouter = fs.readFileSync(path.join(assets, "app.js"), "utf8");
+assert.ok(appRouter.includes("window.TFNavigateToPage=showPage"), "Shared page navigation function is not exposed");
 const match = html.match(/<script id="tf-smart-dashboard-runtime">([\s\S]*?)<\/script>/);
 assert.ok(match, "Smart dashboard runtime is missing");
 
@@ -142,4 +144,4 @@ vm.runInNewContext(homeRuntime[1], {
 assert.strictEqual(typeof shortcutHandler, "function", "Home shortcut click handler was not attached");
 shortcutHandler();
 assert.strictEqual(shortcutClicked, true, "Home shortcut did not navigate to the requested section");
-console.log("SMART DASHBOARD TEST PASSED: live career data, next fixture, recent form, squad metrics, shared settings persistence and reset.");
+console.log("SMART DASHBOARD TEST PASSED: shared page router, dashboard data, home shortcuts and settings persistence.");
