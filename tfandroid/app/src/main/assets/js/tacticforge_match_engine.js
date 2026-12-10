@@ -195,6 +195,7 @@
   }
 
   MatchEngine.prototype.setTeamTactic = function (side, cfg) {
+    var self = this;
     var tacticCfg = cfg || {};
     if (!this.tactics[side]) return;
     if (tacticCfg.formation && FORMATIONS[tacticCfg.formation]) {
@@ -205,7 +206,7 @@
         var tpl = tplList[idx];
         if (!tpl) return;
         p.role = tpl.role;
-        var compatibleDuties = this.getAvailablePlayerRoles(p.role);
+        var compatibleDuties = self.getAvailablePlayerRoles(p.role);
         if (compatibleDuties.indexOf(p.duty) === -1) {
           p.duty = defaultDutyForPosition(p.role);
         }
