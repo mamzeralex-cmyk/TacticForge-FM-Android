@@ -20,12 +20,12 @@ if old_click not in s:
 s = s.replace(old_click, new_click, 1)
 
 old_api = "careerLimit:'none'}};"
-new_api = """careerLimit:'none',
+new_api = """careerLimit:'none'},
 getNextManagedFixture:()=>Object.values(state.schedule).flat().filter(m=>(m.homeId===state.managedClubId||m.awayId===state.managedClubId)&&!m.played&&m.date>=state.date).sort((a,b)=>a.date.localeCompare(b.date))[0]||null,
 getClub:id=>W.clubs.find(c=>c.id===id)||null,
 getPlayersForClub:id=>state.players.filter(p=>p.clubId===id),
 recordManagedMatch(id,homeGoals,awayGoals){let m=Object.values(state.schedule).flat().find(x=>x.id===id);if(!m||m.played||(m.homeId!==state.managedClubId&&m.awayId!==state.managedClubId))return false;homeGoals=Math.max(0,Math.min(20,Math.round(Number(homeGoals)||0)));awayGoals=Math.max(0,Math.min(20,Math.round(Number(awayGoals)||0)));m.homeGoals=homeGoals;m.awayGoals=awayGoals;m.played=true;let sh=state.standings[m.leagueId][m.homeId],sa=state.standings[m.leagueId][m.awayId];for(let x of [sh,sa])x.played++;sh.gf+=homeGoals;sh.ga+=awayGoals;sa.gf+=awayGoals;sa.ga+=homeGoals;if(homeGoals>awayGoals){sh.w++;sh.pts+=3;sa.l++}else if(homeGoals<awayGoals){sa.w++;sa.pts+=3;sh.l++}else{sh.d++;sa.d++;sh.pts++;sa.pts++}save();renderAll();return true}
-}};"""
+};"""
 if old_api not in s:
     raise SystemExit("Could not locate TFGame API end; refusing unsafe patch.")
 s = s.replace(old_api, new_api, 1)
