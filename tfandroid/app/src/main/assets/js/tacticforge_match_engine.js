@@ -245,6 +245,20 @@
     return (PLAYER_DUTIES[group] || []).slice();
   };
 
+  var PLAYER_INSTRUCTIONS = ["balanced","hold_position","get_forward","move_inside","press_more","safer_passing","shoot_more"];
+
+  MatchEngine.prototype.setPlayerInstruction = function (side, playerId, instruction) {
+    var player = this.getPlayerById(playerId);
+    if (!player || player.side !== side || PLAYER_INSTRUCTIONS.indexOf(instruction) === -1) return false;
+    player.instruction = instruction;
+    this.recordEvent(this.getMinute() + "' Инструкция изменена: " + player.name);
+    return true;
+  };
+
+  MatchEngine.prototype.getAvailablePlayerInstructions = function () {
+    return PLAYER_INSTRUCTIONS.slice();
+  };
+
   MatchEngine.prototype.getProfile = function (side) {
     var key = this.tactics[side] ? this.tactics[side].mentality : "balanced";
     return TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
@@ -578,14 +592,15 @@
     if (this.actionCooldown > 0) return;
 
     var distToGoal = dist(owner, goal);
-    var inShootingZone = distToGoal < this.pitchWidth * 0.36;
+    var shootMore = owner.instruction === "shoot_more";
+    var inShootingZone = distToGoal < this.pitchWidth * (shootMore ? 0.43 : 0.36);
     var angleFactor = Math.max(0.25, 1 - Math.abs(owner.y - goal.y) / (this.pitchHeight * 0.65));
 
     if (
       inShootingZone &&
       !isDefenderRole(owner.role) &&
       this.hasClearLane(owner, goal, owner.side) &&
-      Math.random() < profile.shotChance * angleFactor
+      Math.random() < profile.shotChance * angleFactor * (shootMore ? 1.9 : 1)
     ) {
       this.performShot(owner);
       return;
@@ -636,6 +651,7 @@
         (mateDuty === "poacher" || mateDuty === "advanced_forward" || mateDuty === "inside_forward" ? 20 : 0) +
         (mateDuty === "target_forward" && d < 180 ? 18 : 0);
       var pressuredReceiverPenalty = nearestOppToMate < 24 ? -55 : 0;
+      var safePassAdjustment = passer.instruction === "safer_passing" ? (nearestOppToMate > 42 ? 28 : -35) - Math.max(0, d - 150) * 0.22 : 0;
 
       var backPassPenalty = 0;
       if (forwardGain < -10) {
@@ -654,6 +670,7 @@
           laneBonus +
           receiverRoleBonus +
           pressuredReceiverPenalty +
+          safePassAdjustment +
           switchFlankBonus +
           backPassPenalty +
           distancePenalty -
@@ -924,7 +941,7 @@
             zoneNormX = clamp(p.baseNormX - 0.025 * dirSign, 0.12, 0.73);
           }
           if (closestBySide[p.side] && closestBySide[p.side].id === p.id) {
-            var pressRange = profile.pressRadius * 1.65;
+            var pressRange = profile.pressRadius * (p.instruction === "press_more" ? 2.05 : 1.65);
             if (dist(p, self.ball) < pressRange) {
               // Approach from the goal side instead of running directly into the carrier.
               var pressDx = ownGoal.x - self.ball.x;
@@ -941,6 +958,15 @@
         }
 
         // Individual tactical duties shape off-ball movement in possession and defence.
+        var instruction = p.instruction || "balanced";
+        if (instruction === "hold_position") {
+          zoneNormX = clamp(zoneNormX * 0.30 + p.baseNormX * 0.70, 0.12, 0.88);
+          zoneNormY = clamp(zoneNormY * 0.30 + p.baseNormY * 0.70, 0.08, 0.92);
+        } else if (instruction === "get_forward" && hasTeamBall) {
+          zoneNormX = clamp(zoneNormX + dirSign * 0.085, 0.14, 0.95);
+        } else if (instruction === "move_inside" && hasTeamBall) {
+          zoneNormY = clamp(zoneNormY * 0.48 + 0.5 * 0.52, 0.16, 0.84);
+        }
         var duty = p.duty || defaultDutyForPosition(p.role);
         if (hasTeamBall) {
           if (duty === "advanced_playmaker" || duty === "regista" || duty === "trequartista") {
@@ -1004,7 +1030,7 @@
       var dy = p.targetY - p.y;
       var d = Math.hypot(dx, dy);
       if (d > 1) {
-        var movementBoost = (!hasTeamBall && p.id === (closestBySide[p.side] && closestBySide[p.side].id)) ? 1.12 : 1;
+        var movementBoost = (!hasTeamBall && p.id === (closestBySide[p.side] && closestBySide[p.side].id)) ? (p.instruction === "press_more" ? 1.28 : 1.12) : 1;
         var stepDist = Math.min(d, p.speed * profile.speedMult * movementBoost * dt);
         p.x += (dx / d) * stepDist;
         p.y += (dy / d) * stepDist;
