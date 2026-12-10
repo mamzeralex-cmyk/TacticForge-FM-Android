@@ -634,7 +634,7 @@
       var receiverRoleBonus = (isAttackerRole(mate.role) && forwardGain > 5 ? 24 : 0) +
         (mateDuty === "advanced_playmaker" || mateDuty === "regista" || mateDuty === "deep_lying_playmaker" ? 28 : 0) +
         (mateDuty === "poacher" || mateDuty === "advanced_forward" || mateDuty === "inside_forward" ? 20 : 0) +
-        (mateDuty === "target_forward" && passDist < 180 ? 18 : 0);
+        (mateDuty === "target_forward" && d < 180 ? 18 : 0);
       var pressuredReceiverPenalty = nearestOppToMate < 24 ? -55 : 0;
 
       var backPassPenalty = 0;
