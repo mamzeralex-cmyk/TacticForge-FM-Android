@@ -137,4 +137,10 @@ elif reset_new not in app:
 
 app_path.write_text(app, encoding="utf-8")
 html_path.write_text(html, encoding="utf-8")
+# Apply the dedicated home-screen redesign after the shared dashboard and settings exist.
+import subprocess
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("apply-home-menu.py")), str(assets)],
+    check=True,
+)
 print("Applied smart manager dashboard, single Settings entry, reset protection and reduced-motion preferences.")
