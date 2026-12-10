@@ -136,6 +136,7 @@ const shortcut = {
 const targetNav = { click() { shortcutClicked = true; } };
 vm.runInNewContext(homeRuntime[1], {
   document: {
+    addEventListener() {},
     querySelectorAll() { return [shortcut]; },
     querySelector(selector) {
       return selector === '.nav button[data-page="squad"]' ? targetNav : null;
