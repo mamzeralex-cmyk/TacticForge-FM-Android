@@ -553,6 +553,36 @@ jobs:
             }
             #tfPlanCard .tf-mini-pitch { min-height: 118px; }
             #tfTeamTalkCard { margin-bottom: 2px; }
+            .tf-prematch-role-list {
+              display: grid;
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+              gap: 7px;
+              max-height: 245px;
+              overflow-y: auto;
+              padding-right: 2px;
+            }
+            .tf-prematch-role-list label {
+              display: flex;
+              flex-direction: column;
+              gap: 3px;
+              min-width: 0;
+              color: #cbd5e1;
+              font-size: 10px;
+            }
+            .tf-prematch-role-list select {
+              width: 100%;
+              min-width: 0;
+              padding: 4px 5px;
+              box-sizing: border-box;
+              font-size: 9px;
+            }
+            @media (max-width: 780px) and (orientation: landscape) {
+              .tf-prematch-role-list {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                max-height: 210px;
+                gap: 5px;
+              }
+            }
             @media (max-width: 780px) and (orientation: portrait) {
               .tf-hub-grid { grid-template-columns: minmax(0, 1fr); }
             }
@@ -689,6 +719,12 @@ jobs:
                         <button id="tfTeamTalkApply" type="button">Обратиться к команде</button>
                       </div>
                       <div id="tfTeamTalkReply" class="tf-pundit">Команда ждёт предматчевую установку тренера.</div>
+                    </div>
+                    <div class="tf-hub-card" id="tfPreMatchRolesCard">
+                      <div class="tf-hub-comp">РОЛИ И ИНСТРУКЦИИ ИГРОКОВ</div>
+                      <div id="tfPreMatchRoleControls" class="tf-prematch-role-list">
+                        <span style="color:#94a3b8;font-size:11px;">Загружаем состав команды…</span>
+                      </div>
                     </div>
                   </div>
 
@@ -1022,6 +1058,23 @@ jobs:
               populatePreMatchHub();
               if (!currentFixture) {
                 pushLog("В календаре больше нет предстоящих матчей.");
+              } else {
+                var PreviewCtor = window.TacticForgeMatchEngine
+                  ? (typeof window.TacticForgeMatchEngine === "function" ? window.TacticForgeMatchEngine : window.TacticForgeMatchEngine.MatchEngine)
+                  : null;
+                if (PreviewCtor && window.TFGame && window.TFGame.state) {
+                  var previewManagedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+                  engine = new PreviewCtor({
+                    width: 900, height: 520,
+                    homeFormation: previewManagedSide === "home" ? (selForm ? selForm.value : "4-3-3") : "4-3-3",
+                    awayFormation: previewManagedSide === "away" ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
+                    homeMentality: previewManagedSide === "home" ? (selMent ? selMent.value : "balanced") : "balanced",
+                    awayMentality: previewManagedSide === "away" ? (selMent ? selMent.value : "balanced") : "balanced",
+                    homePlayers: buildEnginePlayers(currentFixture.homeId),
+                    awayPlayers: buildEnginePlayers(currentFixture.awayId)
+                  });
+                  renderRoleControls("tfPreMatchRoleControls");
+                }
               }
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
@@ -1103,8 +1156,9 @@ jobs:
                 return {name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
               });
             }
-            function renderRoleControls() {
-              var host = document.getElementById("tfPlayerRoleControls");
+            var preMatchPlayerSettings = {};
+            function renderRoleControls(hostId) {
+              var host = document.getElementById(hostId || "tfPlayerRoleControls");
               if (!host || !engine || !window.TFGame || !window.TFGame.state) return;
               host.innerHTML = "<strong style='grid-column:1/-1;'>РОЛИ ФУТБОЛИСТОВ · выбери игровую задачу для каждого игрока</strong>";
               var managedSide = currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
@@ -1125,15 +1179,19 @@ jobs:
                 title.textContent=(player.number||"")+". "+player.name+" · "+player.role;
                 var select=document.createElement("select");
                 select.style.cssText="width:100%;min-width:0;";
+                var settingKey=managedSide+":"+(player.number||0);
+                var savedSetting=preMatchPlayerSettings[settingKey]||{};
                 var roles=engine.getAvailablePlayerRoles(player.role);
                 roles.forEach(function(duty){
                   var option=document.createElement("option");
                   option.value=duty;option.textContent=labels[duty]||duty;
-                  if(duty===(player.duty||""))option.selected=true;
+                  if(duty===(savedSetting.duty||player.duty||""))option.selected=true;
                   select.appendChild(option);
                 });
                 select.addEventListener("change",function(){
                   if(engine.setPlayerRole(managedSide,player.id,select.value)){
+                    preMatchPlayerSettings[settingKey]=preMatchPlayerSettings[settingKey]||{};
+                    preMatchPlayerSettings[settingKey].duty=select.value;
                     pushLog("Роль "+player.name+": "+(labels[select.value]||select.value));
                     if(!running)engine.draw();
                   }
@@ -1146,12 +1204,14 @@ jobs:
                 var instructionLabels={balanced:"По умолчанию",hold_position:"Держать позицию",get_forward:"Чаще идти вперёд",move_inside:"Смещаться в центр",press_more:"Активнее прессинговать",safer_passing:"Играть надёжнее",shoot_more:"Чаще бить по воротам"};
                 (engine.getAvailablePlayerInstructions ? engine.getAvailablePlayerInstructions() : ["balanced"]).forEach(function(key){
                   var option=document.createElement("option");option.value=key;option.textContent=instructionLabels[key]||key;
-                  if(key===(player.instruction||"balanced"))option.selected=true;
+                  if(key===(savedSetting.instruction||player.instruction||"balanced"))option.selected=true;
                   instructionSelect.appendChild(option);
                 });
                 instructionSelect.addEventListener("change",function(){
                   if(engine.setPlayerInstruction(managedSide,player.id,instructionSelect.value)){
-                    pushLog("Инструкция "+player.name+": "+(instructionLabels[instructionSelect.value]||instructionSelect.value));
+                    preMatchPlayerSettings[settingKey]=preMatchPlayerSettings[settingKey]||{};
+                    preMatchPlayerSettings[settingKey].instruction=instructionSelect.value;
+                    pushLog("Инструкция "+player.name: "+(instructionLabels[instructionSelect.value]||instructionSelect.value));
                     if(!running)engine.draw();
                   }
                 });
@@ -1235,7 +1295,16 @@ jobs:
               if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
                 fx = window.TacticForgeMatchFX.attach(engine);
               }
-              renderRoleControls();
+              if (engine && currentFixture) {
+                var managedPlayers = engine.players.filter(function(p){ return p.side === managedSide; });
+                managedPlayers.forEach(function(player) {
+                  var saved = preMatchPlayerSettings[managedSide+":"+(player.number||0)];
+                  if (!saved) return;
+                  if (saved.duty) engine.setPlayerRole(managedSide, player.id, saved.duty);
+                  if (saved.instruction) engine.setPlayerInstruction(managedSide, player.id, saved.instruction);
+                });
+              }
+              renderRoleControls("tfPlayerRoleControls");
 
               if (modal) modal.classList.add("open");
               lastTs = performance.now();
