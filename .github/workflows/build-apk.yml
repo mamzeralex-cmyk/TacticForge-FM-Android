@@ -45,7 +45,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Prepare Android project and integrate 2D match inside career
+      - name: Prepare Android project and integrate Pre-Match Hub + 2D match
         run: |
           set -euo pipefail
           rm -rf project
@@ -124,7 +124,7 @@ jobs:
               position: fixed;
               inset: 0;
               z-index: 99999;
-              background: rgba(6, 11, 20, 0.94);
+              background: rgba(15, 10, 32, 0.95);
               padding: 10px;
               overflow-y: auto;
               font-family: Arial, sans-serif;
@@ -134,12 +134,44 @@ jobs:
               display: block;
             }
             .tf-cm-box {
-              max-width: 1100px;
+              max-width: 1120px;
               margin: 0 auto;
-              background: #0f172a;
-              border: 1px solid #1e293b;
+              background: #1a1236;
+              border: 1px solid #352766;
               border-radius: 12px;
               padding: 10px;
+            }
+            .tf-cm-topbar {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 8px;
+              align-items: center;
+              justify-content: space-between;
+              background: #24184a;
+              border: 1px solid #3c2a75;
+              border-radius: 9px;
+              padding: 8px 12px;
+              margin-bottom: 10px;
+            }
+            .tf-cm-title-wrap {
+              display: flex;
+              flex-direction: column;
+              gap: 2px;
+            }
+            .tf-cm-title {
+              font-size: 15px;
+              font-weight: 700;
+              color: #ffffff;
+            }
+            .tf-cm-sub {
+              font-size: 11px;
+              color: #c4b5fd;
+            }
+            .tf-cm-actions {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 8px;
+              align-items: center;
             }
             .tf-cm-bar {
               display: flex;
@@ -148,43 +180,194 @@ jobs:
               align-items: center;
               margin-bottom: 8px;
             }
-            .tf-cm-bar button, .tf-cm-bar select {
-              padding: 7px 10px;
+            .tf-cm-box button, .tf-cm-box select {
+              padding: 7px 11px;
               border-radius: 7px;
-              border: 1px solid #334155;
-              background: #1e293b;
+              border: 1px solid #4c388c;
+              background: #2d1f5c;
               color: #f8fafc;
               font-size: 12px;
+              font-weight: 600;
               cursor: pointer;
+            }
+            .tf-cm-box button.tf-primary-btn {
+              background: #ea580c;
+              border-color: #fb923c;
+              color: #ffffff;
+            }
+            .tf-cm-box button.tf-go-btn {
+              background: #16a34a;
+              border-color: #4ade80;
+              color: #ffffff;
+            }
+            .tf-hub-grid {
+              display: grid;
+              grid-template-columns: 1.05fr 1fr;
+              gap: 10px;
+            }
+            @media (max-width: 780px) {
+              .tf-hub-grid {
+                grid-template-columns: 1fr;
+              }
+            }
+            .tf-hub-col {
+              display: flex;
+              flex-direction: column;
+              gap: 10px;
+            }
+            .tf-hub-card {
+              background: #221645;
+              border: 1px solid #382670;
+              border-radius: 9px;
+              padding: 10px;
+            }
+            .tf-hub-comp {
+              text-align: center;
+              font-size: 11px;
+              font-weight: 700;
+              letter-spacing: 0.6px;
+              color: #a5b4fc;
+              margin-bottom: 8px;
+            }
+            .tf-vs-row {
+              display: grid;
+              grid-template-columns: 1fr auto 1fr;
+              gap: 8px;
+              align-items: center;
+              text-align: center;
+            }
+            .tf-team-name {
+              font-size: 15px;
+              font-weight: 700;
+              color: #ffffff;
+              margin-bottom: 4px;
+            }
+            .tf-stars {
+              color: #facc15;
+              font-size: 12px;
+              letter-spacing: 1px;
+              margin-bottom: 5px;
+            }
+            .tf-form-row {
+              display: inline-flex;
+              gap: 3px;
+              justify-content: center;
+            }
+            .tf-fbadge {
+              display: inline-block;
+              width: 18px;
+              height: 18px;
+              line-height: 18px;
+              border-radius: 3px;
+              font-size: 10px;
+              font-weight: 700;
+              color: #ffffff;
+              background: #475569;
+            }
+            .tf-fbadge.w { background: #16a34a; }
+            .tf-fbadge.d { background: #ca8a04; }
+            .tf-fbadge.l { background: #dc2626; }
+            .tf-vs-text {
+              font-size: 13px;
+              font-weight: 700;
+              color: #c4b5fd;
+            }
+            .tf-venue-bar {
+              margin-top: 10px;
+              padding-top: 8px;
+              border-top: 1px solid #382670;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              font-size: 12px;
+              color: #ddd6fe;
+            }
+            .tf-mini-pitch {
+              background: #14532d;
+              border: 1px solid #22c55e;
+              border-radius: 7px;
+              padding: 8px;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+              min-height: 135px;
+            }
+            .tf-pitch-line {
+              display: flex;
+              justify-content: space-around;
+              align-items: center;
+              gap: 4px;
+            }
+            .tf-pos-pill {
+              background: #ea580c;
+              color: #ffffff;
+              font-size: 9px;
+              font-weight: 700;
+              padding: 2px 5px;
+              border-radius: 4px;
+            }
+            .tf-pos-pill.home {
+              background: #2563eb;
+            }
+            .tf-meta-list {
+              font-size: 12px;
+              line-height: 1.45;
+              color: #e2e8f0;
+            }
+            .tf-meta-lbl {
+              font-size: 10px;
+              text-transform: uppercase;
+              color: #94a3b8;
+              letter-spacing: 0.5px;
+            }
+            .tf-scout-split {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 8px;
+              margin-top: 8px;
+              font-size: 12px;
+            }
+            .tf-pundit {
+              margin-top: 8px;
+              padding: 8px 10px;
+              background: #170f30;
+              border-left: 3px solid #38bdf8;
+              border-radius: 6px;
+              font-size: 12px;
+              color: #e2e8f0;
+              font-style: italic;
+            }
+            #tf-live-stage.hidden, #tf-prematch-stage.hidden {
+              display: none;
             }
             .tf-cm-score {
               font-size: 15px;
               font-weight: 700;
               padding: 5px 10px;
               border-radius: 7px;
-              background: #1e293b;
+              background: #2d1f5c;
             }
             .tf-cm-status {
               margin-left: auto;
               font-size: 12px;
-              color: #94a3b8;
+              color: #c4b5fd;
             }
             #tfCareerCanvas {
               display: block;
               width: 100%;
               height: auto;
               background: #15803d;
-              border: 2px solid #1e293b;
+              border: 2px solid #382670;
               border-radius: 8px;
             }
             .tf-cm-stats {
               margin-top: 8px;
               padding: 7px 10px;
-              background: #0b1320;
-              border: 1px solid #1e293b;
+              background: #170f30;
+              border: 1px solid #352766;
               border-radius: 7px;
               font-size: 12px;
-              color: #cbd5e1;
+              color: #e2e8f0;
               display: flex;
               flex-wrap: wrap;
               justify-content: space-between;
@@ -193,336 +376,144 @@ jobs:
             .tf-cm-log {
               margin-top: 8px;
               padding: 7px 10px;
-              background: #0b1320;
-              border: 1px solid #1e293b;
+              background: #170f30;
+              border: 1px solid #352766;
               border-radius: 7px;
               font-size: 12px;
-              color: #cbd5e1;
+              color: #e2e8f0;
               max-height: 95px;
               overflow-y: auto;
             }
           </style>
 
-          <button id="tf-career-play-btn" type="button">2D Матч</button>
+          <button id="tf-career-play-btn" type="button">Предматчевый хаб</button>
 
-          <div id="tf-career-match-modal" role="dialog" aria-modal="true" aria-label="2D Матч в карьере">
+          <div id="tf-career-match-modal" role="dialog" aria-modal="true" aria-label="Предматчевый хаб и 2D-матч">
             <div class="tf-cm-box">
-              <div class="tf-cm-bar">
-                <button id="tfCmClose" type="button">В карьеру</button>
-                <button id="tfCmToggle" type="button">Пауза</button>
-                <button id="tfCmSpeed" type="button">Скорость: 1x</button>
-                <select id="tfCmFormation" title="Схема">
-                  <option value="4-3-3">4-3-3</option>
-                  <option value="4-4-2">4-4-2</option>
-                  <option value="4-2-3-1">4-2-3-1</option>
-                </select>
-                <select id="tfCmMentality" title="Тактика">
-                  <option value="balanced">Баланс</option>
-                  <option value="attacking">Атака</option>
-                  <option value="defensive">Оборона</option>
-                </select>
-                <div class="tf-cm-score">
-                  <span id="tfCmHome" style="color:#f87171;">Arsenal</span>
-                  <span id="tfCmScore">0 : 0</span>
-                  <span id="tfCmAway" style="color:#60a5fa;">Соперник</span>
-                  <span id="tfCmMin" style="color:#94a3b8;margin-left:4px;">1'</span>
+              <div class="tf-cm-topbar">
+                <div class="tf-cm-title-wrap">
+                  <span id="tfHubHeaderClub" class="tf-cm-title">Arsenal · Pre-Match Hub</span>
+                  <span id="tfHubHeaderDate" class="tf-cm-sub">01.07.2026 · Карьера</span>
                 </div>
-                <span id="tfCmStatus" class="tf-cm-status">Матч идёт</span>
+                <div class="tf-cm-actions">
+                  <button id="tfCmClose" type="button">В карьеру</button>
+                  <button id="tfSwitchHubBtn" type="button">К обзору матча</button>
+                  <button id="tfStart2DBtn" class="tf-go-btn" type="button">Начать 2D-матч</button>
+                </div>
               </div>
-              <canvas id="tfCareerCanvas" width="1050" height="680"></canvas>
-              <div id="tfCmStats" class="tf-cm-stats">
-                <span>Владение: 50% — 50%</span>
-                <span>Удары: 0 — 0</span>
-                <span>В створ: 0 — 0</span>
-                <span>Пасы: 0 — 0</span>
+
+              <div id="tf-prematch-stage">
+                <div class="tf-hub-grid">
+                  <div class="tf-hub-col">
+                    <div class="tf-hub-card">
+                      <div id="tfHubComp" class="tf-hub-comp">PREMIER LEAGUE · ПРЕДМАТЧЕВЫЙ ОБЗОР</div>
+                      <div class="tf-vs-row">
+                        <div>
+                          <div id="tfHubHomeName" class="tf-team-name">Arsenal</div>
+                          <div id="tfHubHomeStars" class="tf-stars">★★★★☆</div>
+                          <div id="tfHubHomeForm" class="tf-form-row"></div>
+                        </div>
+                        <div class="tf-vs-text">VS</div>
+                        <div>
+                          <div id="tfHubAwayName" class="tf-team-name">Chelsea</div>
+                          <div id="tfHubAwayStars" class="tf-stars">★★★★☆</div>
+                          <div id="tfHubAwayForm" class="tf-form-row"></div>
+                        </div>
+                      </div>
+                      <div class="tf-venue-bar">
+                        <span id="tfHubStadium">Emirates Stadium</span>
+                        <span id="tfHubWeather">Ясно · 21°C</span>
+                      </div>
+                    </div>
+
+                    <div class="tf-hub-card">
+                      <div class="tf-hub-comp">ВАШ КОМАНДНЫЙ ПЛАН</div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;">
+                        <div class="tf-meta-list">
+                          <div class="tf-meta-lbl">Схема и настрой</div>
+                          <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+                            <select id="tfCmFormation" title="Схема">
+                              <option value="4-3-3">4-3-3</option>
+                              <option value="4-4-2">4-4-2</option>
+                              <option value="4-2-3-1">4-2-3-1</option>
+                            </select>
+                            <select id="tfCmMentality" title="Тактика">
+                              <option value="balanced">Баланс</option>
+                              <option value="attacking">Атака</option>
+                              <option value="defensive">Оборона</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="tf-mini-pitch">
+                          <div class="tf-pitch-line"><span class="tf-pos-pill home">LW</span><span class="tf-pos-pill home">ST</span><span class="tf-pos-pill home">RW</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill home">CM</span><span class="tf-pos-pill home">CDM</span><span class="tf-pos-pill home">CM</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill home">LB</span><span class="tf-pos-pill home">CB</span><span class="tf-pos-pill home">CB</span><span class="tf-pos-pill home">RB</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill home">GK</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="tf-hub-col">
+                    <div class="tf-hub-card">
+                      <div id="tfHubOppTitle" class="tf-hub-comp">РАЗБОР СОПЕРНИКА · CHELSEA</div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;">
+                        <div class="tf-meta-list">
+                          <div class="tf-meta-lbl">Стиль игры</div>
+                          <div id="tfOppStyle" style="font-weight:700;margin-bottom:5px;">Контроль мяча</div>
+                          <div class="tf-meta-lbl">Схема соперника</div>
+                          <div id="tfOppForm" style="font-weight:700;margin-bottom:5px;">4-3-3</div>
+                          <div class="tf-meta-lbl">Ключевой игрок</div>
+                          <div id="tfOppKey" style="font-weight:700;">Palmer, C</div>
+                        </div>
+                        <div class="tf-mini-pitch">
+                          <div class="tf-pitch-line"><span class="tf-pos-pill">GK</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill">LB</span><span class="tf-pos-pill">CB</span><span class="tf-pos-pill">CB</span><span class="tf-pos-pill">RB</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill">CM</span><span class="tf-pos-pill">CDM</span><span class="tf-pos-pill">CM</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill">LW</span><span class="tf-pos-pill">ST</span><span class="tf-pos-pill">RW</span></div>
+                        </div>
+                      </div>
+                      <div class="tf-scout-split">
+                        <div>
+                          <div class="tf-meta-lbl">Сильные стороны</div>
+                          <div id="tfOppStrengths">• Темп атак<br>• Прессинг<br>• Текущая форма</div>
+                        </div>
+                        <div>
+                          <div class="tf-meta-lbl">Слабые стороны</div>
+                          <div id="tfOppWeaknesses">• Зоны за спиной флангов</div>
+                        </div>
+                      </div>
+                      <div id="tfHubPundit" class="tf-pundit">
+                        "Ожидается плотный матч с высоким темпом — дисциплина в обороне и быстрый выход из-под прессинга станут ключевыми."
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div id="tfCmLog" class="tf-cm-log">Стартовый свисток</div>
+
+              <div id="tf-live-stage" class="hidden">
+                <div class="tf-cm-bar">
+                  <button id="tfCmToggle" type="button">Пауза</button>
+                  <button id="tfCmSpeed" type="button">Скорость: 1x</button>
+                  <div class="tf-cm-score">
+                    <span id="tfCmHome" style="color:#f87171;">Arsenal</span>
+                    <span id="tfCmScore">0 : 0</span>
+                    <span id="tfCmAway" style="color:#60a5fa;">Chelsea</span>
+                    <span id="tfCmMin" style="color:#94a3b8;margin-left:4px;">1'</span>
+                  </div>
+                  <span id="tfCmStatus" class="tf-cm-status">Матч идёт</span>
+                </div>
+                <canvas id="tfCareerCanvas" width="1050" height="680"></canvas>
+                <div id="tfCmStats" class="tf-cm-stats">
+                  <span>Владение: 50% — 50%</span>
+                  <span>Удары: 0 — 0</span>
+                  <span>В створ: 0 — 0</span>
+                  <span>Пасы: 0 — 0</span>
+                </div>
+                <div id="tfCmLog" class="tf-cm-log">Стартовый свисток</div>
+              </div>
             </div>
           </div>
 
           <script src="js/tacticforge_match_engine.js"></script>
-          <script src="js/tacticforge_match_fx.js"></script>
-          <script id="tf-career-match-script">
-          (function () {
-            "use strict";
-            var RIVALS = ["Chelsea", "Liverpool", "Man City", "Tottenham", "Newcastle", "Aston Villa", "Brighton"];
-            var modal = document.getElementById("tf-career-match-modal");
-            var playBtn = document.getElementById("tf-career-play-btn");
-            var closeBtn = document.getElementById("tfCmClose");
-            var toggleBtn = document.getElementById("tfCmToggle");
-            var speedBtn = document.getElementById("tfCmSpeed");
-            var selForm = document.getElementById("tfCmFormation");
-            var selMent = document.getElementById("tfCmMentality");
-            var homeEl = document.getElementById("tfCmHome");
-            var awayEl = document.getElementById("tfCmAway");
-            var scoreEl = document.getElementById("tfCmScore");
-            var minEl = document.getElementById("tfCmMin");
-            var statusEl = document.getElementById("tfCmStatus");
-            var statsEl = document.getElementById("tfCmStats");
-            var logEl = document.getElementById("tfCmLog");
-            var canvas = document.getElementById("tfCareerCanvas");
-
-            var engine = null;
-            var fx = null;
-            var rafId = null;
-            var running = true;
-            var speed = 1;
-            var lastTs = 0;
-            var lastEventText = "";
-            var matchCounter = 0;
-
-            function detectClubName() {
-              var bodyText = (document.body && document.body.innerText) || "";
-              var lines = bodyText.split(/\\r?\\n/).map(function (s) { return s.trim(); }).filter(Boolean);
-              for (var i = 0; i < lines.length; i++) {
-                if (lines[i].indexOf("·") !== -1) {
-                  var club = lines[i].split("·")[0].trim();
-                  if (club && club.length <= 28) return club;
-                }
-              }
-              return "Arsenal";
-            }
-
-            function pushLog(msg) {
-              if (!msg || msg === lastEventText || !logEl) return;
-              lastEventText = msg;
-              var item = document.createElement("div");
-              item.textContent = msg;
-              logEl.prepend(item);
-            }
-
-            function syncHud(snap) {
-              if (!snap) return;
-              if (scoreEl && snap.score) scoreEl.textContent = snap.score.home + " : " + snap.score.away;
-              if (minEl) minEl.textContent = snap.minute + "'";
-              if (statusEl) statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
-              if (snap.lastEvent) pushLog(snap.lastEvent);
-              if (statsEl && snap.stats) {
-                var h = snap.stats.home;
-                var a = snap.stats.away;
-                statsEl.innerHTML =
-                  "<span>Владение: " + h.possession + "% — " + a.possession + "%</span>" +
-                  "<span>Удары: " + h.shots + " — " + a.shots + "</span>" +
-                  "<span>В створ: " + h.onTarget + " — " + a.onTarget + "</span>" +
-                  "<span>Пасы: " + h.passes + " — " + a.passes + "</span>";
-              }
-            }
-
-            function stopLoop() {
-              if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
-              }
-            }
-
-            function stepFrame(now) {
-              if (!modal || !modal.classList.contains("open")) return;
-              var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-              lastTs = now;
-              if (engine) {
-                if (running) engine.step(dt * speed);
-                else engine.draw();
-                syncHud(engine.getSnapshot());
-              }
-              rafId = requestAnimationFrame(stepFrame);
-            }
-
-            function startMatch() {
-              stopLoop();
-              matchCounter += 1;
-              var homeClub = detectClubName();
-              var awayClub = RIVALS[(matchCounter - 1) % RIVALS.length];
-              if (homeEl) homeEl.textContent = homeClub;
-              if (awayEl) awayEl.textContent = awayClub;
-              if (logEl) logEl.innerHTML = "";
-              lastEventText = "";
-              pushLog("Матч #" + matchCounter + ": " + homeClub + " — " + awayClub);
-
-              running = true;
-              speed = 1;
-              if (toggleBtn) toggleBtn.textContent = "Пауза";
-              if (speedBtn) speedBtn.textContent = "Скорость: 1x";
-
-              var Ctor = window.TacticForgeMatchEngine
-                ? (typeof window.TacticForgeMatchEngine === "function"
-                    ? window.TacticForgeMatchEngine
-                    : window.TacticForgeMatchEngine.MatchEngine)
-                : null;
-
-              engine = Ctor ? new Ctor({
-                canvas: canvas,
-                width: canvas.width,
-                height: canvas.height,
-                homeFormation: selForm ? selForm.value : "4-3-3",
-                homeMentality: selMent ? selMent.value : "balanced",
-                onFx: function (payload) {
-                  if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
-                },
-                onAfterDraw: function () {
-                  if (fx && typeof fx.draw === "function") fx.draw();
-                },
-                onStateChange: syncHud
-              }) : null;
-
-              fx = null;
-              if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
-                fx = window.TacticForgeMatchFX.attach(engine);
-              }
-
-              if (modal) modal.classList.add("open");
-              lastTs = performance.now();
-              if (engine) {
-                engine.draw();
-                syncHud(engine.getSnapshot());
-                rafId = requestAnimationFrame(stepFrame);
-              } else {
-                pushLog("Ошибка загрузки движка матча");
-              }
-            }
-
-            function closeMatch() {
-              running = false;
-              stopLoop();
-              if (modal) modal.classList.remove("open");
-            }
-
-            if (playBtn) playBtn.addEventListener("click", startMatch);
-            if (closeBtn) closeBtn.addEventListener("click", closeMatch);
-
-            if (toggleBtn) {
-              toggleBtn.addEventListener("click", function () {
-                running = !running;
-                toggleBtn.textContent = running ? "Пауза" : "Продолжить";
-                if (statusEl) statusEl.textContent = running ? "Матч идёт" : "Пауза";
-                lastTs = performance.now();
-              });
-            }
-
-            if (speedBtn) {
-              speedBtn.addEventListener("click", function () {
-                speed = speed === 1 ? 2 : (speed === 2 ? 4 : 1);
-                speedBtn.textContent = "Скорость: " + speed + "x";
-              });
-            }
-
-            if (selForm) {
-              selForm.addEventListener("change", function () {
-                if (engine && typeof engine.setTeamTactic === "function") {
-                  engine.setTeamTactic("home", { formation: selForm.value });
-                }
-              });
-            }
-
-            if (selMent) {
-              selMent.addEventListener("change", function () {
-                if (engine && typeof engine.setTeamTactic === "function") {
-                  engine.setTeamTactic("home", { mentality: selMent.value });
-                }
-              });
-            }
-
-            document.addEventListener("click", function (ev) {
-              var target = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
-              if (!target || target.id === "tf-career-play-btn" || target.closest("#tf-career-match-modal")) return;
-              var label = (target.textContent || "").trim().toLowerCase();
-              if (label.indexOf("следующий матч") !== -1 || label.indexOf("сыграть матч") !== -1 || label.indexOf("начать матч") !== -1) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                startMatch();
-              }
-            }, true);
-          })();
-          </script>
-          """
-
-          if index_path.is_file():
-              html = index_path.read_text(encoding="utf-8")
-              if "tf-career-match-modal" not in html:
-                  if "</body>" in html:
-                      html = html.replace("</body>", career_match_block + "\n</body>", 1)
-                  else:
-                      html = html + career_match_block
-                  index_path.write_text(html, encoding="utf-8")
-                  print("Injected in-career 2D match modal into:", index_path)
-          PY
-
-      - name: Align Java and Kotlin JVM target to 17
-        run: |
-          set -euo pipefail
-          APP_DIR="$APP_DIR" python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          app_env = os.environ.get("APP_DIR")
-          if app_env:
-              app_dir = Path(app_env)
-          else:
-              found = sorted(Path("project").glob("**/app/build.gradle*"))
-              app_dir = found[0].parent if found else Path("project/app")
-
-          kts = app_dir / "build.gradle.kts"
-          groovy = app_dir / "build.gradle"
-          marker = "// TacticForge CI JVM 17 alignment"
-
-          if kts.is_file():
-              content = kts.read_text(encoding="utf-8")
-              if marker not in content:
-                  addition = f"""
-          {marker}
-          android {{
-              compileOptions {{
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }}
-              kotlinOptions {{
-                  jvmTarget = "17"
-              }}
-          }}
-          """
-                  kts.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
-          elif groovy.is_file():
-              content = groovy.read_text(encoding="utf-8")
-              if marker not in content:
-                  addition = f"""
-          {marker}
-          android {{
-              compileOptions {{
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }}
-              kotlinOptions {{
-                  jvmTarget = "17"
-              }}
-          }}
-          """
-                  groovy.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
-          PY
-
-      - name: Build debug APK
-        run: |
-          set -euo pipefail
-          cd "$GRADLE_DIR"
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew --no-daemon clean assembleDebug
-          else
-            gradle --no-daemon clean assembleDebug
-          fi
-
-      - name: Collect APK
-        run: |
-          set -euo pipefail
-          rm -rf artifacts
-          mkdir -p artifacts
-          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
-          test -n "$APK"
-          test -s "$APK"
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-          ls -lh artifacts/
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/TacticForge-FM-debug.apk
-          if-no-files-found: error
+     
