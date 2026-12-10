@@ -212,6 +212,9 @@
     if (tacticCfg.mentality && TACTIC_PROFILES[tacticCfg.mentality]) {
       this.tactics[side].mentality = tacticCfg.mentality;
     }
+    if (tacticCfg.style) this.tactics[side].style = tacticCfg.style;
+    if (tacticCfg.pressing) this.tactics[side].pressing = tacticCfg.pressing;
+    if (tacticCfg.tempo) this.tactics[side].tempo = tacticCfg.tempo;
     this.recordEvent(
       this.getMinute() + "' Тактика (" + (side === "home" ? "ХОЗ" : "ГОС") + "): " +
       this.tactics[side].formation + " · " + TACTIC_PROFILES[this.tactics[side].mentality].label
@@ -261,7 +264,18 @@
 
   MatchEngine.prototype.getProfile = function (side) {
     var key = this.tactics[side] ? this.tactics[side].mentality : "balanced";
-    return TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
+    var base = TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
+    var tactic = this.tactics[side] || {};
+    var profile = {};
+    Object.keys(base).forEach(function(k) { profile[k] = base[k]; });
+    if (tactic.pressing === "high") profile.pressRadius *= 1.28;
+    if (tactic.pressing === "low") profile.pressRadius *= 0.72;
+    if (tactic.tempo === "fast") { profile.passInterval *= 0.82; profile.speedMult *= 1.08; }
+    if (tactic.tempo === "slow") { profile.passInterval *= 1.22; profile.speedMult *= 0.94; }
+    if (tactic.style === "direct") { profile.forwardBias *= 1.22; profile.passInterval *= 0.92; }
+    if (tactic.style === "counter") { profile.forwardBias *= 1.16; profile.shotChance *= 1.08; }
+    if (tactic.style === "wide") profile.lateralShiftY *= 1.28;
+    return profile;
   };
 
   MatchEngine.prototype.createTeams = function (customHome, customAway) {
