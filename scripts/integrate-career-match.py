@@ -13,6 +13,12 @@ if old_next not in s:
     raise SystemExit("Could not locate nextMatch() source; refusing unsafe patch.")
 s = s.replace(old_next, new_next, 1)
 
+old_process = "function processDay(){let old=state.date;runDate(old);processTraining(old);state.date=addDays(state.date,1);state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;if(old.endsWith('30')&&old.slice(5,7)==='06'){let y=Number(old.slice(0,4))+1;seasonReset(y)}save();renderAll()}"
+new_process = "function processDay(){let old=state.date;let due=Object.values(state.schedule).flat().find(m=>m.date===old&&!m.played&&(m.homeId===state.managedClubId||m.awayId===state.managedClubId));if(due){window.dispatchEvent(new CustomEvent('tf:fixture-ready',{detail:{fixtureId:due.id}}));return false;}runDate(old);processTraining(old);state.date=addDays(state.date,1);state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;if(old.endsWith('30')&&old.slice(5,7)==='06'){let y=Number(old.slice(0,4))+1;seasonReset(y)}save();renderAll();return true}"
+if old_process not in s:
+    raise SystemExit("Could not locate processDay() source; refusing unsafe patch.")
+s = s.replace(old_process, new_process, 1)
+
 old_click = "$('nextEvent').onclick=()=>{nextMatch();renderAll()};"
 new_click = "$('nextEvent').onclick=()=>{let fixture=nextMatch();renderAll();if(fixture)window.dispatchEvent(new CustomEvent('tf:fixture-ready',{detail:{fixtureId:fixture.id}}));};"
 if old_click not in s:
