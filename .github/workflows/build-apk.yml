@@ -2130,6 +2130,27 @@ jobs:
           PY
           node --check /tmp/tf-blue-granate-runtime.js
 
+      - name: Apply smart manager dashboard and consolidate settings
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/apply-manager-dashboard.py
+          python3 scripts/apply-manager-dashboard.py "$ASSETS_DIR"
+          node --check "$ASSETS_DIR/app.js"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          html = (Path(os.environ["ASSETS_DIR"]) / "index.html").read_text(encoding="utf-8")
+          if html.count('data-page="settings"') != 1:
+              raise SystemExit("Settings navigation must contain exactly one entry")
+          if 'id="tfSmartDashboard"' not in html or 'id="tfSettingReset"' not in html or 'id="tfSettingMotion"' not in html:
+              raise SystemExit("Manager dashboard or settings controls are missing")
+          match = re.search(r'<script id="tf-smart-dashboard-runtime">(.*?)</script>', html, re.S)
+          if not match:
+              raise SystemExit("Smart dashboard runtime was not injected")
+          Path("/tmp/tf-smart-dashboard-runtime.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/tf-smart-dashboard-runtime.js
+
       - name: Apply landscape-first Android and WebView layout
         run: |
           set -euo pipefail
