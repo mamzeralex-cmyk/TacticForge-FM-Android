@@ -122,15 +122,8 @@ runtime = r"""
     var target=document.querySelector('.nav button[data-page="'+page+'"]');
     if(target)target.click();
   }
-  document.addEventListener("click",function(event){
-    var nav=event.target.closest&&event.target.closest(".nav button[data-page]");
-    if(!nav)return;
-    if(typeof window.TFNavigateToPage==="function"){
-      event.preventDefault();
-      event.stopPropagation();
-      window.TFNavigateToPage(nav.getAttribute("data-page"));
-    }
-  },true);
+  // Do not intercept the game's primary navigation. app.js owns those click handlers.
+  // Home shortcuts call the shared router or fall back to the original nav button.
   document.querySelectorAll("[data-tf-home-page]").forEach(function(button){
     button.addEventListener("click",function(){navigate(button.getAttribute("data-tf-home-page"));});
   });
