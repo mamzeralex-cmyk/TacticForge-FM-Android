@@ -656,6 +656,58 @@ jobs:
               .tf-cm-log { display: none; }
               #tf-career-match-modal { overflow-y: auto; }
             }
+            /* Refined compact pre-match hub for landscape phones. */
+            #tf-prematch-stage { display:flex; flex-direction:column; gap:6px; min-height:0; }
+            .tf-view-mode-card {
+              display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;
+              align-items:center; gap:6px; padding:6px 8px; margin:0; border-radius:7px;
+            }
+            .tf-view-mode-heading { margin:0; font-size:9px; white-space:nowrap; }
+            .tf-view-mode-option { min-width:0; padding:5px 7px; gap:5px; border-radius:6px; }
+            .tf-view-mode-option strong { font-size:10px; }
+            .tf-view-mode-option small { font-size:8px; line-height:1.15; }
+            #tfViewingMode { max-width:132px; padding:5px 6px; }
+            .tf-hub-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:start; }
+            .tf-hub-col { gap:6px; min-width:0; }
+            .tf-hub-card { padding:7px; border-radius:7px; min-width:0; }
+            .tf-hub-comp { margin-bottom:5px; font-size:9px; letter-spacing:.45px; }
+            .tf-vs-row { gap:5px; }
+            .tf-team-name { font-size:12px; margin-bottom:2px; }
+            .tf-stars { font-size:9px; margin-bottom:3px; }
+            .tf-fbadge { width:14px; height:14px; line-height:14px; font-size:8px; }
+            .tf-venue-bar { margin-top:6px; padding-top:5px; font-size:9px; }
+            .tf-mini-pitch { min-height:98px; padding:5px; gap:4px; }
+            .tf-pos-pill { font-size:8px; padding:2px 4px; }
+            .tf-meta-list { font-size:10px; line-height:1.3; }
+            .tf-meta-lbl { font-size:8px; letter-spacing:.35px; }
+            .tf-scout-split { gap:6px; margin-top:5px; font-size:9px; }
+            .tf-pundit { margin-top:5px; padding:5px 7px; font-size:9px; line-height:1.3; }
+            #tfPlanCard > div:nth-child(2) { gap:6px !important; }
+            #tfPlanCard .tf-meta-list > div:nth-child(2) { gap:4px !important; margin-top:3px !important; }
+            #tfPlanCard select, #tfTeamTalkCard select, #tfTeamTalkCard button {
+              min-width:0; padding:5px 6px; font-size:9px;
+            }
+            #tfTeamTalkCard > div:nth-child(2) { gap:5px !important; }
+            #tfPreMatchRoleControls {
+              max-height:150px; overflow-y:auto; overscroll-behavior:contain; padding-right:2px;
+            }
+            #tfPreMatchRoleControls select { max-width:100%; min-width:0; }
+            @media (max-width:780px) {
+              .tf-hub-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+              .tf-view-mode-card { grid-template-columns:1fr 1fr; }
+              .tf-view-mode-heading { grid-column:1 / -1; }
+              #tfViewingMode { grid-column:1 / -1; max-width:none; width:100%; }
+              .tf-mini-pitch { min-height:86px; }
+            }
+            @media (max-height:520px) and (orientation:landscape) {
+              #tf-career-match-modal { padding-top:3px; padding-bottom:3px; }
+              .tf-cm-topbar { padding:4px 7px; margin-bottom:4px; }
+              #tf-prematch-stage { gap:4px; }
+              .tf-hub-card { padding:5px 6px; }
+              .tf-hub-col { gap:4px; }
+              .tf-mini-pitch { min-height:76px; }
+              #tfPreMatchRoleControls { max-height:105px; }
+            }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
