@@ -45,7 +45,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Prepare Android project and inject 2D match UI
+      - name: Prepare Android project and integrate 2D match inside career
         run: |
           set -euo pipefail
           rm -rf project
@@ -76,279 +76,18 @@ jobs:
             GRADLE_DIR="$APP_DIR"
           fi
 
-          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
-          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
-          echo "MAIN_DIR=$MAIN_DIR" >> "$GITHUB_ENV"
-
           ASSETS_DIR="$MAIN_DIR/assets"
           ASSETS_JS="$ASSETS_DIR/js"
           mkdir -p "$ASSETS_JS"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_JS/"
           cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_JS/"
 
-          cat <<'EOF' > "$ASSETS_DIR/match-2d.html"
-          <!DOCTYPE html>
-          <html lang="ru">
-          <head>
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>TacticForge 2D Match</title>
-            <style>
-              * { box-sizing: border-box; }
-              body {
-                margin: 0;
-                padding: 12px;
-                background: #0b1320;
-                color: #f8fafc;
-                font-family: Arial, sans-serif;
-              }
-              .bar {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                align-items: center;
-                margin-bottom: 10px;
-                background: #0f172a;
-                padding: 10px;
-                border-radius: 8px;
-                border: 1px solid #1e293b;
-              }
-              button, select, a.btn {
-                padding: 8px 11px;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                background: #1e293b;
-                color: #f8fafc;
-                font-size: 13px;
-                text-decoration: none;
-                cursor: pointer;
-              }
-              .scoreboard {
-                font-size: 15px;
-                font-weight: bold;
-                padding: 5px 10px;
-                background: #1e293b;
-                border-radius: 6px;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-              }
-              .status {
-                margin-left: auto;
-                font-size: 12px;
-                color: #94a3b8;
-              }
-              .stats-strip {
-                margin-top: 8px;
-                padding: 8px 10px;
-                background: #0f172a;
-                border: 1px solid #1e293b;
-                border-radius: 6px;
-                font-size: 12px;
-                color: #cbd5e1;
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: space-between;
-                gap: 8px;
-              }
-              canvas {
-                display: block;
-                width: 100%;
-                height: auto;
-                background: #15803d;
-                border: 2px solid #1e293b;
-                border-radius: 8px;
-              }
-              .log {
-                margin-top: 8px;
-                padding: 8px 10px;
-                background: #0f172a;
-                border: 1px solid #1e293b;
-                border-radius: 6px;
-                font-size: 12px;
-                color: #cbd5e1;
-                max-height: 120px;
-                overflow-y: auto;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="bar">
-              <a id="btnBackCareer" class="btn" href="index.html">В карьеру</a>
-              <button id="btnToggle" type="button">Пауза</button>
-              <button id="btnSpeed" type="button">Скорость: 1x</button>
-              <select id="selFormation" title="Схема">
-                <option value="4-3-3">4-3-3</option>
-                <option value="4-4-2">4-4-2</option>
-                <option value="4-2-3-1">4-2-3-1</option>
-              </select>
-              <select id="selMentality" title="Тактика">
-                <option value="balanced">Баланс</option>
-                <option value="attacking">Атака</option>
-                <option value="defensive">Оборона</option>
-              </select>
-              <div class="scoreboard">
-                <span id="homeLabel" style="color:#f87171;">ХОЗ</span>
-                <span id="scoreText">0 : 0</span>
-                <span id="awayLabel" style="color:#60a5fa;">ГОС</span>
-                <span id="minuteText" style="color:#94a3b8;margin-left:4px;">1'</span>
-              </div>
-              <span id="status" class="status">Матч идёт</span>
-            </div>
-            <canvas id="matchCanvas" width="1050" height="680"></canvas>
-            <div id="statsStrip" class="stats-strip">
-              <span>Владение: 50% — 50%</span>
-              <span>Удары: 0 — 0</span>
-              <span>В створ: 0 — 0</span>
-              <span>Пасы: 0 — 0</span>
-            </div>
-            <div id="log" class="log">Стартовый свисток</div>
-            <script src="js/tacticforge_match_engine.js"></script>
-            <script src="js/tacticforge_match_fx.js"></script>
-            <script>
-              (function () {
-                "use strict";
-                var CTX_KEY = "tf_match_context";
-                function readContext() {
-                  try {
-                    var raw = localStorage.getItem(CTX_KEY);
-                    return raw ? JSON.parse(raw) : {};
-                  } catch (e) {
-                    return {};
-                  }
-                }
-                var ctx = readContext();
-                var canvas = document.getElementById("matchCanvas");
-                var btnToggle = document.getElementById("btnToggle");
-                var btnSpeed = document.getElementById("btnSpeed");
-                var selFormation = document.getElementById("selFormation");
-                var selMentality = document.getElementById("selMentality");
-                var homeLabel = document.getElementById("homeLabel");
-                var awayLabel = document.getElementById("awayLabel");
-                var scoreText = document.getElementById("scoreText");
-                var minuteText = document.getElementById("minuteText");
-                var statusEl = document.getElementById("status");
-                var statsStrip = document.getElementById("statsStrip");
-                var logEl = document.getElementById("log");
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          echo "MAIN_DIR=$MAIN_DIR" >> "$GITHUB_ENV"
+          echo "ASSETS_DIR=$ASSETS_DIR" >> "$GITHUB_ENV"
 
-                if (ctx.formation && selFormation.querySelector('option[value="' + ctx.formation + '"]')) {
-                  selFormation.value = ctx.formation;
-                }
-                if (ctx.mentality && selMentality.querySelector('option[value="' + ctx.mentality + '"]')) {
-                  selMentality.value = ctx.mentality;
-                }
-                if (homeLabel && ctx.homeName) homeLabel.textContent = ctx.homeName.slice(0, 12);
-                if (awayLabel && ctx.awayName) awayLabel.textContent = ctx.awayName.slice(0, 12);
-
-                var lastLogged = "";
-                var pushLog = function (t) {
-                  if (!t || t === lastLogged) return;
-                  lastLogged = t;
-                  var d = document.createElement("div");
-                  d.textContent = t;
-                  logEl.prepend(d);
-                };
-
-                if (ctx.matchIndex) {
-                  pushLog("Матч #" + ctx.matchIndex + ": " + (ctx.homeName || "ХОЗ") + " — " + (ctx.awayName || "ГОС"));
-                }
-
-                var EngineCtor = window.TacticForgeMatchEngine
-                  ? (typeof window.TacticForgeMatchEngine === "function"
-                      ? window.TacticForgeMatchEngine
-                      : window.TacticForgeMatchEngine.MatchEngine)
-                  : null;
-
-                var fx = null;
-                var running = true;
-                var speedMultiplier = 1;
-                var lastTime = performance.now();
-
-                function syncHud(snap) {
-                  if (!snap) return;
-                  scoreText.textContent = snap.score.home + " : " + snap.score.away;
-                  minuteText.textContent = snap.minute + "'";
-                  statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
-                  if (snap.lastEvent) pushLog(snap.lastEvent);
-                  if (statsStrip && snap.stats) {
-                    var h = snap.stats.home;
-                    var a = snap.stats.away;
-                    statsStrip.innerHTML =
-                      "<span>Владение: " + h.possession + "% — " + a.possession + "%</span>" +
-                      "<span>Удары: " + h.shots + " — " + a.shots + "</span>" +
-                      "<span>В створ: " + h.onTarget + " — " + a.onTarget + "</span>" +
-                      "<span>Пасы: " + h.passes + " — " + a.passes + "</span>";
-                  }
-                }
-
-                var engine = EngineCtor ? new EngineCtor({
-                  canvas: canvas,
-                  width: canvas.width,
-                  height: canvas.height,
-                  homeFormation: selFormation.value,
-                  homeMentality: selMentality.value,
-                  onFx: function (payload) {
-                    if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
-                  },
-                  onAfterDraw: function () {
-                    if (fx && typeof fx.draw === "function") fx.draw();
-                  },
-                  onStateChange: syncHud
-                }) : null;
-
-                if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
-                  fx = window.TacticForgeMatchFX.attach(engine);
-                }
-
-                selFormation.addEventListener("change", function () {
-                  if (engine && typeof engine.setTeamTactic === "function") {
-                    engine.setTeamTactic("home", { formation: selFormation.value });
-                  }
-                });
-
-                selMentality.addEventListener("change", function () {
-                  if (engine && typeof engine.setTeamTactic === "function") {
-                    engine.setTeamTactic("home", { mentality: selMentality.value });
-                  }
-                });
-
-                btnToggle.addEventListener("click", function () {
-                  running = !running;
-                  btnToggle.textContent = running ? "Пауза" : "Продолжить";
-                  statusEl.textContent = running ? "Матч идёт" : "Пауза";
-                  lastTime = performance.now();
-                });
-
-                btnSpeed.addEventListener("click", function () {
-                  speedMultiplier = speedMultiplier === 1 ? 2 : (speedMultiplier === 2 ? 4 : 1);
-                  btnSpeed.textContent = "Скорость: " + speedMultiplier + "x";
-                });
-
-                function loop(now) {
-                  var rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-                  lastTime = now;
-                  if (engine) {
-                    if (running) engine.step(rawDt * speedMultiplier);
-                    else engine.draw();
-                    syncHud(engine.getSnapshot());
-                  }
-                  requestAnimationFrame(loop);
-                }
-
-                if (engine) {
-                  engine.draw();
-                  syncHud(engine.getSnapshot());
-                  requestAnimationFrame(loop);
-                } else {
-                  pushLog("Ошибка: движок матча не загружен");
-                }
-              })();
-            </script>
-          </body>
-          </html>
-          EOF
-
-          MAIN_DIR="$MAIN_DIR" ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
+          ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
           import os
           from pathlib import Path
 
@@ -356,92 +95,340 @@ jobs:
           if assets_env:
               assets = Path(assets_env)
           else:
-              main_env = os.environ.get("MAIN_DIR")
-              if main_env:
-                  assets = Path(main_env) / "assets"
-              else:
-                  found = sorted(Path("project").glob("**/src/main/assets"))
-                  assets = found[0] if found else Path("project/app/src/main/assets")
+              found = sorted(Path("project").glob("**/src/main/assets"))
+              assets = found[0] if found else Path("project/app/src/main/assets")
 
           assets.mkdir(parents=True, exist_ok=True)
           index_path = assets / "index.html"
 
-          snippet = """
-          <style id="tf-side-match-tab-style">
-            #tf-side-match-tab {
+          career_match_block = """
+          <style id="tf-career-match-style">
+            #tf-career-play-btn {
               position: fixed;
-              left: 0;
-              top: 46%;
-              transform: translateY(-50%);
-              z-index: 99995;
-              writing-mode: vertical-rl;
-              text-orientation: mixed;
-              padding: 12px 7px;
-              border-radius: 0 10px 10px 0;
+              right: 12px;
+              bottom: 14px;
+              z-index: 99990;
+              padding: 10px 14px;
+              border-radius: 10px;
               border: 1px solid #22c55e;
-              border-left: none;
               background: #15803d;
               color: #ffffff;
               font-family: Arial, sans-serif;
-              font-size: 12px;
+              font-size: 13px;
               font-weight: 700;
-              letter-spacing: 1px;
-              text-decoration: none;
-              box-shadow: 2px 4px 14px rgba(0, 0, 0, 0.45);
+              cursor: pointer;
+              box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            }
+            #tf-career-match-modal {
+              display: none;
+              position: fixed;
+              inset: 0;
+              z-index: 99999;
+              background: rgba(6, 11, 20, 0.94);
+              padding: 10px;
+              overflow-y: auto;
+              font-family: Arial, sans-serif;
+              color: #f8fafc;
+            }
+            #tf-career-match-modal.open {
+              display: block;
+            }
+            .tf-cm-box {
+              max-width: 1100px;
+              margin: 0 auto;
+              background: #0f172a;
+              border: 1px solid #1e293b;
+              border-radius: 12px;
+              padding: 10px;
+            }
+            .tf-cm-bar {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 8px;
+              align-items: center;
+              margin-bottom: 8px;
+            }
+            .tf-cm-bar button, .tf-cm-bar select {
+              padding: 7px 10px;
+              border-radius: 7px;
+              border: 1px solid #334155;
+              background: #1e293b;
+              color: #f8fafc;
+              font-size: 12px;
+              cursor: pointer;
+            }
+            .tf-cm-score {
+              font-size: 15px;
+              font-weight: 700;
+              padding: 5px 10px;
+              border-radius: 7px;
+              background: #1e293b;
+            }
+            .tf-cm-status {
+              margin-left: auto;
+              font-size: 12px;
+              color: #94a3b8;
+            }
+            #tfCareerCanvas {
+              display: block;
+              width: 100%;
+              height: auto;
+              background: #15803d;
+              border: 2px solid #1e293b;
+              border-radius: 8px;
+            }
+            .tf-cm-stats {
+              margin-top: 8px;
+              padding: 7px 10px;
+              background: #0b1320;
+              border: 1px solid #1e293b;
+              border-radius: 7px;
+              font-size: 12px;
+              color: #cbd5e1;
+              display: flex;
+              flex-wrap: wrap;
+              justify-content: space-between;
+              gap: 8px;
+            }
+            .tf-cm-log {
+              margin-top: 8px;
+              padding: 7px 10px;
+              background: #0b1320;
+              border: 1px solid #1e293b;
+              border-radius: 7px;
+              font-size: 12px;
+              color: #cbd5e1;
+              max-height: 95px;
+              overflow-y: auto;
             }
           </style>
-          <a id="tf-side-match-tab" href="match-2d.html" aria-label="2D-матч">2D-МАТЧ</a>
-          <script id="tf-next-match-hook">
+
+          <button id="tf-career-play-btn" type="button">2D Матч</button>
+
+          <div id="tf-career-match-modal" role="dialog" aria-modal="true" aria-label="2D Матч в карьере">
+            <div class="tf-cm-box">
+              <div class="tf-cm-bar">
+                <button id="tfCmClose" type="button">В карьеру</button>
+                <button id="tfCmToggle" type="button">Пауза</button>
+                <button id="tfCmSpeed" type="button">Скорость: 1x</button>
+                <select id="tfCmFormation" title="Схема">
+                  <option value="4-3-3">4-3-3</option>
+                  <option value="4-4-2">4-4-2</option>
+                  <option value="4-2-3-1">4-2-3-1</option>
+                </select>
+                <select id="tfCmMentality" title="Тактика">
+                  <option value="balanced">Баланс</option>
+                  <option value="attacking">Атака</option>
+                  <option value="defensive">Оборона</option>
+                </select>
+                <div class="tf-cm-score">
+                  <span id="tfCmHome" style="color:#f87171;">Arsenal</span>
+                  <span id="tfCmScore">0 : 0</span>
+                  <span id="tfCmAway" style="color:#60a5fa;">Соперник</span>
+                  <span id="tfCmMin" style="color:#94a3b8;margin-left:4px;">1'</span>
+                </div>
+                <span id="tfCmStatus" class="tf-cm-status">Матч идёт</span>
+              </div>
+              <canvas id="tfCareerCanvas" width="1050" height="680"></canvas>
+              <div id="tfCmStats" class="tf-cm-stats">
+                <span>Владение: 50% — 50%</span>
+                <span>Удары: 0 — 0</span>
+                <span>В створ: 0 — 0</span>
+                <span>Пасы: 0 — 0</span>
+              </div>
+              <div id="tfCmLog" class="tf-cm-log">Стартовый свисток</div>
+            </div>
+          </div>
+
+          <script src="js/tacticforge_match_engine.js"></script>
+          <script src="js/tacticforge_match_fx.js"></script>
+          <script id="tf-career-match-script">
           (function () {
             "use strict";
-            var CTX_KEY = "tf_match_context";
-            var RIVALS = ["Соперник", "Атлант", "Динамо", "Торпедо", "Спартак", "Зенит", "Локомотив", "Арсенал"];
+            var RIVALS = ["Chelsea", "Liverpool", "Man City", "Tottenham", "Newcastle", "Aston Villa", "Brighton"];
+            var modal = document.getElementById("tf-career-match-modal");
+            var playBtn = document.getElementById("tf-career-play-btn");
+            var closeBtn = document.getElementById("tfCmClose");
+            var toggleBtn = document.getElementById("tfCmToggle");
+            var speedBtn = document.getElementById("tfCmSpeed");
+            var selForm = document.getElementById("tfCmFormation");
+            var selMent = document.getElementById("tfCmMentality");
+            var homeEl = document.getElementById("tfCmHome");
+            var awayEl = document.getElementById("tfCmAway");
+            var scoreEl = document.getElementById("tfCmScore");
+            var minEl = document.getElementById("tfCmMin");
+            var statusEl = document.getElementById("tfCmStatus");
+            var statsEl = document.getElementById("tfCmStats");
+            var logEl = document.getElementById("tfCmLog");
+            var canvas = document.getElementById("tfCareerCanvas");
 
-            function readPrev() {
-              try {
-                var raw = localStorage.getItem(CTX_KEY);
-                return raw ? JSON.parse(raw) : {};
-              } catch (e) {
-                return {};
+            var engine = null;
+            var fx = null;
+            var rafId = null;
+            var running = true;
+            var speed = 1;
+            var lastTs = 0;
+            var lastEventText = "";
+            var matchCounter = 0;
+
+            function detectClubName() {
+              var bodyText = (document.body && document.body.innerText) || "";
+              var lines = bodyText.split(/\\r?\\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+              for (var i = 0; i < lines.length; i++) {
+                if (lines[i].indexOf("·") !== -1) {
+                  var club = lines[i].split("·")[0].trim();
+                  if (club && club.length <= 28) return club;
+                }
+              }
+              return "Arsenal";
+            }
+
+            function pushLog(msg) {
+              if (!msg || msg === lastEventText || !logEl) return;
+              lastEventText = msg;
+              var item = document.createElement("div");
+              item.textContent = msg;
+              logEl.prepend(item);
+            }
+
+            function syncHud(snap) {
+              if (!snap) return;
+              if (scoreEl && snap.score) scoreEl.textContent = snap.score.home + " : " + snap.score.away;
+              if (minEl) minEl.textContent = snap.minute + "'";
+              if (statusEl) statusEl.textContent = snap.statusText || (running ? "Матч идёт" : "Пауза");
+              if (snap.lastEvent) pushLog(snap.lastEvent);
+              if (statsEl && snap.stats) {
+                var h = snap.stats.home;
+                var a = snap.stats.away;
+                statsEl.innerHTML =
+                  "<span>Владение: " + h.possession + "% — " + a.possession + "%</span>" +
+                  "<span>Удары: " + h.shots + " — " + a.shots + "</span>" +
+                  "<span>В створ: " + h.onTarget + " — " + a.onTarget + "</span>" +
+                  "<span>Пасы: " + h.passes + " — " + a.passes + "</span>";
               }
             }
 
-            function goMatch(advance) {
-              var prev = readPrev();
-              var idx = advance ? ((prev.matchIndex || 0) + 1) : (prev.matchIndex || 1);
-              var ctx = {
-                matchIndex: idx,
-                homeName: prev.homeName || "Клуб",
-                awayName: RIVALS[(idx - 1) % RIVALS.length],
-                formation: prev.formation || "4-3-3",
-                mentality: prev.mentality || "balanced"
-              };
-              try {
-                localStorage.setItem(CTX_KEY, JSON.stringify(ctx));
-              } catch (e) {}
-              window.location.href = "match-2d.html";
+            function stopLoop() {
+              if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+              }
             }
 
-            var tab = document.getElementById("tf-side-match-tab");
-            if (tab) {
-              tab.addEventListener("click", function (ev) {
-                ev.preventDefault();
-                goMatch(false);
+            function stepFrame(now) {
+              if (!modal || !modal.classList.contains("open")) return;
+              var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+              lastTs = now;
+              if (engine) {
+                if (running) engine.step(dt * speed);
+                else engine.draw();
+                syncHud(engine.getSnapshot());
+              }
+              rafId = requestAnimationFrame(stepFrame);
+            }
+
+            function startMatch() {
+              stopLoop();
+              matchCounter += 1;
+              var homeClub = detectClubName();
+              var awayClub = RIVALS[(matchCounter - 1) % RIVALS.length];
+              if (homeEl) homeEl.textContent = homeClub;
+              if (awayEl) awayEl.textContent = awayClub;
+              if (logEl) logEl.innerHTML = "";
+              lastEventText = "";
+              pushLog("Матч #" + matchCounter + ": " + homeClub + " — " + awayClub);
+
+              running = true;
+              speed = 1;
+              if (toggleBtn) toggleBtn.textContent = "Пауза";
+              if (speedBtn) speedBtn.textContent = "Скорость: 1x";
+
+              var Ctor = window.TacticForgeMatchEngine
+                ? (typeof window.TacticForgeMatchEngine === "function"
+                    ? window.TacticForgeMatchEngine
+                    : window.TacticForgeMatchEngine.MatchEngine)
+                : null;
+
+              engine = Ctor ? new Ctor({
+                canvas: canvas,
+                width: canvas.width,
+                height: canvas.height,
+                homeFormation: selForm ? selForm.value : "4-3-3",
+                homeMentality: selMent ? selMent.value : "balanced",
+                onFx: function (payload) {
+                  if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
+                },
+                onAfterDraw: function () {
+                  if (fx && typeof fx.draw === "function") fx.draw();
+                },
+                onStateChange: syncHud
+              }) : null;
+
+              fx = null;
+              if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
+                fx = window.TacticForgeMatchFX.attach(engine);
+              }
+
+              if (modal) modal.classList.add("open");
+              lastTs = performance.now();
+              if (engine) {
+                engine.draw();
+                syncHud(engine.getSnapshot());
+                rafId = requestAnimationFrame(stepFrame);
+              } else {
+                pushLog("Ошибка загрузки движка матча");
+              }
+            }
+
+            function closeMatch() {
+              running = false;
+              stopLoop();
+              if (modal) modal.classList.remove("open");
+            }
+
+            if (playBtn) playBtn.addEventListener("click", startMatch);
+            if (closeBtn) closeBtn.addEventListener("click", closeMatch);
+
+            if (toggleBtn) {
+              toggleBtn.addEventListener("click", function () {
+                running = !running;
+                toggleBtn.textContent = running ? "Пауза" : "Продолжить";
+                if (statusEl) statusEl.textContent = running ? "Матч идёт" : "Пауза";
+                lastTs = performance.now();
+              });
+            }
+
+            if (speedBtn) {
+              speedBtn.addEventListener("click", function () {
+                speed = speed === 1 ? 2 : (speed === 2 ? 4 : 1);
+                speedBtn.textContent = "Скорость: " + speed + "x";
+              });
+            }
+
+            if (selForm) {
+              selForm.addEventListener("change", function () {
+                if (engine && typeof engine.setTeamTactic === "function") {
+                  engine.setTeamTactic("home", { formation: selForm.value });
+                }
+              });
+            }
+
+            if (selMent) {
+              selMent.addEventListener("change", function () {
+                if (engine && typeof engine.setTeamTactic === "function") {
+                  engine.setTeamTactic("home", { mentality: selMent.value });
+                }
               });
             }
 
             document.addEventListener("click", function (ev) {
-              var el = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
-              if (!el || el.id === "tf-side-match-tab") return;
-              var txt = (el.textContent || "").trim().toLowerCase();
-              if (txt.indexOf("следующий матч") !== -1) {
+              var target = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
+              if (!target || target.id === "tf-career-play-btn" || target.closest("#tf-career-match-modal")) return;
+              var label = (target.textContent || "").trim().toLowerCase();
+              if (label.indexOf("следующий матч") !== -1 || label.indexOf("сыграть матч") !== -1 || label.indexOf("начать матч") !== -1) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                goMatch(true);
-              } else if (txt.indexOf("сыграть матч") !== -1 || txt.indexOf("к матчу") !== -1 || txt.indexOf("начать матч") !== -1) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                goMatch(false);
+                startMatch();
               }
             }, true);
           })();
@@ -450,18 +437,14 @@ jobs:
 
           if index_path.is_file():
               html = index_path.read_text(encoding="utf-8")
-              if "tf-side-match-tab" not in html:
+              if "tf-career-match-modal" not in html:
                   if "</body>" in html:
-                      html = html.replace("</body>", snippet + "\n</body>", 1)
+                      html = html.replace("</body>", career_match_block + "\n</body>", 1)
                   else:
-                      html = html + snippet
+                      html = html + career_match_block
                   index_path.write_text(html, encoding="utf-8")
-                  print("Injected match-2d launcher into:", index_path)
-          else:
-              print("index.html not found under:", assets)
+                  print("Injected in-career 2D match modal into:", index_path)
           PY
-
-          ls -la "$ASSETS_DIR" "$ASSETS_JS"
 
       - name: Align Java and Kotlin JVM target to 17
         run: |
