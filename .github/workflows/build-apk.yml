@@ -677,7 +677,7 @@ jobs:
               <div id="tf-prematch-stage">
                 <div class="tf-view-mode-card">
                   <div class="tf-view-mode-heading">КАК СМОТРЕТЬ МАТЧ?</div>
-                  <label class="tf-view-mode-option" for="tfViewingMode">
+                  <div class="tf-view-mode-option">
                     <span class="tf-view-mode-icon">⚡</span>
                     <span><strong>Опасные моменты</strong><small>Ускоренный матч с остановками у ворот</small></span>
                   </label>
