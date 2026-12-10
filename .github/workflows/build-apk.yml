@@ -1211,7 +1211,7 @@ jobs:
                   if(engine.setPlayerInstruction(managedSide,player.id,instructionSelect.value)){
                     preMatchPlayerSettings[settingKey]=preMatchPlayerSettings[settingKey]||{};
                     preMatchPlayerSettings[settingKey].instruction=instructionSelect.value;
-                    pushLog("Инструкция "+player.name: "+(instructionLabels[instructionSelect.value]||instructionSelect.value));
+                    pushLog("Инструкция "+player.name+": "+(instructionLabels[instructionSelect.value]||instructionSelect.value));
                     if(!running)engine.draw();
                   }
                 });
