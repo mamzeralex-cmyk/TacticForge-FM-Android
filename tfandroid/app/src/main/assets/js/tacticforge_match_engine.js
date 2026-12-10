@@ -136,10 +136,11 @@
     this.onStateChange = typeof opts.onStateChange === "function" ? opts.onStateChange : null;
     this.onMatchEnd = typeof opts.onMatchEnd === "function" ? opts.onMatchEnd : null;
 
-    this.padX = 44;
-    this.padY = 36;
-    this.pitchWidth = this.width - this.padX * 2;
-    this.pitchHeight = this.height - this.padY * 2;
+    // Reserve room around the pitch for stadium stands, supporters and dugouts.
+    this.padX = Math.max(58, Math.round(this.width * 0.065));
+    this.padY = Math.max(76, Math.round(this.height * 0.115));
+    this.pitchWidth = Math.max(220, this.width - this.padX * 2);
+    this.pitchHeight = Math.max(150, this.height - this.padY - Math.max(66, Math.round(this.height * 0.12)));
     this.goalHalfHeight = 48;
 
     this.tactics = {
@@ -1120,6 +1121,73 @@
     }
   };
 
+  MatchEngine.prototype.drawStadium = function (ctx) {
+    var w = this.width;
+    var h = this.height;
+    var left = Math.max(5, this.padX - 56);
+    var right = Math.min(w - 5, this.padX + this.pitchWidth + 56);
+    var top = 5;
+    var bottom = Math.min(h - 5, this.padY + this.pitchHeight + 58);
+
+    // Dark stadium bowl and illuminated stand tiers.
+    ctx.fillStyle = "#101827";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#263449";
+    ctx.fillRect(left, top, right - left, bottom - top);
+    ctx.fillStyle = "#34445a";
+    ctx.fillRect(left + 5, top + 5, right - left - 10, 12);
+    ctx.fillRect(left + 5, bottom - 17, right - left - 10, 12);
+    ctx.fillRect(left + 5, top + 5, 12, bottom - top - 10);
+    ctx.fillRect(right - 17, top + 5, 12, bottom - top - 10);
+
+    // Deterministic crowd dots: red, blue and neutral supporters.
+    var colors = ["#dc5265", "#4778b8", "#e7eaf0", "#d7a85a", "#8b9bb0"];
+    var crowdSeed = 17;
+    function nextCrowd() {
+      crowdSeed = (crowdSeed * 9301 + 49297) % 233280;
+      return crowdSeed / 233280;
+    }
+    function supporter(x, y) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4 + nextCrowd() * 1.25, 0, Math.PI * 2);
+      ctx.fillStyle = colors[Math.floor(nextCrowd() * colors.length)];
+      ctx.fill();
+    }
+    for (var x = left + 22; x < right - 18; x += 10) {
+      for (var ty = 24; ty < Math.max(25, this.padY - 12); ty += 9) supporter(x, ty);
+      for (var by = this.padY + this.pitchHeight + 10; by < bottom - 23; by += 9) supporter(x, by);
+    }
+    for (var y = top + 22; y < bottom - 18; y += 10) {
+      for (var lx = left + 22; lx < this.padX - 12; lx += 9) supporter(lx, y);
+      for (var rx = this.padX + this.pitchWidth + 12; rx < right - 18; rx += 9) supporter(rx, y);
+    }
+
+    // Dugouts with seats and substitutes on the near touchline.
+    var benchY = Math.min(h - 42, this.padY + this.pitchHeight + 24);
+    var benchW = Math.min(230, this.pitchWidth * 0.34);
+    var benchX = (w - benchW) / 2;
+    ctx.fillStyle = "rgba(7, 13, 24, 0.96)";
+    ctx.fillRect(benchX - 9, benchY - 5, benchW + 18, 30);
+    ctx.strokeStyle = "#9aa9bd";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(benchX - 9, benchY - 5, benchW + 18, 30);
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(benchX, benchY + 15, benchW, 4);
+    for (var bi = 0; bi < 10; bi++) {
+      var bx = benchX + 8 + bi * ((benchW - 16) / 9);
+      ctx.fillStyle = bi < 5 ? "#dc5265" : "#4778b8";
+      ctx.beginPath();
+      ctx.arc(bx, benchY + 7, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#dbe4ef";
+      ctx.fillRect(bx - 3, benchY + 12, 6, 3);
+    }
+    ctx.font = "bold 8px Arial";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#dbe4ef";
+    ctx.fillText("HOME / AWAY BENCH", w / 2, Math.min(h - 7, benchY + 37));
+  };
+
   MatchEngine.prototype.drawPitch = function (ctx) {
     var stripes = 10;
     var stripeW = this.pitchWidth / stripes;
@@ -1211,6 +1279,7 @@
     if (!ctx) return;
 
     ctx.clearRect(0, 0, this.width, this.height);
+    this.drawStadium(ctx);
     this.drawPitch(ctx);
     this.drawPlayers(ctx);
     this.drawBall(ctx);
