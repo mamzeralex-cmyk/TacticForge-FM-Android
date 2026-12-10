@@ -13,9 +13,18 @@ vm.runInThisContext(source, { filename: enginePath });
 const MatchEngine = global.TacticForgeMatchEngine;
 assert.strictEqual(typeof MatchEngine, "function", "Match engine constructor was not exported");
 
+const drawStats = { fills: 0, strokes: 0, arcs: 0, labels: [] };
 const context = {
-  clearRect() {}, fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {},
-  lineTo() {}, stroke() {}, arc() {}, fill() {}, fillText() {}
+  clearRect() {},
+  fillRect() { drawStats.fills++; },
+  strokeRect() { drawStats.strokes++; },
+  beginPath() {},
+  moveTo() {},
+  lineTo() {},
+  stroke() {},
+  arc() { drawStats.arcs++; },
+  fill() {},
+  fillText(label) { drawStats.labels.push(String(label)); }
 };
 const canvas = { width: 1050, height: 680, getContext: () => context };
 const makePlayers = (prefix) => Array.from({ length: 11 }, (_, i) => ({
@@ -42,6 +51,11 @@ const match = new MatchEngine({
 assert.strictEqual(match.players.length, 22, "A match must contain 22 players");
 assert.ok(match.ball.ownerId, "Kick-off possession was not assigned");
 match.draw();
+assert.ok(drawStats.fills > 20, "Stadium, pitch and dugout layers were not drawn");
+assert.ok(drawStats.arcs > 40, "Supporters and bench occupants were not drawn");
+assert.ok(drawStats.labels.includes("HOME SUBS"), "Home substitutes bench label is missing");
+assert.ok(drawStats.labels.includes("AWAY SUBS"), "Away substitutes bench label is missing");
+assert.ok(typeof match.drawStadium === "function", "Stadium renderer is unavailable");
 for (let i = 0; i < 180; i++) match.step(1 / 60);
 assert.ok(match.matchSeconds > 0, "Match clock did not advance");
 assert.ok(match.getSnapshot().score, "Match snapshot is unavailable");
@@ -54,4 +68,4 @@ match.setTeamTactic("home", {
 });
 assert.strictEqual(match.tactics.home.formation, "4-2-3-1", "Formation change failed");
 assert.ok(match.getAvailablePlayerRoles("GK").length > 0, "Player role API failed");
-console.log("2D MATCH ENGINE SMOKE TEST PASSED: 22 players, canvas draw, 3 seconds simulation, tactics and role API.");
+console.log("2D MATCH ENGINE SMOKE TEST PASSED: stadium, supporters, both dugouts, 22 players, canvas draw, 3 seconds simulation, tactics and role API.");
