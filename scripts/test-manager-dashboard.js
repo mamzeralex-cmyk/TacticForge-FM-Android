@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 "use strict";
+// Regression coverage for unified navigation between every game section.
 
 const assert = require("assert");
 const fs = require("fs");
