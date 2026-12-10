@@ -895,6 +895,150 @@ jobs:
               .tf-mini-pitch { min-height:76px; }
               #tfPreMatchRoleControls { max-height:105px; }
             }
+
+            /* Pre-match usability pass: clearer hierarchy, touch targets and responsive cards. */
+            #tf-prematch-stage {
+              gap: 8px;
+              color: #e7edf7;
+            }
+            #tf-prematch-stage .tf-hub-grid {
+              grid-template-columns: minmax(0,1.04fr) minmax(0,.96fr);
+              gap: 8px;
+            }
+            #tf-prematch-stage .tf-hub-col { gap: 8px; }
+            #tf-prematch-stage .tf-hub-card {
+              padding: 9px;
+              border-radius: 10px;
+            }
+            #tf-prematch-stage .tf-hub-card > .tf-hub-comp {
+              display: flex;
+              align-items: center;
+              min-height: 18px;
+              margin-bottom: 8px;
+              padding-left: 7px;
+              border-left: 2px solid #38bdf8;
+              color: #a9d8f7;
+              font-size: 9px;
+              letter-spacing: 1px;
+            }
+            #tf-prematch-stage .tf-hub-col:first-child > .tf-hub-card:nth-child(2) {
+              background: linear-gradient(145deg, #14243b, #101a2d 72%);
+            }
+            #tf-prematch-stage .tf-hub-col:first-child > .tf-hub-card:nth-child(3) {
+              background: linear-gradient(145deg, #211a31, #131b2d 78%);
+            }
+            #tf-prematch-stage .tf-hub-col:first-child > .tf-hub-card:nth-child(4) {
+              background: linear-gradient(145deg, #142b30, #111e2c 78%);
+            }
+            #tf-prematch-stage .tf-hub-col:nth-child(2) > .tf-hub-card {
+              background: linear-gradient(145deg, #19243a, #111a2b);
+            }
+            #tf-prematch-stage .tf-team-name {
+              overflow-wrap: anywhere;
+              line-height: 1.25;
+            }
+            #tf-prematch-stage .tf-venue-bar {
+              flex-wrap: wrap;
+              gap: 5px 12px;
+            }
+            #tf-prematch-stage select,
+            #tf-prematch-stage button {
+              min-height: 34px;
+              font-size: 11px;
+              border-radius: 7px;
+            }
+            #tf-prematch-stage select {
+              padding: 6px 26px 6px 8px;
+              background-color: #111f34;
+              border-color: #3a506d;
+            }
+            #tf-prematch-stage button {
+              padding: 6px 10px;
+              background: linear-gradient(110deg, #263a57, #1a2940);
+              border-color: #405675;
+            }
+            #tf-prematch-stage button:hover {
+              border-color: #60a5fa;
+              background: #263d5d;
+            }
+            #tfTeamTalkApply {
+              background: linear-gradient(110deg, #7d294d, #54213e) !important;
+              border-color: #a64b70 !important;
+              color: #fff !important;
+              font-weight: 800;
+            }
+            #tfPlanCard .tf-mini-pitch {
+              min-height: 130px;
+              border-radius: 8px;
+            }
+            #tfPreMatchRolesCard {
+              min-height: 0;
+            }
+            #tfPreMatchRoleControls {
+              max-height: 190px;
+              gap: 6px;
+              scrollbar-width: thin;
+            }
+            #tfPreMatchRoleControls label {
+              padding: 7px;
+              background: rgba(5,12,24,.48);
+              border: 1px solid rgba(100,116,139,.24);
+            }
+            #tfPreMatchRoleControls select {
+              min-height: 30px;
+              font-size: 10px;
+            }
+            #tf-prematch-stage .tf-scout-split > div {
+              min-width: 0;
+              line-height: 1.45;
+            }
+            #tfHubPundit {
+              font-size: 10px;
+              padding: 8px 10px;
+            }
+            #tfTeamTalkReply {
+              min-height: 30px;
+              display: flex;
+              align-items: center;
+            }
+            @media (min-width: 1100px) {
+              #tf-prematch-stage .tf-hub-grid {
+                grid-template-columns: minmax(0,1.08fr) minmax(340px,.92fr);
+                gap: 10px;
+              }
+              #tf-prematch-stage .tf-hub-col { gap: 10px; }
+              #tf-prematch-stage .tf-hub-card { padding: 11px; }
+            }
+            @media (max-width:780px) {
+              #tf-prematch-stage .tf-hub-grid {
+                grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+                gap: 6px;
+              }
+              #tf-prematch-stage .tf-hub-col { gap: 6px; }
+              #tf-prematch-stage .tf-hub-card { padding: 7px; }
+              #tf-prematch-stage select,
+              #tf-prematch-stage button { min-height: 30px; font-size: 10px; }
+              #tfPlanCard .tf-mini-pitch { min-height: 96px; }
+              #tfPreMatchRoleControls { max-height: 145px; }
+            }
+            @media (max-width:520px) and (orientation:portrait) {
+              #tf-prematch-stage .tf-hub-grid { grid-template-columns: minmax(0,1fr); }
+              #tf-prematch-stage .tf-hub-card { padding: 10px; }
+              #tfPlanCard .tf-mini-pitch { min-height: 118px; }
+              #tfPreMatchRoleControls { max-height: 220px; }
+            }
+            @media (max-height:430px) and (orientation:landscape) {
+              #tf-prematch-stage { gap: 5px; }
+              #tf-prematch-stage .tf-hub-grid,
+              #tf-prematch-stage .tf-hub-col { gap: 5px; }
+              #tf-prematch-stage .tf-hub-card { padding: 5px 7px; }
+              #tf-prematch-stage .tf-hub-card > .tf-hub-comp { margin-bottom: 4px; }
+              #tf-prematch-stage select,
+              #tf-prematch-stage button { min-height: 26px; padding-top: 3px; padding-bottom: 3px; }
+              #tfPlanCard .tf-mini-pitch { min-height: 68px; }
+              #tfPreMatchRoleControls { max-height: 95px; }
+            }
+
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
