@@ -2024,7 +2024,10 @@ jobs:
                 card.setAttribute("role", "button");
                 card.setAttribute("tabindex", "0");
                 card.setAttribute("aria-label", "Открыть профиль: " + profileButton.getAttribute("data-player"));
-                profileButton.textContent = "Открыть профиль";
+                var profileLabel = "Открыть профиль";
+                if (profileButton.textContent !== profileLabel) {
+                  profileButton.textContent = profileLabel;
+                }
               }
             }
 
