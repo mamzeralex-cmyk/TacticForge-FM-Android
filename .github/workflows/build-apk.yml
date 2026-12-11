@@ -679,6 +679,202 @@ jobs:
               padding-left: 10px;
               border-left: 1px solid #29445d;
             }
+            /* Dedicated player profile, opened from any player card in the squad list. */
+            #page-squad .tf-player-list-hidden { display: none !important; }
+            #page-squad #tfPlayerProfileScreen { display: none; }
+            #page-squad #tfPlayerProfileScreen.open { display: block; }
+            #tfPlayerProfileScreen {
+              padding: 14px;
+              border: 1px solid #2b4965;
+              border-radius: 15px;
+              background: linear-gradient(145deg,#10263c,#0b1b2d);
+              color: #eaf3fc;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-toolbar {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 10px;
+              margin-bottom: 12px;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-toolbar button {
+              padding: 8px 13px;
+              border: 1px solid #3a5b78;
+              border-radius: 9px;
+              background: #203b56;
+              color: #edf6ff;
+              font-size: 12px;
+              font-weight: 800;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-kicker {
+              color: #8ca9c2;
+              font-size: 9px;
+              font-weight: 900;
+              letter-spacing: .12em;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-hero {
+              display: grid;
+              grid-template-columns: minmax(0,1.3fr) minmax(220px,.7fr);
+              align-items: center;
+              gap: 12px;
+              padding: 15px;
+              border: 1px solid #355775;
+              border-radius: 12px;
+              background: linear-gradient(115deg,#153954,#10283e);
+            }
+            #tfPlayerProfileScreen .tf-player-identity {
+              display: flex;
+              align-items: center;
+              gap: 13px;
+              min-width: 0;
+            }
+            #tfPlayerProfileScreen .tf-player-avatar {
+              display: flex;
+              flex: 0 0 58px;
+              width: 58px;
+              height: 58px;
+              align-items: center;
+              justify-content: center;
+              border-radius: 15px;
+              background: linear-gradient(145deg,#1d7391,#173b5b);
+              color: white;
+              font-size: 23px;
+              font-weight: 900;
+            }
+            #tfPlayerProfileScreen .tf-player-name {
+              margin: 0 0 5px;
+              color: #f5f9ff;
+              font-size: clamp(18px,2.4vw,27px);
+              line-height: 1.15;
+              overflow-wrap: anywhere;
+            }
+            #tfPlayerProfileScreen .tf-player-subtitle {
+              color: #a9bfd2;
+              font-size: 11px;
+              line-height: 1.45;
+            }
+            #tfPlayerProfileScreen .tf-player-tags {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 5px;
+              margin-top: 8px;
+            }
+            #tfPlayerProfileScreen .tf-player-tag {
+              padding: 4px 8px;
+              border: 1px solid #42627e;
+              border-radius: 20px;
+              color: #c9e6f4;
+              font-size: 10px;
+              font-weight: 800;
+            }
+            #tfPlayerProfileScreen .tf-player-overalls {
+              display: grid;
+              grid-template-columns: repeat(2,minmax(0,1fr));
+              gap: 7px;
+            }
+            #tfPlayerProfileScreen .tf-player-overall {
+              padding: 9px;
+              border: 1px solid #365773;
+              border-radius: 9px;
+              background: #0e2236;
+              text-align: center;
+            }
+            #tfPlayerProfileScreen .tf-player-overall strong {
+              display: block;
+              color: #f5fbff;
+              font-size: 23px;
+              line-height: 1.1;
+            }
+            #tfPlayerProfileScreen .tf-player-overall span {
+              color: #8faac0;
+              font-size: 9px;
+              font-weight: 850;
+              text-transform: uppercase;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-columns {
+              display: grid;
+              grid-template-columns: minmax(220px,.8fr) minmax(0,1.2fr);
+              gap: 10px;
+              margin-top: 10px;
+            }
+            #tfPlayerProfileScreen .tf-player-info,
+            #tfPlayerProfileScreen .tf-player-attributes {
+              min-width: 0;
+              padding: 12px;
+              border: 1px solid #294761;
+              border-radius: 11px;
+              background: #0c1e31;
+            }
+            #tfPlayerProfileScreen h3 {
+              margin: 0 0 10px;
+              color: #eaf4fd;
+              font-size: 13px;
+            }
+            #tfPlayerProfileScreen .tf-player-info-row {
+              display: flex;
+              justify-content: space-between;
+              gap: 10px;
+              padding: 7px 0;
+              border-bottom: 1px solid #233d55;
+              font-size: 11px;
+            }
+            #tfPlayerProfileScreen .tf-player-info-row:last-child { border-bottom: 0; }
+            #tfPlayerProfileScreen .tf-player-info-row span { color: #8fa9bf; }
+            #tfPlayerProfileScreen .tf-player-info-row strong {
+              color: #e8f2fb;
+              text-align: right;
+              overflow-wrap: anywhere;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-grid {
+              display: grid;
+              grid-template-columns: repeat(2,minmax(0,1fr));
+              gap: 9px 13px;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute {
+              min-width: 0;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-head {
+              display: flex;
+              justify-content: space-between;
+              gap: 6px;
+              margin-bottom: 4px;
+              color: #b7cadd;
+              font-size: 10px;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-head strong {
+              color: #f1f7fc;
+              font-size: 10px;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-track {
+              height: 5px;
+              overflow: hidden;
+              border-radius: 5px;
+              background: #243d55;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-fill {
+              height: 100%;
+              border-radius: inherit;
+              background: linear-gradient(90deg,#2386a8,#51d5aa);
+            }
+            #playersGrid .playercard { cursor: pointer; }
+            #playersGrid .playercard:focus-visible {
+              outline: 2px solid #38bdf8;
+              outline-offset: 2px;
+            }
+            #playersGrid .playercard button[data-player] {
+              pointer-events: none;
+            }
+            @media (max-width: 760px) {
+              #tfPlayerProfileScreen .tf-player-profile-hero,
+              #tfPlayerProfileScreen .tf-player-profile-columns {
+                grid-template-columns: 1fr;
+              }
+            }
+            @media (max-width: 520px) {
+              #tfPlayerProfileScreen { padding: 9px; }
+              #tfPlayerProfileScreen .tf-player-profile-hero { padding: 10px; }
+              #tfPlayerProfileScreen .tf-player-attribute-grid { grid-template-columns: 1fr; }
+            }
             @media (max-width: 560px) {
               #page-home .tf-manager-brief {
                 grid-template-columns: 1fr 1fr;
@@ -1701,6 +1897,168 @@ jobs:
               enhanceClubOverview();
               renderManagerBrief();
             }, 1200);
+
+            // Squad page: show only the managed club roster and open full player profiles.
+            var tfSquadPage = document.getElementById("page-squad");
+            var tfPlayerGrid = document.getElementById("playersGrid");
+            var tfPlayerFilter = document.getElementById("playerClubFilter");
+            var tfPlayerProfileScreen = null;
+            var tfPlayerListPanel = null;
+            var tfSquadScrollY = 0;
+
+            function tfEscapePlayerHtml(value) {
+              return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+                return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+              });
+            }
+
+            function tfEnsurePlayerProfileScreen() {
+              if (!tfSquadPage || !tfPlayerGrid) return null;
+              tfPlayerListPanel = tfPlayerGrid.closest(".panel") || tfSquadPage.querySelector(".panel");
+              if (!tfPlayerProfileScreen) {
+                tfPlayerProfileScreen = document.getElementById("tfPlayerProfileScreen");
+                if (!tfPlayerProfileScreen) {
+                  tfPlayerProfileScreen = document.createElement("section");
+                  tfPlayerProfileScreen.id = "tfPlayerProfileScreen";
+                  tfPlayerProfileScreen.setAttribute("aria-live", "polite");
+                  tfSquadPage.appendChild(tfPlayerProfileScreen);
+                }
+              }
+              return tfPlayerProfileScreen;
+            }
+
+            function tfUpdateSquadHeading() {
+              if (!tfSquadPage) return;
+              var heading = tfSquadPage.querySelector(".panel h2");
+              if (heading) heading.textContent = "Мои футболисты";
+              if (tfPlayerFilter) {
+                tfPlayerFilter.value = "managed";
+                var filterWrap = tfPlayerFilter.closest(".toolbar");
+                if (filterWrap) tfPlayerFilter.style.display = "none";
+              }
+            }
+
+            function tfDecoratePlayerCards() {
+              if (!tfPlayerGrid) return;
+              var cards = tfPlayerGrid.querySelectorAll(".playercard");
+              for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                var profileButton = card.querySelector("button[data-player]");
+                if (!profileButton) continue;
+                card.setAttribute("role", "button");
+                card.setAttribute("tabindex", "0");
+                card.setAttribute("aria-label", "Открыть профиль: " + profileButton.getAttribute("data-player"));
+                profileButton.textContent = "Открыть профиль";
+              }
+            }
+
+            function tfRenderPlayerProfile(playerId) {
+              var api = window.TFGame;
+              if (!api || typeof api.getPlayer !== "function") return;
+              var player = api.getPlayer(playerId);
+              var screen = tfEnsurePlayerProfileScreen();
+              if (!player || !screen) return;
+
+              var attrNames = [
+                ["finishing", "Завершение"], ["passing", "Пасы"],
+                ["dribbling", "Дриблинг"], ["tackling", "Отбор"],
+                ["pace", "Скорость"], ["stamina", "Выносливость"],
+                ["strength", "Сила"], ["vision", "Видение"],
+                ["decisions", "Решения"], ["firstTouch", "Первое касание"],
+                ["positioning", "Позиционирование"], ["workRate", "Работоспособность"],
+                ["technique", "Техника"], ["composure", "Хладнокровие"]
+              ];
+              var attrs = player.attributes || {};
+              var attributeHtml = attrNames.map(function (entry) {
+                var value = Number(attrs[entry[0]]);
+                if (!isFinite(value)) return "";
+                value = Math.max(1, Math.min(20, value));
+                return '<div class="tf-player-attribute"><div class="tf-player-attribute-head"><span>' +
+                  entry[1] + '</span><strong>' + value + '/20</strong></div><div class="tf-player-attribute-track"><div class="tf-player-attribute-fill" style="width:' +
+                  (value * 5) + '%"></div></div></div>';
+              }).join("");
+              var positions = Array.isArray(player.positions) ? player.positions.join(" / ") : (player.primaryPosition || "—");
+              var initials = String(player.name || "?").trim().split(/\s+/).slice(0, 2).map(function (part) {
+                return part.charAt(0);
+              }).join("").toUpperCase();
+              function money(value) {
+                var number = Number(value);
+                return isFinite(number) ? "€" + Math.round(number).toLocaleString("ru-RU") : "—";
+              }
+              function dateLabel(value) {
+                if (!value) return "—";
+                var date = new Date(value + "T12:00:00Z");
+                return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+              }
+              var provenance = player.isReal ? "Проверенная запись" : "Игрок игровой базы";
+              screen.innerHTML =
+                '<div class="tf-player-profile-toolbar"><button type="button" id="tfPlayerProfileBack">← Назад к составу</button><span class="tf-player-profile-kicker">ПРОФИЛЬ ФУТБОЛИСТА</span></div>' +
+                '<section class="tf-player-profile-hero"><div class="tf-player-identity"><div class="tf-player-avatar">' + tfEscapePlayerHtml(initials) + '</div><div><h2 class="tf-player-name">' + tfEscapePlayerHtml(player.name) + '</h2><div class="tf-player-subtitle">' +
+                tfEscapePlayerHtml(player.clubName || "—") + ' · ' + tfEscapePlayerHtml(player.nationality || "—") + ' · ' + Number(player.age || 0) + ' лет</div><div class="tf-player-tags"><span class="tf-player-tag">' +
+                tfEscapePlayerHtml(player.primaryPosition || "—") + '</span><span class="tf-player-tag">' + tfEscapePlayerHtml(positions) + '</span><span class="tf-player-tag">' + provenance + '</span></div></div></div>' +
+                '<div class="tf-player-overalls"><div class="tf-player-overall"><strong>' + Number(player.ca || 0) + '</strong><span>Текущий уровень · CA</span></div><div class="tf-player-overall"><strong>' + Number(player.pa || 0) + '</strong><span>Потенциал · PA</span></div></div></section>' +
+                '<div class="tf-player-profile-columns"><section class="tf-player-info"><h3>Информация о футболисте</h3>' +
+                '<div class="tf-player-info-row"><span>Возраст</span><strong>' + Number(player.age || 0) + ' лет</strong></div>' +
+                '<div class="tf-player-info-row"><span>Позиции</span><strong>' + tfEscapePlayerHtml(positions) + '</strong></div>' +
+                '<div class="tf-player-info-row"><span>Стоимость</span><strong>' + money(player.marketValue) + '</strong></div>' +
+                '<div class="tf-player-info-row"><span>Зарплата в неделю</span><strong>' + money(player.weeklyWage) + '</strong></div>' +
+                '<div class="tf-player-info-row"><span>Контракт до</span><strong>' + dateLabel(player.contractUntil) + '</strong></div>' +
+                '<div class="tf-player-info-row"><span>Клуб</span><strong>' + tfEscapePlayerHtml(player.clubName || "—") + '</strong></div></section>' +
+                '<section class="tf-player-attributes"><h3>Игровые характеристики</h3><div class="tf-player-attribute-grid">' +
+                (attributeHtml || '<span class="tf-player-subtitle">Характеристики не указаны.</span>') +
+                '</div></section></div>';
+
+              if (tfPlayerListPanel) tfPlayerListPanel.classList.add("tf-player-list-hidden");
+              screen.classList.add("open");
+              tfSquadScrollY = window.scrollY || 0;
+              window.scrollTo(0, 0);
+              var back = document.getElementById("tfPlayerProfileBack");
+              if (back) back.addEventListener("click", tfClosePlayerProfile);
+            }
+
+            function tfClosePlayerProfile() {
+              if (tfPlayerProfileScreen) tfPlayerProfileScreen.classList.remove("open");
+              if (tfPlayerListPanel) tfPlayerListPanel.classList.remove("tf-player-list-hidden");
+              window.scrollTo(0, tfSquadScrollY);
+            }
+
+            function tfBindSquadCards() {
+              if (!tfPlayerGrid || tfPlayerGrid._tfProfileBound) return;
+              tfPlayerGrid._tfProfileBound = true;
+              tfPlayerGrid.addEventListener("click", function (ev) {
+                var card = ev.target && ev.target.closest ? ev.target.closest(".playercard") : null;
+                if (!card || !tfPlayerGrid.contains(card)) return;
+                var profileButton = card.querySelector("button[data-player]");
+                if (!profileButton) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                ev.stopImmediatePropagation();
+                tfRenderPlayerProfile(profileButton.getAttribute("data-player"));
+              }, true);
+              tfPlayerGrid.addEventListener("keydown", function (ev) {
+                if (ev.key !== "Enter" && ev.key !== " ") return;
+                var card = ev.target && ev.target.closest ? ev.target.closest(".playercard") : null;
+                if (!card || !tfPlayerGrid.contains(card) || ev.target !== card) return;
+                var profileButton = card.querySelector("button[data-player]");
+                if (!profileButton) return;
+                ev.preventDefault();
+                tfRenderPlayerProfile(profileButton.getAttribute("data-player"));
+              }, true);
+              if (typeof MutationObserver === "function") {
+                var cardObserver = new MutationObserver(tfDecoratePlayerCards);
+                cardObserver.observe(tfPlayerGrid, { childList: true, subtree: true });
+              }
+            }
+
+            tfUpdateSquadHeading();
+            tfBindSquadCards();
+            tfDecoratePlayerCards();
+            if (tfPlayerFilter) {
+              tfPlayerFilter.addEventListener("change", function () {
+                tfPlayerFilter.value = "managed";
+                tfUpdateSquadHeading();
+              });
+            }
 
             // Club catalogue is opened only as the final step of starting a new career.
             var resetCareerButton = document.getElementById("resetCareer");
