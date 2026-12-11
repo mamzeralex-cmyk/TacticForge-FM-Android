@@ -697,7 +697,7 @@ jobs:
 
             function syncCareerMenuToRail() {
               if (!careerNavGroup) return;
-              var nodes = document.querySelectorAll("button, a, [role='button'], div, span, li");
+              var nodes = document.querySelectorAll("button, a[href], [role='button']");
 
               for (var i = 0; i < CAREER_LABELS.length; i++) {
                 var spec = CAREER_LABELS[i];
