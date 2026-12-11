@@ -1,0 +1,392 @@
+
+/* TACTICFORGE FM — LANDSCAPE UI 3.0 */
+
+:root {
+  color-scheme: dark;
+  --tf-bg: #080e18;
+  --tf-panel: #111c2b;
+  --tf-panel2: #17263a;
+  --tf-line: #293b50;
+  --tf-text: #f1f5f9;
+  --tf-muted: #91a2b7;
+  --tf-accent: #38d6ae;
+  --tf-blue: #45a9e8;
+  --tf-gold: #e9bd62;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100%;
+  min-height: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: var(--tf-bg);
+  color: var(--tf-text);
+}
+
+body {
+  overflow-x: hidden !important;
+  font-family: Arial, sans-serif;
+}
+
+/* ЛЕВАЯ ВЕРТИКАЛЬНАЯ ПАНЕЛЬ НАВИГАЦИИ */
+
+#tf-fm-rail {
+  position: fixed !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 78px !important;
+  min-width: 78px !important;
+  height: 100dvh !important;
+  min-height: 100% !important;
+  padding: 8px 5px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 5px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  white-space: normal !important;
+  background: rgba(8, 14, 24, .99) !important;
+  border: 0 !important;
+  border-right: 1px solid var(--tf-line) !important;
+  z-index: 99996 !important;
+  scrollbar-width: none;
+}
+
+#tf-fm-rail::-webkit-scrollbar { display: none; }
+
+#tfCareerNavGroup {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 5px !important;
+  width: 100% !important;
+  flex: 0 0 auto !important;
+}
+
+.tf-fm-rail-btn {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 48px !important;
+  height: auto !important;
+  padding: 5px 2px !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--tf-muted) !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  text-align: center !important;
+  white-space: normal !important;
+}
+
+.tf-fm-rail-btn .ico {
+  font-size: 17px !important;
+  line-height: 1.2 !important;
+}
+
+.tf-fm-rail-btn.active {
+  color: #fff !important;
+  background: rgba(56, 214, 174, .13) !important;
+  border-color: rgba(56, 214, 174, .35) !important;
+}
+
+.tf-fm-rail-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tf-accent);
+}
+
+.tf-fm-rail-sep {
+  width: 70% !important;
+  height: 1px !important;
+  margin: 4px auto !important;
+  flex: 0 0 1px !important;
+  background: var(--tf-line) !important;
+}
+
+/* ОСНОВНОЕ ПОЛЕ С УЧЁТОМ ЛЕВОЙ ПАНЕЛИ */
+
+body.tf-fm-has-rail {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 0 0 78px !important;
+}
+
+/* ОСНОВНОЙ ЭКРАН */
+
+#tf-career-match-modal {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 78px !important;
+  right: 0 !important;
+  width: calc(100% - 78px) !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 10px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: var(--tf-bg) !important;
+  color: var(--tf-text) !important;
+}
+
+.tf-cm-box {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  border: 1px solid var(--tf-line);
+  border-radius: 10px;
+  background: var(--tf-panel);
+}
+
+.tf-cm-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--tf-line);
+  border-radius: 8px;
+  background: rgba(13, 24, 39, .97);
+}
+
+.tf-cm-title {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.tf-cm-sub {
+  color: var(--tf-muted);
+  font-size: 10px;
+}
+
+.tf-cm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tf-cm-box button,
+.tf-cm-box select {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #354a61;
+  border-radius: 7px;
+  background: var(--tf-panel2);
+  color: var(--tf-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tf-cm-box button.tf-go-btn {
+  border-color: var(--tf-accent);
+  background: var(--tf-accent);
+  color: #06251e;
+}
+
+/* ДВЕ КОЛОНКИ В ГОРИЗОНТАЛЬНОМ РЕЖИМЕ */
+
+.tf-hub-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.tf-hub-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tf-hub-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--tf-line);
+  border-radius: 9px;
+  background: var(--tf-panel2);
+}
+
+.tf-hub-comp {
+  margin-bottom: 8px;
+  color: var(--tf-accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.tf-team-name {
+  color: #fff;
+  font-size: clamp(15px, 1.8vw, 22px);
+  font-weight: 800;
+}
+
+.tf-stars {
+  color: var(--tf-gold);
+}
+
+.tf-venue-bar {
+  border-color: var(--tf-line);
+  color: var(--tf-muted);
+}
+
+.tf-mini-pitch {
+  min-height: 130px;
+  padding: 9px;
+  border: 1px solid #28644d;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #176342, #10452f);
+}
+
+.tf-pos-pill {
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+.tf-pos-pill.home {
+  background: var(--tf-blue);
+}
+
+.tf-cm-score {
+  background: var(--tf-panel2);
+  color: var(--tf-accent);
+}
+
+.tf-cm-status {
+  color: var(--tf-muted);
+}
+
+#tfCareerCanvas {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: calc(100dvh - 145px);
+  object-fit: contain;
+  border: 1px solid var(--tf-line);
+  border-radius: 8px;
+}
+
+.tf-cm-stats,
+.tf-cm-log {
+  border: 1px solid var(--tf-line);
+  border-radius: 8px;
+  background: #0c1624;
+  color: #d7e2ed;
+}
+
+/* ПЛАНШЕТЫ И НЕБОЛЬШИЕ ЭКРАНЫ */
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #tf-fm-rail {
+    width: 68px !important;
+    min-width: 68px !important;
+    padding: 5px 3px !important;
+  }
+
+  .tf-fm-rail-btn {
+    min-height: 42px !important;
+    padding: 4px 1px !important;
+    font-size: 8px !important;
+  }
+
+  body.tf-fm-has-rail {
+    padding-left: 68px !important;
+  }
+
+  #tf-career-match-modal {
+    top: 0 !important;
+    left: 68px !important;
+    right: 0 !important;
+    width: calc(100% - 68px) !important;
+    box-sizing: border-box !important;
+    padding: 6px !important;
+  }
+
+  .tf-cm-box {
+    padding: 8px !important;
+  }
+
+  .tf-cm-topbar {
+    padding: 6px 8px;
+    margin-bottom: 7px;
+  }
+
+  .tf-hub-grid,
+  .tf-hub-col {
+    gap: 7px !important;
+  }
+
+  .tf-hub-card {
+    padding: 8px;
+  }
+
+  .tf-mini-pitch {
+    min-height: 100px;
+  }
+}
+
+/* Keep invisible full-screen overlays from swallowing WebView taps. */
+#tf-career-match-modal:not(.open) {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#tf-career-match-modal.open {
+  display: block !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+#tf-fm-rail,
+#tf-fm-rail * {
+  pointer-events: auto !important;
+}
+body button,
+body a,
+body input,
+body select,
+body textarea,
+body label[for],
+body [role="button"] {
+  pointer-events: auto !important;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(56, 214, 174, .18);
+}

@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - feature/landscape-first-ui
   workflow_dispatch:
 
 permissions:
@@ -26,6 +27,7 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          node scripts/test-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -426,6 +428,617 @@ jobs:
               max-height: 95px;
               overflow-y: auto;
             }
+            /* Compact landscape match layout: pitch first, controls in a side panel. */
+            #tf-career-match-modal {
+              left: 72px;
+              padding: 5px;
+              overflow-x: hidden;
+              overflow-y: auto;
+              -webkit-overflow-scrolling: touch;
+            }
+            .tf-cm-box {
+              max-width: none;
+              width: 100%;
+              min-height: calc(100vh - 10px);
+              box-sizing: border-box;
+              padding: 6px;
+              border-radius: 7px;
+            }
+            .tf-cm-topbar {
+              padding: 5px 8px;
+              gap: 5px;
+              margin-bottom: 6px;
+            }
+            .tf-cm-title { font-size: 12px; }
+            .tf-cm-sub { font-size: 9px; }
+            .tf-cm-actions { gap: 4px; }
+            .tf-cm-box button, .tf-cm-box select {
+              padding: 4px 7px;
+              font-size: 10px;
+            }
+            .tf-cm-bar {
+              gap: 5px;
+              margin-bottom: 5px;
+            }
+            .tf-cm-score {
+              padding: 3px 7px;
+              font-size: 12px;
+            }
+            #tf-live-stage:not(.hidden) {
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) minmax(205px, 26%);
+              grid-template-rows: auto minmax(0, 1fr) auto auto;
+              gap: 5px 8px;
+              align-items: start;
+            }
+            #tf-live-stage .tf-cm-bar { grid-column: 1 / -1; }
+            #tfCareerCanvas {
+              grid-column: 1;
+              grid-row: 2;
+              width: 100%;
+              max-height: calc(100vh - 145px);
+              object-fit: contain;
+              border-radius: 5px;
+            }
+            #tfPlayerRoleControls {
+              grid-column: 2;
+              grid-row: 3 / span 2;
+              display: grid !important;
+              grid-template-columns: minmax(0, 1fr) !important;
+              gap: 4px !important;
+              margin: 0;
+              padding: 5px;
+              max-height: calc(100vh - 145px);
+              overflow-y: auto;
+              align-content: start;
+              font-size: 10px;
+            }
+            #tfPlayerRoleControls strong {
+              position: sticky;
+              top: -5px;
+              z-index: 2;
+              padding: 3px 0;
+              background: #0d1526;
+              font-size: 9px;
+            }
+            #tfLiveCoachPanel {
+              grid-column: 2;
+              grid-row: 2;
+              max-height: 170px;
+              overflow-y: auto;
+              align-content: start;
+            }
+            #tfLiveCoachPanel select {
+              width: 100%;
+              min-width: 0;
+              padding: 3px 4px;
+              font-size: 9px;
+            }
+            #tfLiveCoachPanel button { padding: 5px; font-size: 9px; }
+            #tfPlayerRoleControls select {
+              width: 100%;
+              min-width: 0;
+              padding: 3px 5px;
+              font-size: 9px;
+            }
+            #tf-live-stage .tf-cm-stats:not(#tfPlayerRoleControls) {
+              grid-column: 1;
+              grid-row: 3;
+              margin-top: 0;
+              padding: 5px 7px;
+              gap: 5px;
+              font-size: 10px;
+            }
+            #tf-live-stage .tf-cm-log {
+              grid-column: 1;
+              grid-row: 4;
+              margin-top: 0;
+              padding: 5px 7px;
+              max-height: 48px;
+              font-size: 10px;
+            }
+            @media (max-width: 680px) {
+              #tf-career-match-modal { left: 68px; padding: 3px; }
+              #tf-live-stage:not(.hidden) {
+                grid-template-columns: minmax(0, 1fr) minmax(165px, 31%);
+                gap: 4px;
+              }
+              #tfPlayerRoleControls {
+                max-height: calc(100vh - 125px);
+              }
+              #tfCareerCanvas {
+                max-height: calc(100vh - 125px);
+              }
+            }
+            /* Keep the pre-match controls reachable on short landscape phone screens. */
+            #tf-prematch-stage {
+              min-height: 0;
+              padding-bottom: 10px;
+            }
+            .tf-hub-grid {
+              grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+              align-items: start;
+            }
+            .tf-hub-col { min-width: 0; }
+            #tfPlanCard select,
+            #tfTeamTalkCard select,
+            #tfTeamTalkCard button {
+              width: 100%;
+              min-width: 0;
+              box-sizing: border-box;
+            }
+            #tfPlanCard .tf-mini-pitch { min-height: 118px; }
+            #tfTeamTalkCard { margin-bottom: 2px; }
+            .tf-view-mode-card {
+              display:grid; grid-template-columns:1fr 1fr auto; align-items:center;
+              gap:8px; margin:0 0 8px; padding:8px 10px;
+              background:#0d1526; border:1px solid #1e293b; border-radius:8px;
+            }
+            .tf-view-mode-heading {
+              grid-column:1/-1; color:#38bdf8; font-size:10px;
+              font-weight:800; letter-spacing:.7px;
+            }
+            .tf-view-mode-option {
+              display:flex; align-items:center; gap:7px; color:#e2e8f0;
+              font-size:11px; min-width:0;
+            }
+            .tf-view-mode-option strong { display:block; font-size:11px; }
+            .tf-view-mode-option small { display:block; color:#94a3b8; font-size:9px; }
+            .tf-view-mode-icon { font-size:19px; }
+            #tfViewingMode {
+              min-width:145px; max-width:190px; width:100%;
+              padding:7px 8px; border:1px solid #38bdf8; border-radius:7px;
+              background:#1e293b; color:#f8fafc; font-size:11px;
+            }
+            @media (max-width:780px) and (orientation:landscape) {
+              .tf-view-mode-card { grid-template-columns:1fr 1fr auto; padding:6px; gap:5px; margin-bottom:5px; }
+              .tf-view-mode-option { font-size:9px; gap:4px; }
+              .tf-view-mode-option strong { font-size:9px; }
+              .tf-view-mode-option small { font-size:8px; }
+              .tf-view-mode-icon { font-size:15px; }
+              #tfViewingMode { min-width:112px; max-width:130px; padding:5px; font-size:9px; }
+            }
+            @media (max-width:520px) {
+              .tf-view-mode-card { grid-template-columns:1fr 1fr; }
+              #tfViewingMode { grid-column:1/-1; max-width:none; }
+            }
+            .tf-prematch-role-list {
+              display: grid;
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+              gap: 7px;
+              max-height: 245px;
+              overflow-y: auto;
+              padding-right: 2px;
+            }
+            .tf-prematch-role-list label {
+              display: flex;
+              flex-direction: column;
+              gap: 3px;
+              min-width: 0;
+              color: #cbd5e1;
+              font-size: 10px;
+            }
+            .tf-prematch-role-list select {
+              width: 100%;
+              min-width: 0;
+              padding: 4px 5px;
+              box-sizing: border-box;
+              font-size: 9px;
+            }
+            @media (max-width: 780px) and (orientation: landscape) {
+              .tf-prematch-role-list {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                max-height: 210px;
+                gap: 5px;
+              }
+            }
+            @media (max-width: 780px) and (orientation: portrait) {
+              .tf-hub-grid { grid-template-columns: minmax(0, 1fr); }
+            }
+            @media (max-width: 780px) and (orientation: landscape) {
+              #tf-career-match-modal { left: 68px; padding: 3px; }
+              .tf-hub-grid {
+                grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+                gap: 5px;
+              }
+              .tf-hub-col { gap: 5px; }
+              .tf-hub-card { padding: 6px; }
+              .tf-hub-comp { margin-bottom: 5px; font-size: 9px; }
+              #tfPlanCard > div:nth-child(2) { gap: 5px !important; }
+              #tfPlanCard select,
+              #tfTeamTalkCard select,
+              #tfTeamTalkCard button { padding: 5px 6px; font-size: 10px; }
+              .tf-mini-pitch { min-height: 105px; padding: 5px; }
+            }
+            @media (max-height: 430px) {
+              .tf-cm-topbar { padding: 3px 6px; margin-bottom: 3px; }
+              #tfCareerCanvas { max-height: calc(100vh - 112px); }
+              #tfPlayerRoleControls { max-height: calc(100vh - 112px); }
+              .tf-cm-log { display: none; }
+              #tf-career-match-modal { overflow-y: auto; }
+            }
+
+            /* TacticForge pre-match redesign v2 — premium, readable landscape layout. */
+            #tf-career-match-modal {
+              background:
+                radial-gradient(ellipse at 82% 0%, rgba(30,64,110,.30), transparent 42%),
+                radial-gradient(ellipse at 8% 100%, rgba(120,35,65,.18), transparent 38%),
+                #080f1c;
+            }
+            .tf-cm-box {
+              background: linear-gradient(145deg, rgba(17,26,46,.98), rgba(10,17,31,.99));
+              border: 1px solid rgba(100,116,139,.28);
+              box-shadow: 0 16px 42px rgba(0,0,0,.28);
+            }
+            .tf-cm-topbar {
+              position: sticky;
+              top: 0;
+              z-index: 20;
+              background: linear-gradient(105deg, #101c32 0%, #17233c 58%, #251526 100%);
+              border: 1px solid rgba(96,165,250,.22);
+              box-shadow: 0 5px 18px rgba(0,0,0,.22);
+            }
+            .tf-cm-title-wrap { gap: 4px; }
+            .tf-cm-title {
+              font-size: 14px;
+              letter-spacing: .2px;
+              line-height: 1.2;
+            }
+            .tf-cm-sub { font-size: 10px; color: #a8b7cc; }
+            .tf-cm-box button, .tf-cm-box select {
+              min-height: 30px;
+              border-radius: 7px;
+              border-color: #34445f;
+              background: #17243a;
+              transition: background .15s ease, border-color .15s ease;
+            }
+            .tf-cm-box button:active { transform: translateY(1px); }
+            .tf-cm-box button.tf-go-btn {
+              background: linear-gradient(110deg, #087db8, #155e9b);
+              border-color: #38bdf8;
+              box-shadow: 0 3px 12px rgba(2,132,199,.22);
+              padding-left: 14px;
+              padding-right: 14px;
+            }
+            .tf-view-mode-card {
+              background: linear-gradient(100deg, #101d31, #151d30);
+              border: 1px solid rgba(96,165,250,.20);
+              border-radius: 9px;
+            }
+            .tf-view-mode-heading {
+              color: #93c5fd;
+              letter-spacing: .9px;
+            }
+            .tf-view-mode-option {
+              border: 1px solid rgba(71,85,105,.48);
+              background: rgba(15,23,42,.58);
+              border-radius: 7px;
+            }
+            .tf-view-mode-icon { filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+            #tfViewingMode { border-color: #47749c; }
+            .tf-hub-card {
+              position: relative;
+              overflow: hidden;
+              background: linear-gradient(145deg, rgba(17,29,49,.98), rgba(12,21,37,.98));
+              border: 1px solid rgba(100,116,139,.24);
+              border-radius: 9px;
+              box-shadow: 0 5px 16px rgba(0,0,0,.14);
+            }
+            .tf-hub-card::before {
+              content: "";
+              position: absolute;
+              left: 0; top: 0; bottom: 0;
+              width: 2px;
+              background: linear-gradient(180deg, #38bdf8, #9f3157);
+              opacity: .8;
+            }
+            .tf-hub-comp {
+              text-align: left;
+              color: #93c5fd;
+              font-size: 9px;
+              letter-spacing: .9px;
+              padding-left: 3px;
+            }
+            .tf-hub-col > .tf-hub-card:first-child {
+              background:
+                radial-gradient(ellipse at 50% 0%, rgba(56,189,248,.12), transparent 65%),
+                linear-gradient(145deg, #14243b, #101a2d);
+              border-color: rgba(56,189,248,.28);
+            }
+            .tf-vs-row { padding: 5px 2px 2px; }
+            .tf-team-name {
+              font-size: 13px;
+              font-weight: 800;
+              letter-spacing: .1px;
+            }
+            .tf-vs-text {
+              display: grid;
+              place-items: center;
+              width: 30px; height: 30px;
+              border-radius: 50%;
+              background: #202d43;
+              border: 1px solid #3b4b64;
+              color: #cbd5e1;
+              font-size: 10px;
+            }
+            .tf-stars { color: #fbbf24; }
+            .tf-fbadge { border-radius: 4px; }
+            .tf-venue-bar {
+              color: #a9b8cb;
+              border-top-color: rgba(100,116,139,.24);
+            }
+            #tfPlanCard .tf-hub-comp,
+            #tfTeamTalkCard .tf-hub-comp,
+            #tfPreMatchRolesCard .tf-hub-comp { margin-bottom: 7px; }
+            #tfPlanCard select, #tfTeamTalkCard select,
+            #tfTeamTalkCard button, #tfPreMatchRoleControls select {
+              border-radius: 6px;
+              min-height: 29px;
+            }
+            #tfPlanCard select:focus, #tfTeamTalkCard select:focus,
+            #tfViewingMode:focus, #tfPreMatchRoleControls select:focus {
+              outline: 2px solid rgba(56,189,248,.45);
+              outline-offset: 1px;
+            }
+            .tf-mini-pitch {
+              position: relative;
+              border: 1px solid rgba(187,247,208,.25);
+              background:
+                linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px),
+                linear-gradient(145deg, #17613d, #10452f);
+              background-size: 100% 50%, 25% 100%, auto;
+              box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+            }
+            .tf-pos-pill {
+              min-width: 22px;
+              text-align: center;
+              border: 1px solid rgba(255,255,255,.2);
+              box-shadow: 0 2px 5px rgba(0,0,0,.2);
+            }
+            .tf-pos-pill.home { background: #087db8; }
+            .tf-meta-lbl { color: #8296b2; font-weight: 800; }
+            .tf-meta-list { color: #dbe6f3; }
+            .tf-scout-split > div {
+              padding: 6px;
+              border-radius: 6px;
+              background: rgba(7,14,27,.42);
+              border: 1px solid rgba(100,116,139,.16);
+            }
+            #tfHubPundit, #tfTeamTalkReply {
+              border-left: 2px solid #a33b62;
+              background: linear-gradient(90deg, rgba(120,35,65,.16), rgba(17,26,46,.72));
+              color: #d5deeb;
+              line-height: 1.4;
+            }
+            #tfPreMatchRoleControls {
+              scrollbar-width: thin;
+              scrollbar-color: #405572 transparent;
+            }
+            .tf-prematch-role-list label {
+              padding: 5px;
+              border-radius: 6px;
+              background: rgba(7,14,27,.38);
+              border: 1px solid rgba(100,116,139,.18);
+            }
+            #tfMatchStartupNotice {
+              border-color: #d97706 !important;
+              background: linear-gradient(90deg, #451a03, #2c1c18) !important;
+              box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            }
+            @media (max-width:780px) and (orientation:landscape) {
+              .tf-cm-topbar { position: relative; }
+              .tf-cm-title { font-size: 12px; }
+              .tf-hub-card { padding: 7px 8px; }
+              .tf-hub-comp { font-size: 8px; }
+              .tf-team-name { font-size: 11px; }
+              .tf-view-mode-option { min-height: 30px; }
+              #tfPlanCard select, #tfTeamTalkCard select,
+              #tfTeamTalkCard button { min-height: 27px; }
+            }
+            @media (max-height:520px) and (orientation:landscape) {
+              .tf-cm-topbar { position: relative; }
+              .tf-hub-card { padding: 5px 7px; }
+              .tf-hub-comp { margin-bottom: 4px; }
+              .tf-mini-pitch { min-height: 72px; }
+            }
+
+            /* Refined compact pre-match hub for landscape phones. */
+            #tf-prematch-stage { display:flex; flex-direction:column; gap:6px; min-height:0; }
+            .tf-view-mode-card {
+              display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;
+              align-items:center; gap:6px; padding:6px 8px; margin:0; border-radius:7px;
+            }
+            .tf-view-mode-heading { margin:0; font-size:9px; white-space:nowrap; }
+            .tf-view-mode-option { min-width:0; padding:5px 7px; gap:5px; border-radius:6px; }
+            .tf-view-mode-option strong { font-size:10px; }
+            .tf-view-mode-option small { font-size:8px; line-height:1.15; }
+            #tfViewingMode { max-width:132px; padding:5px 6px; }
+            .tf-hub-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:start; }
+            .tf-hub-col { gap:6px; min-width:0; }
+            .tf-hub-card { padding:7px; border-radius:7px; min-width:0; }
+            .tf-hub-comp { margin-bottom:5px; font-size:9px; letter-spacing:.45px; }
+            .tf-vs-row { gap:5px; }
+            .tf-team-name { font-size:12px; margin-bottom:2px; }
+            .tf-stars { font-size:9px; margin-bottom:3px; }
+            .tf-fbadge { width:14px; height:14px; line-height:14px; font-size:8px; }
+            .tf-venue-bar { margin-top:6px; padding-top:5px; font-size:9px; }
+            .tf-mini-pitch { min-height:98px; padding:5px; gap:4px; }
+            .tf-pos-pill { font-size:8px; padding:2px 4px; }
+            .tf-meta-list { font-size:10px; line-height:1.3; }
+            .tf-meta-lbl { font-size:8px; letter-spacing:.35px; }
+            .tf-scout-split { gap:6px; margin-top:5px; font-size:9px; }
+            .tf-pundit { margin-top:5px; padding:5px 7px; font-size:9px; line-height:1.3; }
+            #tfPlanCard > div:nth-child(2) { gap:6px !important; }
+            #tfPlanCard .tf-meta-list > div:nth-child(2) { gap:4px !important; margin-top:3px !important; }
+            #tfPlanCard select, #tfTeamTalkCard select, #tfTeamTalkCard button {
+              min-width:0; padding:5px 6px; font-size:9px;
+            }
+            #tfTeamTalkCard > div:nth-child(2) { gap:5px !important; }
+            #tfPreMatchRoleControls {
+              max-height:150px; overflow-y:auto; overscroll-behavior:contain; padding-right:2px;
+            }
+            #tfPreMatchRoleControls select { max-width:100%; min-width:0; }
+            @media (max-width:780px) {
+              .tf-hub-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+              .tf-view-mode-card { grid-template-columns:1fr 1fr; }
+              .tf-view-mode-heading { grid-column:1 / -1; }
+              #tfViewingMode { grid-column:1 / -1; max-width:none; width:100%; }
+              .tf-mini-pitch { min-height:86px; }
+            }
+            @media (max-height:520px) and (orientation:landscape) {
+              #tf-career-match-modal { padding-top:3px; padding-bottom:3px; }
+              .tf-cm-topbar { padding:4px 7px; margin-bottom:4px; }
+              #tf-prematch-stage { gap:4px; }
+              .tf-hub-card { padding:5px 6px; }
+              .tf-hub-col { gap:4px; }
+              .tf-mini-pitch { min-height:76px; }
+              #tfPreMatchRoleControls { max-height:105px; }
+            }
+
+            /* Pre-match usability pass: clearer hierarchy, touch targets and responsive cards. */
+            #tf-prematch-stage {
+              gap: 8px;
+              color: #e7edf7;
+            }
+            #tf-prematch-stage .tf-hub-grid {
+              grid-template-columns: minmax(0,1.04fr) minmax(0,.96fr);
+              gap: 8px;
+            }
+            #tf-prematch-stage .tf-hub-col { gap: 8px; }
+            #tf-prematch-stage .tf-hub-card {
+              padding: 9px;
+              border-radius: 10px;
+            }
+            #tf-prematch-stage .tf-hub-card > .tf-hub-comp {
+              display: flex;
+              align-items: center;
+              min-height: 18px;
+              margin-bottom: 8px;
+              padding-left: 7px;
+              border-left: 2px solid #38bdf8;
+              color: #a9d8f7;
+              font-size: 9px;
+              letter-spacing: 1px;
+            }
+            #tf-prematch-stage .tf-hub-col:first-child > .tf-hub-card:nth-child(2) {
+              background: linear-gradient(145deg, #14243b, #101a2d 72%);
+            }
+            #tf-prematch-stage .tf-hub-col:first-child > .tf-hub-card:nth-child(3) {
+              background: linear-gradient(145deg, #211a31, #131b2d 78%);
+            }
+            #tf-prematch-stage .tf-hub-col:first-child > .tf-hub-card:nth-child(4) {
+              background: linear-gradient(145deg, #142b30, #111e2c 78%);
+            }
+            #tf-prematch-stage .tf-hub-col:nth-child(2) > .tf-hub-card {
+              background: linear-gradient(145deg, #19243a, #111a2b);
+            }
+            #tf-prematch-stage .tf-team-name {
+              overflow-wrap: anywhere;
+              line-height: 1.25;
+            }
+            #tf-prematch-stage .tf-venue-bar {
+              flex-wrap: wrap;
+              gap: 5px 12px;
+            }
+            #tf-prematch-stage select,
+            #tf-prematch-stage button {
+              min-height: 34px;
+              font-size: 11px;
+              border-radius: 7px;
+            }
+            #tf-prematch-stage select {
+              padding: 6px 26px 6px 8px;
+              background-color: #111f34;
+              border-color: #3a506d;
+            }
+            #tf-prematch-stage button {
+              padding: 6px 10px;
+              background: linear-gradient(110deg, #263a57, #1a2940);
+              border-color: #405675;
+            }
+            #tf-prematch-stage button:hover {
+              border-color: #60a5fa;
+              background: #263d5d;
+            }
+            #tfTeamTalkApply {
+              background: linear-gradient(110deg, #7d294d, #54213e) !important;
+              border-color: #a64b70 !important;
+              color: #fff !important;
+              font-weight: 800;
+            }
+            #tfPlanCard .tf-mini-pitch {
+              min-height: 130px;
+              border-radius: 8px;
+            }
+            #tfPreMatchRolesCard {
+              min-height: 0;
+            }
+            #tfPreMatchRoleControls {
+              max-height: 190px;
+              gap: 6px;
+              scrollbar-width: thin;
+            }
+            #tfPreMatchRoleControls label {
+              padding: 7px;
+              background: rgba(5,12,24,.48);
+              border: 1px solid rgba(100,116,139,.24);
+            }
+            #tfPreMatchRoleControls select {
+              min-height: 30px;
+              font-size: 10px;
+            }
+            #tf-prematch-stage .tf-scout-split > div {
+              min-width: 0;
+              line-height: 1.45;
+            }
+            #tfHubPundit {
+              font-size: 10px;
+              padding: 8px 10px;
+            }
+            #tfTeamTalkReply {
+              min-height: 30px;
+              display: flex;
+              align-items: center;
+            }
+            @media (min-width: 1100px) {
+              #tf-prematch-stage .tf-hub-grid {
+                grid-template-columns: minmax(0,1.08fr) minmax(340px,.92fr);
+                gap: 10px;
+              }
+              #tf-prematch-stage .tf-hub-col { gap: 10px; }
+              #tf-prematch-stage .tf-hub-card { padding: 11px; }
+            }
+            @media (max-width:780px) {
+              #tf-prematch-stage .tf-hub-grid {
+                grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+                gap: 6px;
+              }
+              #tf-prematch-stage .tf-hub-col { gap: 6px; }
+              #tf-prematch-stage .tf-hub-card { padding: 7px; }
+              #tf-prematch-stage select,
+              #tf-prematch-stage button { min-height: 30px; font-size: 10px; }
+              #tfPlanCard .tf-mini-pitch { min-height: 96px; }
+              #tfPreMatchRoleControls { max-height: 145px; }
+            }
+            @media (max-width:520px) and (orientation:portrait) {
+              #tf-prematch-stage .tf-hub-grid { grid-template-columns: minmax(0,1fr); }
+              #tf-prematch-stage .tf-hub-card { padding: 10px; }
+              #tfPlanCard .tf-mini-pitch { min-height: 118px; }
+              #tfPreMatchRoleControls { max-height: 220px; }
+            }
+            @media (max-height:430px) and (orientation:landscape) {
+              #tf-prematch-stage { gap: 5px; }
+              #tf-prematch-stage .tf-hub-grid,
+              #tf-prematch-stage .tf-hub-col { gap: 5px; }
+              #tf-prematch-stage .tf-hub-card { padding: 5px 7px; }
+              #tf-prematch-stage .tf-hub-card > .tf-hub-comp { margin-bottom: 4px; }
+              #tf-prematch-stage select,
+              #tf-prematch-stage button { min-height: 26px; padding-top: 3px; padding-bottom: 3px; }
+              #tfPlanCard .tf-mini-pitch { min-height: 68px; }
+              #tfPreMatchRoleControls { max-height: 95px; }
+            }
+
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -460,6 +1073,22 @@ jobs:
               </div>
 
               <div id="tf-prematch-stage">
+                <div id="tfMatchStartupNotice" role="status" aria-live="polite" style="display:none;margin:8px 0;padding:10px 12px;border:1px solid #b45309;border-radius:8px;background:#451a03;color:#fde68a;font-size:13px;font-weight:700;"></div>
+                <div class="tf-view-mode-card">
+                  <div class="tf-view-mode-heading">КАК СМОТРЕТЬ МАТЧ?</div>
+                  <div class="tf-view-mode-option">
+                    <span class="tf-view-mode-icon">⚡</span>
+                    <span><strong>Опасные моменты</strong><small>Ключевые атаки и моменты у ворот</small></span>
+                  </div>
+                  <label class="tf-view-mode-option" for="tfViewingModeFull">
+                    <span class="tf-view-mode-icon">▶</span>
+                    <span><strong>Полный матч</strong><small>Непрерывная 2D-трансляция</small></span>
+                  </label>
+                  <select id="tfViewingMode" aria-label="Режим просмотра матча">
+                    <option value="highlights" selected>Опасные моменты</option>
+                    <option value="full">Полный матч</option>
+                  </select>
+                </div>
                 <div class="tf-hub-grid">
                   <div class="tf-hub-col">
                     <div class="tf-hub-card">
@@ -499,6 +1128,22 @@ jobs:
                               <option value="attacking">Атака</option>
                               <option value="defensive">Оборона</option>
                             </select>
+                            <select id="tfCmStyle" title="Стиль игры">
+                              <option value="possession">Контроль мяча</option>
+                              <option value="direct">Прямой футбол</option>
+                              <option value="counter">Контратаки</option>
+                              <option value="wide">Игра через фланги</option>
+                            </select>
+                            <select id="tfCmPress" title="Прессинг">
+                              <option value="normal">Обычный прессинг</option>
+                              <option value="high">Высокий прессинг</option>
+                              <option value="low">Низкий блок</option>
+                            </select>
+                            <select id="tfCmTempo" title="Темп">
+                              <option value="normal">Обычный темп</option>
+                              <option value="fast">Высокий темп</option>
+                              <option value="slow">Низкий темп</option>
+                            </select>
                           </div>
                         </div>
                         <div class="tf-mini-pitch">
@@ -507,6 +1152,25 @@ jobs:
                           <div class="tf-pitch-line"><span class="tf-pos-pill home">LB</span><span class="tf-pos-pill home">CB</span><span class="tf-pos-pill home">CB</span><span class="tf-pos-pill home">RB</span></div>
                           <div class="tf-pitch-line"><span class="tf-pos-pill home">GK</span></div>
                         </div>
+                      </div>
+                    </div>
+                    <div class="tf-hub-card" id="tfTeamTalkCard">
+                      <div class="tf-hub-comp">КОМАНДНОЕ СОБРАНИЕ</div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                        <select id="tfTeamTalkTone" aria-label="Тон обращения">
+                          <option value="inspire">Вдохновить команду</option>
+                          <option value="demand">Потребовать победы</option>
+                          <option value="calm">Снять напряжение</option>
+                          <option value="confidence">Выразить доверие</option>
+                        </select>
+                        <button id="tfTeamTalkApply" type="button">Обратиться к команде</button>
+                      </div>
+                      <div id="tfTeamTalkReply" class="tf-pundit">Команда ждёт предматчевую установку тренера.</div>
+                    </div>
+                    <div class="tf-hub-card" id="tfPreMatchRolesCard">
+                      <div class="tf-hub-comp">РОЛИ И ИНСТРУКЦИИ ИГРОКОВ</div>
+                      <div id="tfPreMatchRoleControls" class="tf-prematch-role-list">
+                        <span style="color:#94a3b8;font-size:11px;">Загружаем состав команды…</span>
                       </div>
                     </div>
                   </div>
@@ -561,6 +1225,22 @@ jobs:
                   <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
                 </div>
                 <canvas id="tfCareerCanvas" width="1050" height="680"></canvas>
+                <div id="tfPlayerRoleControls" class="tf-cm-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;">
+                  <strong style="grid-column:1/-1;">РОЛИ ФУТБОЛИСТОВ · выбери игрока и его игровую задачу</strong>
+                </div>
+                <div id="tfLiveCoachPanel" class="tf-cm-stats" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;">
+                  <strong style="grid-column:1/-1;color:#38bdf8;">ТРЕНЕРСКАЯ ПАНЕЛЬ · ИЗМЕНЕНИЯ ПО ХОДУ МАТЧА</strong>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ЗАМЕНИТЬ ИГРОКА<select id="tfSubOutgoing"></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ВЫПУСТИТЬ НА ПОЛЕ<select id="tfSubIncoming"></select></label>
+                  <button id="tfSubApply" type="button" style="grid-column:1/-1;">Провести замену</button>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">СХЕМА<select id="tfLiveFormation"><option value="4-3-3">4-3-3</option><option value="4-4-2">4-4-2</option><option value="4-2-3-1">4-2-3-1</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">МЕНТАЛЬНОСТЬ<select id="tfLiveMentality"><option value="balanced">Баланс</option><option value="attacking">Атака</option><option value="defensive">Оборона</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">СТИЛЬ<select id="tfLiveStyle"><option value="possession">Контроль мяча</option><option value="direct">Прямой футбол</option><option value="counter">Контратаки</option><option value="wide">Фланги</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ПРЕССИНГ<select id="tfLivePress"><option value="normal">Обычный</option><option value="high">Высокий</option><option value="low">Низкий блок</option></select></label>
+                  <label style="display:flex;flex-direction:column;gap:3px;font-size:10px;">ТЕМП<select id="tfLiveTempo"><option value="normal">Обычный</option><option value="fast">Высокий</option><option value="slow">Низкий</option></select></label>
+                  <button id="tfLiveTacticApply" type="button" style="grid-column:1/-1;">Применить тактику</button>
+                  <small id="tfLiveCoachStatus" style="grid-column:1/-1;color:#94a3b8;">Замены: 0/5</small>
+                </div>
                 <div id="tfLiveStats" class="tf-cm-stats">
                   <span>Владение: 50% — 50%</span>
                   <span>Удары: 0 — 0</span>
@@ -573,7 +1253,7 @@ jobs:
           </div>
 
           <script src="js/tacticforge_match_engine.js"></script>
-          <script src="js/tacticforge_match_fx.js"></script>
+          <!-- Legacy FX script disabled: it targets a different match-engine API and corrupts ball state. -->
           <script id="tf-career-match-script">
           (function () {
             "use strict";
@@ -616,6 +1296,9 @@ jobs:
             var closeBtn = document.getElementById("tfCmClose");
             var switchHubBtn = document.getElementById("tfSwitchHubBtn");
             var start2DBtn = document.getElementById("tfStart2DBtn");
+            var viewingModeSelect = document.getElementById("tfViewingMode");
+            var viewingMode = "highlights";
+            var lastObservedMatchEvent = "";
             var prematchStage = document.getElementById("tf-prematch-stage");
             var liveStage = document.getElementById("tf-live-stage");
 
@@ -623,6 +1306,26 @@ jobs:
             var speedBtn = document.getElementById("tfCmSpeed");
             var selForm = document.getElementById("tfCmFormation");
             var selMent = document.getElementById("tfCmMentality");
+            var selStyle = document.getElementById("tfCmStyle");
+            var selPress = document.getElementById("tfCmPress");
+            var selTempo = document.getElementById("tfCmTempo");
+            var teamTalkTone = document.getElementById("tfTeamTalkTone");
+            var teamTalkApply = document.getElementById("tfTeamTalkApply");
+            var teamTalkReply = document.getElementById("tfTeamTalkReply");
+            var subOutgoing = document.getElementById("tfSubOutgoing");
+            var subIncoming = document.getElementById("tfSubIncoming");
+            var subApply = document.getElementById("tfSubApply");
+            var liveFormation = document.getElementById("tfLiveFormation");
+            var liveMentality = document.getElementById("tfLiveMentality");
+            var liveStyle = document.getElementById("tfLiveStyle");
+            var livePress = document.getElementById("tfLivePress");
+            var liveTempo = document.getElementById("tfLiveTempo");
+            var liveTacticApply = document.getElementById("tfLiveTacticApply");
+            var liveCoachStatus = document.getElementById("tfLiveCoachStatus");
+            var liveBench = [];
+            var substitutionsUsed = 0;
+            var managedSide = "home";
+            var preMatchTalk = "balanced";
             var homeEl = document.getElementById("tfLiveHome");
             var awayEl = document.getElementById("tfLiveAway");
             var scoreEl = document.getElementById("tfLiveScore");
@@ -630,6 +1333,7 @@ jobs:
             var statusEl = document.getElementById("tfLiveStatus");
             var statsEl = document.getElementById("tfLiveStats");
             var logEl = document.getElementById("tfLiveLog");
+            var startupNotice = document.getElementById("tfMatchStartupNotice");
             var canvas = document.getElementById("tfCareerCanvas");
 
             var hubHeaderClub = document.getElementById("tfHubHeaderClub");
@@ -692,60 +1396,41 @@ jobs:
 
             function syncCareerMenuToRail() {
               if (!careerNavGroup) return;
-              var nodes = document.querySelectorAll("button, a, [role='button'], div, span, li");
+              var pageByKey = {
+                "обзор": "home",
+                "клубы и лиги": "clubs",
+                "футболисты": "squad",
+                "календарь": "calendar",
+                "турнирная таблица": "table",
+                "трансферы": "transfers",
+                "сохранение": "save"
+              };
 
-              for (var i = 0; i < CAREER_LABELS.length; i++) {
-                var spec = CAREER_LABELS[i];
-                var target = null;
+              CAREER_LABELS.forEach(function (spec) {
+                var page = pageByKey[spec.key];
+                if (!page) return;
+                var target = document.querySelector('.nav button[data-page="' + page + '"]');
+                if (!target) return;
 
-                for (var j = 0; j < nodes.length; j++) {
-                  var el = nodes[j];
-                  if (el.closest("#tf-fm-rail") || el.closest("#tf-career-match-modal")) continue;
-                  var norm = normalizeLabel(el.textContent);
-                  if (norm === spec.key && el.children.length <= 4) {
-                    target = el.closest("button, a, [role='button']") || el;
-                    break;
-                  }
-                }
-
-                if (target) {
-                  var cardToHide = pickCardToHide(target);
-                  if (cardToHide && !cardToHide.closest("#tf-fm-rail") && !cardToHide.closest("#tf-career-match-modal")) {
-                    cardToHide.classList.add("tf-fm-hidden-item");
-                  }
-
-                  var existingBtn = careerNavGroup.querySelector('[data-tf-key="' + spec.key + '"]');
-                  if (!existingBtn) {
-                    var btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.setAttribute("data-tf-key", spec.key);
-                    btn.className = "tf-fm-rail-btn" + (movedButtons.length === 0 ? " active" : "");
-                    btn.title = spec.label;
-                    btn.innerHTML = '<span class="ico">' + spec.ico + '</span><span>' + spec.label + '</span>';
-                    (function (railBtn) {
-                      railBtn.addEventListener("click", function () {
-                        running = false;
-                        stopLoop();
-                        if (modal) modal.classList.remove("open");
-                        setActiveNav(railBtn);
-                        var liveTarget = boundTargets.get(railBtn);
-                        if (liveTarget) {
-                          var wasHidden = liveTarget.classList.contains("tf-fm-hidden-item");
-                          if (wasHidden) liveTarget.classList.remove("tf-fm-hidden-item");
-                          try {
-                            liveTarget.click();
-                          } catch (e) {}
-                          if (wasHidden) liveTarget.classList.add("tf-fm-hidden-item");
-                        }
-                      });
-                    })(btn);
-                    careerNavGroup.appendChild(btn);
-                    movedButtons.push(btn);
-                    existingBtn = btn;
-                  }
-                  boundTargets.set(existingBtn, target);
-                }
-              }
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.setAttribute("data-tf-key", spec.key);
+                btn.setAttribute("data-tf-page", page);
+                btn.className = "tf-fm-rail-btn" + (page === "home" ? " active" : "");
+                btn.title = spec.label;
+                btn.innerHTML = '<span class="ico">' + spec.ico + '</span><span>' + spec.label + '</span>';
+                btn.addEventListener("click", function () {
+                  running = false;
+                  stopLoop();
+                  if (modal) modal.classList.remove("open");
+                  setActiveNav(btn);
+                  // Delegate to the original app.js navigation handler; do not hide,
+                  // move, or synthesize clicks on unrelated page elements.
+                  target.click();
+                });
+                careerNavGroup.appendChild(btn);
+                movedButtons.push(btn);
+              });
 
               if (movedButtons.length > 0 && careerNavSep) {
                 careerNavSep.style.display = "block";
@@ -784,15 +1469,32 @@ jobs:
               }
             }
 
+            var currentFixture = null;
+            function clubById(id) {
+              return window.TFGame && window.TFGame.getClub ? window.TFGame.getClub(id) : null;
+            }
+            function fixtureDateLabel(value) {
+              if (!value) return "Дата не определена";
+              var p = value.split("-");
+              return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : value;
+            }
             function populatePreMatchHub() {
-              var info = detectCareerInfo();
-              currentClub = info.club;
-              currentRival = RIVALS[(Math.max(1, matchCounter) - 1) % RIVALS.length];
-              var hForm = FORMS[(Math.max(1, matchCounter) - 1) % FORMS.length];
-              var aForm = FORMS[matchCounter % FORMS.length];
-
-              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Pre-Match Hub";
-              if (hubHeaderDate) hubHeaderDate.textContent = info.dateStr + " · Premier League";
+              var game = window.TFGame;
+              currentFixture = game && game.getNextManagedFixture ? game.getNextManagedFixture() : null;
+              if (!currentFixture) {
+                currentClub = "Карьера";
+                currentRival = { name: "Нет следующего матча", style: "—", form: "—", key: "—", strengths: "—", weaknesses: "—" };
+                return;
+              }
+              var homeClub = clubById(currentFixture.homeId);
+              var awayClub = clubById(currentFixture.awayId);
+              currentClub = homeClub ? homeClub.name : "Хозяева";
+              currentRival = { name: awayClub ? awayClub.name : "Гости", style: "Тактика соперника", form: "4-4-2", key: "Состав команды", strengths: "Сильные стороны определяются составом.", weaknesses: "Слабые стороны определяются составом." };
+              var hForm = FORMS[(Math.max(1, currentFixture.round || 1) - 1) % FORMS.length];
+              var aForm = FORMS[(Math.max(1, currentFixture.round || 1)) % FORMS.length];
+              var comp = currentFixture.leagueId || "Чемпионат";
+              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · " + currentRival.name;
+              if (hubHeaderDate) hubHeaderDate.textContent = fixtureDateLabel(currentFixture.date) + " · " + comp;
               if (hubHomeName) hubHomeName.textContent = currentClub;
               if (hubAwayName) hubAwayName.textContent = currentRival.name;
               if (homeEl) homeEl.textContent = currentClub;
@@ -801,11 +1503,9 @@ jobs:
               if (oppStyleEl) oppStyleEl.textContent = currentRival.style;
               if (oppFormEl) oppFormEl.textContent = currentRival.form;
               if (oppKeyEl) oppKeyEl.textContent = currentRival.key;
-              if (oppStrengthsEl) oppStrengthsEl.innerHTML = currentRival.strengths;
-              if (oppWeaknessesEl) oppWeaknessesEl.innerHTML = currentRival.weaknesses;
-              if (hubPunditEl) {
-                hubPunditEl.textContent = '"' + currentClub + ' — ' + currentRival.name + ': настрой «' + (selMent ? selMent.options[selMent.selectedIndex].text : "Баланс") + '», схема ' + (selForm ? selForm.value : "4-3-3") + '."';
-              }
+              if (oppStrengthsEl) oppStrengthsEl.textContent = currentRival.strengths;
+              if (oppWeaknessesEl) oppWeaknessesEl.textContent = currentRival.weaknesses;
+              if (hubPunditEl) hubPunditEl.textContent = currentClub + " — " + currentRival.name + ": тактическая подготовка к матчу карьеры.";
               renderFormBadges(hubHomeForm, hForm);
               renderFormBadges(hubAwayForm, aForm);
             }
@@ -813,9 +1513,34 @@ jobs:
             function showPreMatchHub(advanceMatch, focusPlan) {
               running = false;
               stopLoop();
-              if (advanceMatch) matchCounter += 1;
-              else if (matchCounter === 0) matchCounter = 1;
+              if (startupNotice) { startupNotice.textContent = ""; startupNotice.style.display = "none"; }
               populatePreMatchHub();
+              if (viewingModeSelect) viewingModeSelect.disabled = false;
+              if (!currentFixture) {
+                pushLog("В календаре больше нет предстоящих матчей.");
+              } else {
+                var PreviewCtor = window.TacticForgeMatchEngine
+                  ? (typeof window.TacticForgeMatchEngine === "function" ? window.TacticForgeMatchEngine : window.TacticForgeMatchEngine.MatchEngine)
+                  : null;
+                if (PreviewCtor && window.TFGame && window.TFGame.state) {
+                  try {
+                    var previewManagedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+                    engine = new PreviewCtor({
+                      width: 900, height: 520,
+                      homeFormation: previewManagedSide === "home" ? (selForm ? selForm.value : "4-3-3") : "4-3-3",
+                      awayFormation: previewManagedSide === "away" ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
+                      homeMentality: previewManagedSide === "home" ? (selMent ? selMent.value : "balanced") : "balanced",
+                      awayMentality: previewManagedSide === "away" ? (selMent ? selMent.value : "balanced") : "balanced",
+                      homePlayers: buildEnginePlayers(currentFixture.homeId),
+                      awayPlayers: buildEnginePlayers(currentFixture.awayId)
+                    });
+                    renderRoleControls("tfPreMatchRoleControls");
+                  } catch (previewError) {
+                    engine = null;
+                    if (window.console && console.warn) console.warn("TacticForge pre-match preview unavailable", previewError);
+                  }
+                }
+              }
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
               if (switchHubBtn) switchHubBtn.style.display = "none";
@@ -827,8 +1552,16 @@ jobs:
               }
             }
 
+            function showStartupNotice(message) {
+              if (!startupNotice || !message) return;
+              startupNotice.textContent = String(message);
+              startupNotice.style.display = "block";
+            }
+
             function pushLog(msg) {
-              if (!msg || msg === lastEventText || !logEl) return;
+              if (!msg) return;
+              if (liveStage && liveStage.classList.contains("hidden")) showStartupNotice(msg);
+              if (msg === lastEventText || !logEl) return;
               lastEventText = msg;
               var item = document.createElement("div");
               item.textContent = msg;
@@ -865,16 +1598,187 @@ jobs:
               lastTs = now;
               if (engine) {
                 engine.step(dt * speed);
-                syncHud(engine.getSnapshot());
+                var frameSnap = engine.getSnapshot();
+                syncHud(frameSnap);
+                if (viewingMode === "highlights" && frameSnap.lastEvent &&
+                    frameSnap.lastEvent !== lastObservedMatchEvent &&
+                    /Удар по воротам|Мимо ворот|Сейв вратаря|ГОЛ!/.test(frameSnap.lastEvent)) {
+                  lastObservedMatchEvent = frameSnap.lastEvent;
+                  running = false;
+                  if (toggleBtn) toggleBtn.textContent = "Продолжить";
+                  if (statusEl) statusEl.textContent = "ОПАСНЫЙ МОМЕНТ · " + frameSnap.lastEvent;
+                  stopLoop();
+                  return;
+                }
+                if (frameSnap.lastEvent) lastObservedMatchEvent = frameSnap.lastEvent;
+                if (engine.finished) {
+                  running = false;
+                  stopLoop();
+                  if (toggleBtn) toggleBtn.textContent = "Матч завершён";
+                  return;
+                }
               }
               rafId = requestAnimationFrame(stepFrame);
             }
 
-            function start2DMatch() {
+            function buildEnginePlayers(clubId) {
+              var game = window.TFGame;
+              var list = game && game.getPlayersForClub ? game.getPlayersForClub(clubId).slice() : [];
+              list.sort(function(a,b){ return (Number(b.ca)||0) - (Number(a.ca)||0); });
+              function take(test) {
+                var idx = list.findIndex(test);
+                if (idx < 0) return null;
+                return list.splice(idx,1)[0];
+              }
+              var selected = [];
+              selected.push(take(function(p){ return /GK|KEEP|ВРАТ|ВР\b/i.test(String(p.primaryPosition||"")); }));
+              for (var d=0; d<4; d++) selected.push(take(function(p){ return /CB|LB|RB|DEF|ЗАЩ/i.test(String(p.primaryPosition||"")); }));
+              for (var m=0; m<3; m++) selected.push(take(function(p){ return /CM|DM|AM|MID|ПОЛУЗАЩ/i.test(String(p.primaryPosition||"")); }));
+              for (var a=0; a<3; a++) selected.push(take(function(p){ return /ST|LW|RW|FW|ATT|НАП/i.test(String(p.primaryPosition||"")); }));
+              for (var i=0; i<selected.length; i++) if (!selected[i]) selected[i]=list.shift()||null;
+              return selected.filter(Boolean).slice(0,11).map(function(p,i){
+                var at=p.attributes||{};
+                return {sourceId:p.id||p.playerId||p.name,name:p.name||("Игрок "+(i+1)),number:i+1,rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
+              });
+            }
+            function buildEngineBench(clubId, starters) {
+              var game=window.TFGame;
+              var all=game&&game.getPlayersForClub?game.getPlayersForClub(clubId).slice():[];
+              var active={};
+              (starters||[]).forEach(function(p){active[String(p.sourceId)]=true;});
+              all.sort(function(a,b){return (Number(b.ca)||0)-(Number(a.ca)||0);});
+              return all.filter(function(p){return !active[String(p.id||p.playerId||p.name)];}).map(function(p){
+                var at=p.attributes||{};
+                return {sourceId:p.id||p.playerId||p.name,name:p.name||"Запасной",rating:Number(p.ca)||75,pace:(Number(at.pace)||15)*5,passing:(Number(at.passing)||15)*5,shooting:(Number(at.finishing||at.shooting)||15)*5,gk:(Number(at.reflexes||at.handling)||15)*5};
+              });
+            }
+            function refreshSubstitutionControls() {
+              if(!engine||!subOutgoing||!subIncoming)return;
+              var active=engine.players.filter(function(p){return p.side===managedSide;});
+              var previous=subOutgoing.value;
+              subOutgoing.innerHTML="";
+              active.forEach(function(p){
+                var o=document.createElement("option");o.value=p.id;o.textContent=p.number+". "+p.name+" · "+p.role;subOutgoing.appendChild(o);
+              });
+              if(active.some(function(p){return p.id===previous;}))subOutgoing.value=previous;
+              var incomingPrevious=subIncoming.value;
+              subIncoming.innerHTML="";
+              liveBench.forEach(function(p){
+                var o=document.createElement("option");o.value=String(p.sourceId);o.textContent=p.name+" · "+Math.round(p.rating);subIncoming.appendChild(o);
+              });
+              if(liveBench.some(function(p){return String(p.sourceId)===incomingPrevious;}))subIncoming.value=incomingPrevious;
+              if(liveCoachStatus)liveCoachStatus.textContent="Замены: "+substitutionsUsed+"/5 · запасных: "+liveBench.length;
+              if(subApply)subApply.disabled=substitutionsUsed>=5||!liveBench.length||engine.finished;
+            }
+            function applyLiveTactics() {
+              if(!engine)return;
+              engine.setTeamTactic(managedSide,{
+                formation:liveFormation?liveFormation.value:"4-3-3",
+                mentality:liveMentality?liveMentality.value:"balanced",
+                style:liveStyle?liveStyle.value:"possession",
+                pressing:livePress?livePress.value:"normal",
+                tempo:liveTempo?liveTempo.value:"normal"
+              });
+              renderRoleControls("tfPlayerRoleControls");
+              pushLog("Тренер изменил тактику: "+(liveMentality?liveMentality.options[liveMentality.selectedIndex].text:"Баланс")+", "+(liveStyle?liveStyle.options[liveStyle.selectedIndex].text:"Контроль мяча"));
+              if(!running)engine.draw();
+            }
+            var preMatchPlayerSettings = {};
+            function renderRoleControls(hostId) {
+              var host = document.getElementById(hostId || "tfPlayerRoleControls");
+              if (!host || !engine || !window.TFGame || !window.TFGame.state) return;
+              host.innerHTML = "<strong style='grid-column:1/-1;'>РОЛИ ФУТБОЛИСТОВ · выбери игровую задачу для каждого игрока</strong>";
+              var managedSide = currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+              var labels = {
+                traditional_keeper:"Классический вратарь", sweeper_keeper:"Вратарь-либеро",
+                central_defender:"Центральный защитник", stopper:"Стоппер", cover_defender:"Страхующий защитник", ball_playing_defender:"Разыгрывающий защитник",
+                full_back:"Крайний защитник", wing_back:"Латераль", inverted_full_back:"Инвертированный защитник",
+                anchor:"Якорь", half_back:"Опускающийся опорник", ball_winning_midfielder:"Опорник-разрушитель", deep_lying_playmaker:"Глубинный плеймейкер", regista:"Реджи́ста",
+                central_midfielder:"Центральный полузащитник", box_to_box:"Бокс-ту-бокс", mezzala:"Меццала", advanced_playmaker:"Продвинутый плеймейкер", carrilero:"Каррилеро",
+                attacking_midfielder:"Атакующий полузащитник", trequartista:"Треквартиста", shadow_striker:"Оттянутый нападающий",
+                winger:"Классический вингер", inverted_winger:"Инвертированный вингер", inside_forward:"Инсайд-форвард", wide_playmaker:"Фланговый плеймейкер",
+                advanced_forward:"Выдвинутый форвард", poacher:"Завершитель атак", target_forward:"Таргетмен", pressing_forward:"Прессингующий форвард", deep_lying_forward:"Оттянутый форвард", false_nine:"Ложная девятка"
+              };
+              engine.players.filter(function(p){return p.side===managedSide;}).forEach(function(player){
+                var row=document.createElement("label");
+                row.style.cssText="display:flex;flex-direction:column;gap:4px;font-size:10px;color:#cbd5e1;";
+                var title=document.createElement("span");
+                title.textContent=(player.number||"")+". "+player.name+" · "+player.role;
+                var select=document.createElement("select");
+                select.style.cssText="width:100%;min-width:0;";
+                var settingKey=managedSide+":"+(player.number||0);
+                var savedSetting=preMatchPlayerSettings[settingKey]||{};
+                var roles=engine.getAvailablePlayerRoles(player.role);
+                roles.forEach(function(duty){
+                  var option=document.createElement("option");
+                  option.value=duty;option.textContent=labels[duty]||duty;
+                  if(duty===(savedSetting.duty||player.duty||""))option.selected=true;
+                  select.appendChild(option);
+                });
+                select.addEventListener("change",function(){
+                  if(engine.setPlayerRole(managedSide,player.id,select.value)){
+                    preMatchPlayerSettings[settingKey]=preMatchPlayerSettings[settingKey]||{};
+                    preMatchPlayerSettings[settingKey].duty=select.value;
+                    pushLog("Роль "+player.name+": "+(labels[select.value]||select.value));
+                    if(!running)engine.draw();
+                  }
+                });
+                var instructionLabel=document.createElement("span");
+                instructionLabel.textContent="ИНДИВИДУАЛЬНАЯ ИНСТРУКЦИЯ";
+                instructionLabel.style.cssText="font-size:8px;letter-spacing:.08em;color:#94a3b8;margin-top:3px;";
+                var instructionSelect=document.createElement("select");
+                instructionSelect.style.cssText="width:100%;min-width:0;";
+                var instructionLabels={balanced:"По умолчанию",hold_position:"Держать позицию",get_forward:"Чаще идти вперёд",move_inside:"Смещаться в центр",press_more:"Активнее прессинговать",safer_passing:"Играть надёжнее",shoot_more:"Чаще бить по воротам"};
+                (engine.getAvailablePlayerInstructions ? engine.getAvailablePlayerInstructions() : ["balanced"]).forEach(function(key){
+                  var option=document.createElement("option");option.value=key;option.textContent=instructionLabels[key]||key;
+                  if(key===(savedSetting.instruction||player.instruction||"balanced"))option.selected=true;
+                  instructionSelect.appendChild(option);
+                });
+                instructionSelect.addEventListener("change",function(){
+                  if(engine.setPlayerInstruction(managedSide,player.id,instructionSelect.value)){
+                    preMatchPlayerSettings[settingKey]=preMatchPlayerSettings[settingKey]||{};
+                    preMatchPlayerSettings[settingKey].instruction=instructionSelect.value;
+                    pushLog("Инструкция "+player.name+": "+(instructionLabels[instructionSelect.value]||instructionSelect.value));
+                    if(!running)engine.draw();
+                  }
+                });
+                row.appendChild(title);row.appendChild(select);
+                row.appendChild(instructionLabel);row.appendChild(instructionSelect);host.appendChild(row);
+              });
+            }
+            function start2DMatchUnsafe() {
               stopLoop();
-              if (matchCounter === 0) matchCounter = 1;
+              if (startupNotice) { startupNotice.textContent = ""; startupNotice.style.display = "none"; }
               populatePreMatchHub();
+              if (!window.TFGame || !window.TFGame.state || !window.TFGame.state.managedClubId) {
+                pushLog("Карьера ещё не загружена. Вернись в карьеру и открой центр матча снова.");
+                return;
+              }
+              if (!currentFixture) {
+                pushLog("Нельзя начать матч: нет ближайшей встречи в календаре.");
+                return;
+              }
+              if (currentFixture.homeId !== window.TFGame.state.managedClubId && currentFixture.awayId !== window.TFGame.state.managedClubId) {
+                pushLog("Ошибка матча: выбранная встреча не относится к управляемому клубу.");
+                return;
+              }
+              if (currentFixture.date > window.TFGame.state.date) {
+                pushLog("Сначала нажми «К следующему матчу», чтобы перейти к дате встречи.");
+                return;
+              }
 
+              if (!canvas || typeof canvas.getContext !== "function") {
+                pushLog("Матч не запущен: элемент игрового поля не найден (tfCareerCanvas).");
+                return;
+              }
+              if (!canvas.width || canvas.width < 320) canvas.width = 1050;
+              if (!canvas.height || canvas.height < 240) canvas.height = 680;
+              var matchContext = null;
+              try { matchContext = canvas.getContext("2d"); } catch (canvasError) {}
+              if (!matchContext) {
+                pushLog("Матч не запущен: Android WebView не создал 2D-контекст canvas. Перезапусти приложение и открой матч снова.");
+                return;
+              }
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
               if (switchHubBtn) switchHubBtn.style.display = "inline-block";
@@ -883,25 +1787,65 @@ jobs:
 
               if (logEl) logEl.innerHTML = "";
               lastEventText = "";
-              pushLog("Матч #" + matchCounter + ": " + currentClub + " — " + currentRival.name);
+              pushLog("Матч карьеры: " + currentClub + " — " + currentRival.name);
 
+              viewingMode = viewingModeSelect ? viewingModeSelect.value : "highlights";
+              substitutionsUsed = 0;
+              liveBench = [];
+              managedSide = window.TFGame && window.TFGame.state && currentFixture.awayId === window.TFGame.state.managedClubId ? "away" : "home";
+              var managedClubId = window.TFGame.state.managedClubId;
+              var managedStarters = buildEnginePlayers(managedClubId);
+              liveBench = buildEngineBench(managedClubId, managedStarters);
+              if(liveFormation)liveFormation.value=selForm?selForm.value:"4-3-3";
+              if(liveMentality)liveMentality.value=selMent?selMent.value:"balanced";
+              if(liveStyle)liveStyle.value=selStyle?selStyle.value:"possession";
+              if(livePress)livePress.value=selPress?selPress.value:"normal";
+              if(liveTempo)liveTempo.value=selTempo?selTempo.value:"normal";
+              if (viewingModeSelect) viewingModeSelect.disabled = true;
+              lastObservedMatchEvent = "";
               running = true;
-              speed = 1;
+              speed = viewingMode === "highlights" ? 4 : 1;
               if (toggleBtn) toggleBtn.textContent = "Пауза";
-              if (speedBtn) speedBtn.textContent = "1x";
+              if (speedBtn) speedBtn.textContent = speed + "x";
+              if (statusEl) statusEl.textContent = viewingMode === "highlights"
+                ? "Опасные моменты · ускоренный просмотр"
+                : "Полный матч · непрерывная трансляция";
 
               var Ctor = window.TacticForgeMatchEngine
                 ? (typeof window.TacticForgeMatchEngine === "function"
                     ? window.TacticForgeMatchEngine
                     : window.TacticForgeMatchEngine.MatchEngine)
                 : null;
+              if (typeof Ctor !== "function") {
+                running = false;
+                pushLog("2D-движок не загружен. Проверь файл js/tacticforge_match_engine.js в APK.");
+                if (liveStage) liveStage.classList.add("hidden");
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (start2DBtn) start2DBtn.style.display = "inline-block";
+                return;
+              }
 
-              engine = Ctor ? new Ctor({
+              try {
+                engine = Ctor ? new Ctor({
                 canvas: canvas,
                 width: canvas.width,
                 height: canvas.height,
-                homeFormation: selForm ? selForm.value : "4-3-3",
-                homeMentality: selMent ? selMent.value : "balanced",
+                homeFormation: currentFixture.homeId === window.TFGame.state.managedClubId ? (selForm ? selForm.value : "4-3-3") : "4-3-3",
+                awayFormation: currentFixture.awayId === window.TFGame.state.managedClubId ? (selForm ? selForm.value : "4-3-3") : "4-4-2",
+                homeMentality: currentFixture.homeId === window.TFGame.state.managedClubId ? (selMent ? selMent.value : "balanced") : "balanced",
+                awayMentality: currentFixture.awayId === window.TFGame.state.managedClubId ? (selMent ? selMent.value : "balanced") : "balanced",
+                homePlayers: currentFixture.homeId === managedClubId ? managedStarters : buildEnginePlayers(currentFixture.homeId),
+                awayPlayers: currentFixture.awayId === managedClubId ? managedStarters : buildEnginePlayers(currentFixture.awayId),
+                onMatchEnd: function (snap) {
+                  running = false;
+                  stopLoop();
+                  if (toggleBtn) toggleBtn.textContent = "Матч завершён";
+                  if (statusEl) statusEl.textContent = "Матч завершён · результат сохранён в карьере";
+                  var saved = window.TFGame && window.TFGame.recordManagedMatch
+                    ? window.TFGame.recordManagedMatch(currentFixture.id, snap.score.home, snap.score.away)
+                    : false;
+                  pushLog(saved ? "Результат внесён в календарь и турнирную таблицу." : "Не удалось сохранить результат в календаре.");
+                },
                 onFx: function (payload) {
                   if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
                 },
@@ -909,12 +1853,39 @@ jobs:
                   if (fx && typeof fx.draw === "function") fx.draw();
                 },
                 onStateChange: syncHud
-              }) : null;
+                }) : null;
+              } catch (matchInitError) {
+                engine = null;
+                if (window.console && console.error) console.error("TacticForge match initialization failed", matchInitError);
+                showStartupNotice("Не удалось создать 2D-матч: " + (matchInitError && matchInitError.message ? matchInitError.message : "ошибка конструктора движка"));
+                pushLog("Ошибка запуска матча: " + (matchInitError && matchInitError.message ? matchInitError.message : "не удалось создать 2D-движок"));
+              }
 
+              if (engine && currentFixture && window.TFGame && window.TFGame.state) {
+                managedSide = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+                var motivation = preMatchTalk === "inspire" ? 1.08 : preMatchTalk === "demand" ? 1.04 : preMatchTalk === "calm" ? 1.02 : 1.06;
+                engine.setTeamTactic(managedSide, {
+                  style: selStyle ? selStyle.value : "possession",
+                  pressing: selPress ? selPress.value : "normal",
+                  tempo: selTempo ? selTempo.value : "normal",
+                  motivation: motivation
+                });
+              }
               fx = null;
               if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
                 fx = window.TacticForgeMatchFX.attach(engine);
               }
+              if (engine && currentFixture) {
+                var managedPlayers = engine.players.filter(function(p){ return p.side === managedSide; });
+                managedPlayers.forEach(function(player) {
+                  var saved = preMatchPlayerSettings[managedSide+":"+(player.number||0)];
+                  if (!saved) return;
+                  if (saved.duty) engine.setPlayerRole(managedSide, player.id, saved.duty);
+                  if (saved.instruction) engine.setPlayerInstruction(managedSide, player.id, saved.instruction);
+                });
+              }
+              renderRoleControls("tfPlayerRoleControls");
+              refreshSubstitutionControls();
 
               if (modal) modal.classList.add("open");
               lastTs = performance.now();
@@ -923,7 +1894,30 @@ jobs:
                 syncHud(engine.getSnapshot());
                 rafId = requestAnimationFrame(stepFrame);
               } else {
-                pushLog("Ошибка загрузки движка матча");
+                if (liveStage) liveStage.classList.add("hidden");
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (start2DBtn) start2DBtn.style.display = "inline-block";
+                if (switchHubBtn) switchHubBtn.style.display = "none";
+                running = false;
+                showStartupNotice("2D-движок не создал матч. Подробности: проверь файл js/tacticforge_match_engine.js и журнал WebView.");
+                pushLog("Ошибка загрузки движка матча. Проверь файлы 2D-движка и консоль WebView.");
+              }
+            }
+
+            function start2DMatch() {
+              try {
+                return start2DMatchUnsafe();
+              } catch (matchStartError) {
+                running = false;
+                stopLoop();
+                if (window.console && console.error) console.error("TacticForge match startup error", matchStartError);
+                if (liveStage) liveStage.classList.add("hidden");
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (start2DBtn) start2DBtn.style.display = "inline-block";
+                if (switchHubBtn) switchHubBtn.style.display = "none";
+                if (modal) modal.classList.add("open");
+                showStartupNotice("Ошибка запуска 2D-матча: " + (matchStartError && matchStartError.message ? matchStartError.message : "неизвестная ошибка"));
+                pushLog("Ошибка запуска матча: " + (matchStartError && matchStartError.message ? matchStartError.message : "неизвестная ошибка"));
               }
             }
 
@@ -934,14 +1928,10 @@ jobs:
               if (movedButtons.length > 0) setActiveNav(movedButtons[0]);
             }
 
+            // The career rail is built once after the page markup is ready.
+            // Avoid observing the entire document and rescanning every node repeatedly:
+            // that caused unnecessary WebView CPU and memory pressure.
             syncCareerMenuToRail();
-            if (typeof MutationObserver === "function" && document.body) {
-              var obs = new MutationObserver(function () {
-                syncCareerMenuToRail();
-              });
-              obs.observe(document.body, { childList: true, subtree: true });
-            }
-            setInterval(syncCareerMenuToRail, 800);
 
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () { showPreMatchHub(false, true); });
@@ -969,6 +1959,22 @@ jobs:
               });
             }
 
+            if (subApply) subApply.addEventListener("click", function(){
+              if(!engine||engine.finished||substitutionsUsed>=5)return;
+              var outgoing=engine.getPlayerById(subOutgoing.value);
+              var incomingIndex=liveBench.findIndex(function(p){return String(p.sourceId)===subIncoming.value;});
+              if(!outgoing||incomingIndex<0)return;
+              var incoming=liveBench[incomingIndex];
+              if(engine.substitutePlayer(managedSide,outgoing.id,incoming)){
+                liveBench.splice(incomingIndex,1);
+                substitutionsUsed++;
+                refreshSubstitutionControls();
+                renderRoleControls("tfPlayerRoleControls");
+                engine.draw();
+                pushLog("Замена выполнена: "+outgoing.name+" → "+incoming.name);
+              }
+            });
+            if(liveTacticApply)liveTacticApply.addEventListener("click",applyLiveTactics);
             if (speedBtn) {
               speedBtn.addEventListener("click", function () {
                 speed = speed === 1 ? 2 : (speed === 2 ? 4 : 1);
@@ -979,7 +1985,7 @@ jobs:
             if (selForm) {
               selForm.addEventListener("change", function () {
                 if (engine && typeof engine.setTeamTactic === "function") {
-                  engine.setTeamTactic("home", { formation: selForm.value });
+                  engine.setTeamTactic(currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home", { formation: selForm.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
                 }
                 populatePreMatchHub();
@@ -989,22 +1995,44 @@ jobs:
             if (selMent) {
               selMent.addEventListener("change", function () {
                 if (engine && typeof engine.setTeamTactic === "function") {
-                  engine.setTeamTactic("home", { mentality: selMent.value });
+                  engine.setTeamTactic(currentFixture && window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home", { mentality: selMent.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
                 }
                 populatePreMatchHub();
               });
             }
+            function applyPreMatchTactics() {
+              if (!engine || !currentFixture || !window.TFGame || !window.TFGame.state) return;
+              var side = window.TFGame.state.managedClubId === currentFixture.awayId ? "away" : "home";
+              engine.setTeamTactic(side, {
+                style: selStyle ? selStyle.value : "possession",
+                pressing: selPress ? selPress.value : "normal",
+                tempo: selTempo ? selTempo.value : "normal"
+              });
+            }
+            [selStyle, selPress, selTempo].forEach(function(control) {
+              if (control) control.addEventListener("change", applyPreMatchTactics);
+            });
+            if (teamTalkApply) teamTalkApply.addEventListener("click", function() {
+              var tone = teamTalkTone ? teamTalkTone.value : "inspire";
+              var replies = {
+                inspire: "Игроки воодушевлены: тренер верит в команду. Выходите на поле и покажите свой футбол!",
+                demand: "Команда почувствовала требовательность. От игроков ждут полной самоотдачи и результата.",
+                calm: "Напряжение спало. Футболисты сосредоточены и спокойны перед стартом.",
+                confidence: "Игроки почувствовали доверие тренера. Команда готова взять ответственность на себя."
+              };
+              preMatchTalk = tone;
+              if (teamTalkReply) teamTalkReply.textContent = replies[tone] || replies.inspire;
+            });
 
+            window.addEventListener("tf:fixture-ready", function () {
+              showPreMatchHub(false, false);
+            });
             document.addEventListener("click", function (ev) {
               var target = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
               if (!target || target.closest("#tf-fm-rail") || target.closest("#tf-career-match-modal")) return;
               var label = (target.textContent || "").trim().toLowerCase();
-              if (label.indexOf("следующий матч") !== -1) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                showPreMatchHub(true, false);
-              } else if (label.indexOf("сыграть матч") !== -1 || label.indexOf("начать матч") !== -1) {
+              if (label.indexOf("сыграть матч") !== -1 || label.indexOf("начать матч") !== -1) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 showPreMatchHub(false, false);
@@ -1038,6 +2066,132 @@ jobs:
                       html = html + career_match_block
                   index_path.write_text(html, encoding="utf-8")
                   print("Injected FM rail, Pre-Match Hub and 2D match modal into:", index_path)
+          PY
+
+      - name: Integrate career calendar with the 2D match engine
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/integrate-career-match.py
+          python3 scripts/integrate-career-match.py "$ASSETS_DIR"
+          if grep -q 'tacticforge_match_fx.js' "$ASSETS_DIR/index.html"; then
+            echo "Legacy incompatible match FX script must not be loaded" >&2
+            exit 1
+          fi
+          node --check "$ASSETS_DIR/app.js"
+          node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          html = (Path(os.environ["ASSETS_DIR"]) / "index.html").read_text(encoding="utf-8")
+          engine_tag = '<script src="js/tacticforge_match_engine.js"></script>'
+          match_tag = '<script id="tf-career-match-script">'
+          if engine_tag not in html or match_tag not in html or html.index(engine_tag) > html.index(match_tag):
+              raise SystemExit("2D engine must be loaded before the career match controller")
+          for required in ('id="tfCareerCanvas"', 'id="tfStart2DBtn"', 'id="tfMatchStartupNotice"', 'function start2DMatchUnsafe()'):
+              if required not in html:
+                  raise SystemExit("Missing required 2D match integration: " + required)
+          print("2D match HTML integration checks passed")
+          PY
+
+      - name: Apply blue-granate theme, settings and full-year calendar
+        run: |
+          set -euo pipefail
+          # Validate and package the latest full-year calendar and settings integration.
+          python3 -m py_compile scripts/apply-blue-granate.py
+          python3 scripts/apply-blue-granate.py "$ASSETS_DIR"
+          node --check "$ASSETS_DIR/app.js"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          html = (Path(os.environ["ASSETS_DIR"]) / "index.html").read_text(encoding="utf-8")
+          match = re.search(r'<script id="tf-blue-granate-runtime">(.*?)</script>', html, re.S)
+          if not match:
+              raise SystemExit("Blue-granate runtime script was not injected")
+          Path("/tmp/tf-blue-granate-runtime.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/tf-blue-granate-runtime.js
+
+      - name: Apply smart manager dashboard and consolidate settings
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/apply-manager-dashboard.py
+          python3 scripts/apply-manager-dashboard.py "$ASSETS_DIR"
+          node --check "$ASSETS_DIR/app.js"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          html = (Path(os.environ["ASSETS_DIR"]) / "index.html").read_text(encoding="utf-8")
+          if len(re.findall(r'<button\b[^>]*data-page\s*=\s*(["\'])settings\1', html)) != 1:
+              raise SystemExit("Settings navigation must contain exactly one entry")
+          if 'id="tfSmartDashboard"' not in html or 'id="tfSettingReset"' not in html or 'id="tfSettingMotion"' not in html:
+              raise SystemExit("Manager dashboard or settings controls are missing")
+          match = re.search(r'<script id="tf-smart-dashboard-runtime">(.*?)</script>', html, re.S)
+          if not match:
+              raise SystemExit("Smart dashboard runtime was not injected")
+          Path("/tmp/tf-smart-dashboard-runtime.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/tf-smart-dashboard-runtime.js
+          node scripts/test-manager-dashboard.js "$ASSETS_DIR"
+          node - "$ASSETS_DIR/app.js" <<'NODE'
+          const fs = require("fs");
+          const vm = require("vm");
+          const source = fs.readFileSync(process.argv[2], "utf8");
+          const match = source.match(/function showPage\(name\)\{[\s\S]*?\}\s*window\.TFNavigateToPage=showPage;\s*function initSelects\(/);
+          if (!match) throw new Error("Cannot extract the real showPage router");
+          const router = match[0].replace(/\s*function initSelects\([\s\S]*$/, "");
+          const names = ["home", "clubs", "squad", "calendar", "table", "transfers", "save"];
+          const pages = names.map(name => ({id:"page-"+name, classList:{active:false,toggle(k,v){if(k==="active")this.active=!!v;}}}));
+          const nav = names.map(name => ({dataset:{page:name},classList:{active:false,toggle(k,v){if(k==="active")this.active=!!v;}}}));
+          const calls = [];
+          const context = {
+            window: {},
+            document: {
+              getElementById(id){return pages.find(p=>p.id===id)||null;},
+              querySelectorAll(selector){return selector===".page"?pages:selector===".nav button"?nav:[];}
+            },
+            renderClubs(){calls.push("clubs");}, renderPlayers(){calls.push("squad");},
+            renderCalendar(){calls.push("calendar");}, renderTable(){calls.push("table");},
+            renderTransfers(){calls.push("transfers");}, save(){calls.push("save");}
+          };
+          vm.runInNewContext(router, context);
+          for (const name of names) {
+            context.window.TFNavigateToPage(name);
+            const active = pages.filter(p=>p.classList.active).map(p=>p.id);
+            if (active.length!==1 || active[0]!=="page-"+name) throw new Error("Wrong active page after navigation to "+name+": "+active.join(","));
+            const activeNav = nav.filter(b=>b.classList.active);
+            if (activeNav.length!==1 || activeNav[0].dataset.page!==name) throw new Error("Wrong active nav item for "+name);
+          }
+          context.window.TFNavigateToPage("missing-page");
+          if (pages.filter(p=>p.classList.active).length!==1) throw new Error("Invalid route changed active page state");
+          console.log("REAL PAGE ROUTER TEST PASSED: all 7 sections open independently.");
+          NODE
+
+      - name: Apply landscape-first Android and WebView layout
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-landscape.py project
+
+      - name: Request expanded Android app memory heap
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          manifests = sorted(Path("project").glob("**/src/main/AndroidManifest.xml"))
+          if not manifests:
+              raise SystemExit("AndroidManifest.xml not found for memory configuration")
+          manifest = manifests[0]
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("Android application node not found")
+          app.set("{http://schemas.android.com/apk/res/android}largeHeap", "true")
+          app.set("{http://schemas.android.com/apk/res/android}hardwareAccelerated", "true")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Enabled largeHeap and hardware acceleration in", manifest)
           PY
 
       - name: Align Java and Kotlin JVM target to 17

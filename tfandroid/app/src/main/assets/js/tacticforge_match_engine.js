@@ -51,7 +51,7 @@
       lateralShiftY: 0.16,
       pressRadius: 150,
       passInterval: 0.68,
-      shotChance: 0.065,
+      shotChance: 0.095,
       forwardBias: 1.20,
       speedMult: 1.03
     },
@@ -62,7 +62,7 @@
       lateralShiftY: 0.20,
       pressRadius: 185,
       passInterval: 0.55,
-      shotChance: 0.09,
+      shotChance: 0.13,
       forwardBias: 1.55,
       speedMult: 1.09
     },
@@ -73,7 +73,7 @@
       lateralShiftY: 0.13,
       pressRadius: 115,
       passInterval: 0.76,
-      shotChance: 0.045,
+      shotChance: 0.065,
       forwardBias: 0.88,
       speedMult: 1.00
     }
@@ -99,6 +99,33 @@
     return role === "ST" || role === "LW" || role === "RW" || role === "CAM" || role === "LAM" || role === "RAM";
   }
 
+  // Tactical duties add individual behaviour without replacing the player's base position.
+  var PLAYER_DUTIES = {
+    GK: ["sweeper_keeper", "traditional_keeper"],
+    CB: ["central_defender", "stopper", "cover_defender", "ball_playing_defender"],
+    FB: ["full_back", "wing_back", "inverted_full_back"],
+    DM: ["anchor", "half_back", "ball_winning_midfielder", "deep_lying_playmaker", "regista"],
+    CM: ["central_midfielder", "box_to_box", "mezzala", "advanced_playmaker", "carrilero"],
+    AM: ["attacking_midfielder", "trequartista", "shadow_striker"],
+    W: ["winger", "inverted_winger", "inside_forward", "wide_playmaker"],
+    ST: ["advanced_forward", "poacher", "target_forward", "pressing_forward", "deep_lying_forward", "false_nine"]
+  };
+
+  function defaultDutyForPosition(role) {
+    if (role === "GK") return "traditional_keeper";
+    if (role === "CB") return "central_defender";
+    if (role === "LB" || role === "RB") return "full_back";
+    if (role === "CDM") return "anchor";
+    if (role === "CM") return "central_midfielder";
+    if (role === "CAM" || role === "LAM" || role === "RAM") return "attacking_midfielder";
+    if (role === "LW" || role === "RW" || role === "LM" || role === "RM") return "winger";
+    return "advanced_forward";
+  }
+
+  function isWideDuty(duty) {
+    return duty === "winger" || duty === "wide_playmaker" || duty === "wing_back";
+  }
+
   function MatchEngine(options) {
     var opts = options || {};
     this.canvas = opts.canvas || null;
@@ -107,11 +134,13 @@
     this.onFx = typeof opts.onFx === "function" ? opts.onFx : null;
     this.onAfterDraw = typeof opts.onAfterDraw === "function" ? opts.onAfterDraw : null;
     this.onStateChange = typeof opts.onStateChange === "function" ? opts.onStateChange : null;
+    this.onMatchEnd = typeof opts.onMatchEnd === "function" ? opts.onMatchEnd : null;
 
-    this.padX = 44;
-    this.padY = 36;
-    this.pitchWidth = this.width - this.padX * 2;
-    this.pitchHeight = this.height - this.padY * 2;
+    // Reserve room around the pitch for stadium stands, supporters and dugouts.
+    this.padX = Math.max(58, Math.round(this.width * 0.065));
+    this.padY = Math.max(76, Math.round(this.height * 0.115));
+    this.pitchWidth = Math.max(220, this.width - this.padX * 2);
+    this.pitchHeight = Math.max(150, this.height - this.padY - Math.max(66, Math.round(this.height * 0.12)));
     this.goalHalfHeight = 48;
 
     this.tactics = {
@@ -140,6 +169,7 @@
     this.statusText = "Матч идёт";
     this.lastEvent = "Стартовый свисток";
     this.pendingAction = null;
+    this.finished = false;
 
     this.ball = {
       x: this.width / 2,
@@ -166,6 +196,7 @@
   }
 
   MatchEngine.prototype.setTeamTactic = function (side, cfg) {
+    var self = this;
     var tacticCfg = cfg || {};
     if (!this.tactics[side]) return;
     if (tacticCfg.formation && FORMATIONS[tacticCfg.formation]) {
@@ -176,6 +207,10 @@
         var tpl = tplList[idx];
         if (!tpl) return;
         p.role = tpl.role;
+        var compatibleDuties = self.getAvailablePlayerRoles(p.role);
+        if (compatibleDuties.indexOf(p.duty) === -1) {
+          p.duty = defaultDutyForPosition(p.role);
+        }
         p.baseNormX = side === "home" ? tpl.homeX : 1 - tpl.homeX;
         p.baseNormY = tpl.homeY;
       });
@@ -183,15 +218,110 @@
     if (tacticCfg.mentality && TACTIC_PROFILES[tacticCfg.mentality]) {
       this.tactics[side].mentality = tacticCfg.mentality;
     }
+    if (tacticCfg.style) this.tactics[side].style = tacticCfg.style;
+    if (tacticCfg.pressing) this.tactics[side].pressing = tacticCfg.pressing;
+    if (tacticCfg.tempo) this.tactics[side].tempo = tacticCfg.tempo;
+    if (typeof tacticCfg.motivation === "number") this.tactics[side].motivation = clamp(tacticCfg.motivation, 0.94, 1.10);
     this.recordEvent(
       this.getMinute() + "' Тактика (" + (side === "home" ? "ХОЗ" : "ГОС") + "): " +
       this.tactics[side].formation + " · " + TACTIC_PROFILES[this.tactics[side].mentality].label
     );
   };
 
+  MatchEngine.prototype.setPlayerRole = function (side, playerId, duty) {
+    var player = this.getPlayerById(playerId);
+    if (!player || player.side !== side || typeof duty !== "string") return false;
+    var allowedGroup = player.role === "GK" ? "GK"
+      : player.role === "CB" ? "CB"
+      : (player.role === "LB" || player.role === "RB") ? "FB"
+      : player.role === "CDM" ? "DM"
+      : (player.role === "CM") ? "CM"
+      : (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") ? "AM"
+      : (player.role === "LW" || player.role === "RW" || player.role === "LM" || player.role === "RM") ? "W" : "ST";
+    if (PLAYER_DUTIES[allowedGroup].indexOf(duty) === -1) return false;
+    player.duty = duty;
+    this.recordEvent(this.getMinute() + "' Роль изменена: " + player.name);
+    return true;
+  };
+
+  MatchEngine.prototype.getAvailablePlayerRoles = function (position) {
+    var group = position === "GK" ? "GK"
+      : position === "CB" ? "CB"
+      : (position === "LB" || position === "RB") ? "FB"
+      : position === "CDM" ? "DM"
+      : position === "CM" ? "CM"
+      : (position === "CAM" || position === "LAM" || position === "RAM") ? "AM"
+      : (position === "LW" || position === "RW" || position === "LM" || position === "RM") ? "W" : "ST";
+    return (PLAYER_DUTIES[group] || []).slice();
+  };
+
+  var PLAYER_INSTRUCTIONS = ["balanced","hold_position","get_forward","move_inside","press_more","safer_passing","shoot_more"];
+
+  MatchEngine.prototype.setPlayerInstruction = function (side, playerId, instruction) {
+    var player = this.getPlayerById(playerId);
+    if (!player || player.side !== side || PLAYER_INSTRUCTIONS.indexOf(instruction) === -1) return false;
+    player.instruction = instruction;
+    this.recordEvent(this.getMinute() + "' Инструкция изменена: " + player.name);
+    return true;
+  };
+
+  MatchEngine.prototype.getAvailablePlayerInstructions = function () {
+    return PLAYER_INSTRUCTIONS.slice();
+  };
+
+  MatchEngine.prototype.substitutePlayer = function (side, outgoingId, replacement) {
+    var outgoing = this.getPlayerById(outgoingId);
+    if (!outgoing || outgoing.side !== side || !replacement || this.finished) return false;
+    var incomingId = replacement.sourceId || replacement.id || replacement.playerId || replacement.name;
+    if (incomingId && this.players.some(function (p) { return p.side === side && p.sourceId === incomingId; })) return false;
+    var slot = {
+      id: outgoing.id, side: outgoing.side, number: outgoing.number, role: outgoing.role,
+      duty: outgoing.duty, instruction: outgoing.instruction,
+      baseNormX: outgoing.baseNormX, baseNormY: outgoing.baseNormY,
+      x: outgoing.x, y: outgoing.y, targetX: outgoing.targetX, targetY: outgoing.targetY
+    };
+    var rating = Number(replacement.rating || replacement.ca || 75);
+    var pace = Number(replacement.pace || rating);
+    var incoming = {
+      id: slot.id, side: slot.side, number: slot.number,
+      name: replacement.name || "Запасной",
+      role: slot.role, duty: slot.duty || defaultDutyForPosition(slot.role),
+      instruction: slot.instruction || "balanced",
+      baseNormX: slot.baseNormX, baseNormY: slot.baseNormY,
+      x: slot.x, y: slot.y, targetX: slot.targetX, targetY: slot.targetY,
+      sourceId: incomingId || null,
+      rating: rating,
+      passing: Number(replacement.passing || rating),
+      shooting: Number(replacement.shooting || rating),
+      gkSkill: Number(replacement.gk || rating),
+      speed: slot.role === "GK" ? 112 + (Number(replacement.gk || rating) - 75) * 0.65
+        : (142 + (pace - 75) * 0.95) * (isAttackerRole(slot.role) ? 1.08 : 1)
+    };
+    var index = this.players.indexOf(outgoing);
+    this.players[index] = incoming;
+    if (this.ball.ownerId === outgoing.id) this.ball.ownerId = incoming.id;
+    this.recordEvent(this.getMinute() + "' Замена: " + outgoing.name + " → " + incoming.name);
+    return true;
+  };
+
   MatchEngine.prototype.getProfile = function (side) {
     var key = this.tactics[side] ? this.tactics[side].mentality : "balanced";
-    return TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
+    var base = TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
+    var tactic = this.tactics[side] || {};
+    var profile = {};
+    Object.keys(base).forEach(function(k) { profile[k] = base[k]; });
+    if (tactic.pressing === "high") profile.pressRadius *= 1.28;
+    if (tactic.pressing === "low") profile.pressRadius *= 0.72;
+    if (tactic.tempo === "fast") { profile.passInterval *= 0.82; profile.speedMult *= 1.08; }
+    if (tactic.tempo === "slow") { profile.passInterval *= 1.22; profile.speedMult *= 0.94; }
+    if (tactic.style === "direct") { profile.forwardBias *= 1.22; profile.passInterval *= 0.92; }
+    if (tactic.style === "counter") { profile.forwardBias *= 1.16; profile.shotChance *= 1.08; }
+    if (tactic.style === "wide") profile.lateralShiftY *= 1.28;
+    if (typeof tactic.motivation === "number") {
+      profile.shotChance *= tactic.motivation;
+      profile.forwardBias *= 1 + (tactic.motivation - 1) * 0.45;
+    }
+    return profile;
   };
 
   MatchEngine.prototype.createTeams = function (customHome, customAway) {
@@ -234,6 +364,7 @@
           number: tpl.number || idx + 1,
           name: tpl.name || ((isHome ? "Хоз." : "Гост.") + " #" + (idx + 1)),
           role: role,
+          duty: tpl.duty || tpl.playerRole || defaultDutyForPosition(role),
           baseNormX: normX,
           baseNormY: normY,
           x: px,
@@ -243,6 +374,7 @@
           speed: role === "GK"
             ? 112 + (gkSkill - 75) * 0.65
             : (142 + (pace - 75) * 0.95) * (isAttackerRole(role) ? 1.08 : 1.0),
+          sourceId: tpl.sourceId || tpl.id || tpl.playerId || tpl.name || null,
           rating: rating,
           passing: passing,
           shooting: shooting,
@@ -377,6 +509,7 @@
   };
 
   MatchEngine.prototype.update = function (dt) {
+    if (this.finished) return;
     var safeDt = clamp(dt === undefined ? 1 / 60 : dt, 0.001, 0.05);
 
     if (this.resetCooldown > 0) {
@@ -387,8 +520,10 @@
 
     this.matchSeconds = Math.min(this.durationSeconds, this.matchSeconds + safeDt * this.timeScale);
     if (this.matchSeconds >= this.durationSeconds) {
+      this.finished = true;
       this.statusText = "Матч завершён";
       this.recordEvent("Финальный свисток: " + this.score.home + " : " + this.score.away);
+      if (this.onMatchEnd) this.onMatchEnd(this.getSnapshot());
       return;
     }
 
@@ -427,6 +562,41 @@
       this.ball.y = this.ball.startY + (this.ball.endY - this.ball.startY) * smoothT;
       this.ball.z = Math.sin(t * Math.PI) * (this.ball.arcHeight || 0);
 
+      // Intercept passes while the ball is travelling, not only at the destination.
+      if (this.pendingAction && this.pendingAction.type === "pass") {
+        var receiver = this.pendingAction.target;
+        var interceptors = this.players.filter(function (p) {
+          return receiver && p.side !== receiver.side && p.role !== "GK";
+        });
+        var bestInterceptor = null;
+        var bestDistance = 18;
+        for (var ii = 0; ii < interceptors.length; ii++) {
+          var candidate = interceptors[ii];
+          var candidateDistance = dist(candidate, this.ball);
+          if (candidateDistance < bestDistance) {
+            bestDistance = candidateDistance;
+            bestInterceptor = candidate;
+          }
+        }
+        if (bestInterceptor) {
+          var receiverSkill = receiver ? (receiver.passing || receiver.rating || 76) : 76;
+          var tackleSkill = bestInterceptor.rating || 76;
+          var interceptionChance = clamp(0.18 + (tackleSkill - receiverSkill) * 0.006, 0.08, 0.42);
+          if (Math.random() < interceptionChance * Math.min(1, dt * 18)) {
+            var interceptedPasser = this.pendingAction.passer;
+            this.pendingAction = null;
+            this.ball.inFlight = false;
+            this.ball.passToId = null;
+            this.ball.ownerId = bestInterceptor.id;
+            this.ball.z = 0;
+            this.dribbleTimer = 0;
+            this.actionCooldown = 0.42;
+            this.recordEvent(this.getMinute() + "' Перехват в центре поля: " + bestInterceptor.name);
+            return;
+          }
+        }
+      }
+
       if (t >= 1) this.resolveBallArrival();
       return;
     }
@@ -463,7 +633,11 @@
       return;
     }
 
-    var dribblePush = (isDefenderRole(owner.role) ? 62 : 102) * profile.forwardBias;
+    var ownerDuty = owner.duty || defaultDutyForPosition(owner.role);
+    var dribbleFactor = ownerDuty === "regista" || ownerDuty === "deep_lying_playmaker" || ownerDuty === "advanced_playmaker" ? 0.78
+      : ownerDuty === "inside_forward" || ownerDuty === "inverted_winger" || ownerDuty === "mezzala" ? 1.18
+      : ownerDuty === "target_forward" ? 0.88 : 1;
+    var dribblePush = (isDefenderRole(owner.role) ? 62 : 102) * profile.forwardBias * dribbleFactor;
     var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 22;
     if (closestOpp && dist(closestOpp, owner) < 46) {
       lateralAvoid += closestOpp.y > owner.y ? -48 : 48;
@@ -479,20 +653,21 @@
     if (this.actionCooldown > 0) return;
 
     var distToGoal = dist(owner, goal);
-    var inShootingZone = distToGoal < this.pitchWidth * 0.29;
+    var shootMore = owner.instruction === "shoot_more";
+    var inShootingZone = distToGoal < this.pitchWidth * (shootMore ? 0.43 : 0.36);
     var angleFactor = Math.max(0.25, 1 - Math.abs(owner.y - goal.y) / (this.pitchHeight * 0.65));
 
     if (
       inShootingZone &&
       !isDefenderRole(owner.role) &&
       this.hasClearLane(owner, goal, owner.side) &&
-      Math.random() < profile.shotChance * angleFactor
+      Math.random() < profile.shotChance * angleFactor * (shootMore ? 1.9 : 1)
     ) {
       this.performShot(owner);
       return;
     }
 
-    if (closestOpp && dist(closestOpp, owner) < 19 && Math.random() < 0.025) {
+    if (closestOpp && dist(closestOpp, owner) < 25 && Math.random() < 0.035) {
       this.ball.ownerId = closestOpp.id;
       this.dribbleTimer = 0;
       this.actionCooldown = 0.45;
@@ -531,6 +706,13 @@
       }, 999);
       var openBonus = clamp(nearestOppToMate * 0.85, 0, 95);
       var laneBonus = self.hasClearLane(passer, mate, passer.side) ? 60 : -75;
+      var mateDuty = mate.duty || defaultDutyForPosition(mate.role);
+      var receiverRoleBonus = (isAttackerRole(mate.role) && forwardGain > 5 ? 24 : 0) +
+        (mateDuty === "advanced_playmaker" || mateDuty === "regista" || mateDuty === "deep_lying_playmaker" ? 28 : 0) +
+        (mateDuty === "poacher" || mateDuty === "advanced_forward" || mateDuty === "inside_forward" ? 20 : 0) +
+        (mateDuty === "target_forward" && d < 180 ? 18 : 0);
+      var pressuredReceiverPenalty = nearestOppToMate < 24 ? -55 : 0;
+      var safePassAdjustment = passer.instruction === "safer_passing" ? (nearestOppToMate > 42 ? 28 : -35) - Math.max(0, d - 150) * 0.22 : 0;
 
       var backPassPenalty = 0;
       if (forwardGain < -10) {
@@ -547,6 +729,9 @@
           lineProgressionBonus +
           openBonus +
           laneBonus +
+          receiverRoleBonus +
+          pressuredReceiverPenalty +
+          safePassAdjustment +
           switchFlankBonus +
           backPassPenalty +
           distancePenalty -
@@ -727,51 +912,175 @@
     var ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
     var owner = this.getPlayerById(this.ball.ownerId);
     var ballOwnerSide = owner ? owner.side : null;
-
     var closestBySide = { home: null, away: null };
+    var secondBySide = { home: null, away: null };
+
     ["home", "away"].forEach(function (side) {
       var fieldPlayers = self.players.filter(function (p) { return p.side === side && p.role !== "GK"; });
       fieldPlayers.sort(function (a, b) { return dist(a, self.ball) - dist(b, self.ball); });
       closestBySide[side] = fieldPlayers[0] || null;
+      secondBySide[side] = fieldPlayers[1] || null;
     });
 
     this.players.forEach(function (p) {
       var profile = self.getProfile(p.side);
       var hasTeamBall = ballOwnerSide === p.side;
       var dirSign = p.side === "home" ? 1 : -1;
+      var ownGoal = self.getOwnGoalCenter(p.side);
+      var goal = self.getGoalCenter(p.side);
       var shiftX = (hasTeamBall ? profile.attackShiftX : -profile.defenseShiftX) * dirSign;
       var shiftY = (ballNormY - 0.5) * profile.lateralShiftY;
 
       if (p.role === "GK") {
-        var ownGoal = self.getOwnGoalCenter(p.side);
-        var gkX = ownGoal.x + (p.side === "home" ? 26 : -26);
-        var gkY = clamp(
+        var keeperDuty = p.duty || "traditional_keeper";
+        var keeperStep = keeperDuty === "sweeper_keeper" && (hasTeamBall || Math.abs(ballNormX - (p.side === "home" ? 0 : 1)) > 0.18) ? 58 : 26;
+        p.targetX = ownGoal.x + (p.side === "home" ? keeperStep : -keeperStep);
+        p.targetY = clamp(
           self.height / 2 + (self.ball.y - self.height / 2) * 0.42,
           self.height / 2 - self.goalHalfHeight,
           self.height / 2 + self.goalHalfHeight
         );
-        p.targetX = gkX;
-        p.targetY = gkY;
       } else if (p.id !== self.ball.ownerId) {
         var zoneNormX = clamp(p.baseNormX + shiftX, 0.13, 0.89);
         var zoneNormY = clamp(p.baseNormY + shiftY, 0.12, 0.88);
+        var tx;
+        var ty;
 
         if (hasTeamBall) {
-          var blendToBall = isAttackerRole(p.role) ? 0.26 : (isMidfielderRole(p.role) ? 0.18 : 0.10);
-          zoneNormX = clamp(zoneNormX * (1 - blendToBall) + ballNormX * blendToBall + 0.05 * dirSign, 0.16, 0.90);
-          zoneNormY = clamp(zoneNormY + Math.sin(self.matchSeconds * 0.55 + p.number) * 0.07, 0.12, 0.88);
-        } else if (isDefenderRole(p.role)) {
-          zoneNormX = clamp(p.baseNormX - 0.04 * dirSign, 0.13, 0.72);
+          // Possession: create passing angles and make purposeful runs beyond the ball.
+          var blendToBall = isAttackerRole(p.role) ? 0.30 : (isMidfielderRole(p.role) ? 0.22 : 0.12);
+          zoneNormX = clamp(zoneNormX * (1 - blendToBall) + ballNormX * blendToBall + 0.045 * dirSign, 0.14, 0.91);
+          // Keep distinct attacking lanes: wide players stretch the pitch while central players stagger.
+          var laneSide = p.baseNormY < 0.5 ? -1 : 1;
+          var wideRole = p.role === "LW" || p.role === "RW" || p.role === "LM" || p.role === "RM";
+          var laneWidth = wideRole ? 0.085 : (isMidfielderRole(p.role) ? 0.025 : 0.012);
+          zoneNormY = clamp(
+            zoneNormY + laneSide * laneWidth + Math.sin(self.matchSeconds * 0.32 + p.number) * 0.012,
+            0.07, 0.93
+          );
+
+          if (isAttackerRole(p.role)) {
+            var runDistance = p.role === "ST" ? 0.125 : 0.085;
+            var ballAhead = (ballNormX - p.baseNormX) * dirSign;
+            var runTrigger = ballAhead > 0.08 ? runDistance : runDistance * 0.45;
+            // Make diagonal runs beyond the ball without dragging every attacker into the same lane.
+            zoneNormX = clamp(zoneNormX + dirSign * runTrigger, 0.15, 0.95);
+            if (p.role === "LW" || p.role === "LAM") {
+              zoneNormY = clamp(zoneNormY - (p.role === "LW" ? 0.025 : 0.012), 0.06, 0.94);
+            }
+            if (p.role === "RW" || p.role === "RAM") {
+              zoneNormY = clamp(zoneNormY + (p.role === "RW" ? 0.025 : 0.012), 0.06, 0.94);
+            }
+            if (p.role === "ST") {
+              // Centre-forward alternates between the central channel and a shoulder run.
+              zoneNormY = clamp(zoneNormY + Math.sin(self.matchSeconds * 0.22 + p.number) * 0.035, 0.20, 0.80);
+            }
+          } else if (isMidfielderRole(p.role)) {
+            var supportDirection = (p.role === "CDM" ? 0.005 : (p.role === "CAM" ? 0.065 : 0.035)) * dirSign;
+            zoneNormX = clamp(zoneNormX + supportDirection, 0.13, 0.90);
+          } else if (p.role === "LB" || p.role === "RB") {
+            // Full-backs provide a measured overlap when the team is established in possession.
+            var ballInAdvancedHalf = (ballNormX - 0.48) * dirSign > 0;
+            if (ballInAdvancedHalf) zoneNormX = clamp(zoneNormX + dirSign * 0.055, 0.14, 0.86);
+          }
+        } else {
+          // Out of possession: one player presses, the next screens the passing lane.
+          // Keep the block compact around the ball while preserving each player's line.
+          var compactness = isDefenderRole(p.role) ? 0.14 : (isMidfielderRole(p.role) ? 0.24 : 0.08);
+          var defensiveLaneSide = p.baseNormY < 0.5 ? -1 : 1;
+          var defensiveWidth = (p.role === "LB" || p.role === "RB" || p.role === "LW" || p.role === "RW") ? 0.035 : 0.008;
+          zoneNormY = clamp(
+            zoneNormY * (1 - compactness) + ballNormY * compactness + defensiveLaneSide * defensiveWidth,
+            0.08, 0.92
+          );
+          if (owner) {
+            var ballCarrierNormX = clamp((owner.x - self.padX) / self.pitchWidth, 0, 1);
+            var linePull = isDefenderRole(p.role) ? 0.10 : 0.055;
+            zoneNormX = clamp(zoneNormX * (1 - linePull) + ballCarrierNormX * linePull, 0.12, 0.82);
+          }
+          if (isDefenderRole(p.role)) {
+            zoneNormX = clamp(p.baseNormX - 0.025 * dirSign, 0.12, 0.73);
+          }
+          if (closestBySide[p.side] && closestBySide[p.side].id === p.id) {
+            var pressRange = profile.pressRadius * (p.instruction === "press_more" ? 2.05 : 1.65);
+            if (dist(p, self.ball) < pressRange) {
+              // Approach from the goal side instead of running directly into the carrier.
+              var pressDx = ownGoal.x - self.ball.x;
+              var pressDy = ownGoal.y - self.ball.y;
+              var pressLen = Math.hypot(pressDx, pressDy) || 1;
+              tx = self.ball.x + (pressDx / pressLen) * 20;
+              ty = self.ball.y + (pressDy / pressLen) * 20;
+            }
+          } else if (secondBySide[p.side] && secondBySide[p.side].id === p.id && owner) {
+            // The second defender screens the forward passing lane and protects the centre.
+            tx = owner.x + (ownGoal.x - owner.x) * 0.38;
+            ty = owner.y + (self.height / 2 - owner.y) * 0.24;
+          }
         }
 
-        var tx = self.padX + zoneNormX * self.pitchWidth;
-        var ty = self.padY + zoneNormY * self.pitchHeight;
-
-        if (!hasTeamBall && closestBySide[p.side] && closestBySide[p.side].id === p.id) {
-          if (dist(p, self.ball) < profile.pressRadius * 2.4) {
-            tx = self.ball.x;
-            ty = self.ball.y;
+        // Individual tactical duties shape off-ball movement in possession and defence.
+        var instruction = p.instruction || "balanced";
+        if (instruction === "hold_position") {
+          zoneNormX = clamp(zoneNormX * 0.30 + p.baseNormX * 0.70, 0.12, 0.88);
+          zoneNormY = clamp(zoneNormY * 0.30 + p.baseNormY * 0.70, 0.08, 0.92);
+        } else if (instruction === "get_forward" && hasTeamBall) {
+          zoneNormX = clamp(zoneNormX + dirSign * 0.085, 0.14, 0.95);
+        } else if (instruction === "move_inside" && hasTeamBall) {
+          zoneNormY = clamp(zoneNormY * 0.48 + 0.5 * 0.52, 0.16, 0.84);
+        }
+        var duty = p.duty || defaultDutyForPosition(p.role);
+        if (hasTeamBall) {
+          if (duty === "advanced_playmaker" || duty === "regista" || duty === "trequartista") {
+            zoneNormY = clamp(zoneNormY * 0.78 + 0.5 * 0.22, 0.16, 0.84);
+            zoneNormX = clamp(zoneNormX - dirSign * (duty === "regista" ? 0.045 : 0.005), 0.14, 0.84);
+          } else if (duty === "shadow_striker") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.105, 0.18, 0.96);
+          } else if (duty === "carrilero") {
+            zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.085 : 0.085), 0.04, 0.96);
+          } else if (duty === "winger" || duty === "wide_playmaker") {
+            zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.07 : 0.07), 0.04, 0.96);
+          } else if (duty === "inverted_winger" || duty === "inside_forward") {
+            zoneNormY = clamp(zoneNormY * 0.72 + 0.5 * 0.28, 0.18, 0.82);
+            zoneNormX = clamp(zoneNormX + dirSign * (duty === "inside_forward" ? 0.075 : 0.045), 0.15, 0.94);
+          } else if (duty === "false_nine" || duty === "deep_lying_forward") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.075, 0.18, 0.86);
+          } else if (duty === "poacher" || duty === "advanced_forward") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.065, 0.18, 0.96);
+          } else if (duty === "target_forward") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.035, 0.18, 0.93);
+          } else if (duty === "mezzala") {
+            zoneNormY = clamp(zoneNormY + (p.baseNormY < 0.5 ? -0.065 : 0.065), 0.06, 0.94);
+            zoneNormX = clamp(zoneNormX + dirSign * 0.045, 0.15, 0.92);
+          } else if (duty === "box_to_box") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.055, 0.14, 0.92);
+          } else if (duty === "anchor" || duty === "half_back") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.055, 0.12, 0.72);
+          } else if (duty === "wing_back") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.085, 0.16, 0.91);
+            zoneNormY = clamp(p.baseNormY + (p.baseNormY < 0.5 ? -0.055 : 0.055), 0.04, 0.96);
+          } else if (duty === "inverted_full_back") {
+            zoneNormY = clamp(zoneNormY * 0.62 + 0.5 * 0.38, 0.22, 0.78);
+            zoneNormX = clamp(zoneNormX + dirSign * 0.015, 0.14, 0.82);
+          } else if (duty === "stopper") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.035, 0.12, 0.78);
+          } else if (duty === "cover_defender" || duty === "half_back") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.045, 0.10, 0.72);
           }
+        } else {
+          if (duty === "ball_winning_midfielder" || duty === "pressing_forward" || duty === "stopper") {
+            zoneNormX = clamp(zoneNormX + dirSign * 0.035, 0.12, 0.84);
+          }
+          if (duty === "anchor" || duty === "cover_defender" || duty === "half_back") {
+            zoneNormX = clamp(zoneNormX - dirSign * 0.035, 0.10, 0.74);
+          }
+        }
+
+        if (tx === undefined) tx = self.padX + zoneNormX * self.pitchWidth;
+        if (ty === undefined) ty = self.padY + zoneNormY * self.pitchHeight;
+
+        // Nearby attackers offer a short passing option instead of clustering on the ball.
+        if (hasTeamBall && owner && isMidfielderRole(p.role) && dist(p, owner) < 70) {
+          ty += (p.baseNormY < 0.5 ? -1 : 1) * 22;
         }
 
         p.targetX = clamp(tx, self.padX + 18, self.padX + self.pitchWidth - 18);
@@ -782,10 +1091,114 @@
       var dy = p.targetY - p.y;
       var d = Math.hypot(dx, dy);
       if (d > 1) {
-        var stepDist = Math.min(d, p.speed * profile.speedMult * dt);
+        var movementBoost = (!hasTeamBall && p.id === (closestBySide[p.side] && closestBySide[p.side].id)) ? (p.instruction === "press_more" ? 1.28 : 1.12) : 1;
+        var stepDist = Math.min(d, p.speed * profile.speedMult * movementBoost * dt);
         p.x += (dx / d) * stepDist;
         p.y += (dy / d) * stepDist;
       }
+    });
+
+    // Lightweight separation prevents teammates and opponents from occupying the same spot.
+    for (var i = 0; i < this.players.length; i++) {
+      for (var j = i + 1; j < this.players.length; j++) {
+        var a = this.players[i];
+        var b = this.players[j];
+        var dx2 = b.x - a.x;
+        var dy2 = b.y - a.y;
+        var d2 = Math.hypot(dx2, dy2);
+        if (d2 > 0 && d2 < 23) {
+          var push = (23 - d2) * 0.22;
+          var px = (dx2 / d2) * push;
+          var py = (dy2 / d2) * push;
+          if (a.id !== this.ball.ownerId) { a.x -= px; a.y -= py; }
+          if (b.id !== this.ball.ownerId) { b.x += px; b.y += py; }
+          a.x = clamp(a.x, this.padX + 8, this.padX + this.pitchWidth - 8);
+          b.x = clamp(b.x, this.padX + 8, this.padX + this.pitchWidth - 8);
+          a.y = clamp(a.y, this.padY + 8, this.padY + this.pitchHeight - 8);
+          b.y = clamp(b.y, this.padY + 8, this.padY + this.pitchHeight - 8);
+        }
+      }
+    }
+  };
+
+  MatchEngine.prototype.drawStadium = function (ctx) {
+    var w = this.width;
+    var h = this.height;
+    var left = Math.max(5, this.padX - 56);
+    var right = Math.min(w - 5, this.padX + this.pitchWidth + 56);
+    var top = 5;
+    var bottom = Math.min(h - 5, this.padY + this.pitchHeight + 58);
+    var pitchBottom = this.padY + this.pitchHeight;
+
+    // Stadium bowl, stand tiers and roof beams.
+    ctx.fillStyle = "#0b1422";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#263449";
+    ctx.fillRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
+    ctx.fillStyle = "#40516a";
+    ctx.fillRect(left + 5, top + 5, Math.max(1, right - left - 10), 12);
+    ctx.fillRect(left + 5, bottom - 17, Math.max(1, right - left - 10), 12);
+    ctx.fillRect(left + 5, top + 5, 12, Math.max(1, bottom - top - 10));
+    ctx.fillRect(right - 17, top + 5, 12, Math.max(1, bottom - top - 10));
+    ctx.fillStyle = "#718096";
+    ctx.fillRect(left + 20, top + 20, 3, 5);
+    ctx.fillRect(right - 23, top + 20, 3, 5);
+
+    // Crowd sectors: home colours on the left, away colours on the right.
+    var homeCrowd = ["#dc5265", "#b83250", "#e7eaf0", "#d7a85a"];
+    var awayCrowd = ["#4778b8", "#285b99", "#e7eaf0", "#d7a85a"];
+    var seed = 17;
+    function random() {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
+    }
+    function supporter(x, y, palette) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.3 + random() * 1.35, 0, Math.PI * 2);
+      ctx.fillStyle = palette[Math.floor(random() * palette.length)];
+      ctx.fill();
+    }
+    for (var x = left + 22; x < right - 18; x += 10) {
+      var palette = x < (left + right) / 2 ? homeCrowd : awayCrowd;
+      for (var ty = 24; ty < Math.max(25, this.padY - 12); ty += 9) supporter(x, ty, palette);
+      for (var by = pitchBottom + 10; by < bottom - 23; by += 9) supporter(x, by, palette);
+    }
+    for (var y = top + 22; y < bottom - 18; y += 10) {
+      for (var lx = left + 22; lx < this.padX - 12; lx += 9) supporter(lx, y, homeCrowd);
+      for (var rx = this.padX + this.pitchWidth + 12; rx < right - 18; rx += 9) supporter(rx, y, awayCrowd);
+    }
+
+    // Two separate dugouts, each with five visible substitute silhouettes.
+    var benchY = Math.min(h - 48, pitchBottom + 17);
+    var benchW = Math.max(74, Math.min(150, this.pitchWidth * 0.27));
+    var gap = Math.max(10, Math.min(26, this.pitchWidth * 0.05));
+    var totalW = benchW * 2 + gap;
+    var firstX = Math.max(4, (w - totalW) / 2);
+    var teams = [
+      { x: firstX, color: "#dc5265", label: "HOME SUBS" },
+      { x: firstX + benchW + gap, color: "#4778b8", label: "AWAY SUBS" }
+    ];
+    teams.forEach(function (team) {
+      ctx.fillStyle = "rgba(7, 13, 24, 0.98)";
+      ctx.fillRect(team.x, benchY, benchW, 24);
+      ctx.strokeStyle = team.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(team.x, benchY, benchW, 24);
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(team.x + 5, benchY + 16, benchW - 10, 3);
+      for (var i = 0; i < 5; i++) {
+        var sx = team.x + 12 + i * ((benchW - 24) / 4);
+        ctx.beginPath();
+        ctx.arc(sx, benchY + 7, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = team.color;
+        ctx.fill();
+        ctx.fillStyle = "#dbe4ef";
+        ctx.fillRect(sx - 2.5, benchY + 11, 5, 4);
+      }
+      ctx.font = "bold 7px Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(team.label, team.x + benchW / 2, Math.min(h - 5, benchY + 34));
     });
   };
 
@@ -880,6 +1293,7 @@
     if (!ctx) return;
 
     ctx.clearRect(0, 0, this.width, this.height);
+    this.drawStadium(ctx);
     this.drawPitch(ctx);
     this.drawPlayers(ctx);
     this.drawBall(ctx);
