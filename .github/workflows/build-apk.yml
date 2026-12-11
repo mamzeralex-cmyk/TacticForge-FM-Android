@@ -235,7 +235,7 @@ jobs:
             #tfCareerNavGroup button[data-page="home"]::before { content: "⌂"; }
             #tfCareerNavGroup button[data-page="clubs"]::before { content: "🏟"; }
             #tfCareerNavGroup button[data-page="squad"]::before { content: "👥"; }
-            #tfCareerNavGroup button[data-page="calendar"]::before { content: "📅"; }
+            #tfCareerNavGroup button[data-page="calendar"]::before { content: "📋"; }
             #tfCareerNavGroup button[data-page="table"]::before { content: "🏆"; }
             #tfCareerNavGroup button[data-page="transfers"]::before { content: "⇄"; }
             #tfCareerNavGroup button[data-page="save"]::before { content: "💾"; }
@@ -696,6 +696,44 @@ jobs:
               color: #edf6ff !important;
               font-size: 17px !important;
               margin: 0 0 8px !important;
+            }
+            /* Upcoming fixtures live on the dedicated schedule page, not Overview. */
+            #page-calendar .tf-schedule-panel {
+              margin-bottom: 10px !important;
+              padding: 12px 14px !important;
+              border-radius: 12px !important;
+              background: linear-gradient(145deg,#102941,#0c1e31) !important;
+            }
+            #page-calendar .tf-schedule-panel h2 {
+              margin: 0 0 7px !important;
+              font-size: 15px !important;
+              color: #edf6ff !important;
+            }
+            #page-calendar .tf-schedule-panel .event {
+              display: grid !important;
+              grid-template-columns: 105px minmax(0,1fr) auto !important;
+              align-items: center !important;
+              gap: 10px !important;
+              padding: 7px 2px !important;
+            }
+            #page-calendar .tf-schedule-panel .day {
+              color: #55dda5 !important;
+              font-weight: 850 !important;
+            }
+            #page-calendar .tf-schedule-panel .match {
+              color: #e2edf8 !important;
+              min-width: 0 !important;
+            }
+            #page-calendar .tf-schedule-panel .result {
+              color: #e8c77a !important;
+              font-weight: 750 !important;
+            }
+            @media (max-width: 650px) {
+              #page-calendar .tf-schedule-panel .event {
+                grid-template-columns: 82px minmax(0,1fr) auto !important;
+                gap: 6px !important;
+                font-size: 11px !important;
+              }
             }
             #page-home .tf-overview-events .event {
               padding: 9px 3px !important;
@@ -1219,7 +1257,7 @@ jobs:
                 button.classList.add("tf-fm-rail-btn");
                 var navNames = {
                   home: "Обзор", clubs: "Клубы и лиги", squad: "Футболисты",
-                  calendar: "Календарь", table: "Турнирная таблица",
+                  calendar: "Расписание матчей", table: "Турнирная таблица",
                   transfers: "Трансферы", save: "Сохранение"
                 };
                 button.title = navNames[button.dataset.page] || button.dataset.page;
@@ -1602,7 +1640,15 @@ jobs:
               metrics.classList.add("tf-overview-metrics");
               ensureManagerBrief(home, metrics);
               var eventsPanelOuter = eventsPanel.closest(".panel");
-              if (eventsPanelOuter && eventsPanelOuter.parentElement === home) eventsPanelOuter.classList.add("tf-overview-events");
+              var calendarPage = document.getElementById("page-calendar");
+              if (eventsPanelOuter && calendarPage) {
+                eventsPanelOuter.classList.add("tf-overview-events", "tf-schedule-panel");
+                var scheduleTitle = eventsPanelOuter.querySelector("h2");
+                if (scheduleTitle) scheduleTitle.textContent = "Расписание матчей · ближайшие игры";
+                if (eventsPanelOuter.parentElement !== calendarPage) {
+                  calendarPage.insertBefore(eventsPanelOuter, calendarPage.firstChild);
+                }
+              }
 
               var safety = home.querySelector(":scope > .notice");
               if (safety) safety.classList.add("tf-overview-safety");
