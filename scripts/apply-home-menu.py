@@ -141,5 +141,83 @@ runtime = r"""
 if 'id="tf-home-menu-runtime"' not in html:
     html = html.replace("</body>", runtime + "\n</body>", 1)
 
+
+# Android WebView fallback: synthesize a click only when a touch did not produce one.
+touch_runtime = r"""<script id="tf-android-touch-runtime">
+(function () {
+  "use strict";
+  var pending = null;
+  var timer = null;
+
+  function actionTarget(node) {
+    return node && node.closest
+      ? node.closest("button, a, [role='button'], label[for]")
+      : null;
+  }
+
+  function clearPending() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    pending = null;
+  }
+
+  document.addEventListener("touchstart", function (event) {
+    var target = actionTarget(event.target);
+    if (!target || target.disabled || target.getAttribute("aria-disabled") === "true") {
+      clearPending();
+      return;
+    }
+    var point = event.touches && event.touches[0];
+    pending = {
+      target: target,
+      x: point ? point.clientX : 0,
+      y: point ? point.clientY : 0,
+      moved: false
+    };
+  }, { capture: true, passive: true });
+
+  document.addEventListener("touchmove", function (event) {
+    if (!pending) return;
+    var point = event.touches && event.touches[0];
+    if (point && (Math.abs(point.clientX - pending.x) > 12 || Math.abs(point.clientY - pending.y) > 12)) {
+      pending.moved = true;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+  }, { capture: true, passive: true });
+
+  document.addEventListener("click", function (event) {
+    if (!pending) return;
+    var clicked = actionTarget(event.target);
+    if (clicked === pending.target || (pending.target.contains && pending.target.contains(event.target))) {
+      clearPending();
+    }
+  }, true);
+
+  document.addEventListener("touchend", function () {
+    var touch = pending;
+    if (!touch) return;
+    if (touch.moved) {
+      clearPending();
+      return;
+    }
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (pending !== touch) return;
+      pending = null;
+      timer = null;
+      if (touch.target.isConnected && !touch.target.disabled &&
+          touch.target.getAttribute("aria-disabled") !== "true") {
+        touch.target.click();
+      }
+    }, 600);
+  }, { capture: true, passive: true });
+
+  document.addEventListener("touchcancel", clearPending, true);
+})();
+</script>"""
+if 'id="tf-android-touch-runtime"' not in html:
+    html = html.replace("</body>", touch_runtime + "\\n</body>", 1)
+
 html_path.write_text(html, encoding="utf-8")
 print("Applied compact TacticForge home menu redesign:", html_path)

@@ -152,6 +152,56 @@ assert.strictEqual(typeof shortcutHandler, "function", "Home shortcut click hand
 shortcutHandler();
 assert.strictEqual(shortcutClicked, true, "Home shortcut did not navigate to the requested section");
 
+
+const touchRuntime = html.match(/<script id="tf-android-touch-runtime">([\s\S]*?)<\/script>/);
+assert.ok(touchRuntime, "Android WebView touch fallback is missing");
+const touchListeners = {};
+const scheduled = [];
+let clickCount = 0;
+const touchTarget = {
+  disabled: false,
+  isConnected: true,
+  getAttribute() { return null; },
+  closest() { return this; },
+  contains() { return false; },
+  click() {
+    clickCount++;
+    (touchListeners.click || []).forEach(fn => fn({ target: this }));
+  }
+};
+const touchDocument = {
+  addEventListener(name, fn) {
+    (touchListeners[name] || (touchListeners[name] = [])).push(fn);
+  }
+};
+const touchContext = {
+  document: touchDocument,
+  setTimeout(fn) { scheduled.push(fn); return scheduled.length; },
+  clearTimeout() {},
+  Math,
+  Date
+};
+vm.runInNewContext(touchRuntime[1], touchContext, { filename: "tf-android-touch-runtime.js" });
+const dispatchTouch = (name, event) => (touchListeners[name] || []).forEach(fn => fn(event));
+dispatchTouch("touchstart", { target: touchTarget, touches: [{ clientX: 10, clientY: 10 }] });
+dispatchTouch("touchend", { target: touchTarget, changedTouches: [{ clientX: 10, clientY: 10 }] });
+scheduled.shift()();
+assert.strictEqual(clickCount, 1, "Touch without a native click must activate the button once");
+
+clickCount = 0;
+dispatchTouch("touchstart", { target: touchTarget, touches: [{ clientX: 10, clientY: 10 }] });
+dispatchTouch("touchend", { target: touchTarget, changedTouches: [{ clientX: 10, clientY: 10 }] });
+(touchListeners.click || []).forEach(fn => fn({ target: touchTarget }));
+scheduled.shift()();
+assert.strictEqual(clickCount, 0, "A native click must not be duplicated by the touch fallback");
+
+clickCount = 0;
+dispatchTouch("touchstart", { target: touchTarget, touches: [{ clientX: 10, clientY: 10 }] });
+dispatchTouch("touchmove", { target: touchTarget, touches: [{ clientX: 40, clientY: 10 }] });
+dispatchTouch("touchend", { target: touchTarget, changedTouches: [{ clientX: 40, clientY: 10 }] });
+assert.strictEqual(scheduled.length, 0, "Scrolling a page must not activate a button");
+assert.strictEqual(clickCount, 0, "A scrolling gesture must not activate a button");
+
 const landscapeCss = fs.readFileSync(path.join(__dirname, "..", "tf-landscape.css"), "utf8");
 
 assert.ok(/#tf-career-match-modal:not\(\.open\)\s*\{[^}]*pointer-events:\s*none\s*!important/s.test(landscapeCss), "Closed match overlay must never intercept taps");
