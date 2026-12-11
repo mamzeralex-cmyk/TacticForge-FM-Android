@@ -16,7 +16,7 @@ assert.ok(html.includes('id="page-settings"'), "Settings navigation points to a 
 assert.ok(html.includes('id="tfSettingReset"'), "Reset confirmation control is missing");
 assert.ok(html.includes('id="tfSettingMotion"'), "Reduced-motion control is missing");
 assert.ok(html.includes('id="tfSettingsReset"'), "Settings reset button is missing");
-assert.ok(/function showPage\\(name\\)\\{if\\(!document\\.getElementById\\('page-'\\+name\\)\\)return;/.test(appRouter), "Page router must reject unknown destinations without hiding every page");
+assert.ok(appRouter.includes("function showPage(name){if(!document.getElementById('page-'+name))return;"), "Page router must reject unknown destinations without hiding every page");
 const match = html.match(/<script id="tf-smart-dashboard-runtime">([\s\S]*?)<\/script>/);
 assert.ok(match, "Smart dashboard runtime is missing");
 
