@@ -239,6 +239,28 @@ jobs:
             #tfCareerNavGroup button[data-page="home"]::before { content: "⌂"; }
             #tfCareerNavGroup button[data-page="clubs"]::before { content: "🏟"; }
             #tfCareerNavGroup button[data-page="squad"]::before { content: "👥"; }
+            /* The squad is a named primary destination; other rail entries remain icon-only. */
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button[data-page="squad"] {
+              width: 60px !important;
+              min-width: 60px !important;
+              height: 60px !important;
+              min-height: 60px !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 4px !important;
+              padding: 5px 2px !important;
+              font-size: 9px !important;
+              line-height: 1 !important;
+              font-weight: 850 !important;
+              letter-spacing: 0 !important;
+              white-space: nowrap !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button[data-page="squad"]::before {
+              display: block !important;
+              font-size: 22px !important;
+              line-height: 1 !important;
+            }
             #tfCareerNavGroup button[data-page="calendar"]::before { content: "📋"; }
             #tfCareerNavGroup button[data-page="table"]::before { content: "🏆"; }
             #tfCareerNavGroup button[data-page="transfers"]::before { content: "⇄"; }
@@ -1456,6 +1478,11 @@ jobs:
                 button.type = "button";
 
                 button.classList.add("tf-fm-rail-btn");
+                if (button.dataset.page === "squad") {
+                  button.textContent = "Состав";
+                  button.title = "Состав — футболисты твоего клуба";
+                  button.setAttribute("aria-label", "Состав");
+                }
 
                 // Bind a direct route to each original page button. This makes
                 // navigation deterministic after the native nav is moved into the FM rail.
@@ -1961,11 +1988,17 @@ jobs:
             function tfUpdateSquadHeading() {
               if (!tfSquadPage) return;
               var heading = tfSquadPage.querySelector(".panel h2");
-              if (heading) heading.textContent = "Мои футболисты";
+              if (heading) heading.textContent = "Состав команды";
               if (tfPlayerFilter) {
                 tfPlayerFilter.value = "managed";
                 var filterWrap = tfPlayerFilter.closest(".toolbar");
                 if (filterWrap) tfPlayerFilter.style.display = "none";
+              }
+              var count = document.getElementById("playerCount");
+              if (count) count.textContent = "Игроки текущего клуба · список состава";
+              if (tfPlayerGrid && document.getElementById("page-squad").classList.contains("active") &&
+                  typeof window.TFGame !== "undefined" && tfPlayerFilter.value !== "all") {
+                // app.js owns roster generation; its regular page handler will also refresh this list.
               }
             }
 
