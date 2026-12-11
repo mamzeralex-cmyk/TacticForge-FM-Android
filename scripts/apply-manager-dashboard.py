@@ -18,15 +18,23 @@ if save_button not in html:
     raise SystemExit("Could not locate the main navigation save entry")
 html = html.replace(save_button, '<button data-page="settings">⚙️ Настройки</button>' + save_button, 1)
 
-# Add two useful, real settings: reset protection and reduced motion.
-calendar_setting = '<label class="tf-setting"><span><b>Вид календаря при открытии</b><small>Годовой обзор или подробный месяц.</small></span><select id="tfSettingCalendar"><option value="year">Весь год</option><option value="month">Один месяц</option></select></label>'
-extra_settings = '''<label class="tf-setting"><span><b>Подтверждать сброс карьеры</b><small>Защита от случайного удаления сохранения.</small></span><input id="tfSettingReset" type="checkbox"></label>
-      <label class="tf-setting"><span><b>Уменьшить анимацию</b><small>Более спокойная работа интерфейса.</small></span><input id="tfSettingMotion" type="checkbox"></label>
-      '''
-if 'id="tfSettingReset"' not in html:
-    if calendar_setting not in html:
-        raise SystemExit("Could not locate calendar setting to extend the settings page")
-    html = html.replace(calendar_setting, extra_settings + calendar_setting, 1)
+# Provide a real destination for the Settings navigation entry.
+settings_page = """<section class="page" id="page-settings">
+  <div class="panel tf-settings-panel">
+    <h2>Настройки игры</h2>
+    <p class="muted">Параметры интерфейса и защиты сохранения. Изменения сохраняются автоматически.</p>
+    <label class="tf-setting"><span><b>Подтверждать сброс карьеры</b><small>Защита от случайного удаления сохранения.</small></span><input id="tfSettingReset" type="checkbox"></label>
+    <label class="tf-setting"><span><b>Уменьшить анимацию</b><small>Более спокойная работа интерфейса.</small></span><input id="tfSettingMotion" type="checkbox"></label>
+    <button type="button" class="secondary" id="tfSettingsReset">Сбросить настройки</button>
+    <div id="tfSettingsSaved" class="notice" aria-live="polite">Настройки загружаются…</div>
+  </div>
+</section>
+"""
+if 'id="page-settings"' not in html:
+    save_page = '<section class="page" id="page-save">'
+    if save_page not in html:
+        raise SystemExit("Could not locate save page to add a Settings destination")
+    html = html.replace(save_page, settings_page + "\\n" + save_page, 1)
 
 # A focused manager dashboard, inserted once below the main KPI row.
 dashboard = '''<section id="tfSmartDashboard" class="tf-smart-dashboard" aria-label="Панель менеджера">
