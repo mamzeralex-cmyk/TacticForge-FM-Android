@@ -103,11 +103,19 @@ style = r"""
 """
 # Expose the game's own page router so every entry point uses one navigation path.
 old_router = "function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));"
-new_router = "function showPage(name){if(!document.getElementById('page-'+name))return;window.TFNavigateToPage=showPage;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));"
+new_router = "function showPage(name){if(!document.getElementById('page-'+name))return;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));"
 if old_router in app:
     app = app.replace(old_router, new_router, 1)
 elif new_router not in app:
     raise SystemExit("Could not locate the original page router; refusing unsafe navigation patch")
+
+# Export the router immediately after its declaration, not from inside its first call.
+router_end = "if(name==='save')save()}"
+router_export = router_end + "\\nwindow.TFNavigateToPage=showPage;"
+if router_export not in app:
+    if router_end not in app:
+        raise SystemExit("Could not locate the end of the page router; refusing unsafe navigation patch")
+    app = app.replace(router_end, router_export, 1)
 app_path.write_text(app, encoding="utf-8")
 
 if 'id="tf-home-menu-redesign"' not in html:
