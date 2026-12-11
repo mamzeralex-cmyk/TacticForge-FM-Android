@@ -1456,6 +1456,37 @@ jobs:
                 button.type = "button";
 
                 button.classList.add("tf-fm-rail-btn");
+
+                // Bind a direct route to each original page button. This makes
+                // navigation deterministic after the native nav is moved into the FM rail.
+                if (!button._tfDirectPageRouteBound) {
+                  button._tfDirectPageRouteBound = true;
+                  button.addEventListener("click", function (ev) {
+                    var pageName = button.dataset.page;
+                    if (!pageName) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    ev.stopImmediatePropagation();
+                    try {
+                      if (typeof window.showPage === "function") {
+                        window.showPage(pageName);
+                      } else {
+                        document.querySelectorAll(".page").forEach(function (page) {
+                          page.classList.toggle("active", page.id === "page-" + pageName);
+                        });
+                        if (pageName === "squad" && typeof window.renderPlayers === "function") window.renderPlayers();
+                        if (pageName === "clubs" && typeof window.renderClubs === "function") window.renderClubs();
+                        if (pageName === "calendar" && typeof window.renderCalendar === "function") window.renderCalendar();
+                        if (pageName === "table" && typeof window.renderTable === "function") window.renderTable();
+                        if (pageName === "transfers" && typeof window.renderTransfers === "function") window.renderTransfers();
+                      }
+                      setActiveNav(button);
+                    } catch (navigationError) {
+                      console.error("TacticForge navigation failed for page:", pageName, navigationError);
+                    }
+                  }, true);
+                }
+
                 var navNames = {
                   home: "Обзор", clubs: "Клубы и лиги", squad: "Футболисты",
                   calendar: "Расписание матчей", table: "Турнирная таблица",
