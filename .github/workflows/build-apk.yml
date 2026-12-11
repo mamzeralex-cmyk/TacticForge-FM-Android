@@ -2184,7 +2184,7 @@ jobs:
           TF_GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          if [ -z "${TFA_ANDROID_SIGNING_BUNDLE:-}" ]; then
+          if [ -z "$TFA_ANDROID_SIGNING_BUNDLE" ]; then
             echo "::error::Missing repository secret TFA_ANDROID_SIGNING_BUNDLE. Add the provided signing bundle in Settings > Secrets and variables > Actions, then re-run this same workflow run."
             exit 1
           fi
@@ -2193,7 +2193,6 @@ jobs:
           import base64
           import json
           import os
-          import re
           from pathlib import Path
 
           app_dir = Path(os.environ["APP_DIR"])
@@ -2210,204 +2209,38 @@ jobs:
           if len(keystore_bytes) < 1000:
               raise SystemExit("Signing keystore data is unexpectedly small.")
 
-          keystore_path = app_dir / "tacticforge-upload-key.jks"
-          keystore_path.write_bytes(keystore_bytes)
-          keystore_path.chmod(0o600)
-
           gradle_file = app_dir / "build.gradle.kts"
           if not gradle_file.is_file():
               raise SystemExit("Expected Kotlin Gradle file not found: " + str(gradle_file))
           content = gradle_file.read_text(encoding="utf-8")
+          if 'applicationId = "com.mamzerov.tacticforge"' not in content:
+              raise SystemExit("Package ID mismatch; refusing to build a non-updatable APK.")
 
-          app_id_match = re.search(r'applicationId\\s*=\\s*"([^"]+)"', content)
-          if not app_id_match or app_id_match.group(1) != application_id:
-              raise SystemExit("Package ID mismatch; refusing to create a non-updatable APK.")
-
+          old_code = "versionCode = 20000"
+          if content.count(old_code) != 1:
+              raise SystemExit("Expected exactly one base versionCode 20000.")
           version_code = 20000 + run_number
-          content, code_count = re.subn(
-              r'(?m)^(\\s*)versionCode\\s*=\\s*\\d+\\s*        run: |
-          set -euo pipefail
-          APP_DIR="$APP_DIR" python3 - <<'PY'
-          import os
-          from pathlib import Path
+          content = content.replace(old_code, "versionCode = " + str(version_code), 1)
 
-          app_env = os.environ.get("APP_DIR")
-          if app_env:
-              app_dir = Path(app_env)
-          else:
-              found = sorted(Path("project").glob("**/app/build.gradle*"))
-              app_dir = found[0].parent if found else Path("project/app")
-
-          kts = app_dir / "build.gradle.kts"
-          groovy = app_dir / "build.gradle"
-          marker = "// TacticForge CI JVM 17 alignment"
-
-          if kts.is_file():
-              content = kts.read_text(encoding="utf-8")
-              if marker not in content:
-                  addition = f"""
-          {marker}
-          android {{
-              compileOptions {{
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }}
-              kotlinOptions {{
-                  jvmTarget = "17"
-              }}
-          }}
-          """
-                  kts.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
-          elif groovy.is_file():
-              content = groovy.read_text(encoding="utf-8")
-              if marker not in content:
-                  addition = f"""
-          {marker}
-          android {{
-              compileOptions {{
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }}
-              kotlinOptions {{
-                  jvmTarget = "17"
-              }}
-          }}
-          """
-                  groovy.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
-          PY
-
-      - name: Build debug APK
-        run: |
-          set -euo pipefail
-          cd "$GRADLE_DIR"
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew --no-daemon clean assembleDebug
-          else
-            gradle --no-daemon clean assembleDebug
-          fi
-
-      - name: Collect APK
-        run: |
-          set -euo pipefail
-          rm -rf artifacts
-          mkdir -p artifacts
-          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
-          test -n "$APK"
-          test -s "$APK"
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-          ls -lh artifacts/
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/TacticForge-FM-debug.apk
-          if-no-files-found: error
-,
-              lambda match: match.group(1) + "versionCode = " + str(version_code),
-              content,
-          )
-          if code_count != 1:
-              raise SystemExit("Expected exactly one versionCode in app/build.gradle.kts; found " + str(code_count))
-
+          old_name = 'versionName = "2.0.0"'
+          if content.count(old_name) != 1:
+              raise SystemExit("Expected exactly one base versionName 2.0.0.")
           version_name = "2.0." + str(run_number)
-          content, name_count = re.subn(
-              r'(?m)^(\\s*)versionName\\s*=\\s*"[^"]+"\\s*        run: |
-          set -euo pipefail
-          APP_DIR="$APP_DIR" python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          app_env = os.environ.get("APP_DIR")
-          if app_env:
-              app_dir = Path(app_env)
-          else:
-              found = sorted(Path("project").glob("**/app/build.gradle*"))
-              app_dir = found[0].parent if found else Path("project/app")
-
-          kts = app_dir / "build.gradle.kts"
-          groovy = app_dir / "build.gradle"
-          marker = "// TacticForge CI JVM 17 alignment"
-
-          if kts.is_file():
-              content = kts.read_text(encoding="utf-8")
-              if marker not in content:
-                  addition = f"""
-          {marker}
-          android {{
-              compileOptions {{
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }}
-              kotlinOptions {{
-                  jvmTarget = "17"
-              }}
-          }}
-          """
-                  kts.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
-          elif groovy.is_file():
-              content = groovy.read_text(encoding="utf-8")
-              if marker not in content:
-                  addition = f"""
-          {marker}
-          android {{
-              compileOptions {{
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }}
-              kotlinOptions {{
-                  jvmTarget = "17"
-              }}
-          }}
-          """
-                  groovy.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
-          PY
-
-      - name: Build debug APK
-        run: |
-          set -euo pipefail
-          cd "$GRADLE_DIR"
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew --no-daemon clean assembleDebug
-          else
-            gradle --no-daemon clean assembleDebug
-          fi
-
-      - name: Collect APK
-        run: |
-          set -euo pipefail
-          rm -rf artifacts
-          mkdir -p artifacts
-          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
-          test -n "$APK"
-          test -s "$APK"
-          cp "$APK" artifacts/TacticForge-FM-debug.apk
-          ls -lh artifacts/
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TacticForge-FM-Android-APK
-          path: artifacts/TacticForge-FM-debug.apk
-          if-no-files-found: error
-,
-              lambda match: match.group(1) + 'versionName = "' + version_name + '"',
-              content,
-          )
-          if name_count != 1:
-              raise SystemExit("Expected exactly one versionName in app/build.gradle.kts; found " + str(name_count))
+          content = content.replace(old_name, 'versionName = "' + version_name + '"', 1)
 
           marker = "// TacticForge stable APK signing"
           if marker in content:
               raise SystemExit("Stable signing block already exists; refusing to duplicate it.")
-          content += f"""
 
-          {marker}
-          android {{
-              signingConfigs {{
-                  create("tacticForgeStable") {{
+          keystore_path = app_dir / "tacticforge-upload-key.jks"
+          keystore_path.write_bytes(keystore_bytes)
+          keystore_path.chmod(0o600)
+
+          signing_block = """
+          // TacticForge stable APK signing
+          android {
+              signingConfigs {
+                  create("tacticForgeStable") {
                       storeFile = file("tacticforge-upload-key.jks")
                       storePassword = System.getenv("TF_SIGNING_STORE_PASSWORD")
                           ?: error("TF_SIGNING_STORE_PASSWORD is missing")
@@ -2416,22 +2249,22 @@ jobs:
                       keyPassword = System.getenv("TF_SIGNING_KEY_PASSWORD")
                           ?: error("TF_SIGNING_KEY_PASSWORD is missing")
                       storeType = "JKS"
-                  }}
-              }}
-              buildTypes {{
-                  getByName("debug") {{
+                  }
+              }
+              buildTypes {
+                  getByName("debug") {
                       signingConfig = signingConfigs.getByName("tacticForgeStable")
-                  }}
-              }}
-          }}
+                  }
+              }
+          }
           """
-          gradle_file.write_text(content, encoding="utf-8")
+          gradle_file.write_text(content.rstrip() + chr(10) + signing_block, encoding="utf-8")
 
           env_path = Path(os.environ["GITHUB_ENV"])
           with env_path.open("a", encoding="utf-8") as env:
-              env.write("TF_SIGNING_STORE_PASSWORD=" + secret["store_password"] + "\\n")
-              env.write("TF_SIGNING_KEY_ALIAS=" + secret["key_alias"] + "\\n")
-              env.write("TF_SIGNING_KEY_PASSWORD=" + secret["key_password"] + "\\n")
+              env.write("TF_SIGNING_STORE_PASSWORD=" + secret["store_password"] + chr(10))
+              env.write("TF_SIGNING_KEY_ALIAS=" + secret["key_alias"] + chr(10))
+              env.write("TF_SIGNING_KEY_PASSWORD=" + secret["key_password"] + chr(10))
 
           for key in ("store_password", "key_password"):
               print("::add-mask::" + secret[key])
@@ -2439,6 +2272,15 @@ jobs:
           print("Stable signing configured for " + application_id)
           print("APK version: " + version_name + " (versionCode " + str(version_code) + ")")
           PY
+
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
+          test -n "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Align Java and Kotlin JVM target to 17
         run: |
