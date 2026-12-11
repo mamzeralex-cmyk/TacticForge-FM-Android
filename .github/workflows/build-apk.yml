@@ -212,6 +212,34 @@ jobs:
               color: #f8fafc !important;
               box-shadow: inset 3px 0 #38bdf8 !important;
             }
+            /* Icon-only side rail: original navigation buttons stay in place. */
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn {
+              width: 52px !important;
+              min-width: 52px !important;
+              height: 52px !important;
+              min-height: 52px !important;
+              margin: 2px auto !important;
+              padding: 0 !important;
+              overflow: hidden !important;
+              display: flex !important;
+              align-items: center !important;
+              justify-content: center !important;
+              font-size: 0 !important;
+              line-height: 0 !important;
+              border-radius: 12px !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn::before {
+              font-size: 23px !important;
+              line-height: 1 !important;
+            }
+            #tfCareerNavGroup button[data-page="home"]::before { content: "⌂"; }
+            #tfCareerNavGroup button[data-page="clubs"]::before { content: "🏟"; }
+            #tfCareerNavGroup button[data-page="squad"]::before { content: "👥"; }
+            #tfCareerNavGroup button[data-page="calendar"]::before { content: "📅"; }
+            #tfCareerNavGroup button[data-page="table"]::before { content: "🏆"; }
+            #tfCareerNavGroup button[data-page="transfers"]::before { content: "⇄"; }
+            #tfCareerNavGroup button[data-page="save"]::before { content: "💾"; }
+
             #tf-career-match-modal {
               display: none;
               position: fixed;
@@ -591,6 +619,73 @@ jobs:
               font-size: clamp(17px,1.8vw,23px) !important;
               overflow-wrap: anywhere !important;
             }
+            #page-home .tf-manager-brief {
+              display: grid;
+              grid-template-columns: minmax(150px,1fr) minmax(160px,1.2fr) minmax(100px,.7fr);
+              align-items: center;
+              gap: 10px;
+              margin: 8px 0;
+              padding: 10px 13px;
+              border: 1px solid #2b4965;
+              border-radius: 12px;
+              background: linear-gradient(110deg,#102941,#0c1e31);
+            }
+            #page-home .tf-manager-label {
+              display: block;
+              margin-bottom: 4px;
+              color: #8ca9c2;
+              font-size: 9px;
+              font-weight: 850;
+              letter-spacing: .1em;
+              text-transform: uppercase;
+            }
+            #page-home .tf-manager-value {
+              color: #f1f8ff;
+              font-size: 17px;
+              font-weight: 850;
+              line-height: 1.2;
+            }
+            #page-home .tf-manager-sub {
+              margin-top: 3px;
+              color: #92abc1;
+              font-size: 10px;
+            }
+            #page-home .tf-manager-form {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 5px;
+              align-items: center;
+              min-height: 25px;
+            }
+            #page-home .tf-form-chip {
+              display: inline-flex;
+              width: 23px;
+              height: 23px;
+              align-items: center;
+              justify-content: center;
+              border-radius: 6px;
+              color: #fff;
+              font-size: 10px;
+              font-weight: 900;
+            }
+            #page-home .tf-form-chip.win { background: #15803d; }
+            #page-home .tf-form-chip.draw { background: #a16207; }
+            #page-home .tf-form-chip.loss { background: #b91c1c; }
+            #page-home .tf-manager-squad {
+              padding-left: 10px;
+              border-left: 1px solid #29445d;
+            }
+            @media (max-width: 560px) {
+              #page-home .tf-manager-brief {
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+                padding: 9px;
+              }
+              #page-home .tf-manager-squad {
+                padding-left: 0;
+                border-left: 0;
+              }
+            }
             #page-home .tf-overview-events {
               padding: 16px 18px !important;
               border: 1px solid #2b4965 !important;
@@ -638,6 +733,74 @@ jobs:
               #page-home .tf-overview-actions button { width: 100% !important; }
               #page-home .tf-overview-metrics { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
               #page-home .tf-overview-events { padding: 12px !important; }
+            }
+            /* Landscape manager dashboard: compact two-column layout. */
+            @media (orientation: landscape) and (min-width: 600px) {
+              #page-home .tf-overview-dashboard {
+                grid-template-columns: minmax(0,1.25fr) minmax(230px,.75fr) !important;
+                gap: 9px !important;
+                padding: 9px !important;
+                border-radius: 13px !important;
+              }
+              #page-home .tf-overview-copy {
+                min-height: 0 !important;
+                padding: 12px 15px !important;
+                border-radius: 11px !important;
+              }
+              #page-home #welcome {
+                font-size: clamp(20px,2.4vw,27px) !important;
+                margin: 4px 0 6px !important;
+              }
+              #page-home #clubSummary {
+                margin-bottom: 9px !important;
+                font-size: 11px !important;
+                line-height: 1.35 !important;
+              }
+              #page-home .tf-overview-actions {
+                flex-direction: row !important;
+                gap: 7px !important;
+              }
+              #page-home .tf-overview-actions button {
+                width: auto !important;
+                min-height: 36px !important;
+                padding: 6px 9px !important;
+                font-size: 11px !important;
+              }
+              #page-home .tf-overview-club-panel {
+                padding: 11px !important;
+                border-radius: 11px !important;
+              }
+              #page-home .tf-overview-club-panel h2 {
+                font-size: 14px !important;
+                margin-bottom: 7px !important;
+              }
+              #page-home #managedClub {
+                min-height: 34px !important;
+                padding: 6px 8px !important;
+                font-size: 11px !important;
+              }
+              #page-home #nextFixture {
+                margin: 7px 0 5px !important;
+                padding: 8px !important;
+                font-size: 10px !important;
+                line-height: 1.35 !important;
+              }
+              #page-home .tf-overview-metrics {
+                grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+                gap: 6px !important;
+                margin: 8px 0 !important;
+              }
+              #page-home .tf-overview-metrics .metric {
+                padding: 7px 8px !important;
+                border-radius: 9px !important;
+              }
+              #page-home .tf-overview-metrics .metric b {
+                font-size: 15px !important;
+                margin: 2px 0 !important;
+              }
+              #page-home .tf-overview-events {
+                padding: 10px 12px !important;
+              }
             }
             #tf-live-stage.hidden, #tf-prematch-stage.hidden {
               display: none;
@@ -1054,6 +1217,13 @@ jobs:
                 var button = buttons[i];
                 button.type = "button";
                 button.classList.add("tf-fm-rail-btn");
+                var navNames = {
+                  home: "Обзор", clubs: "Клубы и лиги", squad: "Футболисты",
+                  calendar: "Календарь", table: "Турнирная таблица",
+                  transfers: "Трансферы", save: "Сохранение"
+                };
+                button.title = navNames[button.dataset.page] || button.dataset.page;
+                button.setAttribute("aria-label", button.title);
                 movedButtons.push(button);
               }
 
@@ -1346,6 +1516,67 @@ jobs:
               if (movedButtons.length > 0) setActiveNav(movedButtons[0]);
             }
 
+            function ensureManagerBrief(home, metrics) {
+              if (!home || !metrics || document.getElementById("tfManagerBrief")) return;
+              var brief = document.createElement("section");
+              brief.id = "tfManagerBrief";
+              brief.className = "tf-manager-brief";
+              brief.innerHTML =
+                '<div><span class="tf-manager-label">Положение в лиге</span>' +
+                '<div class="tf-manager-value" id="tfManagerRank">—</div>' +
+                '<div class="tf-manager-sub" id="tfManagerPoints">Таблица обновится после матчей</div></div>' +
+                '<div><span class="tf-manager-label">Последние результаты</span>' +
+                '<div class="tf-manager-form" id="tfManagerForm"><span class="tf-manager-sub">Первые матчи впереди</span></div></div>' +
+                '<div class="tf-manager-squad"><span class="tf-manager-label">Состав</span>' +
+                '<div class="tf-manager-value" id="tfManagerSquad">—</div>' +
+                '<div class="tf-manager-sub">футболистов</div></div>';
+              if (metrics.parentNode) metrics.parentNode.insertBefore(brief, metrics.nextSibling);
+            }
+
+            function renderManagerBrief() {
+              var api = window.TFGame;
+              var rankEl = document.getElementById("tfManagerRank");
+              var pointsEl = document.getElementById("tfManagerPoints");
+              var formEl = document.getElementById("tfManagerForm");
+              var squadEl = document.getElementById("tfManagerSquad");
+              if (!api || !rankEl || !pointsEl || !formEl || !squadEl) return;
+              var state = api.state;
+              var world = typeof api.getWorld === "function" ? api.getWorld() : null;
+              if (!state || !world) return;
+              var club = (world.clubs || []).find(function (c) { return c.id === state.managedClubId; });
+              if (!club) return;
+              var rows = typeof api.sortedTable === "function" ? api.sortedTable(club.leagueId) : [];
+              rows = rows || [];
+              var rank = rows.findIndex(function (r) { return r.clubId === club.id; });
+              var stats = rank >= 0 ? rows[rank] : null;
+              if (stats && stats.played > 0) {
+                rankEl.textContent = (rank + 1) + " место";
+                pointsEl.textContent = stats.pts + " очков · " + stats.played + " матчей";
+              } else {
+                rankEl.textContent = "—";
+                pointsEl.textContent = "Сезон ещё не начался";
+              }
+              var players = (state.players || []).filter(function (p) { return p.clubId === club.id; });
+              squadEl.textContent = String(players.length);
+              var matches = ((state.schedule || {})[club.leagueId] || []).filter(function (m) {
+                return m.played && (m.homeId === club.id || m.awayId === club.id);
+              }).sort(function (a, b) { return a.date.localeCompare(b.date); }).slice(-5);
+              if (!matches.length) {
+                formEl.innerHTML = '<span class="tf-manager-sub">Первые матчи впереди</span>';
+              } else {
+                formEl.innerHTML = matches.map(function (m) {
+                  var homeSide = m.homeId === club.id;
+                  var scored = homeSide ? m.homeGoals : m.awayGoals;
+                  var conceded = homeSide ? m.awayGoals : m.homeGoals;
+                  var type = scored > conceded ? "win" : (scored === conceded ? "draw" : "loss");
+                  var letter = type === "win" ? "В" : (type === "draw" ? "Н" : "П");
+                  return '<span class="tf-form-chip ' + type + '" title="' +
+                    (homeSide ? "Дома" : "В гостях") + " · " + scored + ":" + conceded +
+                    '">' + letter + '</span>';
+                }).join("");
+              }
+            }
+
             function enhanceClubOverview() {
               var home = document.getElementById("page-home");
               if (!home) return;
@@ -1369,6 +1600,7 @@ jobs:
               if (actionRow && actionRow.contains(nextEvent)) actionRow.classList.add("tf-overview-actions");
 
               metrics.classList.add("tf-overview-metrics");
+              ensureManagerBrief(home, metrics);
               var eventsPanelOuter = eventsPanel.closest(".panel");
               if (eventsPanelOuter && eventsPanelOuter.parentElement === home) eventsPanelOuter.classList.add("tf-overview-events");
 
@@ -1385,7 +1617,12 @@ jobs:
               });
               obs.observe(document.body, { childList: true, subtree: true });
             }
-            setInterval(function () { syncCareerMenuToRail(); enhanceClubOverview(); }, 800);
+            renderManagerBrief();
+            setInterval(function () {
+              syncCareerMenuToRail();
+              enhanceClubOverview();
+              renderManagerBrief();
+            }, 1200);
 
             // Bind the real Next Match control explicitly. Do not intercept
             // unrelated buttons or rely on matching visible button text.
