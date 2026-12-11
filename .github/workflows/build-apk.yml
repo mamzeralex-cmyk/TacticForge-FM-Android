@@ -173,8 +173,44 @@ jobs:
             body.tf-fm-has-rail .layout {
               grid-template-columns: minmax(0, 1fr) !important;
             }
-            body.tf-fm-has-rail .layout > .nav {
-              display: none !important;
+            #tfCareerNavGroup > .nav.tf-fm-native-nav {
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: stretch !important;
+              justify-content: flex-start !important;
+              gap: 3px !important;
+              width: 100% !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              border: 0 !important;
+              background: transparent !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn {
+              width: 66px !important;
+              min-height: 38px !important;
+              flex: 0 0 auto !important;
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 2px !important;
+              margin: 0 !important;
+              padding: 3px 2px !important;
+              border: 0 !important;
+              border-radius: 6px !important;
+              background: transparent !important;
+              color: #94a3b8 !important;
+              font-size: 8.5px !important;
+              font-weight: 700 !important;
+              line-height: 1.1 !important;
+              text-align: center !important;
+              white-space: normal !important;
+              cursor: pointer !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn.active {
+              background: rgba(56, 189, 248, .14) !important;
+              color: #f8fafc !important;
+              box-shadow: inset 3px 0 #38bdf8 !important;
             }
             #tf-career-match-modal {
               display: none;
@@ -985,7 +1021,6 @@ jobs:
               { number: 18, name: "Резерв #18", rating: 72, pace: 70, passing: 68, shooting: 65, gk: 55 }
             ];
             var movedButtons = [];
-            var boundTargets = new WeakMap();
 
             function setActiveNav(btn) {
               var all = document.querySelectorAll("#tf-fm-rail .tf-fm-rail-btn");
@@ -994,66 +1029,31 @@ jobs:
               }
             }
 
-            function normalizeLabel(raw) {
-              return (raw || "")
-                .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
-                .replace(/\s+/g, " ")
-                .trim()
-                .toLowerCase();
-            }
-
-            function pickCardToHide(el) {
-              if (!el) return null;
-              var cur = el;
-              for (var d = 0; d < 3 && cur && cur.parentElement; d++) {
-                var p = cur.parentElement;
-                if (p === document.body || p.id === "tf-fm-rail" || p.id === "tf-career-match-modal") break;
-                var rect = p.getBoundingClientRect ? p.getBoundingClientRect() : null;
-                var ownRect = cur.getBoundingClientRect ? cur.getBoundingClientRect() : null;
-                if (rect && ownRect && rect.width > ownRect.width * 1.35 && p.children.length >= 2) {
-                  return cur;
-                }
-                cur = p;
-              }
-              return el.closest("button, a, [role='button']") || el;
-            }
-
             function syncCareerMenuToRail() {
               if (!careerNavGroup) return;
-              for (var i = 0; i < CAREER_LABELS.length; i++) {
-                var spec = CAREER_LABELS[i];
-                var target = document.querySelector('.nav button[data-page="' + spec.page + '"]');
-                if (!target) continue;
+              // Move the real app navigation element, not clones. Its original
+              // click listeners from app.js stay attached to the same buttons.
+              var nativeNav = document.querySelector(".layout > .nav") ||
+                document.querySelector("nav.nav");
+              if (!nativeNav) return;
 
-                var railBtn = careerNavGroup.querySelector('[data-tf-key="' + spec.key + '"]');
-                if (!railBtn) {
-                  railBtn = document.createElement("button");
-                  railBtn.type = "button";
-                  railBtn.setAttribute("data-tf-key", spec.key);
-                  railBtn.className = "tf-fm-rail-btn";
-                  railBtn.title = spec.label;
-                  railBtn.innerHTML = '<span class="ico">' + spec.ico + '</span><span>' + spec.label + '</span>';
-                  (function (button, pageButton) {
-                    button.addEventListener("click", function () {
-                      running = false;
-                      stopLoop();
-                      if (modal) modal.classList.remove("open");
-                      try {
-                        pageButton.click();
-                      } catch (e) {
-                        console.error("TacticForge navigation failed:", spec.page, e);
-                      }
-                      setActiveNav(button);
-                    });
-                  })(railBtn, target);
-                  careerNavGroup.appendChild(railBtn);
-                  movedButtons.push(railBtn);
-                }
-                if (spec.page === "home" && target.classList.contains("active")) {
-                  setActiveNav(railBtn);
-                }
+              nativeNav.classList.add("tf-fm-native-nav");
+              if (nativeNav.parentElement !== careerNavGroup) {
+                careerNavGroup.appendChild(nativeNav);
               }
-              if (movedButtons.length > 0 && careerNavSep) careerNavSep.style.display = "block";
+
+              var buttons = nativeNav.querySelectorAll("button[data-page]");
+              movedButtons = [];
+              for (var i = 0; i < buttons.length; i++) {
+                var button = buttons[i];
+                button.type = "button";
+                button.classList.add("tf-fm-rail-btn");
+                movedButtons.push(button);
+              }
+
+              var activeButton = nativeNav.querySelector("button[data-page].active");
+              if (activeButton) setActiveNav(activeButton);
+              if (buttons.length && careerNavSep) careerNavSep.style.display = "block";
             }
 
             function detectCareerInfo() {
@@ -1380,6 +1380,17 @@ jobs:
               obs.observe(document.body, { childList: true, subtree: true });
             }
             setInterval(function () { syncCareerMenuToRail(); enhanceClubOverview(); }, 800);
+
+            // Bind the real Next Match control explicitly. Do not intercept
+            // unrelated buttons or rely on matching visible button text.
+            var nextEventButton = document.getElementById("nextEvent");
+            if (nextEventButton) {
+              nextEventButton.addEventListener("click", function (ev) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                showPreMatchHub(true, false);
+              }, true);
+            }
 
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () { showPreMatchHub(false, true); });
