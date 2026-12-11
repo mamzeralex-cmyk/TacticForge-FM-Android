@@ -2273,15 +2273,6 @@ jobs:
           print("APK version: " + version_name + " (versionCode " + str(version_code) + ")")
           PY
 
-      - name: Verify APK signature
-        run: |
-          set -euo pipefail
-          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
-          test -n "$APK"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-
       - name: Align Java and Kotlin JVM target to 17
         run: |
           set -euo pipefail
@@ -2353,6 +2344,9 @@ jobs:
           APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
           test -n "$APK"
           test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           cp "$APK" artifacts/TacticForge-FM-debug.apk
           ls -lh artifacts/
 
