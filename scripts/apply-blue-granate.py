@@ -182,7 +182,7 @@ var dayBox=document.getElementById("dayEvents");
 function dateKey(y,m,d){return y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
 function matches(){return (state.matchArchive||[]).concat.apply([],Object.values(state.schedule||{}))}
 function matchAt(date){return matches().filter(function(m){return m.date===date&&(m.homeId===state.managedClubId||m.awayId===state.managedClubId)})}
-function isTraining(date){var dow=new Date(date+"T12:00:00Z").getUTCDay();return dow>=1&&dow<=5}
+function isTraining(date){var dow=new Date(date+"T12:00:00Z").getUTCDay();return dow===1}
 function windowDay(m,d){return (m===7)||(m===8&&d<=31)||(m===1)}
 function showDay(date){
  selectedDate=date;var y=Number(date.slice(0,4)),m=Number(date.slice(5,7)),d=Number(date.slice(8,10)),found=matchAt(date),notes=(state.calendarNotes||[]).filter(function(n){return n.date===date});

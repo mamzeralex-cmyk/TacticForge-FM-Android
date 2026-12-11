@@ -36,5 +36,16 @@ if old_api not in s:
     raise SystemExit("Could not locate TFGame API end; refusing unsafe patch.")
 s = s.replace(old_api, new_api, 1)
 
+
+# The simulation awards training XP only on Mondays; keep both calendar views accurate.
+old_training = "training=wd>=1&&wd<=5"
+new_training = "training=wd===1"
+if old_training in s:
+    if s.count(old_training) < 2:
+        raise SystemExit("Expected both calendar and day-detail training rules; refusing partial patch.")
+    s = s.replace(old_training, new_training)
+elif s.count(new_training) < 2:
+    raise SystemExit("Could not verify the Monday-only training rules.")
+
 app.write_text(s, encoding="utf-8")
 print("Patched career calendar: next match now opens on fixture day; 2D result can update the official schedule and table.")

@@ -125,6 +125,10 @@ for (const page of ["squad", "calendar", "table", "transfers"]) {
   assert.ok(homeMarkup[0].includes('data-tf-home-page="' + page + '"'), "Missing home shortcut: " + page);
 }
 assert.ok(html.includes('id="tf-home-menu-redesign"'), "Home menu visual redesign stylesheet is missing");
+const builtApp = fs.readFileSync(path.join(assets, "app.js"), "utf8");
+assert.ok((builtApp.match(/training=wd===1/g) || []).length >= 2, "Calendar and day details must show training only on Mondays");
+assert.ok(html.includes("function isTraining(date){var dow=new Date(date+\\"T12:00:00Z\\").getUTCDay();return dow===1;}"), "Annual calendar training markers must match the career simulation schedule");
+
 const homeRuntime = html.match(/<script id="tf-home-menu-runtime">([\s\S]*?)<\/script>/);
 assert.ok(homeRuntime, "Home menu navigation runtime is missing");
 let shortcutHandler;
