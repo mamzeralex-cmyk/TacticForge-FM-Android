@@ -212,6 +212,66 @@ jobs:
               color: #f8fafc !important;
               box-shadow: inset 3px 0 #38bdf8 !important;
             }
+            /* Real fixed left navigation: hide the old in-page menu and show dedicated rail buttons. */
+            .layout > nav.nav.tf-fm-native-nav {
+              display: none !important;
+            }
+            #tfCareerNavGroup {
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: flex-start !important;
+              gap: 7px !important;
+              width: 100% !important;
+            }
+            #tfCareerNavGroup > button.tf-fm-rail-btn {
+              position: relative !important;
+              display: flex !important;
+              flex: 0 0 auto !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 3px !important;
+              width: 58px !important;
+              min-width: 58px !important;
+              height: 50px !important;
+              min-height: 50px !important;
+              margin: 0 auto !important;
+              padding: 3px 1px !important;
+              border: 0 !important;
+              border-radius: 11px !important;
+              background: transparent !important;
+              color: #94a3b8 !important;
+              font-size: 0 !important;
+              line-height: 1 !important;
+              cursor: pointer !important;
+            }
+            #tfCareerNavGroup > button.tf-fm-rail-btn.active {
+              background: rgba(56, 189, 248, .16) !important;
+              color: #f8fafc !important;
+              box-shadow: inset 3px 0 #38bdf8 !important;
+            }
+            #tfCareerNavGroup > button.tf-fm-rail-btn .ico {
+              display: block !important;
+              font-size: 23px !important;
+              line-height: 1 !important;
+            }
+            #tfCareerNavGroup > button.tf-fm-rail-btn .tf-rail-label {
+              display: block !important;
+              color: inherit !important;
+              font-size: 9px !important;
+              line-height: 1 !important;
+              font-weight: 850 !important;
+              letter-spacing: 0 !important;
+            }
+            #tfCareerNavGroup > button.tf-fm-rail-btn[data-tf-rail-page="squad"] {
+              height: 58px !important;
+              min-height: 58px !important;
+              background: rgba(56, 189, 248, .08) !important;
+            }
+            #tfCareerNavGroup > button.tf-fm-rail-btn.tf-fm-new-career-hidden {
+              display: none !important;
+            }
             /* Club selection is hidden during an existing career and shown only in new-career setup. */
             #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn.tf-fm-new-career-hidden {
               display: none !important;
@@ -1460,86 +1520,95 @@ jobs:
 
             function syncCareerMenuToRail() {
               if (!careerNavGroup) return;
-              // Move the real app navigation element, not clones. Its original
-              // click listeners from app.js stay attached to the same buttons.
+              // Keep the original application nav in the DOM for its real showPage()
+              // handlers, but hide it. The visible controls are dedicated left-rail buttons.
               var nativeNav = document.querySelector(".layout > .nav") ||
                 document.querySelector("nav.nav");
               if (!nativeNav) return;
-
               nativeNav.classList.add("tf-fm-native-nav");
-              if (nativeNav.parentElement !== careerNavGroup) {
-                careerNavGroup.appendChild(nativeNav);
-              }
 
-              var buttons = nativeNav.querySelectorAll("button[data-page]");
+              var sourceButtons = nativeNav.querySelectorAll("button[data-page]");
+              var pageMeta = {
+                home: { icon: "⌂", title: "Обзор" },
+                clubs: { icon: "🏟", title: "Клубы и лиги" },
+                squad: { icon: "👥", title: "Состав" },
+                calendar: { icon: "📋", title: "Расписание" },
+                table: { icon: "🏆", title: "Турнирная таблица" },
+                transfers: { icon: "⇄", title: "Трансферы" },
+                save: { icon: "💾", title: "Сохранение" }
+              };
               movedButtons = [];
-              for (var i = 0; i < buttons.length; i++) {
-                var button = buttons[i];
-                button.type = "button";
 
-                button.classList.add("tf-fm-rail-btn");
-                if (button.dataset.page === "squad") {
-                  button.textContent = "Состав";
-                  button.title = "Состав — футболисты твоего клуба";
-                  button.setAttribute("aria-label", "Состав");
-                }
+              for (var i = 0; i < sourceButtons.length; i++) {
+                (function (sourceButton) {
+                  var pageName = sourceButton.dataset.page;
+                  var meta = pageMeta[pageName];
+                  if (!meta) return;
 
-                // Bind a direct route to each original page button. This makes
-                // navigation deterministic after the native nav is moved into the FM rail.
-                if (!button._tfDirectPageRouteBound) {
-                  button._tfDirectPageRouteBound = true;
-                  button.addEventListener("click", function (ev) {
-                    var pageName = button.dataset.page;
-                    if (!pageName) return;
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                    ev.stopImmediatePropagation();
-                    try {
-                      if (typeof window.showPage === "function") {
-                        window.showPage(pageName);
-                      } else {
-                        document.querySelectorAll(".page").forEach(function (page) {
-                          page.classList.toggle("active", page.id === "page-" + pageName);
-                        });
-                        if (pageName === "squad" && typeof window.renderPlayers === "function") window.renderPlayers();
-                        if (pageName === "clubs" && typeof window.renderClubs === "function") window.renderClubs();
-                        if (pageName === "calendar" && typeof window.renderCalendar === "function") window.renderCalendar();
-                        if (pageName === "table" && typeof window.renderTable === "function") window.renderTable();
-                        if (pageName === "transfers" && typeof window.renderTransfers === "function") window.renderTransfers();
-                      }
-                      setActiveNav(button);
-                    } catch (navigationError) {
-                      console.error("TacticForge navigation failed for page:", pageName, navigationError);
+                  var railButton = careerNavGroup.querySelector(
+                    'button[data-tf-rail-page="' + pageName + '"]'
+                  );
+                  if (!railButton) {
+                    railButton = document.createElement("button");
+                    railButton.type = "button";
+                    railButton.className = "tf-fm-rail-btn";
+                    railButton.dataset.tfRailPage = pageName;
+                    railButton.title = meta.title;
+                    railButton.setAttribute("aria-label", meta.title);
+
+                    var icon = document.createElement("span");
+                    icon.className = "ico";
+                    icon.textContent = meta.icon;
+                    railButton.appendChild(icon);
+
+                    if (pageName === "squad") {
+                      var label = document.createElement("span");
+                      label.className = "tf-rail-label";
+                      label.textContent = "Состав";
+                      railButton.appendChild(label);
                     }
-                  }, true);
-                }
 
-                var navNames = {
-                  home: "Обзор", clubs: "Клубы и лиги", squad: "Футболисты",
-                  calendar: "Расписание матчей", table: "Турнирная таблица",
-                  transfers: "Трансферы", save: "Сохранение"
-                };
-                button.title = navNames[button.dataset.page] || button.dataset.page;
-                if (button.dataset.page === "clubs") {
-                  var showClubPicker = false;
-                  try {
-                    showClubPicker = window.localStorage.getItem("tf_new_career_select_club") === "1";
-                  } catch (storageError) {}
-                  var activePage = document.querySelector(".page.active");
-                  if (showClubPicker && activePage && activePage.id !== "page-clubs") {
-                    try { window.localStorage.removeItem("tf_new_career_select_club"); } catch (storageError) {}
-                    showClubPicker = false;
+                    railButton.addEventListener("click", function (ev) {
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      var target = nativeNav.querySelector(
+                        'button[data-page="' + pageName + '"]'
+                      );
+                      if (!target) return;
+                      try {
+                        // This invokes the game's original app.js click handler,
+                        // including renderPlayers()/renderCalendar()/etc.
+                        target.click();
+                        setActiveNav(railButton);
+                      } catch (navigationError) {
+                        console.error("TacticForge page navigation failed:", pageName, navigationError);
+                      }
+                    });
+                    careerNavGroup.appendChild(railButton);
                   }
-                  button.classList.toggle("tf-fm-new-career-hidden", !showClubPicker);
-                  if (showClubPicker) button.title = "Выбрать клуб для новой карьеры";
-                }
-                button.setAttribute("aria-label", button.title);
-                movedButtons.push(button);
+
+                  if (pageName === "clubs") {
+                    var showClubPicker = false;
+                    try {
+                      showClubPicker = window.localStorage.getItem("tf_new_career_select_club") === "1";
+                    } catch (storageError) {}
+                    var activePage = document.querySelector(".page.active");
+                    if (showClubPicker && activePage && activePage.id !== "page-clubs") {
+                      try { window.localStorage.removeItem("tf_new_career_select_club"); } catch (storageError) {}
+                      showClubPicker = false;
+                    }
+                    railButton.classList.toggle("tf-fm-new-career-hidden", !showClubPicker);
+                    if (showClubPicker) railButton.title = "Выбрать клуб для новой карьеры";
+                  }
+
+                  if (sourceButton.classList.contains("active")) {
+                    setActiveNav(railButton);
+                  }
+                  movedButtons.push(railButton);
+                })(sourceButtons[i]);
               }
 
-              var activeButton = nativeNav.querySelector("button[data-page].active");
-              if (activeButton) setActiveNav(activeButton);
-              if (buttons.length && careerNavSep) careerNavSep.style.display = "block";
+              if (careerNavSep) careerNavSep.style.display = "none";
             }
 
             function detectCareerInfo() {
