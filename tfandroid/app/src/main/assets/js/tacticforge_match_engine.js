@@ -166,6 +166,7 @@
   }
 
   MatchEngine.prototype.setTeamTactic = function (side, cfg) {
+    var self = this;
     var tacticCfg = cfg || {};
     if (!this.tactics[side]) return;
     if (tacticCfg.formation && FORMATIONS[tacticCfg.formation]) {
@@ -178,6 +179,8 @@
         p.role = tpl.role;
         p.baseNormX = side === "home" ? tpl.homeX : 1 - tpl.homeX;
         p.baseNormY = tpl.homeY;
+        p.targetX = self.padX + p.baseNormX * self.pitchWidth;
+        p.targetY = self.padY + p.baseNormY * self.pitchHeight;
       });
     }
     if (tacticCfg.mentality && TACTIC_PROFILES[tacticCfg.mentality]) {
@@ -187,6 +190,54 @@
       this.getMinute() + "' Тактика (" + (side === "home" ? "ХОЗ" : "ГОС") + "): " +
       this.tactics[side].formation + " · " + TACTIC_PROFILES[this.tactics[side].mentality].label
     );
+  };
+
+  MatchEngine.prototype.substitutePlayer = function (side, outgoingId, incoming) {
+    if ((side !== "home" && side !== "away") || !incoming || !incoming.name) return false;
+    var playerIndex = -1;
+    for (var i = 0; i < this.players.length; i++) {
+      if (this.players[i].side === side && this.players[i].id === outgoingId) {
+        playerIndex = i;
+        break;
+      }
+    }
+    if (playerIndex < 0) return false;
+
+    var outgoing = this.players[playerIndex];
+    var rating = Number(incoming.rating || incoming.overall || 74);
+    var pace = Number(incoming.pace || incoming.speed || rating);
+    var passing = Number(incoming.passing || incoming.pass || rating);
+    var shooting = Number(incoming.shooting || incoming.shot || rating);
+    var gkSkill = Number(incoming.gk || incoming.reflexes || rating);
+    var role = outgoing.role;
+    var replacement = {
+      id: side + "-sub-" + String(incoming.number || (playerIndex + 12)),
+      side: side,
+      number: Number(incoming.number || outgoing.number),
+      name: String(incoming.name),
+      role: role,
+      baseNormX: outgoing.baseNormX,
+      baseNormY: outgoing.baseNormY,
+      x: outgoing.x,
+      y: outgoing.y,
+      targetX: outgoing.targetX,
+      targetY: outgoing.targetY,
+      speed: role === "GK"
+        ? 112 + (gkSkill - 75) * 0.65
+        : (142 + (pace - 75) * 0.95) * (isAttackerRole(role) ? 1.08 : 1.0),
+      rating: rating,
+      passing: passing,
+      shooting: shooting,
+      gkSkill: gkSkill
+    };
+
+    if (this.ball.ownerId === outgoing.id) this.ball.ownerId = replacement.id;
+    if (this.ball.passToId === outgoing.id) this.ball.passToId = replacement.id;
+    this.players[playerIndex] = replacement;
+    this.recordEvent(this.getMinute() + "' Замена (" + (side === "home" ? "ХОЗ" : "ГОС") +
+      "): " + outgoing.name + " → " + replacement.name);
+    this.draw();
+    return true;
   };
 
   MatchEngine.prototype.getProfile = function (side) {

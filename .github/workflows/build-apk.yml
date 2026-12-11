@@ -431,6 +431,57 @@ jobs:
               max-height: 95px;
               overflow-y: auto;
             }
+            .tf-live-tools {
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+              gap: 8px;
+              margin-top: 8px;
+            }
+            .tf-live-tool-card {
+              min-width: 0;
+              padding: 9px;
+              background: #0d1526;
+              border: 1px solid #334155;
+              border-radius: 7px;
+            }
+            .tf-live-tool-title {
+              margin-bottom: 7px;
+              color: #38bdf8;
+              font-size: 10px;
+              font-weight: 800;
+              letter-spacing: .6px;
+            }
+            .tf-live-tool-grid {
+              display: grid;
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+              gap: 7px;
+            }
+            .tf-live-tool-card label {
+              display: block;
+              min-width: 0;
+              color: #94a3b8;
+              font-size: 10px;
+            }
+            .tf-live-tool-card select {
+              display: block;
+              width: 100%;
+              min-width: 0;
+              margin-top: 4px;
+            }
+            .tf-live-tool-actions {
+              display: flex;
+              flex-wrap: wrap;
+              align-items: center;
+              gap: 7px;
+              margin-top: 8px;
+            }
+            .tf-live-tool-status {
+              color: #94a3b8;
+              font-size: 10px;
+            }
+            @media (max-width: 620px) {
+              .tf-live-tools { grid-template-columns: 1fr; }
+            }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -566,6 +617,46 @@ jobs:
                   <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
                 </div>
                 <canvas id="tfCareerCanvas" width="1050" height="680"></canvas>
+                <div class="tf-live-tools">
+                  <section class="tf-live-tool-card" aria-label="Замены">
+                    <div class="tf-live-tool-title">ЗАМЕНЫ · ДО 5 ЗА МАТЧ</div>
+                    <div class="tf-live-tool-grid">
+                      <label>Уходит
+                        <select id="tfSubOut" aria-label="Игрок, которого заменить"></select>
+                      </label>
+                      <label>Выходит
+                        <select id="tfSubIn" aria-label="Игрок со скамейки"></select>
+                      </label>
+                    </div>
+                    <div class="tf-live-tool-actions">
+                      <button id="tfApplySub" type="button">Сделать замену</button>
+                      <span id="tfSubStatus" class="tf-live-tool-status">Доступно 5 замен</span>
+                    </div>
+                  </section>
+                  <section class="tf-live-tool-card" aria-label="Тактика во время матча">
+                    <div class="tf-live-tool-title">ИЗМЕНИТЬ ТАКТИКУ ВО ВРЕМЯ МАТЧА</div>
+                    <div class="tf-live-tool-grid">
+                      <label>Расстановка
+                        <select id="tfLiveFormation">
+                          <option value="4-3-3">4-3-3</option>
+                          <option value="4-4-2">4-4-2</option>
+                          <option value="4-2-3-1">4-2-3-1</option>
+                        </select>
+                      </label>
+                      <label>Настрой
+                        <select id="tfLiveMentality">
+                          <option value="balanced">Баланс</option>
+                          <option value="attacking">Атака</option>
+                          <option value="defensive">Оборона</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="tf-live-tool-actions">
+                      <button id="tfApplyLiveTactic" type="button">Применить тактику</button>
+                      <span id="tfLiveTacticStatus" class="tf-live-tool-status">Можно менять по ходу игры</span>
+                    </div>
+                  </section>
+                </div>
                 <div id="tfLiveStats" class="tf-cm-stats">
                   <span>Владение: 50% — 50%</span>
                   <span>Удары: 0 — 0</span>
@@ -636,6 +727,14 @@ jobs:
             var statsEl = document.getElementById("tfLiveStats");
             var logEl = document.getElementById("tfLiveLog");
             var canvas = document.getElementById("tfCareerCanvas");
+            var subOutEl = document.getElementById("tfSubOut");
+            var subInEl = document.getElementById("tfSubIn");
+            var applySubBtn = document.getElementById("tfApplySub");
+            var subStatusEl = document.getElementById("tfSubStatus");
+            var liveFormationEl = document.getElementById("tfLiveFormation");
+            var liveMentalityEl = document.getElementById("tfLiveMentality");
+            var applyLiveTacticBtn = document.getElementById("tfApplyLiveTactic");
+            var liveTacticStatusEl = document.getElementById("tfLiveTacticStatus");
 
             var hubHeaderClub = document.getElementById("tfHubHeaderClub");
             var hubHeaderDate = document.getElementById("tfHubHeaderDate");
@@ -661,6 +760,18 @@ jobs:
             var matchCounter = 0;
             var currentRival = RIVALS[0];
             var currentClub = "Arsenal";
+            var engineMatchCounter = -1;
+            var substitutionsUsed = 0;
+            var availableBench = [];
+            var BENCH_TEMPLATE = [
+              { number: 12, name: "Резерв #12", rating: 75, pace: 72, passing: 70, shooting: 55, gk: 76 },
+              { number: 13, name: "Резерв #13", rating: 74, pace: 76, passing: 70, shooting: 68, gk: 55 },
+              { number: 14, name: "Резерв #14", rating: 76, pace: 73, passing: 77, shooting: 70, gk: 55 },
+              { number: 15, name: "Резерв #15", rating: 73, pace: 78, passing: 69, shooting: 74, gk: 55 },
+              { number: 16, name: "Резерв #16", rating: 75, pace: 77, passing: 72, shooting: 76, gk: 55 },
+              { number: 17, name: "Резерв #17", rating: 74, pace: 75, passing: 73, shooting: 72, gk: 55 },
+              { number: 18, name: "Резерв #18", rating: 72, pace: 70, passing: 68, shooting: 65, gk: 55 }
+            ];
             var movedButtons = [];
             var boundTargets = new WeakMap();
 
@@ -875,7 +986,97 @@ jobs:
               rafId = requestAnimationFrame(stepFrame);
             }
 
+            function addSelectOption(selectEl, value, label) {
+              if (!selectEl) return;
+              var option = document.createElement("option");
+              option.value = String(value);
+              option.textContent = label;
+              selectEl.appendChild(option);
+            }
+
+            function populateSubstitutionControls() {
+              if (!engine || !subOutEl || !subInEl) return;
+              subOutEl.innerHTML = "";
+              subInEl.innerHTML = "";
+              var onPitch = engine.players.filter(function (player) { return player.side === "home"; });
+              onPitch.forEach(function (player) {
+                addSelectOption(subOutEl, player.id,
+                  "#" + player.number + " " + player.name + " · " + player.role);
+              });
+              availableBench.forEach(function (player) {
+                addSelectOption(subInEl, player.number,
+                  "#" + player.number + " " + player.name);
+              });
+              if (subStatusEl) {
+                subStatusEl.textContent = "Использовано " + substitutionsUsed + "/5 · осталось " + availableBench.length;
+              }
+              if (applySubBtn) applySubBtn.disabled = substitutionsUsed >= 5 || !availableBench.length;
+            }
+
+            function applySubstitution() {
+              if (!engine || typeof engine.substitutePlayer !== "function") {
+                if (subStatusEl) subStatusEl.textContent = "Движок матча не готов";
+                return;
+              }
+              if (substitutionsUsed >= 5) {
+                if (subStatusEl) subStatusEl.textContent = "Лимит замен исчерпан";
+                return;
+              }
+              var outgoing = engine.players.filter(function (player) {
+                return player.side === "home" && player.id === subOutEl.value;
+              })[0];
+              var incomingIndex = availableBench.findIndex(function (player) {
+                return String(player.number) === subInEl.value;
+              });
+              if (!outgoing || incomingIndex < 0) {
+                if (subStatusEl) subStatusEl.textContent = "Выбери обоих игроков";
+                return;
+              }
+              var incoming = availableBench[incomingIndex];
+              if (!engine.substitutePlayer("home", outgoing.id, incoming)) {
+                if (subStatusEl) subStatusEl.textContent = "Не удалось выполнить замену";
+                return;
+              }
+              availableBench.splice(incomingIndex, 1);
+              substitutionsUsed += 1;
+              populateSubstitutionControls();
+              if (subStatusEl) subStatusEl.textContent = "Замена выполнена · " + substitutionsUsed + "/5";
+            }
+
+            function applyLiveTactic() {
+              if (!engine || typeof engine.setTeamTactic !== "function") {
+                if (liveTacticStatusEl) liveTacticStatusEl.textContent = "Сначала начни матч";
+                return;
+              }
+              var formation = liveFormationEl ? liveFormationEl.value : "4-3-3";
+              var mentality = liveMentalityEl ? liveMentalityEl.value : "balanced";
+              engine.setTeamTactic("home", { formation: formation, mentality: mentality });
+              if (selForm) selForm.value = formation;
+              if (selMent) selMent.value = mentality;
+              if (liveTacticStatusEl) liveTacticStatusEl.textContent = formation + " · " +
+                (mentality === "attacking" ? "Атака" : mentality === "defensive" ? "Оборона" : "Баланс");
+              if (!running && typeof engine.draw === "function") engine.draw();
+              syncHud(engine.getSnapshot());
+              populatePreMatchHub();
+            }
+
             function start2DMatch() {
+              if (engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён") {
+                if (prematchStage) prematchStage.classList.add("hidden");
+                if (liveStage) liveStage.classList.remove("hidden");
+                if (switchHubBtn) switchHubBtn.style.display = "inline-block";
+                if (start2DBtn) start2DBtn.style.display = "none";
+                setActiveNav(navMatch);
+                running = true;
+                if (toggleBtn) toggleBtn.textContent = "Пауза";
+                if (statusEl) statusEl.textContent = "Матч идёт";
+                lastTs = performance.now();
+                if (!rafId) rafId = requestAnimationFrame(stepFrame);
+                if (engine && typeof engine.draw === "function") engine.draw();
+                syncHud(engine.getSnapshot());
+                populateSubstitutionControls();
+                return;
+              }
               stopLoop();
               if (matchCounter === 0) matchCounter = 1;
               populatePreMatchHub();
@@ -915,6 +1116,18 @@ jobs:
                 },
                 onStateChange: syncHud
               }) : null;
+
+              engineMatchCounter = matchCounter;
+              substitutionsUsed = 0;
+              availableBench = BENCH_TEMPLATE.map(function (player) {
+                return {
+                  number: player.number, name: player.name, rating: player.rating,
+                  pace: player.pace, passing: player.passing, shooting: player.shooting, gk: player.gk
+                };
+              });
+              if (liveFormationEl) liveFormationEl.value = selForm ? selForm.value : "4-3-3";
+              if (liveMentalityEl) liveMentalityEl.value = selMent ? selMent.value : "balanced";
+              populateSubstitutionControls();
 
               fx = null;
               if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
@@ -980,6 +1193,9 @@ jobs:
                 speedBtn.textContent = speed + "x";
               });
             }
+
+            if (applySubBtn) applySubBtn.addEventListener("click", applySubstitution);
+            if (applyLiveTacticBtn) applyLiveTacticBtn.addEventListener("click", applyLiveTactic);
 
             if (selForm) {
               selForm.addEventListener("change", function () {
