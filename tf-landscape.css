@@ -144,8 +144,10 @@ body.tf-fm-has-rail {
   right: 0 !important;
   bottom: 0 !important;
   left: 78px !important;
-  width: 100% !important;
+  right: 0 !important;
+  width: calc(100% - 78px) !important;
   max-width: none !important;
+  box-sizing: border-box !important;
   margin: 0 !important;
   padding: 10px !important;
   overflow-x: hidden !important;
@@ -171,7 +173,7 @@ body.tf-fm-has-rail {
   top: 0;
   z-index: 5;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -197,7 +199,8 @@ body.tf-fm-has-rail {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .tf-cm-box button,
@@ -332,6 +335,9 @@ body.tf-fm-has-rail {
   #tf-career-match-modal {
     top: 0 !important;
     left: 68px !important;
+    right: 0 !important;
+    width: calc(100% - 68px) !important;
+    box-sizing: border-box !important;
     padding: 6px !important;
   }
 

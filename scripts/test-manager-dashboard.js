@@ -152,3 +152,9 @@ assert.strictEqual(typeof shortcutHandler, "function", "Home shortcut click hand
 shortcutHandler();
 assert.strictEqual(shortcutClicked, true, "Home shortcut did not navigate to the requested section");
 console.log("SMART DASHBOARD TEST PASSED: shared page router, dashboard data, home shortcuts and settings persistence.");
+
+const landscapeCss = fs.readFileSync(path.join(__dirname, "..", "tf-landscape.css"), "utf8");
+assert.ok(landscapeCss.includes("width: calc(100% - 78px) !important;"), "Match panel must account for the 78px desktop navigation rail");
+assert.ok(landscapeCss.includes("width: calc(100% - 68px) !important;"), "Match panel must account for the 68px compact landscape navigation rail");
+assert.ok(/\.tf-cm-topbar\s*\{[^}]*flex-wrap:\s*wrap/s.test(landscapeCss), "Match top bar must wrap on narrow landscape screens");
+assert.ok(/\.tf-cm-actions\s*\{[^}]*flex-wrap:\s*wrap/s.test(landscapeCss), "Match action buttons must wrap instead of clipping");
