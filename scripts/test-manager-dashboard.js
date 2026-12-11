@@ -151,6 +151,11 @@ vm.runInNewContext(homeRuntime[1], {
 assert.strictEqual(typeof shortcutHandler, "function", "Home shortcut click handler was not attached");
 shortcutHandler();
 assert.strictEqual(shortcutClicked, true, "Home shortcut did not navigate to the requested section");
+
+assert.ok(/#tf-career-match-modal:not\(\.open\)\s*\{[^}]*pointer-events:\s*none\s*!important/s.test(landscapeCss), "Closed match overlay must never intercept taps");
+assert.ok(/#tf-career-match-modal\.open\s*\{[^}]*pointer-events:\s*auto\s*!important/s.test(landscapeCss), "Open match overlay must receive taps");
+assert.ok(/body button,[\s\S]*?touch-action:\s*manipulation/s.test(landscapeCss), "Game controls must support reliable Android WebView touch input");
+
 console.log("SMART DASHBOARD TEST PASSED: shared page router, dashboard data, home shortcuts and settings persistence.");
 
 const landscapeCss = fs.readFileSync(path.join(__dirname, "..", "tf-landscape.css"), "utf8");
