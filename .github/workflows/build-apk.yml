@@ -1396,60 +1396,41 @@ jobs:
 
             function syncCareerMenuToRail() {
               if (!careerNavGroup) return;
-              var nodes = document.querySelectorAll("button, a, [role='button'], div, span, li");
+              var pageByKey = {
+                "обзор": "home",
+                "клубы и лиги": "clubs",
+                "футболисты": "squad",
+                "календарь": "calendar",
+                "турнирная таблица": "table",
+                "трансферы": "transfers",
+                "сохранение": "save"
+              };
 
-              for (var i = 0; i < CAREER_LABELS.length; i++) {
-                var spec = CAREER_LABELS[i];
-                var target = null;
+              CAREER_LABELS.forEach(function (spec) {
+                var page = pageByKey[spec.key];
+                if (!page) return;
+                var target = document.querySelector('.nav button[data-page="' + page + '"]');
+                if (!target) return;
 
-                for (var j = 0; j < nodes.length; j++) {
-                  var el = nodes[j];
-                  if (el.closest("#tf-fm-rail") || el.closest("#tf-career-match-modal")) continue;
-                  var norm = normalizeLabel(el.textContent);
-                  if (norm === spec.key && el.children.length <= 4) {
-                    target = el.closest("button, a, [role='button']") || el;
-                    break;
-                  }
-                }
-
-                if (target) {
-                  var cardToHide = pickCardToHide(target);
-                  if (cardToHide && !cardToHide.closest("#tf-fm-rail") && !cardToHide.closest("#tf-career-match-modal")) {
-                    cardToHide.classList.add("tf-fm-hidden-item");
-                  }
-
-                  var existingBtn = careerNavGroup.querySelector('[data-tf-key="' + spec.key + '"]');
-                  if (!existingBtn) {
-                    var btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.setAttribute("data-tf-key", spec.key);
-                    btn.className = "tf-fm-rail-btn" + (movedButtons.length === 0 ? " active" : "");
-                    btn.title = spec.label;
-                    btn.innerHTML = '<span class="ico">' + spec.ico + '</span><span>' + spec.label + '</span>';
-                    (function (railBtn) {
-                      railBtn.addEventListener("click", function () {
-                        running = false;
-                        stopLoop();
-                        if (modal) modal.classList.remove("open");
-                        setActiveNav(railBtn);
-                        var liveTarget = boundTargets.get(railBtn);
-                        if (liveTarget) {
-                          var wasHidden = liveTarget.classList.contains("tf-fm-hidden-item");
-                          if (wasHidden) liveTarget.classList.remove("tf-fm-hidden-item");
-                          try {
-                            liveTarget.click();
-                          } catch (e) {}
-                          if (wasHidden) liveTarget.classList.add("tf-fm-hidden-item");
-                        }
-                      });
-                    })(btn);
-                    careerNavGroup.appendChild(btn);
-                    movedButtons.push(btn);
-                    existingBtn = btn;
-                  }
-                  boundTargets.set(existingBtn, target);
-                }
-              }
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.setAttribute("data-tf-key", spec.key);
+                btn.setAttribute("data-tf-page", page);
+                btn.className = "tf-fm-rail-btn" + (page === "home" ? " active" : "");
+                btn.title = spec.label;
+                btn.innerHTML = '<span class="ico">' + spec.ico + '</span><span>' + spec.label + '</span>';
+                btn.addEventListener("click", function () {
+                  running = false;
+                  stopLoop();
+                  if (modal) modal.classList.remove("open");
+                  setActiveNav(btn);
+                  // Delegate to the original app.js navigation handler; do not hide,
+                  // move, or synthesize clicks on unrelated page elements.
+                  target.click();
+                });
+                careerNavGroup.appendChild(btn);
+                movedButtons.push(btn);
+              });
 
               if (movedButtons.length > 0 && careerNavSep) {
                 careerNavSep.style.display = "block";
@@ -2151,6 +2132,39 @@ jobs:
           PY
           node --check /tmp/tf-smart-dashboard-runtime.js
           node scripts/test-manager-dashboard.js "$ASSETS_DIR"
+          node - "$ASSETS_DIR/app.js" <<'NODE'
+          const fs = require("fs");
+          const vm = require("vm");
+          const source = fs.readFileSync(process.argv[2], "utf8");
+          const match = source.match(/function showPage\(name\)\{[\s\S]*?\}\s*function initSelects\(/);
+          if (!match) throw new Error("Cannot extract the real showPage router");
+          const router = match[0].replace(/\s*function initSelects\([\s\S]*$/, "");
+          const names = ["home", "clubs", "squad", "calendar", "table", "transfers", "save"];
+          const pages = names.map(name => ({id:"page-"+name, classList:{active:false,toggle(k,v){if(k==="active")this.active=!!v;}}}));
+          const nav = names.map(name => ({dataset:{page:name},classList:{active:false,toggle(k,v){if(k==="active")this.active=!!v;}}}));
+          const calls = [];
+          const context = {
+            window: {},
+            document: {
+              getElementById(id){return pages.find(p=>p.id===id)||null;},
+              querySelectorAll(selector){return selector===".page"?pages:selector===".nav button"?nav:[];}
+            },
+            renderClubs(){calls.push("clubs");}, renderPlayers(){calls.push("squad");},
+            renderCalendar(){calls.push("calendar");}, renderTable(){calls.push("table");},
+            renderTransfers(){calls.push("transfers");}, save(){calls.push("save");}
+          };
+          vm.runInNewContext(router, context);
+          for (const name of names) {
+            context.window.TFNavigateToPage(name);
+            const active = pages.filter(p=>p.classList.active).map(p=>p.id);
+            if (active.length!==1 || active[0]!=="page-"+name) throw new Error("Wrong active page after navigation to "+name+": "+active.join(","));
+            const activeNav = nav.filter(b=>b.classList.active);
+            if (activeNav.length!==1 || activeNav[0].dataset.page!==name) throw new Error("Wrong active nav item for "+name);
+          }
+          context.window.TFNavigateToPage("missing-page");
+          if (pages.filter(p=>p.classList.active).length!==1) throw new Error("Invalid route changed active page state");
+          console.log("REAL PAGE ROUTER TEST PASSED: all 7 sections open independently.");
+          NODE
 
       - name: Apply landscape-first Android and WebView layout
         run: |
