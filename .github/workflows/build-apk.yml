@@ -384,111 +384,119 @@ jobs:
               font-size: 12px;
               color: #cbd5e1;
             }
-            /* TacticForge club overview — full dashboard redesign */
+            /* Structural club overview layout */
             .tf-overview-dashboard {
-              position: relative !important;
-              isolation: isolate;
-              overflow: hidden !important;
-              padding: 22px 26px !important;
-              border: 1px solid #294966 !important;
-              border-radius: 20px !important;
-              background:
-                radial-gradient(ellipse at 92% 8%, rgba(39,112,151,.24), transparent 34%),
-                linear-gradient(128deg, #102b43 0%, #142d48 48%, #0c1d31 100%) !important;
-              box-shadow: 0 16px 38px rgba(0,0,0,.24), inset 0 1px 0 rgba(183,220,246,.08) !important;
+              padding: 18px 22px !important;
+              border: 1px solid #294965 !important;
+              border-radius: 18px !important;
+              background: linear-gradient(145deg,#102b43 0%,#142e49 54%,#0b1c2f 100%) !important;
+              box-shadow: 0 14px 34px rgba(0,0,0,.24) !important;
             }
-            .tf-overview-dashboard:before {
-              content: "";
-              position: absolute;
-              z-index: -1;
-              left: 0; top: 0; bottom: 0;
-              width: 4px;
-              background: linear-gradient(180deg,#52e0a1,#36a9e8);
-            }
-            .tf-overview-dashboard h1,
-            .tf-overview-dashboard h2,
-            .tf-overview-dashboard h3 {
-              color: #f0f7ff !important;
-              letter-spacing: -.025em;
-              line-height: 1.12 !important;
-              margin: 0 0 9px !important;
-            }
-            .tf-overview-dashboard p {
-              color: #a9bfd2 !important;
-              line-height: 1.4 !important;
-              margin: 4px 0 12px !important;
-            }
-            .tf-overview-dashboard .tf-overview-title {
-              font-size: clamp(25px, 2.5vw, 38px) !important;
-              font-weight: 800 !important;
-            }
-            .tf-overview-dashboard .tf-overview-meta {
-              color: #a8c0d4 !important;
-              font-size: 14px !important;
-            }
-            .tf-overview-dashboard .tf-overview-actions {
+            .tf-overview-hero {
               display: grid !important;
-              grid-template-columns: minmax(0,1.15fr) minmax(0,1fr) !important;
-              gap: 12px !important;
-              margin: 18px 0 2px !important;
-              align-items: stretch !important;
+              grid-template-columns: minmax(0,1.2fr) minmax(280px,.8fr) !important;
+              align-items: center !important;
+              gap: 22px !important;
+              padding: 22px 24px !important;
+              min-height: 174px !important;
+              border: 1px solid #345773 !important;
+              border-radius: 16px !important;
+              background:
+                radial-gradient(circle at 80% 10%,rgba(55,147,185,.24),transparent 35%),
+                linear-gradient(115deg,#0b2034,#173650 65%,#10273e) !important;
+              position: relative !important;
+              overflow: hidden !important;
             }
-            .tf-overview-dashboard .tf-overview-actions button,
-            .tf-overview-dashboard .tf-overview-actions a {
-              min-height: 54px !important;
-              border-radius: 12px !important;
-              font-size: 15px !important;
+            .tf-overview-hero:after {
+              content: "CLUB OVERVIEW";
+              position: absolute;
+              right: 18px;
+              top: 12px;
+              color: rgba(179,213,235,.16);
+              font-size: 10px;
+              font-weight: 800;
+              letter-spacing: .22em;
+              pointer-events: none;
+            }
+            .tf-overview-copy { min-width: 0; position: relative; z-index: 1; }
+            .tf-overview-copy h1,
+            .tf-overview-copy h2,
+            .tf-overview-copy h3,
+            .tf-overview-copy [role="heading"] {
+              margin: 0 0 10px !important;
+              color: #f2f8ff !important;
+              font-size: clamp(25px,2.4vw,36px) !important;
               font-weight: 800 !important;
-              letter-spacing: .01em;
-              box-shadow: 0 5px 14px rgba(0,0,0,.16);
-              transition: transform .15s ease, filter .15s ease;
+              line-height: 1.12 !important;
+              letter-spacing: -.03em !important;
             }
-            .tf-overview-dashboard .tf-overview-actions button:first-child {
-              background: linear-gradient(105deg,#39d99a,#54e3aa) !important;
-              color: #062b25 !important;
-              border: 1px solid rgba(151,255,207,.35) !important;
+            .tf-overview-copy p,
+            .tf-overview-copy .tf-overview-meta {
+              margin: 0 !important;
+              color: #a9bfd2 !important;
+              font-size: 14px !important;
+              line-height: 1.45 !important;
             }
-            .tf-overview-dashboard .tf-overview-actions button:last-child {
-              background: linear-gradient(105deg,#294764,#345a7c) !important;
-              color: #eff7ff !important;
-              border: 1px solid #426584 !important;
+            .tf-overview-actions {
+              display: grid !important;
+              grid-template-columns: 1fr !important;
+              gap: 9px !important;
+              min-width: 0 !important;
+              margin: 0 !important;
+              position: relative;
+              z-index: 1;
             }
-            .tf-overview-dashboard .tf-overview-actions button:active,
-            .tf-overview-dashboard .tf-overview-actions a:active {
-              transform: translateY(1px);
-              filter: brightness(1.12);
+            .tf-overview-actions button,
+            .tf-overview-actions a {
+              width: 100% !important;
+              min-height: 49px !important;
+              border-radius: 10px !important;
+              font-size: 14px !important;
+              font-weight: 800 !important;
+              box-shadow: 0 5px 13px rgba(0,0,0,.18);
+            }
+            .tf-overview-actions button:first-child {
+              background: linear-gradient(100deg,#35d69a,#58e4ae) !important;
+              color: #062b24 !important;
+              border: 1px solid #65e9b5 !important;
+            }
+            .tf-overview-actions button:last-child {
+              background: #294966 !important;
+              color: #f2f8ff !important;
+              border: 1px solid #456987 !important;
             }
             .tf-overview-dashboard .tf-overview-section {
-              margin-top: 16px !important;
-              padding: 16px 18px !important;
-              border: 1px solid rgba(94,133,166,.38) !important;
-              border-radius: 15px !important;
-              background: linear-gradient(145deg,rgba(8,24,41,.78),rgba(17,39,61,.86)) !important;
-              box-shadow: inset 0 1px 0 rgba(202,231,255,.04);
+              margin-top: 14px !important;
+              padding: 15px 17px !important;
+              border: 1px solid #294762 !important;
+              border-radius: 13px !important;
+              background: linear-gradient(140deg,#0d2136,#122b43) !important;
             }
             .tf-overview-dashboard .tf-overview-section h2,
             .tf-overview-dashboard .tf-overview-section h3 {
-              font-size: 19px !important;
-              margin-bottom: 12px !important;
-            }
-            .tf-overview-dashboard .tf-overview-section .grid,
-            .tf-overview-dashboard .tf-overview-section [class*="grid"] {
-              gap: 9px !important;
+              color: #e8f3fc !important;
+              font-size: 18px !important;
+              margin: 0 0 10px !important;
             }
             .tf-overview-dashboard .tf-overview-section .stat,
             .tf-overview-dashboard .tf-overview-section [class*="stat"] {
-              border: 1px solid #294762 !important;
-              border-radius: 11px !important;
-              background: #102840 !important;
-              padding: 11px 13px !important;
+              border: 1px solid #2a4964 !important;
+              border-radius: 10px !important;
+              background: #102941 !important;
+              padding: 10px 12px !important;
             }
             .tf-overview-empty-leagues { display: none !important; }
             #tfOverviewQuickbar { display: none !important; }
             @media (max-width: 900px) {
-              .tf-overview-dashboard { padding: 16px 17px !important; border-radius: 15px !important; }
-              .tf-overview-dashboard .tf-overview-actions { gap: 8px !important; margin-top: 13px !important; }
-              .tf-overview-dashboard .tf-overview-actions button { min-height: 48px !important; font-size: 13px !important; padding: 8px !important; }
-              .tf-overview-dashboard .tf-overview-section { padding: 12px !important; }
+              .tf-overview-dashboard { padding: 12px !important; }
+              .tf-overview-hero {
+                grid-template-columns: minmax(0,1fr) !important;
+                gap: 14px !important;
+                padding: 17px !important;
+                min-height: 0 !important;
+              }
+              .tf-overview-actions { grid-template-columns: 1fr 1fr !important; }
+              .tf-overview-actions button { min-height: 46px !important; font-size: 12px !important; padding: 7px !important; }
             }
             #tf-live-stage.hidden, #tf-prematch-stage.hidden {
               display: none;
@@ -1272,67 +1280,63 @@ jobs:
                 if (!dayBtn && label.indexOf("следующий день") !== -1) dayBtn = control;
                 if (!matchBtn && /следующ(?:ий|ему)\s+матч/.test(label)) matchBtn = control;
               }
+              if (!dayBtn || !matchBtn) return;
 
-              var headings = document.querySelectorAll("h1, h2, h3, [role='heading']");
-              var clubHeading = null;
-              for (var h = 0; h < headings.length; h++) {
-                var heading = headings[h];
-                if (heading.closest("#tf-fm-rail") || heading.closest("#tf-career-match-modal")) continue;
-                if (/premier league/i.test(heading.textContent || "")) {
-                  clubHeading = heading;
+              var titleNode = null;
+              var candidates = document.querySelectorAll("h1,h2,h3,[role='heading'],div,span,strong");
+              for (var h = 0; h < candidates.length; h++) {
+                var candidate = candidates[h];
+                if (candidate.closest("#tf-fm-rail") || candidate.closest("#tf-career-match-modal")) continue;
+                if (candidate.children.length > 3) continue;
+                if (/premier league|la liga|bundesliga|serie a|ligue 1/i.test(candidate.textContent || "")) {
+                  titleNode = candidate;
                   break;
                 }
               }
+              if (!titleNode) return;
 
-              if (clubHeading && dayBtn && matchBtn) {
-                var dashboard = clubHeading;
-                for (var depth = 0; depth < 8 && dashboard.parentElement; depth++) {
-                  if (dashboard.contains(dayBtn) && dashboard.contains(matchBtn)) break;
-                  dashboard = dashboard.parentElement;
+              var actionBox = dayBtn.parentElement;
+              while (actionBox && actionBox !== document.body && !actionBox.contains(matchBtn)) actionBox = actionBox.parentElement;
+              if (!actionBox || actionBox === document.body) return;
+
+              var dashboard = titleNode;
+              while (dashboard && dashboard !== document.body && !dashboard.contains(dayBtn)) dashboard = dashboard.parentElement;
+              if (!dashboard || dashboard === document.body || !dashboard.contains(matchBtn)) return;
+              if (dashboard.closest("#tf-fm-rail") || dashboard.closest("#tf-career-match-modal")) return;
+
+              dashboard.classList.add("tf-overview-dashboard");
+              var hero = dashboard.querySelector(":scope > .tf-overview-hero");
+              if (!hero) {
+                hero = document.createElement("section");
+                hero.className = "tf-overview-hero";
+                var copy = document.createElement("div");
+                copy.className = "tf-overview-copy";
+                var parent = titleNode.parentElement;
+                if (parent && parent !== dashboard && parent.children.length <= 3) {
+                  hero.insertBefore(copy, null);
+                  copy.appendChild(titleNode);
+                  var desc = titleNode.nextElementSibling;
+                  if (desc && desc !== actionBox && !desc.contains(dayBtn) && desc.children.length <= 3 &&
+                      /london|stadium|управляешь клубом/i.test(desc.textContent || "")) copy.appendChild(desc);
+                } else {
+                  copy.appendChild(titleNode);
                 }
-                if (dashboard && dashboard.contains(dayBtn) && dashboard.contains(matchBtn) &&
-                    !dashboard.closest("#tf-fm-rail") && !dashboard.closest("#tf-career-match-modal")) {
-                  dashboard.classList.add("tf-overview-dashboard");
-                  clubHeading.classList.add("tf-overview-title");
-
-                  var desc = clubHeading.nextElementSibling;
-                  if (desc && /london|stadium|управляешь клубом/i.test(desc.textContent || "")) {
-                    desc.classList.add("tf-overview-meta");
+                hero.appendChild(copy);
+                if (actionBox.parentElement) actionBox.parentElement.removeChild(actionBox);
+                actionBox.classList.add("tf-overview-actions");
+                hero.appendChild(actionBox);
+                dashboard.insertBefore(hero, dashboard.firstChild);
+              }
+              var sections = dashboard.querySelectorAll("h2,h3,h4,[role='heading']");
+              for (var k = 0; k < sections.length; k++) {
+                if (/моя команда|следующий матч|последние матчи|состояние команды/i.test(sections[k].textContent || "")) {
+                  var section = sections[k].parentElement;
+                  if (section && section !== dashboard && !section.classList.contains("tf-overview-hero")) {
+                    section.classList.add("tf-overview-section");
                   }
-
-                  var actions = dayBtn.parentElement;
-                  for (var ad = 0; ad < 4 && actions && !actions.contains(matchBtn); ad++) actions = actions.parentElement;
-                  if (actions && actions.contains(dayBtn) && actions.contains(matchBtn)) {
-                    actions.classList.add("tf-overview-actions");
-                  }
-
-                  var all = dashboard.querySelectorAll("h2, h3, h4");
-                  for (var k = 0; k < all.length; k++) {
-                    if (/моя команда|следующий матч|последние матчи|состояние команды/i.test(all[k].textContent || "")) {
-                      var section = all[k].parentElement;
-                      if (section && section !== dashboard) section.classList.add("tf-overview-section");
-                    }
-                  }
-                  document.body.classList.add("tf-overview-redesigned");
                 }
               }
-
-              var allText = document.querySelectorAll("body *");
-              for (var n = 0; n < allText.length; n++) {
-                var node = allText[n];
-                if (node.closest("#tf-fm-rail") || node.closest("#tf-career-match-modal")) continue;
-                if (node.children.length > 3) continue;
-                if (normalizeLabel(node.textContent) === "клубы и лиги") {
-                  var emptyPanel = node;
-                  for (var up = 0; up < 4 && emptyPanel.parentElement; up++) {
-                    var r = emptyPanel.getBoundingClientRect();
-                    if (r.width > 320 && r.height > 55) break;
-                    emptyPanel = emptyPanel.parentElement;
-                  }
-                  if (emptyPanel && !emptyPanel.closest("#tf-fm-rail")) emptyPanel.classList.add("tf-overview-empty-leagues");
-                  break;
-                }
-              }
+              document.body.classList.add("tf-overview-redesigned");
             }
 
             syncCareerMenuToRail();
