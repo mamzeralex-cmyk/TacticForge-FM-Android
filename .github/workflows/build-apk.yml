@@ -429,8 +429,14 @@ jobs:
             }
             /* Club overview: style the actual #page-home structure, never relocate live controls */
             #page-home.tf-overview-page {
-              display: block;
               width: 100%;
+            }
+            /* Regression fix: the overview must never remain visible over another page. */
+            #page-home.tf-overview-page:not(.active) {
+              display: none !important;
+            }
+            #page-home.tf-overview-page.active {
+              display: block !important;
             }
             #page-home .tf-overview-dashboard {
               display: grid !important;
