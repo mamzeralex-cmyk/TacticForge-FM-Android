@@ -384,119 +384,211 @@ jobs:
               font-size: 12px;
               color: #cbd5e1;
             }
-            /* Structural club overview layout */
-            .tf-overview-dashboard {
-              padding: 18px 22px !important;
-              border: 1px solid #294965 !important;
-              border-radius: 18px !important;
-              background: linear-gradient(145deg,#102b43 0%,#142e49 54%,#0b1c2f 100%) !important;
-              box-shadow: 0 14px 34px rgba(0,0,0,.24) !important;
+            /* Club overview: style the actual #page-home structure, never relocate live controls */
+            #page-home.tf-overview-page {
+              display: block;
+              width: 100%;
             }
-            .tf-overview-hero {
+            #page-home .tf-overview-dashboard {
               display: grid !important;
-              grid-template-columns: minmax(0,1.2fr) minmax(280px,.8fr) !important;
-              align-items: center !important;
-              gap: 22px !important;
-              padding: 22px 24px !important;
-              min-height: 174px !important;
-              border: 1px solid #345773 !important;
-              border-radius: 16px !important;
+              grid-template-columns: minmax(0,1.22fr) minmax(280px,.78fr) !important;
+              gap: 14px !important;
+              align-items: stretch !important;
+              padding: 18px !important;
+              border: 1px solid #34536f !important;
+              border-radius: 18px !important;
               background:
-                radial-gradient(circle at 80% 10%,rgba(55,147,185,.24),transparent 35%),
-                linear-gradient(115deg,#0b2034,#173650 65%,#10273e) !important;
+                radial-gradient(ellipse at 82% 0%,rgba(55,137,183,.2),transparent 35%),
+                linear-gradient(140deg,#102b43 0%,#142c45 55%,#0b1c2f 100%) !important;
+              box-shadow: 0 14px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(206,232,255,.05) !important;
+            }
+            #page-home .tf-overview-copy {
+              display: flex !important;
+              flex-direction: column !important;
+              justify-content: center !important;
+              align-items: flex-start !important;
+              min-width: 0 !important;
+              min-height: 220px !important;
+              padding: 22px 24px !important;
+              border: 1px solid #3a5d79 !important;
+              border-radius: 15px !important;
+              background:
+                radial-gradient(circle at 90% 8%,rgba(70,167,197,.18),transparent 32%),
+                linear-gradient(125deg,#0b2034,#173750 70%,#10273e) !important;
               position: relative !important;
               overflow: hidden !important;
             }
-            .tf-overview-hero:after {
-              content: "CLUB OVERVIEW";
+            #page-home .tf-overview-copy:after {
+              content: "CLUB MANAGEMENT";
               position: absolute;
-              right: 18px;
-              top: 12px;
-              color: rgba(179,213,235,.16);
-              font-size: 10px;
-              font-weight: 800;
-              letter-spacing: .22em;
+              right: 15px;
+              top: 13px;
+              color: rgba(179,213,235,.24);
+              font-size: 9px;
+              font-weight: 900;
+              letter-spacing: .18em;
               pointer-events: none;
             }
-            .tf-overview-copy { min-width: 0; position: relative; z-index: 1; }
-            .tf-overview-copy h1,
-            .tf-overview-copy h2,
-            .tf-overview-copy h3,
-            .tf-overview-copy [role="heading"] {
-              margin: 0 0 10px !important;
+            #page-home #welcome {
+              margin: 8px 0 10px !important;
               color: #f2f8ff !important;
               font-size: clamp(25px,2.4vw,36px) !important;
-              font-weight: 800 !important;
               line-height: 1.12 !important;
+              font-weight: 850 !important;
               letter-spacing: -.03em !important;
             }
-            .tf-overview-copy p,
-            .tf-overview-copy .tf-overview-meta {
-              margin: 0 !important;
+            #page-home #clubSummary {
+              max-width: 650px !important;
+              margin: 0 0 18px !important;
               color: #a9bfd2 !important;
               font-size: 14px !important;
-              line-height: 1.45 !important;
+              line-height: 1.5 !important;
             }
-            .tf-overview-actions {
-              display: grid !important;
-              grid-template-columns: 1fr !important;
-              gap: 9px !important;
-              min-width: 0 !important;
-              margin: 0 !important;
-              position: relative;
-              z-index: 1;
-            }
-            .tf-overview-actions button,
-            .tf-overview-actions a {
+            #page-home .tf-overview-actions {
+              display: flex !important;
               width: 100% !important;
-              min-height: 49px !important;
-              border-radius: 10px !important;
-              font-size: 14px !important;
-              font-weight: 800 !important;
-              box-shadow: 0 5px 13px rgba(0,0,0,.18);
+              gap: 9px !important;
+              flex-wrap: nowrap !important;
+              margin-top: auto !important;
             }
-            .tf-overview-actions button:first-child {
+            #page-home .tf-overview-actions button {
+              flex: 1 1 0 !important;
+              min-width: 0 !important;
+              min-height: 48px !important;
+              padding: 9px 12px !important;
+              border-radius: 10px !important;
+              font-size: 13px !important;
+              font-weight: 850 !important;
+              white-space: normal !important;
+              box-shadow: 0 5px 13px rgba(0,0,0,.17);
+            }
+            #page-home #nextDay {
               background: linear-gradient(100deg,#35d69a,#58e4ae) !important;
               color: #062b24 !important;
               border: 1px solid #65e9b5 !important;
             }
-            .tf-overview-actions button:last-child {
+            #page-home #nextEvent {
               background: #294966 !important;
               color: #f2f8ff !important;
               border: 1px solid #456987 !important;
             }
-            .tf-overview-dashboard .tf-overview-section {
-              margin-top: 14px !important;
-              padding: 15px 17px !important;
-              border: 1px solid #294762 !important;
-              border-radius: 13px !important;
-              background: linear-gradient(140deg,#0d2136,#122b43) !important;
+            #page-home .tf-overview-club-panel {
+              display: flex !important;
+              flex-direction: column !important;
+              justify-content: center !important;
+              min-width: 0 !important;
+              margin: 0 !important;
+              padding: 18px !important;
+              border: 1px solid #34536f !important;
+              border-radius: 15px !important;
+              background: linear-gradient(150deg,#102941,#0c1e31) !important;
             }
-            .tf-overview-dashboard .tf-overview-section h2,
-            .tf-overview-dashboard .tf-overview-section h3 {
-              color: #e8f3fc !important;
-              font-size: 18px !important;
-              margin: 0 0 10px !important;
+            #page-home .tf-overview-club-panel h2 {
+              color: #edf6ff !important;
+              font-size: 17px !important;
+              margin: 0 0 12px !important;
             }
-            .tf-overview-dashboard .tf-overview-section .stat,
-            .tf-overview-dashboard .tf-overview-section [class*="stat"] {
-              border: 1px solid #2a4964 !important;
+            #page-home .tf-overview-club-panel label {
+              color: #9eb8ce !important;
+              font-size: 11px !important;
+              font-weight: 800 !important;
+              letter-spacing: .08em !important;
+              text-transform: uppercase !important;
+              margin-bottom: 6px !important;
+            }
+            #page-home #managedClub {
+              min-height: 43px !important;
+              border: 1px solid #365a78 !important;
+              border-radius: 9px !important;
+              background: #0a1a2c !important;
+              color: #eaf4ff !important;
+            }
+            #page-home #nextFixture {
+              margin: 12px 0 8px !important;
+              padding: 12px !important;
+              border: 1px solid #315572 !important;
+              border-left: 3px solid #4bd7a0 !important;
               border-radius: 10px !important;
-              background: #102941 !important;
-              padding: 10px 12px !important;
+              background: #132f48 !important;
+              color: #c4d9e9 !important;
+              line-height: 1.55 !important;
             }
-            .tf-overview-empty-leagues { display: none !important; }
-            #tfOverviewQuickbar { display: none !important; }
+            #page-home .tf-overview-club-panel > p {
+              margin: 5px 0 0 !important;
+              color: #829db5 !important;
+              font-size: 11px !important;
+              line-height: 1.4 !important;
+            }
+            #page-home .tf-overview-metrics {
+              display: grid !important;
+              grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+              gap: 9px !important;
+              margin: 13px 0 !important;
+            }
+            #page-home .tf-overview-metrics .metric {
+              min-width: 0 !important;
+              padding: 12px 14px !important;
+              border: 1px solid #2b4965 !important;
+              border-radius: 12px !important;
+              background: linear-gradient(145deg,#102941,#0c1e31) !important;
+            }
+            #page-home .tf-overview-metrics .metric small {
+              color: #91abc2 !important;
+              font-size: 9px !important;
+              letter-spacing: .07em !important;
+            }
+            #page-home .tf-overview-metrics .metric b {
+              color: #f1f8ff !important;
+              font-size: clamp(17px,1.8vw,23px) !important;
+              overflow-wrap: anywhere !important;
+            }
+            #page-home .tf-overview-events {
+              padding: 16px 18px !important;
+              border: 1px solid #2b4965 !important;
+              border-radius: 14px !important;
+              background: linear-gradient(145deg,#10263c,#0b1b2d) !important;
+            }
+            #page-home .tf-overview-events h2 {
+              color: #edf6ff !important;
+              font-size: 17px !important;
+              margin: 0 0 8px !important;
+            }
+            #page-home .tf-overview-events .event {
+              padding: 9px 3px !important;
+              border-color: #263f58 !important;
+            }
+            #page-home .tf-overview-events .day { color: #55dda5 !important; }
+            #page-home .tf-overview-events .match { color: #e2edf8 !important; }
+            #page-home .tf-overview-safety {
+              margin-top: 10px !important;
+              padding: 9px 12px !important;
+              border: 1px solid #2a4962 !important;
+              border-radius: 9px !important;
+              background: #0c2032 !important;
+              color: #8fa9c0 !important;
+              font-size: 10px !important;
+            }
             @media (max-width: 900px) {
-              .tf-overview-dashboard { padding: 12px !important; }
-              .tf-overview-hero {
+              #page-home .tf-overview-dashboard {
                 grid-template-columns: minmax(0,1fr) !important;
-                gap: 14px !important;
-                padding: 17px !important;
-                min-height: 0 !important;
+                gap: 10px !important;
+                padding: 12px !important;
               }
-              .tf-overview-actions { grid-template-columns: 1fr 1fr !important; }
-              .tf-overview-actions button { min-height: 46px !important; font-size: 12px !important; padding: 7px !important; }
+              #page-home .tf-overview-copy {
+                min-height: 0 !important;
+                padding: 17px !important;
+              }
+              #page-home .tf-overview-club-panel { padding: 14px !important; }
+              #page-home .tf-overview-metrics { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 6px !important; }
+              #page-home .tf-overview-metrics .metric { padding: 9px 7px !important; }
+              #page-home .tf-overview-metrics .metric small { font-size: 8px !important; }
+              #page-home .tf-overview-metrics .metric b { font-size: 16px !important; }
+            }
+            @media (max-width: 560px) {
+              #page-home .tf-overview-actions { flex-direction: column !important; }
+              #page-home .tf-overview-actions button { width: 100% !important; }
+              #page-home .tf-overview-metrics { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+              #page-home .tf-overview-events { padding: 12px !important; }
             }
             #tf-live-stage.hidden, #tf-prematch-stage.hidden {
               display: none;
@@ -1267,76 +1359,33 @@ jobs:
             }
 
             function enhanceClubOverview() {
-              if (!document.body) return;
-              var oldQuickbar = document.getElementById("tfOverviewQuickbar");
-              if (oldQuickbar) oldQuickbar.remove();
+              var home = document.getElementById("page-home");
+              if (!home) return;
+              var hero = home.querySelector(".hero");
+              var welcome = home.querySelector("#welcome");
+              var summary = home.querySelector("#clubSummary");
+              var nextDay = home.querySelector("#nextDay");
+              var nextEvent = home.querySelector("#nextEvent");
+              var clubPanel = home.querySelector(".hero > .panel");
+              var metrics = home.querySelector(".metrics");
+              var eventsPanel = home.querySelector("#homeEvents");
+              if (!hero || !welcome || !summary || !nextDay || !nextEvent || !clubPanel || !metrics || !eventsPanel) return;
 
-              var controls = document.querySelectorAll("button, a, [role='button']");
-              var dayBtn = null, matchBtn = null;
-              for (var i = 0; i < controls.length; i++) {
-                var control = controls[i];
-                if (control.closest("#tf-fm-rail") || control.closest("#tf-career-match-modal")) continue;
-                var label = normalizeLabel(control.textContent);
-                if (!dayBtn && label.indexOf("следующий день") !== -1) dayBtn = control;
-                if (!matchBtn && /следующ(?:ий|ему)\s+матч/.test(label)) matchBtn = control;
-              }
-              if (!dayBtn || !matchBtn) return;
+              home.classList.add("tf-overview-page");
+              hero.classList.add("tf-overview-dashboard");
+              var copy = welcome.parentElement;
+              if (copy && copy.parentElement === hero) copy.classList.add("tf-overview-copy");
+              clubPanel.classList.add("tf-overview-club-panel");
 
-              var titleNode = null;
-              var candidates = document.querySelectorAll("h1,h2,h3,[role='heading'],div,span,strong");
-              for (var h = 0; h < candidates.length; h++) {
-                var candidate = candidates[h];
-                if (candidate.closest("#tf-fm-rail") || candidate.closest("#tf-career-match-modal")) continue;
-                if (candidate.children.length > 3) continue;
-                if (/premier league|la liga|bundesliga|serie a|ligue 1/i.test(candidate.textContent || "")) {
-                  titleNode = candidate;
-                  break;
-                }
-              }
-              if (!titleNode) return;
+              var actionRow = nextDay.parentElement;
+              if (actionRow && actionRow.contains(nextEvent)) actionRow.classList.add("tf-overview-actions");
 
-              var actionBox = dayBtn.parentElement;
-              while (actionBox && actionBox !== document.body && !actionBox.contains(matchBtn)) actionBox = actionBox.parentElement;
-              if (!actionBox || actionBox === document.body) return;
+              metrics.classList.add("tf-overview-metrics");
+              var eventsPanelOuter = eventsPanel.closest(".panel");
+              if (eventsPanelOuter && eventsPanelOuter.parentElement === home) eventsPanelOuter.classList.add("tf-overview-events");
 
-              var dashboard = titleNode;
-              while (dashboard && dashboard !== document.body && !dashboard.contains(dayBtn)) dashboard = dashboard.parentElement;
-              if (!dashboard || dashboard === document.body || !dashboard.contains(matchBtn)) return;
-              if (dashboard.closest("#tf-fm-rail") || dashboard.closest("#tf-career-match-modal")) return;
-
-              dashboard.classList.add("tf-overview-dashboard");
-              var hero = dashboard.querySelector(":scope > .tf-overview-hero");
-              if (!hero) {
-                hero = document.createElement("section");
-                hero.className = "tf-overview-hero";
-                var copy = document.createElement("div");
-                copy.className = "tf-overview-copy";
-                var parent = titleNode.parentElement;
-                if (parent && parent !== dashboard && parent.children.length <= 3) {
-                  hero.insertBefore(copy, null);
-                  copy.appendChild(titleNode);
-                  var desc = titleNode.nextElementSibling;
-                  if (desc && desc !== actionBox && !desc.contains(dayBtn) && desc.children.length <= 3 &&
-                      /london|stadium|управляешь клубом/i.test(desc.textContent || "")) copy.appendChild(desc);
-                } else {
-                  copy.appendChild(titleNode);
-                }
-                hero.appendChild(copy);
-                if (actionBox.parentElement) actionBox.parentElement.removeChild(actionBox);
-                actionBox.classList.add("tf-overview-actions");
-                hero.appendChild(actionBox);
-                dashboard.insertBefore(hero, dashboard.firstChild);
-              }
-              var sections = dashboard.querySelectorAll("h2,h3,h4,[role='heading']");
-              for (var k = 0; k < sections.length; k++) {
-                if (/моя команда|следующий матч|последние матчи|состояние команды/i.test(sections[k].textContent || "")) {
-                  var section = sections[k].parentElement;
-                  if (section && section !== dashboard && !section.classList.contains("tf-overview-hero")) {
-                    section.classList.add("tf-overview-section");
-                  }
-                }
-              }
-              document.body.classList.add("tf-overview-redesigned");
+              var safety = home.querySelector(":scope > .notice");
+              if (safety) safety.classList.add("tf-overview-safety");
             }
 
             syncCareerMenuToRail();
