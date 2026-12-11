@@ -152,13 +152,14 @@ assert.strictEqual(typeof shortcutHandler, "function", "Home shortcut click hand
 shortcutHandler();
 assert.strictEqual(shortcutClicked, true, "Home shortcut did not navigate to the requested section");
 
+const landscapeCss = fs.readFileSync(path.join(__dirname, "..", "tf-landscape.css"), "utf8");
+
 assert.ok(/#tf-career-match-modal:not\(\.open\)\s*\{[^}]*pointer-events:\s*none\s*!important/s.test(landscapeCss), "Closed match overlay must never intercept taps");
 assert.ok(/#tf-career-match-modal\.open\s*\{[^}]*pointer-events:\s*auto\s*!important/s.test(landscapeCss), "Open match overlay must receive taps");
 assert.ok(/body button,[\s\S]*?touch-action:\s*manipulation/s.test(landscapeCss), "Game controls must support reliable Android WebView touch input");
 
 console.log("SMART DASHBOARD TEST PASSED: shared page router, dashboard data, home shortcuts and settings persistence.");
 
-const landscapeCss = fs.readFileSync(path.join(__dirname, "..", "tf-landscape.css"), "utf8");
 assert.ok(landscapeCss.includes("width: calc(100% - 78px) !important;"), "Match panel must account for the 78px desktop navigation rail");
 assert.ok(landscapeCss.includes("width: calc(100% - 68px) !important;"), "Match panel must account for the 68px compact landscape navigation rail");
 assert.ok(/\.tf-cm-topbar\s*\{[^}]*flex-wrap:\s*wrap/s.test(landscapeCss), "Match top bar must wrap on narrow landscape screens");
