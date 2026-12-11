@@ -1221,7 +1221,7 @@ jobs:
               var target = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
               if (!target || target.closest("#tf-fm-rail") || target.closest("#tf-career-match-modal")) return;
               var label = (target.textContent || "").trim().toLowerCase();
-              if (label.indexOf("следующий матч") !== -1) {
+              if (/следующ(?:ий|ему)\s+матч/.test(label)) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 showPreMatchHub(true, false);
