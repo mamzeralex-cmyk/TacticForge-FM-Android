@@ -167,7 +167,15 @@ jobs:
               display: none !important;
             }
             body.tf-fm-has-rail {
-              padding-left: 72px;
+              padding-left: 0 !important;
+              overflow-x: hidden !important;
+            }
+            /* Keep the application content clear of the fixed 72px navigation rail. */
+            body.tf-fm-has-rail > .app {
+              box-sizing: border-box !important;
+              width: calc(100% - 72px) !important;
+              max-width: none !important;
+              margin: 0 0 0 72px !important;
             }
             /* Keep the original application navigation alive; only its visual rail is replaced. */
             body.tf-fm-has-rail .layout {
@@ -1514,7 +1522,10 @@ jobs:
                 button.classList.add("tf-fm-rail-btn");
 
                 // Only the squad button has a visible label; other destinations are icons.
-                button.textContent = pageName === "squad" ? "Состав" : "";
+                var buttonLabel = pageName === "squad" ? "Состав" : "";
+                if (button.textContent !== buttonLabel) {
+                  button.textContent = buttonLabel;
+                }
                 button.title = navNames[pageName] || pageName;
                 button.setAttribute("aria-label", navNames[pageName] || pageName);
 
