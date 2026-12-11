@@ -384,6 +384,63 @@ jobs:
               font-size: 12px;
               color: #cbd5e1;
             }
+            /* Compact, actionable club overview */
+            .tf-overview-compact-card {
+              padding: 14px 18px !important;
+              border-radius: 14px !important;
+              min-height: 0 !important;
+            }
+            .tf-overview-compact-card h1,
+            .tf-overview-compact-card h2,
+            .tf-overview-compact-card h3 {
+              margin-top: 4px !important;
+              margin-bottom: 7px !important;
+              line-height: 1.12 !important;
+            }
+            .tf-overview-compact-card p {
+              margin: 5px 0 10px !important;
+              line-height: 1.3 !important;
+            }
+            .tf-overview-compact-card button,
+            .tf-overview-compact-card a {
+              min-height: 42px !important;
+            }
+            .tf-overview-quickbar {
+              display: grid;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              gap: 8px;
+              margin: 10px 0 14px;
+            }
+            .tf-overview-quickbar button {
+              min-width: 0;
+              min-height: 42px;
+              padding: 8px 10px;
+              border: 1px solid #29445f;
+              border-radius: 9px;
+              background: #10243a;
+              color: #dceaf7;
+              font-size: 12px;
+              font-weight: 700;
+              cursor: pointer;
+            }
+            .tf-overview-quickbar button:active {
+              background: #16466a;
+              border-color: #38bdf8;
+            }
+            .tf-overview-quickbar button span {
+              display: block;
+              color: #63c8f2;
+              font-size: 15px;
+              line-height: 1.1;
+              margin-bottom: 3px;
+            }
+            .tf-overview-empty-leagues {
+              display: none !important;
+            }
+            @media (max-width: 900px) {
+              .tf-overview-quickbar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+              .tf-overview-quickbar button { padding: 7px 4px; font-size: 10px; }
+            }
             #tf-live-stage.hidden, #tf-prematch-stage.hidden {
               display: none;
             }
@@ -1152,14 +1209,82 @@ jobs:
               if (movedButtons.length > 0) setActiveNav(movedButtons[0]);
             }
 
+            function enhanceClubOverview() {
+              if (!document.body || document.body.classList.contains("tf-overview-enhanced")) return;
+              var all = document.querySelectorAll("body *");
+              var leagueHeading = null;
+              for (var i = 0; i < all.length; i++) {
+                var el = all[i];
+                if (el.closest("#tf-fm-rail") || el.closest("#tf-career-match-modal")) continue;
+                if (el.children.length > 3) continue;
+                var txt = normalizeLabel(el.textContent);
+                if (txt === "🏟 клубы и лиги" || txt === "клубы и лиги") {
+                  leagueHeading = el;
+                  break;
+                }
+              }
+              if (leagueHeading) {
+                var panel = leagueHeading;
+                for (var d = 0; d < 4 && panel.parentElement; d++) {
+                  var rect = panel.getBoundingClientRect();
+                  if (rect.width > 320 && rect.height > 55) break;
+                  panel = panel.parentElement;
+                }
+                if (panel && !panel.closest("#tf-fm-rail")) panel.classList.add("tf-overview-empty-leagues");
+              }
+
+              var controls = document.querySelectorAll("button, a, [role='button']");
+              var dayBtn = null, matchBtn = null;
+              for (var j = 0; j < controls.length; j++) {
+                var control = controls[j];
+                if (control.closest("#tf-fm-rail") || control.closest("#tf-career-match-modal")) continue;
+                var label = normalizeLabel(control.textContent);
+                if (!dayBtn && label.indexOf("следующий день") !== -1) dayBtn = control;
+                if (!matchBtn && /следующ(?:ий|ему)\s+матч/.test(label)) matchBtn = control;
+              }
+              if (dayBtn && matchBtn) {
+                var hero = dayBtn.parentElement;
+                for (var depth = 0; depth < 6 && hero && !hero.contains(matchBtn); depth++) hero = hero.parentElement;
+                if (hero && hero.contains(dayBtn) && hero.contains(matchBtn) && !hero.closest("#tf-fm-rail")) {
+                  hero.classList.add("tf-overview-compact-card");
+                  if (!document.getElementById("tfOverviewQuickbar")) {
+                    var quick = document.createElement("div");
+                    quick.id = "tfOverviewQuickbar";
+                    quick.className = "tf-overview-quickbar";
+                    quick.setAttribute("aria-label", "Быстрые разделы клуба");
+                    var links = [
+                      { key: "футболисты", icon: "👥", label: "Состав" },
+                      { key: "календарь", icon: "📅", label: "Календарь" },
+                      { key: "турнирная таблица", icon: "🏆", label: "Таблица" },
+                      { key: "трансферы", icon: "⇄", label: "Трансферы" }
+                    ];
+                    links.forEach(function (item) {
+                      var button = document.createElement("button");
+                      button.type = "button";
+                      button.innerHTML = "<span>" + item.icon + "</span>" + item.label;
+                      button.addEventListener("click", function () {
+                        var railButton = careerNavGroup && careerNavGroup.querySelector('[data-tf-key="' + item.key + '"]');
+                        if (railButton) railButton.click();
+                      });
+                      quick.appendChild(button);
+                    });
+                    hero.insertAdjacentElement("afterend", quick);
+                  }
+                  document.body.classList.add("tf-overview-enhanced");
+                }
+              }
+            }
+
             syncCareerMenuToRail();
+            enhanceClubOverview();
             if (typeof MutationObserver === "function" && document.body) {
               var obs = new MutationObserver(function () {
                 syncCareerMenuToRail();
+                enhanceClubOverview();
               });
               obs.observe(document.body, { childList: true, subtree: true });
             }
-            setInterval(syncCareerMenuToRail, 800);
+            setInterval(function () { syncCareerMenuToRail(); enhanceClubOverview(); }, 800);
 
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () { showPreMatchHub(false, true); });
