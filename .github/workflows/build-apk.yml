@@ -2139,7 +2139,7 @@ jobs:
           const match = source.match(/function showPage\(name\)\{[\s\S]*?\}\s*window\.TFNavigateToPage=showPage;\s*function initSelects\(/);
           if (!match) throw new Error("Cannot extract the real showPage router");
           const router = match[0].replace(/\s*function initSelects\([\s\S]*$/, "");
-          const names = ["home", "clubs", "squad", "calendar", "table", "transfers", "save"];
+          const names = ["home", "clubs", "squad", "calendar", "table", "transfers", "settings", "save"];
           const pages = names.map(name => ({id:"page-"+name, classList:{active:false,toggle(k,v){if(k==="active")this.active=!!v;}}}));
           const nav = names.map(name => ({dataset:{page:name},classList:{active:false,toggle(k,v){if(k==="active")this.active=!!v;}}}));
           const calls = [];
@@ -2163,7 +2163,7 @@ jobs:
           }
           context.window.TFNavigateToPage("missing-page");
           if (pages.filter(p=>p.classList.active).length!==1) throw new Error("Invalid route changed active page state");
-          console.log("REAL PAGE ROUTER TEST PASSED: all 7 sections open independently.");
+          console.log("REAL PAGE ROUTER TEST PASSED: all 8 sections open independently.");
           NODE
 
       - name: Apply landscape-first Android and WebView layout
