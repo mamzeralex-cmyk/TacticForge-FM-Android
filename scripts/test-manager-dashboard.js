@@ -12,6 +12,11 @@ if (!assets) throw new Error("Usage: node scripts/test-manager-dashboard.js <ass
 const html = fs.readFileSync(path.join(assets, "index.html"), "utf8");
 const appRouter = fs.readFileSync(path.join(assets, "app.js"), "utf8");
 assert.ok(appRouter.includes("window.TFNavigateToPage=showPage"), "Shared page navigation function is not exposed");
+assert.ok(html.includes('id="page-settings"'), "Settings navigation points to a missing page");
+assert.ok(html.includes('id="tfSettingReset"'), "Reset confirmation control is missing");
+assert.ok(html.includes('id="tfSettingMotion"'), "Reduced-motion control is missing");
+assert.ok(html.includes('id="tfSettingsReset"'), "Settings reset button is missing");
+assert.ok(/function showPage\\(name\\)\\{if\\(!document\\.getElementById\\('page-'\\+name\\)\\)return;/.test(appRouter), "Page router must reject unknown destinations without hiding every page");
 const match = html.match(/<script id="tf-smart-dashboard-runtime">([\s\S]*?)<\/script>/);
 assert.ok(match, "Smart dashboard runtime is missing");
 
