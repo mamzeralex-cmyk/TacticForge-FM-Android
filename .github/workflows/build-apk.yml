@@ -212,6 +212,10 @@ jobs:
               color: #f8fafc !important;
               box-shadow: inset 3px 0 #38bdf8 !important;
             }
+            /* Club selection is hidden during an existing career and shown only in new-career setup. */
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn.tf-fm-new-career-hidden {
+              display: none !important;
+            }
             /* Icon-only side rail: original navigation buttons stay in place. */
             #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn {
               width: 52px !important;
@@ -1254,6 +1258,7 @@ jobs:
               for (var i = 0; i < buttons.length; i++) {
                 var button = buttons[i];
                 button.type = "button";
+
                 button.classList.add("tf-fm-rail-btn");
                 var navNames = {
                   home: "Обзор", clubs: "Клубы и лиги", squad: "Футболисты",
@@ -1261,6 +1266,19 @@ jobs:
                   transfers: "Трансферы", save: "Сохранение"
                 };
                 button.title = navNames[button.dataset.page] || button.dataset.page;
+                if (button.dataset.page === "clubs") {
+                  var showClubPicker = false;
+                  try {
+                    showClubPicker = window.localStorage.getItem("tf_new_career_select_club") === "1";
+                  } catch (storageError) {}
+                  var activePage = document.querySelector(".page.active");
+                  if (showClubPicker && activePage && activePage.id !== "page-clubs") {
+                    try { window.localStorage.removeItem("tf_new_career_select_club"); } catch (storageError) {}
+                    showClubPicker = false;
+                  }
+                  button.classList.toggle("tf-fm-new-career-hidden", !showClubPicker);
+                  if (showClubPicker) button.title = "Выбрать клуб для новой карьеры";
+                }
                 button.setAttribute("aria-label", button.title);
                 movedButtons.push(button);
               }
@@ -1654,6 +1672,20 @@ jobs:
               if (safety) safety.classList.add("tf-overview-safety");
             }
 
+            function restoreNewCareerClubPicker() {
+              var shouldSelectClub = false;
+              try {
+                shouldSelectClub = window.localStorage.getItem("tf_new_career_select_club") === "1";
+              } catch (storageError) {}
+              if (!shouldSelectClub) return;
+              var clubsButton = document.querySelector(".layout > .nav button[data-page='clubs']") ||
+                document.querySelector("nav.nav button[data-page='clubs']");
+              if (clubsButton) clubsButton.click();
+              var heading = document.querySelector("#page-clubs .panel h2");
+              if (heading) heading.textContent = "Выберите клуб для новой карьеры";
+            }
+
+            restoreNewCareerClubPicker();
             syncCareerMenuToRail();
             enhanceClubOverview();
             if (typeof MutationObserver === "function" && document.body) {
@@ -1669,6 +1701,25 @@ jobs:
               enhanceClubOverview();
               renderManagerBrief();
             }, 1200);
+
+            // Club catalogue is opened only as the final step of starting a new career.
+            var resetCareerButton = document.getElementById("resetCareer");
+            if (resetCareerButton) {
+              resetCareerButton.textContent = "Начать новую карьеру";
+              resetCareerButton.title = "Создать новую карьеру и выбрать клуб";
+              resetCareerButton.addEventListener("click", function (ev) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                if (!window.confirm("Начать новую карьеру? Текущий прогресс будет заменён. Далее можно будет выбрать клуб.")) return;
+                try {
+                  window.localStorage.removeItem("tacticforge_career_v2");
+                  window.localStorage.setItem("tf_new_career_select_club", "1");
+                  window.location.reload();
+                } catch (storageError) {
+                  window.alert("Не удалось начать новую карьеру: хранилище недоступно.");
+                }
+              }, true);
+            }
 
             // Bind the real Next Match control explicitly. Do not intercept
             // unrelated buttons or rely on matching visible button text.
