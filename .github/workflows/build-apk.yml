@@ -2136,7 +2136,7 @@ jobs:
           const fs = require("fs");
           const vm = require("vm");
           const source = fs.readFileSync(process.argv[2], "utf8");
-          const match = source.match(/function showPage\(name\)\{[\s\S]*?\}\s*function initSelects\(/);
+          const match = source.match(/function showPage\(name\)\{[\s\S]*?\}\s*window\.TFNavigateToPage=showPage;\s*function initSelects\(/);
           if (!match) throw new Error("Cannot extract the real showPage router");
           const router = match[0].replace(/\s*function initSelects\([\s\S]*$/, "");
           const names = ["home", "clubs", "squad", "calendar", "table", "transfers", "save"];
