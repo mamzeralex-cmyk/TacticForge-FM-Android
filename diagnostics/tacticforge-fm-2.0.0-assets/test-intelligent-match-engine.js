@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.4.0-spatial', 'Spatial intelligence engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.5.0-matchday-polish', 'Matchday polish engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -120,6 +120,30 @@ assert(Math.hypot(
   spacingPair[0].targetX - spacingPair[1].targetX,
   spacingPair[0].targetY - spacingPair[1].targetY
 ) > 28, 'Teammates sharing the same space must receive separated movement targets.');
+
+spacingPair[0].x = 560; spacingPair[0].y = 340;
+spacingPair[1].x = 560; spacingPair[1].y = 340;
+engine.resolvePlayerOverlaps();
+assert(Math.hypot(
+  spacingPair[0].x - spacingPair[1].x,
+  spacingPair[0].y - spacingPair[1].y
+) >= 24, 'Live player coordinates must be separated; target-only repulsion is insufficient.');
+assert.equal(engine.setSelectedPlayer(spacingPair[0].id), spacingPair[0],
+  'The engine must expose the tapped player for the match identity panel.');
+assert.equal(engine.selectedPlayerId, spacingPair[0].id,
+  'The selected player must be highlighted on the pitch.');
+assert.equal(engine.setSelectedPlayer('missing-player'), null,
+  'Selecting an unknown player must safely clear the selection.');
+
+const renderedLabels = [];
+engine.drawPlayers({
+  beginPath() {}, arc() {}, fill() {}, stroke() {},
+  set fillStyle(value) {}, set strokeStyle(value) {},
+  set lineWidth(value) {}, set font(value) {}, set textAlign(value) {},
+  set textBaseline(value) {}, fillText(value) { renderedLabels.push(String(value)); }
+});
+assert(renderedLabels.includes(String(spacingPair[0].number)),
+  'Pitch tokens must show a readable player number instead of a crowded position abbreviation.');
 
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');

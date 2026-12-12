@@ -189,6 +189,7 @@
     };
 
     this.players = [];
+    this.selectedPlayerId = null;
     this.createTeams(opts.homePlayers, opts.awayPlayers);
     this.assignInitialPossession("home");
   }
@@ -956,15 +957,22 @@
       var isHome = p.side === "home";
       var hasBall = p.id === self.ball.ownerId;
 
-      if (hasBall) {
+      if (self.selectedPlayerId === p.id) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(250, 204, 21, 0.30)";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#facc15";
+        ctx.stroke();
+      }
+      if (hasBall) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(250, 204, 21, 0.24)";
         ctx.fill();
       }
 
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
       ctx.fillStyle = isHome ? "#ef4444" : "#3b82f6";
       ctx.fill();
       ctx.lineWidth = hasBall ? 3 : 2;
@@ -972,10 +980,10 @@
       ctx.stroke();
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 10px Arial";
+      ctx.font = "bold 9px Arial";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(p.role, p.x, p.y);
+      ctx.fillText(String(p.number || "•"), p.x, p.y);
     });
   };
 
@@ -1751,9 +1759,64 @@
     });
   };
 
-  MatchEngine.prototype.aiVersion = "0.4.0-spatial";
+  MatchEngine.prototype.resolvePlayerOverlaps = function () {
+    var minDistance = 25;
+    for (var pass = 0; pass < 7; pass += 1) {
+      for (var i = 0; i < this.players.length; i += 1) {
+        var a = this.players[i];
+        if (a.role === "GK") continue;
+        for (var j = i + 1; j < this.players.length; j += 1) {
+          var b = this.players[j];
+          if (a.side !== b.side || b.role === "GK") continue;
+          var dx = a.x - b.x;
+          var dy = a.y - b.y;
+          var distance = Math.hypot(dx, dy);
+          if (distance >= minDistance) continue;
+          if (distance < 0.001) {
+            var angle = (((i + 1) * 7 + (j + 1) * 13) % 16) * Math.PI / 8;
+            dx = Math.cos(angle);
+            dy = Math.sin(angle);
+            distance = 1;
+          }
+          var ownerA = a.id === this.ball.ownerId;
+          var ownerB = b.id === this.ball.ownerId;
+          var weightA = ownerA ? 0.18 : 0.50;
+          var weightB = ownerB ? 0.18 : 0.50;
+          var weightTotal = weightA + weightB;
+          weightA /= weightTotal;
+          weightB /= weightTotal;
+          var correction = (minDistance - distance) * 0.86;
+          var nx = dx / distance;
+          var ny = dy / distance;
+          a.x = clamp(a.x + nx * correction * weightA, this.padX + 16,
+            this.padX + this.pitchWidth - 16);
+          a.y = clamp(a.y + ny * correction * weightA, this.padY + 16,
+            this.padY + this.pitchHeight - 16);
+          b.x = clamp(b.x - nx * correction * weightB, this.padX + 16,
+            this.padX + this.pitchWidth - 16);
+          b.y = clamp(b.y - ny * correction * weightB, this.padY + 16,
+            this.padY + this.pitchHeight - 16);
+        }
+      }
+    }
+  };
+
+  var tfMatchOriginalMovement = MatchEngine.prototype.updatePlayersMovement;
+  MatchEngine.prototype.updatePlayersMovement = function (dt) {
+    tfMatchOriginalMovement.call(this, dt);
+    this.resolvePlayerOverlaps();
+  };
+
+  MatchEngine.prototype.setSelectedPlayer = function (playerId) {
+    var player = this.getPlayerById(playerId);
+    this.selectedPlayerId = player ? player.id : null;
+    if (this.canvas) this.draw();
+    return player;
+  };
+
+  MatchEngine.prototype.aiVersion = "0.5.0-matchday-polish";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.4.0-spatial";
+  global.TacticForgeMatchEngine.version = "0.5.0-matchday-polish";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);
