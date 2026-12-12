@@ -276,9 +276,20 @@ stableMath.random = () => 0;
 const goodShotProbe = makeShotProbe(175, 250, false);
 assert(goodShotProbe.probe.getShotQuality(goodShotProbe.striker) >= 0.62,
   'A central close-range opportunity should receive a high shot-quality score.');
+assert(goodShotProbe.probe.getShotLaneQuality(goodShotProbe.striker) >= 0.9,
+  'A clear central shooting lane should be recognized.');
 goodShotProbe.probe.updateBall(1 / 60);
 assert.equal(goodShotProbe.probe.pendingAction && goodShotProbe.probe.pendingAction.type, 'shot',
   'The attacker should shoot when the position and angle are favourable.');
+
+// One realistic random roll must be enough to take a good chance; the old rate was too low.
+const responsiveShotProbe = makeShotProbe(175, 250, false);
+stableMath.random = () => 0.01;
+responsiveShotProbe.probe.updateBall(1 / 60);
+assert.equal(responsiveShotProbe.probe.pendingAction && responsiveShotProbe.probe.pendingAction.type, 'shot',
+  'A high-quality central chance must not be needlessly delayed.');
+stableMath.random = () => 0;
+
 const poorShotProbe = makeShotProbe(210, 65, true);
 assert(poorShotProbe.probe.getShotQuality(poorShotProbe.striker) < 0.62,
   'A narrow-angle, pressured chance should be rated as unfavourable.');

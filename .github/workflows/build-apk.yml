@@ -27,8 +27,13 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'width="1050" height="500"' .github/workflows/build-apk.yml
           grep -q ' · Центр матча' .github/workflows/build-apk.yml
+          grep -q 'id="tfHomeMiniPitch"' .github/workflows/build-apk.yml
+          grep -q 'function renderHomeFormationPreview' .github/workflows/build-apk.yml
+          grep -q 'requestAnimationFrame(resetPreMatchViewport)' .github/workflows/build-apk.yml
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
       - name: Set up Java 17
@@ -2602,10 +2607,10 @@ jobs:
                             </select>
                           </div>
                         </div>
-                        <div class="tf-mini-pitch">
+                        <div id="tfHomeMiniPitch" class="tf-mini-pitch" role="img" aria-label="Расстановка 4-3-3">
                           <div class="tf-pitch-line"><span class="tf-pos-pill home">LW</span><span class="tf-pos-pill home">ST</span><span class="tf-pos-pill home">RW</span></div>
-                          <div class="tf-pitch-line"><span class="tf-pos-pill home">CM</span><span class="tf-pos-pill home">CDM</span><span class="tf-pos-pill home">CM</span></div>
-                          <div class="tf-pitch-line"><span class="tf-pos-pill home">LB</span><span class="tf-pos-pill home">CB</span><span class="tf-pos-pill home">CB</span><span class="tf-pos-pill home">RB</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill home">LCM</span><span class="tf-pos-pill home">CDM</span><span class="tf-pos-pill home">RCM</span></div>
+                          <div class="tf-pitch-line"><span class="tf-pos-pill home">LB</span><span class="tf-pos-pill home">LCB</span><span class="tf-pos-pill home">RCB</span><span class="tf-pos-pill home">RB</span></div>
                           <div class="tf-pitch-line"><span class="tf-pos-pill home">GK</span></div>
                         </div>
                       </div>
@@ -2803,6 +2808,7 @@ jobs:
             var oppStrengthsEl = document.getElementById("tfOppStrengths");
             var oppWeaknessesEl = document.getElementById("tfOppWeaknesses");
             var hubPunditEl = document.getElementById("tfHubPundit");
+            var homeMiniPitchEl = document.getElementById("tfHomeMiniPitch");
 
             var engine = null;
             var fx = null;
@@ -3029,6 +3035,66 @@ jobs:
               }
             }
 
+            // Positional rows follow the match-engine formation templates:
+            // forwards, attacking midfield, central midfield, defence, goalkeeper.
+            var HOME_FORMATION_ROWS = {
+              "4-3-3": [
+                ["LW", "ST", "RW"],
+                ["LCM", "CDM", "RCM"],
+                ["LB", "LCB", "RCB", "RB"],
+                ["GK"]
+              ],
+              "4-4-2": [
+                ["LST", "RST"],
+                ["LM", "LCM", "RCM", "RM"],
+                ["LB", "LCB", "RCB", "RB"],
+                ["GK"]
+              ],
+              "4-2-3-1": [
+                ["ST"],
+                ["LAM", "CAM", "RAM"],
+                ["LDM", "RDM"],
+                ["LB", "LCB", "RCB", "RB"],
+                ["GK"]
+              ],
+              "3-4-2-1": [
+                ["ST"],
+                ["LAM", "RAM"],
+                ["LWB", "LCM", "RCM", "RWB"],
+                ["LCB", "CB", "RCB"],
+                ["GK"]
+              ],
+              "4-1-4-1": [
+                ["ST"],
+                ["LM", "LCM", "RCM", "RM"],
+                ["DM"],
+                ["LB", "LCB", "RCB", "RB"],
+                ["GK"]
+              ]
+            };
+
+            function renderHomeFormationPreview() {
+              if (!homeMiniPitchEl) return;
+              var selectedFormation = selForm && HOME_FORMATION_ROWS[selForm.value]
+                ? selForm.value : "4-3-3";
+              var rows = HOME_FORMATION_ROWS[selectedFormation];
+              homeMiniPitchEl.innerHTML = "";
+              rows.forEach(function (positions) {
+                var line = document.createElement("div");
+                line.className = "tf-pitch-line";
+                positions.forEach(function (position) {
+                  var pill = document.createElement("span");
+                  pill.className = "tf-pos-pill home";
+                  pill.textContent = position;
+                  pill.title = position;
+                  line.appendChild(pill);
+                });
+                homeMiniPitchEl.appendChild(line);
+              });
+              homeMiniPitchEl.setAttribute("aria-label", "Тактическая расстановка " + selectedFormation);
+              homeMiniPitchEl.setAttribute("data-formation", selectedFormation);
+            }
+
             function getNextCareerFixture() {
               var api = window.TFGame;
               var state = api && api.state;
@@ -3198,6 +3264,15 @@ jobs:
               }
               renderFormBadges(hubHomeForm, hForm);
               renderFormBadges(hubAwayForm, aForm);
+              renderHomeFormationPreview();
+            }
+
+            function resetPreMatchViewport() {
+              var matchBox = modal && modal.querySelector
+                ? modal.querySelector(".tf-cm-box") : null;
+              if (modal) modal.scrollTop = 0;
+              if (matchBox) matchBox.scrollTop = 0;
+              if (prematchStage) prematchStage.scrollTop = 0;
             }
 
             function showPreMatchHub(advanceMatch, focusPlan) {
@@ -3221,16 +3296,15 @@ jobs:
               populatePreMatchHub();
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
-              if (prematchStage) prematchStage.scrollTop = 0;
               if (liveStage) liveStage.scrollTop = 0;
               if (switchHubBtn) switchHubBtn.style.display = "none";
               if (start2DBtn) start2DBtn.style.display = "inline-block";
-              if (modal) {
-                modal.classList.add("open");
-                modal.scrollTop = 0;
+              if (modal) modal.classList.add("open");
+              resetPreMatchViewport();
+              // WebView can restore a nested scroll position after the modal is laid out.
+              if (!focusPlan && window.requestAnimationFrame) {
+                window.requestAnimationFrame(resetPreMatchViewport);
               }
-              // Reset the pre-match viewport after the modal becomes visible in Android WebView.
-              if (prematchStage && !focusPlan) prematchStage.scrollTop = 0;
               setActiveNav(focusPlan ? navTactics : navHub);
               if (focusPlan && planCard && typeof planCard.scrollIntoView === "function") {
                 planCard.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -4268,6 +4342,7 @@ jobs:
                   window.TFTactics.syncFromMatch(selForm.value, null);
                 }
                 populatePreMatchHub();
+                renderHomeFormationPreview();
               });
             }
 
@@ -4299,6 +4374,7 @@ jobs:
                 if (!running && typeof engine.draw === "function") engine.draw();
               }
               populatePreMatchHub();
+              renderHomeFormationPreview();
             });
 
             window.addEventListener("tf:tactics-open", function () {
@@ -4422,6 +4498,14 @@ jobs:
               print("Installed manager profile and inbox modules:", assets)
           PY
           python3 scripts/integrate_settings.py "$ASSETS_DIR"
+          node - "$ASSETS_DIR/index.html" <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync(process.argv[2], "utf8");
+          const match = html.match(/<script id="tf-career-match-script">([\s\S]*?)<\/script>/);
+          if (!match) throw new Error("Integrated FM career-match script was not found.");
+          fs.writeFileSync("/tmp/tf-career-match-script.js", match[1], "utf8");
+          NODE
+          node --check /tmp/tf-career-match-script.js
           test -s "$ASSETS_DIR/tf-manager-profile.js"
           test -s "$ASSETS_DIR/tf-manager-profile.css"
           test -s "$ASSETS_DIR/tf-inbox.js"
