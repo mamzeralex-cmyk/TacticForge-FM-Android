@@ -34,6 +34,7 @@ jobs:
           grep -q 'id="tfHomeMiniPitch"' .github/workflows/build-apk.yml
           grep -q 'function renderHomeFormationPreview' .github/workflows/build-apk.yml
           grep -q 'requestAnimationFrame(resetPreMatchViewport)' .github/workflows/build-apk.yml
+          grep -q 'Вернуться к матчу' .github/workflows/build-apk.yml
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
       - name: Set up Java 17
@@ -3298,7 +3299,14 @@ jobs:
               if (liveStage) liveStage.classList.add("hidden");
               if (liveStage) liveStage.scrollTop = 0;
               if (switchHubBtn) switchHubBtn.style.display = "none";
-              if (start2DBtn) start2DBtn.style.display = "inline-block";
+              if (start2DBtn) {
+                var resumableMatch = !!(engine && engineMatchCounter === matchCounter &&
+                  engine.statusText !== "Матч завершён");
+                start2DBtn.style.display = "inline-block";
+                start2DBtn.textContent = resumableMatch ? "Вернуться к матчу" : "Начать матч";
+                start2DBtn.title = resumableMatch
+                  ? "Продолжить текущий матч" : "Запустить следующий матч";
+              }
               if (modal) modal.classList.add("open");
               resetPreMatchViewport();
               // WebView can restore a nested scroll position after the modal is laid out.

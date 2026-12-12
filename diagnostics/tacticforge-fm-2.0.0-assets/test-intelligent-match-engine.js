@@ -386,6 +386,27 @@ assert.equal(homeSlotsAfterChange[9].slot, 'LST',
 assert.equal(homeSlotsAfterChange[5].tacticalRole, 'Winger (Support)',
   'A player moved to a new slot must not retain an unrelated tactical role.');
 
+const savedMatchRandom = stableMath.random;
+let matchFlowSeed = 1;
+stableMath.random = () => {
+  matchFlowSeed = (1664525 * matchFlowSeed + 1013904223) >>> 0;
+  return matchFlowSeed / 4294967296;
+};
+const matchFlowProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Match Flow Home', 78),
+  awayPlayers: team('Match Flow Away', 74)
+});
+for (let frame = 0; frame < 1467; frame += 1) matchFlowProbe.update(0.05);
+stableMath.random = savedMatchRandom;
+assert(matchFlowProbe.stats.home.shots >= 1,
+  'The home team must generate shots during a 55-minute match simulation.');
+assert(matchFlowProbe.stats.away.shots >= 1,
+  'The away team must generate shots during a 55-minute match simulation.');
+assert(matchFlowProbe.stats.home.shots + matchFlowProbe.stats.away.shots >= 6,
+  'A 55-minute match must not remain nearly shot-free.');
+
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
   players: engine.players.length,

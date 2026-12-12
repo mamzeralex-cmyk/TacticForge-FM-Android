@@ -1348,7 +1348,7 @@
     var inaccuracy = clamp(7 + (100 - shotSkill) * 0.30 + pressure * 17, 5, 40);
     var keeperY = gk ? gk.y : this.height / 2;
     var aimSide = keeperY > goal.y ? -1 : 1;
-    var rawTargetY = goal.y + aimSide * (18 + Math.random() * 24) +
+    var rawTargetY = goal.y + aimSide * (22 + Math.random() * 28) +
       (Math.random() - 0.5) * inaccuracy;
     var onTarget = Math.abs(rawTargetY - goal.y) <= this.goalHalfHeight + 4;
     if (onTarget) this.stats[shooter.side].onTarget += 1;
@@ -1402,7 +1402,7 @@
       }
       var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
       var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
-      var saveChance = clamp(0.38 + (keeperSkill - shooter.shooting) * 0.007, 0.18, 0.74);
+      var saveChance = clamp(0.60 + (keeperSkill - shooter.shooting) * 0.007, 0.32, 0.86);
       var saved = keeper && keeperDistance < 42 && Math.random() < saveChance;
       if (saved) {
         this.stats[defendingSide].saves += 1;
@@ -1535,7 +1535,7 @@
     if (this.actionCooldown > 0) return;
 
     var distanceToGoal = dist(owner, goal);
-    var inShootingZone = distanceToGoal < this.pitchWidth * 0.34;
+    var inShootingZone = distanceToGoal < this.pitchWidth * 0.40;
     if (inShootingZone && !isDefenderRole(owner.role)) {
       var shotAngleQuality = this.getShotAngleQuality(owner);
       var shotLaneQuality = this.getShotLaneQuality(owner);
@@ -1553,8 +1553,8 @@
         : {};
       var mentality = this.tactics[owner.side]
         ? this.tactics[owner.side].mentality : "balanced";
-      var shotThreshold = mentality === "attacking" ? 0.56 :
-        (mentality === "defensive" ? 0.65 : 0.60);
+      var shotThreshold = mentality === "attacking" ? 0.41 :
+        (mentality === "defensive" ? 0.51 : 0.44);
       if (attackInstructions.finalThird === "early") shotThreshold -= 0.045;
       else if (attackInstructions.finalThird === "work") shotThreshold += 0.045;
       if (owner.role === "ST" || owner.role === "LW" || owner.role === "RW") {
@@ -1565,14 +1565,14 @@
       } else if (distanceToGoal > this.pitchWidth * 0.25 && owner.longShots >= 82) {
         shotThreshold -= 0.015;
       }
-      shotThreshold = clamp(shotThreshold, 0.52, 0.74);
+      shotThreshold = clamp(shotThreshold, 0.38, 0.58);
       // Scale attempts to simulated match time. A good opening should produce a shot
       // before the carrier releases the ball, without turning every possession into a shot.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55);
+        (0.45 + shotLaneQuality * 0.55) * 4.0;
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
       if (shotQuality >= shotThreshold && shotAngleQuality >= 0.28 &&
-          shotLaneQuality >= 0.12 && !clearForwardPass && !teammateHasBetterChance &&
+          shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
           Math.random() < shotProbability) {
         this.performShot(owner);
         return;
