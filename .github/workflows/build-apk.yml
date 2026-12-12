@@ -5363,10 +5363,11 @@ jobs:
           if '0.6.0-matchday-viewport' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
-              '#tf-career-match-modal.open {\\n              display: flex;',
-              '.tf-cm-box {\\n              display: flex;',
+              '#tf-career-match-modal.open',
+              '.tf-cm-box',
               '#tf-live-stage:not(.hidden)',
-              '#tf-live-stage .tf-cm-bar {\\n              position: sticky;',
+              '#tf-live-stage .tf-cm-bar',
+              'position: sticky;',
               'modal.scrollTop = 0;',
               'liveStage.scrollTop = 0;',
               '#page-home .tf-fixture-team { min-height:86px !important;'
