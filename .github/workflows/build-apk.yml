@@ -1606,6 +1606,8 @@ jobs:
                               <option value="4-3-3">4-3-3</option>
                               <option value="4-4-2">4-4-2</option>
                               <option value="4-2-3-1">4-2-3-1</option>
+                              <option value="3-4-2-1">3-4-2-1</option>
+                              <option value="4-1-4-1">4-1-4-1</option>
                             </select>
                             <select id="tfCmMentality" title="Тактика">
                               <option value="balanced">Баланс</option>
@@ -1698,6 +1700,8 @@ jobs:
                           <option value="4-3-3">4-3-3</option>
                           <option value="4-4-2">4-4-2</option>
                           <option value="4-2-3-1">4-2-3-1</option>
+                          <option value="3-4-2-1">3-4-2-1</option>
+                          <option value="4-1-4-1">4-1-4-1</option>
                         </select>
                       </label>
                       <label>Настрой
@@ -2116,6 +2120,18 @@ jobs:
               if (advanceMatch) matchCounter += 1;
               else if (matchCounter === 0) matchCounter = 1;
               prepareNextCareerFixture(!!advanceMatch);
+              if (window.TFTactics && typeof window.TFTactics.getCurrent === "function") {
+                var careerTactics = window.TFTactics.getCurrent();
+                if (selForm && careerTactics && careerTactics.formation) {
+                  for (var formationIndex = 0; formationIndex < selForm.options.length; formationIndex++) {
+                    if (selForm.options[formationIndex].value === careerTactics.formation) {
+                      selForm.value = careerTactics.formation;
+                      break;
+                    }
+                  }
+                }
+                if (selMent && careerTactics && careerTactics.mentality) selMent.value = careerTactics.mentality;
+              }
               populatePreMatchHub();
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
@@ -2251,14 +2267,100 @@ jobs:
               }
               var formation = liveFormationEl ? liveFormationEl.value : "4-3-3";
               var mentality = liveMentalityEl ? liveMentalityEl.value : "balanced";
-              engine.setTeamTactic("home", { formation: formation, mentality: mentality });
+              var currentTacticalPlan = window.TFTactics && typeof window.TFTactics.getCurrent === "function"
+                ? window.TFTactics.getCurrent() : null;
+              var tacticalInstructions = currentTacticalPlan ? {
+                shape: currentTacticalPlan.shape,
+                defence: currentTacticalPlan.defence,
+                attack: currentTacticalPlan.attack
+              } : undefined;
+              engine.setTeamTactic("home", { formation: formation, mentality: mentality, instructions: tacticalInstructions });
               if (selForm) selForm.value = formation;
               if (selMent) selMent.value = mentality;
+              if (window.TFTactics && typeof window.TFTactics.syncFromMatch === "function") {
+                window.TFTactics.syncFromMatch(formation, mentality);
+              }
               if (liveTacticStatusEl) liveTacticStatusEl.textContent = formation + " · " +
                 (mentality === "attacking" ? "Атака" : mentality === "defensive" ? "Оборона" : "Баланс");
               if (!running && typeof engine.draw === "function") engine.draw();
               syncHud(engine.getSnapshot());
               populatePreMatchHub();
+            }
+
+            var TF_MATCH_SLOT_ORDER = {
+              "4-3-3": ["GK", "LB", "LCB", "RCB", "RB", "LCM", "DM", "RCM", "LW", "ST", "RW"],
+              "4-4-2": ["GK", "LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "ST1", "ST2"],
+              "4-2-3-1": ["GK", "LB", "LCB", "RCB", "RB", "DM1", "DM2", "LW", "AM", "RW", "ST"],
+              "3-4-2-1": ["GK", "LCB", "CB", "RCB", "LWB", "LCM", "RCM", "RWB", "LAM", "RAM", "ST"],
+              "4-1-4-1": ["GK", "LB", "LCB", "RCB", "RB", "DM", "LM", "LCM", "RCM", "RM", "ST"]
+            };
+
+            function tfMatchRole(slot, roleName) {
+              var role = String(roleName || "").toLowerCase();
+              var fallback = {
+                GK: "GK", LB: "LB", LWB: "LB", RB: "RB", RWB: "RB",
+                LCB: "CB", RCB: "CB", CB: "CB",
+                DM: "CDM", DM1: "CDM", DM2: "CDM",
+                LCM: "CM", RCM: "CM", LM: "LM", RM: "RM",
+                LW: "LW", RW: "RW", AM: "CAM", LAM: "LAM", RAM: "RAM",
+                ST: "ST", ST1: "ST", ST2: "ST"
+              };
+              if (slot === "GK") return "GK";
+              if (/wing-back|full-back|inverted wing-back/.test(role)) return /^L/.test(slot) ? "LB" : "RB";
+              if (/central defender|ball-playing defender|stopper/.test(role)) return "CB";
+              if (/anchor|half back|defensive midfielder/.test(role)) return "CDM";
+              if (/deep-lying playmaker|box-to-box|central midfielder|mezzala/.test(role)) return "CM";
+              if (/advanced playmaker|attacking midfielder|shadow striker/.test(role)) {
+                return slot === "LAM" ? "LAM" : slot === "RAM" ? "RAM" : "CAM";
+              }
+              if (/winger|inside forward|inverted winger|wide playmaker/.test(role)) {
+                if (slot === "LW" || slot === "LAM") return "LW";
+                if (slot === "RW" || slot === "RAM") return "RW";
+                return slot === "LM" ? "LM" : slot === "RM" ? "RM" : fallback[slot] || "CM";
+              }
+              if (/forward/.test(role)) return "ST";
+              return fallback[slot] || "CM";
+            }
+
+            function tfMatchAttribute(value, fallback) {
+              var score = Number(value);
+              return isFinite(score) ? Math.max(35, Math.min(100, Math.round(score * 5))) : fallback;
+            }
+
+            function buildTacticalMatchPlayers(tacticalPlan, formation) {
+              var game = window.TFGame;
+              var state = game && game.state;
+              var slots = TF_MATCH_SLOT_ORDER[formation];
+              if (!state || !Array.isArray(state.players) || !tacticalPlan || !slots) return null;
+              var lineup = tacticalPlan.lineup || {};
+              var roster = state.players.filter(function (player) {
+                return player.clubId === state.managedClubId && !player.retired;
+              });
+              var players = slots.map(function (slot, index) {
+                var id = lineup[slot];
+                var player = roster.find(function (item) { return item.id === id; });
+                if (!player) return null;
+                var attributes = player.attributes || {};
+                var ca = Number(player.ca || 0);
+                var rating = Math.max(50, Math.min(95, Math.round(55 + ca * 0.22)));
+                var matchPlayer = {
+                  number: index + 1,
+                  name: player.name,
+                  role: tfMatchRole(slot, tacticalPlan.roles && tacticalPlan.roles[slot]),
+                  rating: rating,
+                  pace: tfMatchAttribute(attributes.pace, rating),
+                  passing: tfMatchAttribute(attributes.passing, rating),
+                  shooting: tfMatchAttribute(attributes.finishing, rating),
+                  gk: slot === "GK" ? Math.max(rating, tfMatchAttribute(attributes.reflexes, rating)) : 52
+                };
+                var savedPosition = tacticalPlan.positions && tacticalPlan.positions[slot];
+                if (savedPosition && isFinite(Number(savedPosition.x)) && isFinite(Number(savedPosition.y))) {
+                  matchPlayer.homeX = Math.max(0.06, Math.min(0.94, 1 - Number(savedPosition.y) / 100));
+                  matchPlayer.homeY = Math.max(0.05, Math.min(0.95, Number(savedPosition.x) / 100));
+                }
+                return matchPlayer;
+              });
+              return players.length === 11 && players.every(Boolean) ? players : null;
             }
 
             function start2DMatch() {
@@ -2311,12 +2413,25 @@ jobs:
                     : window.TacticForgeMatchEngine.MatchEngine)
                 : null;
 
+              var selectedTacticalPlan = window.TFTactics && typeof window.TFTactics.getCurrent === "function"
+                ? window.TFTactics.getCurrent() : null;
+              var selectedFormation = selForm ? selForm.value : "4-3-3";
+              var selectedMentality = selMent ? selMent.value : "balanced";
+              var selectedInstructions = selectedTacticalPlan ? {
+                shape: selectedTacticalPlan.shape,
+                defence: selectedTacticalPlan.defence,
+                attack: selectedTacticalPlan.attack
+              } : null;
+              var managerStartingXI = buildTacticalMatchPlayers(selectedTacticalPlan, selectedFormation);
+
               engine = Ctor ? new Ctor({
                 canvas: canvas,
                 width: canvas.width,
                 height: canvas.height,
-                homeFormation: selForm ? selForm.value : "4-3-3",
-                homeMentality: selMent ? selMent.value : "balanced",
+                homeFormation: selectedFormation,
+                homeMentality: selectedMentality,
+                homeInstructions: selectedInstructions,
+                homePlayers: managerStartingXI || undefined,
                 onFx: function (payload) {
                   if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
                 },
@@ -2833,7 +2948,13 @@ jobs:
             }
 
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
-            if (navTactics) navTactics.addEventListener("click", function () { showPreMatchHub(false, true); });
+            if (navTactics) navTactics.addEventListener("click", function () {
+              if (window.TFTactics && typeof window.TFTactics.open === "function") {
+                window.TFTactics.open();
+              } else {
+                showPreMatchHub(false, true);
+              }
+            });
             if (navMatch) navMatch.addEventListener("click", start2DMatch);
 
             if (closeBtn) closeBtn.addEventListener("click", closeModalToCareer);
@@ -2874,6 +2995,9 @@ jobs:
                   engine.setTeamTactic("home", { formation: selForm.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
                 }
+                if (window.TFTactics && typeof window.TFTactics.syncFromMatch === "function") {
+                  window.TFTactics.syncFromMatch(selForm.value, null);
+                }
                 populatePreMatchHub();
               });
             }
@@ -2884,9 +3008,39 @@ jobs:
                   engine.setTeamTactic("home", { mentality: selMent.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
                 }
+                if (window.TFTactics && typeof window.TFTactics.syncFromMatch === "function") {
+                  window.TFTactics.syncFromMatch(null, selMent.value);
+                }
                 populatePreMatchHub();
               });
             }
+
+            window.addEventListener("tf:tactics-applied", function (event) {
+              var detail = event && event.detail ? event.detail : {};
+              var formation = detail.formation || "4-3-3";
+              var mentality = detail.mentality || "balanced";
+              if (selForm) selForm.value = formation;
+              if (selMent) selMent.value = mentality;
+              if (engine && typeof engine.setTeamTactic === "function") {
+                engine.setTeamTactic("home", {
+                  formation: formation,
+                  mentality: mentality,
+                  instructions: detail.instructions || undefined
+                });
+                if (!running && typeof engine.draw === "function") engine.draw();
+              }
+              populatePreMatchHub();
+            });
+
+            window.addEventListener("tf:tactics-open", function () {
+              if (running) {
+                running = false;
+                stopLoop();
+                if (toggleBtn) toggleBtn.textContent = "Продолжить";
+                if (statusEl) statusEl.textContent = "Пауза · настройки тактики";
+                if (engine && typeof engine.draw === "function") engine.draw();
+              }
+            });
 
             // No global click interception: original career controls keep their own handlers.
 
@@ -2914,7 +3068,7 @@ jobs:
               html = index_path.read_text(encoding="utf-8")
 
               profile_source = Path("diagnostics/recovered-2.5.1/assets")
-              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css"):
+              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css"):
                   source_file = profile_source / filename
                   if not source_file.is_file():
                       raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -2929,7 +3083,8 @@ jobs:
 
               profile_style = '<link rel="stylesheet" href="./tf-manager-profile.css">'
               inbox_style = '<link rel="stylesheet" href="./tf-inbox.css">'
-              for style_tag in (profile_style, inbox_style):
+              tactics_style = '<link rel="stylesheet" href="./tf-tactics.css">'
+              for style_tag in (profile_style, inbox_style, tactics_style):
                   if style_tag not in html:
                       if "</head>" not in html:
                           raise SystemExit("Cannot install manager communication styles: </head> is missing.")
@@ -2939,10 +3094,12 @@ jobs:
               # app.js has exposed TFGame, but before the FM rail takes over routing.
               profile_script = '<script src="./tf-manager-profile.js"></script>'
               inbox_script = '<script src="./tf-inbox.js"></script>'
+              tactics_script = '<script src="./tf-tactics.js"></script>'
               html = html.replace(profile_script, "")
               html = html.replace(inbox_script, "")
+              html = html.replace(tactics_script, "")
               rail_marker = '<script id="tf-career-match-script">'
-              modules = profile_script + "\n" + inbox_script + "\n"
+              modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n"
               if rail_marker in html:
                   html = html.replace(rail_marker, modules + rail_marker, 1)
               elif "</body>" in html:
@@ -2957,8 +3114,12 @@ jobs:
           test -s "$ASSETS_DIR/tf-manager-profile.css"
           test -s "$ASSETS_DIR/tf-inbox.js"
           test -s "$ASSETS_DIR/tf-inbox.css"
+          test -s "$ASSETS_DIR/tf-tactics.js"
+          test -s "$ASSETS_DIR/tf-tactics.css"
           node --check "$ASSETS_DIR/tf-manager-profile.js"
           node --check "$ASSETS_DIR/tf-inbox.js"
+          node --check "$ASSETS_DIR/tf-tactics.js"
+          node --check "$ASSETS_DIR/js/tacticforge_match_engine.js"
 
       - name: Add TacticForge FM start screen
         run: |
@@ -3681,13 +3842,16 @@ jobs:
               raise SystemExit("Manager profile stylesheet is not linked.")
           if '<link rel="stylesheet" href="./tf-inbox.css">' not in html:
               raise SystemExit("Inbox stylesheet is not linked.")
+          if '<link rel="stylesheet" href="./tf-tactics.css">' not in html:
+              raise SystemExit("Tactics stylesheet is not linked.")
           profile_script_tag = '<script src="./tf-manager-profile.js"></script>'
           inbox_script_tag = '<script src="./tf-inbox.js"></script>'
+          tactics_script_tag = '<script src="./tf-tactics.js"></script>'
           rail_script_tag = '<script id="tf-career-match-script">'
-          if profile_script_tag not in html or inbox_script_tag not in html:
-              raise SystemExit("Manager profile or inbox module script is missing.")
-          if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(rail_script_tag)):
-              raise SystemExit("Manager profile and inbox modules must load before the FM rail router.")
+          if profile_script_tag not in html or inbox_script_tag not in html or tactics_script_tag not in html:
+              raise SystemExit("Manager profile, inbox or tactical module script is missing.")
+          if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(tactics_script_tag) < html.find(rail_script_tag)):
+              raise SystemExit("Manager profile, inbox and tactical modules must load before the FM rail router.")
           profile_js_path = assets / "tf-manager-profile.js"
           profile_css_path = assets / "tf-manager-profile.css"
           if not profile_js_path.is_file() or not profile_css_path.is_file():
@@ -3727,6 +3891,30 @@ jobs:
           if "tf-inbox-nav-count" not in inbox_js or "Входящие" not in inbox_js:
               raise SystemExit("Inbox navigation or unread counter is missing.")
 
+          tactics_js_path = assets / "tf-tactics.js"
+          tactics_css_path = assets / "tf-tactics.css"
+          if not tactics_js_path.is_file() or not tactics_css_path.is_file():
+              raise SystemExit("Tactical workspace files were not copied into Android assets.")
+          tactics_js = tactics_js_path.read_text(encoding="utf-8")
+          required_tactics_flow = (
+              "page-tactics", "4-3-3", "4-2-3-1", "3-4-2-1", "4-4-2", "4-1-4-1",
+              "tft-marker-role", "data-slot-role", "setPieces", "captainId",
+              "tft-report-card", "savedTactics", "tf:tactics-applied", "TFTactics",
+              "tfNavTactics", "Применить тактику"
+          )
+          missing_tactics_flow = [marker for marker in required_tactics_flow if marker not in tactics_js]
+          if missing_tactics_flow:
+              raise SystemExit("Tactical workspace is incomplete: " + ", ".join(missing_tactics_flow))
+          match_engine_path = assets / "js" / "tacticforge_match_engine.js"
+          if not match_engine_path.is_file():
+              raise SystemExit("Tactical match engine asset is missing.")
+          match_engine_js = match_engine_path.read_text(encoding="utf-8")
+          for formation in ('"3-4-2-1": [', '"4-1-4-1": ['):
+              if formation not in match_engine_js:
+                  raise SystemExit("2D match engine is missing formation " + formation)
+          if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
+              raise SystemExit("2D match engine does not apply the tactical instruction profile.")
+
           if "id='tf-menu-confirm-new'" not in html or "id='tf-menu-cancel-new'" not in html:
               raise SystemExit("In-game new-career confirmation controls are missing.")
           if "window.TFRequestNewCareer = startNewCareer" not in html:
@@ -3741,6 +3929,12 @@ jobs:
               raise SystemExit("Inbox icon is missing from the FM navigation rail.")
           if "var inboxBadge = button.querySelector(\".tf-inbox-nav-count\")" not in html:
               raise SystemExit("FM rail does not preserve the inbox unread counter.")
+          if "window.TFTactics.open()" not in html:
+              raise SystemExit("The dedicated left-rail tactics button is not connected to the tactical workspace.")
+          if "tf:tactics-applied" not in html or "tf:tactics-open" not in html:
+              raise SystemExit("Tactical workspace events are not connected to the match hub.")
+          if "buildTacticalMatchPlayers" not in html or "homePlayers: managerStartingXI" not in html:
+              raise SystemExit("Tactical starting XI is not connected to the 2D match engine.")
           if "var fixtureReady = prepareNextCareerFixture(true)" not in html:
               raise SystemExit("2D Match start is not tied to a real career fixture.")
           final_app_js = (assets / "app.js").read_text(encoding="utf-8")
