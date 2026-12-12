@@ -260,6 +260,13 @@ jobs:
             #tfCareerNavGroup button[data-page="home"]::before { content: "⌂"; }
             #tfCareerNavGroup button[data-page="clubs"]::before { content: "🏟"; }
             #tfCareerNavGroup button[data-page="squad"]::before { content: "👥"; }
+            #tfCareerNavGroup button[data-page="manager"]::before { content: "👤"; }
+            body.tf-manager-setup #tfCareerNavGroup button[data-page]:not([data-page="manager"]),
+            body.tf-manager-setup #tfNavHub,
+            body.tf-manager-setup #tfNavTactics,
+            body.tf-manager-setup #tfNavMatch {
+              display: none !important;
+            }
             #tfCareerNavGroup > .nav.tf-fm-native-nav > button[data-page="squad"] {
               width: 60px !important;
               min-width: 60px !important;
@@ -1853,7 +1860,8 @@ jobs:
                 calendar: "Расписание",
                 table: "Турнирная таблица",
                 transfers: "Трансферы",
-                save: "Сохранение"
+                save: "Сохранение",
+                manager: "Мой менеджер"
               };
 
               for (var i = 0; i < buttons.length; i++) {
@@ -2875,6 +2883,7 @@ jobs:
 
           ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
           import os
+          import shutil
           from pathlib import Path
 
           assets_env = os.environ.get("ASSETS_DIR")
@@ -2890,14 +2899,45 @@ jobs:
 
           if index_path.is_file():
               html = index_path.read_text(encoding="utf-8")
+
+              profile_source = Path("diagnostics/recovered-2.5.1/assets")
+              for filename in ("tf-manager-profile.js", "tf-manager-profile.css"):
+                  source_file = profile_source / filename
+                  if not source_file.is_file():
+                      raise SystemExit("Required manager profile source is missing: " + str(source_file))
+                  shutil.copy2(source_file, assets / filename)
+
               if 'id="tf-career-match-script"' not in html:
                   if "</body>" in html:
                       html = html.replace("</body>", career_match_block + "\n</body>", 1)
                   else:
                       html = html + career_match_block
-                  index_path.write_text(html, encoding="utf-8")
                   print("Injected FM rail, Pre-Match Hub and 2D match modal into:", index_path)
+
+              profile_style = '<link rel="stylesheet" href="./tf-manager-profile.css">'
+              if profile_style not in html:
+                  if "</head>" not in html:
+                      raise SystemExit("Cannot install manager profile styles: </head> is missing.")
+                  html = html.replace("</head>", profile_style + "\n</head>", 1)
+
+              # Move the profile module before the FM rail script; it creates a real
+              # nav destination that the rail script then styles and routes.
+              profile_script = '<script src="./tf-manager-profile.js"></script>'
+              html = html.replace(profile_script, "", 1)
+              rail_marker = '<script id="tf-career-match-script">'
+              if rail_marker in html:
+                  html = html.replace(rail_marker, profile_script + "\n" + rail_marker, 1)
+              elif "</body>" in html:
+                  html = html.replace("</body>", profile_script + "\n</body>", 1)
+              else:
+                  html += "\n" + profile_script
+
+              index_path.write_text(html, encoding="utf-8")
+              print("Installed manager profile module and styling:", assets)
           PY
+          test -s "$ASSETS_DIR/tf-manager-profile.js"
+          test -s "$ASSETS_DIR/tf-manager-profile.css"
+          node --check "$ASSETS_DIR/tf-manager-profile.js"
 
       - name: Add TacticForge FM start screen
         run: |
@@ -3245,11 +3285,15 @@ jobs:
             }
             function finishNewCareer() {
               try {
-                // Set the flow flag first. If storage is unavailable, the old save remains intact.
-                localStorage.setItem("tf_new_career_select_club", "1");
+                // Set the profile step first. If storage is unavailable, the old save remains intact.
+                localStorage.setItem("tf_new_career_create_manager", "1");
+                localStorage.removeItem("tf_new_career_select_club");
                 localStorage.removeItem("tacticforge_career_v2");
               } catch (e) {
-                try { localStorage.removeItem("tf_new_career_select_club"); } catch (rollbackError) {}
+                try {
+                  localStorage.removeItem("tf_new_career_create_manager");
+                  localStorage.removeItem("tf_new_career_select_club");
+                } catch (rollbackError) {}
                 openDialog("Не удалось начать карьеру", "<p>Хранилище приложения недоступно. Текущее сохранение не было сброшено.</p>");
                 return;
               }
@@ -3259,14 +3303,14 @@ jobs:
               var menuWasHidden = menu.hidden;
               menu.hidden = false;
               document.body.classList.add("tf-start-menu-open");
-              openDialog("Начать новую карьеру?", "<p>Текущее сохранение будет удалено. После перезапуска откроется выбор клуба.</p><div style='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px'><button type='button' class='tf-menu-action primary' id='tf-menu-confirm-new'>НАЧАТЬ КАРЬЕРУ</button><button type='button' class='tf-menu-action' id='tf-menu-cancel-new'>ОТМЕНА</button></div>");
+              openDialog("Начать новую карьеру?", "<p>Текущее сохранение будет заменено. Сначала ты создашь профиль нового менеджера, затем выберешь клуб.</p><div style='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px'><button type='button' class='tf-menu-action primary' id='tf-menu-confirm-new'>ПРОДОЛЖИТЬ</button><button type='button' class='tf-menu-action' id='tf-menu-cancel-new'>ОТМЕНА</button></div>");
 
               var confirmButton = byId("tf-menu-confirm-new");
               var cancelButton = byId("tf-menu-cancel-new");
               var closeButton = byId("tf-menu-dialog-close");
               if (confirmButton) confirmButton.addEventListener("click", function () {
                 confirmButton.disabled = true;
-                confirmButton.textContent = "ЗАПУСК...";
+                confirmButton.textContent = "ПОДГОТОВКА...";
                 finishNewCareer();
               }, { once: true });
               if (cancelButton) cancelButton.addEventListener("click", function () {
@@ -3329,8 +3373,9 @@ jobs:
             if (saveDetail) saveDetail.textContent = getCareerSummary();
             if (saveTitle) saveTitle.textContent = "ПРОДОЛЖИТЬ КАРЬЕРУ";
             try {
-              // The FM rail script has already opened the club picker from this flag.
-              if (localStorage.getItem("tf_new_career_select_club") === "1") closeMenu();
+              // Keep the game unobstructed while the manager form or club picker is active.
+              if (localStorage.getItem("tf_new_career_create_manager") === "1" ||
+                  localStorage.getItem("tf_new_career_select_club") === "1") closeMenu();
             } catch (e) {}
             try {
               document.documentElement.classList.toggle("tf-reduced-motion", localStorage.getItem("tf_reduce_motion") === "1");
@@ -3609,8 +3654,31 @@ jobs:
                   raise SystemExit("Expected exactly one instance of " + script_id)
           if "await originalImportHandler.call(this, event)" not in html:
               raise SystemExit("Startup menu does not wait for async save import.")
-          if 'localStorage.setItem("tf_new_career_select_club", "1")' not in html:
-              raise SystemExit("New-career button is not connected to the FM club picker.")
+          if 'localStorage.setItem("tf_new_career_create_manager", "1")' not in html:
+              raise SystemExit("New-career button is not connected to manager profile creation.")
+          if '<link rel="stylesheet" href="./tf-manager-profile.css">' not in html:
+              raise SystemExit("Manager profile stylesheet is not linked.")
+          profile_script_tag = '<script src="./tf-manager-profile.js"></script>'
+          rail_script_tag = '<script id="tf-career-match-script">'
+          if profile_script_tag not in html or html.find(profile_script_tag) > html.find(rail_script_tag):
+              raise SystemExit("Manager profile module must load before the FM rail router.")
+          profile_js_path = assets / "tf-manager-profile.js"
+          profile_css_path = assets / "tf-manager-profile.css"
+          if not profile_js_path.is_file() or not profile_css_path.is_file():
+              raise SystemExit("Manager profile module files were not copied into Android assets.")
+          manager_js = profile_js_path.read_text(encoding="utf-8")
+          required_manager_flow = (
+              "tf_new_career_create_manager",
+              "tf_new_career_select_club",
+              "activatePage();",
+              "game.save()",
+              "window.location.reload();"
+          )
+          missing_manager_flow = [marker for marker in required_manager_flow if marker not in manager_js]
+          if missing_manager_flow:
+              raise SystemExit("Manager profile flow is incomplete: " + ", ".join(missing_manager_flow))
+          if "managerButton.dataset.page = 'manager'" not in manager_js:
+              raise SystemExit("Manager profile navigation entry is missing.")
           if "id='tf-menu-confirm-new'" not in html or "id='tf-menu-cancel-new'" not in html:
               raise SystemExit("In-game new-career confirmation controls are missing.")
           if "window.TFRequestNewCareer = startNewCareer" not in html:
@@ -3619,6 +3687,8 @@ jobs:
               raise SystemExit("New-career flow still uses the native WebView confirm dialog.")
           if "var flag = \"tf_new_career_select_club\"" not in html or 'closest("[data-take]")' not in html:
               raise SystemExit("Club-selection recovery or selection completion handler is missing.")
+          if "tf_new_career_create_manager" not in html or "tf-manager-setup" not in html:
+              raise SystemExit("New-manager step is not connected to the career setup screen.")
           if "var fixtureReady = prepareNextCareerFixture(true)" not in html:
               raise SystemExit("2D Match start is not tied to a real career fixture.")
           final_app_js = (assets / "app.js").read_text(encoding="utf-8")
