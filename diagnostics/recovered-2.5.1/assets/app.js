@@ -395,7 +395,6 @@ function renderTransfers(){
     button.onclick=function(){tfTransferOpenOffer(button.dataset.tfOffer)};
   });
 }
-function buyPlayer(id){tfTransferOpenOffer(id)
 function buyPlayer(id){tfTransferOpenOffer(id)}
 function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers()}
 function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;localStorage.removeItem(KEY);state=makeInitial();calendarMonth='2026-07';save();location.reload()}
