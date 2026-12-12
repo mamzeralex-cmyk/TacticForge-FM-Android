@@ -1539,9 +1539,303 @@ jobs:
             @media (max-width: 620px) {
               .tf-live-tools { grid-template-columns: 1fr; }
             }
+
+            /* TacticForge FM 2.2 — refreshed, consistent left navigation */
+            #tf-fm-rail {
+              width:72px !important;
+              box-sizing:border-box !important;
+              padding:10px 5px 12px !important;
+              gap:6px !important;
+              background:
+                radial-gradient(ellipse at 50% 0%,rgba(38,121,177,.18),transparent 42%),
+                linear-gradient(180deg,#071321 0%,#0b1a2c 52%,#081321 100%) !important;
+              border-right:1px solid rgba(115,174,214,.24) !important;
+              box-shadow:8px 0 28px rgba(0,0,0,.24) !important;
+            }
+            .tf-fm-brand {
+              flex:0 0 auto;
+              display:grid;
+              place-items:center;
+              width:100%;
+              padding:3px 0 9px;
+              margin:0 0 2px;
+              border-bottom:1px solid rgba(120,165,204,.16);
+            }
+            .tf-fm-brand-mark {
+              display:grid;
+              place-items:center;
+              width:42px;
+              height:42px;
+              border:1px solid rgba(96,190,235,.42);
+              border-radius:13px;
+              background:linear-gradient(145deg,#173b58,#10243a 70%);
+              color:#d5f2ff;
+              font-size:15px;
+              font-weight:950;
+              letter-spacing:-.06em;
+              box-shadow:inset 0 1px rgba(255,255,255,.11),0 5px 16px rgba(0,0,0,.26);
+            }
+            .tf-fm-brand-caption {
+              margin-top:4px;
+              color:#6f94b5;
+              font-size:6px;
+              font-weight:900;
+              letter-spacing:.2em;
+            }
+            #tfCareerNavGroup {
+              flex:1 1 auto !important;
+              min-height:0 !important;
+              overflow-x:hidden !important;
+              overflow-y:auto !important;
+              scrollbar-width:none !important;
+              gap:5px !important;
+              align-items:center !important;
+            }
+            #tfCareerNavGroup::-webkit-scrollbar { display:none !important; }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav {
+              gap:5px !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn,
+            #tf-fm-rail > button.tf-fm-rail-btn {
+              position:relative !important;
+              width:60px !important;
+              min-width:60px !important;
+              max-width:60px !important;
+              height:49px !important;
+              min-height:49px !important;
+              flex:0 0 49px !important;
+              display:flex !important;
+              flex-direction:column !important;
+              align-items:center !important;
+              justify-content:center !important;
+              gap:3px !important;
+              margin:0 auto !important;
+              padding:4px 2px !important;
+              overflow:visible !important;
+              border:1px solid transparent !important;
+              border-radius:11px !important;
+              background:transparent !important;
+              color:#91a9c2 !important;
+              font-size:0 !important;
+              line-height:0 !important;
+              text-align:center !important;
+              box-shadow:none !important;
+              transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn::before,
+            #tf-fm-rail > button.tf-fm-rail-btn::before {
+              content:"";
+              position:static !important;
+              display:block !important;
+              flex:0 0 19px;
+              width:19px !important;
+              height:19px !important;
+              min-width:19px;
+              min-height:19px;
+              margin:0 !important;
+              border:0 !important;
+              border-radius:0 !important;
+              background-color:currentColor;
+              background-image:none !important;
+              -webkit-mask-repeat:no-repeat;
+              mask-repeat:no-repeat;
+              -webkit-mask-position:center;
+              mask-position:center;
+              -webkit-mask-size:contain;
+              mask-size:contain;
+              font-size:0 !important;
+              line-height:0 !important;
+              box-shadow:none !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn::after,
+            #tf-fm-rail > button.tf-fm-rail-btn::after {
+              content:attr(data-tf-label);
+              display:block;
+              max-width:56px;
+              overflow:hidden;
+              color:inherit;
+              font-family:Arial,sans-serif;
+              font-size:7px !important;
+              font-weight:800;
+              line-height:1.05 !important;
+              letter-spacing:0;
+              text-overflow:ellipsis;
+              white-space:nowrap;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn:hover,
+            #tf-fm-rail > button.tf-fm-rail-btn:hover {
+              border-color:rgba(95,174,218,.22) !important;
+              background:rgba(63,132,177,.13) !important;
+              color:#e4f5ff !important;
+              transform:translateY(-1px) !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn.active,
+            #tf-fm-rail > button.tf-fm-rail-btn.active {
+              border-color:rgba(82,185,235,.38) !important;
+              background:linear-gradient(145deg,rgba(32,111,160,.38),rgba(17,55,83,.76)) !important;
+              color:#f2fbff !important;
+              box-shadow:inset 0 0 0 1px rgba(116,207,249,.08),0 5px 15px rgba(0,0,0,.18) !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn.active::after,
+            #tf-fm-rail > button.tf-fm-rail-btn.active::after {
+              color:#bfeaff !important;
+            }
+            /* Clean line icons for the real career destinations. */
+            #tfCareerNavGroup button[data-page="manager"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 21c.7-4.1 3-6.2 7-6.2s6.3 2.1 7 6.2'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 21c.7-4.1 3-6.2 7-6.2s6.3 2.1 7 6.2'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="save"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3h13l4 4v14H3V3z'/%3E%3Cpath d='M7 3v7h10V3M7 21v-7h10v7'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3h13l4 4v14H3V3z'/%3E%3Cpath d='M7 3v7h10V3M7 21v-7h10v7'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="home"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="clubs"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21V8l9-5 9 5v13M3 11h18M7 21v-6h10v6M8 8h.01M16 8h.01'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21V8l9-5 9 5v13M3 11h18M7 21v-6h10v6M8 8h.01M16 8h.01'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="squad"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 21v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 15a5 5 0 0 1 3 4.5V21'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 21v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 15a5 5 0 0 1 3 4.5V21'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="inbox"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='m4 6 8 6 8-6M4 17h4l2 2h4l2-2h4'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='m4 6 8 6 8-6M4 17h4l2 2h4l2-2h4'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="calendar"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="table"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8l-1 6a3 3 0 0 1-6 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8l-1 6a3 3 0 0 1-6 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="transfers"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-4-4M17 17H4l4 4M20 7l-4-4M4 17l4 4'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-4-4M17 17H4l4 4M20 7l-4-4M4 17l4 4'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup button[data-page="tactics"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='9' cy='6' r='2' fill='black'/%3E%3Ccircle cx='15' cy='12' r='2' fill='black'/%3E%3Ccircle cx='7' cy='18' r='2' fill='black'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='9' cy='6' r='2' fill='black'/%3E%3Ccircle cx='15' cy='12' r='2' fill='black'/%3E%3Ccircle cx='7' cy='18' r='2' fill='black'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavGroup .tf-inbox-nav-count {
+              position:absolute !important;
+              top:2px !important;
+              right:5px !important;
+              display:grid !important;
+              place-items:center !important;
+              width:15px !important;
+              height:15px !important;
+              min-width:15px !important;
+              padding:0 !important;
+              border:1px solid rgba(255,255,255,.55) !important;
+              border-radius:50% !important;
+              background:#e65b6c !important;
+              color:#fff !important;
+              font:800 8px/1 Arial,sans-serif !important;
+              box-shadow:0 2px 6px rgba(0,0,0,.26);
+            }
+            #tfNavTactics .tf-tactics-nav-icon {
+              display:grid !important;
+              place-items:center !important;
+              width:19px !important;
+              height:19px !important;
+              color:currentColor !important;
+            }
+            #tfNavTactics .tf-tactics-nav-icon svg {
+              display:block !important;
+              width:19px !important;
+              height:19px !important;
+              fill:none !important;
+              stroke:currentColor !important;
+              stroke-width:1.8 !important;
+              stroke-linecap:round !important;
+              stroke-linejoin:round !important;
+            }
+            #tfNavTactics::after,
+            #tfNavHub::after,
+            #tfNavMatch::after {
+              content:attr(data-tf-label) !important;
+              display:block !important;
+              max-width:56px;
+              overflow:hidden;
+              color:inherit;
+              font-family:Arial,sans-serif;
+              font-size:7px !important;
+              font-weight:800;
+              line-height:1.05 !important;
+              text-overflow:ellipsis;
+              white-space:nowrap;
+            }
+            #tfNavHub .ico,
+            #tfNavMatch .ico {
+              display:block !important;
+              width:19px;
+              height:19px;
+              overflow:hidden;
+              font-size:0 !important;
+              line-height:0 !important;
+            }
+            #tfNavHub .ico::before,
+            #tfNavMatch .ico::before {
+              content:"";
+              display:block;
+              width:19px;
+              height:19px;
+              background:currentColor;
+              -webkit-mask-repeat:no-repeat;
+              mask-repeat:no-repeat;
+              -webkit-mask-position:center;
+              mask-position:center;
+              -webkit-mask-size:contain;
+              mask-size:contain;
+            }
+            #tfNavHub .ico::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v3M5 6l2 2M19 6l-2 2M4 13a8 8 0 1 0 16 0'/%3E%3Cpath d='M12 13l4-3M8 21h8'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v3M5 6l2 2M19 6l-2 2M4 13a8 8 0 1 0 16 0'/%3E%3Cpath d='M12 13l4-3M8 21h8'/%3E%3C/svg%3E");
+            }
+            #tfNavMatch .ico::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='4' width='19' height='16' rx='1.5'/%3E%3Cpath d='M12 4v16M2.5 12h19M12 9l2 1.5-.8 2.4h-2.4l-.8-2.4z'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='4' width='19' height='16' rx='1.5'/%3E%3Cpath d='M12 4v16M2.5 12h19M12 9l2 1.5-.8 2.4h-2.4l-.8-2.4z'/%3E%3C/svg%3E");
+            }
+            #tfCareerNavSep {
+              display:block !important;
+              width:42px !important;
+              height:1px !important;
+              min-height:1px !important;
+              flex:0 0 1px !important;
+              margin:4px 0 3px !important;
+              background:linear-gradient(90deg,transparent,rgba(117,169,207,.42),transparent) !important;
+            }
+            @media (max-height:520px) {
+              #tf-fm-rail { padding-top:6px !important; padding-bottom:7px !important; gap:3px !important; }
+              .tf-fm-brand { padding-bottom:5px; margin-bottom:0; }
+              .tf-fm-brand-mark { width:34px; height:34px; border-radius:10px; font-size:13px; }
+              #tfCareerNavGroup > .nav.tf-fm-native-nav { gap:3px !important; }
+              #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn,
+              #tf-fm-rail > button.tf-fm-rail-btn {
+                height:43px !important;
+                min-height:43px !important;
+                flex-basis:43px !important;
+                gap:2px !important;
+                border-radius:9px !important;
+              }
+              #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn::before,
+              #tf-fm-rail > button.tf-fm-rail-btn::before { width:17px !important; height:17px !important; flex-basis:17px; }
+              #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn::after,
+              #tf-fm-rail > button.tf-fm-rail-btn::after { font-size:6px !important; }
+            }
+
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
+            <div class="tf-fm-brand" aria-label="TacticForge FM">
+              <div class="tf-fm-brand-mark">TF</div>
+              <div class="tf-fm-brand-caption">MANAGER</div>
+            </div>
             <div id="tfCareerNavGroup" style="display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;"></div>
             <div id="tfCareerNavSep" class="tf-fm-rail-sep" style="display:none;"></div>
             <button id="tfNavHub" class="tf-fm-rail-btn" type="button" title="Pre-Match Hub">
@@ -1903,6 +2197,35 @@ jobs:
                 manager: "Мой менеджер",
                 inbox: "Входящие"
               };
+              var navShortLabels = {
+                home: "Обзор",
+                clubs: "Клубы",
+                squad: "Состав",
+                calendar: "Календарь",
+                table: "Таблица",
+                transfers: "Трансферы",
+                save: "Сейв",
+                manager: "Менеджер",
+                inbox: "Входящие",
+                tactics: "Тактика"
+              };
+
+              if (navHub) {
+                navHub.dataset.tfLabel = "Матч";
+                navHub.title = "Центр матча";
+                navHub.setAttribute("aria-label", "Центр матча");
+                navHub.classList.add("tf-fm-rail-btn");
+              }
+              if (navMatch) {
+                navMatch.dataset.tfLabel = "2D поле";
+                navMatch.title = "2D поле";
+                navMatch.setAttribute("aria-label", "2D поле");
+                navMatch.classList.add("tf-fm-rail-btn");
+              }
+              if (navTactics) {
+                navTactics.dataset.tfLabel = "Тактика";
+                navTactics.title = "Тактика";
+              }
 
               for (var i = 0; i < buttons.length; i++) {
                 var button = buttons[i];
@@ -1926,6 +2249,7 @@ jobs:
                     button.textContent = buttonLabel;
                   }
                 }
+                button.dataset.tfLabel = navShortLabels[pageName] || navNames[pageName] || pageName;
                 button.title = navNames[pageName] || pageName;
                 button.setAttribute("aria-label", navNames[pageName] || pageName);
 
@@ -1946,7 +2270,7 @@ jobs:
 
               var activeButton = nativeNav.querySelector("button[data-page].active");
               if (activeButton) setActiveNav(activeButton);
-              if (careerNavSep) careerNavSep.style.display = "none";
+              if (careerNavSep) careerNavSep.style.display = "block";
             }
 
             function detectCareerInfo() {
@@ -3987,6 +4311,20 @@ jobs:
               raise SystemExit("Tactics is not placed third in the left navigation after Save.")
           if "tf-tactics-nav-icon" not in html:
               raise SystemExit("The tactical board sidebar icon is missing.")
+          for nav_marker in (
+              'class="tf-fm-brand"',
+              'class="tf-fm-brand-mark">TF',
+              'navShortLabels',
+              'button.dataset.tfLabel',
+              'navHub.dataset.tfLabel = "Матч"',
+              'navMatch.dataset.tfLabel = "2D поле"',
+              'careerNavSep.style.display = "block"',
+              '#tf-fm-rail 2.2',
+              'button[data-page="calendar"]::before',
+              '#tfNavMatch .ico::before'
+          ):
+              if nav_marker not in html:
+                  raise SystemExit("Refreshed left navigation is missing: " + nav_marker)
           if "@media (orientation:landscape) and (max-height:760px)" not in tactics_css_text:
               raise SystemExit("Compact landscape tactical layout rules are missing.")
           if ".tft-squad-row { grid-template-columns:34px" not in tactics_css_text:
