@@ -3611,7 +3611,7 @@ jobs:
               raise SystemExit("Startup menu does not wait for async save import.")
           if 'localStorage.setItem("tf_new_career_select_club", "1")' not in html:
               raise SystemExit("New-career button is not connected to the FM club picker.")
-          if 'id="tf-menu-confirm-new"' not in html or 'id="tf-menu-cancel-new"' not in html:
+          if "id='tf-menu-confirm-new'" not in html or "id='tf-menu-cancel-new'" not in html:
               raise SystemExit("In-game new-career confirmation controls are missing.")
           if "window.TFRequestNewCareer = startNewCareer" not in html:
               raise SystemExit("Save-page new-career button has no confirmation handler.")
