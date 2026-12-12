@@ -4332,7 +4332,7 @@ jobs:
               'navHub.dataset.tfLabel = "Матч"',
               'navMatch.dataset.tfLabel = "2D поле"',
               'careerNavSep.style.display = "block"',
-              '#tf-fm-rail 2.2',
+              'TacticForge FM 2.2',
               'button[data-page="calendar"]::before',
               'tf-fm-legacy-tactics-hidden',
               '#tfNavHub::before',
