@@ -606,7 +606,7 @@
     renderSaved();
   }
   function matchFormation(value) {
-    return value === '4-4-2' || value === '4-2-3-1' ? value : '4-3-3';
+    return layouts[value] ? value : '4-3-3';
   }
   function applyTactics() {
     const t = ensureTactics();
