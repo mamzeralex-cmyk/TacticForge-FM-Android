@@ -687,6 +687,7 @@
       nav.querySelector('[data-page="table"]'),
       nav.querySelector('[data-page="calendar"]'),
       nav.querySelector('[data-page="transfers"]'),
+      nav.querySelector('[data-page="finance"]'),
       nav.querySelector('[data-page="manager"]'),
       nav.querySelector('[data-page="save"]'),
       nav.querySelector('[data-page="clubs"]')
