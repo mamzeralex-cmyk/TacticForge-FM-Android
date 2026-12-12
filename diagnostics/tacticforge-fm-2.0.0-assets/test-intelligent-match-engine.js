@@ -1,0 +1,144 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const enginePath = process.argv[2];
+if (!enginePath) throw new Error('Expected the match-engine JavaScript file path.');
+const source = fs.readFileSync(enginePath, 'utf8');
+const fakeWindow = {};
+const stableMath = Object.create(Math);
+stableMath.random = () => 0.37;
+const context = { window: fakeWindow, Math: stableMath, console, Number, String, Object, Array, RegExp, Date, isFinite };
+vm.createContext(context);
+vm.runInContext(source, context, { filename: enginePath });
+
+const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
+assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.3.0-intelligent', 'Intelligent engine version marker is missing.');
+
+const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
+function team(prefix, rating) {
+  return roleList.map((role, index) => ({
+    number: index + 1,
+    name: prefix + ' ' + role + ' ' + index,
+    slot: role,
+    role,
+    rating,
+    pace: 14,
+    passing: 15,
+    shooting: 13,
+    vision: 16,
+    decisions: 15,
+    technique: 14,
+    dribbling: 13,
+    tackling: 14,
+    positioning: 15,
+    offBall: 16,
+    firstTouch: 15,
+    composure: 14,
+    stamina: 16,
+    workRate: 15,
+    strength: 14,
+    longShots: 13
+  }));
+}
+const engine = new Engine({
+  width: 1050,
+  height: 680,
+  homeFormation: '4-3-3',
+  awayFormation: '4-4-2',
+  homePlayers: team('Home', 78),
+  awayPlayers: team('Away', 74),
+  awayInstructions: {
+    shape: { width: 'wide', passing: 'mixed', tempo: 'high', creativity: 'balanced' },
+    defence: { press: 'veryHigh', line: 'high', block: 'high', tackling: 'normal' },
+    attack: { overlap: 'both', counter: 'on', passIntoSpace: true }
+  }
+});
+
+assert.equal(engine.players.length, 22, 'Both teams must still contain eleven players.');
+const homePlaymaker = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
+assert(homePlaymaker, 'The home midfield role should be present.');
+assert.equal(homePlaymaker.vision, 80, 'Career attributes on the 1–20 scale must convert to match ratings.');
+assert.equal(homePlaymaker.decisions, 75, 'Decision-making attribute was not transferred.');
+assert.equal(homePlaymaker.offBall, 80, 'Off-ball movement attribute was not transferred.');
+assert.equal(engine.getProfile('away').pressPlayers, 3, 'Very high press should coordinate three pressers.');
+assert(engine.getProfile('away').defensiveCompactness > 0.4, 'High defensive block should keep a compact structure.');
+
+const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
+const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');
+const away = engine.players.filter((player) => player.side === 'away');
+passer.x = 520; passer.y = 340;
+receiver.x = 900; receiver.y = 340;
+away.forEach((player, index) => {
+  player.x = 760 + (index % 4) * 24;
+  player.y = 260 + Math.floor(index / 4) * 34;
+});
+away.find((player) => player.role === 'GK').x = 1010;
+away.find((player) => player.role === 'GK').y = 340;
+away.find((player) => player.role === 'CB').x = 850;
+assert.equal(engine.isOffsidePosition(receiver, passer, 'home'), true,
+  'A receiver beyond both the ball and second-last opponent must be offside.');
+receiver.x = 820;
+assert.equal(engine.isOffsidePosition(receiver, passer, 'home'), false,
+  'A receiver behind the second-last opponent must remain onside.');
+
+engine.ball.ownerId = passer.id;
+engine.ball.x = passer.x;
+engine.ball.y = passer.y;
+const pressProfile = engine.getProfile('away');
+engine.updatePlayersMovement(1 / 60);
+const nearestAway = away.filter((player) => player.role !== 'GK')
+  .sort((a, b) => Math.hypot(a.x - engine.ball.x, a.y - engine.ball.y) -
+    Math.hypot(b.x - engine.ball.x, b.y - engine.ball.y));
+assert.equal(nearestAway.length, 10);
+assert(Math.hypot(nearestAway[0].targetX - engine.ball.x, nearestAway[0].targetY - engine.ball.y) < 2,
+  'The first defender should actively press the ball carrier.');
+assert(pressProfile.pressPlayers >= 2, 'The selected pressing plan should use coordinated pressure.');
+
+const passOption = engine.getBestPassOption(passer);
+assert(passOption && passOption.mate, 'The AI must find an available passing option.');
+assert.equal(engine.isOffsidePosition(passOption.mate, passer, 'home'), false,
+  'The passing AI must not choose an offside receiver.');
+assert(Number.isFinite(passOption.score), 'Passing evaluation must return a finite decision score.');
+
+const shotQuality = engine.getShotQuality(receiver);
+assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
+engine.performPass(passer);
+assert(engine.ball.inFlight, 'A selected pass should enter the ball-flight state.');
+assert(engine.pendingAction && engine.pendingAction.type === 'pass',
+  'A passing action must retain its passer and intended receiver.');
+
+for (let frame = 0; frame < 900; frame += 1) {
+  engine.update(1 / 60);
+  for (const player of engine.players) {
+    assert(Number.isFinite(player.x) && Number.isFinite(player.y),
+      'Player movement must not create NaN or infinite coordinates.');
+    assert(player.x >= 40 && player.x <= 1010, 'Player X position must remain inside the pitch.');
+    assert(player.y >= 36 && player.y <= 644, 'Player Y position must remain inside the pitch.');
+  }
+}
+assert(engine.getSnapshot().stats.home.possession + engine.getSnapshot().stats.away.possession === 100,
+  'Possession percentages must remain normalized.');
+
+const replacement = {
+  number: 12, name: 'Test substitute', rating: 72,
+  pace: 75, passing: 76, shooting: 70, gk: 70
+};
+const outgoing = engine.players.find((player) => player.side === 'home' && player.role === 'LW');
+assert(outgoing, 'A winger must be available for substitution.');
+assert.equal(engine.substitutePlayer('home', outgoing.id, replacement), true,
+  'Existing substitution API must remain compatible.');
+const incoming = engine.players.find((player) => player.side === 'home' && player.name === 'Test substitute');
+assert(incoming && incoming.slot, 'A substituted player must inherit the outgoing tactical slot.');
+assert(Number.isFinite(incoming.vision) && Number.isFinite(incoming.decisions),
+  'Older bench entries must receive safe default intelligence values.');
+
+console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
+  version: fakeWindow.TacticForgeMatchEngine.version,
+  players: engine.players.length,
+  pressingPlayers: pressProfile.pressPlayers,
+  passTarget: passOption.mate.name,
+  shotQuality: Number(shotQuality.toFixed(3))
+}));

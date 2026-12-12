@@ -1011,6 +1011,666 @@
     if (this.onAfterDraw) this.onAfterDraw(ctx);
   };
 
+
+  // ---------------------------------------------------------------------------
+  // Intelligent match AI 0.3: attribute-aware decisions, positional support,
+  // coordinated pressing, safe forward runs and context-aware finishing.
+  // Kept as prototype overrides so older callers retain the same public API.
+  // ---------------------------------------------------------------------------
+  function tfSkill(value, fallback) {
+    if (value === null || value === undefined || value === "") {
+      return clamp(Math.round(Number(fallback) || 70), 25, 100);
+    }
+    var score = Number(value);
+    if (!isFinite(score)) score = Number(fallback) || 70;
+    if (score > 0 && score <= 20) score *= 5;
+    return clamp(Math.round(score), 25, 100);
+  }
+
+  function tfOpposite(side) {
+    return side === "home" ? "away" : "home";
+  }
+
+  var tfOriginalCreateTeams = MatchEngine.prototype.createTeams;
+  MatchEngine.prototype.createTeams = function (customHome, customAway) {
+    tfOriginalCreateTeams.call(this, customHome, customAway);
+    var self = this;
+    this.players.forEach(function (player, index) {
+      var sideList = player.side === "home" ? customHome : customAway;
+      var fallbackFormation = FORMATIONS[self.tactics[player.side].formation] || FORMATIONS["4-4-2"];
+      var template = Array.isArray(sideList) && sideList.length === 11
+        ? (sideList[index] || {})
+        : (fallbackFormation[index] || {});
+      player.rating = tfSkill(player.rating, 76);
+      player.pace = tfSkill(template.pace || template.speed, player.pace || player.rating);
+      player.passing = tfSkill(template.passing || template.pass, player.passing || player.rating);
+      player.shooting = tfSkill(template.shooting || template.shot, player.shooting || player.rating);
+      player.gkSkill = tfSkill(template.gk || template.reflexes, player.gkSkill || player.rating);
+      player.vision = tfSkill(template.vision, player.passing);
+      player.decisions = tfSkill(template.decisions, player.rating);
+      player.technique = tfSkill(template.technique, player.rating);
+      player.dribbling = tfSkill(template.dribbling, player.technique);
+      player.tackling = tfSkill(template.tackling, player.rating);
+      player.positioning = tfSkill(template.positioning, player.rating);
+      player.offBall = tfSkill(template.offBall, player.positioning);
+      player.firstTouch = tfSkill(template.firstTouch, player.technique);
+      player.composure = tfSkill(template.composure, player.rating);
+      player.stamina = tfSkill(template.stamina, 75);
+      player.workRate = tfSkill(template.workRate, 70);
+      player.strength = tfSkill(template.strength, player.rating);
+      player.longShots = tfSkill(template.longShots, player.shooting);
+      player.slot = String(template.slot || template.name || player.role || "CM");
+      player.tacticalRole = String(template.tacticalRole || "");
+      player.speed = player.role === "GK"
+        ? 112 + (player.gkSkill - 75) * 0.65
+        : (142 + (player.pace - 75) * 0.95) * (isAttackerRole(player.role) ? 1.08 : 1.0);
+    });
+  };
+
+  var tfOriginalSubstitutePlayer = MatchEngine.prototype.substitutePlayer;
+  MatchEngine.prototype.substitutePlayer = function (side, outgoingId, incoming) {
+    var outgoing = this.players.find(function (player) {
+      return player.side === side && player.id === outgoingId;
+    });
+    var oldProfile = outgoing ? Object.assign({}, outgoing) : null;
+    var result = tfOriginalSubstitutePlayer.call(this, side, outgoingId, incoming);
+    if (!result || !oldProfile) return result;
+    var replacement = this.players.find(function (player) {
+      return player.side === side && player.id !== outgoingId &&
+        player.number === Number(incoming.number || oldProfile.number);
+    });
+    if (!replacement) return result;
+    replacement.slot = oldProfile.slot;
+    replacement.tacticalRole = oldProfile.tacticalRole;
+    replacement.vision = tfSkill(incoming.vision, oldProfile.vision);
+    replacement.decisions = tfSkill(incoming.decisions, oldProfile.decisions);
+    replacement.technique = tfSkill(incoming.technique, oldProfile.technique);
+    replacement.dribbling = tfSkill(incoming.dribbling, oldProfile.dribbling);
+    replacement.tackling = tfSkill(incoming.tackling, oldProfile.tackling);
+    replacement.positioning = tfSkill(incoming.positioning, oldProfile.positioning);
+    replacement.offBall = tfSkill(incoming.offBall, oldProfile.offBall);
+    replacement.firstTouch = tfSkill(incoming.firstTouch, oldProfile.firstTouch);
+    replacement.composure = tfSkill(incoming.composure, oldProfile.composure);
+    replacement.stamina = tfSkill(incoming.stamina, oldProfile.stamina);
+    replacement.workRate = tfSkill(incoming.workRate, oldProfile.workRate);
+    replacement.strength = tfSkill(incoming.strength, oldProfile.strength);
+    replacement.longShots = tfSkill(incoming.longShots, oldProfile.longShots);
+    replacement.pace = tfSkill(incoming.pace || incoming.speed, oldProfile.pace);
+    replacement.passing = tfSkill(incoming.passing || incoming.pass, oldProfile.passing);
+    replacement.shooting = tfSkill(incoming.shooting || incoming.shot, oldProfile.shooting);
+    replacement.gkSkill = tfSkill(incoming.gk || incoming.reflexes, oldProfile.gkSkill);
+    replacement.speed = replacement.role === "GK"
+      ? 112 + (replacement.gkSkill - 75) * 0.65
+      : (142 + (replacement.pace - 75) * 0.95) * (isAttackerRole(replacement.role) ? 1.08 : 1.0);
+    return result;
+  };
+
+  var tfOriginalGetProfile = MatchEngine.prototype.getProfile;
+  MatchEngine.prototype.getProfile = function (side) {
+    var profile = tfOriginalGetProfile.call(this, side);
+    var tactics = this.tactics[side] || {};
+    var instructions = tactics.instructions || {};
+    var shape = instructions.shape || {};
+    var defence = instructions.defence || {};
+    var attack = instructions.attack || {};
+    var press = defence.press || "medium";
+    profile.pressPlayers = press === "veryHigh" ? 3 : (press === "high" ? 2 : 1);
+    if (tactics.mentality === "attacking") profile.pressPlayers = Math.min(3, profile.pressPlayers + 1);
+    profile.defensiveCompactness = defence.block === "high" ? 0.48 :
+      (defence.block === "low" ? 0.18 : 0.32);
+    if (shape.width === "wide") profile.widthFactor = 1.16;
+    else if (shape.width === "narrow") profile.widthFactor = 0.82;
+    else profile.widthFactor = 1;
+    profile.riskTolerance = clamp(
+      0.42 + ((profile.forwardBias || 1) - 1) * 0.28 +
+      (shape.creativity === "expressive" ? 0.12 : 0) -
+      (shape.creativity === "disciplined" ? 0.08 : 0),
+      0.25, 0.85
+    );
+    profile.lineHeight = defence.line === "high" ? 0.72 :
+      (defence.line === "deep" ? 0.30 : 0.50);
+    profile.overlap = attack.overlap || "none";
+    return profile;
+  };
+
+  MatchEngine.prototype.getOffsideLine = function (attackingSide) {
+    var defenders = this.players.filter(function (player) {
+      return player.side !== attackingSide;
+    });
+    if (defenders.length < 2) return this.getGoalCenter(attackingSide).x;
+    defenders.sort(function (a, b) {
+      return attackingSide === "home" ? b.x - a.x : a.x - b.x;
+    });
+    return defenders[1].x;
+  };
+
+  MatchEngine.prototype.isOffsidePosition = function (receiver, passer, attackingSide) {
+    if (!receiver || !passer || receiver.side !== attackingSide) return false;
+    var direction = attackingSide === "home" ? 1 : -1;
+    var halfway = this.width / 2;
+    var inOpponentHalf = direction * (receiver.x - halfway) > 0;
+    if (!inOpponentHalf) return false;
+    var aheadOfBall = direction * (receiver.x - passer.x) > 8;
+    if (!aheadOfBall) return false;
+    var line = this.getOffsideLine(attackingSide);
+    return direction * (receiver.x - line) > 6;
+  };
+
+  MatchEngine.prototype.getBestPassOption = function (passer) {
+    if (!passer) return null;
+    var self = this;
+    var profile = this.getProfile(passer.side);
+    var opponents = this.players.filter(function (player) {
+      return player.side !== passer.side && player.role !== "GK";
+    });
+    var teammates = this.players.filter(function (player) {
+      return player.side === passer.side && player.id !== passer.id && player.role !== "GK" &&
+        !self.isOffsidePosition(player, passer, passer.side);
+    });
+    if (!teammates.length) return null;
+    var inOwnThird = passer.side === "home"
+      ? passer.x < this.padX + this.pitchWidth * 0.32
+      : passer.x > this.padX + this.pitchWidth * 0.68;
+    var options = teammates.map(function (mate) {
+      var distance = dist(passer, mate);
+      var forwardGain = self.getForwardProgress(passer.side, passer, mate);
+      var nearestOpponent = opponents.reduce(function (minimum, opponent) {
+        return Math.min(minimum, dist(opponent, mate));
+      }, 999);
+      var laneClear = self.hasClearLane(passer, mate, passer.side);
+      var openSpace = clamp(nearestOpponent - 18, 0, 120);
+      var progressive = forwardGain > 0
+        ? forwardGain * (0.46 + profile.forwardBias * 0.16)
+        : forwardGain * (inOwnThird ? 1.05 : 0.62);
+      var safeLane = laneClear ? 42 : -92;
+      var distancePenalty = Math.max(0, distance - self.pitchWidth * 0.30) *
+        (0.20 + (100 - passer.vision) * 0.002);
+      var pressurePenalty = nearestOpponent < 27 ? (27 - nearestOpponent) * 1.55 : 0;
+      var receiverMovement = Math.max(0, self.getForwardProgress(
+        passer.side, mate, { x: mate.targetX, y: mate.targetY }
+      )) * (mate.offBall / 100) * 0.18;
+      var receiverQuality = (mate.firstTouch + mate.decisions + mate.offBall) / 300;
+      var backPassPenalty = forwardGain < -12 ? (inOwnThird ? -62 : -28) : 0;
+      var roleBonus = isAttackerRole(mate.role) && forwardGain > 20 ? 13 : 0;
+      var decisionBonus = ((passer.vision + passer.decisions + passer.passing) / 300) * 15;
+      var riskPenalty = distance > self.pitchWidth * 0.42
+        ? (1 - profile.riskTolerance) * (distance - self.pitchWidth * 0.42) * 0.20
+        : 0;
+      var score = progressive + openSpace * 0.46 + safeLane + receiverMovement +
+        receiverQuality * 12 + roleBonus + decisionBonus + backPassPenalty -
+        distancePenalty - pressurePenalty - riskPenalty + Math.random() * 5;
+      return {
+        mate: mate,
+        score: score,
+        distance: distance,
+        forwardGain: forwardGain,
+        openSpace: openSpace,
+        laneClear: laneClear
+      };
+    });
+    options.sort(function (a, b) { return b.score - a.score; });
+    return options[0] || null;
+  };
+
+  MatchEngine.prototype.getShotQuality = function (shooter) {
+    if (!shooter) return 0;
+    var goal = this.getGoalCenter(shooter.side);
+    var nearest = this.players.filter(function (player) {
+      return player.side !== shooter.side && player.role !== "GK";
+    }).reduce(function (best, player) {
+      return Math.min(best, dist(player, shooter));
+    }, 999);
+    var distanceRatio = dist(shooter, goal) / Math.max(1, this.pitchWidth);
+    var distanceQuality = 1 - clamp((distanceRatio - 0.08) / 0.58, 0, 1) * 0.58;
+    var angleQuality = 1 - clamp(Math.abs(shooter.y - goal.y) /
+      Math.max(1, this.pitchHeight * 0.58), 0, 1) * 0.62;
+    var pressure = clamp((58 - nearest) / 58, 0, 1);
+    var skill = shooter.shooting * 0.56 + shooter.composure * 0.19 +
+      shooter.technique * 0.13 + shooter.longShots * 0.12;
+    return clamp((skill / 100) * 0.48 + distanceQuality * 0.28 +
+      angleQuality * 0.24 - pressure * 0.20, 0.08, 1);
+  };
+
+  MatchEngine.prototype.performPass = function (passer) {
+    var option = this.getBestPassOption(passer);
+    if (!option || !option.mate) {
+      this.actionCooldown = Math.max(this.actionCooldown, 0.18);
+      return false;
+    }
+    var target = option.mate;
+    var passDistance = option.distance;
+    var from = { x: this.ball.x, y: this.ball.y };
+    var lead = clamp((target.offBall - 55) * 0.34 + (passer.vision - 65) * 0.16, 0, 22);
+    var direction = passer.side === "home" ? 1 : -1;
+    var to = {
+      x: clamp(target.x + direction * lead, this.padX + 10, this.padX + this.pitchWidth - 10),
+      y: clamp(target.y + (target.targetY - target.y) * 0.18, this.padY + 10, this.padY + this.pitchHeight - 10)
+    };
+    this.stats[passer.side].passes += 1;
+    this.ball.ownerId = null;
+    this.ball.inFlight = true;
+    this.ball.passToId = target.id;
+    this.ball.flightTime = 0;
+    this.ball.flightDuration = clamp(dist(from, to) / (590 + passer.passing * 1.2), 0.16, 0.54);
+    this.ball.startX = from.x;
+    this.ball.startY = from.y;
+    this.ball.endX = to.x;
+    this.ball.endY = to.y;
+    this.ball.arcHeight = passDistance > 240 ? 14 : 4;
+    this.pendingAction = { type: "pass", passer: passer, target: target };
+    this.dribbleTimer = 0;
+    this.actionCooldown = 0.30;
+    this.emitFx({ type: "pass", from: from, to: to, player: passer, target: target });
+    if (option.forwardGain > 86 && option.openSpace > 35) {
+      this.recordEvent(this.getMinute() + "' Проникающая передача: " + passer.name);
+    }
+    return true;
+  };
+
+  MatchEngine.prototype.performShot = function (shooter) {
+    var defendingSide = tfOpposite(shooter.side);
+    var goal = this.getGoalCenter(shooter.side);
+    var gk = this.players.find(function (player) {
+      return player.side === defendingSide && player.role === "GK";
+    }) || null;
+    var nearest = this.players.filter(function (player) {
+      return player.side === defendingSide && player.role !== "GK";
+    }).reduce(function (best, player) {
+      return Math.min(best, dist(player, shooter));
+    }, 999);
+    var pressure = clamp((54 - nearest) / 54, 0, 1);
+    var shotSkill = shooter.shooting * 0.58 + shooter.composure * 0.20 +
+      shooter.technique * 0.12 + shooter.longShots * 0.10;
+    var inaccuracy = clamp(7 + (100 - shotSkill) * 0.30 + pressure * 17, 5, 40);
+    var keeperY = gk ? gk.y : this.height / 2;
+    var aimSide = keeperY > goal.y ? -1 : 1;
+    var rawTargetY = goal.y + aimSide * (18 + Math.random() * 24) +
+      (Math.random() - 0.5) * inaccuracy;
+    var onTarget = Math.abs(rawTargetY - goal.y) <= this.goalHalfHeight + 4;
+    if (onTarget) this.stats[shooter.side].onTarget += 1;
+    var targetY = clamp(rawTargetY, goal.y - this.goalHalfHeight - 18,
+      goal.y + this.goalHalfHeight + 18);
+    var from = { x: this.ball.x, y: this.ball.y };
+    var to = { x: goal.x, y: targetY };
+    this.stats[shooter.side].shots += 1;
+    this.ball.ownerId = null;
+    this.ball.inFlight = true;
+    this.ball.passToId = null;
+    this.ball.flightTime = 0;
+    this.ball.flightDuration = clamp(dist(from, to) / (790 + shooter.shooting * 1.4), 0.15, 0.38);
+    this.ball.startX = from.x;
+    this.ball.startY = from.y;
+    this.ball.endX = to.x;
+    this.ball.endY = to.y;
+    this.ball.arcHeight = 9;
+    this.dribbleTimer = 0;
+    this.actionCooldown = 0.62;
+    this.pendingAction = {
+      type: "shot", shooter: shooter, defendingSide: defendingSide,
+      gk: gk, to: to, onTarget: onTarget
+    };
+    this.emitFx({ type: "shot", from: from, to: to, player: shooter });
+    this.recordEvent(this.getMinute() + "' Удар по воротам: " + shooter.name);
+    return true;
+  };
+
+  MatchEngine.prototype.resolveBallArrival = function () {
+    var action = this.pendingAction;
+    this.pendingAction = null;
+    this.ball.inFlight = false;
+    this.ball.z = 0;
+    this.ball.arcHeight = 0;
+
+    if (action && action.type === "shot") {
+      var shooter = action.shooter;
+      var defendingSide = action.defendingSide;
+      var keeper = action.gk || this.players.find(function (player) {
+        return player.side === defendingSide && player.role === "GK";
+      });
+      var target = action.to;
+      var inFrame = Math.abs(target.y - this.height / 2) <= this.goalHalfHeight;
+      if (!inFrame) {
+        this.recordEvent(this.getMinute() + "' Мимо ворот: " + shooter.name);
+        this.ball.ownerId = keeper ? keeper.id : null;
+        this.dribbleTimer = 0;
+        this.actionCooldown = 0.42;
+        return;
+      }
+      var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
+      var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
+      var saveChance = clamp(0.38 + (keeperSkill - shooter.shooting) * 0.007, 0.18, 0.74);
+      var saved = keeper && keeperDistance < 42 && Math.random() < saveChance;
+      if (saved) {
+        this.stats[defendingSide].saves += 1;
+        this.emitFx({ type: "save", x: target.x, y: target.y, player: keeper });
+        this.recordEvent(this.getMinute() + "' Сейв вратаря: " + keeper.name + "!");
+        this.ball.ownerId = keeper.id;
+        this.dribbleTimer = 0;
+        this.actionCooldown = 0.42;
+        return;
+      }
+      if (shooter.side === "home") this.score.home += 1;
+      else this.score.away += 1;
+      this.emitFx({ type: "goal", x: target.x, y: target.y, player: shooter });
+      this.recordEvent(this.getMinute() + "' ГОЛ! " + shooter.name + " (" +
+        this.score.home + " : " + this.score.away + ")");
+      this.resetCooldown = 1.1;
+      this.resetPositionsForKickoff(defendingSide);
+      return;
+    }
+
+    var intended = action && action.target
+      ? action.target
+      : this.getPlayerById(this.ball.passToId);
+    this.ball.passToId = null;
+    if (!intended) return;
+    var passer = action && action.passer;
+    var interceptor = null;
+    var interceptionDistance = 21;
+    for (var i = 0; i < this.players.length; i += 1) {
+      var candidate = this.players[i];
+      if (candidate.side === intended.side || candidate.role === "GK") continue;
+      var candidateDistance = dist(candidate, this.ball);
+      if (candidateDistance < interceptionDistance) {
+        interceptionDistance = candidateDistance;
+        interceptor = candidate;
+      }
+    }
+    if (interceptor) {
+      var passerSkill = passer ? (passer.passing * 0.70 + passer.vision * 0.30) : 72;
+      var controlSkill = intended.firstTouch * 0.65 + intended.decisions * 0.35;
+      var interceptionChance = clamp(0.17 +
+        (interceptor.tackling - controlSkill) * 0.003 +
+        (76 - passerSkill) * 0.0015, 0.035, 0.38);
+      if (Math.random() < interceptionChance) {
+        this.ball.ownerId = interceptor.id;
+        this.dribbleTimer = 0;
+        this.actionCooldown = 0.38;
+        this.recordEvent(this.getMinute() + "' Перехват: " + interceptor.name);
+        return;
+      }
+    }
+    this.ball.ownerId = intended.id;
+    this.dribbleTimer = 0;
+    this.actionCooldown = 0.24;
+  };
+
+  MatchEngine.prototype.updateBall = function (dt) {
+    var self = this;
+    if (this.ball.inFlight) {
+      this.ball.flightTime += dt;
+      var t = clamp(this.ball.flightTime / Math.max(0.05, this.ball.flightDuration), 0, 1);
+      var smoothT = t * (2 - t);
+      this.ball.x = this.ball.startX + (this.ball.endX - this.ball.startX) * smoothT;
+      this.ball.y = this.ball.startY + (this.ball.endY - this.ball.startY) * smoothT;
+      this.ball.z = Math.sin(t * Math.PI) * (this.ball.arcHeight || 0);
+      if (t >= 1) this.resolveBallArrival();
+      return;
+    }
+
+    this.ball.z = 0;
+    var owner = this.getPlayerById(this.ball.ownerId);
+    if (!owner) {
+      var looseBallPlayer = this.players.filter(function (player) {
+        return player.role !== "GK";
+      }).sort(function (a, b) {
+        return dist(a, self.ball) - dist(b, self.ball);
+      })[0];
+      if (looseBallPlayer) this.ball.ownerId = looseBallPlayer.id;
+      return;
+    }
+    if (this.stats[owner.side]) this.stats[owner.side].possessionTicks += 1;
+
+    var profile = this.getProfile(owner.side);
+    var goal = this.getGoalCenter(owner.side);
+    var dx = goal.x - owner.x;
+    var dy = goal.y - owner.y;
+    var length = Math.hypot(dx, dy) || 1;
+    var directionX = dx / length;
+    var directionY = dy / length;
+    var opponents = this.players.filter(function (player) {
+      return player.side !== owner.side && player.role !== "GK";
+    });
+    var closestOpponent = opponents.sort(function (a, b) {
+      return dist(a, owner) - dist(b, owner);
+    })[0] || null;
+    var pressureDistance = closestOpponent ? dist(closestOpponent, owner) : 999;
+
+    if (owner.role === "GK" && this.dribbleTimer > 0.22) {
+      this.performPass(owner);
+      return;
+    }
+
+    var ballControl = (owner.dribbling * 0.48 + owner.firstTouch * 0.30 +
+      owner.pace * 0.22) / 100;
+    var dribblePush = (isDefenderRole(owner.role) ? 54 : 94) *
+      profile.forwardBias * (0.78 + ballControl * 0.34);
+    var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 18;
+    if (closestOpponent && pressureDistance < 48) {
+      lateralAvoid += closestOpponent.y > owner.y ? -36 : 36;
+    }
+    owner.targetX = clamp(owner.x + directionX * dribblePush,
+      this.padX + 24, this.padX + this.pitchWidth - 24);
+    owner.targetY = clamp(owner.y + directionY * 25 + lateralAvoid,
+      this.padY + 22, this.padY + this.pitchHeight - 22);
+    this.ball.x = owner.x + directionX * 11;
+    this.ball.y = owner.y + directionY * 11;
+    this.dribbleTimer += dt;
+
+    if (this.actionCooldown > 0) return;
+
+    var distanceToGoal = dist(owner, goal);
+    var inShootingZone = distanceToGoal < this.pitchWidth * 0.30;
+    if (inShootingZone && !isDefenderRole(owner.role) &&
+        this.hasClearLane(owner, goal, owner.side)) {
+      var shotQuality = this.getShotQuality(owner);
+      var bestPass = this.getBestPassOption(owner);
+      var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
+        bestPass.openSpace > 38 && bestPass.score > 105;
+      var angleFactor = Math.max(0.25, 1 -
+        Math.abs(owner.y - goal.y) / (this.pitchHeight * 0.65));
+      var shotProbability = profile.shotChance * angleFactor *
+        (0.55 + shotQuality * 0.88);
+      if (!clearForwardPass && shotQuality > 0.36 && Math.random() < shotProbability) {
+        this.performShot(owner);
+        return;
+      }
+    }
+
+    if (closestOpponent && pressureDistance < 22) {
+      var defensiveSkill = closestOpponent.tackling * 0.58 +
+        closestOpponent.workRate * 0.24 + closestOpponent.positioning * 0.18;
+      var protectionSkill = owner.dribbling * 0.42 +
+        owner.firstTouch * 0.30 + owner.strength * 0.16 + owner.decisions * 0.12;
+      var duelRate = clamp(0.105 + (defensiveSkill - protectionSkill) * 0.0014, 0.045, 0.19);
+      var tackleChance = 1 - Math.exp(-duelRate * dt * this.timeScale);
+      if (Math.random() < tackleChance) {
+        this.ball.ownerId = closestOpponent.id;
+        this.dribbleTimer = 0;
+        this.actionCooldown = 0.44;
+        this.recordEvent(this.getMinute() + "' Отбор: " + closestOpponent.name);
+        return;
+      }
+    }
+
+    var underPressure = pressureDistance < Math.max(28, profile.pressRadius * 0.28);
+    var decisionLevel = (owner.vision + owner.decisions) / 200;
+    var passDelay = profile.passInterval * clamp(1.16 - (decisionLevel - 0.50) * 0.36,
+      0.84, 1.18);
+    if (this.dribbleTimer > passDelay || underPressure ||
+        (isDefenderRole(owner.role) && this.dribbleTimer > 0.40)) {
+      this.performPass(owner);
+    }
+  };
+
+  MatchEngine.prototype.updatePlayersMovement = function (dt) {
+    var self = this;
+    var ballNormX = clamp((this.ball.x - this.padX) / this.pitchWidth, 0, 1);
+    var ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
+    var owner = this.getPlayerById(this.ball.ownerId);
+    var ballOwnerSide = owner ? owner.side : null;
+    var profiles = {
+      home: this.getProfile("home"),
+      away: this.getProfile("away")
+    };
+    var pressersBySide = { home: {}, away: {} };
+
+    ["home", "away"].forEach(function (side) {
+      if (ballOwnerSide === side) return;
+      var defenders = self.players.filter(function (player) {
+        return player.side === side && player.role !== "GK";
+      }).sort(function (a, b) {
+        return dist(a, self.ball) - dist(b, self.ball);
+      });
+      var profile = profiles[side];
+      if (!defenders.length || dist(defenders[0], self.ball) > profile.pressRadius * 2.4) return;
+      var pressCount = Math.min(profile.pressPlayers, defenders.length);
+      for (var i = 0; i < pressCount; i += 1) {
+        pressersBySide[side][defenders[i].id] = i;
+      }
+    });
+
+    this.players.forEach(function (player) {
+      var side = player.side;
+      var profile = profiles[side];
+      var hasTeamBall = ballOwnerSide === side;
+      var direction = side === "home" ? 1 : -1;
+      var tacticalRole = String(player.tacticalRole || "").toLowerCase();
+      var isWide = player.role === "LW" || player.role === "RW" ||
+        player.role === "LM" || player.role === "RM";
+      var isFullBack = player.role === "LB" || player.role === "RB";
+      var isInsideForward = /inside forward|inverted winger/.test(tacticalRole);
+      var isInvertedBack = /inverted wing-back/.test(tacticalRole);
+      var isOverlapRole = /wing-back|full-back/.test(tacticalRole) && !isInvertedBack;
+      var slot = String(player.slot || "");
+      var wingSide = /^(LB|LWB|LM|LW|LAM|LCM|LCB|LST)$/.test(slot)
+        ? "left" : (/^(RB|RWB|RM|RW|RAM|RCM|RCB|RST)$/.test(slot) ? "right" : "");
+      var shiftY = (ballNormY - 0.5) * profile.lateralShiftY * profile.widthFactor;
+
+      if (player.role === "GK") {
+        var ownGoal = self.getOwnGoalCenter(side);
+        var keeperX = ownGoal.x + (side === "home" ? 26 : -26);
+        var keeperY = clamp(self.height / 2 + (self.ball.y - self.height / 2) * 0.42,
+          self.height / 2 - self.goalHalfHeight, self.height / 2 + self.goalHalfHeight);
+        player.targetX = keeperX;
+        player.targetY = keeperY;
+      } else if (player.id !== self.ball.ownerId) {
+        var zoneNormX = clamp(player.baseNormX + (hasTeamBall
+          ? profile.attackShiftX * direction
+          : -profile.defenseShiftX * direction), 0.12, 0.90);
+        var zoneNormY = clamp(player.baseNormY + shiftY, 0.10, 0.90);
+
+        if (hasTeamBall) {
+          if (isAttackerRole(player.role)) {
+            zoneNormX = clamp(zoneNormX * 0.62 +
+              (ballNormX + direction * 0.07) * 0.38, 0.13, 0.91);
+          } else if (isMidfielderRole(player.role)) {
+            zoneNormX = clamp(zoneNormX * 0.74 +
+              (ballNormX - direction * 0.045) * 0.26, 0.12, 0.88);
+          }
+
+          if (player.role === "ST") {
+            var offsideLine = self.getOffsideLine(side);
+            var runTargetX = self.ball.x + direction *
+              (34 + profile.forwardBias * 18 + player.offBall * 0.12);
+            var safeRunX = offsideLine - direction * 20;
+            if (direction > 0) runTargetX = Math.min(runTargetX, safeRunX);
+            else runTargetX = Math.max(runTargetX, safeRunX);
+            var runNormX = clamp((runTargetX - self.padX) / self.pitchWidth, 0.13, 0.91);
+            zoneNormX = clamp(zoneNormX * 0.30 + runNormX * 0.70, 0.13, 0.91);
+          }
+
+          if (isWide) {
+            var wideY = player.baseNormY < 0.5 ? 0.095 : 0.905;
+            if (isInsideForward) wideY = player.baseNormY < 0.5 ? 0.30 : 0.70;
+            zoneNormY = zoneNormY * 0.28 + wideY * 0.72;
+          }
+
+          if (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") {
+            zoneNormX = clamp(ballNormX + direction * 0.045, 0.14, 0.88);
+            zoneNormY = zoneNormY * 0.45 + ballNormY * 0.55;
+          }
+
+          if (player.role === "CDM") {
+            var behindBallX = ballNormX - direction * 0.09;
+            if (direction * (zoneNormX - behindBallX) > 0) zoneNormX = behindBallX;
+            zoneNormY = zoneNormY * 0.68 + 0.5 * 0.32;
+          }
+
+          if (isFullBack && isOverlapRole && profile.overlap !== "none") {
+            var canOverlap = profile.overlap === "both" ||
+              (profile.overlap === "left" && wingSide === "left") ||
+              (profile.overlap === "right" && wingSide === "right");
+            if (canOverlap && direction * (ballNormX - player.baseNormX) > -0.02) {
+              zoneNormX = clamp(zoneNormX + direction * 0.075, 0.12, 0.91);
+              zoneNormY = player.baseNormY < 0.5 ? 0.13 : 0.87;
+            }
+          }
+          if (isInvertedBack) {
+            zoneNormY = zoneNormY * 0.62 + 0.5 * 0.38;
+          }
+
+          if (isAttackerRole(player.role)) {
+            var line = self.getOffsideLine(side);
+            var forwardLimit = line - direction * 18;
+            var targetX = self.padX + zoneNormX * self.pitchWidth;
+            if (direction * (targetX - forwardLimit) > 0) {
+              zoneNormX = clamp((forwardLimit - self.padX) / self.pitchWidth, 0.12, 0.91);
+            }
+          }
+        } else {
+          var lineShift = profile.lineHeight === 0.72 ? 0.035 :
+            (profile.lineHeight === 0.30 ? -0.055 : 0);
+          zoneNormX = clamp(zoneNormX + direction * lineShift, 0.11, 0.83);
+          zoneNormY = 0.5 + (zoneNormY - 0.5) *
+            (1 - profile.defensiveCompactness * 0.48) +
+            (ballNormY - 0.5) * profile.lateralShiftY * 0.28;
+
+          if (player.role === "CDM") {
+            var ownGoalNorm = side === "home" ? 0.02 : 0.98;
+            var screenX = ballNormX + (ownGoalNorm - ballNormX) * 0.27;
+            zoneNormX = zoneNormX * 0.42 + screenX * 0.58;
+            zoneNormY = zoneNormY * 0.44 + (ballNormY * 0.42 + 0.07) * 0.56;
+          }
+          if (isDefenderRole(player.role)) {
+            zoneNormX = clamp(zoneNormX - direction * 0.025, 0.10, 0.82);
+          }
+        }
+
+        var pressIndex = pressersBySide[side][player.id];
+        var targetXWorld = self.padX + zoneNormX * self.pitchWidth;
+        var targetYWorld = self.padY + zoneNormY * self.pitchHeight;
+        if (pressIndex !== undefined && !hasTeamBall) {
+          if (pressIndex === 0) {
+            targetXWorld = self.ball.x;
+            targetYWorld = self.ball.y;
+          } else {
+            var laneOffset = pressIndex === 1 ? 28 : 54;
+            var verticalOffset = player.y <= self.ball.y ? -34 : 34;
+            targetXWorld = self.ball.x - direction * laneOffset;
+            targetYWorld = self.ball.y + verticalOffset;
+          }
+        }
+        player.targetX = clamp(targetXWorld, self.padX + 18, self.padX + self.pitchWidth - 18);
+        player.targetY = clamp(targetYWorld, self.padY + 18, self.padY + self.pitchHeight - 18);
+      }
+
+      var moveX = player.targetX - player.x;
+      var moveY = player.targetY - player.y;
+      var moveDistance = Math.hypot(moveX, moveY);
+      if (moveDistance > 1) {
+        var workRateFactor = clamp(0.88 + (player.workRate - 50) * 0.0024, 0.82, 1.10);
+        var stepDistance = Math.min(moveDistance,
+          player.speed * profile.speedMult * workRateFactor * dt);
+        player.x += (moveX / moveDistance) * stepDistance;
+        player.y += (moveY / moveDistance) * stepDistance;
+      }
+    });
+  };
+
+  MatchEngine.prototype.aiVersion = "0.3.0-intelligent";
+
   global.TacticForgeMatchEngine = MatchEngine;
+  global.TacticForgeMatchEngine.version = "0.3.0-intelligent";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);
