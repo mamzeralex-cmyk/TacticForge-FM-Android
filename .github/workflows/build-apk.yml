@@ -1,4 +1,5 @@
 name: TacticForge FM APK Build
+# Trigger one APK build to verify the FM-style player dossier
 
 on:
   push:
