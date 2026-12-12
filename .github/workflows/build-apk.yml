@@ -3513,10 +3513,13 @@ jobs:
           html = (assets / "index.html").read_text(encoding="utf-8")
           required_ids = (
               "tf-start-menu", "tf-start-menu-script",
+              "tf-menu-continue", "tf-menu-new", "tf-menu-load",
+              "tf-menu-settings", "tf-menu-guide", "tf-menu-about",
               "tf-fm-rail", "tfCareerNavGroup",
               "tf-career-match-modal", "tf-career-match-script",
               "tfNavHub", "tfNavTactics", "tfNavMatch",
-              "tfStart2DBtn", "tfCmToggle", "tfCmClose", "tfCareerCanvas"
+              "tfStart2DBtn", "tfCmToggle", "tfCmClose", "tfCareerCanvas",
+              "importSave", "nextDay", "nextEvent"
           )
           missing = [item for item in required_ids if not re.search(r'id="' + re.escape(item) + r'"', html)]
           if "tfPlayerProfileScreen" not in html:
@@ -3527,7 +3530,18 @@ jobs:
               matches = re.findall(r'<script\b[^>]*id="' + re.escape(script_id) + r'"', html)
               if len(matches) != 1:
                   raise SystemExit("Expected exactly one instance of " + script_id)
-          print("Final HTML integration check passed:", len(required_ids), "required UI elements.")
+          if "await originalImportHandler.call(this, event)" not in html:
+              raise SystemExit("Startup menu does not wait for async save import.")
+          if 'localStorage.setItem("tf_new_career_select_club", "1")' not in html:
+              raise SystemExit("New-career button is not connected to the FM club picker.")
+          if "var fixtureReady = prepareNextCareerFixture(true)" not in html:
+              raise SystemExit("2D Match start is not tied to a real career fixture.")
+          final_app_js = (assets / "app.js").read_text(encoding="utf-8")
+          if final_app_js.count("training=wd===1") != 2 or "training=wd>=1&&wd<=5" in final_app_js:
+              raise SystemExit("Calendar training markers do not match the Monday training engine.")
+          if "advanceToDate:advanceToDate" not in final_app_js:
+              raise SystemExit("Batched calendar advancement API is missing from the game.")
+          print("Final integration check passed:", len(required_ids), "UI controls and gameplay connections.")
           PY
 
       - name: Verify native WebView file chooser
