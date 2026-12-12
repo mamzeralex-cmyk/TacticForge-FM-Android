@@ -1571,7 +1571,7 @@
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
         (0.45 + shotLaneQuality * 0.55) * 4.0;
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
-      if (shotQuality >= shotThreshold && shotAngleQuality >= 0.28 &&
+      if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
           shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
           Math.random() < shotProbability) {
         this.performShot(owner);
