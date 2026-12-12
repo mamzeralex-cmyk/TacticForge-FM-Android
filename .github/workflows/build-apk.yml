@@ -3923,11 +3923,25 @@ jobs:
               "page-tactics", "4-3-3", "4-2-3-1", "3-4-2-1", "4-4-2", "4-1-4-1",
               "tft-marker-role", "data-slot-role", "setPieces", "captainId",
               "tft-report-card", "savedTactics", "tf:tactics-applied", "TFTactics",
-              "tfNavTactics", "Применить тактику"
+              "tfNavTactics", "Применить тактику",
+              "function installPrimaryRailOrder()", "installPrimaryRailOrder();",
+              "nav.appendChild(button)", "paddingLeft = '84px'",
+              "nav.querySelector('[data-page=\"manager\"]')",
+              "nav.querySelector('[data-page=\"save\"]')",
+              "nav.querySelector('[data-page=\"inbox\"]')"
           )
           missing_tactics_flow = [marker for marker in required_tactics_flow if marker not in tactics_js]
           if missing_tactics_flow:
-              raise SystemExit("Tactical workspace is incomplete: " + ", ".join(missing_tactics_flow))
+              raise SystemExit("Tactical workspace or shared rail layout is incomplete: " + ", ".join(missing_tactics_flow))
+          tactics_css_text = tactics_css_path.read_text(encoding="utf-8")
+          required_rail_css = (
+              "body.tf-fm-has-rail > .app",
+              "padding-left:84px !important",
+              "#tfCareerNavGroup > .nav.tf-fm-native-nav"
+          )
+          missing_rail_css = [marker for marker in required_rail_css if marker not in tactics_css_text]
+          if missing_rail_css:
+              raise SystemExit("Shared left-rail layout CSS is incomplete: " + ", ".join(missing_rail_css))
           match_engine_path = assets / "js" / "tacticforge_match_engine.js"
           if not match_engine_path.is_file():
               raise SystemExit("Tactical match engine asset is missing.")
@@ -3958,7 +3972,6 @@ jobs:
               raise SystemExit("Tactics is not placed third in the left navigation after Save.")
           if "tf-tactics-nav-icon" not in html:
               raise SystemExit("The tactical board sidebar icon is missing.")
-          tactics_css_text = (assets / "tf-tactics.css").read_text(encoding="utf-8")
           if "@media (orientation:landscape) and (max-height:760px)" not in tactics_css_text:
               raise SystemExit("Compact landscape tactical layout rules are missing.")
           if ".tft-squad-row { grid-template-columns:34px" not in tactics_css_text:
