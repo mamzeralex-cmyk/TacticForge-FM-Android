@@ -2045,6 +2045,7 @@ jobs:
               var info = detectCareerInfo();
               currentClub = info.club;
               var fixture = currentCareerFixture || getNextCareerFixture();
+              if (start2DBtn) start2DBtn.disabled = !fixture;
               var rivalTemplate = RIVALS[(Math.max(1, matchCounter) - 1) % RIVALS.length];
               currentRival = Object.assign({}, rivalTemplate);
               if (fixture) currentRival.name = fixture.opponentName;
@@ -2248,7 +2249,13 @@ jobs:
               }
               stopLoop();
               if (matchCounter === 0) matchCounter = 1;
-              prepareNextCareerFixture(true);
+              var fixtureReady = prepareNextCareerFixture(true);
+              if (!fixtureReady) {
+                running = false;
+                if (statusEl) statusEl.textContent = "Нет предстоящих матчей в календаре";
+                pushLog("В календаре нет предстоящих матчей для 2D-симуляции.");
+                return;
+              }
               populatePreMatchHub();
 
               if (prematchStage) prematchStage.classList.add("hidden");
@@ -2839,7 +2846,7 @@ jobs:
 
           if index_path.is_file():
               html = index_path.read_text(encoding="utf-8")
-              if "tf-fm-rail" not in html:
+              if 'id="tf-career-match-script"' not in html:
                   if "</body>" in html:
                       html = html.replace("</body>", career_match_block + "\n</body>", 1)
                   else:
@@ -3270,22 +3277,36 @@ jobs:
           assets = Path(os.environ["ASSETS_DIR"])
           index_path = assets / "index.html"
           app_path = assets / "app.js"
-          block = Path("/tmp/tf_start_menu_block.html").read_text(encoding="utf-8")
+          menu_block = Path("/tmp/tf_start_menu_block.html").read_text(encoding="utf-8")
+          career_block_path = Path("/tmp/tf_career_match_block.html")
+          if not career_block_path.is_file():
+              raise SystemExit("Cannot find the FM rail and match integration source block.")
+          career_block = career_block_path.read_text(encoding="utf-8")
           if not index_path.is_file():
               raise SystemExit("Cannot find app index.html for start menu injection: " + str(index_path))
           if not app_path.is_file():
               raise SystemExit("Cannot find the game app.js: " + str(app_path))
 
           html = index_path.read_text(encoding="utf-8")
+          if 'id="tf-career-match-script"' not in html:
+              if "</body>" in html:
+                  html = html.replace("</body>", career_block + "\\n</body>", 1)
+              else:
+                  html += career_block
+              print("Restored missing FM rail and match integration.")
           if 'id="tf-start-menu"' not in html:
               if "</body>" in html:
-                  html = html.replace("</body>", block + "\\n</body>", 1)
+                  html = html.replace("</body>", menu_block + "\\n</body>", 1)
               else:
-                  html += block
-              index_path.write_text(html, encoding="utf-8")
+                  html += menu_block
               print("Injected TacticForge FM start menu into:", index_path)
           else:
               print("TacticForge FM start menu already present:", index_path)
+          if html.count('id="tf-career-match-script"') != 1:
+              raise SystemExit("Expected exactly one FM career/match integration script.")
+          if html.count('id="tf-start-menu-script"') != 1:
+              raise SystemExit("Expected exactly one TacticForge start menu script.")
+          index_path.write_text(html, encoding="utf-8")
 
           app_js = app_path.read_text(encoding="utf-8")
           weekday_marker = "training=wd>=1&&wd<=5"
@@ -3330,12 +3351,22 @@ jobs:
           if "advanceToDate:advanceToDate" not in app_js:
               raise SystemExit("Could not expose the batched career date advancement API.")
 
-          import re
-          for script_id in ("tf-career-match-script", "tf-start-menu-script"):
-              match = re.search(r'<script\b[^>]*id="' + re.escape(script_id) + r'"[^>]*>(.*?)</script>', html, re.S)
-              if not match:
-                  raise SystemExit("Missing inline script: " + script_id)
-              Path("/tmp/" + script_id + ".js").write_text(match.group(1), encoding="utf-8")
+          def extract_script(source, script_id):
+              marker = '<script id="' + script_id + '">'
+              start = source.find(marker)
+              if start < 0:
+                  raise SystemExit("Missing source script: " + script_id)
+              start += len(marker)
+              end = source.find("</script>", start)
+              if end < 0:
+                  raise SystemExit("Unclosed source script: " + script_id)
+              return source[start:end]
+
+          career_script = extract_script(career_block, "tf-career-match-script")
+          menu_script = extract_script(menu_block, "tf-start-menu-script")
+          Path("/tmp/tf-career-match-script.js").write_text(career_script, encoding="utf-8")
+          Path("/tmp/tf-start-menu-script.js").write_text(menu_script, encoding="utf-8")
+
           PY
           node --check "$ASSETS_DIR/app.js"
           node --check /tmp/tf-career-match-script.js
