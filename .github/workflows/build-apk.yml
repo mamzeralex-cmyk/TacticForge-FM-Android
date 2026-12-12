@@ -2629,6 +2629,113 @@ jobs:
             }
 
             
+
+            /* Broadcast-style live match header: two very slim rows, with the pitch kept dominant. */
+            #tf-career-match-modal.tf-live-mode .tf-cm-topbar {
+              display:flex !important;
+              flex-wrap:nowrap !important;
+              align-items:center !important;
+              justify-content:flex-end !important;
+              gap:4px !important;
+              min-height:24px !important;
+              margin:0 0 2px !important;
+              padding:2px 5px !important;
+              border:0 !important;
+              border-radius:5px !important;
+              background:linear-gradient(90deg,#32146d 0%,#411b78 55%,#25124a 100%) !important;
+              box-shadow:none !important;
+            }
+            #tf-career-match-modal.tf-live-mode .tf-cm-title-wrap {
+              display:none !important;
+            }
+            #tf-career-match-modal.tf-live-mode .tf-cm-actions {
+              display:flex !important;
+              flex-wrap:nowrap !important;
+              align-items:center !important;
+              gap:3px !important;
+              margin-left:auto !important;
+            }
+            #tf-career-match-modal.tf-live-mode .tf-cm-actions button {
+              min-height:19px !important;
+              padding:2px 5px !important;
+              border-radius:4px !important;
+              font-size:8px !important;
+              line-height:1 !important;
+              white-space:nowrap !important;
+            }
+            #tf-live-stage .tf-cm-bar {
+              min-height:24px !important;
+              margin:0 0 3px !important;
+              padding:1px 4px !important;
+              gap:3px !important;
+              border:0 !important;
+              border-radius:5px !important;
+              background:linear-gradient(90deg,#32146d 0%,#411b78 55%,#25124a 100%) !important;
+              box-shadow:none !important;
+            }
+            #tf-live-stage .tf-cm-bar > button {
+              min-height:19px !important;
+              padding:2px 5px !important;
+              border-radius:4px !important;
+              font-size:8px !important;
+              line-height:1 !important;
+            }
+            #tf-live-stage .tf-cm-score {
+              order:0 !important;
+              flex:1 1 auto !important;
+              max-width:none !important;
+              min-width:0 !important;
+              justify-content:flex-start !important;
+              gap:3px !important;
+              padding:1px 5px !important;
+              font-size:9px !important;
+              line-height:1 !important;
+            }
+            #tf-live-stage #tfLiveHome,
+            #tf-live-stage #tfLiveAway {
+              max-width:clamp(34px,14vw,116px) !important;
+              font-size:9px !important;
+            }
+            #tf-live-stage #tfCmToggle { order:1 !important; }
+            #tf-live-stage #tfCmSpeed { order:2 !important; }
+            #tf-live-stage .tf-cm-status {
+              order:3 !important;
+              max-width:12% !important;
+              font-size:7px !important;
+              line-height:1 !important;
+            }
+            @media (orientation:landscape) and (max-height:520px) {
+              #tf-career-match-modal.tf-live-mode .tf-cm-topbar {
+                min-height:21px !important;
+                margin-bottom:2px !important;
+                padding:1px 4px !important;
+                gap:2px !important;
+              }
+              #tf-career-match-modal.tf-live-mode .tf-cm-actions button {
+                min-height:17px !important;
+                padding:1px 4px !important;
+                font-size:7px !important;
+              }
+              #tf-live-stage .tf-cm-bar {
+                min-height:21px !important;
+                margin-bottom:2px !important;
+                padding:1px 3px !important;
+                gap:2px !important;
+              }
+              #tf-live-stage .tf-cm-bar > button {
+                min-height:17px !important;
+                padding:1px 4px !important;
+                font-size:7px !important;
+              }
+              #tf-live-stage .tf-cm-score {
+                gap:2px !important;
+                padding:1px 4px !important;
+                font-size:8px !important;
+              }
+              #tf-live-stage #tfLiveHome,
+              #tf-live-stage #tfLiveAway { font-size:8px !important; }
+              #tf-live-stage .tf-cm-status { font-size:6px !important; }
+            }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -3399,6 +3506,7 @@ jobs:
               populatePreMatchHub();
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
+              if (modal) modal.classList.remove("tf-live-mode");
               if (liveStage) liveStage.scrollTop = 0;
               if (switchHubBtn) switchHubBtn.style.display = "none";
               if (start2DBtn) {
@@ -3734,6 +3842,7 @@ jobs:
               if (engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён") {
                 if (prematchStage) prematchStage.classList.add("hidden");
                 if (liveStage) liveStage.classList.remove("hidden");
+                if (modal) modal.classList.add("tf-live-mode");
                 if (modal) modal.scrollTop = 0;
                 if (liveStage) liveStage.scrollTop = 0;
                 if (switchHubBtn) switchHubBtn.style.display = "inline-block";
@@ -3765,6 +3874,7 @@ jobs:
 
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
+                if (modal) modal.classList.add("tf-live-mode");
               if (switchHubBtn) switchHubBtn.style.display = "inline-block";
               if (start2DBtn) start2DBtn.style.display = "none";
               setActiveNav(navMatch);
