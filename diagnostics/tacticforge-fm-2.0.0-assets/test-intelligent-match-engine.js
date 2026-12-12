@@ -223,9 +223,10 @@ const formationPreviewProbe = new Engine({
   homePlayers: team('Preview Home', 78),
   awayPlayers: team('Preview Away', 74)
 });
-const previewWidePlayer = formationPreviewProbe.players.find((player) =>
-  player.side === 'home' && player.number === 7
+const previewHomePlayers = formationPreviewProbe.players.filter((player) =>
+  player.side === 'home'
 );
+const previewWidePlayer = previewHomePlayers[5]; // Formation templates map by lineup slot, not shirt number.
 const oldPreviewX = previewWidePlayer.x;
 formationPreviewProbe.setTeamTactic('home', { formation: '4-4-2' });
 assert.equal(previewWidePlayer.role, 'LM',
