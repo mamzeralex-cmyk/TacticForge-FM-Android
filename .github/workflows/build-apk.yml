@@ -177,6 +177,7 @@ jobs:
               width: calc(100% - 72px) !important;
               max-width: none !important;
               margin: 0 0 0 72px !important;
+              padding-left: 12px !important;
             }
             /* Keep the original application navigation alive; only its visual rail is replaced. */
             body.tf-fm-has-rail .layout {
@@ -5002,7 +5003,7 @@ jobs:
               "tft-report-card", "savedTactics", "tf:tactics-applied", "TFTactics",
               "tfNavTactics", "Применить тактику",
               "function installPrimaryRailOrder()", "installPrimaryRailOrder();",
-              "nav.appendChild(button)", "paddingLeft = '84px'",
+              "nav.appendChild(button)", "paddingLeft = '12px'",
               "nav.querySelector('[data-page=\"manager\"]')",
               "nav.querySelector('[data-page=\"save\"]')",
               "nav.querySelector('[data-page=\"training\"]')",
@@ -5037,7 +5038,7 @@ jobs:
           tactics_css_text = tactics_css_path.read_text(encoding="utf-8")
           required_rail_css = (
               "body.tf-fm-has-rail > .app",
-              "padding-left:84px !important",
+              "padding-left:12px !important",
               "#tfCareerNavGroup > .nav.tf-fm-native-nav"
           )
           missing_rail_css = [marker for marker in required_rail_css if marker not in tactics_css_text]

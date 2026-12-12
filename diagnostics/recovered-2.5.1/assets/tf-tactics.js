@@ -813,10 +813,10 @@
     const app = document.querySelector('body > .app');
     if (app) {
       app.style.boxSizing = 'border-box';
-      app.style.width = '100%';
+      app.style.width = 'calc(100% - 72px)';
       app.style.maxWidth = 'none';
-      app.style.margin = '0';
-      app.style.paddingLeft = '84px';
+      app.style.margin = '0 0 0 72px';
+      app.style.paddingLeft = '12px';
     }
     const layout = $('.layout');
     if (layout) layout.style.gridTemplateColumns = 'minmax(0, 1fr)';
