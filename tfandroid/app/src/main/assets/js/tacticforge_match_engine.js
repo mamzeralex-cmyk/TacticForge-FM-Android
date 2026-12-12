@@ -1133,6 +1133,22 @@
     return profile;
   };
 
+
+  function tfDefaultRoleForSlot(slot) {
+    var defaults = {GK:"Sweeper Keeper (Support)",LB:"Wing-Back (Support)",RB:"Wing-Back (Support)",LWB:"Wing-Back (Attack)",RWB:"Wing-Back (Support)",LCB:"Ball-Playing Defender",CB:"Central Defender",RCB:"Central Defender",DM:"Anchor",DM1:"Deep-Lying Playmaker",DM2:"Defensive Midfielder (Defend)",CDM:"Anchor",LCM:"Box-to-Box Midfielder",RCM:"Advanced Playmaker",CM:"Central Midfielder",CAM:"Attacking Midfielder",LM:"Winger (Support)",RM:"Winger (Attack)",LW:"Inside Forward",RW:"Winger (Attack)",LAM:"Inside Forward",RAM:"Attacking Midfielder",ST:"Advanced Forward",ST1:"Advanced Forward",ST2:"Target Forward",LST:"Advanced Forward",RST:"Target Forward"};
+    return defaults[slot] || "Central Midfielder";
+  }
+  var tfOriginalSetTeamTactic = MatchEngine.prototype.setTeamTactic;
+  MatchEngine.prototype.setTeamTactic = function (side,cfg) {
+    tfOriginalSetTeamTactic.call(this,side,cfg);
+    if(!cfg||!cfg.formation||!FORMATIONS[cfg.formation]||!this.tactics[side])return;
+    var templates=FORMATIONS[this.tactics[side].formation];
+    this.players.filter(function(p){return p.side===side;}).forEach(function(player,index){
+      var template=templates[index]; if(!template)return;
+      var nextSlot=String(template.name||template.role||player.role||"CM");
+      if(player.slot!==nextSlot){player.slot=nextSlot;player.tacticalRole=tfDefaultRoleForSlot(nextSlot);}
+    });
+  };
   MatchEngine.prototype.getOffsideLine = function (attackingSide) {
     var defenders = this.players.filter(function (player) {
       return player.side !== attackingSide;
@@ -1514,6 +1530,7 @@
       away: this.getProfile("away")
     };
     var pressersBySide = { home: {}, away: {} };
+    var pressCoverTargetsBySide = { home: {}, away: {} };
 
     ["home", "away"].forEach(function (side) {
       if (ballOwnerSide === side) return;
@@ -1525,8 +1542,23 @@
       var profile = profiles[side];
       if (!defenders.length || dist(defenders[0], self.ball) > profile.pressRadius * 2.4) return;
       var pressCount = Math.min(profile.pressPlayers, defenders.length);
-      for (var i = 0; i < pressCount; i += 1) {
-        pressersBySide[side][defenders[i].id] = i;
+      var receivers = self.players.filter(function (player) {
+        return player.side !== side && player.role !== "GK" && player.id !== self.ball.ownerId;
+      }).sort(function (a,b) {
+        var av=dist(a,self.ball)-(isAttackerRole(a.role)?22:0)-(a.offBall||50)*0.12-(a.decisions||50)*0.035;
+        var bv=dist(b,self.ball)-(isAttackerRole(b.role)?22:0)-(b.offBall||50)*0.12-(b.decisions||50)*0.035;
+        return av-bv;
+      });
+      for(var i=0;i<pressCount;i+=1){
+        var presser=defenders[i];pressersBySide[side][presser.id]=i;
+        if(i>0&&receivers.length){
+          var receiver=receivers[Math.min(i-1,receivers.length-1)];
+          var laneX=receiver.x-self.ball.x,laneY=receiver.y-self.ball.y;
+          var laneLength=Math.hypot(laneX,laneY)||1;
+          var perpendicularX=-laneY/laneLength,perpendicularY=laneX/laneLength;
+          var sideOffset=i%2===1?-24:24;
+          pressCoverTargetsBySide[side][presser.id]={x:self.ball.x+laneX*0.48+perpendicularX*sideOffset,y:self.ball.y+laneY*0.48+perpendicularY*sideOffset};
+        }
       }
     });
 
@@ -1542,6 +1574,12 @@
       var isInsideForward = /inside forward|inverted winger/.test(tacticalRole);
       var isInvertedBack = /inverted wing-back/.test(tacticalRole);
       var isOverlapRole = /wing-back|full-back/.test(tacticalRole) && !isInvertedBack;
+      var isMezzala = /mezzala/.test(tacticalRole);
+      var isBoxToBox = /box-to-box/.test(tacticalRole);
+      var isDeepPlaymaker = /deep-lying playmaker/.test(tacticalRole);
+      var isAnchor = /anchor|half back|defensive midfielder/.test(tacticalRole);
+      var isAdvancedPlaymaker = /advanced playmaker|attacking midfielder/.test(tacticalRole);
+      var isTargetForward = /target forward/.test(tacticalRole);
       var slot = String(player.slot || "");
       var wingSide = /^(LB|LWB|LM|LW|LAM|LCM|LCB|LST)$/.test(slot)
         ? "left" : (/^(RB|RWB|RM|RW|RAM|RCM|RCB|RST)$/.test(slot) ? "right" : "");
@@ -1596,6 +1634,26 @@
             if (direction * (zoneNormX - behindBallX) > 0) zoneNormX = behindBallX;
             zoneNormY = zoneNormY * 0.68 + 0.5 * 0.32;
           }
+          if (isMezzala) {
+            var halfSpace=player.baseNormY<0.5?0.32:0.68;
+            zoneNormY=zoneNormY*0.42+halfSpace*0.58;
+            zoneNormX=clamp(zoneNormX+direction*0.035,0.12,0.90);
+          }
+          if (isBoxToBox) zoneNormX=clamp(zoneNormX*0.58+(ballNormX+direction*0.08)*0.42,0.12,0.90);
+          if (isDeepPlaymaker||isAnchor) {
+            var screenDistance=isAnchor?0.13:0.085;
+            var supportX=ballNormX-direction*screenDistance;
+            zoneNormX=clamp(zoneNormX*0.58+supportX*0.42,0.12,0.88);
+            zoneNormY=zoneNormY*0.72+0.5*0.28;
+          }
+          if (isAdvancedPlaymaker) {
+            zoneNormX=clamp(zoneNormX*0.56+(ballNormX+direction*0.06)*0.44,0.14,0.90);
+            zoneNormY=zoneNormY*0.58+ballNormY*0.42;
+          }
+          if (isTargetForward&&player.role==="ST") {
+            zoneNormX=clamp(zoneNormX*0.70+(ballNormX+direction*0.035)*0.30,0.13,0.90);
+            zoneNormY=zoneNormY*0.65+0.5*0.35;
+          }
 
           if (isFullBack && isOverlapRole && profile.overlap !== "none") {
             var canOverlap = profile.overlap === "both" ||
@@ -1642,35 +1700,60 @@
         var targetYWorld = self.padY + zoneNormY * self.pitchHeight;
         if (pressIndex !== undefined && !hasTeamBall) {
           if (pressIndex === 0) {
-            targetXWorld = self.ball.x;
-            targetYWorld = self.ball.y;
+            targetXWorld = self.ball.x; targetYWorld = self.ball.y;
           } else {
-            var laneOffset = pressIndex === 1 ? 28 : 54;
-            var verticalOffset = player.y <= self.ball.y ? -34 : 34;
-            targetXWorld = self.ball.x - direction * laneOffset;
-            targetYWorld = self.ball.y + verticalOffset;
+            var coverTarget = pressCoverTargetsBySide[side][player.id];
+            if (coverTarget) { targetXWorld=coverTarget.x; targetYWorld=coverTarget.y; }
+            else {
+              var laneOffset=pressIndex===1?28:54;
+              var verticalOffset=player.y<=self.ball.y?-34:34;
+              targetXWorld=self.ball.x-direction*laneOffset;targetYWorld=self.ball.y+verticalOffset;
+            }
           }
         }
         player.targetX = clamp(targetXWorld, self.padX + 18, self.padX + self.pitchWidth - 18);
         player.targetY = clamp(targetYWorld, self.padY + 18, self.padY + self.pitchHeight - 18);
       }
 
-      var moveX = player.targetX - player.x;
-      var moveY = player.targetY - player.y;
-      var moveDistance = Math.hypot(moveX, moveY);
-      if (moveDistance > 1) {
-        var workRateFactor = clamp(0.88 + (player.workRate - 50) * 0.0024, 0.82, 1.10);
-        var stepDistance = Math.min(moveDistance,
-          player.speed * profile.speedMult * workRateFactor * dt);
-        player.x += (moveX / moveDistance) * stepDistance;
-        player.y += (moveY / moveDistance) * stepDistance;
+      var spacingPressIndex=pressersBySide[side][player.id];
+      if(player.role!=="GK"&&spacingPressIndex!==0){
+        var repelX=0,repelY=0,playerIndex=self.players.indexOf(player);
+        for(var otherIndex=0;otherIndex<self.players.length;otherIndex+=1){
+          var teammate=self.players[otherIndex];
+          if(teammate.side!==side||teammate.id===player.id||teammate.role==="GK")continue;
+          var awayX=player.x-teammate.x,awayY=player.y-teammate.y;
+          var awayDistance=Math.hypot(awayX,awayY),safeDistance=42;
+          if(awayDistance>=safeDistance)continue;
+          if(awayDistance<0.5){
+            var fallbackAngle=playerIndex<otherIndex?Math.PI/2:-Math.PI/2;
+            awayX=Math.cos(fallbackAngle);awayY=Math.sin(fallbackAngle);awayDistance=1;
+          }
+          var repulsion=(safeDistance-awayDistance)/safeDistance;
+          repelX+=(awayX/awayDistance)*repulsion;repelY+=(awayY/awayDistance)*repulsion;
+        }
+        var repelLength=Math.hypot(repelX,repelY);
+        if(repelLength>0.001){
+          var repelScale=Math.min(26,repelLength*24)/repelLength;
+          player.targetX=clamp(player.targetX+repelX*repelScale,self.padX+18,self.padX+self.pitchWidth-18);
+          player.targetY=clamp(player.targetY+repelY*repelScale,self.padY+18,self.padY+self.pitchHeight-18);
+        }
+      }
+      var moveX=player.targetX-player.x,moveY=player.targetY-player.y;
+      var moveDistance=Math.hypot(moveX,moveY);
+      if(moveDistance>1){
+        var workRateFactor=clamp(0.88+(player.workRate-50)*0.0024,0.82,1.10);
+        var matchProgress=clamp(self.matchSeconds/Math.max(1,self.durationSeconds),0,1);
+        var endurance=clamp((player.stamina||70)/100,0.25,1);
+        var fatigueFactor=clamp(1-matchProgress*(1-endurance)*0.85,0.72,1);
+        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*dt);
+        player.x+=(moveX/moveDistance)*stepDistance;player.y+=(moveY/moveDistance)*stepDistance;
       }
     });
   };
 
-  MatchEngine.prototype.aiVersion = "0.3.0-intelligent";
+  MatchEngine.prototype.aiVersion = "0.4.0-spatial";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.3.0-intelligent";
+  global.TacticForgeMatchEngine.version = "0.4.0-spatial";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);

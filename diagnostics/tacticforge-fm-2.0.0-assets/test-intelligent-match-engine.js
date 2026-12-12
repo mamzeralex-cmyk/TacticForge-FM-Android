@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.3.0-intelligent', 'Intelligent engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.4.0-spatial', 'Spatial intelligence engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -96,12 +96,30 @@ assert.equal(nearestAway.length, 10);
 assert(Math.hypot(nearestAway[0].targetX - engine.ball.x, nearestAway[0].targetY - engine.ball.y) < 2,
   'The first defender should actively press the ball carrier.');
 assert(pressProfile.pressPlayers >= 2, 'The selected pressing plan should use coordinated pressure.');
+const coverPressers = nearestAway.slice(1, 3);
+assert(coverPressers.every((player) =>
+  Math.hypot(player.targetX - engine.ball.x, player.targetY - engine.ball.y) > 18),
+  'Secondary pressers should screen passing lanes instead of crowding the ball.');
+assert(Math.hypot(
+  coverPressers[0].targetX - coverPressers[1].targetX,
+  coverPressers[0].targetY - coverPressers[1].targetY
+) > 16, 'Covering defenders should occupy different support lanes.');
 
 const passOption = engine.getBestPassOption(passer);
 assert(passOption && passOption.mate, 'The AI must find an available passing option.');
 assert.equal(engine.isOffsidePosition(passOption.mate, passer, 'home'), false,
   'The passing AI must not choose an offside receiver.');
 assert(Number.isFinite(passOption.score), 'Passing evaluation must return a finite decision score.');
+
+const spacingPair = engine.players.filter((player) =>
+  player.side === 'home' && player.role !== 'GK' && player.id !== passer.id).slice(0, 2);
+assert.equal(spacingPair.length, 2, 'Two outfield teammates should be available for spacing checks.');
+spacingPair.forEach((player) => { player.x = 560; player.y = 340; });
+engine.updatePlayersMovement(1 / 60);
+assert(Math.hypot(
+  spacingPair[0].targetX - spacingPair[1].targetX,
+  spacingPair[0].targetY - spacingPair[1].targetY
+) > 28, 'Teammates sharing the same space must receive separated movement targets.');
 
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
@@ -134,6 +152,15 @@ const incoming = engine.players.find((player) => player.side === 'home' && playe
 assert(incoming && incoming.slot, 'A substituted player must inherit the outgoing tactical slot.');
 assert(Number.isFinite(incoming.vision) && Number.isFinite(incoming.decisions),
   'Older bench entries must receive safe default intelligence values.');
+
+engine.setTeamTactic('home', { formation: '4-4-2' });
+const homeSlotsAfterChange = engine.players.filter((player) => player.side === 'home');
+assert.equal(homeSlotsAfterChange[5].slot, 'LM',
+  'Changing formation must refresh the tactical slot metadata.');
+assert.equal(homeSlotsAfterChange[9].slot, 'LST',
+  'Striker slots must also refresh when the formation changes.');
+assert.equal(homeSlotsAfterChange[5].tacticalRole, 'Winger (Support)',
+  'A player moved to a new slot must not retain an unrelated tactical role.');
 
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
