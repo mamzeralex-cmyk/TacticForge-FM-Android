@@ -3430,7 +3430,7 @@ jobs:
               override fun onShowFileChooser(
                   webView: WebView?,
                   filePathCallback: ValueCallback<Array<Uri>>?,
-                  fileChooserParams: FileChooserParams?
+                  fileChooserParams: WebChromeClient.FileChooserParams?
               ): Boolean {
                   pendingFileCallback?.onReceiveValue(null)
                   pendingFileCallback = filePathCallback
@@ -3466,7 +3466,7 @@ jobs:
                   val callback = pendingFileCallback
                   pendingFileCallback = null
                   val result = if (resultCode == Activity.RESULT_OK && data != null) {
-                      FileChooserParams.parseResult(resultCode, data)
+                      WebChromeClient.FileChooserParams.parseResult(resultCode, data)
                   } else {
                       null
                   }
