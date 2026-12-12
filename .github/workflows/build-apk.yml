@@ -3432,6 +3432,17 @@ jobs:
               assets = found[0] if found else Path("project/app/src/main/assets")
 
           assets.mkdir(parents=True, exist_ok=True)
+
+          # The Android archive contains an older copy of the game shell. Keep the
+          # maintained 2.0.0 asset snapshot as the canonical base, then apply the
+          # manager/inbox/tactics and transfer-centre integrations below.
+          base_assets_source = Path("diagnostics/tacticforge-fm-2.0.0-assets")
+          for filename in ("index.html", "app.js"):
+              source_file = base_assets_source / filename
+              if not source_file.is_file():
+                  raise SystemExit("Required base game asset is missing: " + str(source_file))
+              shutil.copy2(source_file, assets / filename)
+
           index_path = assets / "index.html"
           career_match_block = Path("/tmp/tf_career_match_block.html").read_text(encoding="utf-8")
 
@@ -4237,6 +4248,8 @@ jobs:
               raise SystemExit("Transfer centre interface is incomplete: " + ", ".join(missing_transfer_html))
           app_js_path = assets / "app.js"
           app_js = app_js_path.read_text(encoding="utf-8")
+          if app_js.count("function renderTransfers()") != 1 or app_js.count("function tfTransferSubmitOffer(") != 1:
+              raise SystemExit("The updated base app.js transfer logic was not staged exactly once.")
           required_transfer_logic = (
               "function ensureTransferState()",
               "function tfTransferPlayerProfile(",
