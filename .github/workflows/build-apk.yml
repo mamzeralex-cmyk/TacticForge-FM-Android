@@ -3364,7 +3364,7 @@ jobs:
               app_js = app_js.replace("function resetCareer(){", advance_function + "\nfunction resetCareer(){", 1)
           import re
           if "advanceToDate:advanceToDate" not in app_js:
-              export_matches = list(re.finditer(r"advanceDay\\s*:\\s*processDay\\s*,?", app_js))
+              export_matches = list(re.finditer(r"advanceDay\s*:\s*processDay\s*,?", app_js))
               if len(export_matches) != 1:
                   raise SystemExit("Expected one TFGame advanceDay export to extend; found " + str(len(export_matches)))
               export_match = export_matches[0]
