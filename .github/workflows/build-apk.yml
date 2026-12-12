@@ -2704,8 +2704,6 @@ jobs:
           PY
 
       - name: Add TacticForge FM start screen
-        env:
-          ASSETS_DIR: \${{ env.ASSETS_DIR }}
         run: |
           set -euo pipefail
           cat <<'EOF' > /tmp/tf_start_menu_block.html
@@ -2976,6 +2974,11 @@ jobs:
               #tf-start-menu .tf-menu-footer { margin-top: 7px; }
               #tf-start-menu .tf-menu-stage::after { margin: 9px -17px -11px; }
             }
+            html.tf-reduced-motion *,html.tf-reduced-motion *::before,html.tf-reduced-motion *::after {
+              transition:none !important;
+              animation:none !important;
+              scroll-behavior:auto !important;
+            }
             @media (prefers-reduced-motion:reduce) {
               #tf-start-menu *,#tf-start-menu *::before,#tf-start-menu *::after { transition:none !important; animation:none !important; }
             }
@@ -3090,9 +3093,13 @@ jobs:
               }
             });
             var importInput = byId("importSave");
-            if (importInput) importInput.addEventListener("change", function () {
-              if (importInput.files && importInput.files.length) closeMenu();
-            });
+            if (importInput) {
+              var previousCareerState = window.TFGame && window.TFGame.state;
+              importInput.addEventListener("change", function () {
+                if (importInput.files && importInput.files.length && window.TFGame &&
+                    window.TFGame.state && window.TFGame.state !== previousCareerState) closeMenu();
+              });
+            }
             var saveDetail = byId("tf-menu-save-detail");
             var saveTitle = byId("tf-menu-save-title");
             if (saveDetail) saveDetail.textContent = getCareerSummary();
