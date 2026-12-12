@@ -98,6 +98,7 @@
   let page = null;
   let dirty = false;
   let lastReport = null;
+  let ignoreMarkerClickUntil = 0;
 
   function club() {
     const world = game.getWorld();
@@ -332,28 +333,119 @@
     const t = ensureTactics();
     const roster = squad();
     const layout = layouts[t.formation] || layouts['4-3-3'];
+    const starters = new Set(layout.map((entry) => t.lineup[entry[0]]).filter(Boolean));
+    const bench = roster.filter((player) => !starters.has(player.id));
+
     $('#tft-squad-list', page).innerHTML = layout.map((entry) => {
       const slot = entry[0];
       const player = currentLineupPlayer(slot);
-      const role = roleInfo(t.roles[slot]);
+      const role = roleInfo(t.roles[slot] || defaultRoles[slot]);
+      const meta = player
+        ? (player.primaryPosition || player.group || '—') + ' · ' + Number(player.age || 0) + ' лет · CA ' + Number(player.ca || 0)
+        : 'Игрок не назначен';
       return '<div class="tft-squad-row' + (selectedSlot === slot ? ' selected' : '') + '" data-tft-row="' + esc(slot) + '">' +
-        '<span class="tft-position-badge">' + esc(slot) + '</span><div class="tft-squad-player">' +
-        '<select data-slot-player="' + esc(slot) + '" aria-label="Игрок на позиции ' + esc(slot) + '">' +
-        playerOptions(t.lineup[slot], true) + '</select><small>' +
-        esc(player ? (player.primaryPosition || player.group || '—') + ' · ' + Number(player.age || 0) + ' лет · CA ' + Number(player.ca || 0) : 'Игрок не назначен') +
-        '</small></div><select class="tft-role-select" data-slot-role="' + esc(slot) + '" aria-label="Роль ' + esc(slot) + '">' +
-        roles.map((item) => '<option value="' + esc(item[0]) + '"' + (item[0] === role[0] ? ' selected' : '') + '>' + esc(item[1]) + '</option>').join('') +
-        '</select></div>';
+        '<span class="tft-position-badge">' + esc(slot) + '</span>' +
+        '<button type="button" class="tft-player-edit" data-tft-edit-role="' + esc(slot) + '" aria-label="Изменить роль: ' + esc(playerName(player)) + '">' +
+        '<span class="tft-player-name">' + esc(playerName(player)) + '</span>' +
+        '<small>' + esc(meta) + '</small><b>' + esc(role[1]) + '</b></button></div>';
     }).join('');
-    const starters = new Set(Object.values(t.lineup));
-    const bench = roster.filter((player) => !starters.has(player.id)).slice(0, 7);
-    $('#tft-bench-list', page).innerHTML = '<div class="tft-bench-title">Резерв · ' + Math.max(0, roster.length - layout.length) + ' игроков</div>' +
-      '<div class="tft-bench-items">' + (bench.length ? bench.map((player) =>
-        '<span title="' + esc(player.name) + ' · CA ' + Number(player.ca || 0) + '">' +
-        esc(player.name.split(/\s+/).slice(-1)[0]) + ' <b>' + esc(player.primaryPosition || player.group || '—') + '</b></span>'
-      ).join('') : '<small>Нет свободных игроков</small>') + '</div>';
+
+    $('#tft-bench-count', page).textContent = bench.length + ' игроков';
+    $('#tft-bench-hint', page).textContent = selectedSlot
+      ? 'Выбрана позиция ' + selectedSlot + ' · нажми запасного для замены'
+      : 'Нажми игрока в старте, затем выбери запасного';
+    $('#tft-bench-list', page).innerHTML = bench.length ? bench.map((player, index) =>
+      '<button type="button" class="tft-bench-player" data-tft-bench-player="' + esc(player.id) + '" title="Поставить в стартовый состав">' +
+      '<span class="tft-bench-number">' + (index + 1) + '</span>' +
+      '<span class="tft-bench-player-info"><b>' + esc(player.name) + '</b>' +
+      '<small>' + esc(player.primaryPosition || player.group || '—') + ' · ' + Number(player.age || 0) + ' лет · CA ' + Number(player.ca || 0) + '</small></span>' +
+      '<i>' + (selectedSlot ? 'ВМЕСТО ' + esc(selectedSlot) : 'ВЫБРАТЬ') + '</i></button>'
+    ).join('') : '<div class="tft-bench-empty">Нет запасных игроков</div>';
+
     $('#tft-squad-count', page).textContent = Object.values(t.lineup).filter(Boolean).length + ' / 11';
     $('#tft-roster-count', page).textContent = roster.length + ' в составе';
+  }
+
+  function openRolePicker(slot) {
+    const t = ensureTactics();
+    const player = currentLineupPlayer(slot);
+    const currentRole = t.roles[slot] || defaultRoles[slot] || 'Central Midfielder';
+    selectedSlot = slot;
+    const previous = document.getElementById('tft-role-dialog');
+    if (previous) previous.remove();
+
+    const dialog = document.createElement('div');
+    dialog.id = 'tft-role-dialog';
+    dialog.className = 'tft-role-backdrop';
+    dialog.innerHTML =
+      '<section class="tft-role-dialog" role="dialog" aria-modal="true" aria-label="Выбор роли футболиста">' +
+        '<div class="tft-role-dialog-top"><span>TACTICAL CENTRE · ' + esc(slot) + '</span>' +
+        '<button type="button" class="tft-role-close" aria-label="Закрыть">×</button></div>' +
+        '<h3>Роль футболиста</h3>' +
+        '<p><b>' + esc(playerName(player)) + '</b><span>' + esc(player ? (player.primaryPosition || player.group || '—') + ' · CA ' + Number(player.ca || 0) : slot) + '</span></p>' +
+        '<label class="tft-role-field"><span>Выбери тактическую роль</span><select id="tft-role-value">' +
+        roles.map((item) => '<option value="' + esc(item[0]) + '"' + (item[0] === currentRole ? ' selected' : '') + '>' + esc(item[1]) + '</option>').join('') +
+        '</select></label>' +
+        '<div class="tft-role-dialog-actions"><button type="button" class="tft-role-cancel">Отмена</button>' +
+        '<button type="button" class="tft-role-save">Сохранить роль</button></div></section>';
+
+    document.body.appendChild(dialog);
+    const close = () => dialog.remove();
+    const closeButton = dialog.querySelector('.tft-role-close');
+    const cancelButton = dialog.querySelector('.tft-role-cancel');
+    const saveButton = dialog.querySelector('.tft-role-save');
+    if (closeButton) closeButton.addEventListener('click', close);
+    if (cancelButton) cancelButton.addEventListener('click', close);
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) close();
+    });
+    if (saveButton) saveButton.addEventListener('click', () => {
+      const value = dialog.querySelector('#tft-role-value').value;
+      if (!roles.some((item) => item[0] === value)) return;
+      t.roles[slot] = value;
+      selectedSlot = slot;
+      dirty = true;
+      lastReport = null;
+      const saved = save();
+      close();
+      renderPitch();
+      renderSquad();
+      showToast(saved ? 'Роль ' + playerName(player) + ' изменена: ' + roleInfo(value)[1] + '.' : 'Роль изменена, но сохранение не подтвердилось.');
+    });
+    const picker = dialog.querySelector('#tft-role-value');
+    if (picker) picker.focus();
+    renderPitch();
+    renderSquad();
+  }
+
+  function assignSubstitute(playerId) {
+    const t = ensureTactics();
+    if (!selectedSlot) {
+      showToast('Сначала нажми футболиста в стартовом составе, затем выбери запасного.');
+      return;
+    }
+    const incoming = squad().find((player) => player.id === playerId);
+    if (!incoming) {
+      showToast('Этот футболист больше не доступен в составе.');
+      renderSquad();
+      return;
+    }
+    if (Object.values(t.lineup).includes(incoming.id)) {
+      showToast('Этот футболист уже находится в стартовом составе.');
+      return;
+    }
+    const outgoing = currentLineupPlayer(selectedSlot);
+    t.lineup[selectedSlot] = incoming.id;
+    if (!t.roles[selectedSlot]) t.roles[selectedSlot] = defaultRoles[selectedSlot] || 'Central Midfielder';
+    dirty = true;
+    lastReport = null;
+    const slot = selectedSlot;
+    const saved = save();
+    renderPitch();
+    renderSquad();
+    showToast(saved
+      ? incoming.name + ' заменил ' + playerName(outgoing) + ' на позиции ' + slot + '.'
+      : 'Замена сделана, но сохранение не подтвердилось.');
   }
 
   function updateSavedIndicator() {
@@ -635,6 +727,8 @@
       button.classList.toggle('active', button.id === 'tfNavTactics'));
   }
   function close() {
+    const roleDialog = document.getElementById('tft-role-dialog');
+    if (roleDialog) roleDialog.remove();
     if (page) page.classList.remove('active');
     document.body.classList.remove('tf-tactics-open');
     const button = $('#tfNavTactics');
@@ -739,12 +833,16 @@
       '<div class="tft-pitch"><div class="tft-pitch-lines"><div class="tft-halfway"></div><div class="tft-centre-circle"></div>' +
       '<div class="tft-box top"></div><div class="tft-box bottom"></div><div class="tft-six top"></div><div class="tft-six bottom"></div>' +
       '<div class="tft-spot top"></div><div class="tft-spot bottom"></div></div><div id="tft-markers"></div></div>' +
-      '<div class="tft-pitch-foot"><span>Перетаскивай игроков по полю · выбери роль в списке состава</span>' +
+      '<div class="tft-pitch-foot"><span>Перетащи игрока · нажми на него, чтобы выбрать роль</span>' +
       '<button type="button" data-tft-action="reset-positions">Сброс позиций</button></div>' +
       '<div id="tft-controls" class="tft-controls"></div></section>' +
-      '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>SQUAD MANAGEMENT</span><h2>Стартовый состав</h2></div>' +
-      '<b>ТЕКУЩАЯ РОЛЬ</b></div><div class="tft-squad-legend"><span>Позиция</span><span>Игрок / основная позиция</span><span>Роль</span></div>' +
-      '<div id="tft-squad-list" class="tft-squad-list"></div><div id="tft-bench-list" class="tft-bench-list"></div></aside></div>' +
+      '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>SQUAD MANAGEMENT</span><h2>Состав команды</h2></div>' +
+      '<b>СТАРТ · РЕЗЕРВ</b></div><div class="tft-squad-content">' +
+      '<section class="tft-starters-panel"><div class="tft-squad-legend"><span>ПОЗ</span><span>СТАРТОВЫЙ СОСТАВ · НАЖМИ ДЛЯ РОЛИ</span></div>' +
+      '<div id="tft-squad-list" class="tft-squad-list"></div></section>' +
+      '<section class="tft-substitutes-panel"><div class="tft-bench-heading"><b>ЗАПАСНЫЕ</b><small id="tft-bench-count">—</small></div>' +
+      '<small id="tft-bench-hint" class="tft-bench-hint">Нажми игрока в старте, затем выбери запасного</small>' +
+      '<div id="tft-bench-list" class="tft-bench-list"></div></section></div></aside></div>' +
       '<div id="tft-saved-panel" class="tft-saved-panel"><div class="tft-saved-head"><b>Сохранённые тактики</b>' +
       '<button type="button" class="subtle" data-tft-action="close-saved">Закрыть</button></div><div id="tft-saved-list"></div></div>' +
       '<div id="tft-report" class="tft-report"></div>' +
@@ -757,7 +855,23 @@
       const tab = event.target.closest('[data-tft-tab]');
       if (tab) { activeTab = tab.getAttribute('data-tft-tab'); renderTabs(); renderControls(); return; }
       const marker = event.target.closest('[data-tft-slot]');
-      if (marker) { selectedSlot = marker.getAttribute('data-tft-slot'); renderPitch(); renderSquad(); return; }
+      if (marker) {
+        if (Date.now() < ignoreMarkerClickUntil) return;
+        selectedSlot = marker.getAttribute('data-tft-slot');
+        openRolePicker(selectedSlot);
+        return;
+      }
+      const roleButton = event.target.closest('[data-tft-edit-role]');
+      if (roleButton) {
+        selectedSlot = roleButton.getAttribute('data-tft-edit-role');
+        openRolePicker(selectedSlot);
+        return;
+      }
+      const benchButton = event.target.closest('[data-tft-bench-player]');
+      if (benchButton) {
+        assignSubstitute(benchButton.getAttribute('data-tft-bench-player'));
+        return;
+      }
       const load = event.target.closest('[data-tft-load]');
       if (load) { loadSaved(load.getAttribute('data-tft-load')); return; }
       const remove = event.target.closest('[data-tft-delete]');
@@ -782,6 +896,7 @@
     pitch.addEventListener('pointerdown', (event) => {
       const marker = event.target.closest('[data-tft-slot]');
       if (!marker) return;
+      ignoreMarkerClickUntil = 0;
       dragging = { slot: marker.getAttribute('data-tft-slot'), pointerId: event.pointerId, moved: false };
       if (marker.setPointerCapture) marker.setPointerCapture(event.pointerId);
     });
@@ -797,7 +912,11 @@
     });
     pitch.addEventListener('pointerup', (event) => {
       if (!dragging || dragging.pointerId !== event.pointerId) return;
-      if (dragging.moved) { dirty = true; save(); }
+      if (dragging.moved) {
+        dirty = true;
+        save();
+        ignoreMarkerClickUntil = Date.now() + 350;
+      }
       dragging = null;
     });
     pitch.addEventListener('pointercancel', () => { dragging = null; });
