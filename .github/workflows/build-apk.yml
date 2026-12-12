@@ -650,6 +650,17 @@ jobs:
             .top .topmeta .tf-top-actions button[hidden] {
               display: none !important;
             }
+            /* Clean top header: hide the game wordmark and world-database badge only. */
+            .top > .brand,
+            .top .topmeta > .badge {
+              display: none !important;
+            }
+            .top {
+              justify-content: flex-end !important;
+            }
+            .top .topmeta {
+              margin-left: auto !important;
+            }
             @media (max-width: 860px) {
               /* In landscape phone width, put actions on a separate row below the date. */
               .top .topmeta {
