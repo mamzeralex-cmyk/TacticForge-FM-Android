@@ -140,3 +140,89 @@
   .tft-actionbar button{min-height:29px;font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){.tft-toast{transition:none}}
+
+
+/* Compact landscape tactical workspace: retain the full pitch and squad without crowding the action bar. */
+#tfCareerNavGroup > .nav.tf-fm-native-nav > button#tfNavTactics {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+}
+#tfCareerNavGroup > .nav.tf-fm-native-nav > button#tfNavTactics::before {
+  content:none !important;
+  display:none !important;
+}
+#tfNavTactics .tf-tactics-nav-icon {
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  color:currentColor;
+}
+#tfNavTactics .tf-tactics-nav-icon svg {
+  display:block;
+  width:23px;
+  height:23px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+@media (orientation:landscape) and (max-height:760px) {
+  #page-tactics { padding:0 0 3px; }
+  .tft-topbar { gap:8px; margin:0 0 5px; padding:0; }
+  .tft-club-identity { gap:8px; }
+  .tft-crest { width:34px; height:34px; flex-basis:34px; border-radius:8px; font-size:10px; }
+  .tft-brandline { margin-bottom:2px; font-size:7px; }
+  .tft-topbar h1 { font-size:16px; }
+  .tft-topbar p { margin-top:2px; font-size:8px; }
+  .tft-top-status { gap:2px 6px; }
+  .tft-top-status strong { font-size:10px; }
+  .tft-top-status>span { padding:3px 7px; font-size:9px; }
+  .tft-top-status small { font-size:7px; }
+  .tft-tabs { gap:3px; margin:0 0 5px; padding:0 0 4px; }
+  .tft-tab { min-height:30px; gap:4px; padding:4px 3px; border-radius:6px; font-size:8px; }
+  .tft-tab>span { font-size:11px; }
+  .tft-layout { grid-template-columns:minmax(0,1.16fr) minmax(290px,.9fr); gap:6px; }
+  .tft-board-card { padding:5px; border-radius:8px; }
+  .tft-squad-card { max-height:calc(clamp(170px,34vh,250px) + 60px); border-radius:8px; }
+  .tft-board-head { margin:0 0 4px; gap:5px; }
+  .tft-board-head>div:first-child>span,
+  .tft-squad-header>div>span { margin-bottom:2px; font-size:6px; }
+  .tft-board-head h2 { font-size:11px; }
+  .tft-team-count b { font-size:10px; }
+  .tft-team-count small { font-size:6px; }
+  .tft-pitch { height:clamp(170px,34vh,250px); border-width:1.5px; }
+  .tft-marker { min-width:40px; width:clamp(42px,5.7vw,58px); min-height:32px; padding:2px 3px; border-radius:5px; }
+  .tft-marker-role { font-size:7px; }
+  .tft-marker strong { font-size:8px; }
+  .tft-marker small { font-size:6px; }
+  .tft-pitch-foot { gap:5px; margin:4px 0 5px; font-size:7px; }
+  .tft-pitch-foot button { min-height:20px; padding:3px 5px; font-size:7px; }
+  .tft-controls { min-height:0; padding:5px; border-radius:6px; }
+  .tft-control-grid { gap:5px; }
+  .tft-control>span { margin-bottom:2px; font-size:7px; }
+  .tft-control select,.tft-control input { min-height:24px; padding:3px 5px; border-radius:5px; font-size:8px; }
+  .tft-control-note { margin-top:4px; font-size:7px; }
+  .tft-check { min-height:24px; gap:5px; padding:3px 5px; font-size:8px; }
+  .tft-squad-header { min-height:34px; gap:5px; padding:5px 7px; }
+  .tft-squad-header h2 { font-size:10px; }
+  .tft-squad-header>b { font-size:7px; }
+  .tft-squad-legend { grid-template-columns:34px minmax(0,1fr) minmax(82px,.78fr); gap:4px; padding:4px 5px; font-size:6px; }
+  .tft-squad-row { grid-template-columns:34px minmax(0,1fr) minmax(82px,.78fr); gap:4px; min-height:30px; padding:3px 5px; }
+  .tft-position-badge { min-height:21px; padding:2px; border-radius:4px; font-size:7px; }
+  .tft-squad-player select,.tft-role-select { height:21px; padding:2px 3px; border-radius:3px; font-size:7px; }
+  .tft-squad-player small { margin-top:1px; font-size:6px; }
+  .tft-bench-list { padding:4px 6px; }
+  .tft-bench-title { margin-bottom:3px; font-size:7px; }
+  .tft-bench-items { gap:3px; }
+  .tft-bench-items span { padding:2px 4px; font-size:6px; }
+  .tft-actionbar { gap:4px; margin-top:5px; padding:4px; border-radius:6px; }
+  .tft-actionbar button { min-height:27px; padding:4px 5px; border-radius:4px; font-size:8px; }
+  .tft-report-card { margin-top:5px; padding:7px; }
+  .tft-report-head h3 { font-size:10px; }
+  .tft-report-head>strong { font-size:17px; }
+  .tft-report-columns { gap:8px; }
+  .tft-report-columns ul { margin:3px 0; font-size:7px; }
+}
