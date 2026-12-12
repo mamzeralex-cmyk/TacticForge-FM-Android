@@ -910,12 +910,36 @@ jobs:
               border-radius: inherit;
               background: linear-gradient(90deg,#2386a8,#51d5aa);
             }
-            #playersGrid .playercard { cursor: pointer; }
-            #playersGrid .playercard:focus-visible {
+            /* Squad page: show every managed footballer as one full-width list item. */
+            #page-squad #playersGrid {
+              display: grid !important;
+              grid-template-columns: minmax(0, 1fr) !important;
+              align-items: stretch !important;
+              gap: 9px !important;
+              width: 100% !important;
+            }
+            #page-squad #playersGrid .playercard {
+              box-sizing: border-box !important;
+              width: 100% !important;
+              min-width: 0 !important;
+              margin: 0 !important;
+              padding: 11px 13px !important;
+              cursor: pointer !important;
+              border: 1px solid #294761 !important;
+              border-radius: 12px !important;
+              background: linear-gradient(110deg,#10263c,#0c1d30) !important;
+              transition: border-color .15s ease, background .15s ease, transform .15s ease !important;
+            }
+            #page-squad #playersGrid .playercard:active {
+              border-color: #38bdf8 !important;
+              background: #15334b !important;
+              transform: scale(.995);
+            }
+            #page-squad #playersGrid .playercard:focus-visible {
               outline: 2px solid #38bdf8;
               outline-offset: 2px;
             }
-            #playersGrid .playercard button[data-player] {
+            #page-squad #playersGrid .playercard button[data-player] {
               pointer-events: none;
             }
             @media (max-width: 760px) {
