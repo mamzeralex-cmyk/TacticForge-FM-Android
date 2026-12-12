@@ -4913,9 +4913,24 @@ jobs:
 
           def replace_match_ui_once(source, old, new, label):
               count = source.count(old)
-              if count != 1:
-                  raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
-              return source.replace(old, new, 1)
+              if count == 1:
+                  return source.replace(old, new, 1)
+
+              # Source archives may ship a different whitespace/overflow variant.
+              # Normalize the live-stage rule structurally instead of failing on formatting.
+              if label == "separate live scroll viewport":
+                  import re
+                  pattern = r"(?m)^\\s*#tf-live-stage:not\\(\\.hidden\\)\\s*\\{[^}]*\\}"
+                  matches = list(re.finditer(pattern, source))
+                  if len(matches) == 1:
+                      return source[:matches[0].start()] + new.strip() + source[matches[0].end():]
+                  raise SystemExit(
+                      "Expected one live-stage CSS rule for " + label +
+                      ", found " + str(len(matches)) +
+                      " (literal source matches: " + str(count) + ")"
+                  )
+
+              raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
 
           html = replace_match_ui_once(
               html,
