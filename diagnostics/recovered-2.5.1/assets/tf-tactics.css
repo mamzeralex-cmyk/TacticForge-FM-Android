@@ -1,0 +1,141 @@
+/* TacticForge FM · full tactical workspace */
+#page-tactics{min-width:0;width:100%;max-width:none;padding:0 0 10px;color:#eaf1ff}
+#page-tactics.active{display:block}
+#page-tactics *{box-sizing:border-box}
+.tft-topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;margin:0 0 10px;padding:4px 2px}
+.tft-club-identity{display:flex;align-items:center;gap:11px;min-width:0}
+.tft-crest{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid rgba(112,190,242,.38);border-radius:11px;background:linear-gradient(145deg,#193c5f,#101e35);color:#c5e8ff;font-size:12px;font-weight:950;letter-spacing:.04em;box-shadow:inset 0 1px rgba(255,255,255,.1)}
+.tft-brandline{margin-bottom:3px;color:#8da8c8;font-size:8px;font-weight:900;letter-spacing:.16em}
+.tft-brandline span{color:#56b8e9}
+.tft-topbar h1{margin:0;color:#f5f8ff;font-size:20px;line-height:1.15;font-weight:900}
+.tft-topbar p{margin:4px 0 0;color:#8fa4c1;font-size:9px}
+.tft-top-status{display:grid;grid-template-columns:auto auto;align-items:center;justify-items:end;gap:3px 8px;min-width:0}
+.tft-top-status strong{max-width:230px;overflow:hidden;color:#eaf3ff;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.tft-top-status>span{padding:5px 9px;border:1px solid rgba(80,164,218,.35);border-radius:6px;background:rgba(38,113,166,.18);color:#9edbff;font-size:10px;font-weight:900}
+.tft-top-status small{grid-column:1/-1;color:#8195b0;font-size:8px}
+.tft-top-status small.unsaved{color:#f4c778}
+.tft-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0 0 9px;padding:0 0 7px;border-bottom:1px solid rgba(126,154,193,.2)}
+.tft-tab{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:38px;padding:6px 5px;border:1px solid rgba(130,156,194,.2);border-radius:7px;background:linear-gradient(180deg,#202b40,#172237);color:#b7c5da;font-size:10px;font-weight:850;white-space:nowrap}
+.tft-tab>span{color:#8abfe0;font-size:13px}
+.tft-tab.active{border-color:rgba(83,171,226,.65);background:linear-gradient(180deg,#334b70,#243957);color:#fff;box-shadow:inset 0 -2px #56b9ec,0 4px 13px rgba(0,0,0,.15)}
+.tft-layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(315px,.9fr);gap:9px;align-items:stretch;min-width:0}
+.tft-board-card,.tft-squad-card{min-width:0;overflow:hidden;border:1px solid rgba(122,153,194,.2);border-radius:11px;background:linear-gradient(160deg,rgba(18,31,51,.98),rgba(12,22,38,.98));box-shadow:0 8px 25px rgba(0,0,0,.12)}
+.tft-board-card{padding:8px}
+.tft-board-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 7px}
+.tft-board-head>div:first-child>span,.tft-squad-header>div>span{display:block;margin-bottom:3px;color:#70b9e8;font-size:7px;font-weight:950;letter-spacing:.16em}
+.tft-board-head h2,.tft-squad-header h2{margin:0;color:#f2f6ff;font-size:13px;font-weight:900}
+.tft-team-count{display:grid;justify-items:end;gap:2px}
+.tft-team-count b{color:#dff4ff;font-size:12px}
+.tft-team-count small{color:#7e94b4;font-size:7px}
+.tft-pitch{position:relative;isolation:isolate;width:100%;height:clamp(230px,47vh,430px);overflow:hidden;border:2px solid rgba(223,246,233,.88);border-radius:5px;background:repeating-linear-gradient(90deg,#087a43 0,#087a43 12.5%,#0a8548 12.5%,#0a8548 25%);touch-action:none;box-shadow:inset 0 0 38px rgba(0,0,0,.18)}
+.tft-pitch:before{content:"";position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse at 50% 50%,rgba(52,205,127,.23),transparent 68%)}
+.tft-pitch-lines{position:absolute;inset:0;z-index:1;pointer-events:none}
+.tft-halfway{position:absolute;left:0;right:0;top:50%;border-top:1.5px solid rgba(239,255,246,.85)}
+.tft-centre-circle{position:absolute;top:50%;left:50%;width:18%;aspect-ratio:1;border:1.5px solid rgba(239,255,246,.85);border-radius:50%;transform:translate(-50%,-50%)}
+.tft-box{position:absolute;left:28%;width:44%;height:15%;border:1.5px solid rgba(239,255,246,.85)}
+.tft-box.top{top:0;border-top:0}
+.tft-box.bottom{bottom:0;border-bottom:0}
+.tft-six{position:absolute;left:39%;width:22%;height:6%;border:1.5px solid rgba(239,255,246,.85)}
+.tft-six.top{top:0;border-top:0}
+.tft-six.bottom{bottom:0;border-bottom:0}
+.tft-spot{position:absolute;left:50%;width:5px;height:5px;border-radius:50%;background:#effff6;transform:translateX(-50%)}
+.tft-spot.top{top:10%}.tft-spot.bottom{bottom:10%}
+#tft-markers{position:absolute;inset:0;z-index:2}
+.tft-marker{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:48px;width:clamp(49px,7vw,70px);min-height:42px;padding:3px 4px;border:1px solid rgba(167,255,213,.65);border-radius:6px;background:linear-gradient(160deg,#19d66c,#078c43);color:#fff;text-align:center;transform:translate(-50%,-50%);box-shadow:0 3px 8px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.25);touch-action:none;cursor:grab}
+.tft-marker:active{cursor:grabbing}
+.tft-marker.selected{outline:2px solid #e8faff;outline-offset:2px;box-shadow:0 0 0 4px rgba(73,192,238,.34),0 4px 12px rgba(0,0,0,.35)}
+.tft-marker-role{display:block;max-width:100%;overflow:hidden;color:#eafff3;font-size:8px;font-weight:950;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
+.tft-marker strong{display:block;max-width:100%;overflow:hidden;font-size:9px;font-weight:950;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
+.tft-marker small{display:block;color:rgba(235,255,245,.87);font-size:7px;font-weight:800;line-height:1}
+.tft-pitch-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 7px;color:#8097b7;font-size:8px}
+.tft-pitch-foot button{flex:0 0 auto;min-height:24px;padding:4px 7px;border:1px solid rgba(133,159,197,.22);border-radius:5px;background:#1a2a43;color:#c4d4ea;font-size:8px;font-weight:800}
+.tft-controls{min-height:92px;padding:8px;border:1px solid rgba(124,154,194,.16);border-radius:8px;background:rgba(7,17,31,.46)}
+.tft-control-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tft-control{display:block;min-width:0}
+.tft-control>span{display:block;overflow:hidden;margin:0 0 4px;color:#93a9c7;font-size:8px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.tft-control select,.tft-control input{display:block;width:100%;min-width:0;min-height:30px;padding:5px 7px;border:1px solid rgba(128,160,202,.28);border-radius:6px;background:#0b1729;color:#e7f1ff;font-size:9px}
+.tft-control-note{margin:7px 0 0;color:#7e93b1;font-size:8px;line-height:1.35}
+.tft-check{display:flex;align-items:center;gap:7px;min-height:30px;padding:5px 7px;border:1px solid rgba(128,160,202,.23);border-radius:6px;background:#0b1729;color:#c3d4e9;font-size:9px}
+.tft-check input{width:14px;height:14px;accent-color:#5bb7e9}
+.tft-squad-card{display:flex;flex-direction:column;max-height:calc(clamp(230px,47vh,430px) + 77px);padding:0}
+.tft-squad-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:43px;padding:7px 10px;background:linear-gradient(90deg,#4224a0,#5d24ba);color:#fff}
+.tft-squad-header h2{font-size:12px}
+.tft-squad-header> b{color:#e0d8ff;font-size:8px;font-weight:850}
+.tft-squad-legend{display:grid;grid-template-columns:41px minmax(0,1fr) minmax(92px,.78fr);gap:5px;padding:6px 8px;border-bottom:1px solid rgba(136,158,195,.13);color:#7489a8;font-size:7px;font-weight:850}
+.tft-squad-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.tft-squad-row{display:grid;grid-template-columns:41px minmax(0,1fr) minmax(92px,.78fr);align-items:center;gap:5px;min-height:40px;padding:4px 7px;border-bottom:1px solid rgba(118,143,180,.1);background:rgba(115,139,177,.025)}
+.tft-squad-row:nth-child(even){background:rgba(115,139,177,.055)}
+.tft-squad-row.selected{background:rgba(57,147,205,.16);box-shadow:inset 3px 0 #53b8eb}
+.tft-position-badge{display:grid;place-items:center;min-height:28px;padding:3px;border:1px solid rgba(171,151,255,.38);border-radius:5px;background:linear-gradient(145deg,#9870f0,#6942c9);color:#fff;font-size:9px;font-weight:950;text-align:center}
+.tft-squad-player{min-width:0}
+.tft-squad-player select,.tft-role-select{display:block;width:100%;min-width:0;height:25px;padding:2px 4px;border:1px solid rgba(127,155,192,.19);border-radius:4px;background:#15243a;color:#e9f1ff;font-size:8px;font-weight:800}
+.tft-squad-player small{display:block;overflow:hidden;margin-top:2px;color:#8298b8;font-size:7px;text-overflow:ellipsis;white-space:nowrap}
+.tft-role-select{border-color:rgba(154,123,255,.32);background:#30177d;color:#e6dcff;font-size:8px}
+.tft-bench-list{padding:7px 8px;border-top:1px solid rgba(136,158,195,.15);background:rgba(7,16,30,.4)}
+.tft-bench-title{margin-bottom:5px;color:#8ca1c0;font-size:8px;font-weight:850}
+.tft-bench-items{display:flex;flex-wrap:wrap;gap:4px}
+.tft-bench-items span{padding:3px 5px;border:1px solid rgba(130,155,193,.16);border-radius:4px;background:#15243a;color:#b9c9df;font-size:7px}
+.tft-bench-items b{margin-left:3px;color:#73c7ef}
+.tft-saved-panel,.tft-report{display:none;margin-top:8px}
+.tft-saved-panel.open{display:block}
+.tft-saved-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;color:#e5efff;font-size:11px}
+.tft-saved-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid rgba(125,154,195,.18);border-radius:7px;background:#111f33}
+.tft-saved-row strong,.tft-saved-row small{display:block}
+.tft-saved-row strong{color:#e9f4ff;font-size:9px}
+.tft-saved-row small{margin-top:3px;color:#8196b5;font-size:7px}
+.tft-saved-actions{display:flex;gap:5px}
+.tft-saved-actions button,.tft-saved-head button{min-height:25px;padding:4px 7px;border:1px solid rgba(79,170,219,.34);border-radius:5px;background:#1b3c58;color:#cfeeff;font-size:8px;font-weight:850}
+.tft-saved-actions button.subtle,.tft-saved-head button.subtle{border-color:rgba(143,161,190,.2);background:#1b2639;color:#aabbd2}
+.tft-empty{padding:14px;color:#879bb7;font-size:9px;text-align:center}
+.tft-report-card{margin-top:8px;padding:10px;border:1px solid rgba(97,169,216,.25);border-radius:8px;background:#111f33}
+.tft-report-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tft-report-head span{color:#65bfe9;font-size:7px;font-weight:950;letter-spacing:.15em}
+.tft-report-head h3{margin:3px 0 0;color:#f0f5ff;font-size:12px}
+.tft-report-head>strong{color:#9de2ff;font-size:21px}
+.tft-report-head>strong small{color:#8297b6;font-size:9px}
+.tft-score-track{height:6px;overflow:hidden;margin:7px 0 9px;border-radius:9px;background:#26344a}
+.tft-score-track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#c99453,#57c99b)}
+.tft-report-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tft-report-columns b{color:#a9bdd8;font-size:8px}
+.tft-report-columns ul{margin:5px 0;padding-left:15px;color:#b9c9de;font-size:8px;line-height:1.5}
+.tft-report-card p{color:#748aa8;font-size:7px}
+.tft-report-card>button{min-height:27px;padding:5px 9px;border:1px solid rgba(75,172,221,.4);border-radius:6px;background:#1a4766;color:#e4f6ff;font-size:8px;font-weight:850}
+.tft-actionbar{position:sticky;bottom:0;z-index:12;display:flex;justify-content:flex-end;gap:6px;margin-top:9px;padding:7px;border:1px solid rgba(119,149,189,.18);border-radius:8px;background:rgba(9,18,32,.96);box-shadow:0 -7px 20px rgba(0,0,0,.2);backdrop-filter:blur(10px)}
+.tft-actionbar button{flex:1;min-width:0;min-height:34px;padding:6px 8px;border:1px solid rgba(91,172,218,.38);border-radius:5px;background:linear-gradient(120deg,#1d5277,#234469);color:#dff4ff;font-size:9px;font-weight:900}
+.tft-actionbar button.secondary{border-color:rgba(133,158,194,.22);background:#1b2a41;color:#c0d0e7}
+.tft-actionbar button.primary{border-color:#9865e5;background:linear-gradient(110deg,#7041c3,#5b25b7);color:#fff}
+.tft-toast{position:fixed;right:14px;bottom:68px;z-index:100500;max-width:min(360px,calc(100vw - 90px));padding:9px 12px;border:1px solid rgba(80,173,222,.45);border-radius:8px;background:rgba(12,29,48,.97);color:#dff3ff;font-size:9px;font-weight:800;opacity:0;transform:translateY(7px);pointer-events:none;transition:opacity .15s ease,transform .15s ease}
+.tft-toast.visible{opacity:1;transform:translateY(0)}
+@media(max-width:980px){
+  .tft-layout{grid-template-columns:minmax(0,1.08fr) minmax(285px,.92fr);gap:6px}
+  .tft-board-card{padding:6px}
+  .tft-squad-row,.tft-squad-legend{grid-template-columns:35px minmax(0,1fr) minmax(82px,.78fr);gap:4px;padding-left:5px;padding-right:5px}
+  .tft-squad-player select,.tft-role-select{font-size:7px}
+  .tft-pitch{height:clamp(220px,46vh,390px)}
+  .tft-squad-card{max-height:calc(clamp(220px,46vh,390px) + 77px)}
+  .tft-control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:660px){
+  .tft-layout{grid-template-columns:minmax(0,1fr)}
+  .tft-squad-card{max-height:430px}
+  .tft-squad-list{max-height:310px}
+  .tft-pitch{height:clamp(240px,48vh,360px)}
+  .tft-tabs{grid-template-columns:repeat(6,minmax(84px,1fr));overflow-x:auto}
+  .tft-tab{font-size:9px}
+  .tft-topbar h1{font-size:17px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #page-tactics{padding-bottom:3px}
+  .tft-topbar{margin-bottom:5px;padding:0}
+  .tft-crest{width:34px;height:34px;flex-basis:34px}
+  .tft-topbar h1{font-size:16px}
+  .tft-tabs{margin-bottom:5px;padding-bottom:4px}
+  .tft-tab{min-height:30px;padding:4px;font-size:8px}
+  .tft-pitch{height:clamp(200px,43vh,285px)}
+  .tft-squad-card{max-height:calc(clamp(200px,43vh,285px) + 70px)}
+  .tft-squad-row{min-height:34px}
+  .tft-position-badge{min-height:24px}
+  .tft-actionbar{margin-top:5px;padding:5px}
+  .tft-actionbar button{min-height:29px;font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){.tft-toast{transition:none}}
