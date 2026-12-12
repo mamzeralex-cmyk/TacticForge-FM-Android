@@ -156,17 +156,35 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));$('saveInfo'
 const myClub=()=>clubById.get(state.managedClubId);const isWindowOpen=()=>{let m=Number(state.date.slice(5,7)),d=Number(state.date.slice(8,10));return (m===7||m===8&&d<=31)||(m===1&&d<=31)};
 function windowText(){let m=Number(state.date.slice(5,7)),d=Number(state.date.slice(8,10));if(m===7||(m===8&&d<=31))return'Открыто · лето';if(m===1&&d<=31)return'Открыто · зима';return'Закрыто'}
 function seasonLabel(){let y=Number(state.date.slice(0,4));return state.date.slice(5,7)>='07'?`${y}/${String(y+1).slice(-2)}`:`${y-1}/${String(y).slice(-2)}`}
-function scoreMatch(match){if(match.played)return;let h=clubById.get(match.homeId),a=clubById.get(match.awayId);let powerH=h.strength+(rand(hash(match.id))*12),powerA=a.strength+(rand(hash(match.id+'x'))*12);let home=clamp(Math.round(rand(hash(match.id+'h'))*2.7+(powerH-powerA)/26),0,6),away=clamp(Math.round(rand(hash(match.id+'a'))*2.5+(powerA-powerH)/29),0,6);match.homeGoals=home;match.awayGoals=away;match.played=true;let sh=state.standings[match.leagueId][match.homeId],sa=state.standings[match.leagueId][match.awayId];for(let s of [sh,sa])s.played++;sh.gf+=home;sh.ga+=away;sa.gf+=away;sa.ga+=home;if(home>away){sh.w++;sh.pts+=3;sa.l++}else if(home<away){sa.w++;sa.pts+=3;sh.l++}else{sh.d++;sa.d++;sh.pts++;sa.pts++}}
+function getManagedFixtureOnDate(date){
+  const target=String(date||'');
+  const managedId=state.managedClubId;
+  if(!target||!managedId)return null;
+  return Object.values(state.schedule||{}).flat().find(function(match){
+    return match&&!match.played&&String(match.date)===target&&(match.homeId===managedId||match.awayId===managedId);
+  })||null;
+}
+function getNextManagedFixture(fromDate){
+  const from=String(fromDate||state.date);
+  const managedId=state.managedClubId;
+  if(!managedId)return null;
+  return Object.values(state.schedule||{}).flat().filter(function(match){
+    return match&&!match.played&&(match.homeId===managedId||match.awayId===managedId)&&String(match.date)>=from;
+  }).sort(function(a,b){return String(a.date).localeCompare(String(b.date))})[0]||null;
+}
+function scoreMatch(match){if(!match||match.played||match.homeId===state.managedClubId||match.awayId===state.managedClubId)return false;let h=clubById.get(match.homeId),a=clubById.get(match.awayId);let powerH=h.strength+(rand(hash(match.id))*12),powerA=a.strength+(rand(hash(match.id+'x'))*12);let home=clamp(Math.round(rand(hash(match.id+'h'))*2.7+(powerH-powerA)/26),0,6),away=clamp(Math.round(rand(hash(match.id+'a'))*2.5+(powerA-powerH)/29),0,6);match.homeGoals=home;match.awayGoals=away;match.played=true;let sh=state.standings[match.leagueId][match.homeId],sa=state.standings[match.leagueId][match.awayId];for(let s of [sh,sa])s.played++;sh.gf+=home;sh.ga+=away;sa.gf+=away;sa.ga+=home;if(home>away){sh.w++;sh.pts+=3;sa.l++}else if(home<away){sa.w++;sa.pts+=3;sh.l++}else{sh.d++;sa.d++;sh.pts++;sa.pts++}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0}
 function runDate(date){
   const resultsByLeague={};
+  const managedId=state.managedClubId;
   for(const league of W.leagues){
     for(const match of state.schedule[league.id]||[]){
-      if(match.date===date&&!match.played){
-        scoreMatch(match);
-        if(!resultsByLeague[league.id])resultsByLeague[league.id]=[];
-        resultsByLeague[league.id].push(match);
-      }
+      if(match.date!==date||match.played)continue;
+      // The manager's own fixture is finalized only by the live match result.
+      if(match.homeId===managedId||match.awayId===managedId)continue;
+      if(scoreMatch(match)===false)continue;
+      if(!resultsByLeague[league.id])resultsByLeague[league.id]=[];
+      resultsByLeague[league.id].push(match);
     }
   }
   Object.keys(resultsByLeague).forEach(function(leagueId){
@@ -491,8 +509,47 @@ function renderTraining(){
       '<span class="tf-training-session-result">'+(session.improved?'+'+session.improved:'Сессия')+'</span></article>';
   }).join(''):'<div class="tf-training-empty">История занятий появится после ближайшей игровой тренировки.</div>';
 }
-function processDay(){let old=state.date;runDate(old);processTraining(old);state.date=addDays(state.date,1);if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;if(old.endsWith('30')&&old.slice(5,7)==='06'){let y=Number(old.slice(0,4))+1;seasonReset(y)}save();renderAll()}
-function nextMatch(){let all=Object.values(state.schedule).flat().filter(m=>(m.homeId===state.managedClubId||m.awayId===state.managedClubId)&&!m.played&&m.date>=state.date).sort((a,b)=>a.date.localeCompare(b.date));if(!all.length)return;while(state.date<all[0].date)processDay();if(state.date===all[0].date)processDay();}
+function advanceToDate(targetDate){
+  const requested=String(targetDate||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(requested))return false;
+  const nextManaged=getNextManagedFixture(state.date);
+  const target=nextManaged&&String(nextManaged.date)<requested?String(nextManaged.date):requested;
+  let safety=0;
+  while(state.date<target&&safety<450){
+    if(getManagedFixtureOnDate(state.date))break;
+    const old=state.date;
+    runDate(old);
+    processTraining(old);
+    state.date=addDays(state.date,1);
+    if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
+    state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
+    if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
+    safety++;
+  }
+  save();
+  renderAll();
+  return state.date>=target;
+}
+function processDay(){
+  const blockedFixture=getManagedFixtureOnDate(state.date);
+  if(blockedFixture)return false;
+  const old=state.date;
+  runDate(old);
+  processTraining(old);
+  state.date=addDays(state.date,1);
+  if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
+  state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
+  if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
+  save();
+  renderAll();
+  return true;
+}
+function nextMatch(){
+  const fixture=getNextManagedFixture(state.date);
+  if(!fixture)return false;
+  // Reach the matchday, but never process the matchday itself automatically.
+  return advanceToDate(fixture.date);
+}
 function sortedTable(leagueId){return Object.entries(state.standings[leagueId]||{}).map(([id,s])=>({clubId:id,...s,gd:s.gf-s.ga})).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function modal(html){$('modalContent').innerHTML=html;$('modal').classList.add('open')}
@@ -926,5 +983,5 @@ function resetCareer(){if(!confirm('Сбросить текущую карьер
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));$('nextDay').onclick=processDay;$('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');state=x;save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
 ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);save();renderAll();
 // Small test surface for automated verification.
-window.TFGame={get state(){return state},getWorld:()=>W,getPlayer:id=>state.players.find(p=>p.id===id)||null,getWorldNews:()=>state.worldNews.slice(),advanceDay:processDay,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==120)errors.push(`Expected 120 clubs, got ${W.clubs.length}`);if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<1||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,verifiedPlayers:state.players.filter(p=>p.isReal).length,date:state.date,careerLimit:'none'}}};
+window.TFGame={get state(){return state},getWorld:()=>W,getPlayer:id=>state.players.find(p=>p.id===id)||null,getWorldNews:()=>state.worldNews.slice(),advanceDay:processDay,advanceToDate:advanceToDate,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==120)errors.push(`Expected 120 clubs, got ${W.clubs.length}`);if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<1||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,verifiedPlayers:state.players.filter(p=>p.isReal).length,date:state.date,careerLimit:'none'}}};
 })();

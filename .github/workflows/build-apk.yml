@@ -3906,6 +3906,27 @@ jobs:
               }, true);
             }
 
+            // A manager's fixture is a hard calendar boundary. Tapping Next Day on
+            // that date opens the pre-match hub; it cannot advance past the fixture.
+            function handleManagedMatchdayNextDay(ev) {
+              var api = window.TFGame;
+              var state = api && api.state;
+              var clubId = state && state.managedClubId;
+              var today = state && String(state.date || "");
+              var fixtures = state && state.schedule ? Object.values(state.schedule).flat() : [];
+              var fixtureToday = fixtures.some(function (match) {
+                return !match.played && match.date === today &&
+                  (match.homeId === clubId || match.awayId === clubId);
+              });
+              if (!fixtureToday) return;
+              ev.preventDefault();
+              ev.stopPropagation();
+              if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+              showPreMatchHub(false, false);
+            }
+            var nextDayButton = document.getElementById("nextDay");
+            if (nextDayButton) nextDayButton.addEventListener("click", handleManagedMatchdayNextDay, true);
+
             // The match action is displayed by app.js only when the current
             // career date exactly matches an unplayed fixture. It only opens the
             // pre-match hub; it must never fast-forward or auto-play the fixture.
@@ -4642,14 +4663,18 @@ jobs:
 
           # Batch calendar progression: do not re-render the complete 3,000-player UI for every day.
           advance_function = """function advanceToDate(targetDate){
-            var target = String(targetDate || "");
-            if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(target)) return false;
+            var requested = String(targetDate || "");
+            if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(requested)) return false;
+            var nextManaged = getNextManagedFixture(state.date);
+            var target = nextManaged && String(nextManaged.date) < requested ? String(nextManaged.date) : requested;
             var safety = 0;
             while (state.date < target && safety < 450) {
+              if (getManagedFixtureOnDate(state.date)) break;
               var oldDate = state.date;
               runDate(oldDate);
               processTraining(oldDate);
               state.date = addDays(state.date, 1);
+              if (oldDate.slice(0, 7) !== state.date.slice(0, 7)) financeSettleMonth(oldDate.slice(0, 7));
               state.week = Math.floor((new Date(state.date + 'T12:00:00Z') - new Date('2026-07-01T12:00:00Z')) / (7 * DAY)) + 1;
               if (oldDate.endsWith('30') && oldDate.slice(5, 7) === '06') {
                 seasonReset(Number(oldDate.slice(0, 4)) + 1);
@@ -4664,6 +4689,18 @@ jobs:
           if "function advanceToDate(targetDate)" not in app_js:
               app_js = app_js.replace("function resetCareer(){", advance_function + "\nfunction resetCareer(){", 1)
           import re
+          managed_match_markers = (
+              "function getManagedFixtureOnDate(date)",
+              "function getNextManagedFixture(fromDate)",
+              "function advanceToDate(targetDate)",
+              "if(match.homeId===managedId||match.awayId===managedId)continue;",
+              "const blockedFixture=getManagedFixtureOnDate(state.date);",
+              "if(blockedFixture)return false;",
+              "advanceToDate:advanceToDate"
+          )
+          missing_managed_match = [marker for marker in managed_match_markers if marker not in app_js]
+          if missing_managed_match:
+              raise SystemExit("Managed-match calendar protection is incomplete: " + ", ".join(missing_managed_match))
           if "advanceToDate:advanceToDate" not in app_js:
               export_matches = list(re.finditer(r"advanceDay\s*:\s*processDay\s*,?", app_js))
               if len(export_matches) != 1:
@@ -5138,8 +5175,19 @@ jobs:
               raise SystemExit("Training simulation is not limited to one session per weekday.")
           if "advanceToDate:advanceToDate" not in final_app_js:
               raise SystemExit("Batched calendar advancement API is missing from the game.")
+          profile_js = (assets / "tf-manager-profile.js").read_text(encoding="utf-8")
+          if "Отпуск остановлен: сегодня матч вашей команды." not in profile_js:
+              raise SystemExit("Manager vacation does not stop with a clear message at the managed club matchday.")
+          if "handleManagedMatchdayNextDay" not in html or 'addEventListener("click", handleManagedMatchdayNextDay, true)' not in html:
+              raise SystemExit("Next Day button is not protected on the managed club matchday.")
           print("Final integration check passed:", len(required_ids), "UI controls and gameplay connections.")
           PY
+
+      - name: Verify managed match participation protection
+        run: |
+          set -euo pipefail
+          node --check "$ASSETS_DIR/app.js"
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js "$ASSETS_DIR/app.js" "$ASSETS_DIR/index.html" "$ASSETS_DIR/tf-manager-profile.js"
 
       - name: Verify native WebView file chooser
         run: |

@@ -284,9 +284,17 @@
     try {
       for (let day = 0; day < days; day += 1) {
         const before = String(game.state.date);
-        game.advanceDay();
+        const advanced = game.advanceDay();
         const after = String(game.state.date);
-        if (after === before) throw new Error('Игровая дата не изменилась. Отпуск остановлен.');
+        if (advanced === false || after === before) {
+          const managedClubId = game.state.managedClubId;
+          const matchToday = Object.values(game.state.schedule || {}).flat().some((match) =>
+            !match.played && String(match.date) === before &&
+            (match.homeId === managedClubId || match.awayId === managedClubId));
+          throw new Error(matchToday
+            ? 'Отпуск остановлен: сегодня матч вашей команды. Проведите матч, затем возобновите отпуск.'
+            : 'Игровая дата не изменилась. Отпуск остановлен.');
+        }
         completed += 1;
         record.completedDays = completed;
         if (progress) progress.textContent = `Прошло ${completed} из ${days} дней · ${managerDateLabel(after)}`;
