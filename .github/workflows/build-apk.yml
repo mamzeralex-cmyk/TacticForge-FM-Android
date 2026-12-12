@@ -3646,756 +3646,756 @@ jobs:
                   html += "\n" + modules
 
               settings_css = r"""#page-settings { padding:2px; }
-#page-settings .tf-settings-shell { max-width:1120px; margin:0 auto; }
-#page-settings .tf-settings-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin:0 0 14px; padding:4px 2px; }
-#page-settings .tf-settings-kicker { color:#68bce8; font:800 9px/1.2 system-ui,sans-serif; letter-spacing:.16em; text-transform:uppercase; }
-#page-settings .tf-settings-heading h1 { margin:5px 0 4px; color:#f1f7ff; font-size:clamp(20px,2.4vw,27px); }
-#page-settings .tf-settings-heading p { margin:0; color:#91a8c2; font-size:11px; line-height:1.5; }
-#page-settings .tf-settings-version { flex:0 0 auto; padding:7px 10px; border:1px solid #2d4d69; border-radius:9px; background:#10263b; color:#a9c5db; font:800 9px/1.2 system-ui,sans-serif; white-space:nowrap; }
-#page-settings .tf-settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
-#page-settings .tf-settings-card { min-width:0; padding:14px; border:1px solid #29445f; border-radius:13px; background:linear-gradient(155deg,#12263b,#0c1a2b 82%); box-shadow:0 7px 22px rgba(0,0,0,.12); }
-#page-settings .tf-settings-card h2 { margin:0 0 4px; color:#edf6ff; font-size:14px; font-weight:900; }
-#page-settings .tf-settings-card .tf-settings-subtitle { margin:0 0 12px; color:#88a2bc; font-size:10px; line-height:1.45; }
-#page-settings .tf-settings-option { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid rgba(112,151,185,.16); color:#e7f0fa; cursor:pointer; }
-#page-settings .tf-settings-option:first-of-type { border-top:0; }
-#page-settings .tf-settings-option-copy { min-width:0; display:block; }
-#page-settings .tf-settings-option-copy b { display:block; margin-bottom:3px; font-size:11px; font-weight:850; }
-#page-settings .tf-settings-option-copy small { display:block; color:#8da7bf; font-size:9px; line-height:1.4; }
-#page-settings .tf-settings-option input[type="checkbox"] { flex:0 0 42px; width:42px !important; min-width:42px; height:23px; margin:0; accent-color:#45d99b; cursor:pointer; }
-#page-settings .tf-settings-status-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px; margin:9px 0; border:1px solid #28533f; border-radius:9px; background:rgba(37,111,75,.13); }
-#page-settings .tf-settings-status-row b { display:block; color:#e5fff2; font-size:11px; }
-#page-settings .tf-settings-status-row small { display:block; margin-top:3px; color:#9ab9aa; font-size:9px; }
-#page-settings .tf-settings-status { color:#73e8a9; font:900 8px/1 system-ui,sans-serif; letter-spacing:.08em; }
-#page-settings .tf-settings-note { margin:8px 0 0; color:#8fa7bf; font-size:9px; line-height:1.5; }
-#page-settings .tf-settings-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
-#page-settings .tf-settings-actions button { flex:1 1 135px; min-height:36px; padding:8px 10px; border-radius:8px; background:#1b9b70; color:#041e17; font-size:10px; font-weight:900; }
-#page-settings .tf-settings-actions button.secondary { background:#263e59; color:#eaf4ff; }
-#page-settings .tf-settings-info-list { display:grid; gap:8px; margin:9px 0; }
-#page-settings .tf-settings-info { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:7px; border-bottom:1px solid rgba(112,151,185,.14); color:#91a8c2; font-size:10px; }
-#page-settings .tf-settings-info b { color:#e3edf8; text-align:right; }
-#page-settings #tf-settings-reset { margin-top:8px; padding:8px 10px; border:1px solid #46546a; border-radius:8px; background:#202f43; color:#d5e0ed; font-size:9px; font-weight:800; }
-#page-settings #tf-settings-feedback { min-height:15px; margin:9px 2px 0; color:#7de2ae; font-size:9px; }
-html.tf-compact-ui .panel, html.tf-compact-ui .card { padding:10px !important; margin-bottom:8px !important; }
-html.tf-compact-ui .hero { padding:12px !important; gap:10px !important; }
-html.tf-compact-ui .metric { padding:8px !important; }
-html.tf-compact-ui .event { padding:7px !important; }
-html.tf-compact-ui .tf-settings-card { padding:11px !important; }
-@media (max-width:720px) { #page-settings .tf-settings-grid { grid-template-columns:1fr; } #page-settings .tf-settings-heading { gap:8px; } #page-settings .tf-settings-version { padding:6px 7px; font-size:8px; } }
-@media (orientation:landscape) and (max-height:520px) { #page-settings .tf-settings-heading { margin-bottom:8px; } #page-settings .tf-settings-card { padding:10px; } #page-settings .tf-settings-option { padding:8px 0; } }
-"""
+              #page-settings .tf-settings-shell { max-width:1120px; margin:0 auto; }
+              #page-settings .tf-settings-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin:0 0 14px; padding:4px 2px; }
+              #page-settings .tf-settings-kicker { color:#68bce8; font:800 9px/1.2 system-ui,sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+              #page-settings .tf-settings-heading h1 { margin:5px 0 4px; color:#f1f7ff; font-size:clamp(20px,2.4vw,27px); }
+              #page-settings .tf-settings-heading p { margin:0; color:#91a8c2; font-size:11px; line-height:1.5; }
+              #page-settings .tf-settings-version { flex:0 0 auto; padding:7px 10px; border:1px solid #2d4d69; border-radius:9px; background:#10263b; color:#a9c5db; font:800 9px/1.2 system-ui,sans-serif; white-space:nowrap; }
+              #page-settings .tf-settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+              #page-settings .tf-settings-card { min-width:0; padding:14px; border:1px solid #29445f; border-radius:13px; background:linear-gradient(155deg,#12263b,#0c1a2b 82%); box-shadow:0 7px 22px rgba(0,0,0,.12); }
+              #page-settings .tf-settings-card h2 { margin:0 0 4px; color:#edf6ff; font-size:14px; font-weight:900; }
+              #page-settings .tf-settings-card .tf-settings-subtitle { margin:0 0 12px; color:#88a2bc; font-size:10px; line-height:1.45; }
+              #page-settings .tf-settings-option { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid rgba(112,151,185,.16); color:#e7f0fa; cursor:pointer; }
+              #page-settings .tf-settings-option:first-of-type { border-top:0; }
+              #page-settings .tf-settings-option-copy { min-width:0; display:block; }
+              #page-settings .tf-settings-option-copy b { display:block; margin-bottom:3px; font-size:11px; font-weight:850; }
+              #page-settings .tf-settings-option-copy small { display:block; color:#8da7bf; font-size:9px; line-height:1.4; }
+              #page-settings .tf-settings-option input[type="checkbox"] { flex:0 0 42px; width:42px !important; min-width:42px; height:23px; margin:0; accent-color:#45d99b; cursor:pointer; }
+              #page-settings .tf-settings-status-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px; margin:9px 0; border:1px solid #28533f; border-radius:9px; background:rgba(37,111,75,.13); }
+              #page-settings .tf-settings-status-row b { display:block; color:#e5fff2; font-size:11px; }
+              #page-settings .tf-settings-status-row small { display:block; margin-top:3px; color:#9ab9aa; font-size:9px; }
+              #page-settings .tf-settings-status { color:#73e8a9; font:900 8px/1 system-ui,sans-serif; letter-spacing:.08em; }
+              #page-settings .tf-settings-note { margin:8px 0 0; color:#8fa7bf; font-size:9px; line-height:1.5; }
+              #page-settings .tf-settings-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
+              #page-settings .tf-settings-actions button { flex:1 1 135px; min-height:36px; padding:8px 10px; border-radius:8px; background:#1b9b70; color:#041e17; font-size:10px; font-weight:900; }
+              #page-settings .tf-settings-actions button.secondary { background:#263e59; color:#eaf4ff; }
+              #page-settings .tf-settings-info-list { display:grid; gap:8px; margin:9px 0; }
+              #page-settings .tf-settings-info { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:7px; border-bottom:1px solid rgba(112,151,185,.14); color:#91a8c2; font-size:10px; }
+              #page-settings .tf-settings-info b { color:#e3edf8; text-align:right; }
+              #page-settings #tf-settings-reset { margin-top:8px; padding:8px 10px; border:1px solid #46546a; border-radius:8px; background:#202f43; color:#d5e0ed; font-size:9px; font-weight:800; }
+              #page-settings #tf-settings-feedback { min-height:15px; margin:9px 2px 0; color:#7de2ae; font-size:9px; }
+              html.tf-compact-ui .panel, html.tf-compact-ui .card { padding:10px !important; margin-bottom:8px !important; }
+              html.tf-compact-ui .hero { padding:12px !important; gap:10px !important; }
+              html.tf-compact-ui .metric { padding:8px !important; }
+              html.tf-compact-ui .event { padding:7px !important; }
+              html.tf-compact-ui .tf-settings-card { padding:11px !important; }
+              @media (max-width:720px) { #page-settings .tf-settings-grid { grid-template-columns:1fr; } #page-settings .tf-settings-heading { gap:8px; } #page-settings .tf-settings-version { padding:6px 7px; font-size:8px; } }
+              @media (orientation:landscape) and (max-height:520px) { #page-settings .tf-settings-heading { margin-bottom:8px; } #page-settings .tf-settings-card { padding:10px; } #page-settings .tf-settings-option { padding:8px 0; } }
+              """
               settings_js = r"""(function () {
-  "use strict";
-  var reducedKey = "tf_reduce_motion";
-  var compactKey = "tf_compact_ui";
-  function readFlag(key) {
-    try { return window.localStorage.getItem(key) === "1"; }
-    catch (error) { return false; }
-  }
-  function writeFlag(key, enabled) {
-    try { window.localStorage.setItem(key, enabled ? "1" : "0"); return true; }
-    catch (error) { setFeedback("Не удалось сохранить настройку на устройстве."); return false; }
-  }
-  function setFeedback(message) {
-    var target = document.getElementById("tf-settings-feedback");
-    if (target) target.textContent = message || "";
-  }
-  function careerDateLabel() {
-    var gameState = window.TFGame && window.TFGame.state;
-    var date = gameState && gameState.date ? String(gameState.date) : "";
-    var parts = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    return parts ? parts[3] + "." + parts[2] + "." + parts[1] : "Карьера ещё не загружена";
-  }
-  function syncControls() {
-    var reduced = readFlag(reducedKey);
-    var compact = readFlag(compactKey);
-    var reducedInput = document.getElementById("tf-setting-reduced-motion");
-    var compactInput = document.getElementById("tf-setting-compact-ui");
-    if (reducedInput) reducedInput.checked = reduced;
-    if (compactInput) compactInput.checked = compact;
-    document.documentElement.classList.toggle("tf-reduced-motion", reduced);
-    document.documentElement.classList.toggle("tf-compact-ui", compact);
-    var date = document.getElementById("tf-settings-career-date");
-    if (date) date.textContent = careerDateLabel();
-    var version = document.getElementById("tf-settings-version");
-    var gameState = window.TFGame && window.TFGame.state;
-    var gameVersion = gameState && gameState.version ? gameState.version : "2.5.1";
-    if (version) version.textContent = "TACTICFORGE FM · " + gameVersion;
-  }
-  var reducedInput = document.getElementById("tf-setting-reduced-motion");
-  if (reducedInput) reducedInput.addEventListener("change", function () {
-    if (writeFlag(reducedKey, reducedInput.checked)) {
-      document.documentElement.classList.toggle("tf-reduced-motion", reducedInput.checked);
-      setFeedback("Настройка анимации сохранена.");
-    }
-  });
-  var compactInput = document.getElementById("tf-setting-compact-ui");
-  if (compactInput) compactInput.addEventListener("change", function () {
-    if (writeFlag(compactKey, compactInput.checked)) {
-      document.documentElement.classList.toggle("tf-compact-ui", compactInput.checked);
-      setFeedback("Плотность интерфейса обновлена.");
-    }
-  });
-  var exportButton = document.getElementById("tf-settings-export");
-  if (exportButton) exportButton.addEventListener("click", function () {
-    var existing = document.getElementById("exportSave");
-    if (existing) existing.click(); else setFeedback("Экспорт сохранения сейчас недоступен.");
-  });
-  var importButton = document.getElementById("tf-settings-import");
-  if (importButton) importButton.addEventListener("click", function () {
-    var picker = document.getElementById("importSave");
-    if (picker) picker.click(); else setFeedback("Импорт сохранения сейчас недоступен.");
-  });
-  var resetButton = document.getElementById("tf-settings-reset");
-  if (resetButton) resetButton.addEventListener("click", function () {
-    try {
-      window.localStorage.removeItem(reducedKey);
-      window.localStorage.removeItem(compactKey);
-      syncControls();
-      setFeedback("Настройки интерфейса сброшены. Карьера не затронута.");
-    } catch (error) { setFeedback("Не удалось сбросить настройки интерфейса."); }
-  });
-  var settingsNav = document.querySelector('.nav button[data-page="settings"]');
-  if (settingsNav) settingsNav.addEventListener("click", syncControls);
-  syncControls();
-})();"""
-
-              (assets / "tf-settings.css").write_text(settings_css, encoding="utf-8")
-              (assets / "tf-settings.js").write_text(settings_js, encoding="utf-8")
-
-              settings_nav_button = '<button type="button" data-page="settings">Настройки</button>'
-              if settings_nav_button not in html:
-                  nav_start = html.find('<nav class="nav"')
-                  nav_end = html.find("</nav>", nav_start)
-                  if nav_start < 0 or nav_end < 0:
-                      raise SystemExit("Cannot locate the primary sidebar for the Settings button.")
-                  html = html[:nav_end] + settings_nav_button + html[nav_end:]
-
-              settings_page = r'''<section class="page" id="page-settings" aria-label="Настройки игры">
-                <div class="tf-settings-shell">
-                  <div class="tf-settings-heading">
-                    <div>
-                      <div class="tf-settings-kicker">TACTICFORGE FM / PREFERENCES</div>
-                      <h1>Настройки игры</h1>
-                      <p>Управление интерфейсом, сохранениями и параметрами карьеры.</p>
-                    </div>
-                    <div class="tf-settings-version" id="tf-settings-version">TACTICFORGE FM · 2.5.1</div>
-                  </div>
-                  <div class="tf-settings-grid">
-                    <section class="tf-settings-card">
-                      <h2>Интерфейс</h2>
-                      <p class="tf-settings-subtitle">Настрой отображение игры под свой экран.</p>
-                      <label class="tf-settings-option" for="tf-setting-reduced-motion">
-                        <span class="tf-settings-option-copy"><b>Уменьшить анимацию</b><small>Отключает декоративные переходы и движение элементов интерфейса.</small></span>
-                        <input type="checkbox" id="tf-setting-reduced-motion">
-                      </label>
-                      <label class="tf-settings-option" for="tf-setting-compact-ui">
-                        <span class="tf-settings-option-copy"><b>Компактный интерфейс</b><small>Уменьшает отступы и показывает больше информации на экране.</small></span>
-                        <input type="checkbox" id="tf-setting-compact-ui">
-                      </label>
-                    </section>
-                    <section class="tf-settings-card">
-                      <h2>Сохранение и данные</h2>
-                      <p class="tf-settings-subtitle">Резервная копия помогает перенести карьеру на другое устройство.</p>
-                      <div class="tf-settings-status-row">
-                        <div><b>Автосохранение</b><small>Карьера сохраняется после игрового дня и изменений.</small></div>
-                        <span class="tf-settings-status">АКТИВНО</span>
-                      </div>
-                      <div class="tf-settings-actions">
-                        <button type="button" id="tf-settings-export">Экспортировать копию</button>
-                        <button type="button" class="secondary" id="tf-settings-import">Импортировать копию</button>
-                      </div>
-                      <p class="tf-settings-note">Файлы сохранений хранятся локально. Перед переустановкой игры экспортируй резервную копию.</p>
-                    </section>
-                    <section class="tf-settings-card">
-                      <h2>Игровой процесс</h2>
-                      <p class="tf-settings-subtitle">Основные правила управления карьерой.</p>
-                      <div class="tf-settings-info-list">
-                        <div class="tf-settings-info"><span>Дата карьеры</span><b id="tf-settings-career-date">—</b></div>
-                        <div class="tf-settings-info"><span>Переход дня</span><b>Вручную</b></div>
-                        <div class="tf-settings-info"><span>Проведение матча</span><b>По дате календаря</b></div>
-                        <div class="tf-settings-info"><span>Режим</span><b>Офлайн-карьера</b></div>
-                      </div>
-                      <p class="tf-settings-note">Настройки интерфейса не меняют результаты матчей, расписание, тренировки или состояние игроков.</p>
-                    </section>
-                    <section class="tf-settings-card">
-                      <h2>Об игре</h2>
-                      <p class="tf-settings-subtitle">TacticForge FM · футбольный менеджер для Android.</p>
-                      <div class="tf-settings-info-list">
-                        <div class="tf-settings-info"><span>Состояние карьеры</span><b>Локально на устройстве</b></div>
-                        <div class="tf-settings-info"><span>Сброс карьеры</span><b>Отдельно в «Сохранении»</b></div>
-                      </div>
-                      <button type="button" id="tf-settings-reset">Сбросить только настройки интерфейса</button>
-                      <div id="tf-settings-feedback" aria-live="polite"></div>
-                    </section>
-                  </div>
-                </div>
-              </section>'''
-              if 'id="page-settings"' not in html:
-                  if html.count("</main>") != 1:
-                      raise SystemExit("Cannot safely locate the end of the game pages for Settings.")
-                  html = html.replace("</main>", settings_page + "\n</main>", 1)
-
-              settings_style_tag = '<link rel="stylesheet" href="./tf-settings.css">'
-              if settings_style_tag not in html:
-                  if "</head>" not in html:
-                      raise SystemExit("Cannot link the Settings stylesheet; </head> is missing.")
-                  html = html.replace("</head>", settings_style_tag + "\n</head>", 1)
-
-              settings_script_tag = '<script src="./tf-settings.js"></script>'
-              if settings_script_tag not in html:
-                  if rail_marker in html:
-                      html = html.replace(rail_marker, settings_script_tag + "\n" + rail_marker, 1)
-                  elif "</body>" in html:
-                      html = html.replace("</body>", settings_script_tag + "\n</body>", 1)
-                  else:
-                      raise SystemExit("Cannot load the Settings controller; </body> is missing.")
-
-              index_path.write_text(html, encoding="utf-8")
-              print("Installed manager profile and inbox modules:", assets)
-          PY
-          test -s "$ASSETS_DIR/tf-manager-profile.js"
-          test -s "$ASSETS_DIR/tf-manager-profile.css"
-          test -s "$ASSETS_DIR/tf-inbox.js"
-          test -s "$ASSETS_DIR/tf-inbox.css"
-          test -s "$ASSETS_DIR/tf-tactics.js"
-          test -s "$ASSETS_DIR/tf-tactics.css"
-          test -s "$ASSETS_DIR/tf-transfer-center.css"
-          test -s "$ASSETS_DIR/tf-club-finance.css"
-          test -s "$ASSETS_DIR/tf-training-center.css"
-          test -s "$ASSETS_DIR/tf-settings.css"
-          test -s "$ASSETS_DIR/tf-settings.js"
-          node --check "$ASSETS_DIR/tf-settings.js"
-          node --check "$ASSETS_DIR/app.js"
-          node --check "$ASSETS_DIR/tf-manager-profile.js"
-          node --check "$ASSETS_DIR/tf-inbox.js"
-          node --check "$ASSETS_DIR/tf-tactics.js"
-          node --check "$ASSETS_DIR/js/tacticforge_match_engine.js"
-
-      - name: Add TacticForge FM start screen
-        run: |
-          set -euo pipefail
-          cat <<'EOF' > /tmp/tf_start_menu_block.html
-          <style id="tf-start-menu-style">
-            body.tf-start-menu-open { overflow: hidden !important; }
-            #tf-start-menu {
-              position: fixed;
-              inset: 0;
-              z-index: 100100;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              overflow: auto;
-              padding: clamp(12px,3vh,30px);
-              background:
-                radial-gradient(ellipse at 50% 12%,rgba(93,143,169,.34),transparent 42%),
-                linear-gradient(180deg,#111d2a 0%,#1a2631 23%,#29343a 54%,#14232c 100%);
-              color: #f3f5f4;
-              font-family: Arial,system-ui,sans-serif;
-              isolation: isolate;
-            }
-            #tf-start-menu[hidden] { display: none !important; }
-            #tf-start-menu::before {
-              content: "";
-              position: absolute;
-              z-index: -2;
-              inset: 0;
-              background:
-                linear-gradient(180deg,transparent 0 12%,rgba(8,15,23,.18) 12.5% 13%,transparent 13.5% 26%,rgba(7,14,22,.38) 27% 28%,transparent 29%),
-                repeating-linear-gradient(90deg,transparent 0 7.5%,rgba(218,231,231,.045) 7.7% 7.9%,transparent 8.1% 15%);
-              opacity: .9;
-            }
-            #tf-start-menu::after {
-              content: "";
-              position: absolute;
-              z-index: -1;
-              left: -8%;
-              right: -8%;
-              bottom: -16%;
-              height: 48%;
-              transform: perspective(420px) rotateX(17deg);
-              transform-origin: bottom;
-              background:
-                repeating-linear-gradient(90deg,transparent 0 18%,rgba(214,231,219,.07) 18.2% 18.4%,transparent 18.6% 36%),
-                linear-gradient(180deg,rgba(32,95,78,.18),rgba(8,37,35,.75));
-              border-top: 2px solid rgba(208,222,210,.16);
-            }
-            #tf-start-menu .tf-menu-stage {
-              position: relative;
-              width: min(100%,560px);
-              max-height: 100%;
-              overflow: auto;
-              padding: clamp(17px,3vw,27px);
-              border: 1px solid rgba(166,197,210,.28);
-              border-radius: 17px;
-              background:
-                radial-gradient(circle at 50% 0,rgba(63,104,135,.22),transparent 36%),
-                linear-gradient(155deg,rgba(10,18,32,.97),rgba(20,25,48,.97) 60%,rgba(12,31,43,.98));
-              box-shadow: 0 28px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.07);
-              backdrop-filter: blur(14px);
-            }
-            #tf-start-menu .tf-menu-stage::after {
-              content: "";
-              display: block;
-              height: 7px;
-              margin: 18px -27px -27px;
-              background: repeating-linear-gradient(115deg,#22b6c1 0 9%,#146f8c 9% 15%,transparent 15% 23%);
-              opacity: .95;
-            }
-            #tf-start-menu .tf-menu-brand {
-              margin: 2px 0 5px;
-              color: #f5f2e9;
-              font-size: clamp(27px,5vw,43px);
-              font-weight: 1000;
-              letter-spacing: -.065em;
-              line-height: .96;
-              text-align: center;
-              text-shadow: 0 3px 0 rgba(0,0,0,.28);
-            }
-            #tf-start-menu .tf-menu-brand span { color: #55dca7; }
-            #tf-start-menu .tf-menu-edition {
-              margin: 8px 0 17px;
-              color: #8da7bd;
-              font-size: 9px;
-              font-weight: 900;
-              letter-spacing: .24em;
-              text-align: center;
-            }
-            #tf-start-menu .tf-menu-tagline {
-              margin: 0 0 14px;
-              color: #c3d0db;
-              font-size: 11px;
-              text-align: center;
-            }
-            #tf-start-menu .tf-menu-save {
-              display: grid;
-              grid-template-columns: 54px minmax(0,1fr) auto;
-              align-items: center;
-              gap: 12px;
-              width: 100%;
-              min-height: 70px;
-              margin: 0 0 13px;
-              padding: 10px 13px;
-              border: 1px solid #34516d;
-              border-radius: 11px;
-              background: linear-gradient(105deg,#164a70,#23304a 42%,#34344d);
-              color: #f4f7fb;
-              text-align: left;
-              cursor: pointer;
-            }
-            #tf-start-menu .tf-menu-save-icon {
-              display: grid;
-              place-items: center;
-              width: 48px;
-              height: 48px;
-              border: 1px solid rgba(205,235,243,.45);
-              border-radius: 50%;
-              background: linear-gradient(145deg,#1685a2,#143e72);
-              color: #e8f7ff;
-              font-size: 23px;
-            }
-            #tf-start-menu .tf-menu-save-copy { min-width: 0; }
-            #tf-start-menu .tf-menu-save-copy b {
-              display: block;
-              margin-bottom: 4px;
-              font-size: 12px;
-              letter-spacing: .06em;
-            }
-            #tf-start-menu .tf-menu-save-copy small {
-              display: block;
-              overflow: hidden;
-              color: #bdc9d6;
-              font-size: 10px;
-              text-overflow: ellipsis;
-              white-space: nowrap;
-            }
-            #tf-start-menu .tf-menu-save-arrow { color: #a7d8df; font-size: 21px; }
-            #tf-start-menu .tf-menu-actions { display: grid; gap: 8px; }
-            #tf-start-menu .tf-menu-action {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              gap: 10px;
-              width: 100%;
-              min-height: 43px;
-              padding: 11px 14px;
-              border: 1px solid rgba(160,179,201,.16);
-              border-radius: 9px;
-              background: linear-gradient(100deg,#34374e,#4a4b60);
-              color: #f5f5f7;
-              font-size: 12px;
-              font-weight: 900;
-              letter-spacing: .025em;
-              text-align: left;
-              cursor: pointer;
-              transition: background .15s ease,border-color .15s ease,transform .15s ease;
-            }
-            #tf-start-menu .tf-menu-action:hover,
-            #tf-start-menu .tf-menu-action:focus-visible {
-              border-color: #54cbb7;
-              background: linear-gradient(100deg,#254c60,#3c5367);
-              outline: none;
-            }
-            #tf-start-menu .tf-menu-action:active { transform: translateY(1px); }
-            #tf-start-menu .tf-menu-action.primary {
-              border-color: #398b85;
-              background: linear-gradient(100deg,#137f82,#1d9a83);
-            }
-            #tf-start-menu .tf-menu-action.primary:hover { background: linear-gradient(100deg,#15959a,#27ad91); }
-            #tf-start-menu .tf-menu-action .tf-menu-action-mark { color: #9dc8d1; font-size: 16px; }
-            #tf-start-menu .tf-menu-divider { height: 1px; margin: 15px 0 11px; background: linear-gradient(90deg,transparent,#526076,transparent); }
-            #tf-start-menu .tf-menu-utilities {
-              display: grid;
-              grid-template-columns: repeat(3,minmax(0,1fr));
-              gap: 7px;
-            }
-            #tf-start-menu .tf-menu-utility {
-              min-height: 36px;
-              padding: 8px 6px;
-              border: 1px solid rgba(151,170,193,.15);
-              border-radius: 8px;
-              background: #30384d;
-              color: #dce5ef;
-              font-size: 10px;
-              font-weight: 800;
-              cursor: pointer;
-            }
-            #tf-start-menu .tf-menu-utility:hover { border-color: #58bcae; background: #354c5b; }
-            #tf-start-menu .tf-menu-online-note {
-              margin: 11px 0 0;
-              padding: 8px 10px;
-              border: 1px solid rgba(92,137,156,.22);
-              border-radius: 8px;
-              background: rgba(15,35,52,.65);
-              color: #90a8ba;
-              font-size: 9px;
-              text-align: center;
-            }
-            #tf-start-menu .tf-menu-footer {
-              display: flex;
-              justify-content: space-between;
-              gap: 10px;
-              margin-top: 12px;
-              color: #8297aa;
-              font-size: 9px;
-            }
-            #tf-start-menu .tf-menu-dialog {
-              position: absolute;
-              inset: 0;
-              z-index: 3;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              padding: 12px;
-              border-radius: inherit;
-              background: rgba(3,8,17,.78);
-              backdrop-filter: blur(7px);
-            }
-            #tf-start-menu .tf-menu-dialog[hidden] { display: none !important; }
-            #tf-start-menu .tf-menu-dialog-card {
-              width: min(100%,410px);
-              max-height: 100%;
-              overflow: auto;
-              padding: 18px;
-              border: 1px solid #385b72;
-              border-radius: 13px;
-              background: linear-gradient(145deg,#15283e,#101c30);
-              box-shadow: 0 18px 50px rgba(0,0,0,.5);
-            }
-            #tf-start-menu .tf-menu-dialog-card h2 { margin: 0 0 10px; color: #f2f7fb; font-size: 18px; }
-            #tf-start-menu .tf-menu-dialog-card p,
-            #tf-start-menu .tf-menu-dialog-card li { color: #afc1d1; font-size: 11px; line-height: 1.55; }
-            #tf-start-menu .tf-menu-dialog-card ul { padding-left: 18px; }
-            #tf-start-menu .tf-menu-dialog-card .tf-menu-dialog-close {
-              width: 100%;
-              margin-top: 10px;
-              padding: 10px;
-              border: 1px solid #42627b;
-              border-radius: 8px;
-              background: #29445d;
-              color: #f1f7fc;
-              font-weight: 900;
-            }
-            @media (max-width:700px) {
-              #tf-start-menu { padding: 9px; }
-              #tf-start-menu .tf-menu-stage { width: min(100%,500px); padding: 15px; }
-              #tf-start-menu .tf-menu-brand { font-size: clamp(25px,7vw,34px); }
-              #tf-start-menu .tf-menu-edition { margin-bottom: 10px; }
-              #tf-start-menu .tf-menu-save { min-height: 61px; }
-              #tf-start-menu .tf-menu-action { min-height: 39px; padding: 9px 12px; }
-              #tf-start-menu .tf-menu-divider { margin: 11px 0 9px; }
-              #tf-start-menu .tf-menu-stage::after { margin: 14px -15px -15px; }
-            }
-            @media (orientation:landscape) and (max-height:620px) {
-              #tf-start-menu { align-items: flex-start; }
-              #tf-start-menu .tf-menu-stage { width: min(100%,650px); padding: 11px 17px; }
-              #tf-start-menu .tf-menu-brand { font-size: 25px; }
-              #tf-start-menu .tf-menu-edition { margin: 4px 0 8px; }
-              #tf-start-menu .tf-menu-tagline { margin-bottom: 8px; }
-              #tf-start-menu .tf-menu-save { min-height: 52px; margin-bottom: 8px; }
-              #tf-start-menu .tf-menu-save-icon { width: 38px; height: 38px; }
-              #tf-start-menu .tf-menu-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
-              #tf-start-menu .tf-menu-action:first-child { grid-column: 1 / -1; }
-              #tf-start-menu .tf-menu-action { min-height: 34px; padding: 7px 10px; font-size: 10px; }
-              #tf-start-menu .tf-menu-divider { margin: 8px 0 7px; }
-              #tf-start-menu .tf-menu-utility { min-height: 30px; padding: 5px; }
-              #tf-start-menu .tf-menu-online-note { margin-top: 7px; padding: 5px; }
-              #tf-start-menu .tf-menu-footer { margin-top: 7px; }
-              #tf-start-menu .tf-menu-stage::after { margin: 9px -17px -11px; }
-            }
-            html.tf-reduced-motion *,html.tf-reduced-motion *::before,html.tf-reduced-motion *::after {
-              transition:none !important;
-              animation:none !important;
-              scroll-behavior:auto !important;
-            }
-            @media (prefers-reduced-motion:reduce) {
-              #tf-start-menu *,#tf-start-menu *::before,#tf-start-menu *::after { transition:none !important; animation:none !important; }
-            }
-          </style>
-          <section id="tf-start-menu" role="dialog" aria-modal="true" aria-label="Главное меню TacticForge FM">
-            <div class="tf-menu-stage">
-              <div class="tf-menu-brand">TACTIC<span>FORGE</span> FM</div>
-              <div class="tf-menu-edition">FOOTBALL MANAGEMENT SIMULATION</div>
-              <p class="tf-menu-tagline">Твоя команда. Твои решения. Твоя история.</p>
-              <button type="button" class="tf-menu-save" id="tf-menu-continue">
-                <span class="tf-menu-save-icon" aria-hidden="true">◉</span>
-                <span class="tf-menu-save-copy"><b id="tf-menu-save-title">ПОСЛЕДНЯЯ КАРЬЕРА</b><small id="tf-menu-save-detail">Продолжить сохранённую игру</small></span>
-                <span class="tf-menu-save-arrow" aria-hidden="true">›</span>
-              </button>
-              <div class="tf-menu-actions">
-                <button type="button" class="tf-menu-action primary" id="tf-menu-new">НАЧАТЬ НОВУЮ КАРЬЕРУ <span class="tf-menu-action-mark">＋</span></button>
-                <button type="button" class="tf-menu-action" id="tf-menu-load">ЗАГРУЗИТЬ СОХРАНЕНИЕ <span class="tf-menu-action-mark">↥</span></button>
-              </div>
-              <div class="tf-menu-divider"></div>
-              <div class="tf-menu-utilities">
-                <button type="button" class="tf-menu-utility" id="tf-menu-settings">Настройки</button>
-                <button type="button" class="tf-menu-utility" id="tf-menu-guide">Руководство</button>
-                <button type="button" class="tf-menu-utility" id="tf-menu-about">О проекте</button>
-              </div>
-              <div class="tf-menu-online-note">ОФЛАЙН-КАРЬЕРА · ОНЛАЙН-РЕЖИМ ПОКА НЕ ДОСТУПЕН</div>
-              <div class="tf-menu-footer"><span>TACTICFORGE FM · 2.1.0</span><span>WORLD DATABASE</span></div>
-              <div class="tf-menu-dialog" id="tf-menu-dialog" hidden>
-                <div class="tf-menu-dialog-card">
-                  <h2 id="tf-menu-dialog-title">TacticForge FM</h2>
-                  <div id="tf-menu-dialog-content"></div>
-                  <button type="button" class="tf-menu-dialog-close" id="tf-menu-dialog-close">ЗАКРЫТЬ</button>
-                </div>
-              </div>
-            </div>
-          </section>
-          <script id="tf-start-menu-script">
-          (function () {
-            "use strict";
-            var menu = document.getElementById("tf-start-menu");
-            if (!menu || menu.dataset.ready === "1") return;
-            menu.dataset.ready = "1";
-            document.body.classList.add("tf-start-menu-open");
-            var byId = function (id) { return document.getElementById(id); };
-            var dialog = byId("tf-menu-dialog");
-            var title = byId("tf-menu-dialog-title");
-            var content = byId("tf-menu-dialog-content");
-            function closeMenu() {
-              menu.hidden = true;
-              document.body.classList.remove("tf-start-menu-open");
-            }
-            function openDialog(heading, html) {
-              title.textContent = heading;
-              content.innerHTML = html;
-              dialog.hidden = false;
-              var close = byId("tf-menu-dialog-close");
-              if (close) close.focus();
-            }
-            function getCareerSummary() {
-              var api = window.TFGame;
-              if (!api || !api.state) return "Игровая база загружена";
-              var state = api.state;
-              var club = (state.clubs || []).filter(function (item) { return item.id === state.managedClubId; })[0];
-              var clubName = club ? club.name : "Клуб не выбран";
-              var year = Number(String(state.date || "2026-07-01").slice(0,4));
-              var month = Number(String(state.date || "2026-07-01").slice(5,7));
-              var season = month >= 7 ? year + "/" + String(year + 1).slice(-2) : (year - 1) + "/" + String(year).slice(-2);
-              return clubName + " · " + season + " · " + String(state.date || "").split("-").reverse().join(".");
-            }
-            function finishNewCareer() {
-              try {
-                // Set the profile step first. If storage is unavailable, the old save remains intact.
-                localStorage.setItem("tf_new_career_create_manager", "1");
-                localStorage.removeItem("tf_new_career_select_club");
-                localStorage.removeItem("tacticforge_career_v2");
-              } catch (e) {
-                try {
-                  localStorage.removeItem("tf_new_career_create_manager");
-                  localStorage.removeItem("tf_new_career_select_club");
-                } catch (rollbackError) {}
-                openDialog("Не удалось начать карьеру", "<p>Хранилище приложения недоступно. Текущее сохранение не было сброшено.</p>");
-                return;
-              }
-              window.location.reload();
-            }
-            function startNewCareer() {
-              var menuWasHidden = menu.hidden;
-              menu.hidden = false;
-              document.body.classList.add("tf-start-menu-open");
-              openDialog("Начать новую карьеру?", "<p>Текущее сохранение будет заменено. Сначала ты создашь профиль нового менеджера, затем выберешь клуб.</p><div style='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px'><button type='button' class='tf-menu-action primary' id='tf-menu-confirm-new'>ПРОДОЛЖИТЬ</button><button type='button' class='tf-menu-action' id='tf-menu-cancel-new'>ОТМЕНА</button></div>");
-
-              var confirmButton = byId("tf-menu-confirm-new");
-              var cancelButton = byId("tf-menu-cancel-new");
-              var closeButton = byId("tf-menu-dialog-close");
-              if (confirmButton) confirmButton.addEventListener("click", function () {
-                confirmButton.disabled = true;
-                confirmButton.textContent = "ПОДГОТОВКА...";
-                finishNewCareer();
-              }, { once: true });
-              if (cancelButton) cancelButton.addEventListener("click", function () {
-                dialog.hidden = true;
-                if (menuWasHidden) closeMenu();
-              }, { once: true });
-              if (closeButton && menuWasHidden) closeButton.addEventListener("click", closeMenu, { once: true });
-              if (menuWasHidden) dialog.addEventListener("click", function (event) {
-                if (event.target === dialog) closeMenu();
-              }, { once: true });
-            }
-            window.TFRequestNewCareer = startNewCareer;
-            byId("tf-menu-continue").addEventListener("click", closeMenu);
-            byId("tf-menu-new").addEventListener("click", startNewCareer);
-            byId("tf-menu-load").addEventListener("click", function () {
-              var picker = byId("importSave");
-              if (picker) picker.click();
-              else openDialog("Загрузка сохранения", "<p>Кнопка импорта сохранения пока недоступна.</p>");
-            });
-            byId("tf-menu-settings").addEventListener("click", function () {
-              var reduced = false;
-              try { reduced = localStorage.getItem("tf_reduce_motion") === "1"; } catch (e) {}
-              openDialog("Настройки", '<p>Настройки интерфейса TacticForge FM.</p><label style="display:flex;align-items:center;gap:10px;color:#e4edf5;font-size:12px"><input id="tf-menu-reduced-motion" type="checkbox" style="width:auto" ' + (reduced ? "checked" : "") + '> Уменьшить анимацию интерфейса</label><p>Игровое время и симуляция продолжают работать независимо от этих настроек.</p>');
-              var toggle = byId("tf-menu-reduced-motion");
-              if (toggle) toggle.addEventListener("change", function () {
-                try { localStorage.setItem("tf_reduce_motion", toggle.checked ? "1" : "0"); } catch (e) {}
-                document.documentElement.classList.toggle("tf-reduced-motion", toggle.checked);
-              });
-            });
-            byId("tf-menu-guide").addEventListener("click", function () {
-              openDialog("Краткое руководство", "<p><b>Продолжить карьеру</b> — открыть текущую команду и календарь.</p><p><b>Новая карьера</b> — начать заново и выбрать клуб в разделе «Клубы и лиги».</p><p><b>Загрузить сохранение</b> — импортировать резервную копию JSON, созданную в разделе «Сохранение».</p><p>Внутри игры используйте левую панель навигации для перехода к составу, календарю, таблице и трансферам.</p>");
-            });
-            byId("tf-menu-about").addEventListener("click", function () {
-              var world = window.TFGame && typeof window.TFGame.getWorld === "function" ? window.TFGame.getWorld() : null;
-              var clubs = world && world.clubs ? world.clubs.length : 120;
-              var leagues = world && world.leagues ? world.leagues.length : 6;
-              var players = window.TFGame && window.TFGame.state ? window.TFGame.state.players.length : 3000;
-              openDialog("О TacticForge FM", "<p>Футбольный менеджер с локальной карьерой и симуляцией игрового мира.</p><p><b>" + clubs + "</b> клубов · <b>" + leagues + "</b> чемпионатов · <b>" + players.toLocaleString("ru-RU") + "</b> футболистов в базе.</p><p>Сохранения хранятся на устройстве. Экспортируйте резервную копию перед переносом игры.</p>");
-            });
-            byId("tf-menu-dialog-close").addEventListener("click", function () { dialog.hidden = true; });
-            dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.hidden = true; });
-            document.addEventListener("keydown", function (event) {
-              if (event.key === "Escape") {
-                if (!dialog.hidden) dialog.hidden = true;
-              }
-            });
-            var importInput = byId("importSave");
-            if (importInput && typeof importInput.onchange === "function") {
-              var originalImportHandler = importInput.onchange;
-              importInput.onchange = async function (event) {
-                var previousCareerState = window.TFGame && window.TFGame.state;
-                await originalImportHandler.call(this, event);
-                if (window.TFGame && window.TFGame.state && window.TFGame.state !== previousCareerState) {
-                  closeMenu();
+                "use strict";
+                var reducedKey = "tf_reduce_motion";
+                var compactKey = "tf_compact_ui";
+                function readFlag(key) {
+                  try { return window.localStorage.getItem(key) === "1"; }
+                  catch (error) { return false; }
                 }
-              };
-            }
-            var saveDetail = byId("tf-menu-save-detail");
-            var saveTitle = byId("tf-menu-save-title");
-            if (saveDetail) saveDetail.textContent = getCareerSummary();
-            if (saveTitle) saveTitle.textContent = "ПРОДОЛЖИТЬ КАРЬЕРУ";
-            try {
-              // Keep the game unobstructed while the manager form or club picker is active.
-              if (localStorage.getItem("tf_new_career_create_manager") === "1" ||
-                  localStorage.getItem("tf_new_career_select_club") === "1") closeMenu();
-            } catch (e) {}
-            try {
-              document.documentElement.classList.toggle("tf-reduced-motion", localStorage.getItem("tf_reduce_motion") === "1");
-            } catch (e) {}
-          })();
-          </script>
-          EOF
-
-          ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          assets = Path(os.environ["ASSETS_DIR"])
-          index_path = assets / "index.html"
-          app_path = assets / "app.js"
-          menu_block = Path("/tmp/tf_start_menu_block.html").read_text(encoding="utf-8")
-          career_block_path = Path("/tmp/tf_career_match_block.html")
-          if not career_block_path.is_file():
-              raise SystemExit("Cannot find the FM rail and match integration source block.")
-          career_block = career_block_path.read_text(encoding="utf-8")
-          if not index_path.is_file():
-              raise SystemExit("Cannot find app index.html for start menu injection: " + str(index_path))
-          if not app_path.is_file():
-              raise SystemExit("Cannot find the game app.js: " + str(app_path))
-
-          html = index_path.read_text(encoding="utf-8")
-          if 'id="tf-career-match-script"' not in html:
-              if "</body>" in html:
-                  html = html.replace("</body>", career_block + "\n</body>", 1)
-              else:
-                  html += career_block
-              print("Restored missing FM rail and match integration.")
-          if 'id="tf-start-menu"' not in html:
-              if "</body>" in html:
-                  html = html.replace("</body>", menu_block + "\n</body>", 1)
-              else:
-                  html += menu_block
-              print("Injected TacticForge FM start menu into:", index_path)
-          else:
-              # The source archive may already contain an older menu. Refresh its
-              # script instead of silently keeping the stale confirmation handler.
-              menu_marker = '<script id="tf-start-menu-script">'
-              if menu_block.count(menu_marker) != 1 or html.count(menu_marker) != 1:
-                  raise SystemExit("Expected exactly one existing and one replacement start-menu script.")
-              source_start = menu_block.find(menu_marker)
-              source_end = menu_block.find("</script>", source_start)
-              current_start = html.find(menu_marker)
-              current_end = html.find("</script>", current_start)
-              if source_start < 0 or source_end < 0 or current_start < 0 or current_end < 0:
-                  raise SystemExit("Could not locate the complete start-menu script for replacement.")
-              replacement_script = menu_block[source_start:source_end + len("</script>")]
-              html = html[:current_start] + replacement_script + html[current_end + len("</script>"):]
-              print("Updated existing TacticForge FM start menu script:", index_path)
-          if html.count('id="tf-career-match-script"') != 1:
-              raise SystemExit("Expected exactly one FM career/match integration script.")
-          if html.count('id="tf-start-menu-script"') != 1:
-              raise SystemExit("Expected exactly one TacticForge start menu script.")
-          index_path.write_text(html, encoding="utf-8")
-
-          app_js = app_path.read_text(encoding="utf-8")
-          weekday_marker = "training=wd>=1&&wd<=5"
-          if app_js.count(weekday_marker) != 2:
-              raise SystemExit("Calendar must show the configured training sessions Monday through Friday.")
-          if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in app_js:
-              raise SystemExit("Training simulation must run once on weekdays and skip weekends.")
-          print("Calendar and training engine both use the Monday-Friday training week.")
-
-          # Batch calendar progression: do not re-render the complete 3,000-player UI for every day.
-          advance_function = """function advanceToDate(targetDate){
-            var target = String(targetDate || "");
-            if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(target)) return false;
-            var safety = 0;
-            while (state.date < target && safety < 450) {
-              var oldDate = state.date;
-              runDate(oldDate);
-              processTraining(oldDate);
-              state.date = addDays(state.date, 1);
-              state.week = Math.floor((new Date(state.date + 'T12:00:00Z') - new Date('2026-07-01T12:00:00Z')) / (7 * DAY)) + 1;
-              if (oldDate.endsWith('30') && oldDate.slice(5, 7) === '06') {
-                seasonReset(Number(oldDate.slice(0, 4)) + 1);
-              }
-              safety += 1;
-            }
-            save();
-            renderAll();
-            return state.date >= target;
-          }
-          """
+                function writeFlag(key, enabled) {
+                  try { window.localStorage.setItem(key, enabled ? "1" : "0"); return true; }
+                  catch (error) { setFeedback("Не удалось сохранить настройку на устройстве."); return false; }
+                }
+                function setFeedback(message) {
+                  var target = document.getElementById("tf-settings-feedback");
+                  if (target) target.textContent = message || "";
+                }
+                function careerDateLabel() {
+                  var gameState = window.TFGame && window.TFGame.state;
+                  var date = gameState && gameState.date ? String(gameState.date) : "";
+                  var parts = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                  return parts ? parts[3] + "." + parts[2] + "." + parts[1] : "Карьера ещё не загружена";
+                }
+                function syncControls() {
+                  var reduced = readFlag(reducedKey);
+                  var compact = readFlag(compactKey);
+                  var reducedInput = document.getElementById("tf-setting-reduced-motion");
+                  var compactInput = document.getElementById("tf-setting-compact-ui");
+                  if (reducedInput) reducedInput.checked = reduced;
+                  if (compactInput) compactInput.checked = compact;
+                  document.documentElement.classList.toggle("tf-reduced-motion", reduced);
+                  document.documentElement.classList.toggle("tf-compact-ui", compact);
+                  var date = document.getElementById("tf-settings-career-date");
+                  if (date) date.textContent = careerDateLabel();
+                  var version = document.getElementById("tf-settings-version");
+                  var gameState = window.TFGame && window.TFGame.state;
+                  var gameVersion = gameState && gameState.version ? gameState.version : "2.5.1";
+                  if (version) version.textContent = "TACTICFORGE FM · " + gameVersion;
+                }
+                var reducedInput = document.getElementById("tf-setting-reduced-motion");
+                if (reducedInput) reducedInput.addEventListener("change", function () {
+                  if (writeFlag(reducedKey, reducedInput.checked)) {
+                    document.documentElement.classList.toggle("tf-reduced-motion", reducedInput.checked);
+                    setFeedback("Настройка анимации сохранена.");
+                  }
+                });
+                var compactInput = document.getElementById("tf-setting-compact-ui");
+                if (compactInput) compactInput.addEventListener("change", function () {
+                  if (writeFlag(compactKey, compactInput.checked)) {
+                    document.documentElement.classList.toggle("tf-compact-ui", compactInput.checked);
+                    setFeedback("Плотность интерфейса обновлена.");
+                  }
+                });
+                var exportButton = document.getElementById("tf-settings-export");
+                if (exportButton) exportButton.addEventListener("click", function () {
+                  var existing = document.getElementById("exportSave");
+                  if (existing) existing.click(); else setFeedback("Экспорт сохранения сейчас недоступен.");
+                });
+                var importButton = document.getElementById("tf-settings-import");
+                if (importButton) importButton.addEventListener("click", function () {
+                  var picker = document.getElementById("importSave");
+                  if (picker) picker.click(); else setFeedback("Импорт сохранения сейчас недоступен.");
+                });
+                var resetButton = document.getElementById("tf-settings-reset");
+                if (resetButton) resetButton.addEventListener("click", function () {
+                  try {
+                    window.localStorage.removeItem(reducedKey);
+                    window.localStorage.removeItem(compactKey);
+                    syncControls();
+                    setFeedback("Настройки интерфейса сброшены. Карьера не затронута.");
+                  } catch (error) { setFeedback("Не удалось сбросить настройки интерфейса."); }
+                });
+                var settingsNav = document.querySelector('.nav button[data-page="settings"]');
+                if (settingsNav) settingsNav.addEventListener("click", syncControls);
+                syncControls();
+              })();"""
+              
+                            (assets / "tf-settings.css").write_text(settings_css, encoding="utf-8")
+                            (assets / "tf-settings.js").write_text(settings_js, encoding="utf-8")
+              
+                            settings_nav_button = '<button type="button" data-page="settings">Настройки</button>'
+                            if settings_nav_button not in html:
+                                nav_start = html.find('<nav class="nav"')
+                                nav_end = html.find("</nav>", nav_start)
+                                if nav_start < 0 or nav_end < 0:
+                                    raise SystemExit("Cannot locate the primary sidebar for the Settings button.")
+                                html = html[:nav_end] + settings_nav_button + html[nav_end:]
+              
+                            settings_page = r'''<section class="page" id="page-settings" aria-label="Настройки игры">
+                              <div class="tf-settings-shell">
+                                <div class="tf-settings-heading">
+                                  <div>
+                                    <div class="tf-settings-kicker">TACTICFORGE FM / PREFERENCES</div>
+                                    <h1>Настройки игры</h1>
+                                    <p>Управление интерфейсом, сохранениями и параметрами карьеры.</p>
+                                  </div>
+                                  <div class="tf-settings-version" id="tf-settings-version">TACTICFORGE FM · 2.5.1</div>
+                                </div>
+                                <div class="tf-settings-grid">
+                                  <section class="tf-settings-card">
+                                    <h2>Интерфейс</h2>
+                                    <p class="tf-settings-subtitle">Настрой отображение игры под свой экран.</p>
+                                    <label class="tf-settings-option" for="tf-setting-reduced-motion">
+                                      <span class="tf-settings-option-copy"><b>Уменьшить анимацию</b><small>Отключает декоративные переходы и движение элементов интерфейса.</small></span>
+                                      <input type="checkbox" id="tf-setting-reduced-motion">
+                                    </label>
+                                    <label class="tf-settings-option" for="tf-setting-compact-ui">
+                                      <span class="tf-settings-option-copy"><b>Компактный интерфейс</b><small>Уменьшает отступы и показывает больше информации на экране.</small></span>
+                                      <input type="checkbox" id="tf-setting-compact-ui">
+                                    </label>
+                                  </section>
+                                  <section class="tf-settings-card">
+                                    <h2>Сохранение и данные</h2>
+                                    <p class="tf-settings-subtitle">Резервная копия помогает перенести карьеру на другое устройство.</p>
+                                    <div class="tf-settings-status-row">
+                                      <div><b>Автосохранение</b><small>Карьера сохраняется после игрового дня и изменений.</small></div>
+                                      <span class="tf-settings-status">АКТИВНО</span>
+                                    </div>
+                                    <div class="tf-settings-actions">
+                                      <button type="button" id="tf-settings-export">Экспортировать копию</button>
+                                      <button type="button" class="secondary" id="tf-settings-import">Импортировать копию</button>
+                                    </div>
+                                    <p class="tf-settings-note">Файлы сохранений хранятся локально. Перед переустановкой игры экспортируй резервную копию.</p>
+                                  </section>
+                                  <section class="tf-settings-card">
+                                    <h2>Игровой процесс</h2>
+                                    <p class="tf-settings-subtitle">Основные правила управления карьерой.</p>
+                                    <div class="tf-settings-info-list">
+                                      <div class="tf-settings-info"><span>Дата карьеры</span><b id="tf-settings-career-date">—</b></div>
+                                      <div class="tf-settings-info"><span>Переход дня</span><b>Вручную</b></div>
+                                      <div class="tf-settings-info"><span>Проведение матча</span><b>По дате календаря</b></div>
+                                      <div class="tf-settings-info"><span>Режим</span><b>Офлайн-карьера</b></div>
+                                    </div>
+                                    <p class="tf-settings-note">Настройки интерфейса не меняют результаты матчей, расписание, тренировки или состояние игроков.</p>
+                                  </section>
+                                  <section class="tf-settings-card">
+                                    <h2>Об игре</h2>
+                                    <p class="tf-settings-subtitle">TacticForge FM · футбольный менеджер для Android.</p>
+                                    <div class="tf-settings-info-list">
+                                      <div class="tf-settings-info"><span>Состояние карьеры</span><b>Локально на устройстве</b></div>
+                                      <div class="tf-settings-info"><span>Сброс карьеры</span><b>Отдельно в «Сохранении»</b></div>
+                                    </div>
+                                    <button type="button" id="tf-settings-reset">Сбросить только настройки интерфейса</button>
+                                    <div id="tf-settings-feedback" aria-live="polite"></div>
+                                  </section>
+                                </div>
+                              </div>
+                            </section>'''
+                            if 'id="page-settings"' not in html:
+                                if html.count("</main>") != 1:
+                                    raise SystemExit("Cannot safely locate the end of the game pages for Settings.")
+                                html = html.replace("</main>", settings_page + "\n</main>", 1)
+              
+                            settings_style_tag = '<link rel="stylesheet" href="./tf-settings.css">'
+                            if settings_style_tag not in html:
+                                if "</head>" not in html:
+                                    raise SystemExit("Cannot link the Settings stylesheet; </head> is missing.")
+                                html = html.replace("</head>", settings_style_tag + "\n</head>", 1)
+              
+                            settings_script_tag = '<script src="./tf-settings.js"></script>'
+                            if settings_script_tag not in html:
+                                if rail_marker in html:
+                                    html = html.replace(rail_marker, settings_script_tag + "\n" + rail_marker, 1)
+                                elif "</body>" in html:
+                                    html = html.replace("</body>", settings_script_tag + "\n</body>", 1)
+                                else:
+                                    raise SystemExit("Cannot load the Settings controller; </body> is missing.")
+              
+                            index_path.write_text(html, encoding="utf-8")
+                            print("Installed manager profile and inbox modules:", assets)
+                        PY
+                        test -s "$ASSETS_DIR/tf-manager-profile.js"
+                        test -s "$ASSETS_DIR/tf-manager-profile.css"
+                        test -s "$ASSETS_DIR/tf-inbox.js"
+                        test -s "$ASSETS_DIR/tf-inbox.css"
+                        test -s "$ASSETS_DIR/tf-tactics.js"
+                        test -s "$ASSETS_DIR/tf-tactics.css"
+                        test -s "$ASSETS_DIR/tf-transfer-center.css"
+                        test -s "$ASSETS_DIR/tf-club-finance.css"
+                        test -s "$ASSETS_DIR/tf-training-center.css"
+                        test -s "$ASSETS_DIR/tf-settings.css"
+                        test -s "$ASSETS_DIR/tf-settings.js"
+                        node --check "$ASSETS_DIR/tf-settings.js"
+                        node --check "$ASSETS_DIR/app.js"
+                        node --check "$ASSETS_DIR/tf-manager-profile.js"
+                        node --check "$ASSETS_DIR/tf-inbox.js"
+                        node --check "$ASSETS_DIR/tf-tactics.js"
+                        node --check "$ASSETS_DIR/js/tacticforge_match_engine.js"
+              
+                    - name: Add TacticForge FM start screen
+                      run: |
+                        set -euo pipefail
+                        cat <<'EOF' > /tmp/tf_start_menu_block.html
+                        <style id="tf-start-menu-style">
+                          body.tf-start-menu-open { overflow: hidden !important; }
+                          #tf-start-menu {
+                            position: fixed;
+                            inset: 0;
+                            z-index: 100100;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            overflow: auto;
+                            padding: clamp(12px,3vh,30px);
+                            background:
+                              radial-gradient(ellipse at 50% 12%,rgba(93,143,169,.34),transparent 42%),
+                              linear-gradient(180deg,#111d2a 0%,#1a2631 23%,#29343a 54%,#14232c 100%);
+                            color: #f3f5f4;
+                            font-family: Arial,system-ui,sans-serif;
+                            isolation: isolate;
+                          }
+                          #tf-start-menu[hidden] { display: none !important; }
+                          #tf-start-menu::before {
+                            content: "";
+                            position: absolute;
+                            z-index: -2;
+                            inset: 0;
+                            background:
+                              linear-gradient(180deg,transparent 0 12%,rgba(8,15,23,.18) 12.5% 13%,transparent 13.5% 26%,rgba(7,14,22,.38) 27% 28%,transparent 29%),
+                              repeating-linear-gradient(90deg,transparent 0 7.5%,rgba(218,231,231,.045) 7.7% 7.9%,transparent 8.1% 15%);
+                            opacity: .9;
+                          }
+                          #tf-start-menu::after {
+                            content: "";
+                            position: absolute;
+                            z-index: -1;
+                            left: -8%;
+                            right: -8%;
+                            bottom: -16%;
+                            height: 48%;
+                            transform: perspective(420px) rotateX(17deg);
+                            transform-origin: bottom;
+                            background:
+                              repeating-linear-gradient(90deg,transparent 0 18%,rgba(214,231,219,.07) 18.2% 18.4%,transparent 18.6% 36%),
+                              linear-gradient(180deg,rgba(32,95,78,.18),rgba(8,37,35,.75));
+                            border-top: 2px solid rgba(208,222,210,.16);
+                          }
+                          #tf-start-menu .tf-menu-stage {
+                            position: relative;
+                            width: min(100%,560px);
+                            max-height: 100%;
+                            overflow: auto;
+                            padding: clamp(17px,3vw,27px);
+                            border: 1px solid rgba(166,197,210,.28);
+                            border-radius: 17px;
+                            background:
+                              radial-gradient(circle at 50% 0,rgba(63,104,135,.22),transparent 36%),
+                              linear-gradient(155deg,rgba(10,18,32,.97),rgba(20,25,48,.97) 60%,rgba(12,31,43,.98));
+                            box-shadow: 0 28px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.07);
+                            backdrop-filter: blur(14px);
+                          }
+                          #tf-start-menu .tf-menu-stage::after {
+                            content: "";
+                            display: block;
+                            height: 7px;
+                            margin: 18px -27px -27px;
+                            background: repeating-linear-gradient(115deg,#22b6c1 0 9%,#146f8c 9% 15%,transparent 15% 23%);
+                            opacity: .95;
+                          }
+                          #tf-start-menu .tf-menu-brand {
+                            margin: 2px 0 5px;
+                            color: #f5f2e9;
+                            font-size: clamp(27px,5vw,43px);
+                            font-weight: 1000;
+                            letter-spacing: -.065em;
+                            line-height: .96;
+                            text-align: center;
+                            text-shadow: 0 3px 0 rgba(0,0,0,.28);
+                          }
+                          #tf-start-menu .tf-menu-brand span { color: #55dca7; }
+                          #tf-start-menu .tf-menu-edition {
+                            margin: 8px 0 17px;
+                            color: #8da7bd;
+                            font-size: 9px;
+                            font-weight: 900;
+                            letter-spacing: .24em;
+                            text-align: center;
+                          }
+                          #tf-start-menu .tf-menu-tagline {
+                            margin: 0 0 14px;
+                            color: #c3d0db;
+                            font-size: 11px;
+                            text-align: center;
+                          }
+                          #tf-start-menu .tf-menu-save {
+                            display: grid;
+                            grid-template-columns: 54px minmax(0,1fr) auto;
+                            align-items: center;
+                            gap: 12px;
+                            width: 100%;
+                            min-height: 70px;
+                            margin: 0 0 13px;
+                            padding: 10px 13px;
+                            border: 1px solid #34516d;
+                            border-radius: 11px;
+                            background: linear-gradient(105deg,#164a70,#23304a 42%,#34344d);
+                            color: #f4f7fb;
+                            text-align: left;
+                            cursor: pointer;
+                          }
+                          #tf-start-menu .tf-menu-save-icon {
+                            display: grid;
+                            place-items: center;
+                            width: 48px;
+                            height: 48px;
+                            border: 1px solid rgba(205,235,243,.45);
+                            border-radius: 50%;
+                            background: linear-gradient(145deg,#1685a2,#143e72);
+                            color: #e8f7ff;
+                            font-size: 23px;
+                          }
+                          #tf-start-menu .tf-menu-save-copy { min-width: 0; }
+                          #tf-start-menu .tf-menu-save-copy b {
+                            display: block;
+                            margin-bottom: 4px;
+                            font-size: 12px;
+                            letter-spacing: .06em;
+                          }
+                          #tf-start-menu .tf-menu-save-copy small {
+                            display: block;
+                            overflow: hidden;
+                            color: #bdc9d6;
+                            font-size: 10px;
+                            text-overflow: ellipsis;
+                            white-space: nowrap;
+                          }
+                          #tf-start-menu .tf-menu-save-arrow { color: #a7d8df; font-size: 21px; }
+                          #tf-start-menu .tf-menu-actions { display: grid; gap: 8px; }
+                          #tf-start-menu .tf-menu-action {
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            gap: 10px;
+                            width: 100%;
+                            min-height: 43px;
+                            padding: 11px 14px;
+                            border: 1px solid rgba(160,179,201,.16);
+                            border-radius: 9px;
+                            background: linear-gradient(100deg,#34374e,#4a4b60);
+                            color: #f5f5f7;
+                            font-size: 12px;
+                            font-weight: 900;
+                            letter-spacing: .025em;
+                            text-align: left;
+                            cursor: pointer;
+                            transition: background .15s ease,border-color .15s ease,transform .15s ease;
+                          }
+                          #tf-start-menu .tf-menu-action:hover,
+                          #tf-start-menu .tf-menu-action:focus-visible {
+                            border-color: #54cbb7;
+                            background: linear-gradient(100deg,#254c60,#3c5367);
+                            outline: none;
+                          }
+                          #tf-start-menu .tf-menu-action:active { transform: translateY(1px); }
+                          #tf-start-menu .tf-menu-action.primary {
+                            border-color: #398b85;
+                            background: linear-gradient(100deg,#137f82,#1d9a83);
+                          }
+                          #tf-start-menu .tf-menu-action.primary:hover { background: linear-gradient(100deg,#15959a,#27ad91); }
+                          #tf-start-menu .tf-menu-action .tf-menu-action-mark { color: #9dc8d1; font-size: 16px; }
+                          #tf-start-menu .tf-menu-divider { height: 1px; margin: 15px 0 11px; background: linear-gradient(90deg,transparent,#526076,transparent); }
+                          #tf-start-menu .tf-menu-utilities {
+                            display: grid;
+                            grid-template-columns: repeat(3,minmax(0,1fr));
+                            gap: 7px;
+                          }
+                          #tf-start-menu .tf-menu-utility {
+                            min-height: 36px;
+                            padding: 8px 6px;
+                            border: 1px solid rgba(151,170,193,.15);
+                            border-radius: 8px;
+                            background: #30384d;
+                            color: #dce5ef;
+                            font-size: 10px;
+                            font-weight: 800;
+                            cursor: pointer;
+                          }
+                          #tf-start-menu .tf-menu-utility:hover { border-color: #58bcae; background: #354c5b; }
+                          #tf-start-menu .tf-menu-online-note {
+                            margin: 11px 0 0;
+                            padding: 8px 10px;
+                            border: 1px solid rgba(92,137,156,.22);
+                            border-radius: 8px;
+                            background: rgba(15,35,52,.65);
+                            color: #90a8ba;
+                            font-size: 9px;
+                            text-align: center;
+                          }
+                          #tf-start-menu .tf-menu-footer {
+                            display: flex;
+                            justify-content: space-between;
+                            gap: 10px;
+                            margin-top: 12px;
+                            color: #8297aa;
+                            font-size: 9px;
+                          }
+                          #tf-start-menu .tf-menu-dialog {
+                            position: absolute;
+                            inset: 0;
+                            z-index: 3;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            padding: 12px;
+                            border-radius: inherit;
+                            background: rgba(3,8,17,.78);
+                            backdrop-filter: blur(7px);
+                          }
+                          #tf-start-menu .tf-menu-dialog[hidden] { display: none !important; }
+                          #tf-start-menu .tf-menu-dialog-card {
+                            width: min(100%,410px);
+                            max-height: 100%;
+                            overflow: auto;
+                            padding: 18px;
+                            border: 1px solid #385b72;
+                            border-radius: 13px;
+                            background: linear-gradient(145deg,#15283e,#101c30);
+                            box-shadow: 0 18px 50px rgba(0,0,0,.5);
+                          }
+                          #tf-start-menu .tf-menu-dialog-card h2 { margin: 0 0 10px; color: #f2f7fb; font-size: 18px; }
+                          #tf-start-menu .tf-menu-dialog-card p,
+                          #tf-start-menu .tf-menu-dialog-card li { color: #afc1d1; font-size: 11px; line-height: 1.55; }
+                          #tf-start-menu .tf-menu-dialog-card ul { padding-left: 18px; }
+                          #tf-start-menu .tf-menu-dialog-card .tf-menu-dialog-close {
+                            width: 100%;
+                            margin-top: 10px;
+                            padding: 10px;
+                            border: 1px solid #42627b;
+                            border-radius: 8px;
+                            background: #29445d;
+                            color: #f1f7fc;
+                            font-weight: 900;
+                          }
+                          @media (max-width:700px) {
+                            #tf-start-menu { padding: 9px; }
+                            #tf-start-menu .tf-menu-stage { width: min(100%,500px); padding: 15px; }
+                            #tf-start-menu .tf-menu-brand { font-size: clamp(25px,7vw,34px); }
+                            #tf-start-menu .tf-menu-edition { margin-bottom: 10px; }
+                            #tf-start-menu .tf-menu-save { min-height: 61px; }
+                            #tf-start-menu .tf-menu-action { min-height: 39px; padding: 9px 12px; }
+                            #tf-start-menu .tf-menu-divider { margin: 11px 0 9px; }
+                            #tf-start-menu .tf-menu-stage::after { margin: 14px -15px -15px; }
+                          }
+                          @media (orientation:landscape) and (max-height:620px) {
+                            #tf-start-menu { align-items: flex-start; }
+                            #tf-start-menu .tf-menu-stage { width: min(100%,650px); padding: 11px 17px; }
+                            #tf-start-menu .tf-menu-brand { font-size: 25px; }
+                            #tf-start-menu .tf-menu-edition { margin: 4px 0 8px; }
+                            #tf-start-menu .tf-menu-tagline { margin-bottom: 8px; }
+                            #tf-start-menu .tf-menu-save { min-height: 52px; margin-bottom: 8px; }
+                            #tf-start-menu .tf-menu-save-icon { width: 38px; height: 38px; }
+                            #tf-start-menu .tf-menu-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                            #tf-start-menu .tf-menu-action:first-child { grid-column: 1 / -1; }
+                            #tf-start-menu .tf-menu-action { min-height: 34px; padding: 7px 10px; font-size: 10px; }
+                            #tf-start-menu .tf-menu-divider { margin: 8px 0 7px; }
+                            #tf-start-menu .tf-menu-utility { min-height: 30px; padding: 5px; }
+                            #tf-start-menu .tf-menu-online-note { margin-top: 7px; padding: 5px; }
+                            #tf-start-menu .tf-menu-footer { margin-top: 7px; }
+                            #tf-start-menu .tf-menu-stage::after { margin: 9px -17px -11px; }
+                          }
+                          html.tf-reduced-motion *,html.tf-reduced-motion *::before,html.tf-reduced-motion *::after {
+                            transition:none !important;
+                            animation:none !important;
+                            scroll-behavior:auto !important;
+                          }
+                          @media (prefers-reduced-motion:reduce) {
+                            #tf-start-menu *,#tf-start-menu *::before,#tf-start-menu *::after { transition:none !important; animation:none !important; }
+                          }
+                        </style>
+                        <section id="tf-start-menu" role="dialog" aria-modal="true" aria-label="Главное меню TacticForge FM">
+                          <div class="tf-menu-stage">
+                            <div class="tf-menu-brand">TACTIC<span>FORGE</span> FM</div>
+                            <div class="tf-menu-edition">FOOTBALL MANAGEMENT SIMULATION</div>
+                            <p class="tf-menu-tagline">Твоя команда. Твои решения. Твоя история.</p>
+                            <button type="button" class="tf-menu-save" id="tf-menu-continue">
+                              <span class="tf-menu-save-icon" aria-hidden="true">◉</span>
+                              <span class="tf-menu-save-copy"><b id="tf-menu-save-title">ПОСЛЕДНЯЯ КАРЬЕРА</b><small id="tf-menu-save-detail">Продолжить сохранённую игру</small></span>
+                              <span class="tf-menu-save-arrow" aria-hidden="true">›</span>
+                            </button>
+                            <div class="tf-menu-actions">
+                              <button type="button" class="tf-menu-action primary" id="tf-menu-new">НАЧАТЬ НОВУЮ КАРЬЕРУ <span class="tf-menu-action-mark">＋</span></button>
+                              <button type="button" class="tf-menu-action" id="tf-menu-load">ЗАГРУЗИТЬ СОХРАНЕНИЕ <span class="tf-menu-action-mark">↥</span></button>
+                            </div>
+                            <div class="tf-menu-divider"></div>
+                            <div class="tf-menu-utilities">
+                              <button type="button" class="tf-menu-utility" id="tf-menu-settings">Настройки</button>
+                              <button type="button" class="tf-menu-utility" id="tf-menu-guide">Руководство</button>
+                              <button type="button" class="tf-menu-utility" id="tf-menu-about">О проекте</button>
+                            </div>
+                            <div class="tf-menu-online-note">ОФЛАЙН-КАРЬЕРА · ОНЛАЙН-РЕЖИМ ПОКА НЕ ДОСТУПЕН</div>
+                            <div class="tf-menu-footer"><span>TACTICFORGE FM · 2.1.0</span><span>WORLD DATABASE</span></div>
+                            <div class="tf-menu-dialog" id="tf-menu-dialog" hidden>
+                              <div class="tf-menu-dialog-card">
+                                <h2 id="tf-menu-dialog-title">TacticForge FM</h2>
+                                <div id="tf-menu-dialog-content"></div>
+                                <button type="button" class="tf-menu-dialog-close" id="tf-menu-dialog-close">ЗАКРЫТЬ</button>
+                              </div>
+                            </div>
+                          </div>
+                        </section>
+                        <script id="tf-start-menu-script">
+                        (function () {
+                          "use strict";
+                          var menu = document.getElementById("tf-start-menu");
+                          if (!menu || menu.dataset.ready === "1") return;
+                          menu.dataset.ready = "1";
+                          document.body.classList.add("tf-start-menu-open");
+                          var byId = function (id) { return document.getElementById(id); };
+                          var dialog = byId("tf-menu-dialog");
+                          var title = byId("tf-menu-dialog-title");
+                          var content = byId("tf-menu-dialog-content");
+                          function closeMenu() {
+                            menu.hidden = true;
+                            document.body.classList.remove("tf-start-menu-open");
+                          }
+                          function openDialog(heading, html) {
+                            title.textContent = heading;
+                            content.innerHTML = html;
+                            dialog.hidden = false;
+                            var close = byId("tf-menu-dialog-close");
+                            if (close) close.focus();
+                          }
+                          function getCareerSummary() {
+                            var api = window.TFGame;
+                            if (!api || !api.state) return "Игровая база загружена";
+                            var state = api.state;
+                            var club = (state.clubs || []).filter(function (item) { return item.id === state.managedClubId; })[0];
+                            var clubName = club ? club.name : "Клуб не выбран";
+                            var year = Number(String(state.date || "2026-07-01").slice(0,4));
+                            var month = Number(String(state.date || "2026-07-01").slice(5,7));
+                            var season = month >= 7 ? year + "/" + String(year + 1).slice(-2) : (year - 1) + "/" + String(year).slice(-2);
+                            return clubName + " · " + season + " · " + String(state.date || "").split("-").reverse().join(".");
+                          }
+                          function finishNewCareer() {
+                            try {
+                              // Set the profile step first. If storage is unavailable, the old save remains intact.
+                              localStorage.setItem("tf_new_career_create_manager", "1");
+                              localStorage.removeItem("tf_new_career_select_club");
+                              localStorage.removeItem("tacticforge_career_v2");
+                            } catch (e) {
+                              try {
+                                localStorage.removeItem("tf_new_career_create_manager");
+                                localStorage.removeItem("tf_new_career_select_club");
+                              } catch (rollbackError) {}
+                              openDialog("Не удалось начать карьеру", "<p>Хранилище приложения недоступно. Текущее сохранение не было сброшено.</p>");
+                              return;
+                            }
+                            window.location.reload();
+                          }
+                          function startNewCareer() {
+                            var menuWasHidden = menu.hidden;
+                            menu.hidden = false;
+                            document.body.classList.add("tf-start-menu-open");
+                            openDialog("Начать новую карьеру?", "<p>Текущее сохранение будет заменено. Сначала ты создашь профиль нового менеджера, затем выберешь клуб.</p><div style='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px'><button type='button' class='tf-menu-action primary' id='tf-menu-confirm-new'>ПРОДОЛЖИТЬ</button><button type='button' class='tf-menu-action' id='tf-menu-cancel-new'>ОТМЕНА</button></div>");
+              
+                            var confirmButton = byId("tf-menu-confirm-new");
+                            var cancelButton = byId("tf-menu-cancel-new");
+                            var closeButton = byId("tf-menu-dialog-close");
+                            if (confirmButton) confirmButton.addEventListener("click", function () {
+                              confirmButton.disabled = true;
+                              confirmButton.textContent = "ПОДГОТОВКА...";
+                              finishNewCareer();
+                            }, { once: true });
+                            if (cancelButton) cancelButton.addEventListener("click", function () {
+                              dialog.hidden = true;
+                              if (menuWasHidden) closeMenu();
+                            }, { once: true });
+                            if (closeButton && menuWasHidden) closeButton.addEventListener("click", closeMenu, { once: true });
+                            if (menuWasHidden) dialog.addEventListener("click", function (event) {
+                              if (event.target === dialog) closeMenu();
+                            }, { once: true });
+                          }
+                          window.TFRequestNewCareer = startNewCareer;
+                          byId("tf-menu-continue").addEventListener("click", closeMenu);
+                          byId("tf-menu-new").addEventListener("click", startNewCareer);
+                          byId("tf-menu-load").addEventListener("click", function () {
+                            var picker = byId("importSave");
+                            if (picker) picker.click();
+                            else openDialog("Загрузка сохранения", "<p>Кнопка импорта сохранения пока недоступна.</p>");
+                          });
+                          byId("tf-menu-settings").addEventListener("click", function () {
+                            var reduced = false;
+                            try { reduced = localStorage.getItem("tf_reduce_motion") === "1"; } catch (e) {}
+                            openDialog("Настройки", '<p>Настройки интерфейса TacticForge FM.</p><label style="display:flex;align-items:center;gap:10px;color:#e4edf5;font-size:12px"><input id="tf-menu-reduced-motion" type="checkbox" style="width:auto" ' + (reduced ? "checked" : "") + '> Уменьшить анимацию интерфейса</label><p>Игровое время и симуляция продолжают работать независимо от этих настроек.</p>');
+                            var toggle = byId("tf-menu-reduced-motion");
+                            if (toggle) toggle.addEventListener("change", function () {
+                              try { localStorage.setItem("tf_reduce_motion", toggle.checked ? "1" : "0"); } catch (e) {}
+                              document.documentElement.classList.toggle("tf-reduced-motion", toggle.checked);
+                            });
+                          });
+                          byId("tf-menu-guide").addEventListener("click", function () {
+                            openDialog("Краткое руководство", "<p><b>Продолжить карьеру</b> — открыть текущую команду и календарь.</p><p><b>Новая карьера</b> — начать заново и выбрать клуб в разделе «Клубы и лиги».</p><p><b>Загрузить сохранение</b> — импортировать резервную копию JSON, созданную в разделе «Сохранение».</p><p>Внутри игры используйте левую панель навигации для перехода к составу, календарю, таблице и трансферам.</p>");
+                          });
+                          byId("tf-menu-about").addEventListener("click", function () {
+                            var world = window.TFGame && typeof window.TFGame.getWorld === "function" ? window.TFGame.getWorld() : null;
+                            var clubs = world && world.clubs ? world.clubs.length : 120;
+                            var leagues = world && world.leagues ? world.leagues.length : 6;
+                            var players = window.TFGame && window.TFGame.state ? window.TFGame.state.players.length : 3000;
+                            openDialog("О TacticForge FM", "<p>Футбольный менеджер с локальной карьерой и симуляцией игрового мира.</p><p><b>" + clubs + "</b> клубов · <b>" + leagues + "</b> чемпионатов · <b>" + players.toLocaleString("ru-RU") + "</b> футболистов в базе.</p><p>Сохранения хранятся на устройстве. Экспортируйте резервную копию перед переносом игры.</p>");
+                          });
+                          byId("tf-menu-dialog-close").addEventListener("click", function () { dialog.hidden = true; });
+                          dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.hidden = true; });
+                          document.addEventListener("keydown", function (event) {
+                            if (event.key === "Escape") {
+                              if (!dialog.hidden) dialog.hidden = true;
+                            }
+                          });
+                          var importInput = byId("importSave");
+                          if (importInput && typeof importInput.onchange === "function") {
+                            var originalImportHandler = importInput.onchange;
+                            importInput.onchange = async function (event) {
+                              var previousCareerState = window.TFGame && window.TFGame.state;
+                              await originalImportHandler.call(this, event);
+                              if (window.TFGame && window.TFGame.state && window.TFGame.state !== previousCareerState) {
+                                closeMenu();
+                              }
+                            };
+                          }
+                          var saveDetail = byId("tf-menu-save-detail");
+                          var saveTitle = byId("tf-menu-save-title");
+                          if (saveDetail) saveDetail.textContent = getCareerSummary();
+                          if (saveTitle) saveTitle.textContent = "ПРОДОЛЖИТЬ КАРЬЕРУ";
+                          try {
+                            // Keep the game unobstructed while the manager form or club picker is active.
+                            if (localStorage.getItem("tf_new_career_create_manager") === "1" ||
+                                localStorage.getItem("tf_new_career_select_club") === "1") closeMenu();
+                          } catch (e) {}
+                          try {
+                            document.documentElement.classList.toggle("tf-reduced-motion", localStorage.getItem("tf_reduce_motion") === "1");
+                          } catch (e) {}
+                        })();
+                        </script>
+                        EOF
+              
+                        ASSETS_DIR="$ASSETS_DIR" python3 - <<'PY'
+                        import os
+                        from pathlib import Path
+              
+                        assets = Path(os.environ["ASSETS_DIR"])
+                        index_path = assets / "index.html"
+                        app_path = assets / "app.js"
+                        menu_block = Path("/tmp/tf_start_menu_block.html").read_text(encoding="utf-8")
+                        career_block_path = Path("/tmp/tf_career_match_block.html")
+                        if not career_block_path.is_file():
+                            raise SystemExit("Cannot find the FM rail and match integration source block.")
+                        career_block = career_block_path.read_text(encoding="utf-8")
+                        if not index_path.is_file():
+                            raise SystemExit("Cannot find app index.html for start menu injection: " + str(index_path))
+                        if not app_path.is_file():
+                            raise SystemExit("Cannot find the game app.js: " + str(app_path))
+              
+                        html = index_path.read_text(encoding="utf-8")
+                        if 'id="tf-career-match-script"' not in html:
+                            if "</body>" in html:
+                                html = html.replace("</body>", career_block + "\n</body>", 1)
+                            else:
+                                html += career_block
+                            print("Restored missing FM rail and match integration.")
+                        if 'id="tf-start-menu"' not in html:
+                            if "</body>" in html:
+                                html = html.replace("</body>", menu_block + "\n</body>", 1)
+                            else:
+                                html += menu_block
+                            print("Injected TacticForge FM start menu into:", index_path)
+                        else:
+                            # The source archive may already contain an older menu. Refresh its
+                            # script instead of silently keeping the stale confirmation handler.
+                            menu_marker = '<script id="tf-start-menu-script">'
+                            if menu_block.count(menu_marker) != 1 or html.count(menu_marker) != 1:
+                                raise SystemExit("Expected exactly one existing and one replacement start-menu script.")
+                            source_start = menu_block.find(menu_marker)
+                            source_end = menu_block.find("</script>", source_start)
+                            current_start = html.find(menu_marker)
+                            current_end = html.find("</script>", current_start)
+                            if source_start < 0 or source_end < 0 or current_start < 0 or current_end < 0:
+                                raise SystemExit("Could not locate the complete start-menu script for replacement.")
+                            replacement_script = menu_block[source_start:source_end + len("</script>")]
+                            html = html[:current_start] + replacement_script + html[current_end + len("</script>"):]
+                            print("Updated existing TacticForge FM start menu script:", index_path)
+                        if html.count('id="tf-career-match-script"') != 1:
+                            raise SystemExit("Expected exactly one FM career/match integration script.")
+                        if html.count('id="tf-start-menu-script"') != 1:
+                            raise SystemExit("Expected exactly one TacticForge start menu script.")
+                        index_path.write_text(html, encoding="utf-8")
+              
+                        app_js = app_path.read_text(encoding="utf-8")
+                        weekday_marker = "training=wd>=1&&wd<=5"
+                        if app_js.count(weekday_marker) != 2:
+                            raise SystemExit("Calendar must show the configured training sessions Monday through Friday.")
+                        if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in app_js:
+                            raise SystemExit("Training simulation must run once on weekdays and skip weekends.")
+                        print("Calendar and training engine both use the Monday-Friday training week.")
+              
+                        # Batch calendar progression: do not re-render the complete 3,000-player UI for every day.
+                        advance_function = """function advanceToDate(targetDate){
+                          var target = String(targetDate || "");
+                          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(target)) return false;
+                          var safety = 0;
+                          while (state.date < target && safety < 450) {
+                            var oldDate = state.date;
+                            runDate(oldDate);
+                            processTraining(oldDate);
+                            state.date = addDays(state.date, 1);
+                            state.week = Math.floor((new Date(state.date + 'T12:00:00Z') - new Date('2026-07-01T12:00:00Z')) / (7 * DAY)) + 1;
+                            if (oldDate.endsWith('30') && oldDate.slice(5, 7) === '06') {
+                              seasonReset(Number(oldDate.slice(0, 4)) + 1);
+                            }
+                            safety += 1;
+                          }
+                          save();
+                          renderAll();
+                          return state.date >= target;
+                        }
+                        """
           if "function advanceToDate(targetDate)" not in app_js:
               app_js = app_js.replace("function resetCareer(){", advance_function + "\nfunction resetCareer(){", 1)
           import re
