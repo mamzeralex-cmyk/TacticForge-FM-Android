@@ -4281,6 +4281,26 @@ jobs:
           missing_tactics_flow = [marker for marker in required_tactics_flow if marker not in tactics_js]
           if missing_tactics_flow:
               raise SystemExit("Tactical workspace or shared rail layout is incomplete: " + ", ".join(missing_tactics_flow))
+          order_start = tactics_js.find("const order = [")
+          order_end = tactics_js.find("];", order_start)
+          if order_start < 0 or order_end < 0:
+              raise SystemExit("Primary sidebar order array is missing.")
+          primary_order = (
+              'nav.querySelector(\'[data-page="home"]\')',
+              'nav.querySelector(\'[data-page="squad"]\')',
+              'nav.querySelector(\'[data-page="inbox"]\')',
+              'tacticsButton',
+              'nav.querySelector(\'[data-page="table"]\')',
+              'nav.querySelector(\'[data-page="calendar"]\')',
+              'nav.querySelector(\'[data-page="transfers"]\')'
+          )
+          order_source = tactics_js[order_start:order_end]
+          order_positions = [order_source.find(item) for item in primary_order]
+          if any(position < 0 for position in order_positions) or any(
+              order_positions[index] >= order_positions[index + 1]
+              for index in range(len(order_positions) - 1)
+          ):
+              raise SystemExit("Sidebar order does not match: Overview, Squad, Inbox, Tactics, Table, Calendar, Transfer Centre.")
           tactics_css_text = tactics_css_path.read_text(encoding="utf-8")
           required_rail_css = (
               "body.tf-fm-has-rail > .app",
