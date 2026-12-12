@@ -4930,6 +4930,22 @@ jobs:
                       " (literal source matches: " + str(count) + ")"
                   )
 
+              if label == "fixed live HUD outside the scroll viewport":
+                  # Source archives may use a different .tf-cm-bar declaration.
+                  # Add a narrowly scoped final override instead of relying on exact CSS text.
+                  hud_override = """<style id="tf-live-hud-layout-override">
+          #tf-live-stage .tf-cm-bar {
+            position: relative !important;
+            top: auto !important;
+            z-index: 20 !important;
+            flex: 0 0 auto !important;
+          }
+          </style>"""
+                  if hud_override not in source:
+                      if "</body>" in source:
+                          return source.replace("</body>", hud_override + "\\n</body>", 1)
+                      return source + "\\n" + hud_override
+
               raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
 
           html = replace_match_ui_once(
