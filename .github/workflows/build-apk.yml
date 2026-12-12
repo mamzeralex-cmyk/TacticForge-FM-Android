@@ -650,8 +650,34 @@ jobs:
               display: none !important;
             }
             @media (max-width: 860px) {
-              .top .topmeta .tf-top-actions { gap: 5px !important; margin-left: 4px !important; }
-              .top .topmeta .tf-top-actions button { min-height: 31px !important; padding: 6px 8px !important; font-size: 9px !important; }
+              /* In landscape phone width, put actions on a separate row below the date. */
+              .top .topmeta {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                row-gap: 6px !important;
+              }
+              .top .topmeta #topDate {
+                flex: 0 0 auto !important;
+                white-space: nowrap !important;
+              }
+              .top .topmeta .tf-top-actions {
+                flex: 0 0 100% !important;
+                width: 100% !important;
+                display: flex !important;
+                justify-content: flex-end !important;
+                gap: 5px !important;
+                margin-left: 0 !important;
+              }
+              .top .topmeta .tf-top-actions button {
+                flex: 0 0 auto !important;
+                min-height: 31px !important;
+                padding: 6px 8px !important;
+                font-size: 9px !important;
+              }
+              .top .topmeta .tf-top-actions #nextEvent {
+                margin-left: auto !important;
+              }
             }
             @media (max-width: 620px) {
               .top { flex-wrap: wrap !important; }
