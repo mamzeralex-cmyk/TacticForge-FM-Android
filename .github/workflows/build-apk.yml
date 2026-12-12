@@ -2007,6 +2007,22 @@ jobs:
                 return false;
               }
 
+              if (String(state.date) < String(fixture.date)) {
+                if (typeof api.advanceToDate === "function") {
+                  if (!api.advanceToDate(fixture.date)) return false;
+                } else if (typeof api.advanceDay === "function") {
+                  var dateSafety = 0;
+                  while (api.state && String(api.state.date) < String(fixture.date) && dateSafety < 400) {
+                    api.advanceDay();
+                    dateSafety += 1;
+                  }
+                }
+                state = api.state;
+                games = state.schedule[currentCareerFixture.leagueId] || [];
+                fixture = games.find(function (match) { return match.id === currentCareerFixture.id; });
+                if (!fixture || fixture.played || String(state.date) !== String(fixture.date)) return false;
+              }
+
               var managedGoals = Number(snapshot.score.home) || 0;
               var opponentGoals = Number(snapshot.score.away) || 0;
               fixture.homeGoals = currentCareerFixture.managedIsHome ? managedGoals : opponentGoals;
@@ -3369,8 +3385,32 @@ jobs:
 
           PY
           node --check "$ASSETS_DIR/app.js"
+          node --check "$ASSETS_DIR/data/world.js"
           node --check /tmp/tf-career-match-script.js
           node --check /tmp/tf-start-menu-script.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+          assets = Path(os.environ["ASSETS_DIR"])
+          html = (assets / "index.html").read_text(encoding="utf-8")
+          required_ids = (
+              "tf-start-menu", "tf-start-menu-script",
+              "tf-fm-rail", "tfCareerNavGroup",
+              "tf-career-match-modal", "tf-career-match-script",
+              "tfNavHub", "tfNavTactics", "tfNavMatch",
+              "tfStart2DBtn", "tfCmToggle", "tfCmClose", "tfCareerCanvas",
+              "tfPlayerProfileScreen"
+          )
+          missing = [item for item in required_ids if not re.search(r'id="' + re.escape(item) + r'"', html)]
+          if missing:
+              raise SystemExit("Required UI elements missing from final HTML: " + ", ".join(missing))
+          for script_id in ("tf-start-menu-script", "tf-career-match-script"):
+              matches = re.findall(r'<script\b[^>]*id="' + re.escape(script_id) + r'"', html)
+              if len(matches) != 1:
+                  raise SystemExit("Expected exactly one instance of " + script_id)
+          print("Final HTML integration check passed:", len(required_ids), "required UI elements.")
+          PY
 
       - name: Configure persistent APK signing and version
         env:
