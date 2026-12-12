@@ -1756,6 +1756,110 @@ jobs:
               #tf-live-stage .tf-live-control-drawer > summary { min-height:28px; }
               #tf-live-stage .tf-cm-log { max-height:64px; }
             }
+            <style id="tf-match-compact-header-override">
+            /* Compact match headers to keep the 2D pitch dominant, matching the supplied reference. */
+            #tf-career-match-modal .tf-cm-topbar {
+              gap: 5px !important;
+              padding: 4px 7px !important;
+              margin-bottom: 4px !important;
+            }
+            #tf-career-match-modal .tf-cm-title-wrap { gap: 1px !important; min-width: 0 !important; }
+            #tf-career-match-modal .tf-cm-title { font-size: 12px !important; line-height: 1.1 !important; }
+            #tf-career-match-modal .tf-cm-sub { font-size: 9px !important; line-height: 1.1 !important; }
+            #tf-career-match-modal .tf-cm-actions { gap: 4px !important; }
+            #tf-career-match-modal .tf-cm-actions button {
+              min-height: 27px !important;
+              padding: 4px 7px !important;
+              font-size: 9px !important;
+              line-height: 1 !important;
+            }
+            #tf-live-stage .tf-cm-bar {
+              display: flex !important;
+              flex-wrap: nowrap !important;
+              align-items: center !important;
+              gap: 4px !important;
+              min-height: 32px !important;
+              margin: 0 0 4px !important;
+              padding: 2px 5px !important;
+              border-radius: 6px !important;
+              overflow: hidden !important;
+            }
+            #tf-live-stage .tf-cm-bar > button {
+              flex: 0 0 auto !important;
+              min-width: 0 !important;
+              min-height: 24px !important;
+              padding: 3px 6px !important;
+              border-radius: 5px !important;
+              font-size: 9px !important;
+              line-height: 1 !important;
+              white-space: nowrap !important;
+            }
+            #tf-live-stage .tf-cm-score {
+              display: flex !important;
+              flex: 0 1 auto !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 4px !important;
+              min-width: 0 !important;
+              max-width: 62% !important;
+              padding: 2px 6px !important;
+              border-radius: 5px !important;
+              font-size: 10px !important;
+              line-height: 1.1 !important;
+              white-space: nowrap !important;
+              overflow: hidden !important;
+            }
+            #tf-live-stage .tf-cm-score span { min-width: 0 !important; white-space: nowrap !important; }
+            #tf-live-stage #tfLiveHome,
+            #tf-live-stage #tfLiveAway {
+              max-width: clamp(34px, 11vw, 108px) !important;
+              overflow: hidden !important;
+              text-overflow: ellipsis !important;
+            }
+            #tf-live-stage #tfLiveScore,
+            #tf-live-stage #tfLiveMin { flex: 0 0 auto !important; }
+            #tf-live-stage .tf-cm-status {
+              flex: 0 1 auto !important;
+              min-width: 0 !important;
+              max-width: 14% !important;
+              margin-left: auto !important;
+              overflow: hidden !important;
+              text-overflow: ellipsis !important;
+              font-size: 8px !important;
+              line-height: 1 !important;
+              white-space: nowrap !important;
+              text-align: right !important;
+            }
+            @media (orientation:landscape) and (max-height:520px) {
+              #tf-career-match-modal .tf-cm-topbar {
+                flex-wrap: nowrap !important;
+                gap: 3px !important;
+                padding: 3px 5px !important;
+                margin-bottom: 3px !important;
+              }
+              #tf-career-match-modal .tf-cm-title { font-size: 10px !important; }
+              #tf-career-match-modal .tf-cm-sub { font-size: 7px !important; }
+              #tf-career-match-modal .tf-cm-actions { gap: 3px !important; }
+              #tf-career-match-modal .tf-cm-actions button {
+                min-height: 23px !important;
+                padding: 3px 5px !important;
+                font-size: 8px !important;
+              }
+              #tf-live-stage .tf-cm-bar {
+                gap: 3px !important;
+                min-height: 28px !important;
+                margin-bottom: 3px !important;
+                padding: 1px 4px !important;
+              }
+              #tf-live-stage .tf-cm-bar > button {
+                min-height: 22px !important;
+                padding: 2px 5px !important;
+                font-size: 8px !important;
+              }
+              #tf-live-stage .tf-cm-score { gap: 3px !important; padding: 1px 5px !important; font-size: 9px !important; }
+              #tf-live-stage .tf-cm-status { font-size: 7px !important; max-width: 13% !important; }
+            }
+            </style>
             .tf-live-tools {
               display: grid;
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -5834,6 +5938,11 @@ jobs:
               '#tf-live-stage:not(.hidden)',
               '#tf-live-stage .tf-cm-bar',
               '#tf-live-stage .tf-live-scroll-area',
+              'id="tf-match-compact-header-override"',
+              '#tf-live-stage .tf-cm-bar > button',
+              'min-height: 28px !important;',
+              'max-width: clamp(34px, 11vw, 108px) !important;',
+              'text-overflow: ellipsis !important;'
               'position: relative;',
               'modal.scrollTop = 0;',
               'liveScrollArea.scrollTop = 0;',
