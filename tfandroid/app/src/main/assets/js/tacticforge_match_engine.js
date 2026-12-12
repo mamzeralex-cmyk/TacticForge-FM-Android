@@ -1392,7 +1392,7 @@
     if (!intended) return;
     var passer = action && action.passer;
     var interceptor = null;
-    var interceptionDistance = 21;
+    var interceptionDistance = 26;
     for (var i = 0; i < this.players.length; i += 1) {
       var candidate = this.players[i];
       if (candidate.side === intended.side || candidate.role === "GK") continue;
@@ -1405,9 +1405,9 @@
     if (interceptor) {
       var passerSkill = passer ? (passer.passing * 0.70 + passer.vision * 0.30) : 72;
       var controlSkill = intended.firstTouch * 0.65 + intended.decisions * 0.35;
-      var interceptionChance = clamp(0.17 +
-        (interceptor.tackling - controlSkill) * 0.003 +
-        (76 - passerSkill) * 0.0015, 0.035, 0.38);
+      var interceptionChance = clamp(0.19 +
+        (interceptor.tackling - controlSkill) * 0.0032 +
+        (74 - passerSkill) * 0.0014, 0.04, 0.42);
       if (Math.random() < interceptionChance) {
         this.ball.ownerId = interceptor.id;
         this.dribbleTimer = 0;
@@ -1514,12 +1514,19 @@
       }
     }
 
-    if (closestOpponent && pressureDistance < 22) {
+    if (closestOpponent && pressureDistance < 34) {
       var defensiveSkill = closestOpponent.tackling * 0.58 +
         closestOpponent.workRate * 0.24 + closestOpponent.positioning * 0.18;
       var protectionSkill = owner.dribbling * 0.42 +
         owner.firstTouch * 0.30 + owner.strength * 0.16 + owner.decisions * 0.12;
-      var duelRate = clamp(0.105 + (defensiveSkill - protectionSkill) * 0.0014, 0.045, 0.19);
+      var defensiveInstructions = this.tactics[closestOpponent.side] &&
+        this.tactics[closestOpponent.side].instructions;
+      var tackleStyle = defensiveInstructions && defensiveInstructions.defence
+        ? defensiveInstructions.defence.tackling : "";
+      var tackleStyleBonus = tackleStyle === "aggressive" ? 0.035 :
+        (tackleStyle === "stay" ? -0.025 : 0);
+      var duelRate = clamp(0.13 + (defensiveSkill - protectionSkill) * 0.0015 +
+        tackleStyleBonus, 0.06, 0.23);
       var tackleChance = 1 - Math.exp(-duelRate * dt * this.timeScale);
       if (Math.random() < tackleChance) {
         this.ball.ownerId = closestOpponent.id;
@@ -1530,7 +1537,7 @@
       }
     }
 
-    var underPressure = pressureDistance < Math.max(28, profile.pressRadius * 0.28);
+    var underPressure = pressureDistance < Math.max(34, profile.pressRadius * 0.30);
     var decisionLevel = (owner.vision + owner.decisions) / 200;
     var passDelay = profile.passInterval * clamp(1.16 - (decisionLevel - 0.50) * 0.36,
       0.84, 1.18);
@@ -1743,7 +1750,8 @@
           var teammate=self.players[otherIndex];
           if(teammate.side!==side||teammate.id===player.id||teammate.role==="GK")continue;
           var awayX=player.x-teammate.x,awayY=player.y-teammate.y;
-          var awayDistance=Math.hypot(awayX,awayY),safeDistance=42;
+          var awayDistance=Math.hypot(awayX,awayY);
+          var safeDistance=clamp(self.pitchHeight*0.11,44,50);
           if(awayDistance>=safeDistance)continue;
           if(awayDistance<0.5){
             var fallbackAngle=playerIndex<otherIndex?Math.PI/2:-Math.PI/2;
@@ -1773,8 +1781,8 @@
   };
 
   MatchEngine.prototype.resolvePlayerOverlaps = function () {
-    var teammateDistance = 25;
-    var opponentDistance = 27;
+    var teammateDistance = 31;
+    var opponentDistance = 31;
     for (var pass = 0; pass < 8; pass += 1) {
       for (var i = 0; i < this.players.length; i += 1) {
         var a = this.players[i];
@@ -1839,9 +1847,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.7.0-matchday-widefield";
+  MatchEngine.prototype.aiVersion = "0.8.0-defensive-balance";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.7.0-matchday-widefield";
+  global.TacticForgeMatchEngine.version = "0.8.0-defensive-balance";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2838,9 +2838,13 @@ jobs:
                 ? engine.setSelectedPlayer(nearest.id) : nearest;
               if (!selected) return;
               var clubName = selected.side === "home" ? currentClub : currentRival.name;
-              var roleName = selected.tacticalRole || selected.role || "—";
-              selectedPlayerInfoEl.textContent =
-                "#" + selected.number + " · " + selected.name + " · " + roleName +
+              var playerName = String(selected.name || selected.role || "Футболист").trim();
+              var roleName = String(selected.tacticalRole || selected.role || selected.slot || "—").trim();
+              var identityParts = ["#" + selected.number, playerName];
+              if (roleName && roleName.toLocaleLowerCase() !== playerName.toLocaleLowerCase()) {
+                identityParts.push(roleName);
+              }
+              selectedPlayerInfoEl.textContent = identityParts.join(" · ") +
                 " · " + clubName + " · Рейтинг " + Math.round(Number(selected.rating) || 0);
               selectedPlayerInfoEl.classList.add("is-selected");
             }

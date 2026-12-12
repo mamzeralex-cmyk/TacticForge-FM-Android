@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.7.0-matchday-widefield', 'Matchday widefield engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.8.0-defensive-balance', 'Defensive balance engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -215,6 +215,54 @@ assert(renderedLabels.includes(String(spacingPair[0].number)),
 
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
+
+const duelProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Duel Home', 78),
+  awayPlayers: team('Duel Away', 74)
+});
+const duelCarrier = duelProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const duelDefender = duelProbe.players.find((player) => player.side === 'away' && player.role === 'CB');
+assert(duelCarrier && duelDefender, 'A striker and centre-back must be available for a tackle test.');
+duelCarrier.x = 520; duelCarrier.y = 250;
+duelCarrier.targetX = 520; duelCarrier.targetY = 250;
+duelCarrier.dribbling = 35; duelCarrier.firstTouch = 35;
+duelCarrier.strength = 35; duelCarrier.decisions = 35;
+duelDefender.x = 545; duelDefender.y = 250;
+duelDefender.targetX = 545; duelDefender.targetY = 250;
+duelDefender.tackling = 100; duelDefender.workRate = 100; duelDefender.positioning = 100;
+duelProbe.players.filter((player) => player.side === 'away' && player.id !== duelDefender.id)
+  .forEach((player, index) => { player.x = 820 + (index % 3) * 24; player.y = 70 + (index % 5) * 78; });
+duelProbe.ball.ownerId = duelCarrier.id;
+duelProbe.ball.x = duelCarrier.x; duelProbe.ball.y = duelCarrier.y;
+duelProbe.updateBall(0.05);
+assert.equal(duelProbe.ball.ownerId, duelDefender.id,
+  'A strong defender in close contact must be able to win the ball.');
+
+const interceptionProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Pass Home', 78),
+  awayPlayers: team('Pass Away', 74)
+});
+const interceptionPasser = interceptionProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+const interceptionTarget = interceptionProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const interceptor = interceptionProbe.players.find((player) => player.side === 'away' && player.role === 'CB');
+assert(interceptionPasser && interceptionTarget && interceptor,
+  'A passer, receiver and opposing defender must be available for an interception test.');
+interceptionPasser.passing = 35; interceptionPasser.vision = 35;
+interceptionTarget.firstTouch = 35; interceptionTarget.decisions = 35;
+interceptor.tackling = 100;
+interceptionProbe.ball.inFlight = true;
+interceptionProbe.ball.passToId = interceptionTarget.id;
+interceptionProbe.ball.x = 520; interceptionProbe.ball.y = 250;
+interceptor.x = 520; interceptor.y = 250;
+interceptionProbe.pendingAction = {
+  type: 'pass', passer: interceptionPasser, target: interceptionTarget
+};
+interceptionProbe.resolveBallArrival();
+assert.equal(interceptionProbe.ball.ownerId, interceptor.id,
+  'A defender positioned on the passing lane must be able to intercept a poor pass.');
+
 engine.performPass(passer);
 assert(engine.ball.inFlight, 'A selected pass should enter the ball-flight state.');
 assert(engine.pendingAction && engine.pendingAction.type === 'pass',
