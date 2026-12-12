@@ -854,7 +854,8 @@
     page.addEventListener('click', (event) => {
       const tab = event.target.closest('[data-tft-tab]');
       if (tab) { activeTab = tab.getAttribute('data-tft-tab'); renderTabs(); renderControls(); return; }
-      const marker = event.target.closest('[data-tft-slot]');
+      const clickTarget = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+      const marker = clickTarget && clickTarget.closest ? clickTarget.closest('[data-tft-slot]') : null;
       if (marker) {
         if (Date.now() < ignoreMarkerClickUntil) return;
         selectedSlot = marker.getAttribute('data-tft-slot');
@@ -893,21 +894,37 @@
       else if (target.matches('[data-slot-player], [data-slot-role]')) onPlayerChange(target);
     });
     const pitch = $('.tft-pitch', page);
+    // A light finger drift must remain a tap. Only start dragging after the
+    // pointer has moved a visible distance; otherwise the marker click opens
+    // the role picker on Android WebView.
+    const DRAG_THRESHOLD = 9;
     pitch.addEventListener('pointerdown', (event) => {
-      const marker = event.target.closest('[data-tft-slot]');
+      const target = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+      const marker = target && target.closest ? target.closest('[data-tft-slot]') : null;
       if (!marker) return;
       ignoreMarkerClickUntil = 0;
-      dragging = { slot: marker.getAttribute('data-tft-slot'), pointerId: event.pointerId, moved: false };
+      dragging = {
+        slot: marker.getAttribute('data-tft-slot'),
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false
+      };
       if (marker.setPointerCapture) marker.setPointerCapture(event.pointerId);
     });
     pitch.addEventListener('pointermove', (event) => {
       if (!dragging || dragging.pointerId !== event.pointerId) return;
+      const dx = event.clientX - dragging.startX;
+      const dy = event.clientY - dragging.startY;
+      if (!dragging.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      dragging.moved = true;
       const marker = pitch.querySelector('[data-tft-slot="' + dragging.slot + '"]');
       if (!marker) return;
       const rect = pitch.getBoundingClientRect();
       const x = clamp((event.clientX - rect.left) / rect.width * 100, 4, 96);
       const y = clamp((event.clientY - rect.top) / rect.height * 100, 5, 95);
-      marker.style.left = x + '%'; marker.style.top = y + '%'; dragging.moved = true;
+      marker.style.left = x + '%';
+      marker.style.top = y + '%';
       ensureTactics().positions[dragging.slot] = { x, y };
     });
     pitch.addEventListener('pointerup', (event) => {
@@ -915,7 +932,7 @@
       if (dragging.moved) {
         dirty = true;
         save();
-        ignoreMarkerClickUntil = Date.now() + 350;
+        ignoreMarkerClickUntil = Date.now() + 450;
       }
       dragging = null;
     });
