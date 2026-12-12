@@ -2750,6 +2750,7 @@ jobs:
                 clubs: "Клубы и лиги",
                 squad: "Состав",
                 training: "Тренировки",
+                opponent: "Анализ соперника",
                 calendar: "Расписание",
                 table: "Турнирная таблица",
                 transfers: "Трансферы",
@@ -2762,6 +2763,7 @@ jobs:
                 home: "Обзор",
                 clubs: "Клубы",
                 squad: "Состав",
+                opponent: "Анализ",
                 calendar: "Календарь",
                 table: "Таблица",
                 transfers: "Трансферы",
@@ -4064,7 +4066,7 @@ jobs:
               html = index_path.read_text(encoding="utf-8")
 
               profile_source = Path("diagnostics/recovered-2.5.1/assets")
-              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css"):
+              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css"):
                   source_file = profile_source / filename
                   if not source_file.is_file():
                       raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -4083,7 +4085,8 @@ jobs:
               transfer_style = '<link rel="stylesheet" href="./tf-transfer-center.css">'
               finance_style = '<link rel="stylesheet" href="./tf-club-finance.css">'
               training_style = '<link rel="stylesheet" href="./tf-training-center.css">'
-              for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style):
+              opponent_style = '<link rel="stylesheet" href="./tf-opponent-analysis.css">'
+              for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, opponent_style):
                   if style_tag not in html:
                       if "</head>" not in html:
                           raise SystemExit("Cannot install manager communication styles: </head> is missing.")
@@ -4094,11 +4097,13 @@ jobs:
               profile_script = '<script src="./tf-manager-profile.js"></script>'
               inbox_script = '<script src="./tf-inbox.js"></script>'
               tactics_script = '<script src="./tf-tactics.js"></script>'
+              opponent_script = '<script src="./tf-opponent-analysis.js"></script>'
               html = html.replace(profile_script, "")
               html = html.replace(inbox_script, "")
               html = html.replace(tactics_script, "")
+              html = html.replace(opponent_script, "")
               rail_marker = '<script id="tf-career-match-script">'
-              modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n"
+              modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n"
               if rail_marker in html:
                   html = html.replace(rail_marker, modules + rail_marker, 1)
               elif "</body>" in html:
@@ -4119,6 +4124,8 @@ jobs:
           test -s "$ASSETS_DIR/tf-transfer-center.css"
           test -s "$ASSETS_DIR/tf-club-finance.css"
           test -s "$ASSETS_DIR/tf-training-center.css"
+          test -s "$ASSETS_DIR/tf-opponent-analysis.js"
+          test -s "$ASSETS_DIR/tf-opponent-analysis.css"
           test -s "$ASSETS_DIR/tf-settings.css"
           test -s "$ASSETS_DIR/tf-settings.js"
           node --check "$ASSETS_DIR/tf-settings.js"
@@ -4126,6 +4133,7 @@ jobs:
           node --check "$ASSETS_DIR/tf-manager-profile.js"
           node --check "$ASSETS_DIR/tf-inbox.js"
           node --check "$ASSETS_DIR/tf-tactics.js"
+          node --check "$ASSETS_DIR/tf-opponent-analysis.js"
           node --check "$ASSETS_DIR/js/tacticforge_match_engine.js"
 
       - name: Add TacticForge FM start screen
@@ -4948,11 +4956,24 @@ jobs:
           profile_script_tag = '<script src="./tf-manager-profile.js"></script>'
           inbox_script_tag = '<script src="./tf-inbox.js"></script>'
           tactics_script_tag = '<script src="./tf-tactics.js"></script>'
+          opponent_script_tag = '<script src="./tf-opponent-analysis.js"></script>'
           rail_script_tag = '<script id="tf-career-match-script">'
-          if profile_script_tag not in html or inbox_script_tag not in html or tactics_script_tag not in html:
-              raise SystemExit("Manager profile, inbox or tactical module script is missing.")
-          if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(tactics_script_tag) < html.find(rail_script_tag)):
-              raise SystemExit("Manager profile, inbox and tactical modules must load before the FM rail router.")
+          if profile_script_tag not in html or inbox_script_tag not in html or tactics_script_tag not in html or opponent_script_tag not in html:
+              raise SystemExit("Manager profile, inbox, tactical or opponent-analysis module script is missing.")
+          if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(tactics_script_tag) < html.find(opponent_script_tag) < html.find(rail_script_tag)):
+              raise SystemExit("Opponent-analysis module must load after tactics and before the FM rail router.")
+          opponent_js_path = assets / "tf-opponent-analysis.js"
+          opponent_css_path = assets / "tf-opponent-analysis.css"
+          if not opponent_js_path.is_file() or not opponent_css_path.is_file():
+              raise SystemExit("Opponent-analysis module files were not copied into Android assets.")
+          opponent_js = opponent_js_path.read_text(encoding="utf-8")
+          opponent_css = opponent_css_path.read_text(encoding="utf-8")
+          for marker in ("page-opponent", "data-page", "tfOpponentAnalysisContent", "state.schedule", "state.standings", "state.players"):
+              if marker not in opponent_js:
+                  raise SystemExit("Opponent-analysis module is incomplete: " + marker)
+          for marker in (".tf-opponent-page", ".tf-opponent-metrics", ".tf-opponent-match", ".tf-opponent-player-grid"):
+              if marker not in opponent_css:
+                  raise SystemExit("Opponent-analysis stylesheet is incomplete: " + marker)
           profile_js_path = assets / "tf-manager-profile.js"
           profile_css_path = assets / "tf-manager-profile.css"
           if not profile_js_path.is_file() or not profile_css_path.is_file():
