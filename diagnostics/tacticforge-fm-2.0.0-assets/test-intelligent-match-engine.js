@@ -93,11 +93,11 @@ const nearestAway = away.filter((player) => player.role !== 'GK')
   .sort((a, b) => Math.hypot(a.x - engine.ball.x, a.y - engine.ball.y) -
     Math.hypot(b.x - engine.ball.x, b.y - engine.ball.y));
 assert.equal(nearestAway.length, 10);
-const firstPressDistance = Math.hypot(
+const firstPressTargetDistance = Math.hypot(
   nearestAway[0].targetX - engine.ball.x, nearestAway[0].targetY - engine.ball.y
 );
-assert(firstPressDistance >= 22 && firstPressDistance <= 40,
-  'The first defender should actively close down the ball carrier without overlapping the ball carrier marker.');
+assert(firstPressTargetDistance < 2,
+  'The first defender should target the ball carrier; the collision resolver keeps the actual player markers separated.');
 assert(pressProfile.pressPlayers >= 2, 'The selected pressing plan should use coordinated pressure.');
 const coverPressers = nearestAway.slice(1, 3);
 assert(coverPressers.every((player) =>
