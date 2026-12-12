@@ -63,3 +63,120 @@
 @media(max-width:900px){.tfm-form-layout{grid-template-columns:1fr}.tfm-form-intro{min-height:180px}.tfm-intro-stamp{left:auto;right:25px;bottom:23px;text-align:right;font-size:24px}.tfm-details-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.tfm-page-heading{margin-bottom:11px}.tfm-page-mark{width:42px;height:42px;border-radius:12px;font-size:14px}.tfm-form-layout{gap:9px}.tfm-form-intro{min-height:165px;padding:19px;border-radius:15px}.tfm-form-intro h3{margin:12px 0 8px;font-size:26px}.tfm-form-intro p{max-width:70%;font-size:10px}.tfm-intro-stamp{right:18px;bottom:17px;font-size:19px}.tfm-form-panel{padding:14px;border-radius:15px}.tfm-fields-grid{gap:9px}.tfm-field input,.tfm-field select{min-height:40px;padding:9px;font-size:11px}.tfm-profile-hero{grid-template-columns:1fr;gap:9px}.tfm-manager-id-card{min-height:300px;padding:15px}.tfm-manager-portrait{width:124px;height:124px;margin:16px 0 10px}.tfm-profile-summary{padding:17px;border-radius:15px}.tfm-profile-summary h3{font-size:26px}.tfm-details-grid{gap:7px;margin-top:9px}.tfm-detail-card{padding:11px}.tfm-detail-card b{font-size:12px}.tfm-form-actions{align-items:flex-start;flex-direction:column}.tfm-form-actions .tfm-primary-button{width:100%}}
 @media(max-width:360px){.tfm-fields-grid{grid-template-columns:1fr}.tfm-details-grid{grid-template-columns:1fr 1fr}.tfm-avatar-preview{width:58px;height:58px;flex-basis:58px}.tfm-profile-chips{gap:5px}.tfm-profile-chips span{font-size:8px}}
+
+
+/* Manager career desk: compact landscape profile, career indicators and real actions. */
+.tfm-career-overview,.tfm-board-card,.tfm-actions-card,.tfm-activity-card{min-width:0;margin-top:11px;padding:13px;border:1px solid rgba(112,157,201,.18);border-radius:14px;background:linear-gradient(150deg,#12243a,#0d1a2c);box-shadow:0 12px 28px rgba(0,0,0,.13)}
+.tfm-career-overview-head,.tfm-management-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tfm-career-overview-head h3,.tfm-management-heading h3{margin:3px 0 0;color:#f0f6ff;font-size:15px;font-weight:900;letter-spacing:-.025em}
+.tfm-employment-status,.tfm-activity-count{flex:0 0 auto;padding:6px 9px;border:1px solid rgba(75,197,146,.24);border-radius:999px;background:rgba(41,145,102,.12);color:#83e5b7;font-size:8px;font-weight:950;letter-spacing:.08em}
+.tfm-employment-status.is-paused{border-color:rgba(231,167,93,.3);background:rgba(151,93,33,.14);color:#f0c17f}
+.tfm-career-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.tfm-career-tiles article{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid rgba(119,153,190,.13);border-radius:9px;background:rgba(4,17,31,.45)}
+.tfm-career-tiles article>span{color:#86a3c4;font-size:8px;font-weight:900;letter-spacing:.08em}
+.tfm-career-tiles article>b{overflow:hidden;color:#f0f6ff;font-size:17px;font-weight:950;text-overflow:ellipsis;white-space:nowrap}
+.tfm-career-tiles article>small{overflow:hidden;color:#849bb7;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.tfm-resigned-notice{margin-top:9px;padding:9px 11px;border:1px solid rgba(225,172,105,.27);border-radius:9px;background:rgba(146,92,34,.12);color:#e9c48e;font-size:10px;line-height:1.5}
+.tfm-management-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:10px;margin-top:10px;align-items:stretch}
+.tfm-board-card,.tfm-actions-card{margin-top:0}
+.tfm-management-mark{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(101,176,223,.22);border-radius:9px;background:rgba(70,139,194,.1);color:#87c8f2;font-size:15px}
+.tfm-manager-meter{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.tfm-manager-meter>div{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#a8bbd4;font-size:9px}
+.tfm-manager-meter>div b{color:#dcecff;font-size:10px;font-weight:900}
+.tfm-manager-meter>i{display:block;height:7px;overflow:hidden;border-radius:999px;background:rgba(113,145,181,.16)}
+.tfm-manager-meter>i>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2c8eaf,#61d7a2);transition:width .25s ease}
+.tfm-manager-meter.reputation>i>span{background:linear-gradient(90deg,#5879c8,#9c91ed)}
+.tfm-board-card>p{margin:9px 0 0;color:#8098b6;font-size:9px;line-height:1.5}
+.tfm-action-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tfm-action-button{display:flex;align-items:center;gap:7px;min-width:0;min-height:66px;padding:9px;border:1px solid rgba(112,157,201,.17);border-radius:10px;background:linear-gradient(145deg,rgba(30,58,86,.74),rgba(12,28,47,.9));color:#edf5ff;text-align:left;cursor:pointer;transition:border-color .15s ease,transform .15s ease,background .15s ease}
+.tfm-action-button:active{transform:translateY(1px)}
+.tfm-action-button:hover,.tfm-action-button:focus-visible{border-color:rgba(103,190,224,.55);outline:none}
+.tfm-action-button>span:nth-child(2){display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.tfm-action-button b{color:#f0f6ff;font-size:9px;font-weight:950;line-height:1.25}
+.tfm-action-button small{color:#8da7c3;font-size:7px;line-height:1.4}
+.tfm-action-button i{flex:0 0 auto;color:#83c9e8;font-size:18px;font-style:normal}
+.tfm-action-icon{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:8px;background:rgba(86,167,217,.12);color:#96d8fa;font-size:13px}
+.tfm-action-button.is-warning{border-color:rgba(215,123,128,.25);background:linear-gradient(145deg,rgba(80,39,55,.52),rgba(32,23,42,.86))}
+.tfm-action-button.is-warning .tfm-action-icon{background:rgba(197,89,109,.14);color:#f0a0aa}
+.tfm-action-button.is-return{border-color:rgba(87,197,147,.3);background:linear-gradient(145deg,rgba(30,81,69,.55),rgba(13,40,44,.88))}
+.tfm-action-button:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.6)}
+.tfm-activity-card{margin-top:10px}
+.tfm-activity-entry{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid rgba(112,157,201,.1)}
+.tfm-activity-entry:first-child{border-top:0}
+.tfm-activity-entry>span{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid rgba(112,157,201,.16);border-radius:8px;background:rgba(82,146,193,.1);color:#92cbee;font-size:12px}
+.tfm-activity-entry>div{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.tfm-activity-entry>div b{overflow:hidden;color:#e5efff;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.tfm-activity-entry>div small{display:-webkit-box;overflow:hidden;color:#8199b7;font-size:8px;line-height:1.4;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tfm-activity-entry time{flex:0 0 auto;color:#7187a4;font-size:7px}
+.tfm-activity-empty{padding:8px 2px;color:#8198b4;font-size:9px}
+.tfm-action-backdrop{position:fixed;inset:0;z-index:100500;display:grid;place-items:center;overflow:auto;padding:15px;background:rgba(3,8,16,.78);backdrop-filter:blur(7px)}
+.tfm-action-dialog{width:min(100%,520px);max-height:min(90vh,680px);overflow:auto;padding:18px;border:1px solid rgba(111,178,221,.3);border-radius:15px;background:linear-gradient(155deg,#172b44,#0b1729 72%);box-shadow:0 26px 80px rgba(0,0,0,.5);color:#edf4ff}
+.tfm-dialog-top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#7eb9e6;font-size:8px;font-weight:950;letter-spacing:.13em}
+.tfm-dialog-close{display:grid;place-items:center;width:29px;height:29px;border:1px solid rgba(130,163,198,.18);border-radius:8px;background:rgba(255,255,255,.04);color:#dceaff;font-size:18px;cursor:pointer}
+.tfm-action-dialog h3{margin:11px 0 8px;color:#fff;font-size:21px;font-weight:950;letter-spacing:-.035em}
+.tfm-dialog-lead{margin:0 0 12px;color:#aabbd2;font-size:10px;line-height:1.6}
+.tfm-dialog-warning{margin:10px 0;padding:9px 10px;border:1px solid rgba(226,179,107,.22);border-radius:8px;background:rgba(151,98,37,.1);color:#e3c18d;font-size:9px;line-height:1.5}
+.tfm-dialog-form{display:grid;gap:10px}
+.tfm-dialog-form label{display:grid;gap:6px;color:#a7bbd5;font-size:9px;font-weight:850}
+.tfm-dialog-form label small{display:inline;color:#7890ad;font-weight:500}
+.tfm-dialog-form select,.tfm-dialog-form textarea{width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid rgba(127,164,203,.22);border-radius:8px;background:#091629;color:#edf4ff;font:inherit;font-size:10px;outline:none}
+.tfm-dialog-form textarea{min-height:75px;resize:vertical;line-height:1.5}
+.tfm-dialog-form select:focus,.tfm-dialog-form textarea:focus{border-color:#69b7ec;box-shadow:0 0 0 3px rgba(105,183,236,.1)}
+.tfm-dialog-primary,.tfm-dialog-secondary,.tfm-dialog-danger{min-height:38px;padding:9px 13px;border:1px solid rgba(84,193,157,.34);border-radius:9px;background:linear-gradient(100deg,#14846f,#28b68d);color:#fff;font-size:10px;font-weight:950;cursor:pointer}
+.tfm-dialog-secondary{border-color:rgba(132,163,199,.22);background:#263b55;color:#dce8f8}
+.tfm-dialog-danger{border-color:rgba(216,112,123,.34);background:linear-gradient(100deg,#a84155,#c45b6c)}
+.tfm-dialog-primary:disabled,.tfm-dialog-secondary:disabled,.tfm-dialog-danger:disabled{opacity:.48;cursor:wait}
+.tfm-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:13px}
+.tfm-dialog-result{padding:12px;border:1px solid rgba(77,193,144,.25);border-radius:10px;background:rgba(30,111,81,.12)}
+.tfm-dialog-result.is-warning{border-color:rgba(223,169,96,.28);background:rgba(143,94,35,.12)}
+.tfm-dialog-result>b{color:#8ce5b5;font-size:13px;font-weight:950}
+.tfm-dialog-result.is-warning>b{color:#e7c084}
+.tfm-dialog-result p{margin:7px 0;color:#dce9f8;font-size:10px;line-height:1.55}
+.tfm-dialog-result small{display:block;margin:7px 0;color:#91a9c5;font-size:8px;line-height:1.5}
+.tfm-dialog-result button{margin-top:8px}
+.tfm-vacation-progress{min-height:16px;color:#83d9b2;font-size:9px}
+body.tfm-manager-resigned #tf-next-day-control{opacity:.38!important;pointer-events:none!important;filter:grayscale(1)}
+body.tfm-manager-resigned #nextDay{pointer-events:none!important;opacity:.38!important}
+@media(max-width:900px){.tfm-management-grid{grid-template-columns:1fr}.tfm-action-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.tfm-career-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tfm-action-list{grid-template-columns:1fr}.tfm-action-button{min-height:56px}.tfm-dialog-actions>*{flex:1 1 45%}}
+@media(orientation:landscape) and (max-height:820px){
+  .tfm-page-heading{margin-bottom:8px;padding:2px}
+  .tfm-form-layout{grid-template-columns:minmax(185px,.55fr) minmax(0,1.45fr);gap:10px;align-items:start}
+  .tfm-form-intro{min-height:0;padding:16px 18px;border-radius:14px}
+  .tfm-form-intro h3{margin:11px 0 7px;font-size:clamp(21px,2.45vw,28px)}
+  .tfm-form-intro p{max-width:95%;font-size:10px;line-height:1.5}
+  .tfm-intro-stamp{left:18px;bottom:14px;font-size:19px}
+  .tfm-form-panel{padding:13px;border-radius:14px}
+  .tfm-form-title{margin-bottom:8px}
+  .tfm-avatar-row{gap:8px;margin-bottom:8px;padding:7px}
+  .tfm-avatar-preview{width:52px;height:52px;flex-basis:52px;border-radius:12px;font-size:19px}
+  .tfm-avatar-control{gap:3px}
+  .tfm-avatar-control small{font-size:8px;line-height:1.35}
+  .tfm-fields-grid{gap:7px}
+  .tfm-field{gap:4px}
+  .tfm-field>span{font-size:9px}
+  .tfm-field input,.tfm-field select{min-height:35px;padding:7px 9px;font-size:10px}
+  .tfm-form-error{min-height:12px;margin:6px 0 2px;font-size:9px}
+  .tfm-form-actions{gap:8px;margin-top:4px}
+  .tfm-form-actions .tfm-primary-button{min-height:36px;padding:8px 13px}
+  .tfm-profile-hero{grid-template-columns:minmax(190px,.62fr) minmax(0,1.38fr);gap:9px}
+  .tfm-manager-id-card{min-height:245px;padding:13px}
+  .tfm-manager-portrait{width:104px;height:104px;margin:12px 0 8px}
+  .tfm-profile-summary{padding:16px;border-radius:14px}
+  .tfm-profile-summary h3{font-size:clamp(22px,3vw,30px)}
+  .tfm-details-grid{gap:7px;margin-top:8px}
+  .tfm-detail-card{padding:9px}
+  .tfm-career-overview,.tfm-board-card,.tfm-actions-card,.tfm-activity-card{padding:10px;border-radius:11px}
+  .tfm-career-tiles{gap:5px}
+  .tfm-career-tiles article{padding:7px}
+  .tfm-career-tiles article>b{font-size:14px}
+  .tfm-management-grid{gap:7px}
+  .tfm-action-list{gap:5px}
+  .tfm-action-button{min-height:58px;padding:7px;gap:5px}
+  .tfm-action-button b{font-size:8px}
+  .tfm-action-button small{font-size:6.5px}
+  .tfm-action-icon{flex-basis:22px;width:22px;height:22px;font-size:11px}
+  .tfm-activity-entry{padding:6px 0}
+  .tfm-action-dialog{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.tfm-action-button,.tfm-manager-meter>i>span{transition:none!important}}

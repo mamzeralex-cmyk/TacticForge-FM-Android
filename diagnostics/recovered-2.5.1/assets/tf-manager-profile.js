@@ -103,6 +103,343 @@
     return items.map((item) => `<option value="${esc(item)}"${item === selected ? ' selected' : ''}>${esc(item)}</option>`).join('');
   }
 
+  let managerVacationRunning = false;
+
+  function managerSocial() {
+    const state = game.state;
+    if (!state.tfSocial || typeof state.tfSocial !== 'object') state.tfSocial = {};
+    const social = state.tfSocial;
+    if (!social.relationships || typeof social.relationships !== 'object') social.relationships = {};
+    if (!social.playerMorale || typeof social.playerMorale !== 'object') social.playerMorale = {};
+    if (!Array.isArray(social.shortlist)) social.shortlist = [];
+    if (!Number.isFinite(Number(social.boardConfidence))) social.boardConfidence = 60;
+    if (!Number.isFinite(Number(social.managerReputation))) social.managerReputation = 50;
+    social.boardConfidence = managerClampScore(social.boardConfidence);
+    social.managerReputation = managerClampScore(social.managerReputation);
+    return social;
+  }
+
+  function managerClampScore(value) {
+    return Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  }
+
+  function managerDateLabel(value) {
+    const date = String(value || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '—';
+    return new Date(`${date}T12:00:00Z`).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+
+  function managerDateDifference(from, to) {
+    const first = Date.parse(`${String(from || '')}T12:00:00Z`);
+    const last = Date.parse(`${String(to || '')}T12:00:00Z`);
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return 0;
+    return Math.round((last - first) / 86400000);
+  }
+
+  function managerMoney(value) {
+    return `€${Math.max(0, Math.round(Number(value) || 0)).toLocaleString('ru-RU')}`;
+  }
+
+  function managerCareerStats(profile) {
+    const state = game.state;
+    const club = Array.isArray(state.clubs) ? state.clubs.find((item) => item.id === state.managedClubId) : null;
+    const table = club && club.leagueId && typeof game.sortedTable === 'function' ? game.sortedTable(club.leagueId) : [];
+    const positionIndex = table.findIndex((item) => item.clubId === state.managedClubId);
+    const standing = club && state.standings && state.standings[club.leagueId] ? state.standings[club.leagueId][club.id] || {} : {};
+    const started = profile.createdAt || state.date;
+    const social = managerSocial();
+    return { club, position: positionIndex >= 0 ? positionIndex + 1 : 0, leagueSize: table.length,
+      played: Number(standing.played) || 0, points: Number(standing.pts) || 0, wins: Number(standing.w) || 0,
+      draws: Number(standing.d) || 0, losses: Number(standing.l) || 0,
+      tenureDays: Math.max(1, managerDateDifference(started, state.date) + 1),
+      boardConfidence: social.boardConfidence, managerReputation: social.managerReputation };
+  }
+
+  function managerBoardCooldown(profile) {
+    if (!profile.lastBoardRequestDate) return 0;
+    const elapsed = managerDateDifference(profile.lastBoardRequestDate, game.state.date);
+    return elapsed < 0 ? 14 : Math.max(0, 14 - elapsed);
+  }
+
+  function managerCareerOverviewMarkup(profile) {
+    const stats = managerCareerStats(profile);
+    const resigned = profile.managerStatus === 'resigned';
+    const clubName = stats.club ? stats.club.name : 'Клуб не выбран';
+    const position = stats.position ? `${stats.position} / ${stats.leagueSize}` : '—';
+    return `
+      <section class="tfm-career-overview">
+        <div class="tfm-career-overview-head"><div><span class="tfm-kicker">CAREER STATUS</span><h3>Моя карьера</h3></div>
+          <span class="tfm-employment-status ${resigned ? 'is-paused' : 'is-active'}">${resigned ? 'В ОТСТАВКЕ · ПАУЗА' : 'ГЛАВНЫЙ ТРЕНЕР'}</span></div>
+        <div class="tfm-career-tiles">
+          <article><span>В КЛУБЕ</span><b>${stats.tenureDays} дн.</b><small>${esc(clubName)}</small></article>
+          <article><span>ПОЗИЦИЯ В ЛИГЕ</span><b>${position}</b><small>${esc(stats.club ? stats.club.league : 'Чемпионат')}</small></article>
+          <article><span>МАТЧИ</span><b>${stats.played}</b><small>${stats.wins} В · ${stats.draws} Н · ${stats.losses} П</small></article>
+          <article><span>ОЧКИ</span><b>${stats.points}</b><small>Текущий сезон</small></article>
+        </div>
+        ${resigned ? `<div class="tfm-resigned-notice">Ты завершил работу в клубе ${esc(profile.resignedClubName || clubName)}. Игровой календарь приостановлен, сохранение карьеры не удалено.</div>` : ''}
+      </section>`;
+  }
+
+  function managerControlsMarkup(profile) {
+    const social = managerSocial();
+    const resigned = profile.managerStatus === 'resigned';
+    const cooldown = managerBoardCooldown(profile);
+    const holidayDisabled = resigned || managerVacationRunning;
+    return `
+      <section class="tfm-management-grid">
+        <article class="tfm-board-card">
+          <div class="tfm-management-heading"><div><span class="tfm-kicker">BOARD & REPUTATION</span><h3>Отношения с руководством</h3></div><span class="tfm-management-mark">◆</span></div>
+          <div class="tfm-manager-meter"><div><span>Доверие руководства</span><b>${social.boardConfidence} / 100</b></div><i><span style="width:${social.boardConfidence}%"></span></i></div>
+          <div class="tfm-manager-meter reputation"><div><span>Репутация менеджера</span><b>${social.managerReputation} / 100</b></div><i><span style="width:${social.managerReputation}%"></span></i></div>
+          <p>Показатели меняются в зависимости от результатов, решений и диалога с руководством.</p>
+        </article>
+        <article class="tfm-actions-card">
+          <div class="tfm-management-heading"><div><span class="tfm-kicker">MANAGER DESK</span><h3>Действия менеджера</h3></div></div>
+          <div class="tfm-action-list">
+            <button type="button" class="tfm-action-button" id="tfm-holiday-action" ${holidayDisabled ? 'disabled' : ''}><span class="tfm-action-icon">☀</span><span><b>Уйти в отпуск</b><small>7, 14 или 28 дней · матчи пройдут автоматически</small></span><i>›</i></button>
+            <button type="button" class="tfm-action-button" id="tfm-board-action" ${resigned || cooldown > 0 ? 'disabled' : ''}><span class="tfm-action-icon">✉</span><span><b>Обратиться к руководству</b><small>${cooldown > 0 ? `Повторное обращение через ${cooldown} дн.` : 'Запросить бюджет или поддержку проекта'}</small></span><i>›</i></button>
+            <button type="button" class="tfm-action-button ${resigned ? 'is-return' : 'is-warning'}" id="tfm-resign-action"><span class="tfm-action-icon">${resigned ? '↩' : 'Ⅱ'}</span><span><b>${resigned ? 'Вернуться к управлению' : 'Уйти в отставку'}</b><small>${resigned ? 'Возобновить карьеру в текущем клубе' : 'Приостановить календарь и сохранить карьеру'}</small></span><i>›</i></button>
+          </div>
+        </article>
+      </section>`;
+  }
+
+  function managerActivityMarkup(profile) {
+    const entries = Array.isArray(profile.managerLog) ? profile.managerLog.slice(0, 5) : [];
+    const iconFor = (type) => type === 'vacation' ? '☀' : type === 'board' ? '✉' : type === 'resignation' ? 'Ⅱ' : '◆';
+    return `
+      <section class="tfm-activity-card"><div class="tfm-management-heading"><div><span class="tfm-kicker">CAREER JOURNAL</span><h3>Последние события</h3></div><span class="tfm-activity-count">${entries.length} / 5</span></div>
+        ${entries.length ? `<div class="tfm-activity-list">${entries.map((entry) => `<article class="tfm-activity-entry"><span>${iconFor(entry.type)}</span><div><b>${esc(entry.title || 'Событие карьеры')}</b><small>${esc(entry.detail || '')}</small></div><time>${esc(managerDateLabel(entry.date))}</time></article>`).join('')}</div>` : '<div class="tfm-activity-empty">Здесь появятся отпуска, обращения к руководству и карьерные решения.</div>'}
+      </section>`;
+  }
+
+  function addManagerLog(profile, entry) {
+    if (!Array.isArray(profile.managerLog)) profile.managerLog = [];
+    profile.managerLog.unshift({ id: `manager-event-${Date.now()}`, date: String(entry.date || game.state.date),
+      type: String(entry.type || 'career'), title: String(entry.title || 'Событие карьеры'), detail: String(entry.detail || '') });
+    profile.managerLog = profile.managerLog.slice(0, 20);
+  }
+
+  function managerIsResigned() {
+    const profile = stateProfile();
+    return Boolean(profile && profile.managerStatus === 'resigned');
+  }
+
+  function showManagerDialog(title, bodyHtml, onReady) {
+    const previous = $('#tfm-action-dialog', content);
+    if (previous) previous.remove();
+    const dialog = document.createElement('div');
+    dialog.id = 'tfm-action-dialog';
+    dialog.className = 'tfm-action-backdrop';
+    dialog.innerHTML = `<section class="tfm-action-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="tfm-dialog-top"><span>TACTICFORGE FM · MANAGER DESK</span><button type="button" class="tfm-dialog-close" aria-label="Закрыть">×</button></div>
+      <h3>${esc(title)}</h3><div class="tfm-dialog-content">${bodyHtml}</div></section>`;
+    content.append(dialog);
+    const close = dialog.querySelector('.tfm-dialog-close');
+    if (close) close.addEventListener('click', () => { if (!managerVacationRunning) dialog.remove(); });
+    dialog.addEventListener('click', (event) => { if (event.target === dialog && !managerVacationRunning) dialog.remove(); });
+    if (typeof onReady === 'function') onReady(dialog);
+    return dialog;
+  }
+
+  function recoverInterruptedVacation(profile) {
+    if (!profile || !profile.activeVacation) return;
+    const record = profile.activeVacation;
+    delete profile.activeVacation;
+    const completed = Math.max(0, Number(record.completedDays) || 0);
+    addManagerLog(profile, { type: 'vacation', title: completed ? 'Отпуск прерван' : 'Отпуск не завершён',
+      detail: completed ? `Прошло ${completed} из ${Number(record.plannedDays) || completed} дней до закрытия игры.` : 'Приложение было закрыто до начала отпуска.' });
+    game.save();
+  }
+
+  function openVacationDialog() {
+    const profile = stateProfile();
+    if (!profile || profile.managerStatus === 'resigned' || managerVacationRunning) return;
+    showManagerDialog('Запланировать отпуск', `
+      <p class="tfm-dialog-lead">На время отпуска календарь будет идти автоматически. Все матчи и тренировки за выбранный период будут обработаны игрой.</p>
+      <form id="tfm-vacation-form" class="tfm-dialog-form"><label>Продолжительность<select id="tfm-vacation-days"><option value="7">7 дней · короткий отдых</option><option value="14" selected>14 дней · две недели</option><option value="28">28 дней · четыре недели</option></select></label>
+        <div class="tfm-dialog-warning">Во время отпуска результаты матчей не будут ждать твоего решения — они симулируются автоматически.</div>
+        <div class="tfm-vacation-progress" id="tfm-vacation-progress" aria-live="polite"></div><button type="submit" class="tfm-dialog-primary" id="tfm-vacation-confirm">Подтвердить отпуск</button></form>`, (dialog) => {
+      const form = dialog.querySelector('#tfm-vacation-form');
+      if (form) form.addEventListener('submit', (event) => { event.preventDefault(); const days = Number(dialog.querySelector('#tfm-vacation-days').value); if ([7, 14, 28].includes(days)) runManagerVacation(days, dialog); });
+    });
+  }
+
+  async function runManagerVacation(days, dialog) {
+    const profile = stateProfile();
+    if (!profile || profile.managerStatus === 'resigned' || managerVacationRunning) return;
+    if (typeof game.advanceDay !== 'function') { const progress = dialog.querySelector('#tfm-vacation-progress'); if (progress) progress.textContent = 'Переход игрового дня недоступен. Отпуск не начат.'; return; }
+    managerVacationRunning = true;
+    const startDate = String(game.state.date);
+    const record = { startDate, plannedDays: days, completedDays: 0 };
+    profile.activeVacation = record;
+    if (!game.save()) { delete profile.activeVacation; managerVacationRunning = false; const progress = dialog.querySelector('#tfm-vacation-progress'); if (progress) progress.textContent = 'Не удалось сохранить отпуск. Проверь свободное место на устройстве.'; return; }
+    const confirm = dialog.querySelector('#tfm-vacation-confirm');
+    const selector = dialog.querySelector('#tfm-vacation-days');
+    const progress = dialog.querySelector('#tfm-vacation-progress');
+    if (confirm) { confirm.disabled = true; confirm.textContent = 'ОТПУСК ИДЁТ…'; }
+    if (selector) selector.disabled = true;
+    let completed = 0;
+    let failure = '';
+    try {
+      for (let day = 0; day < days; day += 1) {
+        const before = String(game.state.date);
+        game.advanceDay();
+        const after = String(game.state.date);
+        if (after === before) throw new Error('Игровая дата не изменилась. Отпуск остановлен.');
+        completed += 1;
+        record.completedDays = completed;
+        if (progress) progress.textContent = `Прошло ${completed} из ${days} дней · ${managerDateLabel(after)}`;
+        await new Promise((resolve) => window.setTimeout(resolve, 35));
+      }
+    } catch (error) { failure = error && error.message ? error.message : 'Не удалось завершить отпуск.'; }
+    const currentProfile = stateProfile();
+    if (currentProfile) {
+      delete currentProfile.activeVacation;
+      if (completed > 0) {
+        currentProfile.lastVacation = { startDate, endDate: String(game.state.date), days: completed };
+        addManagerLog(currentProfile, { type: 'vacation', title: failure ? 'Отпуск завершён досрочно' : 'Отпуск завершён',
+          detail: `${completed} дн. · ${managerDateLabel(startDate)} — ${managerDateLabel(game.state.date)}` });
+      }
+      game.save();
+    }
+    managerVacationRunning = false;
+    if (dialog.isConnected) {
+      const panel = dialog.querySelector('.tfm-dialog-content');
+      if (panel) panel.innerHTML = `<div class="tfm-dialog-result ${failure ? 'is-warning' : 'is-success'}"><b>${failure ? 'Отпуск прерван' : 'С возвращением!'}</b>
+        <p>${completed ? `Отработано ${completed} из ${days} дней. Новая дата карьеры: ${managerDateLabel(game.state.date)}.` : esc(failure || 'Отпуск не был начат.')}</p>
+        ${failure ? `<small>${esc(failure)}</small>` : '<small>Матчи и тренировки за этот период обработаны игровым календарём.</small>'}<button type="button" class="tfm-dialog-primary" id="tfm-vacation-finish">Готово</button></div>`;
+      const done = dialog.querySelector('#tfm-vacation-finish');
+      if (done) done.addEventListener('click', () => { dialog.remove(); renderProfile(); });
+    } else { renderProfile(); }
+  }
+
+  function openBoardRequestDialog() {
+    const profile = stateProfile();
+    if (!profile || profile.managerStatus === 'resigned') return;
+    const cooldown = managerBoardCooldown(profile);
+    if (cooldown > 0) { showManagerDialog('Обращение уже отправлено', `<p class="tfm-dialog-lead">Следующее обращение к руководству будет доступно через ${cooldown} игровых дней.</p>`); return; }
+    showManagerDialog('Обращение к руководству', `
+      <p class="tfm-dialog-lead">Выбери, какую поддержку запросить у руководства клуба. Решение будет зависеть от доверия, репутации и результатов команды.</p>
+      <form id="tfm-board-form" class="tfm-dialog-form"><label>Тема обращения<select id="tfm-board-request-type"><option value="budget">Дополнительный трансферный бюджет</option><option value="patience">Больше времени на развитие проекта</option></select></label>
+        <label>Обоснование <small>(необязательно, до 240 символов)</small><textarea id="tfm-board-reason" maxlength="240" rows="3" placeholder="Кратко объясни руководству, почему это важно для клуба…"></textarea></label>
+        <button type="submit" class="tfm-dialog-primary">Отправить обращение</button></form>`, (dialog) => {
+      const form = dialog.querySelector('#tfm-board-form');
+      if (form) form.addEventListener('submit', (event) => { event.preventDefault(); const type = String(dialog.querySelector('#tfm-board-request-type').value || 'budget'); const reason = String(dialog.querySelector('#tfm-board-reason').value || '').trim().slice(0, 240); resolveBoardRequest(type, reason, dialog); });
+    });
+  }
+
+  function resolveBoardRequest(type, reason, dialog) {
+    const profile = stateProfile();
+    if (!profile || profile.managerStatus === 'resigned') return;
+    const social = managerSocial();
+    const stats = managerCareerStats(profile);
+    const positionBonus = stats.position > 0 && stats.position <= 3 ? 8 : stats.position > 0 && stats.position <= Math.ceil(stats.leagueSize / 2) ? 4 : -4;
+    const baseChance = type === 'patience' ? 50 : 42;
+    const chance = managerClampScore(baseChance + (social.boardConfidence - 50) * 0.45 + (social.managerReputation - 50) * 0.25 + positionBonus);
+    const accepted = Math.random() * 100 < chance;
+    const state = game.state;
+    let amount = 0;
+    let detail = '';
+    if (type === 'budget' && accepted) {
+      const balance = Math.max(0, Number(state.cash) || 0);
+      amount = Math.max(500000, Math.min(4000000, Math.round(balance * 0.025)));
+      state.cash = balance + amount;
+      if (!state.finance || typeof state.finance !== 'object') state.finance = { transactions: [], monthlyStatements: [], lastSettledMonth: null, createdAt: state.date };
+      if (!Array.isArray(state.finance.transactions)) state.finance.transactions = [];
+      state.finance.transactions.unshift({ date: state.date, category: 'Решение руководства', description: 'Дополнительный трансферный бюджет по запросу менеджера', amount });
+      state.finance.transactions = state.finance.transactions.slice(0, 160);
+      social.boardConfidence = managerClampScore(social.boardConfidence + 3);
+      social.managerReputation = managerClampScore(social.managerReputation + 2);
+      detail = `Руководство одобрило ${managerMoney(amount)}. Сумма добавлена к средствам клуба.`;
+    } else if (type === 'patience' && accepted) {
+      social.boardConfidence = managerClampScore(social.boardConfidence + 9);
+      social.managerReputation = managerClampScore(social.managerReputation + 2);
+      detail = 'Руководство подтвердило доверие и согласилось дать проекту больше времени.';
+    } else {
+      social.boardConfidence = managerClampScore(social.boardConfidence - (type === 'patience' ? 3 : 5));
+      social.managerReputation = managerClampScore(social.managerReputation - 2);
+      detail = type === 'patience' ? 'Руководство пока не готово продлить период доверия. Придётся укрепить результаты.' : 'Руководство отклонило запрос. Повторное обращение будет возможно через 14 игровых дней.';
+    }
+    profile.lastBoardRequestDate = String(state.date);
+    const entryDetail = `${accepted ? 'Одобрено' : 'Отклонено'} · ${detail}${reason ? ` Причина: ${reason}` : ''}`;
+    addManagerLog(profile, { type: 'board', title: accepted ? 'Руководство одобрило запрос' : 'Руководство отклонило запрос', detail: entryDetail });
+    const saved = game.save();
+    const panel = dialog.querySelector('.tfm-dialog-content');
+    if (panel) panel.innerHTML = `<div class="tfm-dialog-result ${accepted && saved ? 'is-success' : 'is-warning'}"><b>${saved ? (accepted ? 'Запрос одобрен' : 'Запрос отклонён') : 'Не удалось сохранить решение'}</b>
+      <p>${esc(saved ? detail : 'Решение обработано, но сохранение не подтвердилось. Проверь хранилище карьеры.')}</p>
+      <small>Доверие руководства: ${social.boardConfidence}/100 · Репутация: ${social.managerReputation}/100 · Шанс одобрения: ${chance}%</small><button type="button" class="tfm-dialog-primary" id="tfm-board-finish">Готово</button></div>`;
+    const done = dialog.querySelector('#tfm-board-finish');
+    if (done) done.addEventListener('click', () => { dialog.remove(); renderProfile(); });
+  }
+
+  function openResignationDialog() {
+    const profile = stateProfile();
+    if (!profile) return;
+    if (profile.managerStatus === 'resigned') {
+      showManagerDialog('Вернуться к управлению?', `<p class="tfm-dialog-lead">Ты снова возглавишь ${esc(profile.resignedClubName || 'текущий клуб')}. Игровой календарь продолжит движение с даты ${esc(managerDateLabel(game.state.date))}.</p>
+        <div class="tfm-dialog-actions"><button type="button" class="tfm-dialog-secondary" id="tfm-return-cancel">Остаться в отставке</button><button type="button" class="tfm-dialog-primary" id="tfm-return-confirm">Вернуться в клуб</button></div>`, (dialog) => {
+        const confirm = dialog.querySelector('#tfm-return-confirm');
+        if (confirm) confirm.addEventListener('click', () => {
+          profile.managerStatus = 'active';
+          profile.lastReturnDate = String(game.state.date);
+          addManagerLog(profile, { type: 'resignation', title: 'Возвращение к работе', detail: `Возобновлена работа в клубе ${profile.resignedClubName || ''}.` });
+          delete profile.resignedAt;
+          if (!game.save()) return;
+          dialog.remove(); syncResignationLock(); renderProfile();
+        });
+        const cancel = dialog.querySelector('#tfm-return-cancel');
+        if (cancel) cancel.addEventListener('click', () => dialog.remove());
+      });
+      return;
+    }
+    const stats = managerCareerStats(profile);
+    const clubName = stats.club ? stats.club.name : 'текущем клубе';
+    showManagerDialog('Уйти в отставку?', `<p class="tfm-dialog-lead">Ты завершишь работу в клубе <b>${esc(clubName)}</b>. Игровой календарь будет приостановлен, а сохранение останется на устройстве.</p>
+      <div class="tfm-dialog-warning">Отставка не удаляет карьеру. Позже можно вернуться к управлению этим же клубом.</div>
+      <div class="tfm-dialog-actions"><button type="button" class="tfm-dialog-secondary" id="tfm-resign-cancel">Остаться в клубе</button><button type="button" class="tfm-dialog-danger" id="tfm-resign-confirm">Подтвердить отставку</button></div>`, (dialog) => {
+      const confirm = dialog.querySelector('#tfm-resign-confirm');
+      if (confirm) confirm.addEventListener('click', () => {
+        profile.managerStatus = 'resigned';
+        profile.resignedAt = String(game.state.date);
+        profile.resignedClubName = clubName;
+        addManagerLog(profile, { type: 'resignation', title: 'Уход в отставку', detail: `Завершена работа в клубе ${clubName}. Календарь карьеры приостановлен.` });
+        if (!game.save()) { profile.managerStatus = 'active'; delete profile.resignedAt; return; }
+        dialog.remove(); syncResignationLock(); renderProfile();
+      });
+      const cancel = dialog.querySelector('#tfm-resign-cancel');
+      if (cancel) cancel.addEventListener('click', () => dialog.remove());
+    });
+  }
+
+  function syncResignationLock() {
+    const resigned = managerIsResigned();
+    if (document.body) document.body.classList.toggle('tfm-manager-resigned', resigned);
+  }
+
+  function installManagerAdvanceGuard() {
+    if (typeof game.advanceDay === 'function' && !game.__tfManagerAdvanceGuard) {
+      const originalAdvanceDay = game.advanceDay;
+      game.advanceDay = function (...args) { if (managerIsResigned()) return false; return originalAdvanceDay.apply(game, args); };
+      game.__tfManagerAdvanceGuard = true;
+    }
+    if (!window.__tfManagerClickGuard) {
+      document.addEventListener('click', (event) => {
+        if (!managerIsResigned()) return;
+        const target = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+        const button = target && target.closest ? target.closest('button,[role="button"],input[type="button"],input[type="submit"]') : null;
+        if (!button) return;
+        const hints = [button.id, button.textContent, button.getAttribute('aria-label'), button.getAttribute('title')].filter(Boolean).join(' ');
+        if (button.id === 'nextDay' || button.dataset.tfNextDaySource === 'true' || button.closest('#tf-next-day-control') || /следующ(?:ий|его)\s+день|next\s+day/i.test(hints)) {
+          event.preventDefault(); event.stopPropagation(); if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+        }
+      }, true);
+      window.__tfManagerClickGuard = true;
+    }
+    syncResignationLock();
+    window.setInterval(syncResignationLock, 900);
+  }
+
   function profileMarkup(profile) {
     const fullName = `${profile.firstName || ''} ${profile.lastName || ''}`.trim();
     const club = game.state.clubs.find((item) => item.id === game.state.managedClubId);
@@ -137,7 +474,10 @@
         <article class="tfm-detail-card"><span>СТАЖ</span><b>${esc(profile.experience)}</b><small>Опыт в футболе</small></article>
         <article class="tfm-detail-card"><span>СИЛЬНАЯ СТОРОНА</span><b>${esc(profile.specialty)}</b><small>Главный профессиональный фокус</small></article>
       </section>
-      <div class="tfm-save-note">Профиль хранится вместе с карьерой. При экспорте сохранения он попадёт в резервную копию.</div>`;
+      <div class="tfm-save-note">Профиль хранится вместе с карьерой. При экспорте сохранения он попадёт в резервную копию.</div>
+      ${managerCareerOverviewMarkup(profile)}
+      ${managerControlsMarkup(profile)}
+      ${managerActivityMarkup(profile)}`;
   }
 
   function formMarkup(profile = {}) {
@@ -179,8 +519,19 @@
 
   function renderProfile() {
     const profile = stateProfile();
+    if (!profile) { renderForm({}); return; }
+    if (!profile.managerStatus) profile.managerStatus = 'active';
+    recoverInterruptedVacation(profile);
     content.innerHTML = profileMarkup(profile);
-    $('#tfm-edit-profile', content).addEventListener('click', () => renderForm(profile));
+    const editButton = $('#tfm-edit-profile', content);
+    if (editButton) editButton.addEventListener('click', () => renderForm(profile));
+    const holidayButton = $('#tfm-holiday-action', content);
+    if (holidayButton) holidayButton.addEventListener('click', openVacationDialog);
+    const boardButton = $('#tfm-board-action', content);
+    if (boardButton) boardButton.addEventListener('click', openBoardRequestDialog);
+    const resignationButton = $('#tfm-resign-action', content);
+    if (resignationButton) resignationButton.addEventListener('click', openResignationDialog);
+    syncResignationLock();
   }
 
   function resizeAvatar(file) {
@@ -278,6 +629,12 @@
         philosophy: String(data.get('philosophy') || choices.philosophy[0]),
         specialty: String(data.get('specialty') || choices.specialty[0]),
         avatarDataUrl,
+        managerStatus: previous && previous.managerStatus ? previous.managerStatus : 'active',
+        managerLog: previous && Array.isArray(previous.managerLog) ? previous.managerLog : [],
+        lastBoardRequestDate: previous && previous.lastBoardRequestDate ? previous.lastBoardRequestDate : null,
+        lastVacation: previous && previous.lastVacation ? previous.lastVacation : null,
+        resignedAt: previous && previous.resignedAt ? previous.resignedAt : null,
+        resignedClubName: previous && previous.resignedClubName ? previous.resignedClubName : null,
         createdAt: previous && previous.createdAt ? previous.createdAt : game.state.date,
         updatedAt: game.state.date
       };
@@ -319,6 +676,8 @@
     if (profile && profile.firstName && profile.lastName) renderProfile();
     else renderForm(profile || {});
   }
+
+  installManagerAdvanceGuard();
 
   if (isCreatingManagerForNewCareer()) {
     // Open the manager identity form immediately after a confirmed new career.
