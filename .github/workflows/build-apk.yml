@@ -3200,7 +3200,7 @@ jobs:
                 <button type="button" class="tf-menu-utility" id="tf-menu-about">О проекте</button>
               </div>
               <div class="tf-menu-online-note">ОФЛАЙН-КАРЬЕРА · ОНЛАЙН-РЕЖИМ ПОКА НЕ ДОСТУПЕН</div>
-              <div class="tf-menu-footer"><span>TACTICFORGE FM · 2.0.0</span><span>WORLD DATABASE</span></div>
+              <div class="tf-menu-footer"><span>TACTICFORGE FM · 2.1.0</span><span>WORLD DATABASE</span></div>
               <div class="tf-menu-dialog" id="tf-menu-dialog" hidden>
                 <div class="tf-menu-dialog-card">
                   <h2 id="tf-menu-dialog-title">TacticForge FM</h2>
@@ -3690,7 +3690,7 @@ jobs:
           old_name = 'versionName = "2.0.0"'
           if content.count(old_name) != 1:
               raise SystemExit("Expected exactly one base versionName 2.0.0.")
-          version_name = "2.0." + str(run_number)
+          version_name = "2.1." + str(run_number)
           content = content.replace(old_name, 'versionName = "' + version_name + '"', 1)
 
           marker = "// TacticForge stable APK signing"
@@ -3736,6 +3736,8 @@ jobs:
 
           print("Stable signing configured for " + application_id)
           print("APK version: " + version_name + " (versionCode " + str(version_code) + ")")
+          if not version_name.startswith("2.1."):
+              raise SystemExit("Expected the corrected TacticForge 2.1 release version.")
           PY
 
       - name: Align Java and Kotlin JVM target to 17
