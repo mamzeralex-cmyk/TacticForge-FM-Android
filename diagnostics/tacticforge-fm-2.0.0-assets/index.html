@@ -3,13 +3,50 @@
 <body><div class="app">
 <header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span></div></header>
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
-<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
+<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
 <section class="page active" id="page-home"><div class="hero"><div><div class="pill">КАРЬЕРА · 2026/27</div><h1 id="welcome">Добро пожаловать в футбольный мир</h1><p class="muted" id="clubSummary">Выберите клуб и начните карьеру менеджера.</p><div class="row"><button id="nextDay">Следующий день ▶</button><button class="secondary" id="nextEvent">К следующему матчу</button></div></div><div class="panel"><h2>Моя команда</h2><label for="managedClub">Выбрать клуб</label><select id="managedClub"></select><div class="notice" id="nextFixture">Календарь готовится…</div><p class="muted">Дата движется независимо от реального времени. Карьеру можно продолжать после 2040 года.</p></div></div>
 <div class="metrics"><div class="metric"><small>Дата карьеры</small><b id="metricDate">01.07.2026</b><span class="muted" id="metricWeek">Неделя 1</span></div><div class="metric"><small>Игроков в базе</small><b id="metricPlayers">3 000+</b><span class="muted">Глобальная база</span></div><div class="metric"><small>Клубов</small><b id="metricClubs">120</b><span class="muted">6 чемпионатов</span></div><div class="metric"><small>Трансферное окно</small><b id="metricWindow">Открыто</b><span class="muted" id="windowDates">Лето · 01.07–31.08</span></div></div>
 <div class="panel"><h2>Ближайшие события</h2><div id="homeEvents"></div></div><div class="notice">Сохранение работает локально на устройстве. Не очищайте данные приложения, чтобы не потерять карьеру.</div></section>
 <section class="page" id="page-clubs"><div class="panel"><h2>Футбольные клубы · сезон 2026/27</h2><div class="toolbar"><select id="leagueFilter"><option value="all">Все чемпионаты</option></select><input id="clubSearch" placeholder="Поиск клуба, города, стадиона"></div><div id="clubsGrid" class="clubgrid"></div></div></section>
 <section class="page" id="page-squad"><div class="panel"><h2>База футболистов</h2><div class="toolbar"><select id="playerClubFilter"><option value="managed">Мой клуб</option><option value="all">Все игроки</option></select><input id="playerSearch" placeholder="Имя, позиция, национальность"></div><div class="notice">Реальные игроки отмечены значком ✓ и имеют источник проверки. Остальные записи в этой первой сборке являются сгенерированными игроками мира, а не выдаются за реальных футболистов.</div><div id="playerCount" class="muted"></div><div id="playersGrid" class="clubgrid"></div></div></section>
+<section class="page" id="page-training">
+ <div class="tf-training-page">
+  <div class="tf-training-heading">
+   <div><div class="tf-training-kicker">PERFORMANCE · PLAYER DEVELOPMENT</div><h2>Тренировочный центр</h2><p>Планируй неделю, развивай игроков и управляй индивидуальной подготовкой.</p></div>
+   <div class="tf-training-season"><span id="trainingSeason">Сезон</span><b id="trainingLoadBadge">Обычная нагрузка</b></div>
+  </div>
+  <div class="tf-training-summary">
+   <article class="tf-training-metric"><span>Игроки в программе</span><b id="trainingPlayerCount">—</b><small>Основная команда</small></article>
+   <article class="tf-training-metric"><span>Занятия на неделе</span><b id="trainingSessionCount">5</b><small>Понедельник — пятница</small></article>
+   <article class="tf-training-metric"><span>Улучшения за неделю</span><b id="trainingWeeklyGrowth">0</b><small>Рост характеристик</small></article>
+   <article class="tf-training-metric"><span>Улучшения за карьеру</span><b id="trainingCareerGrowth">0</b><small>С момента создания плана</small></article>
+  </div>
+  <div id="trainingNotice" class="tf-training-notice"></div>
+  <section class="tf-training-panel">
+   <div class="tf-training-panel-head"><div><span class="tf-training-section-kicker">WEEKLY SCHEDULE</span><h3>План тренировочной недели</h3></div>
+    <label class="tf-training-intensity"><span>Общая нагрузка</span><select id="trainingIntensity"><option value="light">Лёгкая</option><option value="normal">Обычная</option><option value="high">Высокая</option></select></label>
+   </div>
+   <div class="tf-training-week" id="trainingWeekPlan">
+    <label><span>Понедельник</span><select data-training-day="0"></select></label>
+    <label><span>Вторник</span><select data-training-day="1"></select></label>
+    <label><span>Среда</span><select data-training-day="2"></select></label>
+    <label><span>Четверг</span><select data-training-day="3"></select></label>
+    <label><span>Пятница</span><select data-training-day="4"></select></label>
+   </div>
+   <div class="tf-training-footnote">План сохраняется в карьере. Каждое игровое утро с понедельника по пятницу выбранная сессия влияет на развитие подходящих характеристик игроков.</div>
+  </section>
+  <section class="tf-training-panel">
+   <div class="tf-training-panel-head"><div><span class="tf-training-section-kicker">INDIVIDUAL DEVELOPMENT</span><h3>Индивидуальные программы</h3></div><b id="trainingRosterCount">Состав</b></div>
+   <div class="tf-training-toolbar"><label><span>Найти футболиста</span><input id="trainingSearch" type="search" placeholder="Имя или позиция"></label><label><span>Сортировка</span><select id="trainingRosterSort"><option value="potential">Потенциал для роста</option><option value="ca">Текущий уровень</option><option value="age">Возраст</option><option value="name">Имя</option></select></label></div>
+   <div id="trainingRoster" class="tf-training-roster"></div>
+  </section>
+  <section class="tf-training-panel">
+   <div class="tf-training-panel-head"><div><span class="tf-training-section-kicker">SESSION HISTORY</span><h3>Последние занятия</h3></div><b id="trainingLogCount">0 сессий</b></div>
+   <div id="trainingHistory" class="tf-training-history"></div>
+  </section>
+ </div>
+</section>
 <section class="page" id="page-calendar"><div class="panel"><div class="toolbar"><h2 style="margin:0;flex:1">Календарь карьеры</h2><button class="secondary" id="prevMonth">◀</button><b id="monthLabel"></b><button class="secondary" id="nextMonth">▶</button></div><div class="calendar-grid" id="calendarHead"></div><div class="calendar-grid" id="calendarGrid"></div><div class="notice">Матчи выбранной команды, тренировки и даты трансферных окон отмечаются в календаре.</div><div id="dayEvents"></div></div></section>
 <section class="page" id="page-table"><div class="panel"><h2>Турнирная таблица</h2><div class="toolbar"><select id="tableLeague"></select></div><div class="tablewrap"><table><thead><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th></tr></thead><tbody id="tableBody"></tbody></table></div></div></section>
 <section class="page" id="page-transfers">
