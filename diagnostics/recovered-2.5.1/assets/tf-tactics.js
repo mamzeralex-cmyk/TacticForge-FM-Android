@@ -741,7 +741,22 @@
     document.querySelectorAll('.nav button').forEach((button) => button.classList.remove('active'));
     if ($('#tf-career-match-modal')) $('#tf-career-match-modal').classList.remove('open');
     document.body.classList.add('tf-tactics-open');
-    activateRail(); render();
+    activateRail();
+    render();
+
+    // The global header is sticky. Reset every possible scroll container on
+    // entry so the tactical title and tabs cannot remain hidden underneath it.
+    const resetTacticsScroll = () => {
+      const app = document.querySelector('body > .app');
+      const layout = document.querySelector('.layout');
+      const main = document.querySelector('.layout > main');
+      [document.documentElement, document.body, app, layout, main, page].forEach((node) => {
+        if (node && node.scrollTop) node.scrollTop = 0;
+      });
+      if (window.scrollTo) window.scrollTo(0, 0);
+    };
+    resetTacticsScroll();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(resetTacticsScroll);
     window.dispatchEvent(new CustomEvent('tf:tactics-open'));
   }
   function installPrimaryRailOrder() {

@@ -989,3 +989,295 @@ body.tf-fm-has-rail .layout > main {
   #page-tactics .tft-bench-player-info>b { font-size:7px !important; }
   #page-tactics .tft-bench-player-info>small { font-size:5.8px !important; }
 }
+
+
+/* Fit the tactical workspace to the full landscape viewport and keep its top visible. */
+@media (orientation:landscape) and (max-height:520px) {
+  body.tf-tactics-open > .app {
+    display:flex !important;
+    flex-direction:column !important;
+    width:100% !important;
+    height:100vh !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    max-height:100vh !important;
+    max-height:100dvh !important;
+    overflow:hidden !important;
+    padding-top:2px !important;
+    padding-bottom:2px !important;
+  }
+  body.tf-tactics-open > .app > .top {
+    position:relative !important;
+    top:auto !important;
+    flex:0 0 34px !important;
+    width:100% !important;
+    height:34px !important;
+    min-height:34px !important;
+    margin:0 0 2px !important;
+  }
+  body.tf-tactics-open > .app > .layout {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    flex:1 1 0 !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow:hidden !important;
+    margin:0 !important;
+    gap:0 !important;
+  }
+  body.tf-tactics-open .layout > main {
+    display:block !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    max-height:100% !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+    padding:0 0 2px !important;
+    margin:0 !important;
+    scrollbar-width:none !important;
+  }
+  body.tf-tactics-open .layout > main::-webkit-scrollbar { display:none !important; }
+  body.tf-tactics-open > .app > .foot { display:none !important; }
+  body.tf-tactics-open #page-tactics {
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:auto !important;
+    margin:0 !important;
+    padding:0 0 2px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-topbar {
+    display:flex !important;
+    align-items:center !important;
+    min-height:25px !important;
+    max-height:27px !important;
+    margin:0 0 3px !important;
+    padding:0 1px !important;
+    gap:5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-crest {
+    flex-basis:26px !important;
+    width:26px !important;
+    height:26px !important;
+    min-height:26px !important;
+    border-radius:6px !important;
+    font-size:7px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-brandline { display:none !important; }
+  body.tf-tactics-open #page-tactics .tft-topbar h1 {
+    font-size:11px !important;
+    line-height:1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-topbar p { display:none !important; }
+  body.tf-tactics-open #page-tactics .tft-top-status {
+    display:flex !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    gap:4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-top-status strong {
+    max-width:110px !important;
+    font-size:7px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-top-status > span {
+    padding:2px 4px !important;
+    font-size:6px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-top-status small { display:none !important; }
+  body.tf-tactics-open #page-tactics .tft-tabs {
+    grid-template-columns:repeat(6,minmax(0,1fr)) !important;
+    gap:2px !important;
+    margin:0 0 4px !important;
+    padding:0 0 3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-tab {
+    min-width:0 !important;
+    min-height:23px !important;
+    max-height:25px !important;
+    padding:2px 1px !important;
+    gap:2px !important;
+    font-size:6px !important;
+    line-height:1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-tab > span { font-size:8px !important; }
+  body.tf-tactics-open #page-tactics .tft-layout {
+    display:grid !important;
+    grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr) !important;
+    align-items:stretch !important;
+    gap:4px !important;
+    min-width:0 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-board-card {
+    display:flex !important;
+    flex-direction:column !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    padding:4px !important;
+    border-radius:6px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-board-head {
+    flex:0 0 auto !important;
+    min-height:16px !important;
+    margin:0 0 3px !important;
+    gap:3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-board-head > div:first-child > span { display:none !important; }
+  body.tf-tactics-open #page-tactics .tft-board-head h2 {
+    font-size:8px !important;
+    line-height:1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-team-count b { font-size:8px !important; }
+  body.tf-tactics-open #page-tactics .tft-team-count small { font-size:5px !important; }
+  body.tf-tactics-open #page-tactics .tft-pitch {
+    flex:0 0 124px !important;
+    height:124px !important;
+    min-height:124px !important;
+    max-height:124px !important;
+    border-width:1px !important;
+    border-radius:4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-marker {
+    width:clamp(34px,5vw,45px) !important;
+    min-width:34px !important;
+    min-height:25px !important;
+    padding:2px !important;
+    border-radius:4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-marker-role { font-size:5.2px !important; }
+  body.tf-tactics-open #page-tactics .tft-marker strong { font-size:6px !important; }
+  body.tf-tactics-open #page-tactics .tft-marker small { font-size:4.7px !important; }
+  body.tf-tactics-open #page-tactics .tft-pitch-foot {
+    flex:0 0 auto !important;
+    min-height:17px !important;
+    gap:2px !important;
+    margin:2px 0 3px !important;
+    font-size:5.5px !important;
+    line-height:1.1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-pitch-foot button {
+    min-height:16px !important;
+    padding:2px 4px !important;
+    font-size:5.5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-controls {
+    flex:0 0 42px !important;
+    min-height:42px !important;
+    max-height:42px !important;
+    overflow:hidden !important;
+    padding:3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-control-grid {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    gap:3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-control > span {
+    margin-bottom:1px !important;
+    font-size:5.2px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-control select,
+  body.tf-tactics-open #page-tactics .tft-control input {
+    height:19px !important;
+    min-height:19px !important;
+    padding:1px 3px !important;
+    font-size:6px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    display:flex !important;
+    flex-direction:column !important;
+    align-self:stretch !important;
+    height:210px !important;
+    min-height:0 !important;
+    max-height:210px !important;
+    overflow:hidden !important;
+    border-radius:6px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-header {
+    flex:0 0 25px !important;
+    min-height:25px !important;
+    max-height:25px !important;
+    padding:3px 5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-header h2 { font-size:7px !important; }
+  body.tf-tactics-open #page-tactics .tft-squad-header > span,
+  body.tf-tactics-open #page-tactics .tft-squad-header > b { font-size:5px !important; }
+  body.tf-tactics-open #page-tactics .tft-squad-content {
+    display:grid !important;
+    grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr) !important;
+    flex:1 1 auto !important;
+    min-height:0 !important;
+    gap:3px !important;
+    overflow:hidden !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-starters-panel,
+  body.tf-tactics-open #page-tactics .tft-substitutes-panel {
+    display:flex !important;
+    flex-direction:column !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    overflow:hidden !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-legend {
+    flex:0 0 20px !important;
+    min-height:20px !important;
+    padding:3px !important;
+    font-size:5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-list,
+  body.tf-tactics-open #page-tactics .tft-bench-list {
+    flex:1 1 auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow-y:auto !important;
+    padding:2px !important;
+    overscroll-behavior:contain !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-row { min-height:25px !important; padding:2px !important; }
+  body.tf-tactics-open #page-tactics .tft-position-badge { min-height:18px !important; font-size:5.5px !important; }
+  body.tf-tactics-open #page-tactics .tft-player-static {
+    min-height:21px !important;
+    gap:1px !important;
+    padding:2px 3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-player-static .tft-player-name { font-size:6px !important; }
+  body.tf-tactics-open #page-tactics .tft-player-static small { font-size:5px !important; }
+  body.tf-tactics-open #page-tactics .tft-bench-heading {
+    flex:0 0 20px !important;
+    min-height:20px !important;
+    padding:3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-heading > b { font-size:6px !important; }
+  body.tf-tactics-open #page-tactics .tft-bench-player {
+    min-height:25px !important;
+    padding:2px 3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-player-info > b { font-size:6px !important; }
+  body.tf-tactics-open #page-tactics .tft-bench-player-info > small { font-size:5px !important; }
+  body.tf-tactics-open #page-tactics .tft-actionbar {
+    position:sticky !important;
+    bottom:0 !important;
+    display:flex !important;
+    gap:3px !important;
+    margin-top:4px !important;
+    padding:3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-actionbar button {
+    min-height:25px !important;
+    max-height:28px !important;
+    padding:3px 4px !important;
+    font-size:6.3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-report-card { margin-top:3px !important; padding:5px !important; }
+}
+@media (orientation:landscape) and (max-height:400px) {
+  body.tf-tactics-open #page-tactics .tft-pitch {
+    flex-basis:108px !important; height:108px !important; min-height:108px !important; max-height:108px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card { height:194px !important; max-height:194px !important; }
+  body.tf-tactics-open #page-tactics .tft-controls { flex-basis:38px !important; height:38px !important; min-height:38px !important; max-height:38px !important; }
+  body.tf-tactics-open #page-tactics .tft-actionbar button { min-height:23px !important; max-height:25px !important; }
+}
