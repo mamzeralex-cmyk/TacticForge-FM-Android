@@ -4352,12 +4352,37 @@ jobs:
                       raise SystemExit("Required manager profile source is missing: " + str(source_file))
                   shutil.copy2(source_file, assets / filename)
 
-              if 'id="tf-career-match-script"' not in html:
+              career_style_marker = '<style id="tf-career-match-style">'
+              career_script_marker = '<script id="tf-career-match-script">'
+              if career_match_block.count(career_script_marker) != 1:
+                  raise SystemExit("Current FM integration source must contain exactly one career-match script.")
+              if html.count(career_script_marker) == 0:
                   if "</body>" in html:
-                      html = html.replace("</body>", career_match_block + "\n</body>", 1)
+                      html = html.replace("</body>", career_match_block + "\\n</body>", 1)
                   else:
                       html = html + career_match_block
                   print("Injected FM rail, Pre-Match Hub and 2D match modal into:", index_path)
+              elif html.count(career_script_marker) == 1:
+                  new_script_start = career_match_block.find(career_script_marker)
+                  new_script_end = career_match_block.find("</script>", new_script_start)
+                  old_script_start = html.find(career_script_marker)
+                  old_script_end = html.find("</script>", old_script_start)
+                  if min(new_script_start, new_script_end, old_script_start, old_script_end) < 0:
+                      raise SystemExit("Cannot safely locate the complete FM career-match integration script.")
+                  if html.count(career_style_marker) == 1 and career_match_block.count(career_style_marker) == 1:
+                      new_block_start = career_match_block.find(career_style_marker)
+                      old_block_start = html.find(career_style_marker)
+                      if new_block_start > new_script_start or old_block_start > old_script_start:
+                          raise SystemExit("FM integration block markers are out of order.")
+                      new_block = career_match_block[new_block_start:new_script_end + len("</script>")]
+                      html = html[:old_block_start] + new_block + html[old_script_end + len("</script>"):]
+                      print("Refreshed existing FM style, match hub and 2D match integration:", index_path)
+                  else:
+                      new_script = career_match_block[new_script_start:new_script_end + len("</script>")]
+                      html = html[:old_script_start] + new_script + html[old_script_end + len("</script>"):]
+                      print("Refreshed existing FM career-match script:", index_path)
+              else:
+                  raise SystemExit("Expected at most one existing FM career-match script in index.html.")
 
               profile_style = '<link rel="stylesheet" href="./tf-manager-profile.css">'
               inbox_style = '<link rel="stylesheet" href="./tf-inbox.css">'
