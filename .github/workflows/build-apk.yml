@@ -1857,23 +1857,34 @@ jobs:
               }
 
               // Place the existing tactics button as the third visible rail item:
-              // Manager, Save, Tactics, then Inbox. Keep one real button and its original handler.
+              // Manager, Save, Tactics, then Inbox. Keep the operation idempotent:
+              // syncCareerMenuToRail also runs from a subtree MutationObserver.
               if (navTactics) {
                 navTactics.classList.add("tf-fm-rail-btn");
                 navTactics.title = "Тактика";
                 navTactics.setAttribute("aria-label", "Тактика");
-                navTactics.innerHTML =
-                  '<span class="tf-tactics-nav-icon" aria-hidden="true">' +
-                    '<svg viewBox="0 0 24 24" focusable="false">' +
-                      '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
-                      '<path d="M3 12h18M12 3v18"></path>' +
-                      '<circle cx="12" cy="12" r="3"></circle>' +
-                      '<path d="m6.5 6.5 2 1.5-2 1.5M17.5 14.5l-2 1.5 2 1.5"></path>' +
-                    '</svg>' +
-                  '</span>';
+
+                // Replacing innerHTML on every observer pass creates an endless
+                // childList mutation loop. Install the icon only once.
+                if (!navTactics.querySelector(".tf-tactics-nav-icon")) {
+                  navTactics.innerHTML =
+                    '<span class="tf-tactics-nav-icon" aria-hidden="true">' +
+                      '<svg viewBox="0 0 24 24" focusable="false">' +
+                        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
+                        '<path d="M3 12h18M12 3v18"></path>' +
+                        '<circle cx="12" cy="12" r="3"></circle>' +
+                        '<path d="m6.5 6.5 2 1.5-2 1.5M17.5 14.5l-2 1.5 2 1.5"></path>' +
+                      '</svg>' +
+                    '</span>';
+                }
+
                 var saveRailButton = nativeNav.querySelector('button[data-page="save"]');
                 if (saveRailButton) {
-                  saveRailButton.insertAdjacentElement("afterend", navTactics);
+                  // Moving the button to the same position also emits childList
+                  // records. Do not move it again when it is already in place.
+                  if (saveRailButton.nextElementSibling !== navTactics) {
+                    saveRailButton.insertAdjacentElement("afterend", navTactics);
+                  }
                 } else if (navTactics.parentElement !== nativeNav) {
                   nativeNav.insertBefore(navTactics, nativeNav.firstChild);
                 }
@@ -3968,6 +3979,10 @@ jobs:
               raise SystemExit("FM rail does not preserve the inbox unread counter.")
           if "window.TFTactics.open()" not in html:
               raise SystemExit("The dedicated left-rail tactics button is not connected to the tactical workspace.")
+          if 'saveRailButton.nextElementSibling !== navTactics' not in html:
+              raise SystemExit("Tactics rail ordering is not idempotent under the navigation observer.")
+          if 'if (!navTactics.querySelector(".tf-tactics-nav-icon"))' not in html:
+              raise SystemExit("Tactics sidebar icon is recreated during every observer pass.")
           if 'saveRailButton.insertAdjacentElement("afterend", navTactics)' not in html:
               raise SystemExit("Tactics is not placed third in the left navigation after Save.")
           if "tf-tactics-nav-icon" not in html:
