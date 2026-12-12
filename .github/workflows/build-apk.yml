@@ -5432,7 +5432,8 @@ jobs:
                   raise SystemExit("Unclosed source script: " + script_id)
               return source[start:end]
 
-          career_script = extract_script(career_block, "tf-career-match-script")
+          # Test the final script after all compatibility patches have been applied to index.html.
+          career_script = extract_script(html, "tf-career-match-script")
           menu_script = extract_script(menu_block, "tf-start-menu-script")
           Path("/tmp/tf-career-match-script.js").write_text(career_script, encoding="utf-8")
           Path("/tmp/tf-start-menu-script.js").write_text(menu_script, encoding="utf-8")
