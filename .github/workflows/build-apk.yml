@@ -4950,7 +4950,7 @@ jobs:
                   import re
                   if 'id="tfLiveScrollArea"' in source or "id='tfLiveScrollArea'" in source:
                       return source
-                  canvas = list(re.finditer(r"<canvas\b(?=[^>]*\bid=[\\"']tfCareerCanvas[\\"'])[^>]*>", source, re.I))
+                  canvas = list(re.finditer(r'<canvas\b(?=[^>]*\bid="tfCareerCanvas")[^>]*>', source, re.I))
                   if len(canvas) == 1:
                       return source[:canvas[0].start()] + '<div id="tfLiveScrollArea" class="tf-live-scroll-area">\n' + source[canvas[0].start():]
                   raise SystemExit("Cannot safely locate the unique live match canvas for scroll wrapper; found " + str(len(canvas)))
@@ -4960,7 +4960,7 @@ jobs:
                   if source.count('id="tfLiveScrollArea"') != 1 and source.count("id='tfLiveScrollArea'") != 1:
                       return source
                   if source.count('id="tfLiveLog"') + source.count("id='tfLiveLog'") == 1:
-                      log_start = re.search(r"<div\b(?=[^>]*\bid=[\\"']tfLiveLog[\\"'])[^>]*>", source, re.I)
+                      log_start = re.search(r'<div\b(?=[^>]*\bid="tfLiveLog")[^>]*>', source, re.I)
                       if log_start:
                           log_end = re.search(r"</div\s*>", source[log_start.end():], re.I)
                           if log_end:
