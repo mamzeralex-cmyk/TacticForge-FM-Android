@@ -3251,7 +3251,9 @@ jobs:
                 var matchHasEnded = snap.statusText === "Матч завершён";
                 statusEl.textContent = matchHasEnded ? snap.statusText : (running ? "Матч идёт" : "Пауза");
               }
-              if (snap.lastEvent) pushLog(snap.lastEvent);
+              if (snap.lastEvent) {
+                pushLog(formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture));
+              }
               if (statsEl && snap.stats) {
                 var h = snap.stats.home;
                 var a = snap.stats.away;
@@ -4908,6 +4910,154 @@ jobs:
               raise SystemExit("Expected exactly one FM career/match integration script.")
           if html.count('id="tf-start-menu-script"') != 1:
               raise SystemExit("Expected exactly one TacticForge start menu script.")
+
+          def replace_match_ui_once(source, old, new, label):
+              count = source.count(old)
+              if count != 1:
+                  raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
+              return source.replace(old, new, 1)
+
+          html = replace_match_ui_once(
+              html,
+              """            #tf-live-stage:not(.hidden) {
+                display: flex;
+                flex-direction: column;
+                overflow-y: auto;
+                overflow-x: hidden;
+                overscroll-behavior: contain;
+              }""",
+              """            #tf-live-stage:not(.hidden) {
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                overscroll-behavior: contain;
+              }
+              #tf-live-stage .tf-live-scroll-area {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow-y: auto;
+                overflow-x: hidden;
+                overscroll-behavior: contain;
+              }""",
+              "separate live scroll viewport"
+          )
+          html = replace_match_ui_once(
+              html,
+              """            #tf-live-stage .tf-cm-bar {
+                position: sticky;
+                top: 0;
+                z-index: 20;
+                flex: 0 0 auto;""",
+              """            #tf-live-stage .tf-cm-bar {
+                position: relative;
+                z-index: 20;
+                flex: 0 0 auto;""",
+              "fixed live HUD outside the scroll viewport"
+          )
+          html = replace_match_ui_once(
+              html,
+              """                  <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
+                </div>
+                <canvas id="tfCareerCanvas""" ,
+              """                  <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
+                </div>
+                <div id="tfLiveScrollArea" class="tf-live-scroll-area">
+                <canvas id="tfCareerCanvas""" ,
+              "live scroll area opening"
+          )
+          html = replace_match_ui_once(
+              html,
+              """                <div id="tfLiveLog" class="tf-cm-log">Стартовый свисток</div>
+              </div>""",
+              """                <div id="tfLiveLog" class="tf-cm-log">Стартовый свисток</div>
+                </div>
+              </div>""",
+              "live scroll area closing"
+          )
+          html = replace_match_ui_once(
+              html,
+              """            var prematchStage = document.getElementById("tf-prematch-stage");
+            var liveStage = document.getElementById("tf-live-stage");""",
+              """            var prematchStage = document.getElementById("tf-prematch-stage");
+            var liveStage = document.getElementById("tf-live-stage");
+            var liveScrollArea = document.getElementById("tfLiveScrollArea");""",
+              "live scroll area reference"
+          )
+
+          live_scroll_reset_marker = "if (liveStage) liveStage.scrollTop = 0;"
+          if html.count(live_scroll_reset_marker) < 2:
+              raise SystemExit("Live match viewport reset hooks are missing.")
+          html = html.replace(live_scroll_reset_marker, "if (liveScrollArea) liveScrollArea.scrollTop = 0;")
+
+          html = replace_match_ui_once(
+              html,
+              """            function syncHud(snap) {
+              if (!snap) return;
+              if (scoreEl && snap.score) scoreEl.textContent = snap.score.home + " : " + snap.score.away;""",
+              """            function getMatchDisplayOrder(fixture, managerClubName, opponentClubName) {
+              var managerIsHome = !fixture || fixture.managedIsHome !== false;
+              return {
+                homeName: fixture && fixture.homeName ? fixture.homeName : managerClubName,
+                awayName: fixture && fixture.awayName ? fixture.awayName : opponentClubName,
+                homeSide: managerIsHome ? "home" : "away",
+                awaySide: managerIsHome ? "away" : "home"
+              };
+            }
+
+            function formatMatchEventForDisplay(eventText, snapshot, matchOrder, fixture) {
+              var message = String(eventText || "");
+              if (snapshot && snapshot.score) {
+                var engineScore = snapshot.score.home + " : " + snapshot.score.away;
+                var displayScore = snapshot.score[matchOrder.homeSide] + " : " + snapshot.score[matchOrder.awaySide];
+                if (engineScore !== displayScore) message = message.replace(engineScore, displayScore);
+              }
+              if (fixture && fixture.managedIsHome === false) {
+                message = message.replace(/\\((ХОЗ|ГОС)\\)/g, function (match, side) {
+                  return "(" + (side === "ХОЗ" ? "ГОС" : "ХОЗ") + ")";
+                });
+              }
+              return message;
+            }
+
+            function syncHud(snap) {
+              if (!snap) return;
+              var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+              if (scoreEl && snap.score) {
+                scoreEl.textContent = snap.score[matchOrder.homeSide] + " : " + snap.score[matchOrder.awaySide];
+              }""",
+              "fixture-aware home and away scoreboard mapping"
+          )
+          html = replace_match_ui_once(
+              html,
+              """              if (hubHomeName) hubHomeName.textContent = currentClub;
+              if (hubAwayName) hubAwayName.textContent = currentRival.name;
+              if (homeEl) homeEl.textContent = currentClub;
+              if (awayEl) awayEl.textContent = currentRival.name;""",
+              """              var matchOrder = getMatchDisplayOrder(fixture, currentClub, currentRival.name);
+              if (hubHomeName) hubHomeName.textContent = matchOrder.homeName;
+              if (hubAwayName) hubAwayName.textContent = matchOrder.awayName;
+              if (homeEl) homeEl.textContent = matchOrder.homeName;
+              if (awayEl) awayEl.textContent = matchOrder.awayName;""",
+              "actual fixture team names in pre-match and live HUD"
+          )
+          html = replace_match_ui_once(
+              html,
+              """              if (statsEl && snap.stats) {
+                var h = snap.stats.home;
+                var a = snap.stats.away;""",
+              """              if (statsEl && snap.stats) {
+                var h = snap.stats[matchOrder.homeSide];
+                var a = snap.stats[matchOrder.awaySide];""",
+              "fixture-ordered live match statistics"
+          )
+          html = replace_match_ui_once(
+              html,
+              """              pushLog("Матч #" + matchCounter + ": " + currentClub + " — " + currentRival.name);""",
+              """              var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+              pushLog("Матч #" + matchCounter + ": " + matchOrder.homeName + " — " + matchOrder.awayName);""",
+              "fixture-ordered match log heading"
+          )
+
           index_path.write_text(html, encoding="utf-8")
 
           app_js = app_path.read_text(encoding="utf-8")
@@ -5110,6 +5260,7 @@ jobs:
           node --check "$ASSETS_DIR/app.js"
           node --check "$ASSETS_DIR/data/world.js"
           node --check /tmp/tf-career-match-script.js
+          node diagnostics/test-match-display-order.js /tmp/tf-career-match-script.js
           node --check /tmp/tf-start-menu-script.js
           python3 - <<'PY'
           from pathlib import Path
@@ -5375,9 +5526,10 @@ jobs:
               '.tf-cm-box',
               '#tf-live-stage:not(.hidden)',
               '#tf-live-stage .tf-cm-bar',
-              'position: sticky;',
+              '#tf-live-stage .tf-live-scroll-area',
+              'position: relative;',
               'modal.scrollTop = 0;',
-              'liveStage.scrollTop = 0;',
+              'liveScrollArea.scrollTop = 0;',
               '#page-home .tf-fixture-team { min-height:86px !important;'
           ):
               if viewport_marker not in html:
@@ -5453,7 +5605,15 @@ jobs:
               'if (applySubBtn) applySubBtn.addEventListener("click", applySubstitution);',
               'if (applyLiveTacticBtn) applyLiveTacticBtn.addEventListener("click", applyLiveTactic);',
               'var identityParts = ["#" + selected.number, playerName];',
-              'identityParts.join(" · ")'
+              'identityParts.join(" · ")',
+              'function getMatchDisplayOrder(fixture, managerClubName, opponentClubName)',
+              'function formatMatchEventForDisplay(eventText, snapshot, matchOrder, fixture)',
+              'formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture)',
+              'snap.score[matchOrder.homeSide]',
+              'snap.stats[matchOrder.homeSide]',
+              'id="tfLiveScrollArea"',
+              'class="tf-live-scroll-area"',
+              'if (liveScrollArea) liveScrollArea.scrollTop = 0;'
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
