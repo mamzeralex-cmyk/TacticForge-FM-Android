@@ -42,12 +42,365 @@ function playerProfile(id){let p=state.players.find(x=>x.id===id);if(!p)return;m
 let calendarMonth='2026-07';function renderCalendar(){let [y,m]=calendarMonth.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),offset=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate();$('monthLabel').textContent=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});$('calendarHead').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="cal-head">${x}</div>`).join('');let events=Object.values(state.schedule).flat().filter(e=>(e.homeId===state.managedClubId||e.awayId===state.managedClubId)&&e.date.startsWith(calendarMonth));let cells='';for(let i=0;i<offset;i++)cells+='<div class="cal-cell"></div>';for(let d=1;d<=days;d++){let date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,match=events.find(e=>e.date===date),today=state.date===date;let note=state.calendarNotes.find(e=>e.date===date);let wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5;cells+=`<div class="cal-cell ${today?'today':''}" data-date="${date}"><span class="n">${d}</span>${match?`<span class="ev">⚽ ${clubById.get(match.homeId).name.slice(0,10)} ${match.played?match.homeGoals+':'+match.awayGoals:'—'} ${clubById.get(match.awayId).name.slice(0,10)}</span>`:training?'<span class="ev">🏃 Тренировка</span>':''}${note?'<span class="ev">✦ событие</span>':''}${(m===7||m===8&&d<=31||m===1&&d<=31)&&d===1?'<span class="ev">Окно</span>':''}</div>`}$('calendarGrid').innerHTML=cells;document.querySelectorAll('[data-date]').forEach(el=>el.onclick=()=>renderDayEvents(el.dataset.date));renderDayEvents(state.date)}
 function renderDayEvents(date){let found=Object.values(state.schedule).flat().filter(e=>e.date===date&&(e.homeId===state.managedClubId||e.awayId===state.managedClubId));let note=state.calendarNotes.filter(e=>e.date===date);let wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5;$('dayEvents').innerHTML=`<h3>${fmtDate(date)}</h3>`+(found.map(m=>`<div class="event"><span class="day">Матч</span><span>${clubById.get(m.homeId).name} — ${clubById.get(m.awayId).name}</span><b>${m.played?m.homeGoals+':'+m.awayGoals:'—'}</b></div>`).join('')+(training&&!found.length?'<div class="event"><span class="day">Тренировка</span><span>Командная тренировка и тактическая подготовка</span><b>🏃</b></div>':'')+note.map(n=>`<div class="notice">${esc(n.text)}</div>`).join('')||'<p class="muted">Нет запланированных событий.</p>')}
 function renderTable(){let id=$('tableLeague').value||'eng-pl';$('tableBody').innerHTML=sortedTable(id).map((s,i)=>`<tr><td>${i+1}</td><td>${esc(clubById.get(s.clubId).name)}</td><td>${s.played}</td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td>${s.gf}:${s.ga}</td><td>${s.gd}</td><td><b>${s.pts}</b></td></tr>`).join('')}
-function renderTransfers(){let q=$('transferSearch').value.toLowerCase(),pos=$('transferPosition').value;let listed=state.players.filter(p=>p.listed&&p.clubId!==state.managedClubId&&(pos==='all'||p.group===pos)&&[p.name,p.clubName,p.primaryPosition].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.marketValue-b.marketValue).slice(0,100);$('transferStatus').innerHTML=isWindowOpen()?'<b class="good">Трансферное окно открыто.</b> Можно делать предложения.':'<b class="warn">Трансферное окно закрыто.</b> Просмотр доступен, сделки ждут открытия окна.';$('transferGrid').innerHTML=listed.map(p=>`<article class="playercard"><strong>${esc(p.name)}</strong><small class="muted">${esc(p.clubName)} · ${esc(p.primaryPosition)} · ${p.age} лет</small><p>CA ${p.ca} · PA ${p.pa}</p><b>€${Math.round(p.marketValue).toLocaleString('ru-RU')}</b><button data-buy="${p.id}" ${!isWindowOpen()||state.cash<p.marketValue?'disabled':''} style="width:100%;margin-top:8px">Купить</button></article>`).join('')||'<div class="empty">Нет доступных игроков по фильтру. Список обновляется по ходу карьеры.</div>';document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buyPlayer(b.dataset.buy))}
-function buyPlayer(id){if(!isWindowOpen())return;let p=state.players.find(x=>x.id===id);if(!p||state.cash<p.marketValue)return;if(!confirm(`Купить ${p.name} за €${p.marketValue.toLocaleString('ru-RU')}?`))return;let old=clubById.get(p.clubId).name;p.clubId=state.managedClubId;p.clubName=myClub().name;p.listed=false;state.cash-=p.marketValue;state.transferLog.push({date:state.date,player:p.name,from:old,to:p.clubName,fee:p.marketValue});save();renderTransfers();renderPlayers()}
+let transferViewMode='market';
+function ensureTransferState(){
+  if(!Array.isArray(state.transferShortlist))state.transferShortlist=[];
+  if(!Array.isArray(state.transferOffers))state.transferOffers=[];
+  if(!Array.isArray(state.transferLog))state.transferLog=[];
+}
+function tfTransferMoney(value){
+  return '€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU');
+}
+function tfTransferContract(player){
+  if(!player.contractUntil)return 'Контракт не указан';
+  const end=new Date(player.contractUntil+'T12:00:00Z');
+  const now=new Date(state.date+'T12:00:00Z');
+  const days=Math.ceil((end-now)/DAY);
+  if(!Number.isFinite(days))return 'Контракт до '+fmtDate(player.contractUntil);
+  if(days<0)return 'Контракт истёк';
+  if(days<=365)return 'Контракт заканчивается через '+days+' дн.';
+  return 'Контракт до '+fmtDate(player.contractUntil);
+}
+function tfTransferGroupLabel(group){
+  return ({GK:'Вратарь',DF:'Защитник',MF:'Полузащитник',FW:'Нападающий'})[group]||'Футболист';
+}
+function tfTransferBadge(player){
+  return player.isReal?'<span class="tf-transfer-badge verified">Проверенный игрок</span>':'<span class="tf-transfer-badge">База мира</span>';
+}
+function tfTransferCard(player,watchView){
+  const watched=state.transferShortlist.includes(player.id);
+  const position=(player.positions||[player.primaryPosition||'—']).filter(Boolean).join(' / ');
+  const potential=Math.max(0,Number(player.pa||0)-Number(player.ca||0));
+  const offerDisabled=!isWindowOpen()||Number(state.cash)<=0||player.clubId===state.managedClubId;
+  return '<article class="tf-transfer-card">'+
+    '<div class="tf-transfer-card-head"><div style="min-width:0"><strong class="tf-transfer-player-name">'+esc(player.name)+'</strong>'+
+    '<small class="tf-transfer-player-club">'+esc(player.clubName)+' · '+esc(player.nationality||'Страна не указана')+'</small></div>'+tfTransferBadge(player)+'</div>'+
+    '<div class="tf-transfer-meta"><span>'+esc(position)+'</span><span>'+Number(player.age||0)+' лет</span>'+
+    '<span>'+esc(tfTransferGroupLabel(player.group))+'</span><span>Потенциал +'+potential+'</span></div>'+
+    '<div class="tf-transfer-stats"><div class="tf-transfer-stat"><b>'+Number(player.ca||0)+'</b><small>Текущий уровень</small></div>'+
+    '<div class="tf-transfer-stat"><b>'+Number(player.pa||0)+'</b><small>Потенциал</small></div>'+
+    '<div class="tf-transfer-stat price"><b>'+tfTransferMoney(player.marketValue)+'</b><small>Оценка клуба</small></div>'+
+    '<div class="tf-transfer-stat"><b>'+tfTransferMoney(player.weeklyWage||0)+'</b><small>В неделю</small></div></div>'+
+    '<div class="tf-transfer-contract"><span>'+esc(tfTransferContract(player))+'</span><strong>'+(player.listed?'Выставлен на рынок':'В списке наблюдения')+'</strong></div>'+
+    '<div class="tf-transfer-actions"><button type="button" data-tf-profile="'+esc(player.id)+'">Досье</button>'+
+    '<button type="button" class="watch '+(watched?'active':'')+'" data-tf-watch="'+esc(player.id)+'">'+(watched?'★ В списке':'☆ Наблюдать')+'</button>'+
+    '<button type="button" class="offer" data-tf-offer="'+esc(player.id)+'" '+(offerDisabled?'disabled':'')+'>Предложить</button></div></article>';
+}
+function tfTransferSkillGroup(title,items,attributes){
+  return '<section class="tf-transfer-skill-group"><h4>'+title+'</h4>'+items.map(function(item){
+    const value=Number(attributes[item[1]]);
+    const valid=Number.isFinite(value)&&value>0;
+    const score=valid?clamp(value,0,20):0;
+    return '<div class="tf-transfer-skill"><span>'+item[0]+'</span><b>'+(valid?score+'/20':'—')+'</b>'+
+      '<i style="--skill:'+(score*5)+'%"></i></div>';
+  }).join('')+'</section>';
+}
+function tfTransferPlayerProfile(id){
+  ensureTransferState();
+  const player=state.players.find(function(item){return item.id===id;});
+  if(!player)return;
+  const attributes=player.attributes||{};
+  const watched=state.transferShortlist.includes(player.id);
+  const currentClub=clubById.get(player.clubId);
+  const positions=(player.positions||[player.primaryPosition||'—']).filter(Boolean).join(' / ');
+  const potential=Math.max(0,Number(player.pa||0)-Number(player.ca||0));
+  const html='<div class="tf-transfer-profile"><div class="tf-transfer-profile-head"><div><h3>'+esc(player.name)+'</h3>'+
+    '<p>'+esc(player.clubName)+' · '+esc(player.nationality||'Страна не указана')+' · '+Number(player.age||0)+' лет</p></div>'+
+    tfTransferBadge(player)+'</div>'+
+    '<div class="tf-transfer-profile-kpis"><div><b>'+Number(player.ca||0)+'</b><small>CA · уровень</small></div>'+
+    '<div><b>'+Number(player.pa||0)+'</b><small>PA · потенциал</small></div>'+
+    '<div><b>'+potential+'</b><small>Запас роста</small></div>'+
+    '<div><b>'+tfTransferMoney(player.marketValue)+'</b><small>Рыночная оценка</small></div></div>'+
+    '<div class="tf-transfer-meta"><span>Позиции: '+esc(positions)+'</span><span>'+esc(tfTransferGroupLabel(player.group))+'</span>'+
+    '<span>Зарплата: '+tfTransferMoney(player.weeklyWage||0)+' / нед.</span></div>'+
+    '<div class="tf-transfer-contract"><span>'+esc(tfTransferContract(player))+'</span>'+
+    '<strong>'+(player.listed?'Клуб выставил игрока':'Клуб не выставлял игрока')+'</strong></div>'+
+    '<div class="tf-transfer-skills">'+
+      tfTransferSkillGroup('ТЕХНИКА',[['Завершение','finishing'],['Пас','passing'],['Дриблинг','dribbling'],['Первое касание','firstTouch'],['Техника','technique']],attributes)+
+      tfTransferSkillGroup('ФИЗИКА',[['Скорость','pace'],['Выносливость','stamina'],['Сила','strength'],['Работоспособность','workRate']],attributes)+
+      tfTransferSkillGroup('МЫШЛЕНИЕ',[['Видение поля','vision'],['Решения','decisions'],['Позиционирование','positioning'],['Хладнокровие','composure']],attributes)+
+    '</div><div class="tf-transfer-profile-actions"><button type="button" id="tfTransferProfileWatch">'+(watched?'Убрать из наблюдения':'Добавить в наблюдение')+'</button>'+
+    '<button type="button" class="offer" id="tfTransferProfileOffer" '+(!isWindowOpen()||Number(state.cash)<=0||player.clubId===state.managedClubId?'disabled':'')+'>Отправить предложение</button></div>'+
+    '<p class="muted" style="font-size:8px;margin:0">Зарплата показана справочно. Отдельный зарплатный бюджет в текущей модели карьеры не рассчитывается.</p></div>';
+  modal(html);
+  const watchButton=$('tfTransferProfileWatch');
+  const offerButton=$('tfTransferProfileOffer');
+  if(watchButton)watchButton.onclick=function(){tfTransferToggleWatch(player.id);tfTransferPlayerProfile(player.id)};
+  if(offerButton)offerButton.onclick=function(){tfTransferOpenOffer(player.id)};
+}
+function tfTransferToggleWatch(id){
+  ensureTransferState();
+  const index=state.transferShortlist.indexOf(id);
+  if(index>=0)state.transferShortlist.splice(index,1);
+  else state.transferShortlist.push(id);
+  save();
+  renderTransfers();
+}
+function tfTransferOpenOffer(id){
+  ensureTransferState();
+  const player=state.players.find(function(item){return item.id===id;});
+  if(!player||player.clubId===state.managedClubId)return;
+  if(!isWindowOpen()){
+    tfTransferFeedback('Трансферное окно закрыто. Предложение можно отправить после открытия следующего окна.','warning');
+    return;
+  }
+  if(Number(state.cash)<=0){
+    tfTransferFeedback('В трансферном фонде нет доступных средств.','error');
+    return;
+  }
+  const defaultFee=Math.min(Math.round(Number(player.marketValue)||0),Math.floor(Number(state.cash)));
+  const html='<div class="tf-transfer-modal"><h3>Предложение по трансферу</h3>'+
+    '<p>'+esc(player.name)+' · '+esc(player.clubName)+'</p>'+
+    '<div class="tf-offer-summary"><div><small>Оценка клуба</small><b>'+tfTransferMoney(player.marketValue)+'</b></div>'+
+    '<div><small>Наш фонд</small><b>'+tfTransferMoney(state.cash)+'</b></div>'+
+    '<div><small>Контракт</small><b>'+esc(fmtDate(player.contractUntil))+'</b></div></div>'+
+    '<label for="tfTransferOfferFee">Предлагаемая сумма (€)</label>'+
+    '<input id="tfTransferOfferFee" type="number" min="1" max="'+Math.floor(Number(state.cash))+'" step="1000" value="'+defaultFee+'">'+
+    '<p class="muted" style="font-size:8px">Клуб может принять предложение, отклонить его или прислать встречную цену. Сумма списывается только после принятия сделки.</p>'+
+    '<div class="tf-offer-actions"><button type="button" class="secondary" id="tfTransferOfferCancel">Отмена</button>'+
+    '<button type="button" id="tfTransferOfferSend">Отправить предложение</button></div></div>';
+  modal(html);
+  $('tfTransferOfferCancel').onclick=function(){$('modal').classList.remove('open')};
+  $('tfTransferOfferSend').onclick=function(){tfTransferSubmitOffer(player.id)};
+}
+function tfTransferFeedback(message,type){
+  const box=$('transferFeedback');
+  if(!box)return;
+  box.hidden=false;
+  box.className='tf-transfer-feedback'+(type?' '+type:'');
+  box.textContent=message;
+}
+function tfTransferComplete(player,fee,offer){
+  if(!player||player.clubId===state.managedClubId)return false;
+  if(!isWindowOpen()||!Number.isFinite(Number(fee))||fee<=0||Number(state.cash)<fee)return false;
+  const oldClub=clubById.get(player.clubId);
+  const oldName=oldClub?oldClub.name:(player.clubName||'Другой клуб');
+  const newClub=myClub();
+  player.clubId=state.managedClubId;
+  player.clubName=newClub.name;
+  player.listed=false;
+  state.cash-=fee;
+  state.transferLog.push({date:state.date,player:player.name,from:oldName,to:newClub.name,fee:fee});
+  state.transferShortlist=state.transferShortlist.filter(function(playerId){return playerId!==player.id});
+  if(offer){
+    offer.status='accepted';
+    offer.acceptedFee=fee;
+    offer.resolvedDate=state.date;
+  }
+  save();
+  return true;
+}
+function tfTransferSubmitOffer(id){
+  ensureTransferState();
+  const player=state.players.find(function(item){return item.id===id});
+  const input=$('tfTransferOfferFee');
+  const fee=Math.round(Number(input&&input.value));
+  if(!player||!isWindowOpen())return;
+  if(!Number.isFinite(fee)||fee<=0){
+    tfTransferFeedback('Укажи корректную сумму предложения.','error');
+    return;
+  }
+  if(fee>Number(state.cash)){
+    tfTransferFeedback('Предложение превышает доступный трансферный фонд.','error');
+    return;
+  }
+  const marketValue=Math.max(1,Number(player.marketValue)||1);
+  const ratio=fee/marketValue;
+  const offer={
+    id:'offer-'+player.id+'-'+state.date+'-'+(state.transferOffers.length+1),
+    date:state.date,playerId:player.id,playerName:player.name,
+    fromClubId:player.clubId,fromClub:player.clubName,toClubId:state.managedClubId,
+    fee:fee,counterFee:0,status:'pending'
+  };
+  state.transferOffers.push(offer);
+  let message='';
+  let kind='';
+  if(ratio>=1.08){
+    if(tfTransferComplete(player,fee,offer)){
+      message='Предложение принято. '+player.name+' перешёл в '+myClub().name+' за '+tfTransferMoney(fee)+'.';
+      kind='';
+    }else{
+      offer.status='rejected';
+      message='Не удалось завершить сделку: проверь трансферное окно и доступный фонд.';
+      kind='error';
+    }
+  }else if(ratio>=0.92){
+    offer.status='counter';
+    offer.counterFee=Math.ceil(marketValue*1.08);
+    message=player.clubName+' прислал встречное предложение: '+tfTransferMoney(offer.counterFee)+'. Решение доступно во вкладке «Предложения и история».';
+    kind='warning';
+    save();
+  }else{
+    offer.status='rejected';
+    offer.resolvedDate=state.date;
+    message=player.clubName+' отклонил предложение. Попробуй повысить сумму.';
+    kind='error';
+    save();
+  }
+  $('modal').classList.remove('open');
+  renderTransfers();
+  tfTransferFeedback(message,kind);
+}
+function tfTransferAcceptCounter(id){
+  ensureTransferState();
+  const offer=state.transferOffers.find(function(item){return item.id===id&&item.status==='counter'});
+  if(!offer)return;
+  if(!isWindowOpen()){
+    tfTransferFeedback('Трансферное окно закрыто. Встречное предложение пока нельзя принять.','warning');
+    return;
+  }
+  const player=state.players.find(function(item){return item.id===offer.playerId});
+  if(!player||player.clubId!==offer.fromClubId){
+    offer.status='rejected';
+    offer.resolvedDate=state.date;
+    save();renderTransfers();
+    tfTransferFeedback('Сделка больше недоступна: игрок сменил клуб.','error');
+    return;
+  }
+  if(Number(state.cash)<Number(offer.counterFee)){
+    tfTransferFeedback('Недостаточно средств для принятия встречного предложения.','error');
+    return;
+  }
+  if(tfTransferComplete(player,Number(offer.counterFee),offer)){
+    renderTransfers();
+    transferViewMode='activity';
+    renderTransfers();
+    tfTransferFeedback('Встречное предложение принято. '+player.name+' теперь в твоём клубе.');
+  }
+}
+function tfTransferRejectCounter(id){
+  ensureTransferState();
+  const offer=state.transferOffers.find(function(item){return item.id===id&&item.status==='counter'});
+  if(!offer)return;
+  offer.status='rejected';
+  offer.resolvedDate=state.date;
+  save();
+  renderTransfers();
+  tfTransferFeedback('Встречное предложение отклонено.');
+}
+function tfTransferRenderActivity(){
+  ensureTransferState();
+  const counters=state.transferOffers.filter(function(item){return item.status==='counter'}).slice().reverse();
+  const recentOffers=state.transferOffers.filter(function(item){return item.status!=='counter'}).slice(-8).reverse();
+  const completed=state.transferLog.slice(-8).reverse();
+  let html='';
+  html+='<h3>Встречные предложения · '+counters.length+'</h3>';
+  html+=counters.length?counters.map(function(offer){
+    const canAccept=isWindowOpen()&&Number(state.cash)>=Number(offer.counterFee);
+    return '<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong>'+
+      '<small>'+esc(offer.fromClub)+' · наше предложение '+tfTransferMoney(offer.fee)+'</small>'+
+      '<p>Клуб запрашивает '+tfTransferMoney(offer.counterFee)+'.</p></div>'+
+      '<div class="tf-transfer-activity-actions"><button type="button" data-tf-counter-accept="'+esc(offer.id)+'" '+(canAccept?'':'disabled')+'>Принять</button>'+
+      '<button type="button" class="reject" data-tf-counter-reject="'+esc(offer.id)+'">Отклонить</button></div></article>';
+  }).join(''):'<div class="tf-transfer-empty">Нет встречных предложений.</div>';
+  html+='<h3>Последние предложения</h3>';
+  html+=recentOffers.length?recentOffers.map(function(offer){
+    const status=offer.status==='accepted'?'Принято':'Отклонено';
+    return '<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong>'+
+      '<small>'+esc(offer.fromClub)+' · '+fmtDate(offer.date)+'</small>'+
+      '<p>Предложение: '+tfTransferMoney(offer.fee)+(offer.acceptedFee?' · Сделка: '+tfTransferMoney(offer.acceptedFee):'')+'</p></div>'+
+      '<span class="state">'+status+'</span></article>';
+  }).join(''):'<div class="tf-transfer-empty">История предложений появится после первых переговоров.</div>';
+  html+='<h3>Завершённые трансферы</h3>';
+  html+=completed.length?completed.map(function(item){
+    return '<article class="tf-transfer-activity-card"><div><strong>'+esc(item.player)+'</strong>'+
+      '<small>'+esc(item.from)+' → '+esc(item.to)+' · '+fmtDate(item.date)+'</small></div>'+
+      '<span class="state">'+tfTransferMoney(item.fee)+'</span></article>';
+  }).join(''):'<div class="tf-transfer-empty">Пока нет завершённых трансферов.</div>';
+  $('transferActivity').innerHTML=html;
+  $('transferActivity').querySelectorAll('[data-tf-counter-accept]').forEach(function(button){
+    button.onclick=function(){tfTransferAcceptCounter(button.dataset.tfCounterAccept)};
+  });
+  $('transferActivity').querySelectorAll('[data-tf-counter-reject]').forEach(function(button){
+    button.onclick=function(){tfTransferRejectCounter(button.dataset.tfCounterReject)};
+  });
+}
+function renderTransfers(){
+  ensureTransferState();
+  const search=($('transferSearch').value||'').trim().toLowerCase();
+  const position=$('transferPosition').value||'all';
+  const focus=$('transferFocus').value||'all';
+  const sort=$('transferSort').value||'value';
+  const listedCount=state.players.filter(function(player){return player.listed&&player.clubId!==state.managedClubId}).length;
+  const shortlistPlayers=state.players.filter(function(player){return state.transferShortlist.includes(player.id)&&player.clubId!==state.managedClubId});
+  const activeCounters=state.transferOffers.filter(function(offer){return offer.status==='counter'}).length;
+  const season=$('transferSeason');
+  const windowTag=$('transferWindowTag');
+  if(season)season.textContent=seasonLabel();
+  if(windowTag){
+    windowTag.textContent=isWindowOpen()?'ОКНО ОТКРЫТО':'ОКНО ЗАКРЫТО';
+    windowTag.classList.toggle('closed',!isWindowOpen());
+  }
+  $('transferBudget').textContent=tfTransferMoney(state.cash);
+  $('transferMarketCount').textContent=listedCount.toLocaleString('ru-RU');
+  $('transferShortlistCount').textContent=shortlistPlayers.length.toLocaleString('ru-RU');
+  $('transferNegotiationCount').textContent=activeCounters.toLocaleString('ru-RU');
+  $('transferMarketTabCount').textContent=listedCount.toLocaleString('ru-RU');
+  $('transferShortlistTabCount').textContent=shortlistPlayers.length.toLocaleString('ru-RU');
+  const windowMessage=isWindowOpen()
+    ?'<strong>Трансферное окно открыто.</strong> Клубы принимают предложения.'
+    :'<strong>Трансферное окно закрыто.</strong> Можно изучать рынок и вести список наблюдения; новые сделки станут доступны после открытия окна.';
+  const hint=isWindowOpen()
+    ?(Number(state.date.slice(5,7))===1?'Зимнее окно · до 31 января':'Летнее окно · до 31 августа')
+    :'Следующее окно: '+(Number(state.date.slice(5,7))<7?'1 июля':'1 января');
+  $('transferStatus').innerHTML='<div>'+windowMessage+'</div><small>'+hint+'</small>';
+  const market=state.players.filter(function(player){
+    return player.clubId!==state.managedClubId&&(transferViewMode==='shortlist'?state.transferShortlist.includes(player.id):player.listed);
+  }).filter(function(player){
+    const haystack=[player.name,player.clubName,player.primaryPosition,player.nationality,(player.positions||[]).join(' ')].join(' ').toLowerCase();
+    if(search&&!haystack.includes(search))return false;
+    if(position!=='all'&&player.group!==position)return false;
+    if(focus==='young'&&Number(player.age)>21)return false;
+    if(focus==='potential'&&(Number(player.pa)-Number(player.ca)<15||Number(player.age)>25))return false;
+    if(focus==='affordable'&&Number(player.marketValue)>Number(state.cash))return false;
+    return true;
+  });
+  market.sort(function(a,b){
+    if(sort==='valueDesc')return Number(b.marketValue)-Number(a.marketValue);
+    if(sort==='ca')return Number(b.ca)-Number(a.ca);
+    if(sort==='pa')return Number(b.pa)-Number(a.pa);
+    if(sort==='age')return Number(a.age)-Number(b.age)||Number(b.pa)-Number(a.pa);
+    if(sort==='contract')return String(a.contractUntil||'9999-12-31').localeCompare(String(b.contractUntil||'9999-12-31'));
+    return Number(a.marketValue)-Number(b.marketValue);
+  });
+  document.querySelectorAll('.tf-transfer-tabs button').forEach(function(button){
+    button.classList.toggle('active',button.dataset.transferView===transferViewMode);
+  });
+  const resultCount=$('transferResultCount');
+  const resultHint=$('transferResultHint');
+  const grid=$('transferGrid');
+  const activity=$('transferActivity');
+  if(transferViewMode==='activity'){
+    grid.hidden=true;
+    activity.hidden=false;
+    resultCount.textContent='Предложения и история';
+    resultHint.textContent='Встречные цены, принятые и отклонённые предложения, завершённые сделки.';
+    tfTransferRenderActivity();
+    return;
+  }
+  grid.hidden=false;
+  activity.hidden=true;
+  const title=transferViewMode==='shortlist'?'В списке наблюдения':'Кандидаты на трансфер';
+  resultCount.textContent=title+' · '+market.length;
+  resultHint.textContent=transferViewMode==='shortlist'?'Список сохраняется в текущей карьере.':'Сначала показываются игроки, выставленные своими клубами.';
+  grid.innerHTML=market.slice(0,120).map(function(player){return tfTransferCard(player,transferViewMode==='shortlist')}).join('')||
+    '<div class="tf-transfer-empty">'+(transferViewMode==='shortlist'?'Список наблюдения пока пуст. Добавляй игроков кнопкой «Наблюдать».':'По заданным условиям кандидаты не найдены. Измени фильтры или сортировку.')+'</div>';
+  grid.querySelectorAll('[data-tf-profile]').forEach(function(button){
+    button.onclick=function(){tfTransferPlayerProfile(button.dataset.tfProfile)};
+  });
+  grid.querySelectorAll('[data-tf-watch]').forEach(function(button){
+    button.onclick=function(){tfTransferToggleWatch(button.dataset.tfWatch)};
+  });
+  grid.querySelectorAll('[data-tf-offer]').forEach(function(button){
+    button.onclick=function(){tfTransferOpenOffer(button.dataset.tfOffer)};
+  });
+}
+function buyPlayer(id){tfTransferOpenOffer(id)
+function buyPlayer(id){tfTransferOpenOffer(id)}
 function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers()}
 function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;localStorage.removeItem(KEY);state=makeInitial();calendarMonth='2026-07';save();location.reload()}
 // Wire UI.
-document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));$('managedClub').onchange=()=>{state.managedClubId=$('managedClub').value;save();renderAll()};$('nextDay').onclick=processDay;$('nextEvent').onclick=()=>{nextMatch();renderAll()};$('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('prevMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');state=x;save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));$('managedClub').onchange=()=>{state.managedClubId=$('managedClub').value;save();renderAll()};$('nextDay').onclick=processDay;$('nextEvent').onclick=()=>{nextMatch();renderAll()};$('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');state=x;save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
 initSelects();calendarMonth=state.date.slice(0,7);save();renderAll();
 // Small test surface for automated verification.
 window.TFGame={get state(){return state},getWorld:()=>W,getPlayer:id=>state.players.find(p=>p.id===id)||null,advanceDay:processDay,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==120)errors.push(`Expected 120 clubs, got ${W.clubs.length}`);if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<1||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,verifiedPlayers:state.players.filter(p=>p.isReal).length,date:state.date,careerLimit:'none'}}};
