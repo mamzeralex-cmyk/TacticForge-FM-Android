@@ -649,6 +649,71 @@
     activateRail(); render();
     window.dispatchEvent(new CustomEvent('tf:tactics-open'));
   }
+  function installPrimaryRailOrder() {
+    const railGroup = $('#tfCareerNavGroup');
+    const rail = $('#tf-fm-rail');
+    const nav = document.querySelector('.layout > nav.nav') || document.querySelector('nav.nav');
+    if (!railGroup || !rail || !nav) return false;
+
+    // Move the existing app navigation instead of cloning controls: all original
+    // app.js, inbox and manager-profile click handlers remain attached.
+    document.body.classList.add('tf-fm-has-rail');
+    nav.classList.add('tf-fm-native-nav');
+    if (nav.parentElement !== railGroup) railGroup.appendChild(nav);
+
+    const tacticsButton = $('#tfNavTactics');
+    if (tacticsButton) {
+      tacticsButton.classList.add('tf-fm-rail-btn');
+      tacticsButton.title = 'Тактика';
+      tacticsButton.setAttribute('aria-label', 'Тактика');
+      tacticsButton.innerHTML =
+        '<span class="tf-tactics-nav-icon" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" focusable="false">' +
+            '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
+            '<path d="M3 12h18M12 3v18"></path>' +
+            '<circle cx="12" cy="12" r="3"></circle>' +
+            '<path d="m6.5 6.5 2 1.5-2 1.5M17.5 14.5l-2 1.5 2 1.5"></path>' +
+          '</svg>' +
+        '</span>';
+    }
+
+    const order = [
+      nav.querySelector('[data-page="manager"]'),
+      nav.querySelector('[data-page="save"]'),
+      tacticsButton,
+      nav.querySelector('[data-page="inbox"]'),
+      nav.querySelector('[data-page="home"]'),
+      nav.querySelector('[data-page="clubs"]'),
+      nav.querySelector('[data-page="squad"]'),
+      nav.querySelector('[data-page="calendar"]'),
+      nav.querySelector('[data-page="table"]'),
+      nav.querySelector('[data-page="transfers"]')
+    ];
+    order.forEach((button) => {
+      if (!button) return;
+      button.classList.add('tf-fm-rail-btn');
+      nav.appendChild(button);
+    });
+
+    // Keep the content clear of the fixed rail on phones and tablets.
+    const app = document.querySelector('body > .app');
+    if (app) {
+      app.style.boxSizing = 'border-box';
+      app.style.width = '100%';
+      app.style.maxWidth = 'none';
+      app.style.margin = '0';
+      app.style.paddingLeft = '84px';
+    }
+    const layout = $('.layout');
+    if (layout) layout.style.gridTemplateColumns = 'minmax(0, 1fr)';
+    const main = layout && $('main', layout);
+    if (main) {
+      main.style.minWidth = '0';
+      main.style.width = '100%';
+    }
+    return true;
+  }
+
   function createPage() {
     const main = document.querySelector('.layout main');
     if (!main) throw new Error('Main career content container was not found.');
@@ -754,6 +819,7 @@
 
   try {
     createPage();
+    installPrimaryRailOrder();
     window.TFTactics = {
       open, close, save: saveTactic, report: reportTactic, apply: applyTactics,
       getCurrent: () => clone(ensureTactics()), syncFromMatch: matchTacticsFromEngine
