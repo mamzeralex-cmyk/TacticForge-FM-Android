@@ -1,0 +1,127 @@
+/* TacticForge FM · Transfer Centre */
+.tf-transfer-page{display:flex;flex-direction:column;gap:11px;min-width:0;padding:2px 0 12px;color:#eaf3ff}
+.tf-transfer-page *{box-sizing:border-box}
+.tf-transfer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px}
+.tf-transfer-kicker{margin-bottom:4px;color:#6db9e7;font-size:8px;font-weight:950;letter-spacing:.18em}
+.tf-transfer-heading h2{margin:0;color:#f1f7ff;font-size:clamp(18px,2.1vw,25px);font-weight:900}
+.tf-transfer-heading p{margin:4px 0 0;color:#8da5c2;font-size:10px}
+.tf-transfer-season{display:grid;justify-items:end;gap:5px;color:#93aac6;font-size:9px}
+.tf-transfer-season b{padding:6px 10px;border:1px solid rgba(81,190,145,.32);border-radius:8px;background:rgba(38,142,101,.15);color:#72e0ab;font-size:10px}
+.tf-transfer-season b.closed{border-color:rgba(232,190,112,.3);background:rgba(163,119,38,.14);color:#e8c77a}
+.tf-transfer-window{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;border:1px solid rgba(100,155,201,.28);border-radius:10px;background:linear-gradient(100deg,#152f48,#1a354e);color:#bbd0e7;font-size:10px;line-height:1.45}
+.tf-transfer-window strong{color:#67dfa5;font-size:11px}
+.tf-transfer-window.closed strong{color:#e8c77a}
+.tf-transfer-window small{color:#8199b7;font-size:8px;text-align:right}
+.tf-transfer-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.tf-transfer-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 10px;border:1px solid rgba(119,153,190,.18);border-radius:9px;background:linear-gradient(145deg,#13263c,#0d1b2c)}
+.tf-transfer-metric span{overflow:hidden;color:#8fa8c6;font-size:8px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.tf-transfer-metric b{overflow:hidden;color:#eef8ff;font-size:clamp(13px,1.7vw,18px);font-weight:950;text-overflow:ellipsis;white-space:nowrap}
+.tf-transfer-metric:first-child b{color:#79e2b0}
+.tf-transfer-metric small{color:#7189a8;font-size:7px}
+.tf-transfer-toolbar{display:grid;grid-template-columns:minmax(180px,1.4fr) repeat(3,minmax(115px,1fr));gap:7px;align-items:end;padding:9px;border:1px solid rgba(115,150,190,.17);border-radius:10px;background:rgba(12,26,43,.76)}
+.tf-transfer-toolbar label{display:block;min-width:0}
+.tf-transfer-toolbar label>span{display:block;overflow:hidden;margin:0 0 4px;color:#8ba3c1;font-size:8px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.tf-transfer-toolbar input,.tf-transfer-toolbar select{width:100%;min-width:0;height:34px;padding:6px 8px;border:1px solid rgba(124,157,196,.27);border-radius:7px;background:#0a1728;color:#eaf3ff;font-size:9px}
+.tf-transfer-toolbar input::placeholder{color:#647b98}
+.tf-transfer-tabs{display:flex;gap:5px;padding:0 0 7px;border-bottom:1px solid rgba(123,158,198,.19)}
+.tf-transfer-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:31px;padding:6px 11px;border:1px solid rgba(122,153,192,.2);border-radius:7px;background:#172840;color:#9eb2cc;font-size:9px;font-weight:850}
+.tf-transfer-tabs button.active{border-color:rgba(87,183,226,.5);background:linear-gradient(120deg,#1d5878,#23446a);color:#f2fbff;box-shadow:inset 0 -2px #65c6ef}
+.tf-transfer-tabs button span{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:rgba(255,255,255,.1);color:#c4eaff;font-size:7px}
+.tf-transfer-results{display:flex;align-items:center;justify-content:space-between;gap:9px;color:#8da4c1;font-size:8px}
+.tf-transfer-results b{color:#dcecff;font-size:10px}
+.tf-transfer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tf-transfer-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border:1px solid rgba(111,153,194,.22);border-radius:10px;background:linear-gradient(150deg,#102238,#0b192a);box-shadow:0 5px 16px rgba(0,0,0,.1)}
+.tf-transfer-card:hover{border-color:rgba(87,180,224,.43)}
+.tf-transfer-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:7px}
+.tf-transfer-player-name{display:block;overflow:hidden;color:#f0f7ff;font-size:12px;font-weight:900;text-overflow:ellipsis;white-space:nowrap}
+.tf-transfer-player-club{display:block;overflow:hidden;margin-top:3px;color:#8fa7c5;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.tf-transfer-badge{flex:0 0 auto;padding:4px 6px;border:1px solid rgba(103,182,222,.24);border-radius:5px;background:rgba(43,113,159,.14);color:#99d9f7;font-size:7px;font-weight:900}
+.tf-transfer-badge.verified{border-color:rgba(94,206,157,.25);background:rgba(39,146,101,.13);color:#79dfad}
+.tf-transfer-meta{display:flex;flex-wrap:wrap;gap:4px}
+.tf-transfer-meta span{padding:3px 5px;border:1px solid rgba(121,149,186,.14);border-radius:4px;background:rgba(138,162,198,.06);color:#adc0d8;font-size:7px}
+.tf-transfer-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.tf-transfer-stat{min-width:0;padding:6px 5px;border-radius:6px;background:#172a41;text-align:center}
+.tf-transfer-stat b{display:block;overflow:hidden;color:#f1f7ff;font-size:11px;font-weight:950;text-overflow:ellipsis;white-space:nowrap}
+.tf-transfer-stat small{display:block;margin-top:2px;color:#839ab8;font-size:7px}
+.tf-transfer-stat.price b{color:#78e1b0;font-size:10px}
+.tf-transfer-contract{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7f97b4;font-size:7px}
+.tf-transfer-contract strong{color:#b9cce2;font-size:8px}
+.tf-transfer-actions{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.05fr);gap:5px;margin-top:auto}
+.tf-transfer-actions button{min-width:0;min-height:29px;padding:5px 6px;border:1px solid rgba(119,157,197,.22);border-radius:6px;background:#1a2c43;color:#c0d0e4;font-size:8px;font-weight:850}
+.tf-transfer-actions button.offer{border-color:rgba(86,180,224,.42);background:linear-gradient(110deg,#1b5678,#254a76);color:#e5f7ff}
+.tf-transfer-actions button.watch.active{border-color:rgba(238,193,111,.35);background:rgba(155,113,43,.17);color:#f1d08a}
+.tf-transfer-actions button:disabled{opacity:.38}
+.tf-transfer-empty{grid-column:1/-1;padding:25px 12px;border:1px dashed rgba(125,155,190,.23);border-radius:9px;color:#8399b5;font-size:9px;text-align:center}
+.tf-transfer-activity{display:flex;flex-direction:column;gap:7px}
+.tf-transfer-activity h3{margin:8px 0 2px;color:#cfe0f3;font-size:11px}
+.tf-transfer-activity-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid rgba(120,151,190,.18);border-radius:8px;background:#102238}
+.tf-transfer-activity-card strong{display:block;color:#e9f4ff;font-size:9px}
+.tf-transfer-activity-card small{display:block;margin-top:3px;color:#8298b4;font-size:7px}
+.tf-transfer-activity-card p{margin:4px 0 0;color:#a8bdd5;font-size:8px}
+.tf-transfer-activity-card .state{color:#8edfb3;font-size:8px;font-weight:900}
+.tf-transfer-activity-card .state.counter{color:#f0cb82}
+.tf-transfer-activity-actions{display:flex;flex:0 0 auto;gap:5px}
+.tf-transfer-activity-actions button{min-height:27px;padding:4px 7px;border:1px solid rgba(82,177,223,.36);border-radius:5px;background:#1b496a;color:#def5ff;font-size:8px;font-weight:850}
+.tf-transfer-activity-actions button.reject{border-color:rgba(211,125,125,.22);background:#352638;color:#e8bdc2}
+.tf-transfer-modal{color:#e8f3ff}
+.tf-transfer-modal .tf-offer-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.tf-transfer-modal .tf-offer-summary div{padding:8px;border-radius:7px;background:#172a41}
+.tf-transfer-modal .tf-offer-summary small{display:block;color:#849dbb;font-size:7px}
+.tf-transfer-modal .tf-offer-summary b{display:block;margin-top:3px;color:#eaf6ff;font-size:10px}
+.tf-transfer-modal label{display:block;margin-top:10px;color:#a6bad2;font-size:9px;font-weight:800}
+.tf-transfer-modal input{width:100%;height:38px;margin-top:5px;padding:7px 9px;border:1px solid rgba(125,160,197,.3);border-radius:7px;background:#091729;color:#f2f8ff;font-size:13px;font-weight:800}
+.tf-transfer-modal .tf-offer-actions{display:flex;gap:7px;margin-top:12px}
+.tf-transfer-modal .tf-offer-actions button{flex:1;min-height:34px;padding:7px;border:1px solid rgba(91,179,221,.4);border-radius:7px;background:#1c5273;color:#e9f8ff;font-size:9px;font-weight:900}
+.tf-transfer-modal .tf-offer-actions button.secondary{border-color:rgba(131,157,190,.2);background:#1b293e;color:#b5c7dc}
+.tf-transfer-profile{display:flex;flex-direction:column;gap:9px}
+.tf-transfer-profile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tf-transfer-profile-head h3{margin:0;color:#f0f7ff;font-size:17px}
+.tf-transfer-profile-head p{margin:4px 0 0;color:#91a9c5;font-size:9px}
+.tf-transfer-profile-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.tf-transfer-profile-kpis div{padding:7px;border-radius:6px;background:#172a41;text-align:center}
+.tf-transfer-profile-kpis b{display:block;color:#edf6ff;font-size:12px}
+.tf-transfer-profile-kpis small{display:block;margin-top:2px;color:#8198b5;font-size:7px}
+.tf-transfer-skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tf-transfer-skill-group{padding:8px;border:1px solid rgba(120,153,191,.16);border-radius:7px;background:#0e2034}
+.tf-transfer-skill-group h4{margin:0 0 7px;color:#a9c5df;font-size:8px}
+.tf-transfer-skill{display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:3px;margin:5px 0;color:#9bb0c9;font-size:7px}
+.tf-transfer-skill b{color:#d9ecfb;text-align:right}
+.tf-transfer-skill i{grid-column:1/-1;display:block;height:4px;overflow:hidden;border-radius:5px;background:#253950}
+.tf-transfer-skill i::after{content:"";display:block;width:var(--skill);height:100%;border-radius:5px;background:linear-gradient(90deg,#3487b8,#5fd3a0)}
+.tf-transfer-profile-actions{display:flex;gap:6px}
+.tf-transfer-profile-actions button{flex:1;min-height:31px;padding:6px;border:1px solid rgba(117,160,200,.25);border-radius:6px;background:#1a2b42;color:#c7d9ec;font-size:8px;font-weight:850}
+.tf-transfer-profile-actions button.offer{border-color:rgba(81,180,222,.44);background:#1c5575;color:#e8f7ff}
+@media(max-width:900px){.tf-transfer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tf-transfer-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-grid{grid-template-columns:1fr}.tf-transfer-heading p{font-size:8px}.tf-transfer-window{align-items:flex-start;flex-direction:column}.tf-transfer-window small{text-align:left}.tf-transfer-actions{grid-template-columns:1fr 1fr 1.15fr}}
+@media(orientation:landscape) and (max-height:560px){
+ .tf-transfer-page{gap:7px;padding-top:0}
+ .tf-transfer-heading{padding:0 2px}
+ .tf-transfer-kicker{font-size:6px;margin-bottom:2px}
+ .tf-transfer-heading h2{font-size:17px}
+ .tf-transfer-heading p{margin-top:2px;font-size:8px}
+ .tf-transfer-season{font-size:7px;gap:3px}
+ .tf-transfer-season b{padding:4px 7px;font-size:8px}
+ .tf-transfer-window{padding:6px 9px;font-size:8px}
+ .tf-transfer-window strong{font-size:9px}
+ .tf-transfer-overview{gap:5px}
+ .tf-transfer-metric{gap:2px;padding:6px 8px}
+ .tf-transfer-metric span{font-size:7px}
+ .tf-transfer-metric b{font-size:13px}
+ .tf-transfer-metric small{font-size:6px}
+ .tf-transfer-toolbar{gap:5px;padding:6px}
+ .tf-transfer-toolbar label>span{margin-bottom:2px;font-size:7px}
+ .tf-transfer-toolbar input,.tf-transfer-toolbar select{height:27px;padding:4px 6px;font-size:8px}
+ .tf-transfer-tabs button{min-height:26px;padding:4px 8px;font-size:8px}
+ .tf-transfer-results{font-size:7px}
+ .tf-transfer-grid{gap:6px}
+ .tf-transfer-card{gap:5px;padding:7px;border-radius:8px}
+ .tf-transfer-player-name{font-size:10px}
+ .tf-transfer-player-club{font-size:7px}
+ .tf-transfer-meta span{padding:2px 4px;font-size:6px}
+ .tf-transfer-stats{gap:4px}
+ .tf-transfer-stat{padding:4px}
+ .tf-transfer-stat b{font-size:9px}
+ .tf-transfer-stat small{font-size:6px}
+ .tf-transfer-actions button{min-height:24px;padding:3px 5px;font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){.tf-transfer-card{transition:none}}
