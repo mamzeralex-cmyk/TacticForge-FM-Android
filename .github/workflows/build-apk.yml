@@ -4971,7 +4971,7 @@ jobs:
           for marker in ("page-opponent", "data-page", "tfOpponentAnalysisContent", "state.schedule", "state.standings", "state.players"):
               if marker not in opponent_js:
                   raise SystemExit("Opponent-analysis module is incomplete: " + marker)
-          for marker in (".tf-opponent-page", ".tf-opponent-metrics", ".tf-opponent-match", ".tf-opponent-player-grid"):
+          for marker in (".tf-opponent-page", ".tf-opponent-metrics", ".tf-opponent-match", ".tf-opponent-player-list"):
               if marker not in opponent_css:
                   raise SystemExit("Opponent-analysis stylesheet is incomplete: " + marker)
           profile_js_path = assets / "tf-manager-profile.js"
