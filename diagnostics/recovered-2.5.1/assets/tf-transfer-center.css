@@ -125,3 +125,7 @@
  .tf-transfer-actions button{min-height:24px;padding:3px 5px;font-size:7px}
 }
 @media(prefers-reduced-motion:reduce){.tf-transfer-card{transition:none}}
+
+.tf-transfer-feedback{padding:8px 11px;border:1px solid rgba(88,191,148,.28);border-radius:8px;background:rgba(38,138,99,.13);color:#c4f4dc;font-size:9px;line-height:1.4}
+.tf-transfer-feedback.warning{border-color:rgba(228,186,107,.28);background:rgba(160,115,40,.12);color:#f2dda9}
+.tf-transfer-feedback.error{border-color:rgba(216,122,131,.26);background:rgba(133,53,64,.13);color:#f1c1c6}
