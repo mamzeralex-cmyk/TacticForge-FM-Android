@@ -260,6 +260,7 @@ jobs:
             #tfCareerNavGroup button[data-page="home"]::before { content: "⌂"; }
             #tfCareerNavGroup button[data-page="clubs"]::before { content: "🏟"; }
             #tfCareerNavGroup button[data-page="squad"]::before { content: "👥"; }
+            #tfCareerNavGroup button[data-page="inbox"]::before { content: "✉"; }
             #tfCareerNavGroup button[data-page="manager"]::before { content: "👤"; }
             body.tf-manager-setup #tfCareerNavGroup button[data-page]:not([data-page="manager"]),
             body.tf-manager-setup #tfNavHub,
@@ -1861,7 +1862,8 @@ jobs:
                 table: "Турнирная таблица",
                 transfers: "Трансферы",
                 save: "Сохранение",
-                manager: "Мой менеджер"
+                manager: "Мой менеджер",
+                inbox: "Входящие"
               };
 
               for (var i = 0; i < buttons.length; i++) {
@@ -1870,10 +1872,21 @@ jobs:
                 button.type = "button";
                 button.classList.add("tf-fm-rail-btn");
 
-                // Only the squad button has a visible label; other destinations are icons.
-                var buttonLabel = pageName === "squad" ? "Состав" : "";
-                if (button.textContent !== buttonLabel) {
-                  button.textContent = buttonLabel;
+                // Keep the unread counter while converting the inbox item to an icon-only rail button.
+                if (pageName === "inbox") {
+                  var inboxBadge = button.querySelector(".tf-inbox-nav-count");
+                  if (inboxBadge && (button.childNodes.length !== 1 || button.firstChild !== inboxBadge)) {
+                    button.textContent = "";
+                    button.appendChild(inboxBadge);
+                  } else if (!inboxBadge && button.textContent !== "") {
+                    button.textContent = "";
+                  }
+                } else {
+                  // Only the squad button has a visible label; other destinations are icons.
+                  var buttonLabel = pageName === "squad" ? "Состав" : "";
+                  if (button.textContent !== buttonLabel) {
+                    button.textContent = buttonLabel;
+                  }
                 }
                 button.title = navNames[pageName] || pageName;
                 button.setAttribute("aria-label", navNames[pageName] || pageName);
@@ -2901,7 +2914,7 @@ jobs:
               html = index_path.read_text(encoding="utf-8")
 
               profile_source = Path("diagnostics/recovered-2.5.1/assets")
-              for filename in ("tf-manager-profile.js", "tf-manager-profile.css"):
+              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css"):
                   source_file = profile_source / filename
                   if not source_file.is_file():
                       raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -2915,29 +2928,37 @@ jobs:
                   print("Injected FM rail, Pre-Match Hub and 2D match modal into:", index_path)
 
               profile_style = '<link rel="stylesheet" href="./tf-manager-profile.css">'
-              if profile_style not in html:
-                  if "</head>" not in html:
-                      raise SystemExit("Cannot install manager profile styles: </head> is missing.")
-                  html = html.replace("</head>", profile_style + "\n</head>", 1)
+              inbox_style = '<link rel="stylesheet" href="./tf-inbox.css">'
+              for style_tag in (profile_style, inbox_style):
+                  if style_tag not in html:
+                      if "</head>" not in html:
+                          raise SystemExit("Cannot install manager communication styles: </head> is missing.")
+                      html = html.replace("</head>", style_tag + "\n</head>", 1)
 
-              # Move the profile module before the FM rail script; it creates a real
-              # nav destination that the rail script then styles and routes.
+              # Both modules create real navigation destinations. Load them after
+              # app.js has exposed TFGame, but before the FM rail takes over routing.
               profile_script = '<script src="./tf-manager-profile.js"></script>'
-              html = html.replace(profile_script, "", 1)
+              inbox_script = '<script src="./tf-inbox.js"></script>'
+              html = html.replace(profile_script, "")
+              html = html.replace(inbox_script, "")
               rail_marker = '<script id="tf-career-match-script">'
+              modules = profile_script + "\n" + inbox_script + "\n"
               if rail_marker in html:
-                  html = html.replace(rail_marker, profile_script + "\n" + rail_marker, 1)
+                  html = html.replace(rail_marker, modules + rail_marker, 1)
               elif "</body>" in html:
-                  html = html.replace("</body>", profile_script + "\n</body>", 1)
+                  html = html.replace("</body>", modules + "</body>", 1)
               else:
-                  html += "\n" + profile_script
+                  html += "\n" + modules
 
               index_path.write_text(html, encoding="utf-8")
-              print("Installed manager profile module and styling:", assets)
+              print("Installed manager profile and inbox modules:", assets)
           PY
           test -s "$ASSETS_DIR/tf-manager-profile.js"
           test -s "$ASSETS_DIR/tf-manager-profile.css"
+          test -s "$ASSETS_DIR/tf-inbox.js"
+          test -s "$ASSETS_DIR/tf-inbox.css"
           node --check "$ASSETS_DIR/tf-manager-profile.js"
+          node --check "$ASSETS_DIR/tf-inbox.js"
 
       - name: Add TacticForge FM start screen
         run: |
@@ -3658,10 +3679,15 @@ jobs:
               raise SystemExit("New-career button is not connected to manager profile creation.")
           if '<link rel="stylesheet" href="./tf-manager-profile.css">' not in html:
               raise SystemExit("Manager profile stylesheet is not linked.")
+          if '<link rel="stylesheet" href="./tf-inbox.css">' not in html:
+              raise SystemExit("Inbox stylesheet is not linked.")
           profile_script_tag = '<script src="./tf-manager-profile.js"></script>'
+          inbox_script_tag = '<script src="./tf-inbox.js"></script>'
           rail_script_tag = '<script id="tf-career-match-script">'
-          if profile_script_tag not in html or html.find(profile_script_tag) > html.find(rail_script_tag):
-              raise SystemExit("Manager profile module must load before the FM rail router.")
+          if profile_script_tag not in html or inbox_script_tag not in html:
+              raise SystemExit("Manager profile or inbox module script is missing.")
+          if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(rail_script_tag)):
+              raise SystemExit("Manager profile and inbox modules must load before the FM rail router.")
           profile_js_path = assets / "tf-manager-profile.js"
           profile_css_path = assets / "tf-manager-profile.css"
           if not profile_js_path.is_file() or not profile_css_path.is_file():
@@ -3679,6 +3705,28 @@ jobs:
               raise SystemExit("Manager profile flow is incomplete: " + ", ".join(missing_manager_flow))
           if "managerButton.dataset.page = 'manager'" not in manager_js:
               raise SystemExit("Manager profile navigation entry is missing.")
+
+          inbox_js_path = assets / "tf-inbox.js"
+          inbox_css_path = assets / "tf-inbox.css"
+          if not inbox_js_path.is_file() or not inbox_css_path.is_file():
+              raise SystemExit("Inbox module files were not copied into Android assets.")
+          inbox_js = inbox_js_path.read_text(encoding="utf-8")
+          required_inbox_flow = (
+              "waitingForNewCareerSetup()",
+              "tf_new_career_create_manager",
+              "tf_new_career_select_club",
+              "subject: 'Добро пожаловать в клуб'",
+              "Первые задачи на сезон",
+              "Входящие сообщения",
+              "data-tf-option",
+              "pendingWelcomeNotification"
+          )
+          missing_inbox_flow = [marker for marker in required_inbox_flow if marker not in inbox_js]
+          if missing_inbox_flow:
+              raise SystemExit("Inbox message flow is incomplete: " + ", ".join(missing_inbox_flow))
+          if "tf-inbox-nav-count" not in inbox_js or "Входящие" not in inbox_js:
+              raise SystemExit("Inbox navigation or unread counter is missing.")
+
           if "id='tf-menu-confirm-new'" not in html or "id='tf-menu-cancel-new'" not in html:
               raise SystemExit("In-game new-career confirmation controls are missing.")
           if "window.TFRequestNewCareer = startNewCareer" not in html:
@@ -3689,6 +3737,10 @@ jobs:
               raise SystemExit("Club-selection recovery or selection completion handler is missing.")
           if "tf_new_career_create_manager" not in html or "tf-manager-setup" not in html:
               raise SystemExit("New-manager step is not connected to the career setup screen.")
+          if '#tfCareerNavGroup button[data-page="inbox"]::before' not in html:
+              raise SystemExit("Inbox icon is missing from the FM navigation rail.")
+          if "var inboxBadge = button.querySelector(\".tf-inbox-nav-count\")" not in html:
+              raise SystemExit("FM rail does not preserve the inbox unread counter.")
           if "var fixtureReady = prepareNextCareerFixture(true)" not in html:
               raise SystemExit("2D Match start is not tied to a real career fixture.")
           final_app_js = (assets / "app.js").read_text(encoding="utf-8")
