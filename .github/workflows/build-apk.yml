@@ -910,25 +910,46 @@ jobs:
               border-radius: inherit;
               background: linear-gradient(90deg,#2386a8,#51d5aa);
             }
-            /* Squad page: show every managed footballer as one full-width list item. */
+            /* Minimal squad roster: only the footballer's full name is visible. */
+            #page-squad .toolbar,
+            #page-squad .panel > .notice,
+            #page-squad #playerCount {
+              display: none !important;
+            }
             #page-squad #playersGrid {
               display: grid !important;
               grid-template-columns: minmax(0, 1fr) !important;
               align-items: stretch !important;
-              gap: 9px !important;
+              gap: 7px !important;
               width: 100% !important;
             }
             #page-squad #playersGrid .playercard {
               box-sizing: border-box !important;
+              display: flex !important;
+              align-items: center !important;
               width: 100% !important;
               min-width: 0 !important;
+              min-height: 48px !important;
               margin: 0 !important;
-              padding: 11px 13px !important;
+              padding: 10px 15px !important;
               cursor: pointer !important;
               border: 1px solid #294761 !important;
-              border-radius: 12px !important;
+              border-radius: 10px !important;
               background: linear-gradient(110deg,#10263c,#0c1d30) !important;
               transition: border-color .15s ease, background .15s ease, transform .15s ease !important;
+            }
+            #page-squad #playersGrid .playercard > small,
+            #page-squad #playersGrid .playercard > .stats,
+            #page-squad #playersGrid .playercard > button {
+              display: none !important;
+            }
+            #page-squad #playersGrid .playercard > strong {
+              display: block !important;
+              margin: 0 !important;
+              color: #edf6ff !important;
+              font-size: 15px !important;
+              font-weight: 750 !important;
+              line-height: 1.3 !important;
             }
             #page-squad #playersGrid .playercard:active {
               border-color: #38bdf8 !important;
@@ -2048,6 +2069,13 @@ jobs:
                 card.setAttribute("role", "button");
                 card.setAttribute("tabindex", "0");
                 card.setAttribute("aria-label", "Открыть профиль: " + profileButton.getAttribute("data-player"));
+                var playerName = card.querySelector("strong");
+                if (playerName) {
+                  var cleanName = playerName.textContent.replace(/^\\s*✓\\s*/, "").trim();
+                  if (playerName.textContent !== cleanName) {
+                    playerName.textContent = cleanName;
+                  }
+                }
                 var profileLabel = "Открыть профиль";
                 if (profileButton.textContent !== profileLabel) {
                   profileButton.textContent = profileLabel;
