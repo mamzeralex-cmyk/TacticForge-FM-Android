@@ -3367,6 +3367,123 @@ jobs:
           if "advanceToDate:advanceToDate" not in app_js:
               raise SystemExit("Could not expose the batched career date advancement API.")
 
+          # Android WebView needs an explicit onShowFileChooser implementation for <input type=file>.
+          main_dir = Path(os.environ["MAIN_DIR"])
+          activity_files = list(main_dir.glob("**/MainActivity.kt"))
+          if len(activity_files) != 1:
+              raise SystemExit("Expected one MainActivity.kt for native save-file support; found " + str(len(activity_files)))
+          activity_path = activity_files[0]
+          activity_source = activity_path.read_text(encoding="utf-8")
+          if "TacticForgeFileChooserWebChromeClient" not in activity_source:
+              if "override fun onActivityResult(" in activity_source:
+                  raise SystemExit("MainActivity already defines onActivityResult; refusing an unsafe native file-picker patch.")
+              if activity_source.count("WebChromeClient()") != 1:
+                  raise SystemExit("Expected one default WebChromeClient() in MainActivity.kt.")
+              if "webView.webChromeClient = WebChromeClient()" in activity_source:
+                  activity_source = activity_source.replace(
+                      "webView.webChromeClient = WebChromeClient()",
+                      "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)\n        webView.webChromeClient = tfFileChooserClient",
+                      1
+                  )
+              elif "webView.setWebChromeClient(WebChromeClient())" in activity_source:
+                  activity_source = activity_source.replace(
+                      "webView.setWebChromeClient(WebChromeClient())",
+                      "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)\n        webView.setWebChromeClient(tfFileChooserClient)",
+                      1
+                  )
+              else:
+                  raise SystemExit("Unsupported WebChromeClient setup in MainActivity.kt.")
+              class_close = activity_source.rfind("}")
+              if class_close < 0:
+                  raise SystemExit("Cannot locate MainActivity class closing brace.")
+              native_members = """
+              private var tfFileChooserClient: TacticForgeFileChooserWebChromeClient? = null
+
+              override fun onActivityResult(
+                  requestCode: Int,
+                  resultCode: Int,
+                  data: android.content.Intent?
+              ) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  tfFileChooserClient?.handleActivityResult(requestCode, resultCode, data)
+              }
+              """
+              activity_source = activity_source[:class_close] + native_members + activity_source[class_close:]
+              activity_path.write_text(activity_source, encoding="utf-8")
+              print("Added Android WebView file chooser callback to MainActivity.kt.")
+
+          helper_path = activity_path.parent / "TacticForgeFileChooserWebChromeClient.kt"
+          helper_source = """package com.mamzerov.tacticforge
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.net.Uri
+          import android.webkit.ValueCallback
+          import android.webkit.WebChromeClient
+          import android.webkit.WebView
+
+          class TacticForgeFileChooserWebChromeClient(
+              private val hostActivity: Activity
+          ) : WebChromeClient() {
+              private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+
+              override fun onShowFileChooser(
+                  webView: WebView?,
+                  filePathCallback: ValueCallback<Array<Uri>>?,
+                  fileChooserParams: FileChooserParams?
+              ): Boolean {
+                  pendingFileCallback?.onReceiveValue(null)
+                  pendingFileCallback = filePathCallback
+                  if (filePathCallback == null) return false
+
+                  val pickerIntent = try {
+                      fileChooserParams?.createIntent()
+                          ?: Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                              type = "application/json"
+                          }
+                  } catch (error: Exception) {
+                      pendingFileCallback?.onReceiveValue(null)
+                      pendingFileCallback = null
+                      return false
+                  }
+
+                  return try {
+                      hostActivity.startActivityForResult(
+                          Intent.createChooser(pickerIntent, "Выберите сохранение TacticForge FM"),
+                          FILE_CHOOSER_REQUEST_CODE
+                      )
+                      true
+                  } catch (error: Exception) {
+                      pendingFileCallback?.onReceiveValue(null)
+                      pendingFileCallback = null
+                      false
+                  }
+              }
+
+              fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+                  if (requestCode != FILE_CHOOSER_REQUEST_CODE) return false
+                  val callback = pendingFileCallback
+                  pendingFileCallback = null
+                  val result = if (resultCode == Activity.RESULT_OK && data != null) {
+                      FileChooserParams.parseResult(resultCode, data)
+                  } else {
+                      null
+                  }
+                  callback?.onReceiveValue(result)
+                  return true
+              }
+
+              companion object {
+                  private const val FILE_CHOOSER_REQUEST_CODE = 19041
+              }
+          }
+          """
+          if not helper_path.is_file():
+              helper_path.write_text(helper_source, encoding="utf-8")
+              print("Added native WebView JSON file chooser helper.")
+          elif "onShowFileChooser" not in helper_path.read_text(encoding="utf-8"):
+              raise SystemExit("Existing native file chooser helper is incomplete.")
           def extract_script(source, script_id):
               marker = '<script id="' + script_id + '">'
               start = source.find(marker)
@@ -3411,6 +3528,17 @@ jobs:
                   raise SystemExit("Expected exactly one instance of " + script_id)
           print("Final HTML integration check passed:", len(required_ids), "required UI elements.")
           PY
+
+      - name: Verify native WebView file chooser
+        run: |
+          set -euo pipefail
+          MAIN_ACTIVITY="$(find "$MAIN_DIR" -name MainActivity.kt -print -quit)"
+          HELPER="$(find "$MAIN_DIR" -name TacticForgeFileChooserWebChromeClient.kt -print -quit)"
+          test -s "$MAIN_ACTIVITY"
+          test -s "$HELPER"
+          grep -q "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)" "$MAIN_ACTIVITY"
+          grep -q "onShowFileChooser" "$HELPER"
+          grep -q "handleActivityResult" "$HELPER"
 
       - name: Configure persistent APK signing and version
         env:
