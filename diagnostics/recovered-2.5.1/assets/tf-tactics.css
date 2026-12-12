@@ -1308,3 +1308,29 @@ body.tf-fm-has-rail .layout > main {
     max-height:220px !important;
   }
 }
+
+/* Make the pitch taller again; keep the adjacent squad panel vertically aligned. */
+@media (orientation:landscape) and (max-height:520px) {
+  body.tf-tactics-open #page-tactics .tft-pitch {
+    flex:0 0 180px !important;
+    height:180px !important;
+    min-height:180px !important;
+    max-height:180px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    height:266px !important;
+    max-height:266px !important;
+  }
+}
+@media (orientation:landscape) and (max-height:400px) {
+  body.tf-tactics-open #page-tactics .tft-pitch {
+    flex-basis:160px !important;
+    height:160px !important;
+    min-height:160px !important;
+    max-height:160px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    height:244px !important;
+    max-height:244px !important;
+  }
+}
