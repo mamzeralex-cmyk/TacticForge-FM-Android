@@ -4953,15 +4953,15 @@ jobs:
 
               if label == "live scroll area reference":
                   import re
-                  if re.search(r'\\bvar\\s+liveScrollArea\\s*=', source):
+                  if re.search(r'\bvar\s+liveScrollArea\s*=', source):
                       return source
                   match = re.search(
-                      r'(?m)^([ \\t]*)var\\s+liveStage\\s*=\\s*document\\.getElementById\\(\\"tf-live-stage\\"\\)\\s*;',
+                      r"""(?m)^([ \t]*)var\s+liveStage\s*=\s*document\.getElementById\(["']tf-live-stage["']\)\s*;""",
                       source
                   )
                   if match:
                       indent = match.group(1)
-                      insertion = "\\n" + indent + 'var liveScrollArea = document.getElementById("tfLiveScrollArea");'
+                      insertion = "\n" + indent + 'var liveScrollArea = document.getElementById("tfLiveScrollArea");'
                       return source[:match.end()] + insertion + source[match.end():]
                   raise SystemExit("Cannot locate the liveStage declaration to add its scroll area reference.")
 
