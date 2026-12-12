@@ -16,7 +16,6 @@ function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i+
 let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,standings:makeStandings(),history:[],transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};return state;}
 let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId))return s;}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
 state=safeLoad();
-ensureTrainingState();
 function financePreviousMonth(month){
   const parts=String(month||state.date).slice(0,7).split('-').map(Number);
   let year=parts[0],monthNumber=parts[1]-1;
@@ -193,6 +192,8 @@ function ensureTrainingState(){
   if(!state.training.weekKey)state.training.weekKey=addDays(state.date,-((new Date(state.date+'T12:00:00Z').getUTCDay()+6)%7));
   if(!state.training.lastSessionDate)state.training.lastSessionDate='';
 }
+// Initialise only after the training constants and function are defined.
+ensureTrainingState();
 function trainingFocusLabel(focus){
   return TRAINING_FOCUSES[focus]?.label||TRAINING_FOCUSES.tactical.label;
 }
