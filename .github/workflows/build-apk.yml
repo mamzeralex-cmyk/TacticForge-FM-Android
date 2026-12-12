@@ -3324,7 +3324,7 @@ jobs:
           }
           """
           if "function advanceToDate(targetDate)" not in app_js:
-              app_js = app_js.replace("function resetCareer(){", advance_function + "\\nfunction resetCareer(){", 1)
+              app_js = app_js.replace("function resetCareer(){", advance_function + "\nfunction resetCareer(){", 1)
           if app_js.count("advanceDay:processDay,") == 1 and "advanceToDate:advanceToDate" not in app_js:
               app_js = app_js.replace("advanceDay:processDay,", "advanceDay:processDay,advanceToDate:advanceToDate,", 1)
           if "advanceToDate:advanceToDate" not in app_js:
