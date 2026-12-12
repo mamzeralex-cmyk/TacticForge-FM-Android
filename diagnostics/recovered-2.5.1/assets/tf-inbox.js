@@ -33,6 +33,18 @@
   let activeFilter = 'all';
   let selectedId = null;
   let lastRenderedUnread = -1;
+  let pendingWelcomeNotification = false;
+
+  function waitingForNewCareerSetup() {
+    try {
+      return window.localStorage.getItem('tf_new_career_create_manager') === '1' ||
+        window.localStorage.getItem('tf_new_career_select_club') === '1';
+    } catch (error) {
+      // Fail closed: never attach first-career messages to the default club
+      // when the app cannot determine whether setup is still in progress.
+      return true;
+    }
+  }
 
   function currentState() {
     return game.state;
@@ -88,7 +100,7 @@
     addMessage(state, {
       type: 'club', sender: 'Совет директоров', role: club ? club.name : 'Руководство клуба',
       subject: 'Добро пожаловать в клуб', priority: 'high',
-      body: `Добро пожаловать! Мы рассчитываем на вашу работу и хотим видеть понятный план развития команды. Наша задача на старте: объединить раздевалку, выстроить стиль игры и постепенно добиваться результата. Ждём вашего ответа.`,
+      body: `Добро пожаловать в ${club ? club.name : 'наш клуб'}! Мы рады начать совместную работу. Хотим видеть понятный план развития команды: объединить раздевалку, выстроить стиль игры и постепенно добиваться результата. Ждём вашего ответа.`,
       options: [
         { label: 'Принимаю ответственность', reply: 'Я принимаю ответственность. Сделаю всё, чтобы команда двигалась вперёд.', effect: { relationship: 4, board: 5, reputation: 2 } },
         { label: 'Давайте обсудим реалистичные цели', reply: 'Хочу согласовать реалистичные цели и ресурсы. Так мы избежим пустых обещаний.', effect: { relationship: 2, board: 1, reputation: 1 } },
@@ -119,6 +131,17 @@
       ]
     });
 
+    addMessage(state, {
+      type: 'club', sender: 'Совет директоров', role: club ? club.name : 'Руководство клуба',
+      subject: 'Первые задачи на сезон', priority: 'high',
+      body: 'На старте мы хотим согласовать рабочие приоритеты. Оцените сильные и слабые стороны состава, определите основной стиль игры и подготовьте план развития команды. Отдельно просим уделить внимание атмосфере в раздевалке и перспективным молодым футболистам. Какой курс вы выбираете?',
+      options: [
+        { label: 'Сделать упор на результат', reply: 'Главный приоритет — конкурентоспособная команда и результат в каждом матче. При этом будем сохранять разумный баланс развития.', effect: { relationship: 3, board: 4, reputation: 2 } },
+        { label: 'Баланс результата и развития', reply: 'Будем строить устойчивую команду: добиваться результата, развивать игроков и постепенно усиливать состав.', effect: { relationship: 4, board: 3, reputation: 2 } },
+        { label: 'Приоритет — молодые игроки', reply: 'Хочу уделить особое внимание развитию молодых футболистов и формированию команды на перспективу.', effect: { relationship: 2, board: 1, reputation: 3 } }
+      ]
+    });
+
     state.tfInboxInitialized = true;
     state.tfInboxLastDate = state.date;
   }
@@ -130,9 +153,16 @@
     socialData(state);
     if (!Number.isInteger(Number(state.tfInboxSeq))) state.tfInboxSeq = state.tfInbox.length;
     let seededNow = false;
-    if (!state.tfInboxInitialized) { seedInbox(state); seededNow = true; }
+    if (!state.tfInboxInitialized && !waitingForNewCareerSetup()) {
+      // The first inbox is seeded only after the player has selected the actual club.
+      seedInbox(state);
+      seededNow = true;
+    }
     if (!state.tfInboxLastDate) state.tfInboxLastDate = state.date;
-    if (seededNow) game.save();
+    if (seededNow) {
+      game.save();
+      pendingWelcomeNotification = true;
+    }
     return state;
   }
 
@@ -397,7 +427,7 @@
       badge.hidden = count === 0;
     }
     const inboxButton = $('.tf-inbox-nav');
-    if (inboxButton) inboxButton.setAttribute('aria-label', `Портал, непрочитанных сообщений: ${count}`);
+    if (inboxButton) inboxButton.setAttribute('aria-label', `Входящие сообщения, непрочитанных: ${count}`);
     lastRenderedUnread = count;
   }
 
@@ -450,7 +480,7 @@
       ['all', 'Все'], ['new', 'Новые'], ['unread', 'Непрочитанные'], ['tasks', 'Требуют ответа']
     ];
     page.innerHTML = `
-      <div class="tf-inbox-head"><div><div class="tf-inbox-kicker">MANAGER COMMUNICATION HUB</div><h2>Портал сообщений</h2><p>Переписка с руководством, футболистами, персоналом и другими клубами.</p></div><div class="tf-inbox-head-stat"><b>${unreadCount(state)}</b><span>непрочитано</span></div></div>
+      <div class="tf-inbox-head"><div><div class="tf-inbox-kicker">MANAGER COMMUNICATION HUB</div><h2>Входящие сообщения</h2><p>Переписка с руководством, футболистами, тренерским штабом и скаутами.</p></div><div class="tf-inbox-head-stat"><b>${unreadCount(state)}</b><span>непрочитано</span></div></div>
       <div class="tf-inbox-metrics"><div><small>Доверие руководства</small><b>${Math.round(social.boardConfidence)}/100</b></div><div><small>Репутация менеджера</small><b>${Math.round(social.managerReputation)}/100</b></div><div><small>Мораль игроков</small><b>${moraleAverage}/100</b></div></div>
       <div class="tf-inbox-filters" role="tablist" aria-label="Фильтры сообщений">${filters.map(([key, label]) => `<button type="button" role="tab" aria-selected="${activeFilter === key}" class="${activeFilter === key ? 'active' : ''}" data-tf-filter="${key}">${label}<span>${counts[key]}</span></button>`).join('')}</div>
       <div class="tf-inbox-layout"><section class="tf-inbox-list" aria-label="Список сообщений">${messages.length ? messages.map((message) => `
@@ -461,7 +491,7 @@
           ${message.requiresAction && !message.repliedAt ? '<i class="tf-inbox-task-dot" title="Требуется ответ"></i>' : ''}
         </button>`).join('') : '<div class="tf-inbox-empty-list">В этой папке пока нет сообщений.</div>'}</section>
         <section class="tf-inbox-detail" aria-live="polite">${renderThread(selected)}</section></div>
-      <div class="tf-inbox-footer"><span>Ответы и отношения сохраняются внутри текущей карьеры.</span><span>Портал · TacticForge FM</span></div>`;
+      <div class="tf-inbox-footer"><span>Ответы и отношения сохраняются внутри текущей карьеры.</span><span>Входящие · TacticForge FM</span></div>`;
     if (markedRead) game.save();
     updateBadge();
   }
@@ -499,7 +529,14 @@
 
   function pollCareerDate() {
     const state = ensureState();
-    if (!state || !state.date) return;
+    if (!state || !state.date || waitingForNewCareerSetup()) return;
+    if (pendingWelcomeNotification) {
+      pendingWelcomeNotification = false;
+      updateBadge();
+      if (state.tfInbox.length && document.visibilityState === 'visible') showToast(state.tfInbox[0]);
+      if ($('#page-inbox') && $('#page-inbox').classList.contains('active')) renderPortal();
+      return;
+    }
     const previous = state.tfInboxLastDate || state.date;
     if (state.date <= previous) {
       if (state.date < previous) state.tfInboxLastDate = state.date;
@@ -540,9 +577,9 @@
       button.type = 'button';
       button.className = 'tf-inbox-nav';
       button.dataset.page = 'inbox';
-      button.title = 'Портал сообщений';
-      button.setAttribute('aria-label', 'Портал сообщений');
-      button.innerHTML = '<span class="tf-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m4 6 8 6 8-6M4 18l5-5M20 18l-5-5"/></svg></span><span class="tf-nav-label">Портал</span><span class="tf-inbox-nav-count" hidden>0</span>';
+      button.title = 'Входящие';
+      button.setAttribute('aria-label', 'Входящие сообщения');
+      button.innerHTML = '<span class="tf-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m4 6 8 6 8-6M4 18l5-5M20 18l-5-5"/></svg></span><span class="tf-nav-label">Входящие</span><span class="tf-inbox-nav-count" hidden>0</span>';
       button.addEventListener('click', showInbox);
       const footer = $('.tf-nav-footer', nav);
       nav.insertBefore(button, footer || null);
@@ -598,7 +635,7 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) pollCareerDate();
     });
-    console.info('TacticForge FM 2.5.0 inbox and dialogue system loaded.');
+    console.info('TacticForge FM inbox, manager messages and dialogue system loaded.');
   } catch (error) {
     console.error('TacticForge Inbox initialization failed:', error);
   }
