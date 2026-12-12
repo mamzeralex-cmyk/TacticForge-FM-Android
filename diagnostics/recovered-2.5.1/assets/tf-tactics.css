@@ -1334,3 +1334,42 @@ body.tf-fm-has-rail .layout > main {
     max-height:244px !important;
   }
 }
+
+
+/* Fix shared .top header class leaking onto the upper penalty area. */
+.tft-pitch-lines > .tft-box.top,
+.tft-pitch-lines > .tft-six.top {
+  position:absolute !important;
+  display:block !important;
+  top:0 !important;
+  bottom:auto !important;
+  margin:0 !important;
+  padding:0 !important;
+  border-radius:0 !important;
+  border-top:0 !important;
+  border-bottom:1.5px solid rgba(239,255,246,.85) !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  z-index:auto !important;
+}
+.tft-pitch-lines > .tft-spot.top {
+  position:absolute !important;
+  display:block !important;
+  top:10% !important;
+  bottom:auto !important;
+  left:50% !important;
+  width:5px !important;
+  height:5px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:50% !important;
+  background:#effff6 !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  transform:translateX(-50%) !important;
+  z-index:auto !important;
+}
