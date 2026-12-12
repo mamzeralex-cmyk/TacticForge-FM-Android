@@ -264,7 +264,7 @@
         selectControl('formation', 'Расстановка', t.formation, Object.keys(layouts).map((value) => [value, value])) +
         selectControl('mentality', 'Ментальность', t.mentality, [['defensive', 'Осторожная'], ['balanced', 'Баланс'], ['attacking', 'Атакующая']]) +
         selectControl('style', 'Философия', t.style, [['pos', 'Владение + контрпрессинг'], ['press', 'Высокий прессинг'], ['counter', 'Контратаки'], ['direct', 'Прямой футбол'], ['balanced', 'Сбалансированно']]) +
-        '</div><p class="tft-control-note">Схема формирует стартовые позиции. Игроков можно менять в списке справа, а маркеры — перетаскивать по полю.</p>';
+        '</div><p class="tft-control-note">Нажми футболиста на зелёном поле, чтобы изменить его роль. Запасные справа используются для замен.</p>';
     } else if (activeTab === 'shape') {
       html = '<div class="tft-control-grid">' +
         selectControl('shape.width', 'Ширина атаки', t.shape.width, optionSets['shape.width']) +
@@ -345,18 +345,13 @@
         : 'Игрок не назначен';
       return '<div class="tft-squad-row' + (selectedSlot === slot ? ' selected' : '') + '" data-tft-row="' + esc(slot) + '">' +
         '<span class="tft-position-badge">' + esc(slot) + '</span>' +
-        '<button type="button" class="tft-player-edit" data-tft-edit-role="' + esc(slot) + '" aria-label="Изменить роль: ' + esc(playerName(player)) + '">' +
+        '<div class="tft-player-static" aria-label="Игрок в стартовом составе: ' + esc(playerName(player)) + '">' +
         '<span class="tft-player-name">' + esc(playerName(player)) + '</span>' +
-        '<small>' + esc(meta) + '</small><b>' + esc(role[1]) + '</b></button></div>';
+        '<small>' + esc(meta) + '</small></div></div>';
     }).join('');
 
-    $('#tft-bench-count', page).textContent = bench.length + ' игроков';
-    $('#tft-bench-hint', page).textContent = selectedSlot
-      ? 'Замена на позицию ' + selectedSlot
-      : 'Выбери игрока в старте для замены';
-    $('#tft-bench-list', page).innerHTML = bench.length ? bench.map((player, index) =>
-      '<button type="button" class="tft-bench-player" data-tft-bench-player="' + esc(player.id) + '" title="Игрок на замене · нажми, чтобы выпустить на выбранную позицию">' +
-      '<span class="tft-bench-number">' + (index + 1) + '</span>' +
+    $('#tft-bench-list', page).innerHTML = bench.length ? bench.map((player) =>
+      '<button type="button" class="tft-bench-player" data-tft-bench-player="' + esc(player.id) + '" title="Запасной игрок · нажми, чтобы выпустить на выбранную позицию">' +
       '<span class="tft-bench-player-info"><b>' + esc(player.name) + '</b>' +
       '<small>' + esc(player.primaryPosition || player.group || '—') + ' · ' + Number(player.age || 0) + ' лет · CA ' + Number(player.ca || 0) + '</small></span>' +
       '</button>'
@@ -368,7 +363,12 @@
 
   function openRolePicker(slot) {
     const t = ensureTactics();
+    const activeSlots = (layouts[t.formation] || []).map((entry) => entry[0]);
     const player = currentLineupPlayer(slot);
+    if (!activeSlots.includes(slot) || !player || !Object.values(t.lineup).includes(player.id)) {
+      showToast('Роль можно менять только у футболиста на зелёном поле.');
+      return;
+    }
     const currentRole = t.roles[slot] || defaultRoles[slot] || 'Central Midfielder';
     selectedSlot = slot;
     const previous = document.getElementById('tft-role-dialog');
@@ -420,8 +420,9 @@
 
   function assignSubstitute(playerId) {
     const t = ensureTactics();
-    if (!selectedSlot) {
-      showToast('Сначала нажми футболиста в стартовом составе, затем выбери запасного.');
+    const activeSlots = (layouts[t.formation] || []).map((entry) => entry[0]);
+    if (!selectedSlot || !activeSlots.includes(selectedSlot) || !currentLineupPlayer(selectedSlot)) {
+      showToast('Сначала выбери футболиста на зелёном поле, затем нажми запасного.');
       return;
     }
     const incoming = squad().find((player) => player.id === playerId);
@@ -836,12 +837,11 @@
       '<div class="tft-pitch-foot"><span>Перетащи игрока · нажми на него, чтобы выбрать роль</span>' +
       '<button type="button" data-tft-action="reset-positions">Сброс позиций</button></div>' +
       '<div id="tft-controls" class="tft-controls"></div></section>' +
-      '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>SQUAD MANAGEMENT</span><h2>Состав команды</h2></div>' +
-      '<b>СТАРТ · РЕЗЕРВ</b></div><div class="tft-squad-content">' +
-      '<section class="tft-starters-panel"><div class="tft-squad-legend"><span>ПОЗ</span><span>СТАРТОВЫЙ СОСТАВ · НАЖМИ ДЛЯ РОЛИ</span></div>' +
+      '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>SQUAD MANAGEMENT</span><h2>Состав команды</h2></div></div>' +
+      '<div class="tft-squad-content">' +
+      '<section class="tft-starters-panel"><div class="tft-squad-legend"><span>ПОЗ</span><span>СТАРТОВЫЙ СОСТАВ</span></div>' +
       '<div id="tft-squad-list" class="tft-squad-list"></div></section>' +
-      '<section class="tft-substitutes-panel"><div class="tft-bench-heading"><b>ЗАПАСНЫЕ</b><small id="tft-bench-count">—</small></div>' +
-      '<small id="tft-bench-hint" class="tft-bench-hint">Нажми игрока в старте, затем выбери запасного</small>' +
+      '<section class="tft-substitutes-panel"><div class="tft-bench-heading"><b>ЗАПАСНЫЕ</b></div>' +
       '<div id="tft-bench-list" class="tft-bench-list"></div></section></div></aside></div>' +
       '<div id="tft-saved-panel" class="tft-saved-panel"><div class="tft-saved-head"><b>Сохранённые тактики</b>' +
       '<button type="button" class="subtle" data-tft-action="close-saved">Закрыть</button></div><div id="tft-saved-list"></div></div>' +
@@ -859,12 +859,6 @@
       if (marker) {
         if (Date.now() < ignoreMarkerClickUntil) return;
         selectedSlot = marker.getAttribute('data-tft-slot');
-        openRolePicker(selectedSlot);
-        return;
-      }
-      const roleButton = event.target.closest('[data-tft-edit-role]');
-      if (roleButton) {
-        selectedSlot = roleButton.getAttribute('data-tft-edit-role');
         openRolePicker(selectedSlot);
         return;
       }
