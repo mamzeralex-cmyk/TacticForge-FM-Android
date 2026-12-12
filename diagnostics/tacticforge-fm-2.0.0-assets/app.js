@@ -16,6 +16,7 @@ function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i+
 let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,standings:makeStandings(),history:[],transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};return state;}
 let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId))return s;}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
 state=safeLoad();
+ensureTrainingState();
 function financePreviousMonth(month){
   const parts=String(month||state.date).slice(0,7).split('-').map(Number);
   let year=parts[0],monthNumber=parts[1]-1;
@@ -164,20 +165,190 @@ function seasonReset(nextYear){state.seasonYear=nextYear;state.schedule={};for(c
 for(let p of state.players){p.age++;if(p.age<28&&p.ca<p.pa&&rand(hash(p.id+nextYear))>.53){p.ca=Math.min(p.pa,p.ca+1);for(const k of Object.keys(p.attributes||{}))if(rand(hash(p.id+k+nextYear))>.97)p.attributes[k]=Math.min(20,p.attributes[k]+1)}if(p.age>=38||(p.age>=35&&rand(hash(p.id+nextYear+'retire'))>.72))p.retired=true;}
 state.players=state.players.filter(p=>!p.retired);for(const c of W.clubs){let current=state.players.filter(p=>p.clubId===c.id);let n=Math.max(0,25-current.length);for(let i=0;i<n;i++)state.players.push(seededPlayer(c,i,nextYear));}
 state.calendarNotes.push({date:`${nextYear}-07-01`,text:`Начался сезон ${nextYear}/${nextYear+1}. Молодые футболисты пополнили клубы.`});}
-function processTraining(date){let dow=new Date(date+'T12:00:00Z').getUTCDay();if(dow!==1)return 0;let improved=0;for(const p of state.players){if(p.clubId!==state.managedClubId||p.age>=31||p.ca>=p.pa)continue;let rate=p.age<=21?.13:p.age<=25?.09:.035;p.trainingXP=(Number(p.trainingXP)||0)+rate*(.85+rand(hash(p.id+date))*0.3);if(p.trainingXP>=1){let keys=Object.keys(p.attributes||{}),key=keys[Math.floor(rand(hash(p.id+date+'skill'))*keys.length)];if(p.attributes[key]<20){p.attributes[key]++;p.ca=Math.min(p.pa,p.ca+1);improved++}p.trainingXP-=1;}}return improved;}
+const TRAINING_FOCUSES={
+  technical:{label:'Техника',keys:['passing','dribbling','firstTouch','technique']},
+  attacking:{label:'Атака',keys:['finishing','composure','vision','decisions']},
+  defending:{label:'Оборона',keys:['tackling','positioning','strength','decisions']},
+  physical:{label:'Физическая подготовка',keys:['pace','stamina','strength','workRate']},
+  tactical:{label:'Тактика',keys:['vision','decisions','positioning','passing']},
+  goalkeeper:{label:'Подготовка вратарей',keys:['positioning','decisions','composure','technique']},
+  recovery:{label:'Восстановление',keys:['stamina','composure','workRate','positioning']}
+};
+const TRAINING_DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница'];
+const TRAINING_DEFAULT_PLAN=['physical','technical','tactical','attacking','recovery'];
+function ensureTrainingState(){
+  if(!state.training||typeof state.training!=='object')state.training={};
+  if(!Array.isArray(state.training.weekPlan))state.training.weekPlan=TRAINING_DEFAULT_PLAN.slice();
+  while(state.training.weekPlan.length<5)state.training.weekPlan.push(TRAINING_DEFAULT_PLAN[state.training.weekPlan.length]);
+  state.training.weekPlan=state.training.weekPlan.slice(0,5).map(function(focus,index){
+    return TRAINING_FOCUSES[focus]?focus:TRAINING_DEFAULT_PLAN[index];
+  });
+  if(!['light','normal','high'].includes(state.training.intensity))state.training.intensity='normal';
+  if(!state.training.individualPlans||typeof state.training.individualPlans!=='object')state.training.individualPlans={};
+  if(!Array.isArray(state.training.log))state.training.log=[];
+  state.training.log=state.training.log.slice(0,40);
+  if(!Number.isFinite(Number(state.training.totalSessions)))state.training.totalSessions=0;
+  if(!Number.isFinite(Number(state.training.totalImprovements)))state.training.totalImprovements=0;
+  if(!Number.isFinite(Number(state.training.weeklyImprovements)))state.training.weeklyImprovements=0;
+  if(!state.training.weekKey)state.training.weekKey=addDays(state.date,-((new Date(state.date+'T12:00:00Z').getUTCDay()+6)%7));
+  if(!state.training.lastSessionDate)state.training.lastSessionDate='';
+}
+function trainingFocusLabel(focus){
+  return TRAINING_FOCUSES[focus]?.label||TRAINING_FOCUSES.tactical.label;
+}
+function trainingWeekStart(date){
+  const day=new Date(date+'T12:00:00Z').getUTCDay();
+  return addDays(date,-((day+6)%7));
+}
+function processTraining(date){
+  ensureTrainingState();
+  const day=new Date(date+'T12:00:00Z').getUTCDay();
+  if(day===0||day===6||state.training.lastSessionDate===date)return 0;
+  const dayIndex=day-1;
+  const teamFocus=state.training.weekPlan[dayIndex]||TRAINING_DEFAULT_PLAN[dayIndex];
+  const intensity=state.training.intensity||'normal';
+  const intensityMultiplier={light:.72,normal:1,high:1.2}[intensity]||1;
+  const weekKey=trainingWeekStart(date);
+  if(state.training.weekKey!==weekKey){
+    state.training.weekKey=weekKey;
+    state.training.weeklyImprovements=0;
+  }
+  let improved=0,participants=0;
+  for(const player of state.players){
+    if(player.clubId!==state.managedClubId||player.age>=31||Number(player.ca)>=Number(player.pa))continue;
+    const individual=state.training.individualPlans[player.id];
+    const focus=individual&&individual!=='team'&&TRAINING_FOCUSES[individual]?individual:teamFocus;
+    const focusData=TRAINING_FOCUSES[focus]||TRAINING_FOCUSES.tactical;
+    const attributes=player.attributes||{};
+    const keys=focusData.keys.filter(function(key){
+      return Number.isFinite(Number(attributes[key]))&&Number(attributes[key])<20;
+    });
+    if(!keys.length)continue;
+    participants++;
+    const ageRate=player.age<=21?.026:player.age<=25?.018:.007;
+    const recoveryMultiplier=focus==='recovery'?.48:1;
+    const variance=.88+rand(hash(player.id+date+focus))*0.24;
+    player.trainingXP=(Number(player.trainingXP)||0)+ageRate*intensityMultiplier*recoveryMultiplier*variance;
+    if(player.trainingXP>=1){
+      const key=keys[Math.floor(rand(hash(player.id+date+'skill'+focus))*keys.length)];
+      if(Number(attributes[key])<20){
+        attributes[key]=Number(attributes[key])+1;
+        player.ca=Math.min(Number(player.pa),Number(player.ca)+1);
+        improved++;
+      }
+      player.trainingXP-=1;
+    }
+  }
+  state.training.lastSessionDate=date;
+  state.training.totalSessions++;
+  state.training.totalImprovements+=improved;
+  state.training.weeklyImprovements+=improved;
+  const session={
+    date:date,day:TRAINING_DAYS[dayIndex],focus:teamFocus,focusLabel:trainingFocusLabel(teamFocus),
+    intensity:intensity,participants:participants,improved:improved
+  };
+  state.training.log.unshift(session);
+  state.training.log=state.training.log.slice(0,40);
+  state.calendarNotes.push({date:date,text:'Тренировка: '+trainingFocusLabel(teamFocus)+'. Нагрузка: '+({light:'лёгкая',normal:'обычная',high:'высокая'}[intensity])+'.'});
+  if(state.calendarNotes.length>160)state.calendarNotes=state.calendarNotes.slice(-160);
+  return improved;
+}
+const TRAINING_INDIVIDUAL_OPTIONS=[
+  ['team','Командный план'],['technical','Техника'],['attacking','Атака'],
+  ['defending','Оборона'],['physical','Физическая подготовка'],
+  ['tactical','Тактика'],['goalkeeper','Подготовка вратарей'],['recovery','Восстановление']
+];
+function renderTrainingRoster(){
+  ensureTrainingState();
+  const search=($('trainingSearch').value||'').trim().toLowerCase();
+  const sort=$('trainingRosterSort').value||'potential';
+  const players=state.players.filter(function(player){
+    return player.clubId===state.managedClubId&&[player.name,player.primaryPosition,player.nationality].join(' ').toLowerCase().includes(search);
+  });
+  players.sort(function(a,b){
+    if(sort==='ca')return Number(b.ca)-Number(a.ca);
+    if(sort==='age')return Number(a.age)-Number(b.age);
+    if(sort==='name')return String(a.name).localeCompare(String(b.name),'ru');
+    return (Number(b.pa)-Number(b.ca))-(Number(a.pa)-Number(a.ca));
+  });
+  $('trainingRosterCount').textContent=players.length+' игроков';
+  $('trainingRoster').innerHTML=players.map(function(player){
+    const value=Math.max(0,Math.min(100,Math.round(Number(player.ca)/Math.max(1,Number(player.pa))*100)));
+    const growth=Math.max(0,Number(player.pa)-Number(player.ca));
+    const individual=state.training.individualPlans[player.id]||'team';
+    const options=TRAINING_INDIVIDUAL_OPTIONS.map(function(option){
+      return '<option value="'+option[0]+'" '+(individual===option[0]?'selected':'')+'>'+option[1]+'</option>';
+    }).join('');
+    return '<article class="tf-training-player"><div class="tf-training-player-main"><strong>'+esc(player.name)+'</strong><small>'+
+      esc(player.primaryPosition||'Игрок')+' · '+Number(player.age||0)+' лет · запас роста '+growth+'</small></div>'+
+      '<div class="tf-training-ca"><div class="tf-training-ca-line"><span>Развитие</span><strong>CA '+Number(player.ca)+' / PA '+Number(player.pa)+'</strong></div>'+
+      '<div class="tf-training-ca-bar"><i style="--growth:'+value+'%"></i></div></div>'+
+      '<select aria-label="Индивидуальная программа: '+esc(player.name)+'" data-training-player="'+esc(player.id)+'">'+options+'</select></article>';
+  }).join('')||'<div class="tf-training-empty">В составе клуба пока нет футболистов, соответствующих поиску.</div>';
+  $('trainingRoster').querySelectorAll('[data-training-player]').forEach(function(select){
+    select.onchange=function(){
+      const playerId=select.dataset.trainingPlayer;
+      if(select.value==='team')delete state.training.individualPlans[playerId];
+      else state.training.individualPlans[playerId]=select.value;
+      save();
+    };
+  });
+}
+function renderTraining(){
+  ensureTrainingState();
+  const roster=state.players.filter(function(player){return player.clubId===state.managedClubId});
+  const intensity=state.training.intensity;
+  const badge=$('trainingLoadBadge');
+  badge.textContent={light:'Лёгкая нагрузка',normal:'Обычная нагрузка',high:'Высокая нагрузка'}[intensity];
+  badge.className=intensity;
+  $('trainingSeason').textContent=seasonLabel()+' · '+myClub().name;
+  $('trainingPlayerCount').textContent=roster.length.toLocaleString('ru-RU');
+  $('trainingWeeklyGrowth').textContent=Number(state.training.weeklyImprovements||0).toLocaleString('ru-RU');
+  $('trainingCareerGrowth').textContent=Number(state.training.totalImprovements||0).toLocaleString('ru-RU');
+  $('trainingIntensity').value=intensity;
+  document.querySelectorAll('[data-training-day]').forEach(function(select){
+    const index=Number(select.dataset.trainingDay);
+    select.innerHTML=Object.keys(TRAINING_FOCUSES).map(function(key){
+      return '<option value="'+key+'">'+TRAINING_FOCUSES[key].label+'</option>';
+    }).join('');
+    select.value=state.training.weekPlan[index];
+    select.onchange=function(){
+      state.training.weekPlan[index]=select.value;
+      save();
+      renderTraining();
+    };
+  });
+  const upcomingDay=new Date(state.date+'T12:00:00Z').getUTCDay();
+  const notice=$('trainingNotice');
+  const nextFocus=upcomingDay>=1&&upcomingDay<=5?state.training.weekPlan[upcomingDay-1]:state.training.weekPlan[0];
+  notice.innerHTML='<strong>Следующая сессия: '+esc(trainingFocusLabel(nextFocus))+'.</strong> План действует с понедельника по пятницу. Суббота и воскресенье оставлены для отдыха и восстановления.';
+  if(intensity==='high')notice.innerHTML+='<br>Высокая нагрузка ускоряет накопление опыта, но используйте её осознанно и чередуйте с восстановлением.';
+  $('trainingIntensity').onchange=function(){state.training.intensity=$('trainingIntensity').value;save();renderTraining()};
+  $('trainingSearch').oninput=renderTrainingRoster;
+  $('trainingRosterSort').onchange=renderTrainingRoster;
+  renderTrainingRoster();
+  const sessions=state.training.log.slice(0,8);
+  $('trainingLogCount').textContent=state.training.totalSessions+' сессий';
+  $('trainingHistory').innerHTML=sessions.length?sessions.map(function(session){
+    return '<article class="tf-training-session"><span class="tf-training-session-date">'+esc(fmtDate(session.date))+'</span>'+
+      '<div class="tf-training-session-main"><strong>'+esc(session.focusLabel)+' · '+({light:'лёгкая',normal:'обычная',high:'высокая'}[session.intensity]||'обычная')+' нагрузка</strong>'+
+      '<small>'+Number(session.participants||0)+' игроков участвовали'+(session.improved?' · улучшений: '+session.improved:'')+'</small></div>'+
+      '<span class="tf-training-session-result">'+(session.improved?'+'+session.improved:'Сессия')+'</span></article>';
+  }).join(''):'<div class="tf-training-empty">История занятий появится после ближайшей игровой тренировки.</div>';
+}
 function processDay(){let old=state.date;runDate(old);processTraining(old);state.date=addDays(state.date,1);if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;if(old.endsWith('30')&&old.slice(5,7)==='06'){let y=Number(old.slice(0,4))+1;seasonReset(y)}save();renderAll()}
 function nextMatch(){let all=Object.values(state.schedule).flat().filter(m=>(m.homeId===state.managedClubId||m.awayId===state.managedClubId)&&!m.played&&m.date>=state.date).sort((a,b)=>a.date.localeCompare(b.date));if(!all.length)return;while(state.date<all[0].date)processDay();if(state.date===all[0].date)processDay();}
 function sortedTable(leagueId){return Object.entries(state.standings[leagueId]||{}).map(([id,s])=>({clubId:id,...s,gd:s.gf-s.ga})).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function modal(html){$('modalContent').innerHTML=html;$('modal').classList.add('open')}
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='calendar')renderCalendar();if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='save')save()}
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='training')renderTraining();if(name==='calendar')renderCalendar();if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='save')save()}
 function initSelects(){for(const l of W.leagues){let opt=document.createElement('option');opt.value=l.id;opt.textContent=l.name+' · '+l.country;$('leagueFilter').append(opt.cloneNode(true));$('tableLeague').append(opt.cloneNode(true));}for(const c of W.clubs){let o=document.createElement('option');o.value=c.id;o.textContent=c.name+' · '+c.league;$('managedClub').append(o)}$('managedClub').value=state.managedClubId;$('tableLeague').value='eng-pl'}
 function renderHome(){let c=myClub();$('welcome').textContent=c.name+' · '+c.league;$('clubSummary').textContent=`${c.city}, ${c.country} · ${c.stadium}. Ты управляешь клубом с ${fmtDate(state.date)}.`;$('topDate').textContent=fmtDate(state.date);$('topSeason').textContent=seasonLabel();$('metricDate').textContent=fmtDate(state.date);$('metricWeek').textContent='Игровая неделя '+state.week;$('metricPlayers').textContent=state.players.length.toLocaleString('ru-RU');$('metricClubs').textContent=W.clubs.length;$('metricWindow').textContent=windowText();$('windowDates').textContent='Лето · июль–август / зима · январь';let upcoming=Object.values(state.schedule).flat().filter(m=>(m.homeId===c.id||m.awayId===c.id)&&!m.played&&m.date>=state.date).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);$('nextFixture').innerHTML=upcoming.length?`Следующий матч: <b>${fmtDate(upcoming[0].date)}</b><br>${clubById.get(upcoming[0].homeId).name} — ${clubById.get(upcoming[0].awayId).name}`:'Матчи сезона завершены.';$('homeEvents').innerHTML=upcoming.map(m=>`<div class="event"><span class="day">${fmtDate(m.date)}</span><span class="match">${esc(clubById.get(m.homeId).name)} — ${esc(clubById.get(m.awayId).name)}</span><span class="result">${m.played?m.homeGoals+':'+m.awayGoals:'Матч'}</span></div>`).join('')||'<div class="empty">На ближайшие дни матчей нет.</div>'}
 function renderClubs(){let f=$('leagueFilter').value||'all',q=$('clubSearch').value.toLowerCase();$('clubsGrid').innerHTML=W.clubs.filter(c=>(f==='all'||c.leagueId===f)&&[c.name,c.shortName,c.city,c.stadium,c.country].join(' ').toLowerCase().includes(q)).map(c=>`<article class="club"><strong>${esc(c.name)}</strong><small>${esc(c.city)}, ${esc(c.country)}</small><small>🏟 ${esc(c.stadium)}</small><span class="pill">${esc(c.league)}</span><span class="pill">Сила ${c.strength}</span><button class="secondary" data-take="${c.id}" style="width:100%;margin-top:8px">Выбрать клуб</button></article>`).join('')||'<div class="empty">Клубы не найдены.</div>';document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{state.managedClubId=b.dataset.take;$('managedClub').value=state.managedClubId;save();renderAll();showPage('home')})}
 function renderPlayers(){let filter=$('playerClubFilter').value,q=$('playerSearch').value.toLowerCase(),club=state.managedClubId;let arr=state.players.filter(p=>(filter==='all'||p.clubId===club)&&[p.name,p.nationality,p.primaryPosition,p.clubName].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.ca-a.ca);$('playerCount').textContent=`Показано ${arr.length.toLocaleString('ru-RU')} из ${state.players.length.toLocaleString('ru-RU')} записей.`;$('playersGrid').innerHTML=arr.slice(0,180).map(p=>`<article class="playercard"><strong>${p.isReal?'✓ ':''}${esc(p.name)}</strong><small class="muted">${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</small><div class="stats"><div class="stat"><b>${p.ca}</b><small>CA</small></div><div class="stat"><b>${p.pa}</b><small>PA</small></div><div class="stat"><b>${esc(p.primaryPosition)}</b><small>Позиция</small></div><div class="stat"><b>${(p.marketValue/1000000).toFixed(1)}м</b><small>€</small></div><div class="stat"><b>${fmtDate(p.contractUntil)}</b><small>Контракт</small></div></div>${p.isReal?`<small class="good">Проверенная запись · ${esc(p.source)}</small>`:'<small class="muted">Сгенерированный игрок мира</small>'}<button class="secondary" data-player="${p.id}" style="width:100%;margin-top:8px">Профиль</button></article>`).join('')||'<div class="empty">Футболисты не найдены.</div>';document.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>playerProfile(b.dataset.player));}
 function playerProfile(id){let p=state.players.find(x=>x.id===id);if(!p)return;modal(`<h3>${p.isReal?'✓ ':''}${esc(p.name)}</h3><p>${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</p><p>Позиции: ${p.positions.join(' / ')}</p><p>CA ${p.ca} · PA ${p.pa} · Стоимость €${Math.round(p.marketValue).toLocaleString('ru-RU')}</p><p>Контракт до ${fmtDate(p.contractUntil)}</p><p class="muted">Источник: ${esc(p.source||'Генератор игрового мира')}</p>`)}
-let calendarMonth='2026-07';function renderCalendar(){let [y,m]=calendarMonth.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),offset=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate();$('monthLabel').textContent=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});$('calendarHead').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="cal-head">${x}</div>`).join('');let events=Object.values(state.schedule).flat().filter(e=>(e.homeId===state.managedClubId||e.awayId===state.managedClubId)&&e.date.startsWith(calendarMonth));let cells='';for(let i=0;i<offset;i++)cells+='<div class="cal-cell"></div>';for(let d=1;d<=days;d++){let date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,match=events.find(e=>e.date===date),today=state.date===date;let note=state.calendarNotes.find(e=>e.date===date);let wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5;cells+=`<div class="cal-cell ${today?'today':''}" data-date="${date}"><span class="n">${d}</span>${match?`<span class="ev">⚽ ${clubById.get(match.homeId).name.slice(0,10)} ${match.played?match.homeGoals+':'+match.awayGoals:'—'} ${clubById.get(match.awayId).name.slice(0,10)}</span>`:training?'<span class="ev">🏃 Тренировка</span>':''}${note?'<span class="ev">✦ событие</span>':''}${(m===7||m===8&&d<=31||m===1&&d<=31)&&d===1?'<span class="ev">Окно</span>':''}</div>`}$('calendarGrid').innerHTML=cells;document.querySelectorAll('[data-date]').forEach(el=>el.onclick=()=>renderDayEvents(el.dataset.date));renderDayEvents(state.date)}
-function renderDayEvents(date){let found=Object.values(state.schedule).flat().filter(e=>e.date===date&&(e.homeId===state.managedClubId||e.awayId===state.managedClubId));let note=state.calendarNotes.filter(e=>e.date===date);let wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5;$('dayEvents').innerHTML=`<h3>${fmtDate(date)}</h3>`+(found.map(m=>`<div class="event"><span class="day">Матч</span><span>${clubById.get(m.homeId).name} — ${clubById.get(m.awayId).name}</span><b>${m.played?m.homeGoals+':'+m.awayGoals:'—'}</b></div>`).join('')+(training&&!found.length?'<div class="event"><span class="day">Тренировка</span><span>Командная тренировка и тактическая подготовка</span><b>🏃</b></div>':'')+note.map(n=>`<div class="notice">${esc(n.text)}</div>`).join('')||'<p class="muted">Нет запланированных событий.</p>')}
+let calendarMonth='2026-07';function renderCalendar(){let [y,m]=calendarMonth.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),offset=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate();$('monthLabel').textContent=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});$('calendarHead').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="cal-head">${x}</div>`).join('');let events=Object.values(state.schedule).flat().filter(e=>(e.homeId===state.managedClubId||e.awayId===state.managedClubId)&&e.date.startsWith(calendarMonth));let cells='';for(let i=0;i<offset;i++)cells+='<div class="cal-cell"></div>';for(let d=1;d<=days;d++){let date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,match=events.find(e=>e.date===date),today=state.date===date;let note=state.calendarNotes.find(e=>e.date===date);let wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5,trainingFocus=training?state.training.weekPlan[wd-1]:'tactical';cells+=`<div class="cal-cell ${today?'today':''}" data-date="${date}"><span class="n">${d}</span>${match?`<span class="ev">⚽ ${clubById.get(match.homeId).name.slice(0,10)} ${match.played?match.homeGoals+':'+match.awayGoals:'—'} ${clubById.get(match.awayId).name.slice(0,10)}</span>`:training?`<span class="ev">🏃 ${trainingFocusLabel(trainingFocus)}</span>`:''}${note?'<span class="ev">✦ событие</span>':''}${(m===7||m===8&&d<=31||m===1&&d<=31)&&d===1?'<span class="ev">Окно</span>':''}</div>`}$('calendarGrid').innerHTML=cells;document.querySelectorAll('[data-date]').forEach(el=>el.onclick=()=>renderDayEvents(el.dataset.date));renderDayEvents(state.date)}
+function renderDayEvents(date){let found=Object.values(state.schedule).flat().filter(e=>e.date===date&&(e.homeId===state.managedClubId||e.awayId===state.managedClubId));let note=state.calendarNotes.filter(e=>e.date===date);let wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5;$('dayEvents').innerHTML=`<h3>${fmtDate(date)}</h3>`+(found.map(m=>`<div class="event"><span class="day">Матч</span><span>${clubById.get(m.homeId).name} — ${clubById.get(m.awayId).name}</span><b>${m.played?m.homeGoals+':'+m.awayGoals:'—'}</b></div>`).join('')+(training&&!found.length?'<div class="event"><span class="day">Тренировка</span><span>'+esc(trainingFocusLabel(state.training.weekPlan[wd-1]))+' · нагрузка: '+({light:'лёгкая',normal:'обычная',high:'высокая'}[state.training.intensity]||'обычная')+'</span><b>🏃</b></div>':'')+note.map(n=>`<div class="notice">${esc(n.text)}</div>`).join('')||'<p class="muted">Нет запланированных событий.</p>')}
 function renderTable(){let id=$('tableLeague').value||'eng-pl';$('tableBody').innerHTML=sortedTable(id).map((s,i)=>`<tr><td>${i+1}</td><td>${esc(clubById.get(s.clubId).name)}</td><td>${s.played}</td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td>${s.gf}:${s.ga}</td><td>${s.gd}</td><td><b>${s.pts}</b></td></tr>`).join('')}
 let transferViewMode='market';
 function ensureTransferState(){
@@ -534,7 +705,7 @@ function renderTransfers(){
   });
 }
 function buyPlayer(id){tfTransferOpenOffer(id)}
-function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance()}
+function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance()}
 function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;localStorage.removeItem(KEY);state=makeInitial();calendarMonth='2026-07';save();location.reload()}
 // Wire UI.
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));$('managedClub').onchange=()=>{state.managedClubId=$('managedClub').value;save();renderAll()};$('nextDay').onclick=processDay;$('nextEvent').onclick=()=>{nextMatch();renderAll()};$('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');state=x;save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
