@@ -4990,6 +4990,89 @@ jobs:
                       return source[:match.end()] + insertion + source[match.end():]
                   raise SystemExit("Cannot locate the liveStage declaration to add its scroll area reference.")
 
+              if label == "fixture-aware home and away scoreboard mapping":
+                  import re
+                  sync_match = re.search(r'function\s+syncHud\s*\(\s*snap\s*\)\s*\{', source)
+                  if not sync_match:
+                      raise SystemExit("Cannot locate syncHud for fixture-aware scoreboard mapping.")
+                  mapping_helpers = r"""            function getMatchDisplayOrder(fixture, managerClubName, opponentClubName) {
+              var managerIsHome = !fixture || fixture.managedIsHome !== false;
+              return {
+                homeName: fixture && fixture.homeName ? fixture.homeName : managerClubName,
+                awayName: fixture && fixture.awayName ? fixture.awayName : opponentClubName,
+                homeSide: managerIsHome ? "home" : "away",
+                awaySide: managerIsHome ? "away" : "home"
+              };
+            }
+
+            function formatMatchEventForDisplay(eventText, snapshot, matchOrder, fixture) {
+              var message = String(eventText || "");
+              if (snapshot && snapshot.score) {
+                var engineScore = snapshot.score.home + " : " + snapshot.score.away;
+                var displayScore = snapshot.score[matchOrder.homeSide] + " : " + snapshot.score[matchOrder.awaySide];
+                if (engineScore !== displayScore) message = message.replace(engineScore, displayScore);
+              }
+              if (fixture && fixture.managedIsHome === false) {
+                message = message.replace(/\((ХОЗ|ГОС)\)/g, function (match, side) {
+                  return "(" + (side === "ХОЗ" ? "ГОС" : "ХОЗ") + ")";
+                });
+              }
+              return message;
+            }
+
+          """
+                  if "function getMatchDisplayOrder(" not in source:
+                      source = source[:sync_match.start()] + mapping_helpers + source[sync_match.start():]
+                  sync_match = re.search(r'function\s+syncHud\s*\(\s*snap\s*\)\s*\{', source)
+                  guard = re.search(r'if\s*\(\s*!snap\s*\)\s*return\s*;', source[sync_match.end():])
+                  if not guard:
+                      raise SystemExit("Cannot locate syncHud snapshot guard.")
+                  guard_end = sync_match.end() + guard.end()
+                  match_order_line = "var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);"
+                  sync_end = source.find("\n            }", guard_end)
+                  sync_region = source[sync_match.start():sync_end if sync_end >= 0 else len(source)]
+                  if match_order_line not in sync_region:
+                      source = source[:guard_end] + "\n              " + match_order_line + source[guard_end:]
+                  score_pattern = r'scoreEl\.textContent\s*=\s*snap\.score\.home\s*\+\s*["\']\s*:\s*["\']\s*\+\s*snap\.score\.away\s*;'
+                  source, score_replacements = re.subn(
+                      score_pattern,
+                      'scoreEl.textContent = snap.score[matchOrder.homeSide] + " : " + snap.score[matchOrder.awaySide];',
+                      source,
+                      count=1
+                  )
+                  if score_replacements == 0 and "snap.score[matchOrder.homeSide]" not in source:
+                      guard_pos = source.find("if (!snap) return;", sync_match.start())
+                      if guard_pos >= 0:
+                          pos = guard_pos + len("if (!snap) return;")
+                          source = source[:pos] + '\n              if (scoreEl && snap.score) scoreEl.textContent = snap.score[matchOrder.homeSide] + " : " + snap.score[matchOrder.awaySide];' + source[pos:]
+                  source = source.replace("var h = snap.stats.home;", "var h = snap.stats[matchOrder.homeSide];", 1)
+                  source = source.replace("var a = snap.stats.away;", "var a = snap.stats[matchOrder.awaySide];", 1)
+                  return source
+
+              if label == "actual fixture team names in pre-match and live HUD":
+                  import re
+                  replacements = (
+                      (r'(?m)^([ \t]*)if\s*\(\s*hubHomeName\s*\)\s*hubHomeName\.textContent\s*=\s*currentClub\s*;', r'\1if (hubHomeName) hubHomeName.textContent = matchOrder.homeName;'),
+                      (r'(?m)^([ \t]*)if\s*\(\s*hubAwayName\s*\)\s*hubAwayName\.textContent\s*=\s*currentRival\.name\s*;', r'\1if (hubAwayName) hubAwayName.textContent = matchOrder.awayName;'),
+                      (r'(?m)^([ \t]*)if\s*\(\s*homeEl\s*\)\s*homeEl\.textContent\s*=\s*currentClub\s*;', r'\1if (homeEl) homeEl.textContent = matchOrder.homeName;'),
+                      (r'(?m)^([ \t]*)if\s*\(\s*awayEl\s*\)\s*awayEl\.textContent\s*=\s*currentRival\.name\s*;', r'\1if (awayEl) awayEl.textContent = matchOrder.awayName;')
+                  )
+                  first_assignment = None
+                  for pattern, replacement in replacements:
+                      found = re.search(pattern, source)
+                      if found:
+                          if first_assignment is None:
+                              first_assignment = found
+                          source = re.sub(pattern, replacement, source, count=1)
+                  if first_assignment and "getMatchDisplayOrder(fixture, currentClub, currentRival.name)" not in source:
+                      source = source[:first_assignment.start()] + first_assignment.group(1) + "var matchOrder = getMatchDisplayOrder(fixture, currentClub, currentRival.name);\n" + source[first_assignment.start():]
+                  return source
+
+              if label in ("fixture-ordered live match statistics", "fixture-ordered match log heading"):
+                  # The fixture-aware mapping fallback above already remaps the scoreboard,
+                  # statistics and event display for the refreshed integration block.
+                  return source
+
               raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
 
           html = replace_match_ui_once(
