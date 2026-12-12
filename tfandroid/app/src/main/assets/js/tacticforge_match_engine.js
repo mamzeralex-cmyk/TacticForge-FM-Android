@@ -1760,14 +1760,17 @@
   };
 
   MatchEngine.prototype.resolvePlayerOverlaps = function () {
-    var minDistance = 25;
-    for (var pass = 0; pass < 7; pass += 1) {
+    var teammateDistance = 25;
+    var opponentDistance = 27;
+    for (var pass = 0; pass < 8; pass += 1) {
       for (var i = 0; i < this.players.length; i += 1) {
         var a = this.players[i];
-        if (a.role === "GK") continue;
         for (var j = i + 1; j < this.players.length; j += 1) {
           var b = this.players[j];
-          if (a.side !== b.side || b.role === "GK") continue;
+          var keeperA = a.role === "GK";
+          var keeperB = b.role === "GK";
+          if (keeperA && keeperB) continue;
+          var minDistance = a.side === b.side ? teammateDistance : opponentDistance;
           var dx = a.x - b.x;
           var dy = a.y - b.y;
           var distance = Math.hypot(dx, dy);
@@ -1780,22 +1783,31 @@
           }
           var ownerA = a.id === this.ball.ownerId;
           var ownerB = b.id === this.ball.ownerId;
-          var weightA = ownerA ? 0.18 : 0.50;
-          var weightB = ownerB ? 0.18 : 0.50;
+          var weightA = keeperA ? 0 : (ownerA ? 0.12 : 0.50);
+          var weightB = keeperB ? 0 : (ownerB ? 0.12 : 0.50);
           var weightTotal = weightA + weightB;
+          if (weightTotal <= 0) continue;
           weightA /= weightTotal;
           weightB /= weightTotal;
-          var correction = (minDistance - distance) * 0.86;
+          var correction = (minDistance - distance) * 0.88;
           var nx = dx / distance;
           var ny = dy / distance;
-          a.x = clamp(a.x + nx * correction * weightA, this.padX + 16,
-            this.padX + this.pitchWidth - 16);
-          a.y = clamp(a.y + ny * correction * weightA, this.padY + 16,
-            this.padY + this.pitchHeight - 16);
-          b.x = clamp(b.x - nx * correction * weightB, this.padX + 16,
-            this.padX + this.pitchWidth - 16);
-          b.y = clamp(b.y - ny * correction * weightB, this.padY + 16,
-            this.padY + this.pitchHeight - 16);
+          var shiftAX = nx * correction * weightA;
+          var shiftAY = ny * correction * weightA;
+          var shiftBX = -nx * correction * weightB;
+          var shiftBY = -ny * correction * weightB;
+          a.x = clamp(a.x + shiftAX, this.padX + 16, this.padX + this.pitchWidth - 16);
+          a.y = clamp(a.y + shiftAY, this.padY + 16, this.padY + this.pitchHeight - 16);
+          b.x = clamp(b.x + shiftBX, this.padX + 16, this.padX + this.pitchWidth - 16);
+          b.y = clamp(b.y + shiftBY, this.padY + 16, this.padY + this.pitchHeight - 16);
+          if (!keeperA) {
+            a.targetX = clamp(a.targetX + shiftAX, this.padX + 16, this.padX + this.pitchWidth - 16);
+            a.targetY = clamp(a.targetY + shiftAY, this.padY + 16, this.padY + this.pitchHeight - 16);
+          }
+          if (!keeperB) {
+            b.targetX = clamp(b.targetX + shiftBX, this.padX + 16, this.padX + this.pitchWidth - 16);
+            b.targetY = clamp(b.targetY + shiftBY, this.padY + 16, this.padY + this.pitchHeight - 16);
+          }
         }
       }
     }
@@ -1814,9 +1826,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.5.0-matchday-polish";
+  MatchEngine.prototype.aiVersion = "0.6.0-matchday-viewport";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.5.0-matchday-polish";
+  global.TacticForgeMatchEngine.version = "0.6.0-matchday-viewport";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);

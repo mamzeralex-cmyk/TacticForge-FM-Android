@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.5.0-matchday-polish', 'Matchday polish engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.6.0-matchday-viewport', 'Matchday viewport engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -128,6 +128,30 @@ assert(Math.hypot(
   spacingPair[0].x - spacingPair[1].x,
   spacingPair[0].y - spacingPair[1].y
 ) >= 24, 'Live player coordinates must be separated; target-only repulsion is insufficient.');
+
+const crossHome = engine.players.find((player) => player.side === 'home' && player.role !== 'GK' && player.id !== spacingPair[0].id);
+const crossAway = engine.players.find((player) => player.side === 'away' && player.role !== 'GK');
+assert(crossHome && crossAway, 'Both teams must have outfield players for collision checks.');
+crossHome.x = 520; crossHome.y = 340;
+crossAway.x = 520; crossAway.y = 340;
+crossHome.targetX = 520; crossHome.targetY = 340;
+crossAway.targetX = 520; crossAway.targetY = 340;
+engine.ball.ownerId = crossHome.id;
+engine.resolvePlayerOverlaps();
+assert(Math.hypot(crossHome.x - crossAway.x, crossHome.y - crossAway.y) >= 25,
+  'Opposing players must not share the same marker coordinates.');
+assert(Math.hypot(crossHome.x - 520, crossHome.y - 340) <
+  Math.hypot(crossAway.x - 520, crossAway.y - 340),
+  'The ball carrier should retain more of their position during contact resolution.');
+
+const keeper = engine.players.find((player) => player.side === 'home' && player.role === 'GK');
+const striker = engine.players.find((player) => player.side === 'away' && player.role === 'ST');
+keeper.x = 140; keeper.y = 340;
+striker.x = 140; striker.y = 340;
+const keeperPositionBefore = { x: keeper.x, y: keeper.y };
+engine.resolvePlayerOverlaps();
+assert.equal(keeper.x, keeperPositionBefore.x, 'Collision resolution must not drag the goalkeeper off their line.');
+assert.equal(keeper.y, keeperPositionBefore.y, 'Collision resolution must preserve goalkeeper vertical position.');
 assert.equal(engine.setSelectedPlayer(spacingPair[0].id), spacingPair[0],
   'The engine must expose the tapped player for the match identity panel.');
 assert.equal(engine.selectedPlayerId, spacingPair[0].id,

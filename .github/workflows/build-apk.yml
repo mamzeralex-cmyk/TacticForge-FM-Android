@@ -319,20 +319,48 @@ jobs:
               z-index: 99995;
               background: #0b1220;
               padding: 10px;
-              overflow-y: auto;
+              box-sizing: border-box;
+              overflow: hidden;
               font-family: Arial, sans-serif;
               color: #f1f5f9;
             }
             #tf-career-match-modal.open {
-              display: block;
+              display: flex;
+              align-items: stretch;
+              justify-content: center;
             }
             .tf-cm-box {
+              display: flex;
+              flex-direction: column;
+              width: 100%;
+              height: 100%;
               max-width: 1120px;
+              max-height: 100%;
+              min-height: 0;
               margin: 0 auto;
+              overflow: hidden;
               background: #111a2e;
               border: 1px solid #1e293b;
               border-radius: 10px;
               padding: 10px;
+              box-sizing: border-box;
+            }
+            #tf-prematch-stage,
+            #tf-live-stage {
+              min-height: 0;
+              flex: 1 1 auto;
+              overscroll-behavior: contain;
+            }
+            #tf-prematch-stage:not(.hidden) {
+              display: block;
+              overflow-y: auto;
+            }
+            #tf-live-stage:not(.hidden) {
+              display: flex;
+              flex-direction: column;
+              overflow-y: auto;
+              overflow-x: hidden;
+              overscroll-behavior: contain;
             }
             .tf-cm-topbar {
               display: flex;
@@ -1684,6 +1712,42 @@ jobs:
               max-height: 95px;
               overflow-y: auto;
             }
+            #tf-live-stage .tf-cm-bar {
+              position: sticky;
+              top: 0;
+              z-index: 20;
+              flex: 0 0 auto;
+              margin: 0 0 7px;
+              padding: 5px 7px;
+              border: 1px solid #263b52;
+              border-radius: 8px;
+              background: rgba(8,19,34,.97);
+              box-shadow: 0 4px 12px rgba(0,0,0,.24);
+            }
+            #tf-live-stage .tf-cm-status { white-space: nowrap; }
+            #tf-live-stage #tfCareerCanvas { flex: 0 0 auto; }
+            #tf-live-stage .tf-selected-player-info,
+            #tf-live-stage .tf-live-control-drawer,
+            #tf-live-stage .tf-cm-stats,
+            #tf-live-stage .tf-cm-log { flex: 0 0 auto; }
+            @media (orientation:landscape) and (max-height:520px) {
+              #tf-career-match-modal { padding:4px; }
+              #tf-career-match-modal .tf-cm-box { padding:5px; border-radius:7px; }
+              #tf-career-match-modal .tf-cm-topbar {
+                flex-wrap:nowrap; gap:5px; padding:4px 7px; margin-bottom:5px;
+              }
+              #tf-career-match-modal .tf-cm-title { font-size:11px; }
+              #tf-career-match-modal .tf-cm-sub { font-size:8px; }
+              #tf-career-match-modal .tf-cm-actions { gap:4px; }
+              #tf-career-match-modal .tf-cm-actions button {
+                min-height:27px; padding:4px 7px; font-size:9px;
+              }
+              #tf-live-stage .tf-cm-bar { gap:4px; padding:3px 5px; }
+              #tf-live-stage .tf-cm-score { padding:3px 6px; font-size:11px; }
+              #tf-live-stage .tf-cm-status { font-size:9px; }
+              #tf-live-stage .tf-live-control-drawer > summary { min-height:28px; }
+              #tf-live-stage .tf-cm-log { max-height:64px; }
+            }
             .tf-live-tools {
               display: grid;
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2420,6 +2484,39 @@ jobs:
               #page-home .tf-overview-dashboard { grid-template-columns:minmax(0,1fr) !important; min-height:0 !important; }
               #page-home .tf-overview-match-card, #page-home .tf-world-news-sidebar { min-height:320px !important; }
             }
+            @media (orientation:landscape) and (max-height:520px) {
+              #page-home .tf-overview-dashboard {
+                min-height:0 !important; gap:7px !important; padding:7px !important;
+              }
+              #page-home .tf-overview-match-card,
+              #page-home .tf-world-news-sidebar { min-height:0 !important; padding:8px !important; }
+              #page-home .tf-overview-match-card { justify-content:flex-start !important; }
+              #page-home .tf-match-panel-header {
+                align-items:center !important; margin-bottom:7px !important;
+              }
+              #page-home .tf-match-panel-header h2 { font-size:15px !important; }
+              #page-home .tf-match-kicker { font-size:7px !important; margin-bottom:3px !important; }
+              #page-home .tf-match-next-button {
+                min-height:27px !important; padding:4px 7px !important; font-size:8px !important;
+              }
+              #page-home .tf-next-match-content { justify-content:flex-start !important; }
+              #page-home .tf-next-match-meta { gap:5px !important; margin-bottom:7px !important; }
+              #page-home .tf-next-match-meta span { padding:3px 6px !important; font-size:8px !important; }
+              #page-home .tf-fixture-teams { gap:5px !important; }
+              #page-home .tf-fixture-team { min-height:86px !important; padding:5px 4px !important; }
+              #page-home .tf-team-mark {
+                width:34px !important; height:34px !important; margin:4px 0 !important; font-size:11px !important;
+              }
+              #page-home .tf-fixture-team strong { font-size:10px !important; }
+              #page-home .tf-fixture-versus { font-size:10px !important; }
+              #page-home .tf-next-match-venue {
+                gap:2px !important; margin-top:7px !important; padding:5px !important;
+              }
+              #page-home .tf-next-match-venue strong { font-size:9px !important; }
+              #page-home .tf-world-news-sidebar .tf-world-news-header { margin-bottom:5px !important; }
+              #page-home .tf-world-news-sidebar .tf-world-news-grid { gap:5px !important; }
+              #page-home .tf-world-news-sidebar .tf-world-news-lead { min-height:78px !important; }
+            }
 
             
           </style>
@@ -3118,9 +3215,14 @@ jobs:
               populatePreMatchHub();
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
+              if (prematchStage) prematchStage.scrollTop = 0;
+              if (liveStage) liveStage.scrollTop = 0;
               if (switchHubBtn) switchHubBtn.style.display = "none";
               if (start2DBtn) start2DBtn.style.display = "inline-block";
-              if (modal) modal.classList.add("open");
+              if (modal) {
+                modal.scrollTop = 0;
+                modal.classList.add("open");
+              }
               setActiveNav(focusPlan ? navTactics : navHub);
               if (focusPlan && planCard && typeof planCard.scrollIntoView === "function") {
                 planCard.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -3438,6 +3540,8 @@ jobs:
               if (engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён") {
                 if (prematchStage) prematchStage.classList.add("hidden");
                 if (liveStage) liveStage.classList.remove("hidden");
+                if (modal) modal.scrollTop = 0;
+                if (liveStage) liveStage.scrollTop = 0;
                 if (switchHubBtn) switchHubBtn.style.display = "inline-block";
                 if (start2DBtn) start2DBtn.style.display = "none";
                 setActiveNav(navMatch);
@@ -3524,7 +3628,11 @@ jobs:
                 fx = window.TacticForgeMatchFX.attach(engine);
               }
 
-              if (modal) modal.classList.add("open");
+              if (modal) {
+                modal.scrollTop = 0;
+                modal.classList.add("open");
+              }
+              if (liveStage) liveStage.scrollTop = 0;
               lastTs = performance.now();
               if (engine) {
                 engine.draw();
@@ -5252,8 +5360,19 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.5.0-matchday-polish' not in match_engine_js:
-              raise SystemExit("2D match engine matchday polish version is missing.")
+          if '0.6.0-matchday-viewport' not in match_engine_js:
+              raise SystemExit("2D match engine matchday viewport version is missing.")
+          for viewport_marker in (
+              '#tf-career-match-modal.open {\\n              display: flex;',
+              '.tf-cm-box {\\n              display: flex;',
+              '#tf-live-stage:not(.hidden)',
+              '#tf-live-stage .tf-cm-bar {\\n              position: sticky;',
+              'modal.scrollTop = 0;',
+              'liveStage.scrollTop = 0;',
+              '#page-home .tf-fixture-team { min-height:86px !important;'
+          ):
+              if viewport_marker not in html:
+                  raise SystemExit("Compact match viewport integration is missing: " + viewport_marker)
 
           if "id='tf-menu-confirm-new'" not in html or "id='tf-menu-cancel-new'" not in html:
               raise SystemExit("In-game new-career confirmation controls are missing.")
