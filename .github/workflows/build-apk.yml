@@ -4390,7 +4390,7 @@ jobs:
               "nav.appendChild(button)", "paddingLeft = '84px'",
               "nav.querySelector('[data-page=\"manager\"]')",
               "nav.querySelector('[data-page=\"save\"]')",
-              "nav.querySelector('[data-page=\\\"training\\\"]')",
+              "nav.querySelector('[data-page=\"training\"]')",
               "nav.querySelector('[data-page=\"inbox\"]')",
               "nav.querySelector('[data-page=\"finance\"]')"
           )
@@ -4404,7 +4404,7 @@ jobs:
           primary_order = (
               'nav.querySelector(\'[data-page="home"]\')',
               'nav.querySelector(\'[data-page="squad"]\')',
-              'nav.querySelector(\\'[data-page="training"]\\')',
+              'nav.querySelector(\'[data-page="training"]\')',
               'nav.querySelector(\'[data-page="inbox"]\')',
               'tacticsButton',
               'nav.querySelector(\'[data-page="table"]\')',
