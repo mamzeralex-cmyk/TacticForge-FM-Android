@@ -180,3 +180,110 @@ body.tfm-manager-resigned #nextDay{pointer-events:none!important;opacity:.38!imp
   .tfm-action-dialog{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){.tfm-action-button,.tfm-manager-meter>i>span{transition:none!important}}
+
+/* TacticForge FM · Manager Desk compact density pass */
+#page-manager{padding-bottom:6px}
+#page-manager .tfm-page-heading{margin:0 0 9px;padding:1px 2px}
+#page-manager .tfm-page-heading h2{margin:3px 0!important;font-size:clamp(19px,2.1vw,25px)!important}
+#page-manager .tfm-page-heading p{font-size:10px;line-height:1.35}
+#page-manager .tfm-page-mark{width:42px;height:42px;border-radius:12px;font-size:14px}
+#page-manager .tfm-profile-hero{grid-template-columns:minmax(175px,.56fr) minmax(0,1.44fr);gap:8px}
+#page-manager .tfm-manager-id-card{min-height:205px;padding:11px;border-radius:14px}
+#page-manager .tfm-manager-id-card:before{inset:6px;border-radius:10px}
+#page-manager .tfm-id-top,#page-manager .tfm-id-bottom{font-size:7px}
+#page-manager .tfm-manager-portrait{width:82px;height:82px;margin:12px 0 8px;border-radius:14px;font-size:31px}
+#page-manager .tfm-id-role{font-size:7px}
+#page-manager .tfm-manager-id-card h3{margin:5px 0 2px;font-size:17px}
+#page-manager .tfm-manager-id-card p{margin-bottom:8px;font-size:9px}
+#page-manager .tfm-id-bottom{padding-top:8px}
+#page-manager .tfm-profile-summary{padding:14px;border-radius:14px}
+#page-manager .tfm-profile-summary h3{margin:5px 0;font-size:clamp(20px,2.6vw,29px)}
+#page-manager .tfm-profile-club{margin:0 0 9px;font-size:10px}
+#page-manager .tfm-profile-chips{gap:5px;margin-bottom:9px}
+#page-manager .tfm-profile-chips span{padding:5px 7px;font-size:8px}
+#page-manager .tfm-profile-summary-line{gap:3px;padding:7px 0}
+#page-manager .tfm-profile-summary-line small{font-size:7px}
+#page-manager .tfm-profile-summary-line b{font-size:10px}
+#page-manager #tfm-edit-profile{min-height:34px;padding:7px 12px;font-size:9px}
+#page-manager .tfm-details-grid{gap:6px;margin-top:7px}
+#page-manager .tfm-detail-card{gap:3px;padding:7px;border-radius:9px}
+#page-manager .tfm-detail-card>span{font-size:7px}
+#page-manager .tfm-detail-card>b{font-size:11px}
+#page-manager .tfm-detail-card>small{font-size:7px}
+#page-manager .tfm-save-note{margin-top:6px;padding:6px 8px;font-size:8px;line-height:1.35}
+#page-manager .tfm-career-overview,
+#page-manager .tfm-board-card,
+#page-manager .tfm-actions-card,
+#page-manager .tfm-activity-card{margin-top:7px;padding:9px;border-radius:11px}
+#page-manager .tfm-career-overview-head,
+#page-manager .tfm-management-heading{gap:7px;margin-bottom:7px}
+#page-manager .tfm-career-overview-head h3,
+#page-manager .tfm-management-heading h3{font-size:12px}
+#page-manager .tfm-kicker{font-size:7px}
+#page-manager .tfm-employment-status,
+#page-manager .tfm-activity-count{padding:4px 7px;font-size:7px}
+#page-manager .tfm-career-tiles{gap:5px}
+#page-manager .tfm-career-tiles article{gap:3px;padding:6px;border-radius:7px}
+#page-manager .tfm-career-tiles article>span{font-size:6.5px}
+#page-manager .tfm-career-tiles article>b{font-size:13px}
+#page-manager .tfm-career-tiles article>small{font-size:7px}
+#page-manager .tfm-resigned-notice{margin-top:6px;padding:7px 8px;font-size:8px}
+#page-manager .tfm-management-grid{gap:7px;margin-top:7px}
+#page-manager .tfm-management-mark{width:24px;height:24px;border-radius:7px;font-size:12px}
+#page-manager .tfm-manager-meter{gap:4px;margin:7px 0}
+#page-manager .tfm-manager-meter>div{font-size:8px}
+#page-manager .tfm-manager-meter>div b{font-size:8px}
+#page-manager .tfm-manager-meter>i{height:5px}
+#page-manager .tfm-board-card>p{margin-top:6px;font-size:8px;line-height:1.35}
+#page-manager .tfm-action-list{gap:5px}
+#page-manager .tfm-action-button{min-height:49px;gap:5px;padding:6px;border-radius:8px}
+#page-manager .tfm-action-button>span:nth-child(2){gap:2px}
+#page-manager .tfm-action-button b{font-size:7.5px}
+#page-manager .tfm-action-button small{font-size:6px;line-height:1.25}
+#page-manager .tfm-action-button i{font-size:14px}
+#page-manager .tfm-action-icon{flex-basis:21px;width:21px;height:21px;border-radius:6px;font-size:10px}
+#page-manager .tfm-activity-card{margin-top:7px}
+#page-manager .tfm-activity-entry{gap:6px;padding:5px 0}
+#page-manager .tfm-activity-entry>span{flex-basis:22px;width:22px;height:22px;border-radius:6px;font-size:10px}
+#page-manager .tfm-activity-entry>div{gap:2px}
+#page-manager .tfm-activity-entry>div b{font-size:8px}
+#page-manager .tfm-activity-entry>div small{font-size:7px;line-height:1.3}
+#page-manager .tfm-activity-entry time{font-size:6px}
+#page-manager .tfm-activity-empty{padding:5px 1px;font-size:8px}
+#tfm-action-dialog .tfm-action-dialog{width:min(100%,460px);padding:14px;border-radius:12px}
+#tfm-action-dialog .tfm-action-dialog h3{margin:8px 0 6px;font-size:18px}
+#tfm-action-dialog .tfm-dialog-lead{margin-bottom:8px;font-size:9px;line-height:1.45}
+#tfm-action-dialog .tfm-dialog-form{gap:8px}
+#tfm-action-dialog .tfm-dialog-form label{gap:4px;font-size:8px}
+#tfm-action-dialog .tfm-dialog-form select{min-height:34px;padding:7px 9px;font-size:9px}
+#tfm-action-dialog .tfm-dialog-form textarea{min-height:58px;padding:7px 9px;font-size:9px}
+#tfm-action-dialog .tfm-dialog-warning{margin:7px 0;padding:7px 8px;font-size:8px}
+#tfm-action-dialog .tfm-dialog-primary,
+#tfm-action-dialog .tfm-dialog-secondary,
+#tfm-action-dialog .tfm-dialog-danger{min-height:34px;padding:7px 10px;font-size:9px}
+@media(orientation:landscape) and (max-height:720px){
+  #page-manager .tfm-page-heading{margin-bottom:6px}
+  #page-manager .tfm-profile-hero{grid-template-columns:minmax(160px,.48fr) minmax(0,1.52fr);gap:6px}
+  #page-manager .tfm-manager-id-card{min-height:174px;padding:8px}
+  #page-manager .tfm-manager-portrait{width:66px;height:66px;margin:8px 0 6px;border-radius:11px;font-size:25px}
+  #page-manager .tfm-manager-id-card h3{font-size:14px}
+  #page-manager .tfm-profile-summary{padding:10px}
+  #page-manager .tfm-profile-summary h3{font-size:21px}
+  #page-manager .tfm-profile-chips{margin-bottom:5px}
+  #page-manager .tfm-profile-summary-line{padding:5px 0}
+  #page-manager .tfm-details-grid{gap:4px;margin-top:5px}
+  #page-manager .tfm-detail-card{padding:5px 7px}
+  #page-manager .tfm-career-overview,
+  #page-manager .tfm-board-card,
+  #page-manager .tfm-actions-card,
+  #page-manager .tfm-activity-card{margin-top:5px;padding:7px}
+  #page-manager .tfm-career-tiles article{padding:5px}
+  #page-manager .tfm-action-button{min-height:43px;padding:5px}
+  #page-manager .tfm-activity-entry{padding:4px 0}
+}
+@media(max-width:620px) and (orientation:portrait){
+  #page-manager .tfm-profile-hero{grid-template-columns:1fr}
+  #page-manager .tfm-manager-id-card{min-height:185px}
+  #page-manager .tfm-manager-portrait{width:76px;height:76px}
+  #page-manager .tfm-action-button{min-height:50px}
+}
