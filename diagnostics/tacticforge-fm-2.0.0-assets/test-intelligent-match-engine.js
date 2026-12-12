@@ -88,18 +88,18 @@ engine.ball.ownerId = passer.id;
 engine.ball.x = passer.x;
 engine.ball.y = passer.y;
 const pressProfile = engine.getProfile('away');
+const expectedPressers = away.filter((player) => player.role !== 'GK')
+  .slice().sort((a, b) => Math.hypot(a.x - engine.ball.x, a.y - engine.ball.y) -
+    Math.hypot(b.x - engine.ball.x, b.y - engine.ball.y)).slice(0, 3);
 engine.updatePlayersMovement(1 / 60);
-const nearestAway = away.filter((player) => player.role !== 'GK')
-  .sort((a, b) => Math.hypot(a.x - engine.ball.x, a.y - engine.ball.y) -
-    Math.hypot(b.x - engine.ball.x, b.y - engine.ball.y));
-assert.equal(nearestAway.length, 10);
+assert.equal(away.filter((player) => player.role !== 'GK').length, 10);
 const firstPressTargetDistance = Math.hypot(
-  nearestAway[0].targetX - engine.ball.x, nearestAway[0].targetY - engine.ball.y
+  expectedPressers[0].targetX - engine.ball.x, expectedPressers[0].targetY - engine.ball.y
 );
 assert(firstPressTargetDistance < 2,
-  'The first defender should target the ball carrier; the collision resolver keeps the actual player markers separated.');
+  'The nearest defender should target the ball carrier; the collision resolver keeps actual markers separated.');
 assert(pressProfile.pressPlayers >= 2, 'The selected pressing plan should use coordinated pressure.');
-const coverPressers = nearestAway.slice(1, 3);
+const coverPressers = expectedPressers.slice(1, 3);
 assert(coverPressers.every((player) =>
   Math.hypot(player.targetX - engine.ball.x, player.targetY - engine.ball.y) > 18),
   'Secondary pressers should screen passing lanes instead of crowding the ball.');
@@ -135,6 +135,11 @@ assert(Math.hypot(
 const crossHome = engine.players.find((player) => player.side === 'home' && player.role !== 'GK' && player.id !== spacingPair[0].id);
 const crossAway = engine.players.find((player) => player.side === 'away' && player.role !== 'GK');
 assert(crossHome && crossAway, 'Both teams must have outfield players for collision checks.');
+engine.players.forEach((player) => {
+  if (player.id === crossHome.id || player.id === crossAway.id || player.role === 'GK') return;
+  player.x = 100; player.y = 100;
+  player.targetX = 100; player.targetY = 100;
+});
 crossHome.x = 520; crossHome.y = 340;
 crossAway.x = 520; crossAway.y = 340;
 crossHome.targetX = 520; crossHome.targetY = 340;
