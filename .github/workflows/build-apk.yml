@@ -733,171 +733,408 @@ jobs:
               padding-left: 10px;
               border-left: 1px solid #29445d;
             }
-            /* Dedicated player profile, opened from any player card in the squad list. */
+            /* Full player dossier: FM-inspired information hierarchy in the TacticForge navy palette. */
             #page-squad .tf-player-list-hidden { display: none !important; }
             #page-squad #tfPlayerProfileScreen { display: none; }
             #page-squad #tfPlayerProfileScreen.open { display: block; }
             #tfPlayerProfileScreen {
+              box-sizing: border-box;
+              width: 100%;
+              max-width: 1480px;
+              margin: 0 auto;
               padding: 14px;
               border: 1px solid #2b4965;
-              border-radius: 15px;
-              background: linear-gradient(145deg,#10263c,#0b1b2d);
+              border-radius: 16px;
+              background:
+                radial-gradient(ellipse at 18% 0%,rgba(48,151,183,.13),transparent 34%),
+                linear-gradient(145deg,#0d2033 0%,#091827 100%);
               color: #eaf3fc;
+              font-family: Arial,sans-serif;
             }
+            #tfPlayerProfileScreen * { box-sizing: border-box; }
             #tfPlayerProfileScreen .tf-player-profile-toolbar {
               display: flex;
               align-items: center;
               justify-content: space-between;
-              gap: 10px;
+              gap: 12px;
               margin-bottom: 12px;
             }
             #tfPlayerProfileScreen .tf-player-profile-toolbar button {
+              min-height: 38px;
               padding: 8px 13px;
-              border: 1px solid #3a5b78;
+              border: 1px solid #3a617d;
               border-radius: 9px;
-              background: #203b56;
+              background: linear-gradient(120deg,#1c4560,#17334d);
               color: #edf6ff;
               font-size: 12px;
               font-weight: 800;
+              cursor: pointer;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-toolbar button:active {
+              background: #245c76;
+              transform: translateY(1px);
             }
             #tfPlayerProfileScreen .tf-player-profile-kicker {
-              color: #8ca9c2;
-              font-size: 9px;
+              margin-left: auto;
+              color: #81a9c2;
+              font-size: 10px;
               font-weight: 900;
-              letter-spacing: .12em;
+              letter-spacing: .16em;
+              text-align: right;
             }
             #tfPlayerProfileScreen .tf-player-profile-hero {
               display: grid;
-              grid-template-columns: minmax(0,1.3fr) minmax(220px,.7fr);
-              align-items: center;
-              gap: 12px;
-              padding: 15px;
-              border: 1px solid #355775;
-              border-radius: 12px;
-              background: linear-gradient(115deg,#153954,#10283e);
+              grid-template-columns: minmax(185px,.82fr) minmax(310px,1.45fr) minmax(220px,1fr);
+              align-items: stretch;
+              gap: 10px;
             }
-            #tfPlayerProfileScreen .tf-player-identity {
+            #tfPlayerProfileScreen .tf-player-dossier,
+            #tfPlayerProfileScreen .tf-player-facts,
+            #tfPlayerProfileScreen .tf-player-position-card {
+              min-width: 0;
+              border: 1px solid #294b66;
+              border-radius: 13px;
+              background: linear-gradient(145deg,#102a41,#0b1c2e);
+              box-shadow: inset 0 1px 0 rgba(220,240,255,.035);
+            }
+            #tfPlayerProfileScreen .tf-player-dossier {
+              display: flex;
+              flex-direction: column;
+              align-items: flex-start;
+              justify-content: space-between;
+              min-height: 218px;
+              padding: 13px;
+              overflow: hidden;
+              background:
+                radial-gradient(circle at 90% 8%,rgba(58,177,177,.18),transparent 34%),
+                linear-gradient(155deg,#173b55,#10283e 72%,#0d2034);
+            }
+            #tfPlayerProfileScreen .tf-player-dossier-top {
               display: flex;
               align-items: center;
-              gap: 13px;
+              gap: 11px;
+              width: 100%;
               min-width: 0;
             }
             #tfPlayerProfileScreen .tf-player-avatar {
               display: flex;
-              flex: 0 0 58px;
-              width: 58px;
-              height: 58px;
+              flex: 0 0 62px;
+              width: 62px;
+              height: 72px;
               align-items: center;
               justify-content: center;
-              border-radius: 15px;
-              background: linear-gradient(145deg,#1d7391,#173b5b);
-              color: white;
+              border: 1px solid #4d8197;
+              border-radius: 10px;
+              background: linear-gradient(145deg,#247995,#174664 66%,#14324d);
+              color: #f5fbff;
               font-size: 23px;
               font-weight: 900;
+              letter-spacing: -.04em;
+              box-shadow: 0 7px 17px rgba(0,0,0,.2);
+            }
+            #tfPlayerProfileScreen .tf-player-identity {
+              min-width: 0;
             }
             #tfPlayerProfileScreen .tf-player-name {
               margin: 0 0 5px;
               color: #f5f9ff;
-              font-size: clamp(18px,2.4vw,27px);
-              line-height: 1.15;
+              font-size: clamp(17px,2vw,24px);
+              font-weight: 900;
+              line-height: 1.12;
               overflow-wrap: anywhere;
             }
             #tfPlayerProfileScreen .tf-player-subtitle {
               color: #a9bfd2;
               font-size: 11px;
               line-height: 1.45;
+              overflow-wrap: anywhere;
             }
-            #tfPlayerProfileScreen .tf-player-tags {
+            #tfPlayerProfileScreen .tf-player-source {
+              display: inline-flex;
+              align-items: center;
+              gap: 5px;
+              margin-top: 8px;
+              padding: 5px 8px;
+              border: 1px solid rgba(98,169,185,.42);
+              border-radius: 20px;
+              background: rgba(8,24,39,.42);
+              color: #b6dce5;
+              font-size: 9px;
+              font-weight: 800;
+            }
+            #tfPlayerProfileScreen .tf-player-source::before {
+              content: "";
+              width: 6px;
+              height: 6px;
+              border-radius: 50%;
+              background: #4bd7a0;
+            }
+            #tfPlayerProfileScreen .tf-player-role {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              width: 100%;
+              gap: 8px;
+              margin-top: 13px;
+              padding-top: 10px;
+              border-top: 1px solid rgba(122,169,194,.2);
+            }
+            #tfPlayerProfileScreen .tf-player-primary-position {
+              color: #f4fbff;
+              font-size: 16px;
+              font-weight: 900;
+            }
+            #tfPlayerProfileScreen .tf-player-position-caption {
+              color: #7fa8c1;
+              font-size: 9px;
+              font-weight: 800;
+              letter-spacing: .08em;
+              text-align: right;
+              text-transform: uppercase;
+            }
+            #tfPlayerProfileScreen .tf-player-facts {
+              display: grid;
+              grid-template-columns: repeat(3,minmax(0,1fr));
+              align-content: stretch;
+              gap: 7px;
+              padding: 9px;
+            }
+            #tfPlayerProfileScreen .tf-player-fact {
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              min-width: 0;
+              min-height: 62px;
+              padding: 8px 9px;
+              border: 1px solid #203f59;
+              border-radius: 9px;
+              background: linear-gradient(145deg,#132e46,#10253b);
+            }
+            #tfPlayerProfileScreen .tf-player-fact strong {
+              display: block;
+              color: #f3f8ff;
+              font-size: clamp(14px,1.5vw,19px);
+              font-weight: 900;
+              line-height: 1.15;
+              overflow-wrap: anywhere;
+            }
+            #tfPlayerProfileScreen .tf-player-fact span {
+              display: block;
+              margin-top: 4px;
+              color: #8eabc1;
+              font-size: 9px;
+              font-weight: 800;
+              letter-spacing: .035em;
+              text-transform: uppercase;
+            }
+            #tfPlayerProfileScreen .tf-player-fact.is-accent {
+              border-color: #315d70;
+              background: linear-gradient(145deg,#174056,#102c41);
+            }
+            #tfPlayerProfileScreen .tf-player-potential {
+              grid-column: 1 / -1;
+              padding: 8px 10px;
+              border: 1px solid #25465e;
+              border-radius: 9px;
+              background: #0c2032;
+            }
+            #tfPlayerProfileScreen .tf-player-potential-head {
+              display: flex;
+              justify-content: space-between;
+              gap: 8px;
+              margin-bottom: 6px;
+              color: #a9bfd2;
+              font-size: 10px;
+              font-weight: 800;
+            }
+            #tfPlayerProfileScreen .tf-player-potential-head strong { color: #eaf7ff; }
+            #tfPlayerProfileScreen .tf-player-potential-track {
+              height: 7px;
+              overflow: hidden;
+              border-radius: 9px;
+              background: #20394f;
+            }
+            #tfPlayerProfileScreen .tf-player-potential-fill {
+              height: 100%;
+              border-radius: inherit;
+              background: linear-gradient(90deg,#2386a8,#51d5aa);
+            }
+            #tfPlayerProfileScreen .tf-player-position-card {
+              padding: 10px;
+              display: flex;
+              flex-direction: column;
+            }
+            #tfPlayerProfileScreen .tf-player-section-kicker {
+              margin: 0 0 8px;
+              color: #83a9c0;
+              font-size: 9px;
+              font-weight: 900;
+              letter-spacing: .12em;
+              text-transform: uppercase;
+            }
+            #tfPlayerProfileScreen .tf-player-pitch {
+              position: relative;
+              flex: 1;
+              min-height: 165px;
+              overflow: hidden;
+              border: 1px solid rgba(102,165,155,.55);
+              border-radius: 7px;
+              background:
+                linear-gradient(90deg,rgba(8,72,61,.38),rgba(8,91,67,.24)),
+                repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0,rgba(255,255,255,.018) 1px,transparent 1px,transparent 27px),
+                #103b38;
+            }
+            #tfPlayerProfileScreen .tf-player-pitch::before {
+              content: "";
+              position: absolute;
+              inset: 6px;
+              border: 1px solid rgba(225,245,233,.55);
+              border-radius: 2px;
+            }
+            #tfPlayerProfileScreen .tf-pitch-halfway {
+              position: absolute;
+              top: 50%;
+              left: 6px;
+              right: 6px;
+              height: 1px;
+              background: rgba(225,245,233,.5);
+            }
+            #tfPlayerProfileScreen .tf-pitch-center {
+              position: absolute;
+              top: 50%;
+              left: 50%;
+              width: 34px;
+              height: 34px;
+              border: 1px solid rgba(225,245,233,.5);
+              border-radius: 50%;
+              transform: translate(-50%,-50%);
+            }
+            #tfPlayerProfileScreen .tf-pitch-box {
+              position: absolute;
+              left: 29%;
+              width: 42%;
+              height: 17%;
+              border: 1px solid rgba(225,245,233,.5);
+            }
+            #tfPlayerProfileScreen .tf-pitch-box.top { top: 6px; border-top: 0; }
+            #tfPlayerProfileScreen .tf-pitch-box.bottom { bottom: 6px; border-bottom: 0; }
+            #tfPlayerProfileScreen .tf-pitch-small-box {
+              position: absolute;
+              left: 39%;
+              width: 22%;
+              height: 8%;
+              border: 1px solid rgba(225,245,233,.5);
+            }
+            #tfPlayerProfileScreen .tf-pitch-small-box.top { top: 6px; border-top: 0; }
+            #tfPlayerProfileScreen .tf-pitch-small-box.bottom { bottom: 6px; border-bottom: 0; }
+            #tfPlayerProfileScreen .tf-player-position-marker {
+              position: absolute;
+              z-index: 2;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              width: 24px;
+              height: 24px;
+              margin: -12px 0 0 -12px;
+              border: 1px solid #d3e6ee;
+              border-radius: 50%;
+              background: #526b7a;
+              color: #fff;
+              font-size: 8px;
+              font-weight: 900;
+              box-shadow: 0 2px 6px rgba(0,0,0,.35);
+            }
+            #tfPlayerProfileScreen .tf-player-position-marker.is-primary {
+              width: 30px;
+              height: 30px;
+              margin: -15px 0 0 -15px;
+              border: 2px solid #d8fff1;
+              background: linear-gradient(145deg,#43dda2,#139b7c);
+              color: #052d27;
+              font-size: 9px;
+              box-shadow: 0 0 0 4px rgba(67,221,162,.15),0 3px 8px rgba(0,0,0,.38);
+            }
+            #tfPlayerProfileScreen .tf-player-position-legend {
               display: flex;
               flex-wrap: wrap;
               gap: 5px;
               margin-top: 8px;
             }
-            #tfPlayerProfileScreen .tf-player-tag {
-              padding: 4px 8px;
-              border: 1px solid #42627e;
-              border-radius: 20px;
+            #tfPlayerProfileScreen .tf-player-position-legend span {
+              padding: 4px 7px;
+              border: 1px solid #31566c;
+              border-radius: 6px;
+              background: #102a3f;
               color: #c9e6f4;
-              font-size: 10px;
-              font-weight: 800;
-            }
-            #tfPlayerProfileScreen .tf-player-overalls {
-              display: grid;
-              grid-template-columns: repeat(2,minmax(0,1fr));
-              gap: 7px;
-            }
-            #tfPlayerProfileScreen .tf-player-overall {
-              padding: 9px;
-              border: 1px solid #365773;
-              border-radius: 9px;
-              background: #0e2236;
-              text-align: center;
-            }
-            #tfPlayerProfileScreen .tf-player-overall strong {
-              display: block;
-              color: #f5fbff;
-              font-size: 23px;
-              line-height: 1.1;
-            }
-            #tfPlayerProfileScreen .tf-player-overall span {
-              color: #8faac0;
               font-size: 9px;
               font-weight: 850;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-section-title {
+              display: flex;
+              align-items: center;
+              gap: 9px;
+              margin: 14px 0 9px;
+              color: #eaf5fc;
+              font-size: 14px;
+              font-weight: 900;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-section-title::after {
+              content: "";
+              flex: 1;
+              height: 1px;
+              background: linear-gradient(90deg,#315671,transparent);
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-groups {
+              display: grid;
+              grid-template-columns: repeat(3,minmax(0,1fr));
+              align-items: start;
+              gap: 9px;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-group {
+              min-width: 0;
+              padding: 11px;
+              border: 1px solid #28465e;
+              border-radius: 11px;
+              background: linear-gradient(145deg,#10283d,#0c1e30);
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-group h3 {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 6px;
+              margin: 0 0 9px;
+              color: #c5e0ee;
+              font-size: 10px;
+              font-weight: 900;
+              letter-spacing: .11em;
               text-transform: uppercase;
             }
-            #tfPlayerProfileScreen .tf-player-profile-columns {
-              display: grid;
-              grid-template-columns: minmax(220px,.8fr) minmax(0,1.2fr);
-              gap: 10px;
-              margin-top: 10px;
-            }
-            #tfPlayerProfileScreen .tf-player-info,
-            #tfPlayerProfileScreen .tf-player-attributes {
-              min-width: 0;
-              padding: 12px;
-              border: 1px solid #294761;
-              border-radius: 11px;
-              background: #0c1e31;
-            }
-            #tfPlayerProfileScreen h3 {
-              margin: 0 0 10px;
-              color: #eaf4fd;
-              font-size: 13px;
-            }
-            #tfPlayerProfileScreen .tf-player-info-row {
-              display: flex;
-              justify-content: space-between;
-              gap: 10px;
-              padding: 7px 0;
-              border-bottom: 1px solid #233d55;
-              font-size: 11px;
-            }
-            #tfPlayerProfileScreen .tf-player-info-row:last-child { border-bottom: 0; }
-            #tfPlayerProfileScreen .tf-player-info-row span { color: #8fa9bf; }
-            #tfPlayerProfileScreen .tf-player-info-row strong {
-              color: #e8f2fb;
-              text-align: right;
-              overflow-wrap: anywhere;
+            #tfPlayerProfileScreen .tf-player-attribute-group h3 span {
+              color: #6489a3;
+              font-size: 9px;
+              letter-spacing: 0;
             }
             #tfPlayerProfileScreen .tf-player-attribute-grid {
               display: grid;
-              grid-template-columns: repeat(2,minmax(0,1fr));
-              gap: 9px 13px;
+              grid-template-columns: minmax(0,1fr);
+              gap: 8px;
             }
-            #tfPlayerProfileScreen .tf-player-attribute {
-              min-width: 0;
-            }
+            #tfPlayerProfileScreen .tf-player-attribute { min-width: 0; }
             #tfPlayerProfileScreen .tf-player-attribute-head {
               display: flex;
+              align-items: center;
               justify-content: space-between;
-              gap: 6px;
+              gap: 8px;
               margin-bottom: 4px;
               color: #b7cadd;
               font-size: 10px;
             }
             #tfPlayerProfileScreen .tf-player-attribute-head strong {
+              min-width: 27px;
               color: #f1f7fc;
-              font-size: 10px;
+              font-size: 11px;
+              font-weight: 900;
+              text-align: right;
             }
             #tfPlayerProfileScreen .tf-player-attribute-track {
               height: 5px;
@@ -908,7 +1145,64 @@ jobs:
             #tfPlayerProfileScreen .tf-player-attribute-fill {
               height: 100%;
               border-radius: inherit;
-              background: linear-gradient(90deg,#2386a8,#51d5aa);
+              background: #3296b6;
+            }
+            #tfPlayerProfileScreen .tf-player-attribute-fill.is-high { background: #36c58b; }
+            #tfPlayerProfileScreen .tf-player-attribute-fill.is-mid { background: #4d9bd0; }
+            #tfPlayerProfileScreen .tf-player-attribute-fill.is-low { background: #d39a43; }
+            #tfPlayerProfileScreen .tf-player-profile-footer {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 10px;
+              margin-top: 11px;
+              padding-top: 10px;
+              border-top: 1px solid #203b52;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-footer-note {
+              color: #7898b0;
+              font-size: 9px;
+            }
+            #tfPlayerProfileScreen .tf-player-profile-footer button {
+              min-height: 37px;
+              padding: 8px 15px;
+              border: 1px solid #3b6b82;
+              border-radius: 9px;
+              background: linear-gradient(100deg,#167b91,#1b9c84);
+              color: #f5fffc;
+              font-size: 11px;
+              font-weight: 900;
+              cursor: pointer;
+            }
+            @media (max-width: 1050px) {
+              #tfPlayerProfileScreen .tf-player-profile-hero {
+                grid-template-columns: minmax(175px,.75fr) minmax(0,1.25fr);
+              }
+              #tfPlayerProfileScreen .tf-player-position-card {
+                grid-column: 1 / -1;
+                min-height: 210px;
+              }
+            }
+            @media (max-width: 720px) {
+              #tfPlayerProfileScreen { padding: 9px; }
+              #tfPlayerProfileScreen .tf-player-profile-hero,
+              #tfPlayerProfileScreen .tf-player-attribute-groups {
+                grid-template-columns: minmax(0,1fr);
+              }
+              #tfPlayerProfileScreen .tf-player-position-card { grid-column: auto; }
+              #tfPlayerProfileScreen .tf-player-facts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+              #tfPlayerProfileScreen .tf-player-profile-footer {
+                align-items: stretch;
+                flex-direction: column;
+              }
+              #tfPlayerProfileScreen .tf-player-profile-footer button { width: 100%; }
+            }
+            @media (orientation: landscape) and (max-height: 620px) {
+              #tfPlayerProfileScreen { padding: 9px; }
+              #tfPlayerProfileScreen .tf-player-dossier { min-height: 180px; }
+              #tfPlayerProfileScreen .tf-player-profile-section-title { margin: 10px 0 7px; }
+              #tfPlayerProfileScreen .tf-player-attribute-group { padding: 8px; }
+              #tfPlayerProfileScreen .tf-player-attribute-grid { gap: 6px; }
             }
             /* Minimal squad roster: only the footballer's full name is visible. */
             #page-squad .toolbar,
@@ -2071,15 +2365,11 @@ jobs:
                 card.setAttribute("aria-label", "Открыть профиль: " + profileButton.getAttribute("data-player"));
                 var playerName = card.querySelector("strong");
                 if (playerName) {
-                  var cleanName = playerName.textContent.replace(/^\\s*✓\\s*/, "").trim();
-                  if (playerName.textContent !== cleanName) {
-                    playerName.textContent = cleanName;
-                  }
+                  var cleanName = playerName.textContent.replace(/^\s*✓\s*/, "").trim();
+                  if (playerName.textContent !== cleanName) playerName.textContent = cleanName;
                 }
                 var profileLabel = "Открыть профиль";
-                if (profileButton.textContent !== profileLabel) {
-                  profileButton.textContent = profileLabel;
-                }
+                if (profileButton.textContent !== profileLabel) profileButton.textContent = profileLabel;
               }
             }
 
@@ -2090,61 +2380,161 @@ jobs:
               var screen = tfEnsurePlayerProfileScreen();
               if (!player || !screen) return;
 
-              var attrNames = [
-                ["finishing", "Завершение"], ["passing", "Пасы"],
-                ["dribbling", "Дриблинг"], ["tackling", "Отбор"],
-                ["pace", "Скорость"], ["stamina", "Выносливость"],
-                ["strength", "Сила"], ["vision", "Видение"],
-                ["decisions", "Решения"], ["firstTouch", "Первое касание"],
-                ["positioning", "Позиционирование"], ["workRate", "Работоспособность"],
-                ["technique", "Техника"], ["composure", "Хладнокровие"]
-              ];
-              var attrs = player.attributes || {};
-              var attributeHtml = attrNames.map(function (entry) {
-                var value = Number(attrs[entry[0]]);
-                if (!isFinite(value)) return "";
-                value = Math.max(1, Math.min(20, value));
-                return '<div class="tf-player-attribute"><div class="tf-player-attribute-head"><span>' +
-                  entry[1] + '</span><strong>' + value + '/20</strong></div><div class="tf-player-attribute-track"><div class="tf-player-attribute-fill" style="width:' +
-                  (value * 5) + '%"></div></div></div>';
-              }).join("");
-              var positions = Array.isArray(player.positions) ? player.positions.join(" / ") : (player.primaryPosition || "—");
-              var initials = String(player.name || "?").trim().split(/\s+/).slice(0, 2).map(function (part) {
-                return part.charAt(0);
-              }).join("").toUpperCase();
+              function displayNumber(value) {
+                var number = Number(value);
+                return value !== null && value !== undefined && value !== "" && isFinite(number)
+                  ? Math.round(number).toLocaleString("ru-RU") : "—";
+              }
               function money(value) {
                 var number = Number(value);
-                return isFinite(number) ? "€" + Math.round(number).toLocaleString("ru-RU") : "—";
+                if (value === null || value === undefined || value === "" || !isFinite(number)) return "—";
+                if (number >= 1000000) return "€" + (number / 1000000).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " млн";
+                if (number >= 1000) return "€" + Math.round(number / 1000).toLocaleString("ru-RU") + " тыс.";
+                return "€" + Math.round(number).toLocaleString("ru-RU");
               }
               function dateLabel(value) {
                 if (!value) return "—";
-                var date = new Date(value + "T12:00:00Z");
-                return isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+                var raw = String(value);
+                var date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + "T12:00:00Z" : raw);
+                return isNaN(date.getTime()) ? tfEscapePlayerHtml(raw) :
+                  date.toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
               }
-              var provenance = player.isReal ? "Проверенная запись" : "Игрок игровой базы";
+              function attributeMarkup(value, label) {
+                var number = Number(value);
+                if (value === null || value === undefined || value === "" || !isFinite(number)) return "";
+                number = Math.max(1, Math.min(20, Math.round(number)));
+                var grade = number >= 15 ? "is-high" : number >= 10 ? "is-mid" : "is-low";
+                return '<div class="tf-player-attribute"><div class="tf-player-attribute-head"><span>' +
+                  label + '</span><strong>' + number + '</strong></div><div class="tf-player-attribute-track"><div class="tf-player-attribute-fill ' +
+                  grade + '" style="width:' + (number * 5) + '%"></div></div></div>';
+              }
+
+              var name = tfEscapePlayerHtml(player.name || "Без имени");
+              var club = tfEscapePlayerHtml(player.clubName || "Без клуба");
+              var nationality = tfEscapePlayerHtml(player.nationality || "Не указана");
+              var age = displayNumber(player.age);
+              var ca = displayNumber(player.ca);
+              var pa = displayNumber(player.pa);
+              var caNumber = Number(player.ca);
+              var paNumber = Number(player.pa);
+              var potentialRatio = isFinite(caNumber) && isFinite(paNumber) && paNumber > 0
+                ? Math.max(0, Math.min(100, Math.round(caNumber / paNumber * 100))) : 0;
+              var positionsArray = Array.isArray(player.positions) && player.positions.length
+                ? player.positions.slice() : [player.primaryPosition || "—"];
+              var positions = positionsArray.map(function (position) { return String(position); });
+              var primaryPosition = String(player.primaryPosition || positions[0] || "—");
+              var initials = String(player.name || "?").trim().split(/\s+/).slice(0, 2).map(function (part) {
+                return part.charAt(0);
+              }).join("").toUpperCase();
+              var attrs = player.attributes || {};
+              var attributeGroups = [
+                { title: "Техника", items: [
+                  ["firstTouch", "Первое касание"], ["passing", "Пасы"],
+                  ["dribbling", "Дриблинг"], ["technique", "Техника"],
+                  ["finishing", "Завершение"], ["tackling", "Отбор"]
+                ]},
+                { title: "Игровой интеллект", items: [
+                  ["vision", "Видение"], ["decisions", "Решения"],
+                  ["positioning", "Позиционирование"], ["workRate", "Работоспособность"],
+                  ["composure", "Хладнокровие"]
+                ]},
+                { title: "Физика", items: [
+                  ["pace", "Скорость"], ["stamina", "Выносливость"],
+                  ["strength", "Сила"]
+                ]}
+              ];
+              var attributeGroupsHtml = attributeGroups.map(function (group) {
+                var rows = group.items.map(function (entry) {
+                  return attributeMarkup(attrs[entry[0]], entry[1]);
+                }).join("");
+                if (!rows) return "";
+                var count = (rows.match(/class="tf-player-attribute"/g) || []).length;
+                return '<section class="tf-player-attribute-group"><h3>' + group.title +
+                  '<span>' + count + ' показ.</span></h3><div class="tf-player-attribute-grid">' +
+                  rows + '</div></section>';
+              }).join("");
+              var positionCoordinates = {
+                GK: [50, 90], SW: [50, 79],
+                RB: [82, 69], RWB: [84, 58], CB: [50, 69], LB: [18, 69], LWB: [16, 58],
+                DM: [50, 56], CDM: [50, 56], CM: [50, 45], RM: [82, 44], LM: [18, 44],
+                AM: [50, 33], CAM: [50, 33],
+                RW: [82, 20], LW: [18, 20], CF: [50, 15], ST: [50, 11]
+              };
+              var uniquePositions = positions.filter(function (position, index, list) {
+                return position && list.indexOf(position) === index;
+              }).slice(0, 6);
+              var positionMarkers = uniquePositions.map(function (position) {
+                var point = positionCoordinates[position] || [50, 48];
+                var primary = position === primaryPosition;
+                return '<span class="tf-player-position-marker' + (primary ? ' is-primary' : '') +
+                  '" style="left:' + point[0] + '%;top:' + point[1] + '%" title="' +
+                  tfEscapePlayerHtml(position) + '">' + tfEscapePlayerHtml(position) + '</span>';
+              }).join("");
+              var positionLegend = uniquePositions.map(function (position) {
+                return '<span>' + tfEscapePlayerHtml(position) + '</span>';
+              }).join("") || '<span>Позиция не указана</span>';
+              var sourceLabel = player.isReal ? "Проверенная запись" : "Игрок игровой базы";
+              var contract = dateLabel(player.contractUntil);
+              var marketValue = money(player.marketValue);
+              var wage = money(player.weeklyWage);
+              var clubLabel = club;
+              var topMeta = club + " · " + nationality + " · " + age + " лет";
+
               screen.innerHTML =
-                '<div class="tf-player-profile-toolbar"><button type="button" id="tfPlayerProfileBack">← Назад к составу</button><span class="tf-player-profile-kicker">ПРОФИЛЬ ФУТБОЛИСТА</span></div>' +
-                '<section class="tf-player-profile-hero"><div class="tf-player-identity"><div class="tf-player-avatar">' + tfEscapePlayerHtml(initials) + '</div><div><h2 class="tf-player-name">' + tfEscapePlayerHtml(player.name) + '</h2><div class="tf-player-subtitle">' +
-                tfEscapePlayerHtml(player.clubName || "—") + ' · ' + tfEscapePlayerHtml(player.nationality || "—") + ' · ' + Number(player.age || 0) + ' лет</div><div class="tf-player-tags"><span class="tf-player-tag">' +
-                tfEscapePlayerHtml(player.primaryPosition || "—") + '</span><span class="tf-player-tag">' + tfEscapePlayerHtml(positions) + '</span><span class="tf-player-tag">' + provenance + '</span></div></div></div>' +
-                '<div class="tf-player-overalls"><div class="tf-player-overall"><strong>' + Number(player.ca || 0) + '</strong><span>Текущий уровень · CA</span></div><div class="tf-player-overall"><strong>' + Number(player.pa || 0) + '</strong><span>Потенциал · PA</span></div></div></section>' +
-                '<div class="tf-player-profile-columns"><section class="tf-player-info"><h3>Информация о футболисте</h3>' +
-                '<div class="tf-player-info-row"><span>Возраст</span><strong>' + Number(player.age || 0) + ' лет</strong></div>' +
-                '<div class="tf-player-info-row"><span>Позиции</span><strong>' + tfEscapePlayerHtml(positions) + '</strong></div>' +
-                '<div class="tf-player-info-row"><span>Стоимость</span><strong>' + money(player.marketValue) + '</strong></div>' +
-                '<div class="tf-player-info-row"><span>Зарплата в неделю</span><strong>' + money(player.weeklyWage) + '</strong></div>' +
-                '<div class="tf-player-info-row"><span>Контракт до</span><strong>' + dateLabel(player.contractUntil) + '</strong></div>' +
-                '<div class="tf-player-info-row"><span>Клуб</span><strong>' + tfEscapePlayerHtml(player.clubName || "—") + '</strong></div></section>' +
-                '<section class="tf-player-attributes"><h3>Игровые характеристики</h3><div class="tf-player-attribute-grid">' +
-                (attributeHtml || '<span class="tf-player-subtitle">Характеристики не указаны.</span>') +
-                '</div></section></div>';
+                '<div class="tf-player-profile-toolbar">' +
+                  '<button type="button" id="tfPlayerProfileBack">← Назад к составу</button>' +
+                  '<span class="tf-player-profile-kicker">TACTICFORGE FM / ДОСЬЕ ФУТБОЛИСТА</span>' +
+                '</div>' +
+                '<section class="tf-player-profile-hero">' +
+                  '<div class="tf-player-dossier">' +
+                    '<div class="tf-player-dossier-top">' +
+                      '<div class="tf-player-avatar" aria-hidden="true">' + tfEscapePlayerHtml(initials) + '</div>' +
+                      '<div class="tf-player-identity"><h2 class="tf-player-name">' + name + '</h2>' +
+                        '<div class="tf-player-subtitle">' + clubLabel + '<br>' + nationality + ' · ' + age + ' лет</div>' +
+                        '<span class="tf-player-source">' + sourceLabel + '</span>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="tf-player-role"><strong class="tf-player-primary-position">' +
+                      tfEscapePlayerHtml(primaryPosition) + '</strong><span class="tf-player-position-caption">Основная позиция</span></div>' +
+                  '</div>' +
+                  '<div class="tf-player-facts">' +
+                    '<div class="tf-player-fact"><strong>' + age + '</strong><span>Возраст</span></div>' +
+                    '<div class="tf-player-fact is-accent"><strong>' + ca + '</strong><span>Текущий уровень · CA</span></div>' +
+                    '<div class="tf-player-fact is-accent"><strong>' + pa + '</strong><span>Потенциал · PA</span></div>' +
+                    '<div class="tf-player-fact"><strong>' + marketValue + '</strong><span>Рыночная стоимость</span></div>' +
+                    '<div class="tf-player-fact"><strong>' + wage + '</strong><span>Зарплата / неделя</span></div>' +
+                    '<div class="tf-player-fact"><strong>' + contract + '</strong><span>Контракт до</span></div>' +
+                    '<div class="tf-player-fact"><strong>' + nationality + '</strong><span>Гражданство</span></div>' +
+                    '<div class="tf-player-fact"><strong>' + clubLabel + '</strong><span>Клуб</span></div>' +
+                    '<div class="tf-player-potential"><div class="tf-player-potential-head"><span>Текущий уровень относительно потенциала</span><strong>' +
+                      (ca !== "—" && pa !== "—" ? potentialRatio + "%" : "—") +
+                    '</strong></div><div class="tf-player-potential-track"><div class="tf-player-potential-fill" style="width:' +
+                      potentialRatio + '%"></div></div></div>' +
+                  '</div>' +
+                  '<section class="tf-player-position-card"><h3 class="tf-player-section-kicker">Позиционный профиль</h3>' +
+                    '<div class="tf-player-pitch" role="img" aria-label="Игровые позиции футболиста">' +
+                      '<div class="tf-pitch-halfway"></div><div class="tf-pitch-center"></div>' +
+                      '<div class="tf-pitch-box top"></div><div class="tf-pitch-box bottom"></div>' +
+                      '<div class="tf-pitch-small-box top"></div><div class="tf-pitch-small-box bottom"></div>' +
+                      positionMarkers +
+                    '</div><div class="tf-player-position-legend">' + positionLegend + '</div>' +
+                  '</section>' +
+                '</section>' +
+                '<h3 class="tf-player-profile-section-title">Игровые характеристики</h3>' +
+                '<div class="tf-player-attribute-groups">' +
+                  (attributeGroupsHtml || '<section class="tf-player-attribute-group"><h3>Характеристики</h3><span class="tf-player-subtitle">Данные пока не указаны.</span></section>') +
+                '</div>' +
+                '<div class="tf-player-profile-footer"><span class="tf-player-profile-footer-note">Значения характеристик: шкала от 1 до 20 · отображаются данные из игровой базы.</span>' +
+                  '<button type="button" id="tfPlayerProfileBackBottom">← Вернуться к составу</button></div>';
 
               if (tfPlayerListPanel) tfPlayerListPanel.classList.add("tf-player-list-hidden");
               screen.classList.add("open");
               tfSquadScrollY = window.scrollY || 0;
               window.scrollTo(0, 0);
               var back = document.getElementById("tfPlayerProfileBack");
+              var backBottom = document.getElementById("tfPlayerProfileBackBottom");
               if (back) back.addEventListener("click", tfClosePlayerProfile);
+              if (backBottom) backBottom.addEventListener("click", tfClosePlayerProfile);
             }
 
             function tfClosePlayerProfile() {
