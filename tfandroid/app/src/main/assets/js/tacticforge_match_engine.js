@@ -40,6 +40,32 @@
       { number: 10, name: "CAM", role: "CAM", homeX: 0.59, homeY: 0.50 },
       { number: 11, name: "RAM", role: "RAM", homeX: 0.57, homeY: 0.79 },
       { number: 9, name: "ST", role: "ST", homeX: 0.75, homeY: 0.50 }
+    ],
+    "3-4-2-1": [
+      { number: 1, name: "GK", role: "GK", homeX: 0.06, homeY: 0.50 },
+      { number: 4, name: "LCB", role: "CB", homeX: 0.19, homeY: 0.30 },
+      { number: 5, name: "CB", role: "CB", homeX: 0.17, homeY: 0.50 },
+      { number: 6, name: "RCB", role: "CB", homeX: 0.19, homeY: 0.70 },
+      { number: 3, name: "LWB", role: "LB", homeX: 0.41, homeY: 0.12 },
+      { number: 8, name: "LCM", role: "CM", homeX: 0.40, homeY: 0.38 },
+      { number: 7, name: "RCM", role: "CM", homeX: 0.40, homeY: 0.62 },
+      { number: 2, name: "RWB", role: "RB", homeX: 0.41, homeY: 0.88 },
+      { number: 10, name: "LAM", role: "LAM", homeX: 0.62, homeY: 0.34 },
+      { number: 11, name: "RAM", role: "RAM", homeX: 0.62, homeY: 0.66 },
+      { number: 9, name: "ST", role: "ST", homeX: 0.76, homeY: 0.50 }
+    ],
+    "4-1-4-1": [
+      { number: 1, name: "GK", role: "GK", homeX: 0.06, homeY: 0.50 },
+      { number: 3, name: "LB", role: "LB", homeX: 0.22, homeY: 0.16 },
+      { number: 4, name: "LCB", role: "CB", homeX: 0.20, homeY: 0.37 },
+      { number: 5, name: "RCB", role: "CB", homeX: 0.20, homeY: 0.63 },
+      { number: 2, name: "RB", role: "RB", homeX: 0.22, homeY: 0.84 },
+      { number: 6, name: "DM", role: "CDM", homeX: 0.35, homeY: 0.50 },
+      { number: 7, name: "LM", role: "LM", homeX: 0.50, homeY: 0.14 },
+      { number: 8, name: "LCM", role: "CM", homeX: 0.46, homeY: 0.38 },
+      { number: 10, name: "RCM", role: "CM", homeX: 0.46, homeY: 0.62 },
+      { number: 11, name: "RM", role: "RM", homeX: 0.50, homeY: 0.86 },
+      { number: 9, name: "ST", role: "ST", homeX: 0.76, homeY: 0.50 }
     ]
   };
 
@@ -117,11 +143,13 @@
     this.tactics = {
       home: {
         formation: FORMATIONS[opts.homeFormation] ? opts.homeFormation : "4-3-3",
-        mentality: TACTIC_PROFILES[opts.homeMentality] ? opts.homeMentality : "balanced"
+        mentality: TACTIC_PROFILES[opts.homeMentality] ? opts.homeMentality : "balanced",
+        instructions: opts.homeInstructions || null
       },
       away: {
         formation: FORMATIONS[opts.awayFormation] ? opts.awayFormation : "4-4-2",
-        mentality: TACTIC_PROFILES[opts.awayMentality] ? opts.awayMentality : "balanced"
+        mentality: TACTIC_PROFILES[opts.awayMentality] ? opts.awayMentality : "balanced",
+        instructions: opts.awayInstructions || null
       }
     };
 
@@ -186,6 +214,9 @@
     if (tacticCfg.mentality && TACTIC_PROFILES[tacticCfg.mentality]) {
       this.tactics[side].mentality = tacticCfg.mentality;
     }
+    if (tacticCfg.instructions && typeof tacticCfg.instructions === "object") {
+      this.tactics[side].instructions = tacticCfg.instructions;
+    }
     this.recordEvent(
       this.getMinute() + "' Тактика (" + (side === "home" ? "ХОЗ" : "ГОС") + "): " +
       this.tactics[side].formation + " · " + TACTIC_PROFILES[this.tactics[side].mentality].label
@@ -241,8 +272,50 @@
   };
 
   MatchEngine.prototype.getProfile = function (side) {
-    var key = this.tactics[side] ? this.tactics[side].mentality : "balanced";
-    return TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced;
+    var tactics = this.tactics[side] || {};
+    var key = tactics.mentality || "balanced";
+    var profile = Object.assign({}, TACTIC_PROFILES[key] || TACTIC_PROFILES.balanced);
+    var instructions = tactics.instructions || {};
+    var shape = instructions.shape || {};
+    var defence = instructions.defence || {};
+    var attack = instructions.attack || {};
+
+    if (shape.tempo === "low") profile.passInterval *= 1.18;
+    else if (shape.tempo === "medium") profile.passInterval *= 1.08;
+    else if (shape.tempo === "high") profile.passInterval *= 0.94;
+    else if (shape.tempo === "veryHigh") profile.passInterval *= 0.84;
+
+    if (shape.width === "narrow") profile.lateralShiftY *= 0.82;
+    else if (shape.width === "wide") profile.lateralShiftY *= 1.15;
+    if (shape.passing === "direct") profile.forwardBias *= 1.13;
+    else if (shape.passing === "short") profile.forwardBias *= 0.94;
+    if (shape.buildUp === "quick") profile.forwardBias *= 1.08;
+    else if (shape.buildUp === "patient") profile.passInterval *= 1.06;
+    if (shape.creativity === "expressive") profile.forwardBias *= 1.04;
+    else if (shape.creativity === "disciplined") profile.forwardBias *= 0.96;
+
+    if (defence.press === "low") profile.pressRadius *= 0.78;
+    else if (defence.press === "medium") profile.pressRadius *= 0.92;
+    else if (defence.press === "high") profile.pressRadius *= 1.08;
+    else if (defence.press === "veryHigh") profile.pressRadius *= 1.18;
+    if (defence.line === "deep") profile.defenseShiftX *= 0.82;
+    else if (defence.line === "high") profile.defenseShiftX *= 1.14;
+    if (defence.block === "low") profile.defenseShiftX *= 0.88;
+    else if (defence.block === "high") profile.defenseShiftX *= 1.08;
+    if (defence.tackling === "aggressive") profile.pressRadius *= 1.04;
+    else if (defence.tackling === "stay") profile.pressRadius *= 0.96;
+
+    if (attack.finalThird === "early") profile.shotChance *= 1.16;
+    else if (attack.finalThird === "work") profile.shotChance *= 0.92;
+    if (attack.dribbling === "more") profile.speedMult *= 1.035;
+    else if (attack.dribbling === "less") profile.speedMult *= 0.97;
+    if (attack.overlap === "both") profile.lateralShiftY *= 1.08;
+    else if (attack.overlap === "none") profile.lateralShiftY *= 0.9;
+    if (attack.counter === "on") profile.forwardBias *= 1.07;
+    else if (attack.counter === "off") profile.forwardBias *= 0.94;
+    if (attack.passIntoSpace) profile.forwardBias *= 1.05;
+
+    return profile;
   };
 
   MatchEngine.prototype.createTeams = function (customHome, customAway) {
