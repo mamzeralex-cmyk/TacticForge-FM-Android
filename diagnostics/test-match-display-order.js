@@ -44,7 +44,7 @@ assert.equal(fallbackOrder.homeSide, 'home');
 assert.equal(fallbackOrder.awaySide, 'away');
 
 const eventStart = source.indexOf('function formatMatchEventForDisplay(');
-const eventEnd = source.indexOf(String.fromCharCode(10) + '            function syncHud(', eventStart);
+const eventEnd = source.indexOf('function syncHud(', eventStart);
 assert(eventStart >= 0 && eventEnd > eventStart, 'Fixture-aware event formatter must exist before syncHud.');
 const formatMatchEventForDisplay = vm.runInNewContext(
   '(' + source.slice(eventStart, eventEnd).trim() + ')'
