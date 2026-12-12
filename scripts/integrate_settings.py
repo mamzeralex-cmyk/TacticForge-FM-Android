@@ -207,6 +207,7 @@ SETTINGS_JS = r"""(function () {
   var settingsNav = document.querySelector('.nav button[data-page="settings"]');
   if (settingsNav) settingsNav.addEventListener("click", syncControls);
   syncControls();
+})();
 """
 
 SETTINGS_PAGE = r'''<section class="page" id="page-settings" aria-label="Настройки игры">
