@@ -7,7 +7,7 @@ const scriptPath = process.argv[2];
 if (!scriptPath) throw new Error('Expected the extracted FM match script path.');
 const source = fs.readFileSync(scriptPath, 'utf8');
 const start = source.indexOf('function getMatchDisplayOrder(');
-const end = source.indexOf(String.fromCharCode(10) + '            function formatMatchEventForDisplay(', start);
+const end = source.indexOf('function formatMatchEventForDisplay(', start);
 assert(start >= 0 && end > start, 'Fixture-aware match display helper must exist before the event formatter.');
 
 const declaration = source.slice(start, end).trim();
