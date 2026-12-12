@@ -210,6 +210,12 @@
         p.baseNormY = tpl.homeY;
         p.targetX = self.padX + p.baseNormX * self.pitchWidth;
         p.targetY = self.padY + p.baseNormY * self.pitchHeight;
+        // Before kickoff, place the markers on their new formation slots immediately
+        // so the pre-match tactical preview reflects the selected shape.
+        if (self.matchSeconds <= 0) {
+          p.x = p.targetX;
+          p.y = p.targetY;
+        }
       });
     }
     if (tacticCfg.mentality && TACTIC_PROFILES[tacticCfg.mentality]) {
@@ -1238,6 +1244,16 @@
     return options[0] || null;
   };
 
+  MatchEngine.prototype.getShotAngleQuality = function (shooter) {
+    if (!shooter) return 0;
+    var goal = this.getGoalCenter(shooter.side);
+    var horizontalDistance = Math.max(12, Math.abs(goal.x - shooter.x));
+    var topAngle = Math.atan2(goal.y - this.goalHalfHeight - shooter.y, horizontalDistance);
+    var bottomAngle = Math.atan2(goal.y + this.goalHalfHeight - shooter.y, horizontalDistance);
+    var visibleGoalAngle = Math.abs(bottomAngle - topAngle);
+    return clamp(visibleGoalAngle / 0.58, 0, 1);
+  };
+
   MatchEngine.prototype.getShotQuality = function (shooter) {
     if (!shooter) return 0;
     var goal = this.getGoalCenter(shooter.side);
@@ -1247,14 +1263,14 @@
       return Math.min(best, dist(player, shooter));
     }, 999);
     var distanceRatio = dist(shooter, goal) / Math.max(1, this.pitchWidth);
-    var distanceQuality = 1 - clamp((distanceRatio - 0.08) / 0.58, 0, 1) * 0.58;
-    var angleQuality = 1 - clamp(Math.abs(shooter.y - goal.y) /
-      Math.max(1, this.pitchHeight * 0.58), 0, 1) * 0.62;
-    var pressure = clamp((58 - nearest) / 58, 0, 1);
-    var skill = shooter.shooting * 0.56 + shooter.composure * 0.19 +
-      shooter.technique * 0.13 + shooter.longShots * 0.12;
-    return clamp((skill / 100) * 0.48 + distanceQuality * 0.28 +
-      angleQuality * 0.24 - pressure * 0.20, 0.08, 1);
+    var distanceQuality = 1 - clamp((distanceRatio - 0.09) / 0.38, 0, 1) * 0.72;
+    var angleQuality = this.getShotAngleQuality(shooter);
+    var pressure = clamp((62 - nearest) / 62, 0, 1);
+    var skill = shooter.shooting * 0.48 + shooter.composure * 0.20 +
+      shooter.technique * 0.12 + shooter.longShots * 0.10 +
+      shooter.decisions * 0.10;
+    return clamp((skill / 100) * 0.36 + distanceQuality * 0.30 +
+      angleQuality * 0.34 - pressure * 0.24, 0, 1);
   };
 
   MatchEngine.prototype.performPass = function (passer) {
@@ -1497,18 +1513,35 @@
     if (this.actionCooldown > 0) return;
 
     var distanceToGoal = dist(owner, goal);
-    var inShootingZone = distanceToGoal < this.pitchWidth * 0.30;
+    var inShootingZone = distanceToGoal < this.pitchWidth * 0.34;
     if (inShootingZone && !isDefenderRole(owner.role) &&
         this.hasClearLane(owner, goal, owner.side)) {
       var shotQuality = this.getShotQuality(owner);
+      var shotAngleQuality = this.getShotAngleQuality(owner);
       var bestPass = this.getBestPassOption(owner);
       var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
         bestPass.openSpace > 38 && bestPass.score > 105;
-      var angleFactor = Math.max(0.25, 1 -
-        Math.abs(owner.y - goal.y) / (this.pitchHeight * 0.65));
-      var shotProbability = profile.shotChance * angleFactor *
-        (0.55 + shotQuality * 0.88);
-      if (!clearForwardPass && shotQuality > 0.36 && Math.random() < shotProbability) {
+      var teammateHasBetterChance = bestPass && bestPass.laneClear &&
+        bestPass.forwardGain > 10 && bestPass.openSpace > 28 &&
+        this.getShotQuality(bestPass.mate) > shotQuality + 0.07;
+      var attackInstructions = this.tactics[owner.side] &&
+        this.tactics[owner.side].instructions
+        ? this.tactics[owner.side].instructions.attack || {}
+        : {};
+      var mentality = this.tactics[owner.side]
+        ? this.tactics[owner.side].mentality : "balanced";
+      var shotThreshold = mentality === "attacking" ? 0.59 :
+        (mentality === "defensive" ? 0.67 : 0.62);
+      if (attackInstructions.finalThird === "early") shotThreshold -= 0.035;
+      else if (attackInstructions.finalThird === "work") shotThreshold += 0.035;
+      shotThreshold = clamp(shotThreshold, 0.54, 0.72);
+      // Convert the tactical shot preference into a probability per simulated second,
+      // not a fresh high-probability roll on every rendered frame.
+      var shotRate = profile.shotChance * 0.15 * shotQuality;
+      var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
+      if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
+          !clearForwardPass && !teammateHasBetterChance &&
+          Math.random() < shotProbability) {
         this.performShot(owner);
         return;
       }

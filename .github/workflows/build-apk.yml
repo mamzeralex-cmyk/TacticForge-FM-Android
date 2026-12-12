@@ -3226,9 +3226,11 @@ jobs:
               if (switchHubBtn) switchHubBtn.style.display = "none";
               if (start2DBtn) start2DBtn.style.display = "inline-block";
               if (modal) {
-                modal.scrollTop = 0;
                 modal.classList.add("open");
+                modal.scrollTop = 0;
               }
+              // Reset the pre-match viewport after the modal becomes visible in Android WebView.
+              if (prematchStage && !focusPlan) prematchStage.scrollTop = 0;
               setActiveNav(focusPlan ? navTactics : navHub);
               if (focusPlan && planCard && typeof planCard.scrollIntoView === "function") {
                 planCard.scrollIntoView({ behavior: "smooth", block: "center" });

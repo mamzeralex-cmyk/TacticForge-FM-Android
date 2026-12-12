@@ -216,6 +216,78 @@ assert(renderedLabels.includes(String(spacingPair[0].number)),
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
 
+// Formation changes before kickoff must update the visible player markers, not only targets.
+const formationPreviewProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3',
+  homePlayers: team('Preview Home', 78),
+  awayPlayers: team('Preview Away', 74)
+});
+const previewWidePlayer = formationPreviewProbe.players.find((player) =>
+  player.side === 'home' && player.number === 7
+);
+const oldPreviewX = previewWidePlayer.x;
+formationPreviewProbe.setTeamTactic('home', { formation: '4-4-2' });
+assert.equal(previewWidePlayer.role, 'LM',
+  'Changing the pre-match formation must update the player role.');
+assert.equal(previewWidePlayer.x, previewWidePlayer.targetX,
+  'Pre-match formation changes must move the marker to its selected slot.');
+assert.notEqual(previewWidePlayer.x, oldPreviewX,
+  'The pre-match pitch must visibly change when the selected formation changes.');
+
+// The AI should finish from a central, close-range chance and decline a narrow-angle shot.
+function makeShotProbe(xOffset, y, pressured) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homePlayers: team('Shot Home', 78),
+    awayPlayers: team('Shot Away', 74)
+  });
+  const striker = probe.players.find((player) =>
+    player.side === 'home' && player.role === 'ST'
+  );
+  const targetGoal = probe.getGoalCenter('home');
+  striker.x = targetGoal.x - xOffset;
+  striker.y = y;
+  striker.targetX = striker.x;
+  striker.targetY = striker.y;
+  probe.players.filter((player) => player.side === 'away' && player.role !== 'GK')
+    .forEach((player, index) => {
+      player.x = 95 + index * 12;
+      player.y = 42 + (index % 4) * 30;
+    });
+  if (pressured) {
+    const marker = probe.players.find((player) =>
+      player.side === 'away' && player.role === 'CB'
+    );
+    marker.x = striker.x;
+    marker.y = striker.y + 52;
+  }
+  probe.ball.ownerId = striker.id;
+  probe.ball.x = striker.x;
+  probe.ball.y = striker.y;
+  probe.actionCooldown = 0;
+  probe.dribbleTimer = 0.05;
+  probe.getBestPassOption = () => null;
+  return { probe, striker };
+}
+const originalRandom = stableMath.random;
+stableMath.random = () => 0;
+const goodShotProbe = makeShotProbe(175, 250, false);
+assert(goodShotProbe.probe.getShotQuality(goodShotProbe.striker) >= 0.62,
+  'A central close-range opportunity should receive a high shot-quality score.');
+goodShotProbe.probe.updateBall(1 / 60);
+assert.equal(goodShotProbe.probe.pendingAction && goodShotProbe.probe.pendingAction.type, 'shot',
+  'The attacker should shoot when the position and angle are favourable.');
+const poorShotProbe = makeShotProbe(210, 65, true);
+assert(poorShotProbe.probe.getShotQuality(poorShotProbe.striker) < 0.62,
+  'A narrow-angle, pressured chance should be rated as unfavourable.');
+poorShotProbe.probe.updateBall(1 / 60);
+assert.notEqual(poorShotProbe.probe.pendingAction && poorShotProbe.probe.pendingAction.type, 'shot',
+  'The attacker must not force a shot from a narrow, pressured angle.');
+assert.equal(poorShotProbe.probe.ball.ownerId, poorShotProbe.striker.id,
+  'After rejecting a poor shot, the attacker should retain possession and continue the move.');
+stableMath.random = originalRandom;
+
 const duelProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Duel Home', 78),
