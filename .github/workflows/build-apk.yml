@@ -3245,9 +3245,11 @@ jobs:
             }
             function finishNewCareer() {
               try {
-                localStorage.removeItem("tacticforge_career_v2");
+                // Set the flow flag first. If storage is unavailable, the old save remains intact.
                 localStorage.setItem("tf_new_career_select_club", "1");
+                localStorage.removeItem("tacticforge_career_v2");
               } catch (e) {
+                try { localStorage.removeItem("tf_new_career_select_club"); } catch (rollbackError) {}
                 openDialog("Не удалось начать карьеру", "<p>Хранилище приложения недоступно. Текущее сохранение не было сброшено.</p>");
                 return;
               }
@@ -3368,7 +3370,20 @@ jobs:
                   html += menu_block
               print("Injected TacticForge FM start menu into:", index_path)
           else:
-              print("TacticForge FM start menu already present:", index_path)
+              # The source archive may already contain an older menu. Refresh its
+              # script instead of silently keeping the stale confirmation handler.
+              menu_marker = '<script id="tf-start-menu-script">'
+              if menu_block.count(menu_marker) != 1 or html.count(menu_marker) != 1:
+                  raise SystemExit("Expected exactly one existing and one replacement start-menu script.")
+              source_start = menu_block.find(menu_marker)
+              source_end = menu_block.find("</script>", source_start)
+              current_start = html.find(menu_marker)
+              current_end = html.find("</script>", current_start)
+              if source_start < 0 or source_end < 0 or current_start < 0 or current_end < 0:
+                  raise SystemExit("Could not locate the complete start-menu script for replacement.")
+              replacement_script = menu_block[source_start:source_end + len("</script>")]
+              html = html[:current_start] + replacement_script + html[current_end + len("</script>"):]
+              print("Updated existing TacticForge FM start menu script:", index_path)
           if html.count('id="tf-career-match-script"') != 1:
               raise SystemExit("Expected exactly one FM career/match integration script.")
           if html.count('id="tf-start-menu-script"') != 1:
