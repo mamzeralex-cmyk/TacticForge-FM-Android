@@ -3374,9 +3374,10 @@ jobs:
               raise SystemExit("Expected one MainActivity.kt for native save-file support; found " + str(len(activity_files)))
           activity_path = activity_files[0]
           activity_source = activity_path.read_text(encoding="utf-8")
-          if "TacticForgeFileChooserWebChromeClient" not in activity_source:
+          if "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)" not in activity_source:
               if "override fun onActivityResult(" in activity_source:
-                  raise SystemExit("MainActivity already defines onActivityResult; refusing an unsafe native file-picker patch.")
+                  if "tfFileChooserClient?.handleActivityResult(requestCode, resultCode, data)" not in activity_source:
+                      raise SystemExit("MainActivity already has a different onActivityResult handler; refusing an unsafe patch.")
               if activity_source.count("WebChromeClient()") != 1:
                   raise SystemExit("Expected one default WebChromeClient() in MainActivity.kt.")
               if "webView.webChromeClient = WebChromeClient()" in activity_source:
@@ -3396,9 +3397,13 @@ jobs:
               class_close = activity_source.rfind("}")
               if class_close < 0:
                   raise SystemExit("Cannot locate MainActivity class closing brace.")
-              native_members = """
+              native_members = ""
+              if "private var tfFileChooserClient:" not in activity_source:
+                  native_members += """
               private var tfFileChooserClient: TacticForgeFileChooserWebChromeClient? = null
-
+              """
+              if "override fun onActivityResult(" not in activity_source:
+                  native_members += """
               override fun onActivityResult(
                   requestCode: Int,
                   resultCode: Int,
@@ -3410,7 +3415,7 @@ jobs:
               """
               activity_source = activity_source[:class_close] + native_members + activity_source[class_close:]
               activity_path.write_text(activity_source, encoding="utf-8")
-              print("Added Android WebView file chooser callback to MainActivity.kt.")
+              print("Connected Android WebView file chooser callback in MainActivity.kt.")
 
           helper_path = activity_path.parent / "TacticForgeFileChooserWebChromeClient.kt"
           helper_source = """package com.mamzerov.tacticforge
@@ -3479,11 +3484,10 @@ jobs:
               }
           }
           """
-          if not helper_path.is_file():
+          existing_helper = helper_path.read_text(encoding="utf-8") if helper_path.is_file() else ""
+          if existing_helper != helper_source:
               helper_path.write_text(helper_source, encoding="utf-8")
-              print("Added native WebView JSON file chooser helper.")
-          elif "onShowFileChooser" not in helper_path.read_text(encoding="utf-8"):
-              raise SystemExit("Existing native file chooser helper is incomplete.")
+              print("Installed complete native WebView JSON file chooser helper.")
           def extract_script(source, script_id):
               marker = '<script id="' + script_id + '">'
               start = source.find(marker)
