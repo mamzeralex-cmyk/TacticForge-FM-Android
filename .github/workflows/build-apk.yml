@@ -1717,6 +1717,10 @@ jobs:
               -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-4-4M17 17H4l4 4M20 7l-4-4M4 17l4 4'/%3E%3C/svg%3E");
               mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-4-4M17 17H4l4 4M20 7l-4-4M4 17l4 4'/%3E%3C/svg%3E");
             }
+            #tfCareerNavGroup button[data-page="finance"]::before {
+              -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h18v13H3zM3 10h18M7 15h4'/%3E%3Cpath d='M7 4h10M9 2h6'/%3E%3C/svg%3E");
+              mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h18v13H3zM3 10h18M7 15h4'/%3E%3Cpath d='M7 4h10M9 2h6'/%3E%3C/svg%3E");
+            }
             #tfCareerNavGroup button[data-page="tactics"]::before {
               -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='9' cy='6' r='2' fill='black'/%3E%3Ccircle cx='15' cy='12' r='2' fill='black'/%3E%3Ccircle cx='7' cy='18' r='2' fill='black'/%3E%3C/svg%3E");
               mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='9' cy='6' r='2' fill='black'/%3E%3Ccircle cx='15' cy='12' r='2' fill='black'/%3E%3Ccircle cx='7' cy='18' r='2' fill='black'/%3E%3C/svg%3E");
@@ -2203,6 +2207,7 @@ jobs:
                 calendar: "Расписание",
                 table: "Турнирная таблица",
                 transfers: "Трансферы",
+                finance: "Финансы",
                 save: "Сохранение",
                 manager: "Мой менеджер",
                 inbox: "Входящие"
@@ -2214,6 +2219,7 @@ jobs:
                 calendar: "Календарь",
                 table: "Таблица",
                 transfers: "Трансферы",
+                finance: "Финансы",
                 save: "Сейв",
                 manager: "Менеджер",
                 inbox: "Входящие",
@@ -3450,7 +3456,7 @@ jobs:
               html = index_path.read_text(encoding="utf-8")
 
               profile_source = Path("diagnostics/recovered-2.5.1/assets")
-              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-transfer-center.css"):
+              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-transfer-center.css", "tf-club-finance.css"):
                   source_file = profile_source / filename
                   if not source_file.is_file():
                       raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -3467,7 +3473,8 @@ jobs:
               inbox_style = '<link rel="stylesheet" href="./tf-inbox.css">'
               tactics_style = '<link rel="stylesheet" href="./tf-tactics.css">'
               transfer_style = '<link rel="stylesheet" href="./tf-transfer-center.css">'
-              for style_tag in (profile_style, inbox_style, tactics_style, transfer_style):
+              finance_style = '<link rel="stylesheet" href="./tf-club-finance.css">'
+              for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style):
                   if style_tag not in html:
                       if "</head>" not in html:
                           raise SystemExit("Cannot install manager communication styles: </head> is missing.")
@@ -3500,6 +3507,7 @@ jobs:
           test -s "$ASSETS_DIR/tf-tactics.js"
           test -s "$ASSETS_DIR/tf-tactics.css"
           test -s "$ASSETS_DIR/tf-transfer-center.css"
+          test -s "$ASSETS_DIR/tf-club-finance.css"
           node --check "$ASSETS_DIR/tf-manager-profile.js"
           node --check "$ASSETS_DIR/tf-inbox.js"
           node --check "$ASSETS_DIR/tf-tactics.js"
@@ -4207,7 +4215,10 @@ jobs:
               "tf-career-match-modal", "tf-career-match-script",
               "tfNavHub", "tfNavTactics", "tfNavMatch",
               "tfStart2DBtn", "tfCmToggle", "tfCmClose", "tfCareerCanvas",
-              "importSave", "nextDay", "nextEvent"
+              "importSave", "nextDay", "nextEvent",
+              "page-finance", "financeBalance", "financeLastNet",
+              "financeWeeklyPayroll", "financeMonthlyPayroll",
+              "financeStatement", "financeTransactions"
           )
           missing = [item for item in required_ids if not re.search(r'id="' + re.escape(item) + r'"', html)]
           if "tfPlayerProfileScreen" not in html:
@@ -4230,6 +4241,15 @@ jobs:
               raise SystemExit("Tactics stylesheet is not linked.")
           if '<link rel="stylesheet" href="./tf-transfer-center.css">' not in html:
               raise SystemExit("Transfer centre stylesheet is not linked.")
+          if '<link rel="stylesheet" href="./tf-club-finance.css">' not in html:
+              raise SystemExit("Club finance stylesheet is not linked.")
+          finance_css_path = assets / "tf-club-finance.css"
+          if not finance_css_path.is_file():
+              raise SystemExit("Club finance stylesheet was not copied into Android assets.")
+          finance_css_text = finance_css_path.read_text(encoding="utf-8")
+          for css_marker in (".tf-finance-page", ".tf-finance-summary", ".tf-finance-statement", ".tf-finance-transactions"):
+              if css_marker not in finance_css_text:
+                  raise SystemExit("Club finance style is incomplete: " + css_marker)
           transfer_css_path = assets / "tf-transfer-center.css"
           if not transfer_css_path.is_file():
               raise SystemExit("Transfer centre stylesheet was not copied into Android assets.")
@@ -4250,6 +4270,19 @@ jobs:
           app_js = app_js_path.read_text(encoding="utf-8")
           if app_js.count("function renderTransfers()") != 1 or app_js.count("function tfTransferSubmitOffer(") != 1:
               raise SystemExit("The updated base app.js transfer logic was not staged exactly once.")
+          required_finance_logic = (
+              "function ensureFinanceState()",
+              "function financePost(",
+              "function financePayroll()",
+              "function financeSettleMonth(",
+              "function renderFinance()",
+              "state.finance.monthlyStatements",
+              "financePost(state.date,'Трансферы'",
+              "financeSettleMonth(old.slice(0,7))"
+          )
+          missing_finance_logic = [marker for marker in required_finance_logic if marker not in app_js]
+          if missing_finance_logic:
+              raise SystemExit("Club finance behaviour is incomplete: " + ", ".join(missing_finance_logic))
           required_transfer_logic = (
               "function ensureTransferState()",
               "function tfTransferPlayerProfile(",
@@ -4328,7 +4361,8 @@ jobs:
               "nav.appendChild(button)", "paddingLeft = '84px'",
               "nav.querySelector('[data-page=\"manager\"]')",
               "nav.querySelector('[data-page=\"save\"]')",
-              "nav.querySelector('[data-page=\"inbox\"]')"
+              "nav.querySelector('[data-page=\"inbox\"]')",
+              "nav.querySelector('[data-page=\"finance\"]')"
           )
           missing_tactics_flow = [marker for marker in required_tactics_flow if marker not in tactics_js]
           if missing_tactics_flow:
@@ -4344,7 +4378,8 @@ jobs:
               'tacticsButton',
               'nav.querySelector(\'[data-page="table"]\')',
               'nav.querySelector(\'[data-page="calendar"]\')',
-              'nav.querySelector(\'[data-page="transfers"]\')'
+              'nav.querySelector(\'[data-page="transfers"]\')',
+              'nav.querySelector(\'[data-page="finance"]\')'
           )
           order_source = tactics_js[order_start:order_end]
           order_positions = [order_source.find(item) for item in primary_order]
@@ -4352,7 +4387,7 @@ jobs:
               order_positions[index] >= order_positions[index + 1]
               for index in range(len(order_positions) - 1)
           ):
-              raise SystemExit("Sidebar order does not match: Overview, Squad, Inbox, Tactics, Table, Calendar, Transfer Centre.")
+              raise SystemExit("Sidebar order does not match: Overview, Squad, Inbox, Tactics, Table, Calendar, Transfer Centre, Finance.")
           tactics_css_text = tactics_css_path.read_text(encoding="utf-8")
           required_rail_css = (
               "body.tf-fm-has-rail > .app",
@@ -4409,7 +4444,9 @@ jobs:
               'tf-fm-legacy-tactics-hidden',
               '#tfNavHub::before',
               '#tfNavMatch::before',
-              '#tfNavMatch .ico::before'
+              '#tfNavMatch .ico::before',
+              '#tfCareerNavGroup button[data-page="finance"]::before',
+              'finance: "Финансы"'
           ):
               if nav_marker not in html:
                   raise SystemExit("Refreshed left navigation is missing: " + nav_marker)
