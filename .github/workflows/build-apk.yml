@@ -655,8 +655,24 @@ jobs:
             }
             @media (max-width: 620px) {
               .top { flex-wrap: wrap !important; }
-              .top .topmeta { width: 100% !important; justify-content: flex-end !important; }
-              .top .topmeta .tf-top-actions { margin-left: auto !important; }
+              .top .topmeta {
+                width: 100% !important;
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: flex-end !important;
+                gap: 6px !important;
+              }
+              .top .topmeta #topDate {
+                flex: 0 0 auto !important;
+                white-space: nowrap !important;
+              }
+              /* Keep both controls on their own row; the match button stays at the far right. */
+              .top .topmeta .tf-top-actions {
+                flex: 0 0 100% !important;
+                width: 100% !important;
+                justify-content: flex-end !important;
+                margin-left: 0 !important;
+              }
             }
             #page-home .tf-overview-club-panel {
               display: flex !important;
