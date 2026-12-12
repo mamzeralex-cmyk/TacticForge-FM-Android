@@ -2074,6 +2074,134 @@ jobs:
               #tfPlayerProfileScreen .tf-player-profile-footer button { min-height: 26px; padding: 4px 8px; }
             }
 
+                      /* Second quality pass: scouting signals, clear hierarchy and touch-sized controls. */
+                        #tfPlayerProfileScreen .tf-player-dossier {
+                          position:relative;
+                          background:radial-gradient(circle at 88% 8%,rgba(75,214,178,.2),transparent 38%),
+                            linear-gradient(155deg,#1b4761 0%,#102b44 58%,#0b1c2e 100%);
+                        }
+                        #tfPlayerProfileScreen .tf-player-avatar {
+                          border-color:rgba(143,221,231,.72);
+                          background:radial-gradient(circle at 28% 22%,rgba(255,255,255,.28),transparent 26%),
+                            linear-gradient(145deg,#2c9baf 0%,#1c658b 52%,#14324f 100%);
+                          color:#f4fdff;
+                          text-shadow:0 2px 9px rgba(0,0,0,.24);
+                          box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 20px rgba(0,0,0,.22);
+                        }
+                        #tfPlayerProfileScreen .tf-player-role-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+                        #tfPlayerProfileScreen .tf-player-group-chip {
+                          flex:0 0 auto; padding:4px 7px; border:1px solid rgba(112,190,218,.28);
+                          border-radius:6px; background:rgba(9,24,40,.48); color:#b9e8f4;
+                          font-size:8px; font-weight:900; white-space:nowrap;
+                        }
+                        #tfPlayerProfileScreen .tf-player-contract-fact small {
+                          display:block; margin-top:3px; font-size:7px; font-weight:850; line-height:1.1;
+                        }
+                        #tfPlayerProfileScreen .tf-player-contract-fact small.is-safe { color:#70d5a9; }
+                        #tfPlayerProfileScreen .tf-player-contract-fact small.is-warning { color:#f0bb70; }
+                        #tfPlayerProfileScreen .tf-player-contract-fact small.is-neutral { color:#8ca9c1; }
+                        #tfPlayerProfileScreen .tf-player-insights {
+                          display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(94px,.48fr);
+                          align-items:stretch; gap:7px; margin-top:8px;
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-card,
+                        #tfPlayerProfileScreen .tf-player-insight-summary {
+                          min-width:0; padding:7px 8px; border:1px solid #28465e; border-radius:8px;
+                          background:linear-gradient(145deg,#112c43,#0b1d30);
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-card.is-strengths {
+                          border-color:rgba(60,186,139,.29);
+                          background:linear-gradient(145deg,rgba(23,75,64,.55),#0b1d30);
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-card.is-growth {
+                          border-color:rgba(210,160,79,.24);
+                          background:linear-gradient(145deg,rgba(87,64,35,.28),#0b1d30);
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-heading {
+                          display:flex; align-items:center; justify-content:space-between; gap:5px;
+                          margin-bottom:5px; color:#9bbbd0; font-size:7px; font-weight:950; letter-spacing:.09em;
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-heading span { color:#6f91aa; font-size:6px; letter-spacing:.04em; }
+                        #tfPlayerProfileScreen .tf-player-insight-list { display:flex; flex-wrap:wrap; gap:4px; }
+                        #tfPlayerProfileScreen .tf-player-insight-pill {
+                          display:inline-flex; align-items:center; gap:5px; min-width:0; padding:3px 5px;
+                          border:1px solid rgba(112,153,187,.18); border-radius:5px;
+                          background:rgba(5,18,31,.46); color:#cad9e8; font-size:7px; font-weight:750;
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-pill b {
+                          overflow:hidden; font-weight:750; text-overflow:ellipsis; white-space:nowrap;
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-pill strong { color:#f5fbff; font-size:8px; font-weight:950; }
+                        #tfPlayerProfileScreen .tf-player-insight-pill strong.is-high { color:#73e0b1; }
+                        #tfPlayerProfileScreen .tf-player-insight-pill strong.is-mid { color:#8ac8f3; }
+                        #tfPlayerProfileScreen .tf-player-insight-pill strong.is-low { color:#e7b66c; }
+                        #tfPlayerProfileScreen .tf-player-insight-summary {
+                          display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;
+                          border-color:rgba(70,167,197,.25);
+                          background:linear-gradient(145deg,rgba(22,77,105,.42),#0b1d30);
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-summary strong {
+                          color:#74dfb4; font-size:21px; font-weight:950; line-height:1;
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-summary span {
+                          margin-top:4px; color:#a6bfd1; font-size:7px; font-weight:850;
+                        }
+                        #tfPlayerProfileScreen .tf-player-insight-summary small { margin-top:3px; color:#7194ad; font-size:6px; }
+                        #tfPlayerProfileScreen .tf-player-attribute-group h3 {
+                          padding-bottom:5px; border-bottom:1px solid rgba(113,158,190,.16);
+                        }
+                        #tfPlayerProfileScreen .tf-player-group-average {
+                          display:inline-flex; align-items:baseline; gap:2px; padding:2px 5px;
+                          border-radius:5px; background:rgba(50,119,150,.15);
+                          color:#bce9f5; font-size:10px; font-weight:950; letter-spacing:0;
+                        }
+                        #tfPlayerProfileScreen .tf-player-group-average.is-high { background:rgba(42,151,108,.18); color:#75e0b5; }
+                        #tfPlayerProfileScreen .tf-player-group-average.is-mid { background:rgba(54,128,177,.18); color:#8bcdf4; }
+                        #tfPlayerProfileScreen .tf-player-group-average.is-low { background:rgba(187,130,54,.17); color:#edbd72; }
+                        #tfPlayerProfileScreen .tf-player-group-average small { color:inherit; font-size:6px; font-weight:800; }
+                        #tfPlayerProfileScreen .tf-player-attribute-head strong.is-high { color:#79e3b5; }
+                        #tfPlayerProfileScreen .tf-player-attribute-head strong.is-mid { color:#93ceef; }
+                        #tfPlayerProfileScreen .tf-player-attribute-head strong.is-low { color:#edbd75; }
+                        #tfPlayerProfileScreen .tf-player-attribute-track { height:3px; margin-top:2px; background:rgba(83,116,146,.22); }
+                        #tfPlayerProfileScreen .tf-player-attribute-fill { min-width:3px; }
+                        #tfPlayerProfileScreen .tf-player-attribute-fill.is-high { background:#44d49a; }
+                        #tfPlayerProfileScreen .tf-player-attribute-fill.is-mid { background:#54a9df; }
+                        #tfPlayerProfileScreen .tf-player-attribute-fill.is-low { background:#dda34e; }
+                        @media (orientation:landscape) and (min-width:720px) {
+                          #tfPlayerProfileScreen .tf-player-profile-toolbar button {
+                            min-height:34px; border-color:rgba(104,171,211,.45);
+                            background:linear-gradient(110deg,#1b5270,#17364f);
+                            box-shadow:inset 0 1px 0 rgba(255,255,255,.07);
+                          }
+                          #tfPlayerProfileScreen .tf-player-dossier { min-height:172px; }
+                          #tfPlayerProfileScreen .tf-player-name { font-size:clamp(14px,1.6vw,20px); }
+                          #tfPlayerProfileScreen .tf-player-position-card { border-color:rgba(92,178,151,.32); }
+                          #tfPlayerProfileScreen .tf-player-insight-card,
+                          #tfPlayerProfileScreen .tf-player-insight-summary { min-height:46px; }
+                          #tfPlayerProfileScreen .tf-player-attribute-group h3 { font-size:8px; }
+                          #tfPlayerProfileScreen .tf-player-attribute-head { min-height:22px; padding:2px 5px; font-size:8px; }
+                          #tfPlayerProfileScreen .tf-player-attribute-head strong { font-size:9px; }
+                        }
+                        @media (orientation:landscape) and (max-height:650px) and (min-width:720px) {
+                          #tfPlayerProfileScreen .tf-player-insights {
+                            grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(86px,.4fr);
+                            gap:5px; margin-top:6px;
+                          }
+                          #tfPlayerProfileScreen .tf-player-insight-card,
+                          #tfPlayerProfileScreen .tf-player-insight-summary { padding:5px 6px; }
+                          #tfPlayerProfileScreen .tf-player-insight-heading { margin-bottom:3px; font-size:6px; }
+                          #tfPlayerProfileScreen .tf-player-insight-pill { padding:2px 4px; font-size:6px; }
+                          #tfPlayerProfileScreen .tf-player-insight-summary strong { font-size:18px; }
+                          #tfPlayerProfileScreen .tf-player-profile-section-title { margin:7px 0 5px; }
+                          #tfPlayerProfileScreen .tf-player-attribute-groups { gap:6px; }
+                          #tfPlayerProfileScreen .tf-player-attribute-group { padding:6px; }
+                          #tfPlayerProfileScreen .tf-player-attribute-head { min-height:19px; font-size:7px; }
+                        }
+                        @media (max-width:719px) {
+                          #tfPlayerProfileScreen .tf-player-insights { grid-template-columns:1fr 1fr; }
+                          #tfPlayerProfileScreen .tf-player-insight-summary { grid-column:1 / -1; min-height:58px; }
+                        }
+            
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -3372,7 +3500,9 @@ jobs:
                 number = Math.max(1, Math.min(20, Math.round(number)));
                 var grade = number >= 15 ? "is-high" : number >= 10 ? "is-mid" : "is-low";
                 return '<div class="tf-player-attribute"><div class="tf-player-attribute-head"><span>' +
-                  label + '</span><strong class="' + grade + '">' + number + '</strong></div></div>';
+                  label + '</span><strong class="' + grade + '">' + number + '</strong></div>' +
+                  '<div class="tf-player-attribute-track"><i class="tf-player-attribute-fill ' + grade +
+                  '" style="width:' + (number * 5) + '%"></i></div></div>';
               }
 
               var name = tfEscapePlayerHtml(player.name || "Без имени");
@@ -3394,30 +3524,50 @@ jobs:
               }).join("").toUpperCase();
               var attrs = player.attributes || {};
               var attributeGroups = [
-                { title: "Техника", items: [
-                  ["firstTouch", "Первое касание"], ["passing", "Пасы"],
-                  ["dribbling", "Дриблинг"], ["technique", "Техника"],
-                  ["finishing", "Завершение"], ["tackling", "Отбор"]
+                { title: "Техника и атака", items: [
+                  ["firstTouch", "Первое касание"], ["passing", "Пасы"], ["dribbling", "Дриблинг"],
+                  ["technique", "Техника"], ["finishing", "Завершение"]
                 ]},
-                { title: "Игровой интеллект", items: [
-                  ["vision", "Видение"], ["decisions", "Решения"],
-                  ["positioning", "Позиционирование"], ["workRate", "Работоспособность"],
-                  ["composure", "Хладнокровие"]
+                { title: "Ментальность", items: [
+                  ["vision", "Видение"], ["decisions", "Решения"], ["positioning", "Позиционирование"],
+                  ["workRate", "Работоспособность"], ["composure", "Хладнокровие"]
                 ]},
-                { title: "Физика", items: [
-                  ["pace", "Скорость"], ["stamina", "Выносливость"],
-                  ["strength", "Сила"]
+                { title: "Физика и борьба", items: [
+                  ["pace", "Скорость"], ["stamina", "Выносливость"], ["strength", "Сила"],
+                  ["tackling", "Отбор"]
                 ]}
               ];
-              var attributeGroupsHtml = attributeGroups.map(function (group) {
-                var rows = group.items.map(function (entry) {
-                  return attributeMarkup(attrs[entry[0]], entry[1]);
+              var attributeEntries = [];
+              attributeGroups.forEach(function (group) {
+                group.items.forEach(function (entry) {
+                  var raw = attrs[entry[0]], value = Number(raw);
+                  if (raw !== null && raw !== undefined && raw !== "" && isFinite(value)) {
+                    attributeEntries.push({ key: entry[0], label: entry[1], value: Math.max(1, Math.min(20, Math.round(value))) });
+                  }
+                });
+              });
+              var strongestAttributes = attributeEntries.slice().sort(function (a,b) { return b.value-a.value; }).slice(0,3);
+              var developmentAttributes = attributeEntries.slice().sort(function (a,b) { return a.value-b.value; }).slice(0,2);
+              function insightMarkup(entries, kind) {
+                return entries.map(function (entry) {
+                  var grade = entry.value >= 15 ? "is-high" : entry.value >= 10 ? "is-mid" : "is-low";
+                  return '<span class="tf-player-insight-pill ' + kind + '"><b>' +
+                    tfEscapePlayerHtml(entry.label) + '</b><strong class="' + grade + '">' + entry.value + '</strong></span>';
                 }).join("");
+              }
+              var attributeGroupsHtml = attributeGroups.map(function (group) {
+                var rows = group.items.map(function (entry) { return attributeMarkup(attrs[entry[0]], entry[1]); }).join("");
                 if (!rows) return "";
-                var count = (rows.match(/class="tf-player-attribute"/g) || []).length;
+                var values = group.items.map(function (entry) { return Number(attrs[entry[0]]); })
+                  .filter(function (value,index) {
+                    var raw = attrs[group.items[index][0]];
+                    return raw !== null && raw !== undefined && raw !== "" && isFinite(value);
+                  });
+                var average = values.length ? Math.round(values.reduce(function (sum,value) { return sum+value; },0)/values.length) : 0;
+                var averageGrade = average >= 15 ? "is-high" : average >= 10 ? "is-mid" : "is-low";
                 return '<section class="tf-player-attribute-group"><h3>' + group.title +
-                  '<span>' + count + ' показ.</span></h3><div class="tf-player-attribute-grid">' +
-                  rows + '</div></section>';
+                  '<span class="tf-player-group-average ' + averageGrade + '">' + average + '<small>/20</small></span></h3>' +
+                  '<div class="tf-player-attribute-grid">' + rows + '</div></section>';
               }).join("");
               var positionCoordinates = {
                 GK: [50, 90], SW: [50, 79],
@@ -3444,7 +3594,32 @@ jobs:
               var marketValue = money(player.marketValue);
               var wage = money(player.weeklyWage);
               var clubLabel = club;
-              var topMeta = club + " · " + nationality + " · " + age + " лет";
+              var groupLabels = { GK: "Вратарь", DF: "Защитник", MF: "Полузащитник", FW: "Нападающий" };
+              var groupLabel = groupLabels[player.group] || "Футболист";
+              var potentialGap = isFinite(caNumber) && isFinite(paNumber) ? Math.max(0, Math.round(paNumber-caNumber)) : null;
+              var careerDate = String(api.state && api.state.date || "");
+              var contractDaysRemaining = null;
+              if (/^\\d{4}-\\d{2}-\\d{2}$/.test(String(player.contractUntil || "")) &&
+                  /^\\d{4}-\\d{2}-\\d{2}$/.test(careerDate)) {
+                var contractEndTime = Date.parse(String(player.contractUntil) + "T12:00:00Z");
+                var careerTime = Date.parse(careerDate + "T12:00:00Z");
+                if (isFinite(contractEndTime) && isFinite(careerTime)) contractDaysRemaining = Math.ceil((contractEndTime-careerTime)/86400000);
+              }
+              var contractRemainingLabel = "Срок не указан";
+              var contractRemainingClass = "is-neutral";
+              if (contractDaysRemaining !== null) {
+                if (contractDaysRemaining < 0) {
+                  contractRemainingLabel = "Контракт истёк"; contractRemainingClass = "is-warning";
+                } else if (contractDaysRemaining <= 180) {
+                  contractRemainingLabel = "Осталось " + contractDaysRemaining + " дн."; contractRemainingClass = "is-warning";
+                } else {
+                  var contractMonths = Math.floor(contractDaysRemaining/30.4375);
+                  contractRemainingLabel = contractMonths >= 12
+                    ? "Осталось " + Math.floor(contractMonths/12) + " г. " + (contractMonths%12) + " мес."
+                    : "Осталось " + contractMonths + " мес.";
+                  contractRemainingClass = "is-safe";
+                }
+              }
 
               screen.innerHTML =
                 '<div class="tf-player-profile-toolbar">' +
@@ -3460,8 +3635,9 @@ jobs:
                         '<span class="tf-player-source">' + sourceLabel + '</span>' +
                       '</div>' +
                     '</div>' +
-                    '<div class="tf-player-role"><strong class="tf-player-primary-position">' +
+                    '<div class="tf-player-role"><div class="tf-player-role-main"><strong class="tf-player-primary-position">' +
                       tfEscapePlayerHtml(primaryPosition) + '</strong><span class="tf-player-position-caption">Основная позиция</span></div>' +
+                      '<span class="tf-player-group-chip">' + tfEscapePlayerHtml(groupLabel) + '</span></div>' +
                   '</div>' +
                   '<div class="tf-player-facts">' +
                     '<div class="tf-player-fact"><strong>' + age + '</strong><span>Возраст</span></div>' +
@@ -3469,11 +3645,10 @@ jobs:
                     '<div class="tf-player-fact is-accent"><strong>' + pa + '</strong><span>Потенциал · PA</span></div>' +
                     '<div class="tf-player-fact"><strong>' + marketValue + '</strong><span>Рыночная стоимость</span></div>' +
                     '<div class="tf-player-fact"><strong>' + wage + '</strong><span>Зарплата / неделя</span></div>' +
-                    '<div class="tf-player-fact"><strong>' + contract + '</strong><span>Контракт до</span></div>' +
-
-
-                    '<div class="tf-player-potential"><div class="tf-player-potential-head"><span>Текущий уровень относительно потенциала</span><strong>' +
-                      (ca !== "—" && pa !== "—" ? potentialRatio + "%" : "—") +
+                    '<div class="tf-player-fact tf-player-contract-fact"><strong>' + contract + '</strong><span>Контракт до</span>' +
+                      '<small class="' + contractRemainingClass + '">' + tfEscapePlayerHtml(contractRemainingLabel) + '</small></div>' +
+                    '<div class="tf-player-potential"><div class="tf-player-potential-head"><span>Развитие игрока</span><strong>' +
+                      (ca !== "—" && pa !== "—" ? potentialRatio + "% · запас +" + potentialGap + " CA" : "—") +
                     '</strong></div><div class="tf-player-potential-track"><div class="tf-player-potential-fill" style="width:' +
                       potentialRatio + '%"></div></div></div>' +
                   '</div>' +
@@ -3486,6 +3661,14 @@ jobs:
                     '</div><div class="tf-player-position-legend">' + positionLegend + '</div>' +
                   '</section>' +
                 '</section>' +
+                '<div class="tf-player-insights">' +
+                  '<section class="tf-player-insight-card is-strengths"><div class="tf-player-insight-heading">СИЛЬНЫЕ КАЧЕСТВА<span>ТОП ' + strongestAttributes.length + '</span></div>' +
+                    '<div class="tf-player-insight-list">' + (insightMarkup(strongestAttributes, "is-strength") || '<small>Недостаточно данных</small>') + '</div></section>' +
+                  '<section class="tf-player-insight-card is-growth"><div class="tf-player-insight-heading">ЗОНЫ РАЗВИТИЯ<span>ФОКУС</span></div>' +
+                    '<div class="tf-player-insight-list">' + (insightMarkup(developmentAttributes, "is-growth") || '<small>Недостаточно данных</small>') + '</div></section>' +
+                  '<section class="tf-player-insight-summary"><strong>' + (potentialGap === null ? "—" : "+" + potentialGap) +
+                    '</strong><span>запас роста CA</span><small>' + uniquePositions.length + ' игровых позиций</small></section>' +
+                '</div>' +
                 '<h3 class="tf-player-profile-section-title">Игровые характеристики</h3>' +
                 '<div class="tf-player-attribute-groups">' +
                   (attributeGroupsHtml || '<section class="tf-player-attribute-group"><h3>Характеристики</h3><span class="tf-player-subtitle">Данные пока не указаны.</span></section>') +
