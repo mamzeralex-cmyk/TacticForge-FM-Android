@@ -5434,6 +5434,37 @@ jobs:
 
           # Test the final script after all compatibility patches have been applied to index.html.
           career_script = extract_script(html, "tf-career-match-script")
+          if "function getMatchDisplayOrder(" not in career_script:
+              event_formatter_marker = "function formatMatchEventForDisplay("
+              if career_script.count(event_formatter_marker) != 1:
+                  raise SystemExit("Cannot install fixture-aware match ordering: expected one event formatter.")
+              match_display_helper = """function getMatchDisplayOrder(fixture, managerClubName, opponentClubName) {
+            var managerIsHome = !fixture || fixture.managedIsHome !== false;
+            return {
+              homeName: fixture && fixture.homeName ? fixture.homeName : managerClubName,
+              awayName: fixture && fixture.awayName ? fixture.awayName : opponentClubName,
+              homeSide: managerIsHome ? "home" : "away",
+              awaySide: managerIsHome ? "away" : "home"
+            };
+          }
+
+          """
+              career_script = career_script.replace(
+                  event_formatter_marker,
+                  match_display_helper + event_formatter_marker,
+                  1
+              )
+              script_marker = '<script id="tf-career-match-script">'
+              script_start = html.find(script_marker)
+              if script_start < 0:
+                  raise SystemExit("Cannot save fixture-aware helper: career-match script tag is missing.")
+              script_body_start = script_start + len(script_marker)
+              script_end = html.find("</script>", script_body_start)
+              if script_end < 0:
+                  raise SystemExit("Cannot save fixture-aware helper: career-match script is not closed.")
+              html = html[:script_body_start] + career_script + html[script_end:]
+              index_path.write_text(html, encoding="utf-8")
+              print("Installed fixture-aware match display helper in final Android index.html.")
           menu_script = extract_script(menu_block, "tf-start-menu-script")
           Path("/tmp/tf-career-match-script.js").write_text(career_script, encoding="utf-8")
           Path("/tmp/tf-start-menu-script.js").write_text(menu_script, encoding="utf-8")
