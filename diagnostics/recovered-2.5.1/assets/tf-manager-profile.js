@@ -17,6 +17,22 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[char]));
   const profileKey = 'managerProfile';
+
+  const createCareerFlag = 'tf_new_career_create_manager';
+  const selectClubFlag = 'tf_new_career_select_club';
+
+  function isCreatingManagerForNewCareer() {
+    try {
+      return window.localStorage.getItem(createCareerFlag) === '1';
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function restorePreviousProfile(previous) {
+    if (previous) game.state[profileKey] = previous;
+    else delete game.state[profileKey];
+  }
   const countries = [
     'Россия', 'Англия', 'Шотландия', 'Уэльс', 'Ирландия', 'Испания', 'Португалия',
     'Франция', 'Германия', 'Италия', 'Нидерланды', 'Бельгия', 'Швейцария',
@@ -132,7 +148,9 @@
         <aside class="tfm-form-intro">
           <span class="tfm-kicker">YOUR CAREER STARTS HERE</span>
           <h3>Сначала создай<br>своего менеджера.</h3>
-          <p>Укажи личные данные и выбери, каким тренером ты хочешь стать. Профиль можно изменить в любой момент.</p>
+          <p>${isCreatingManagerForNewCareer()
+            ? 'Заполни профиль нового менеджера. После сохранения откроется выбор клуба для твоей первой карьеры.'
+            : 'Укажи личные данные и выбери, каким тренером ты хочешь стать. Профиль можно изменить в любой момент.'}</p>
           <div class="tfm-intro-stamp">YOUR<br>FOOTBALL<br>STORY</div>
         </aside>
         <section class="tfm-form-panel">
@@ -247,6 +265,7 @@
       }
 
       const previous = stateProfile();
+      const isNewCareerSetup = isCreatingManagerForNewCareer();
       game.state[profileKey] = {
         schema: 1,
         id: previous && previous.id ? previous.id : `manager-${Date.now()}`,
@@ -263,8 +282,32 @@
         updatedAt: game.state.date
       };
 
+      if (isNewCareerSetup) {
+        try {
+          // The manager profile is saved before the game opens club selection.
+          localStorage.setItem(selectClubFlag, '1');
+          localStorage.removeItem(createCareerFlag);
+        } catch (storageError) {
+          restorePreviousProfile(previous);
+          errorBox.textContent = 'Не удалось подготовить выбор клуба. Проверь доступность хранилища и повтори сохранение.';
+          return;
+        }
+      }
+
       if (!game.save()) {
+        restorePreviousProfile(previous);
+        if (isNewCareerSetup) {
+          try {
+            localStorage.removeItem(selectClubFlag);
+            localStorage.setItem(createCareerFlag, '1');
+          } catch (rollbackError) {}
+        }
         errorBox.textContent = 'Не удалось сохранить профиль. Проверь свободное место в хранилище приложения.';
+        return;
+      }
+
+      if (isNewCareerSetup) {
+        window.location.reload();
         return;
       }
       renderProfile();
@@ -275,6 +318,11 @@
     const profile = stateProfile();
     if (profile && profile.firstName && profile.lastName) renderProfile();
     else renderForm(profile || {});
+  }
+
+  if (isCreatingManagerForNewCareer()) {
+    // Open the manager identity form immediately after a confirmed new career.
+    activatePage();
   }
 
   console.info('TacticForge FM manager profile module loaded.');
