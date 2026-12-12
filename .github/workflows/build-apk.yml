@@ -642,10 +642,10 @@ jobs:
               color: #062b24 !important;
               border: 1px solid #65e9b5 !important;
             }
+            /* The top dashboard keeps one primary action only; matches remain available from the Match section. */
+            #page-home #nextEvent,
             .top .topmeta .tf-top-actions #nextEvent {
-              background: #294966 !important;
-              color: #f2f8ff !important;
-              border: 1px solid #456987 !important;
+              display: none !important;
             }
             .top .topmeta .tf-top-actions button[hidden] {
               display: none !important;
