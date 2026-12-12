@@ -1738,6 +1738,16 @@ jobs:
               font:800 8px/1 Arial,sans-serif !important;
               box-shadow:0 2px 6px rgba(0,0,0,.26);
             }
+            /* Match tools keep their own icon elements; do not generate a second pseudo-icon. */
+            #tfNavTactics::before,
+            #tfNavHub::before,
+            #tfNavMatch::before {
+              content:none !important;
+              display:none !important;
+            }
+            #tfCareerNavGroup > .nav.tf-fm-native-nav > button[data-page="tactics"].tf-fm-legacy-tactics-hidden {
+              display:none !important;
+            }
             #tfNavTactics .tf-tactics-nav-icon {
               display:grid !important;
               place-items:center !important;
@@ -2250,6 +2260,9 @@ jobs:
                   }
                 }
                 button.dataset.tfLabel = navShortLabels[pageName] || navNames[pageName] || pageName;
+                // The dedicated #tfNavTactics opens the full tactical centre.
+                // Hide only the retired legacy shortcut to avoid two identical menu entries.
+                button.classList.toggle("tf-fm-legacy-tactics-hidden", pageName === "tactics");
                 button.title = navNames[pageName] || pageName;
                 button.setAttribute("aria-label", navNames[pageName] || pageName);
 
@@ -4321,6 +4334,9 @@ jobs:
               'careerNavSep.style.display = "block"',
               '#tf-fm-rail 2.2',
               'button[data-page="calendar"]::before',
+              'tf-fm-legacy-tactics-hidden',
+              '#tfNavHub::before',
+              '#tfNavMatch::before',
               '#tfNavMatch .ico::before'
           ):
               if nav_marker not in html:
