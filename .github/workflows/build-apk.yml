@@ -1904,7 +1904,7 @@ jobs:
                 var club = clubs.find(function (item) { return item.id === state.managedClubId; });
                 var league = club && ((state.leagues || []).find(function (item) { return item.id === club.leagueId; }));
                 var rawDate = String(state.date || "2026-07-01");
-                var dateParts = rawDate.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+                var dateParts = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
                 var dateStr = dateParts ? dateParts[3] + "." + dateParts[2] + "." + dateParts[1] : "01.07.2026";
                 return { club: club ? club.name : "Клуб не выбран", dateStr: dateStr, leagueName: league ? league.name : (club && club.league) || "Чемпионат" };
               }
@@ -1987,7 +1987,7 @@ jobs:
             }
 
             function formatCareerFixtureDate(value) {
-              var parts = String(value || "").match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+              var parts = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
               return parts ? parts[3] + "." + parts[2] + "." + parts[1] : String(value || "—");
             }
 
