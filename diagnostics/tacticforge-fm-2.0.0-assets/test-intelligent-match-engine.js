@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.6.0-matchday-viewport', 'Matchday viewport engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.7.0-matchday-widefield', 'Matchday widefield engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -45,7 +45,7 @@ function team(prefix, rating) {
 }
 const engine = new Engine({
   width: 1050,
-  height: 680,
+  height: 500,
   homeFormation: '4-3-3',
   awayFormation: '4-4-2',
   homePlayers: team('Home', 78),
@@ -58,6 +58,39 @@ const engine = new Engine({
 });
 
 assert.equal(engine.players.length, 22, 'Both teams must still contain eleven players.');
+assert.equal(engine.height, 500, 'The match pitch must use the compact landscape canvas height.');
+assert(Math.abs(engine.goalHalfHeight - engine.pitchHeight * 0.08) < 1e-9,
+  'Goal dimensions must scale with the compact pitch height.');
+
+const possessionProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Possession Home', 78),
+  awayPlayers: team('Possession Away', 74)
+});
+const possessionHomePlayer = possessionProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+const possessionAwayPlayer = possessionProbe.players.find((player) => player.side === 'away' && player.role === 'CM');
+assert.equal(possessionProbe.getSnapshot().stats.home.possession, 50,
+  'Possession should show a neutral split before the first controlled touch.');
+possessionProbe.actionCooldown = 10;
+possessionProbe.ball.ownerId = possessionHomePlayer.id;
+possessionProbe.updateBall(0.1);
+assert(Math.abs(possessionProbe.stats.home.possessionSeconds - 4.5) < 1e-8,
+  'Controlled possession must be weighted by simulated match time, not render frames.');
+possessionProbe.ball.ownerId = null;
+possessionProbe.ball.inFlight = true;
+possessionProbe.ball.flightTime = 0;
+possessionProbe.ball.flightDuration = 10;
+possessionProbe.pendingAction = { type: 'pass', passer: possessionHomePlayer, target: possessionAwayPlayer };
+possessionProbe.updateBall(0.1);
+assert(Math.abs(possessionProbe.stats.home.possessionSeconds - 9) < 1e-8,
+  'Pass flight time must remain credited to the passing team.');
+possessionProbe.ball.flightTime = 0;
+possessionProbe.pendingAction = { type: 'shot', shooter: possessionAwayPlayer };
+possessionProbe.updateBall(0.1);
+assert(Math.abs(possessionProbe.stats.away.possessionSeconds - 4.5) < 1e-8,
+  'Shot flight time must remain credited to the attacking team.');
+assert.equal(possessionProbe.getSnapshot().stats.home.possession, 67,
+  'Time-weighted possession must normalize correctly after passes and shots.');
 const homePlaymaker = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 assert(homePlaymaker, 'The home midfield role should be present.');
 assert.equal(homePlaymaker.vision, 80, 'Career attributes on the 1–20 scale must convert to match ratings.');
@@ -193,7 +226,7 @@ for (let frame = 0; frame < 900; frame += 1) {
     assert(Number.isFinite(player.x) && Number.isFinite(player.y),
       'Player movement must not create NaN or infinite coordinates.');
     assert(player.x >= 40 && player.x <= 1010, 'Player X position must remain inside the pitch.');
-    assert(player.y >= 36 && player.y <= 644, 'Player Y position must remain inside the pitch.');
+    assert(player.y >= 36 && player.y <= 464, 'Player Y position must remain inside the pitch.');
   }
 }
 assert(engine.getSnapshot().stats.home.possession + engine.getSnapshot().stats.away.possession === 100,

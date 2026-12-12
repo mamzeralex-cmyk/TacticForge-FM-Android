@@ -27,6 +27,8 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          grep -q 'width="1050" height="500"' .github/workflows/build-apk.yml
+          grep -q ' · Центр матча' .github/workflows/build-apk.yml
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
       - name: Set up Java 17
@@ -2659,7 +2661,7 @@ jobs:
                   </div>
                   <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
                 </div>
-                <canvas id="tfCareerCanvas" width="1050" height="680" tabindex="0"
+                <canvas id="tfCareerCanvas" width="1050" height="500" tabindex="0"
                   aria-label="Игровое поле. Нажмите на футболиста, чтобы увидеть его имя и позицию."></canvas>
                 <div id="tfSelectedPlayerInfo" class="tf-selected-player-info" aria-live="polite">
                   Нажмите на футболиста на поле, чтобы посмотреть его профиль.
@@ -3544,6 +3546,7 @@ jobs:
                 if (liveStage) liveStage.scrollTop = 0;
                 if (switchHubBtn) switchHubBtn.style.display = "inline-block";
                 if (start2DBtn) start2DBtn.style.display = "none";
+                if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
                 setActiveNav(navMatch);
                 running = true;
                 if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
@@ -3566,6 +3569,7 @@ jobs:
                 return;
               }
               populatePreMatchHub();
+              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
 
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");

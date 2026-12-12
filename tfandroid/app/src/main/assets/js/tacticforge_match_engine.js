@@ -138,7 +138,7 @@
     this.padY = 36;
     this.pitchWidth = this.width - this.padX * 2;
     this.pitchHeight = this.height - this.padY * 2;
-    this.goalHalfHeight = 48;
+    this.goalHalfHeight = this.pitchHeight * 0.08;
 
     this.tactics = {
       home: {
@@ -155,8 +155,8 @@
 
     this.score = { home: 0, away: 0 };
     this.stats = {
-      home: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionTicks: 0 },
-      away: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionTicks: 0 }
+      home: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionSeconds: 0 },
+      away: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionSeconds: 0 }
     };
 
     this.matchSeconds = 0;
@@ -464,8 +464,10 @@
   };
 
   MatchEngine.prototype.getSnapshot = function () {
-    var totalTicks = Math.max(1, this.stats.home.possessionTicks + this.stats.away.possessionTicks);
-    var homePoss = Math.round((this.stats.home.possessionTicks / totalTicks) * 100);
+    var totalPossessionSeconds = this.stats.home.possessionSeconds + this.stats.away.possessionSeconds;
+    var homePoss = totalPossessionSeconds > 0
+      ? Math.round((this.stats.home.possessionSeconds / totalPossessionSeconds) * 100)
+      : 50;
     var awayPoss = 100 - homePoss;
 
     return {
@@ -567,7 +569,7 @@
     }
 
     if (this.stats[owner.side]) {
-      this.stats[owner.side].possessionTicks += 1;
+      this.stats[owner.side].possessionSeconds += dt * this.timeScale;
     }
 
     var profile = this.getProfile(owner.side);
@@ -1421,6 +1423,19 @@
 
   MatchEngine.prototype.updateBall = function (dt) {
     var self = this;
+    var possessionPlayer = null;
+    if (this.ball.inFlight && this.pendingAction) {
+      possessionPlayer = this.pendingAction.type === "pass"
+        ? this.pendingAction.passer
+        : (this.pendingAction.type === "shot" ? this.pendingAction.shooter : null);
+    } else {
+      possessionPlayer = this.getPlayerById(this.ball.ownerId);
+    }
+    var possessionSide = possessionPlayer && possessionPlayer.side;
+    if (possessionSide && this.stats[possessionSide]) {
+      this.stats[possessionSide].possessionSeconds += dt * this.timeScale;
+    }
+
     if (this.ball.inFlight) {
       this.ball.flightTime += dt;
       var t = clamp(this.ball.flightTime / Math.max(0.05, this.ball.flightDuration), 0, 1);
@@ -1443,8 +1458,6 @@
       if (looseBallPlayer) this.ball.ownerId = looseBallPlayer.id;
       return;
     }
-    if (this.stats[owner.side]) this.stats[owner.side].possessionTicks += 1;
-
     var profile = this.getProfile(owner.side);
     var goal = this.getGoalCenter(owner.side);
     var dx = goal.x - owner.x;
@@ -1826,9 +1839,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.6.0-matchday-viewport";
+  MatchEngine.prototype.aiVersion = "0.7.0-matchday-widefield";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.6.0-matchday-viewport";
+  global.TacticForgeMatchEngine.version = "0.7.0-matchday-widefield";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);
