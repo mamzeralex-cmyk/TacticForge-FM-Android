@@ -134,8 +134,10 @@
     this.onAfterDraw = typeof opts.onAfterDraw === "function" ? opts.onAfterDraw : null;
     this.onStateChange = typeof opts.onStateChange === "function" ? opts.onStateChange : null;
 
-    this.padX = 44;
-    this.padY = 36;
+    // Broadcast camera: preserve a full stadium surround while keeping all player,
+    // ball and goal coordinates relative to the real playing surface.
+    this.padX = Math.round(this.width * 0.14);
+    this.padY = Math.max(12, Math.round(this.height * 0.045));
     this.pitchWidth = this.width - this.padX * 2;
     this.pitchHeight = this.height - this.padY * 2;
     this.goalHalfHeight = this.pitchHeight * 0.08;
@@ -923,75 +925,168 @@
   };
 
   MatchEngine.prototype.drawPitch = function (ctx) {
-    var stripes = 10;
-    var stripeW = this.pitchWidth / stripes;
-    for (var i = 0; i < stripes; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "#15803d" : "#166534";
-      ctx.fillRect(this.padX + i * stripeW, this.padY, stripeW, this.pitchHeight);
+    var left = this.padX, top = this.padY;
+    var right = left + this.pitchWidth, bottom = top + this.pitchHeight;
+    var midX = left + this.pitchWidth / 2, midY = top + this.pitchHeight / 2;
+    var lineWidth = clamp(this.pitchHeight * 0.0044, 1.6, 2.4);
+    var penW = this.pitchWidth * 0.16, penH = this.pitchHeight * 0.57;
+    var sixW = this.pitchWidth * 0.055, sixH = this.pitchHeight * 0.27;
+    var penTop = midY - penH / 2, sixTop = midY - sixH / 2;
+    var spotOffset = this.pitchWidth * 0.105, arcRadius = this.pitchHeight * 0.135;
+    var goalDepth = Math.max(18, this.padX * 0.17);
+    var goalTop = midY - this.goalHalfHeight, goalHeight = this.goalHalfHeight * 2;
+
+    // Concrete stands, rails and crowd texture around the playing surface.
+    var stands = ctx.createLinearGradient(0, 0, this.width, this.height);
+    stands.addColorStop(0, "#aeb7b8"); stands.addColorStop(0.48, "#d0d5d3");
+    stands.addColorStop(1, "#929d9e");
+    ctx.fillStyle = stands; ctx.fillRect(0, 0, this.width, this.height);
+    [0.12, 0.30, 0.70, 0.88].forEach(function (ratio) {
+      var railY = this.height * ratio;
+      ctx.fillStyle = "rgba(35,48,54,.12)";
+      ctx.fillRect(0, railY, left - 5, 5);
+      ctx.fillRect(right + 5, railY, this.width - right - 5, 5);
+    }, this);
+    for (var row = 0; row < 7; row++) {
+      var seatY = top + 8 + row * Math.max(8, (this.pitchHeight - 16) / 6);
+      for (var col = 0; col < 7; col++) {
+        ctx.fillStyle = (row + col) % 3 === 0
+          ? "rgba(44,75,91,.22)" : "rgba(245,248,242,.34)";
+        ctx.fillRect(7 + col * 4, seatY, 2, 3);
+        ctx.fillRect(this.width - 9 - col * 4, seatY, 2, 3);
+      }
     }
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(this.padX, this.padY, this.pitchWidth, this.pitchHeight);
+    // Match-day LED advertising strips in the stadium wings.
+    var boardW = Math.max(38, this.padX * 0.62);
+    var boardY = top + this.pitchHeight * 0.055, boardH = this.pitchHeight * 0.89;
+    var boardColors = ["#123a5a", "#b99b43", "#147d83", "#162a43", "#b8a54b", "#174c6b"];
+    var boardLabels = ["TFM", "TACTIC", "FORGE", "LIVE", "MATCH", "TFM"];
+    ["left", "right"].forEach(function (side) {
+      var boardX = side === "left" ? (left - boardW) / 2
+        : right + (this.width - right - boardW) / 2;
+      ctx.fillStyle = "rgba(15,29,38,.28)";
+      ctx.fillRect(boardX - 3, boardY - 3, boardW + 6, boardH + 6);
+      var segmentH = boardH / boardColors.length;
+      for (var segment = 0; segment < boardColors.length; segment++) {
+        var y = boardY + segment * segmentH;
+        ctx.fillStyle = boardColors[segment]; ctx.fillRect(boardX, y, boardW, segmentH - 2);
+        ctx.strokeStyle = "rgba(236,248,245,.34)"; ctx.lineWidth = 1;
+        ctx.strokeRect(boardX + 1, y + 1, boardW - 2, segmentH - 4);
+        ctx.fillStyle = "#f4f8e9";
+        ctx.font = "bold " + Math.max(6, Math.round(this.height * 0.018)) + "px Arial";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(boardLabels[segment], boardX + boardW / 2, y + segmentH / 2);
+      }
+    }, this);
 
-    var midX = this.padX + this.pitchWidth / 2;
-    var midY = this.padY + this.pitchHeight / 2;
+    // Layered turf, mowing lanes and subtle grass texture.
+    ctx.save(); ctx.shadowColor = "rgba(16,36,24,.38)"; ctx.shadowBlur = 15;
+    ctx.fillStyle = "#5b984e";
+    ctx.fillRect(left - 2, top - 2, this.pitchWidth + 4, this.pitchHeight + 4);
+    ctx.restore();
+    var grass = ctx.createLinearGradient(left, top, right, bottom);
+    grass.addColorStop(0, "#78b462"); grass.addColorStop(0.52, "#6da957");
+    grass.addColorStop(1, "#5f9a4f");
+    ctx.fillStyle = grass; ctx.fillRect(left, top, this.pitchWidth, this.pitchHeight);
+    var stripes = 12, stripeW = this.pitchWidth / stripes;
+    for (var i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0
+        ? "rgba(221,246,190,.105)" : "rgba(20,67,33,.075)";
+      ctx.fillRect(left + i * stripeW, top, stripeW, this.pitchHeight);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(left, top, this.pitchWidth, this.pitchHeight); ctx.clip();
+    ctx.strokeStyle = "rgba(245,255,232,.035)"; ctx.lineWidth = 1;
+    for (var turfY = top + 5; turfY < bottom; turfY += 9) {
+      ctx.beginPath(); ctx.moveTo(left, turfY); ctx.lineTo(right, turfY); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Regulation markings, penalty areas, six-yard boxes and penalty arcs.
+    ctx.strokeStyle = "rgba(247,255,241,.88)"; ctx.lineWidth = lineWidth;
+    ctx.strokeRect(left, top, this.pitchWidth, this.pitchHeight);
+    ctx.beginPath(); ctx.moveTo(midX, top); ctx.lineTo(midX, bottom); ctx.stroke();
+    ctx.beginPath(); ctx.arc(midX, midY, this.pitchHeight * 0.135, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(midX, midY, Math.max(2.2, lineWidth * 1.35), 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(247,255,241,.92)"; ctx.fill();
+    ctx.strokeRect(left, penTop, penW, penH);
+    ctx.strokeRect(right - penW, penTop, penW, penH);
+    ctx.strokeRect(left, sixTop, sixW, sixH);
+    ctx.strokeRect(right - sixW, sixTop, sixW, sixH);
     ctx.beginPath();
-    ctx.moveTo(midX, this.padY);
-    ctx.lineTo(midX, this.padY + this.pitchHeight);
+    ctx.arc(left + spotOffset, midY, 2.6, 0, Math.PI * 2);
+    ctx.arc(right - spotOffset, midY, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save(); ctx.beginPath();
+    ctx.rect(left + penW, top, this.pitchWidth - penW * 2, this.pitchHeight); ctx.clip();
+    ctx.beginPath(); ctx.arc(left + spotOffset, midY, arcRadius, -1.28, 1.28); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(right - spotOffset, midY, arcRadius, Math.PI - 1.28, Math.PI + 1.28); ctx.stroke();
+    ctx.restore();
+    var cornerR = this.pitchHeight * 0.024;
+    ctx.beginPath();
+    ctx.arc(left, top, cornerR, 0, Math.PI / 2);
+    ctx.arc(right, top, cornerR, Math.PI / 2, Math.PI);
+    ctx.arc(right, bottom, cornerR, Math.PI, Math.PI * 1.5);
+    ctx.arc(left, bottom, cornerR, Math.PI * 1.5, Math.PI * 2);
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.arc(midX, midY, 68, 0, Math.PI * 2);
-    ctx.stroke();
-
-    var penW = this.pitchWidth * 0.16;
-    var penH = this.pitchHeight * 0.56;
-    var penTop = midY - penH / 2;
-    ctx.strokeRect(this.padX, penTop, penW, penH);
-    ctx.strokeRect(this.padX + this.pitchWidth - penW, penTop, penW, penH);
-
-    var goalH = this.goalHalfHeight * 2;
-    var goalTop = midY - goalH / 2;
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#f8fafc";
-    ctx.strokeRect(this.padX - 14, goalTop, 14, goalH);
-    ctx.strokeRect(this.padX + this.pitchWidth, goalTop, 14, goalH);
+    // Both goals show depth, white posts and a visible net grid.
+    ["left", "right"].forEach(function (side) {
+      var goalX = side === "left" ? left - goalDepth : right;
+      ctx.fillStyle = "rgba(235,246,240,.30)";
+      ctx.fillRect(goalX, goalTop, goalDepth, goalHeight);
+      ctx.strokeStyle = "rgba(238,249,244,.86)"; ctx.lineWidth = 1;
+      for (var netX = 1; netX < 5; netX++) {
+        var gx = goalX + goalDepth * netX / 5;
+        ctx.beginPath(); ctx.moveTo(gx, goalTop); ctx.lineTo(gx, goalTop + goalHeight); ctx.stroke();
+      }
+      for (var netY = 1; netY < 4; netY++) {
+        var gy = goalTop + goalHeight * netY / 4;
+        ctx.beginPath(); ctx.moveTo(goalX, gy); ctx.lineTo(goalX + goalDepth, gy); ctx.stroke();
+      }
+      ctx.strokeStyle = "#f8fff7"; ctx.lineWidth = 3;
+      ctx.strokeRect(goalX, goalTop, goalDepth, goalHeight);
+      ctx.lineWidth = 2.5; ctx.beginPath();
+      ctx.moveTo(side === "left" ? left : right, goalTop);
+      ctx.lineTo(side === "left" ? left : right, goalTop + goalHeight); ctx.stroke();
+    });
+    ctx.strokeStyle = "rgba(246,250,244,.55)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, top - 5); ctx.lineTo(this.width, top - 5);
+    ctx.moveTo(0, bottom + 5); ctx.lineTo(this.width, bottom + 5); ctx.stroke();
   };
 
   MatchEngine.prototype.drawPlayers = function (ctx) {
     var self = this;
+    var tokenRadius = clamp(this.pitchHeight * 0.028, 10, 14);
     this.players.forEach(function (p) {
-      var isHome = p.side === "home";
-      var hasBall = p.id === self.ball.ownerId;
-
-      if (self.selectedPlayerId === p.id) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#facc15";
-        ctx.stroke();
-      }
+      var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
+      var isKeeper = p.role === "GK", teamColor = isHome ? "#e64e58" : "#378ef0";
       if (hasBall) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(250, 204, 21, 0.24)";
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 8, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 5, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,226,116,.88)"; ctx.stroke();
       }
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
-      ctx.fillStyle = isHome ? "#ef4444" : "#3b82f6";
-      ctx.fill();
-      ctx.lineWidth = hasBall ? 3 : 2;
-      ctx.strokeStyle = hasBall ? "#facc15" : "#ffffff";
+      if (self.selectedPlayerId === p.id) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 5, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff2a8"; ctx.stroke();
+      }
+      // Green keeper tokens are distinct; their rim still identifies the team.
+      ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 1, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius, 0, Math.PI * 2);
+      ctx.fillStyle = isKeeper ? "#c8ef83" : teamColor; ctx.fill();
+      ctx.lineWidth = hasBall ? 2.8 : 2;
+      ctx.strokeStyle = hasBall ? "#ffe082" : "#f4fff4"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
       ctx.stroke();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 9px Arial";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(p.number || "•"), p.x, p.y);
+      ctx.fillStyle = isKeeper ? "#163a2b" : "#ffffff";
+      ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(p.number || "•"), p.x, p.y + 0.2);
     });
   };
 
@@ -1650,7 +1745,11 @@
           var laneLength=Math.hypot(laneX,laneY)||1;
           var perpendicularX=-laneY/laneLength,perpendicularY=laneX/laneLength;
           var sideOffset=i%2===1?-24:24;
-          pressCoverTargetsBySide[side][presser.id]={x:self.ball.x+laneX*0.48+perpendicularX*sideOffset,y:self.ball.y+laneY*0.48+perpendicularY*sideOffset};
+          var laneCoverDistance = Math.max(64, laneLength * 0.48);
+          pressCoverTargetsBySide[side][presser.id] = {
+            x: self.ball.x + (laneX / laneLength) * laneCoverDistance + perpendicularX * sideOffset,
+            y: self.ball.y + (laneY / laneLength) * laneCoverDistance + perpendicularY * sideOffset
+          };
         }
       }
     });

@@ -61,6 +61,28 @@ assert.equal(engine.players.length, 22, 'Both teams must still contain eleven pl
 assert.equal(engine.height, 500, 'The match pitch must use the compact landscape canvas height.');
 assert(Math.abs(engine.goalHalfHeight - engine.pitchHeight * 0.08) < 1e-9,
   'Goal dimensions must scale with the compact pitch height.');
+assert(engine.padX > engine.width * 0.12 && engine.padX < engine.width * 0.16,
+  'The stadium camera must leave realistic side stands around the playing surface.');
+assert(engine.pitchWidth / engine.pitchHeight > 1.55 && engine.pitchWidth / engine.pitchHeight < 1.8,
+  'The visible grass pitch must keep a broadcast-like football-field aspect ratio.');
+assert(engine.players.every((player) =>
+  player.x >= engine.padX && player.x <= engine.padX + engine.pitchWidth &&
+  player.y >= engine.padY && player.y <= engine.padY + engine.pitchHeight),
+  'Every player marker must spawn on the grass, not in the stands or ad boards.');
+const pitchLabels = [];
+const pitchContext = {
+  fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {},
+  fill() {}, stroke() {}, save() {}, restore() {}, rect() {}, clip() {},
+  createLinearGradient() { return { addColorStop() {} }; },
+  fillText(value) { pitchLabels.push(String(value)); },
+  set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
+  set shadowColor(value) {}, set shadowBlur(value) {}, set font(value) {},
+  set textAlign(value) {}, set textBaseline(value) {}
+};
+engine.drawPitch(pitchContext);
+assert(pitchLabels.includes('TFM') && pitchLabels.includes('TACTIC'),
+  'The broadcast field must include perimeter advertising boards.');
+
 
 const possessionProbe = new Engine({
   width: 1050, height: 500,
@@ -102,18 +124,18 @@ assert(engine.getProfile('away').defensiveCompactness > 0.4, 'High defensive blo
 const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');
 const away = engine.players.filter((player) => player.side === 'away');
-passer.x = 520; passer.y = 340;
-receiver.x = 900; receiver.y = 340;
+passer.x = engine.padX + engine.pitchWidth * 0.50; passer.y = engine.padY + engine.pitchHeight * 0.68;
+receiver.x = engine.padX + engine.pitchWidth * 0.97; receiver.y = passer.y;
 away.forEach((player, index) => {
-  player.x = 760 + (index % 4) * 24;
-  player.y = 260 + Math.floor(index / 4) * 34;
+  player.x = engine.padX + engine.pitchWidth * (0.78 + (index % 4) * 0.035);
+  player.y = engine.padY + engine.pitchHeight * (0.40 + Math.floor(index / 4) * 0.075);
 });
-away.find((player) => player.role === 'GK').x = 1010;
-away.find((player) => player.role === 'GK').y = 340;
-away.find((player) => player.role === 'CB').x = 850;
+away.find((player) => player.role === 'GK').x = engine.padX + engine.pitchWidth - 26;
+away.find((player) => player.role === 'GK').y = engine.height / 2;
+away.find((player) => player.role === 'CB').x = engine.padX + engine.pitchWidth * 0.86;
 assert.equal(engine.isOffsidePosition(receiver, passer, 'home'), true,
   'A receiver beyond both the ball and second-last opponent must be offside.');
-receiver.x = 820;
+receiver.x = engine.padX + engine.pitchWidth * 0.83;
 assert.equal(engine.isOffsidePosition(receiver, passer, 'home'), false,
   'A receiver behind the second-last opponent must remain onside.');
 
@@ -153,15 +175,15 @@ assert(Number.isFinite(passOption.score), 'Passing evaluation must return a fini
 const spacingPair = engine.players.filter((player) =>
   player.side === 'home' && player.role !== 'GK' && player.id !== passer.id).slice(0, 2);
 assert.equal(spacingPair.length, 2, 'Two outfield teammates should be available for spacing checks.');
-spacingPair.forEach((player) => { player.x = 560; player.y = 340; });
+spacingPair.forEach((player) => { player.x = engine.padX + engine.pitchWidth * 0.56; player.y = engine.padY + engine.pitchHeight * 0.68; });
 engine.updatePlayersMovement(1 / 60);
 assert(Math.hypot(
   spacingPair[0].targetX - spacingPair[1].targetX,
   spacingPair[0].targetY - spacingPair[1].targetY
 ) > 28, 'Teammates sharing the same space must receive separated movement targets.');
 
-spacingPair[0].x = 560; spacingPair[0].y = 340;
-spacingPair[1].x = 560; spacingPair[1].y = 340;
+spacingPair[0].x = engine.padX + engine.pitchWidth * 0.56; spacingPair[0].y = engine.padY + engine.pitchHeight * 0.68;
+spacingPair[1].x = engine.padX + engine.pitchWidth * 0.56; spacingPair[1].y = engine.padY + engine.pitchHeight * 0.68;
 engine.resolvePlayerOverlaps();
 assert(Math.hypot(
   spacingPair[0].x - spacingPair[1].x,
@@ -173,25 +195,25 @@ const crossAway = engine.players.find((player) => player.side === 'away' && play
 assert(crossHome && crossAway, 'Both teams must have outfield players for collision checks.');
 engine.players.forEach((player) => {
   if (player.id === crossHome.id || player.id === crossAway.id || player.role === 'GK') return;
-  player.x = 100; player.y = 100;
-  player.targetX = 100; player.targetY = 100;
+  player.x = engine.padX + 24; player.y = engine.padY + 24;
+  player.targetX = engine.padX + 24; player.targetY = engine.padY + 24;
 });
-crossHome.x = 520; crossHome.y = 340;
-crossAway.x = 520; crossAway.y = 340;
-crossHome.targetX = 520; crossHome.targetY = 340;
-crossAway.targetX = 520; crossAway.targetY = 340;
+crossHome.x = engine.padX + engine.pitchWidth * 0.50; crossHome.y = engine.padY + engine.pitchHeight * 0.68;
+crossAway.x = crossHome.x; crossAway.y = crossHome.y;
+crossHome.targetX = crossHome.x; crossHome.targetY = crossHome.y;
+crossAway.targetX = crossHome.x; crossAway.targetY = crossHome.y;
 engine.ball.ownerId = crossHome.id;
 engine.resolvePlayerOverlaps();
 assert(Math.hypot(crossHome.x - crossAway.x, crossHome.y - crossAway.y) >= 25,
   'Opposing players must not share the same marker coordinates.');
-assert(Math.hypot(crossHome.x - 520, crossHome.y - 340) <
-  Math.hypot(crossAway.x - 520, crossAway.y - 340),
+assert(Math.hypot(crossHome.x - (engine.padX + engine.pitchWidth * 0.50), crossHome.y - (engine.padY + engine.pitchHeight * 0.68)) <
+  Math.hypot(crossAway.x - (engine.padX + engine.pitchWidth * 0.50), crossAway.y - (engine.padY + engine.pitchHeight * 0.68)),
   'The ball carrier should retain more of their position during contact resolution.');
 
 const keeper = engine.players.find((player) => player.side === 'home' && player.role === 'GK');
 const striker = engine.players.find((player) => player.side === 'away' && player.role === 'ST');
-keeper.x = 140; keeper.y = 340;
-striker.x = 140; striker.y = 340;
+keeper.x = engine.padX + 26; keeper.y = engine.height / 2;
+striker.x = keeper.x; striker.y = keeper.y;
 const keeperPositionBefore = { x: keeper.x, y: keeper.y };
 engine.resolvePlayerOverlaps();
 assert.equal(keeper.x, keeperPositionBefore.x, 'Collision resolution must not drag the goalkeeper off their line.');
