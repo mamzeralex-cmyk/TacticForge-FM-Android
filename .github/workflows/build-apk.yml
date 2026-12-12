@@ -2267,7 +2267,11 @@ jobs:
               if (eventsPanelOuter && calendarPage) {
                 eventsPanelOuter.classList.add("tf-overview-events", "tf-schedule-panel");
                 var scheduleTitle = eventsPanelOuter.querySelector("h2");
-                if (scheduleTitle) scheduleTitle.textContent = "Расписание матчей · ближайшие игры";
+                var desiredScheduleTitle = "Расписание матчей · ближайшие игры";
+                // Avoid a childList mutation on every body observer callback.
+                if (scheduleTitle && scheduleTitle.textContent !== desiredScheduleTitle) {
+                  scheduleTitle.textContent = desiredScheduleTitle;
+                }
                 if (eventsPanelOuter.parentElement !== calendarPage) {
                   calendarPage.insertBefore(eventsPanelOuter, calendarPage.firstChild);
                 }
