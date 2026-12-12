@@ -3563,7 +3563,10 @@ jobs:
           test -s "$MAIN_ACTIVITY"
           test -s "$HELPER"
           grep -q "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)" "$MAIN_ACTIVITY"
+          grep -q "webView.webChromeClient = tfFileChooserClient" "$MAIN_ACTIVITY"
           grep -q "onShowFileChooser" "$HELPER"
+          grep -q "WebChromeClient.FileChooserParams.parseResult" "$HELPER"
+          grep -q "application/json" "$HELPER"
           grep -q "handleActivityResult" "$HELPER"
 
       - name: Configure persistent APK signing and version
