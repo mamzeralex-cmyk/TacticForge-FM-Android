@@ -1281,3 +1281,30 @@ body.tf-fm-has-rail .layout > main {
   body.tf-tactics-open #page-tactics .tft-controls { flex-basis:38px !important; height:38px !important; min-height:38px !important; max-height:38px !important; }
   body.tf-tactics-open #page-tactics .tft-actionbar button { min-height:23px !important; max-height:25px !important; }
 }
+
+
+/* Give the green tactical pitch more vertical room while keeping the squad and action bar aligned. */
+@media (orientation:landscape) and (max-height:520px) {
+  body.tf-tactics-open #page-tactics .tft-pitch {
+    flex:0 0 150px !important;
+    height:150px !important;
+    min-height:150px !important;
+    max-height:150px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    height:236px !important;
+    max-height:236px !important;
+  }
+}
+@media (orientation:landscape) and (max-height:400px) {
+  body.tf-tactics-open #page-tactics .tft-pitch {
+    flex-basis:136px !important;
+    height:136px !important;
+    min-height:136px !important;
+    max-height:136px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    height:220px !important;
+    max-height:220px !important;
+  }
+}
