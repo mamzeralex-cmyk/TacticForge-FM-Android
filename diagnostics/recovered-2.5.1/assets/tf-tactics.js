@@ -352,14 +352,14 @@
 
     $('#tft-bench-count', page).textContent = bench.length + ' игроков';
     $('#tft-bench-hint', page).textContent = selectedSlot
-      ? 'Выбрана позиция ' + selectedSlot + ' · нажми запасного для замены'
-      : 'Нажми игрока в старте, затем выбери запасного';
+      ? 'Замена на позицию ' + selectedSlot
+      : 'Выбери игрока в старте для замены';
     $('#tft-bench-list', page).innerHTML = bench.length ? bench.map((player, index) =>
       '<button type="button" class="tft-bench-player" data-tft-bench-player="' + esc(player.id) + '" title="Игрок на замене · нажми, чтобы выпустить на выбранную позицию">' +
       '<span class="tft-bench-number">' + (index + 1) + '</span>' +
       '<span class="tft-bench-player-info"><b>' + esc(player.name) + '</b>' +
       '<small>' + esc(player.primaryPosition || player.group || '—') + ' · ' + Number(player.age || 0) + ' лет · CA ' + Number(player.ca || 0) + '</small></span>' +
-      '<i class="tft-bench-status">ЗАПАС</i></button>'
+      '</button>'
     ).join('') : '<div class="tft-bench-empty">Нет запасных игроков</div>';
 
     $('#tft-squad-count', page).textContent = Object.values(t.lineup).filter(Boolean).length + ' / 11';

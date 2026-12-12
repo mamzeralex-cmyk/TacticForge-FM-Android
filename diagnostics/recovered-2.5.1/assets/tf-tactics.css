@@ -647,3 +647,165 @@ body.tf-fm-has-rail .layout > main {
   body.tf-tactics-open #page-tactics .tft-role-dialog{width:min(100%,320px);padding:11px}
   body.tf-tactics-open #page-tactics .tft-role-dialog h3{font-size:16px}
 }
+
+/* Fit starters and substitutes to the landscape viewport without clipping names */
+@media (orientation:landscape) and (max-height:760px) {
+  body.tf-tactics-open #page-tactics .tft-layout {
+    grid-template-columns:minmax(0,1.04fr) minmax(300px,.96fr) !important;
+    gap:6px !important;
+    align-items:stretch !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    display:flex !important;
+    flex-direction:column !important;
+    height:clamp(205px,43vh,285px) !important;
+    min-height:0 !important;
+    max-height:calc(100vh - 112px) !important;
+    overflow:hidden !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-header {
+    flex:0 0 auto !important;
+    min-height:31px !important;
+    padding:4px 7px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-content {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+    flex:1 1 auto !important;
+    min-height:0 !important;
+    gap:5px !important;
+    overflow:hidden !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-starters-panel,
+  body.tf-tactics-open #page-tactics .tft-substitutes-panel {
+    display:flex !important;
+    flex-direction:column !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:100% !important;
+    overflow:hidden !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-legend {
+    flex:0 0 auto !important;
+    grid-template-columns:25px minmax(0,1fr) !important;
+    gap:4px !important;
+    padding:4px 5px !important;
+    font-size:6px !important;
+    line-height:1.15 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-list,
+  body.tf-tactics-open #page-tactics .tft-bench-list {
+    flex:1 1 auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-row {
+    grid-template-columns:25px minmax(0,1fr) !important;
+    gap:4px !important;
+    min-height:29px !important;
+    padding:2px 4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-position-badge {
+    min-height:22px !important;
+    padding:2px !important;
+    font-size:6.5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-player-edit {
+    min-height:25px !important;
+    gap:1px !important;
+    padding:2px 5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-player-edit .tft-player-name {
+    font-size:7.2px !important;
+    line-height:1.15 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-player-edit small {
+    font-size:5.7px !important;
+    line-height:1.1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-player-edit>b {
+    font-size:5.8px !important;
+    line-height:1.1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-heading {
+    flex:0 0 auto !important;
+    padding:4px 5px 3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-hint {
+    flex:0 0 auto !important;
+    padding:3px 5px !important;
+    font-size:5.8px !important;
+    line-height:1.15 !important;
+    white-space:nowrap !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-list {
+    gap:3px !important;
+    padding:3px 4px 4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-player {
+    min-height:29px !important;
+    gap:5px !important;
+    padding:3px 5px !important;
+    border-radius:5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-number {
+    flex-basis:17px !important;
+    width:17px !important;
+    height:17px !important;
+    font-size:6.5px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-player-info {
+    gap:2px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-player-info>b {
+    font-size:7.2px !important;
+    line-height:1.1 !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-player-info>small {
+    font-size:5.8px !important;
+    line-height:1.1 !important;
+    white-space:nowrap !important;
+  }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  body.tf-tactics-open #page-tactics .tft-squad-card {
+    height:clamp(190px,42vh,235px) !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-content {
+    grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr) !important;
+    gap:4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-squad-row {
+    min-height:26px !important;
+    padding:2px 3px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-player-edit {
+    min-height:23px !important;
+    padding:2px 4px !important;
+  }
+  body.tf-tactics-open #page-tactics .tft-bench-player {
+    min-height:27px !important;
+  }
+}
+@media (orientation:landscape) and (min-height:761px) {
+  #page-tactics .tft-squad-card {
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+  }
+  #page-tactics .tft-squad-content {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    flex:1 1 auto;
+    min-height:0;
+  }
+  #page-tactics .tft-squad-list,
+  #page-tactics .tft-bench-list {
+    min-height:0;
+    overflow-y:auto;
+  }
+}
