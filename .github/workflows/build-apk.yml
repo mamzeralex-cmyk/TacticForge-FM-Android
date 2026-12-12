@@ -1756,7 +1756,6 @@ jobs:
               #tf-live-stage .tf-live-control-drawer > summary { min-height:28px; }
               #tf-live-stage .tf-cm-log { max-height:64px; }
             }
-            <style id="tf-match-compact-header-override">
             /* Compact match headers to keep the 2D pitch dominant, matching the supplied reference. */
             #tf-career-match-modal .tf-cm-topbar {
               gap: 5px !important;
@@ -1859,7 +1858,6 @@ jobs:
               #tf-live-stage .tf-cm-score { gap: 3px !important; padding: 1px 5px !important; font-size: 9px !important; }
               #tf-live-stage .tf-cm-status { font-size: 7px !important; max-width: 13% !important; }
             }
-            </style>
             .tf-live-tools {
               display: grid;
               grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -5938,11 +5936,11 @@ jobs:
               '#tf-live-stage:not(.hidden)',
               '#tf-live-stage .tf-cm-bar',
               '#tf-live-stage .tf-live-scroll-area',
-              'id="tf-match-compact-header-override"',
+              '#tf-career-match-modal .tf-cm-topbar {',
               '#tf-live-stage .tf-cm-bar > button',
               'min-height: 28px !important;',
               'max-width: clamp(34px, 11vw, 108px) !important;',
-              'text-overflow: ellipsis !important;'
+              'text-overflow: ellipsis !important;',
               'position: relative;',
               'modal.scrollTop = 0;',
               'liveScrollArea.scrollTop = 0;',
