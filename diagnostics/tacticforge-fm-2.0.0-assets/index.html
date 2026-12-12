@@ -35,21 +35,21 @@
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
 <button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
-<section class="page active" id="page-home"><div class="hero"><div><div class="pill">КАРЬЕРА · 2026/27</div><h1 id="welcome">Добро пожаловать в футбольный мир</h1><p class="muted" id="clubSummary">Выберите клуб и начните карьеру менеджера.</p><div class="row"><button id="nextDay">Следующий день ▶</button><button class="secondary" id="nextEvent">К следующему матчу</button></div></div><div class="panel"><h2>Моя команда</h2><label for="managedClub">Выбрать клуб</label><select id="managedClub"></select><div class="notice" id="nextFixture">Календарь готовится…</div><p class="muted">Дата движется независимо от реального времени. Карьеру можно продолжать после 2040 года.</p></div></div>
-<div class="metrics"><div class="metric"><small>Дата карьеры</small><b id="metricDate">01.07.2026</b><span class="muted" id="metricWeek">Неделя 1</span></div><div class="metric"><small>Игроков в базе</small><b id="metricPlayers">3 000+</b><span class="muted">Глобальная база</span></div><div class="metric"><small>Клубов</small><b id="metricClubs">120</b><span class="muted">6 чемпионатов</span></div><div class="metric"><small>Трансферное окно</small><b id="metricWindow">Открыто</b><span class="muted" id="windowDates">Лето · 01.07–31.08</span></div></div>
-
-<section class="tf-world-news-panel" aria-label="Новости футбольного мира">
+<section class="page active" id="page-home"><div class="hero"><div><div class="pill">КАРЬЕРА · 2026/27</div><h1 id="welcome">Добро пожаловать в футбольный мир</h1><p class="muted" id="clubSummary">Выберите клуб и начните карьеру менеджера.</p><div class="row"><button id="nextDay">Следующий день ▶</button><button class="secondary" id="nextEvent">К следующему матчу</button></div></div><section class="tf-world-news-panel tf-world-news-sidebar" aria-label="Новости футбольного мира">
  <div class="tf-world-news-header">
   <div><span class="tf-world-news-kicker">WORLD FOOTBALL · CAREER FEED</span><h2>Новости футбольного мира</h2>
-   <p>Результаты всех чемпионатов, трансферные сделки и события твоей карьеры.</p></div>
+   <p>Результаты чемпионатов, трансферы и события твоей карьеры.</p></div>
   <span id="worldNewsStatus" class="tf-world-news-status">Лента готовится</span>
  </div>
  <div class="tf-world-news-grid">
   <article id="worldNewsLead" class="tf-world-news-lead"><div class="tf-world-news-empty">Загружаем футбольные новости…</div></article>
   <div id="worldNewsList" class="tf-world-news-list"></div>
  </div>
- <div class="tf-world-news-footer"><span id="worldNewsCount">Новости сохраняются в карьере</span><span>Обновление после каждого игрового дня</span></div>
-</section>
+ <div class="tf-world-news-footer"><span id="worldNewsCount">Новости сохраняются в карьере</span><span>После каждого игрового дня</span></div>
+</section></div>
+<div class="metrics"><div class="metric"><small>Дата карьеры</small><b id="metricDate">01.07.2026</b><span class="muted" id="metricWeek">Неделя 1</span></div><div class="metric"><small>Игроков в базе</small><b id="metricPlayers">3 000+</b><span class="muted">Глобальная база</span></div><div class="metric"><small>Клубов</small><b id="metricClubs">120</b><span class="muted">6 чемпионатов</span></div><div class="metric"><small>Трансферное окно</small><b id="metricWindow">Открыто</b><span class="muted" id="windowDates">Лето · 01.07–31.08</span></div></div>
+
+
 <div class="panel"><h2>Ближайшие события</h2><div id="homeEvents"></div></div><div class="notice">Сохранение работает локально на устройстве. Не очищайте данные приложения, чтобы не потерять карьеру.</div></section>
 <section class="page" id="page-clubs"><div class="panel"><h2>Футбольные клубы · сезон 2026/27</h2><div class="toolbar"><select id="leagueFilter"><option value="all">Все чемпионаты</option></select><input id="clubSearch" placeholder="Поиск клуба, города, стадиона"></div><div id="clubsGrid" class="clubgrid"></div></div></section>
 <section class="page" id="page-squad"><div class="panel"><h2>База футболистов</h2><div class="toolbar"><select id="playerClubFilter"><option value="managed">Мой клуб</option><option value="all">Все игроки</option></select><input id="playerSearch" placeholder="Имя, позиция, национальность"></div><div class="notice">Реальные игроки отмечены значком ✓ и имеют источник проверки. Остальные записи в этой первой сборке являются сгенерированными игроками мира, а не выдаются за реальных футболистов.</div><div id="playerCount" class="muted"></div><div id="playersGrid" class="clubgrid"></div></div></section>
