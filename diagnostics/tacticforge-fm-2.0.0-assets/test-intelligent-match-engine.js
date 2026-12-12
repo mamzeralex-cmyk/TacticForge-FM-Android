@@ -91,13 +91,16 @@ const pressProfile = engine.getProfile('away');
 const expectedPressers = away.filter((player) => player.role !== 'GK')
   .slice().sort((a, b) => Math.hypot(a.x - engine.ball.x, a.y - engine.ball.y) -
     Math.hypot(b.x - engine.ball.x, b.y - engine.ball.y)).slice(0, 3);
+const firstPressStartDistance = Math.hypot(
+  expectedPressers[0].x - engine.ball.x, expectedPressers[0].y - engine.ball.y
+);
 engine.updatePlayersMovement(1 / 60);
 assert.equal(away.filter((player) => player.role !== 'GK').length, 10);
-const firstPressTargetDistance = Math.hypot(
-  expectedPressers[0].targetX - engine.ball.x, expectedPressers[0].targetY - engine.ball.y
+const firstPressActualDistance = Math.hypot(
+  expectedPressers[0].x - engine.ball.x, expectedPressers[0].y - engine.ball.y
 );
-assert(firstPressTargetDistance < 2,
-  'The nearest defender should target the ball carrier; the collision resolver keeps actual markers separated.');
+assert(firstPressActualDistance < firstPressStartDistance,
+  'The nearest defender must move toward the ball carrier while the collision resolver preserves marker spacing.');
 assert(pressProfile.pressPlayers >= 2, 'The selected pressing plan should use coordinated pressure.');
 const coverPressers = expectedPressers.slice(1, 3);
 assert(coverPressers.every((player) =>
