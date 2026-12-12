@@ -141,7 +141,7 @@ state.date = '2026-09-08';
 const advancedToBoundary = vm.runInContext('advanceToDate("2026-09-12")', context);
 assert.equal(advancedToBoundary, false, 'Batch advancement must report that the requested date was not reached.');
 assert.equal(state.date, "2026-09-09", "Batch advancement passed the user's fixture.");
-assert.equal(managed.played, false, 'Batch advancement auto-played the user's fixture.');
+assert.equal(managed.played, false, "Batch advancement auto-played the user's fixture.");
 assert.equal(neutral.played, false, 'Batch advancement processed same-day matches before the user match.');
 
 // Simulate the user completing the match. The rest of the matchday can now be processed.
