@@ -4951,6 +4951,20 @@ jobs:
                   # The source archive may store the canvas as generated markup rather than a literal tag.
                   return source
 
+              if label == "live scroll area reference":
+                  import re
+                  if re.search(r'\\bvar\\s+liveScrollArea\\s*=', source):
+                      return source
+                  match = re.search(
+                      r'(?m)^([ \\t]*)var\\s+liveStage\\s*=\\s*document\\.getElementById\\(\\"tf-live-stage\\"\\)\\s*;',
+                      source
+                  )
+                  if match:
+                      indent = match.group(1)
+                      insertion = "\\n" + indent + 'var liveScrollArea = document.getElementById("tfLiveScrollArea");'
+                      return source[:match.end()] + insertion + source[match.end():]
+                  raise SystemExit("Cannot locate the liveStage declaration to add its scroll area reference.")
+
               raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
 
           html = replace_match_ui_once(
