@@ -615,6 +615,49 @@ jobs:
               color: #f2f8ff !important;
               border: 1px solid #456987 !important;
             }
+            .top .topmeta .tf-top-actions {
+              display: flex !important;
+              align-items: center !important;
+              justify-content: flex-end !important;
+              gap: 7px !important;
+              flex: 0 0 auto !important;
+              margin-left: 9px !important;
+            }
+            .top .topmeta .tf-top-actions button {
+              display: inline-flex !important;
+              align-items: center !important;
+              justify-content: center !important;
+              min-height: 34px !important;
+              padding: 7px 11px !important;
+              border-radius: 9px !important;
+              font-size: 10px !important;
+              font-weight: 900 !important;
+              line-height: 1.15 !important;
+              white-space: nowrap !important;
+              box-shadow: 0 4px 12px rgba(0,0,0,.18);
+            }
+            .top .topmeta .tf-top-actions #nextDay {
+              background: linear-gradient(100deg,#35d69a,#58e4ae) !important;
+              color: #062b24 !important;
+              border: 1px solid #65e9b5 !important;
+            }
+            .top .topmeta .tf-top-actions #nextEvent {
+              background: #294966 !important;
+              color: #f2f8ff !important;
+              border: 1px solid #456987 !important;
+            }
+            .top .topmeta .tf-top-actions button[hidden] {
+              display: none !important;
+            }
+            @media (max-width: 860px) {
+              .top .topmeta .tf-top-actions { gap: 5px !important; margin-left: 4px !important; }
+              .top .topmeta .tf-top-actions button { min-height: 31px !important; padding: 6px 8px !important; font-size: 9px !important; }
+            }
+            @media (max-width: 620px) {
+              .top { flex-wrap: wrap !important; }
+              .top .topmeta { width: 100% !important; justify-content: flex-end !important; }
+              .top .topmeta .tf-top-actions { margin-left: auto !important; }
+            }
             #page-home .tf-overview-club-panel {
               display: flex !important;
               flex-direction: column !important;
@@ -2938,8 +2981,27 @@ jobs:
               if (copy && copy.parentElement === hero) copy.classList.add("tf-overview-copy");
               clubPanel.classList.add("tf-overview-club-panel");
 
+              // Move the existing live controls into the sticky header's right side.
+              // Moving the actual nodes preserves the app.js click handlers; never clone them.
               var actionRow = nextDay.parentElement;
-              if (actionRow && actionRow.contains(nextEvent)) actionRow.classList.add("tf-overview-actions");
+              var topMeta = document.querySelector(".top .topmeta");
+              if (!topMeta) return;
+              var topActions = topMeta.querySelector(".tf-top-actions");
+              if (!topActions) {
+                topActions = document.createElement("div");
+                topActions.className = "tf-top-actions";
+                topActions.setAttribute("aria-label", "Управление игровым временем и матчем");
+                topMeta.appendChild(topActions);
+              }
+              if (nextDay.parentElement !== topActions) topActions.appendChild(nextDay);
+              if (nextEvent.parentElement !== topActions) topActions.appendChild(nextEvent);
+              if (actionRow && actionRow !== topActions && actionRow.children.length === 0) {
+                actionRow.remove();
+              }
+              nextDay.title = "Перейти к следующему игровому дню";
+              nextDay.setAttribute("aria-label", "Следующий день");
+              nextEvent.title = "Доступно только в дату матча";
+              nextEvent.setAttribute("aria-label", "Открыть предматчевый центр в день матча");
 
               metrics.classList.add("tf-overview-metrics");
               ensureManagerBrief(home, metrics);
@@ -3318,11 +3380,28 @@ jobs:
               }, true);
             }
 
-            // Bind the real Next Match control explicitly. Do not intercept
-            // unrelated buttons or rely on matching visible button text.
+            // The match action is displayed by app.js only when the current
+            // career date exactly matches an unplayed fixture. It only opens the
+            // pre-match hub; it must never fast-forward or auto-play the fixture.
             var nextEventButton = document.getElementById("nextEvent");
             if (nextEventButton) {
               nextEventButton.addEventListener("click", function (ev) {
+                var api = window.TFGame;
+                var state = api && api.state;
+                var clubId = state && state.managedClubId;
+                var today = state && String(state.date || "");
+                var fixtures = state && state.schedule ? Object.values(state.schedule).flat() : [];
+                var fixtureToday = fixtures.some(function (match) {
+                  return !match.played && match.date === today &&
+                    (match.homeId === clubId || match.awayId === clubId);
+                });
+                if (!fixtureToday) {
+                  ev.preventDefault();
+                  ev.stopImmediatePropagation();
+                  nextEventButton.hidden = true;
+                  nextEventButton.disabled = true;
+                  return;
+                }
                 ev.preventDefault();
                 ev.stopImmediatePropagation();
                 showPreMatchHub(true, false);
