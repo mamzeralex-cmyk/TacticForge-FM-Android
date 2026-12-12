@@ -139,8 +139,8 @@ assert.equal(trainingDates.length, trainingBeforeBlock, 'Training must not be pr
 // Batch advancement to a date beyond the fixture must stop exactly on the matchday.
 state.date = '2026-09-08';
 const advancedToBoundary = vm.runInContext('advanceToDate("2026-09-12")', context);
-assert.equal(advancedToBoundary, true, 'Batch advancement should successfully reach the next match boundary.');
-assert.equal(state.date, '2026-09-09', 'Batch advancement passed the user's fixture.');
+assert.equal(advancedToBoundary, false, 'Batch advancement must report that the requested date was not reached.');
+assert.equal(state.date, "2026-09-09", "Batch advancement passed the user's fixture.");
 assert.equal(managed.played, false, 'Batch advancement auto-played the user's fixture.');
 assert.equal(neutral.played, false, 'Batch advancement processed same-day matches before the user match.');
 
@@ -152,7 +152,7 @@ const userResult = [managed.homeGoals, managed.awayGoals].join(':');
 const advancedOneDay = vm.runInContext('processDay()', context);
 assert.equal(advancedOneDay, true, 'The calendar should advance after the user fixture is completed.');
 assert.equal(state.date, '2026-09-10', 'The calendar did not resume after the user fixture.');
-assert.equal([managed.homeGoals, managed.awayGoals].join(':'), userResult, 'The user's match result was overwritten.');
+assert.equal([managed.homeGoals, managed.awayGoals].join(':'), userResult, "The user's match result was overwritten.");
 assert.equal(neutral.played, true, 'Other games on the same matchday were not simulated after completion.');
 
 const advancedAfterMatch = vm.runInContext('advanceToDate("2026-09-12")', context);

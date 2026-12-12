@@ -528,7 +528,7 @@ function advanceToDate(targetDate){
   }
   save();
   renderAll();
-  return state.date>=target;
+  return state.date>=requested;
 }
 function processDay(){
   const blockedFixture=getManagedFixtureOnDate(state.date);

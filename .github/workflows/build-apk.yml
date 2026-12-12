@@ -4683,7 +4683,7 @@ jobs:
             }
             save();
             renderAll();
-            return state.date >= target;
+            return state.date >= requested;
           }
           """
           if "function advanceToDate(targetDate)" not in app_js:
@@ -5187,6 +5187,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check "$ASSETS_DIR/app.js"
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js "$ASSETS_DIR/app.js" "$ASSETS_DIR/index.html" "$ASSETS_DIR/tf-manager-profile.js"
 
       - name: Verify native WebView file chooser
