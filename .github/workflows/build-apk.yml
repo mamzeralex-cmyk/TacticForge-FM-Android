@@ -5368,7 +5368,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.7.0-matchday-widefield' not in match_engine_js:
+          if '0.8.0-defensive-balance' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',
