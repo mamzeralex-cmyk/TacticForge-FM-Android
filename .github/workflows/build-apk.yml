@@ -3954,6 +3954,15 @@ jobs:
               raise SystemExit("FM rail does not preserve the inbox unread counter.")
           if "window.TFTactics.open()" not in html:
               raise SystemExit("The dedicated left-rail tactics button is not connected to the tactical workspace.")
+          if 'saveRailButton.insertAdjacentElement("afterend", navTactics)' not in html:
+              raise SystemExit("Tactics is not placed third in the left navigation after Save.")
+          if "tf-tactics-nav-icon" not in html:
+              raise SystemExit("The tactical board sidebar icon is missing.")
+          tactics_css_text = (assets / "tf-tactics.css").read_text(encoding="utf-8")
+          if "@media (orientation:landscape) and (max-height:760px)" not in tactics_css_text:
+              raise SystemExit("Compact landscape tactical layout rules are missing.")
+          if ".tft-squad-row { grid-template-columns:34px" not in tactics_css_text:
+              raise SystemExit("Compact squad row rules are missing.")
           if "tf:tactics-applied" not in html or "tf:tactics-open" not in html:
               raise SystemExit("Tactical workspace events are not connected to the match hub.")
           if "buildTacticalMatchPlayers" not in html or "homePlayers: managerStartingXI" not in html:
