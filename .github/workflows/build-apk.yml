@@ -4946,27 +4946,10 @@ jobs:
                           return source.replace("</body>", hud_override + "\\n</body>", 1)
                       return source + "\\n" + hud_override
 
-              if label == "live scroll area opening":
-                  import re
-                  if 'id="tfLiveScrollArea"' in source or "id='tfLiveScrollArea'" in source:
-                      return source
-                  canvas = list(re.finditer(r'<canvas\b(?=[^>]*\bid="tfCareerCanvas")[^>]*>', source, re.I))
-                  if len(canvas) == 1:
-                      return source[:canvas[0].start()] + '<div id="tfLiveScrollArea" class="tf-live-scroll-area">\n' + source[canvas[0].start():]
-                  raise SystemExit("Cannot safely locate the unique live match canvas for scroll wrapper; found " + str(len(canvas)))
-
-              if label == "live scroll area closing":
-                  import re
-                  if source.count('id="tfLiveScrollArea"') != 1 and source.count("id='tfLiveScrollArea'") != 1:
-                      return source
-                  if source.count('id="tfLiveLog"') + source.count("id='tfLiveLog'") == 1:
-                      log_start = re.search(r'<div\b(?=[^>]*\bid="tfLiveLog")[^>]*>', source, re.I)
-                      if log_start:
-                          log_end = re.search(r"</div\s*>", source[log_start.end():], re.I)
-                          if log_end:
-                              end = log_start.end() + log_end.end()
-                              return source[:end] + "\n</div>" + source[end:]
-                  raise SystemExit("Cannot safely locate the live match log closing element for scroll wrapper.")
+              if label == "live scroll area opening" or label == "live scroll area closing":
+                  # Build the scroll wrapper from the live DOM in the script below.
+                  # The source archive may store the canvas as generated markup rather than a literal tag.
+                  return source
 
               raise SystemExit("Expected exactly one match UI source for " + label + ", found " + str(count))
 
@@ -5040,7 +5023,30 @@ jobs:
           live_scroll_reset_marker = "if (liveStage) liveStage.scrollTop = 0;"
           if html.count(live_scroll_reset_marker) < 2:
               raise SystemExit("Live match viewport reset hooks are missing.")
-          html = html.replace(live_scroll_reset_marker, "if (liveScrollArea) liveScrollArea.scrollTop = 0;")
+          html = html.replace(
+              live_scroll_reset_marker,
+              "if (liveScrollArea) liveScrollArea.scrollTop = 0; else if (liveStage) liveStage.scrollTop = 0;"
+          )
+
+          canvas_ref_marker = 'var canvas = document.getElementById("tfCareerCanvas");'
+          if html.count(canvas_ref_marker) != 1:
+              raise SystemExit("Expected exactly one live match canvas reference for dynamic scroll wrapper.")
+          dynamic_scroll_wrapper = """var canvas = document.getElementById("tfCareerCanvas");
+          if (!liveScrollArea && canvas && canvas.parentNode) {
+            liveScrollArea = document.createElement("div");
+            liveScrollArea.id = "tfLiveScrollArea";
+            liveScrollArea.className = "tf-live-scroll-area";
+            var liveScrollParent = canvas.parentNode;
+            liveScrollParent.insertBefore(liveScrollArea, canvas);
+            var liveScrollNode = canvas;
+            while (liveScrollNode) {
+              var nextLiveScrollNode = liveScrollNode.nextSibling;
+              liveScrollArea.appendChild(liveScrollNode);
+              if (liveScrollNode === logEl) break;
+              liveScrollNode = nextLiveScrollNode;
+            }
+          }"""
+          html = html.replace(canvas_ref_marker, dynamic_scroll_wrapper, 1)
 
           html = replace_match_ui_once(
               html,
@@ -5664,8 +5670,8 @@ jobs:
               'formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture)',
               'snap.score[matchOrder.homeSide]',
               'snap.stats[matchOrder.homeSide]',
-              'id="tfLiveScrollArea"',
-              'class="tf-live-scroll-area"',
+              'liveScrollArea.id = "tfLiveScrollArea"',
+              'liveScrollArea.className = "tf-live-scroll-area"',
               'if (liveScrollArea) liveScrollArea.scrollTop = 0;'
           ):
               if match_ui_marker not in html:
