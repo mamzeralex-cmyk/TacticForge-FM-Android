@@ -3290,13 +3290,13 @@ jobs:
           html = index_path.read_text(encoding="utf-8")
           if 'id="tf-career-match-script"' not in html:
               if "</body>" in html:
-                  html = html.replace("</body>", career_block + "\\n</body>", 1)
+                  html = html.replace("</body>", career_block + "\n</body>", 1)
               else:
                   html += career_block
               print("Restored missing FM rail and match integration.")
           if 'id="tf-start-menu"' not in html:
               if "</body>" in html:
-                  html = html.replace("</body>", menu_block + "\\n</body>", 1)
+                  html = html.replace("</body>", menu_block + "\n</body>", 1)
               else:
                   html += menu_block
               print("Injected TacticForge FM start menu into:", index_path)
