@@ -1,5 +1,5 @@
 name: TacticForge FM APK Build
-# Trigger one APK build to verify the FM-style player dossier
+# Trigger one APK build to verify defensive balance and match controls
 
 on:
   push:
@@ -5449,7 +5449,11 @@ jobs:
               'canvas.addEventListener("click", handleCanvasPlayerTap)',
               'function buildTacticalMatchBench(tacticalPlan, selectedXI)',
               'availableBench = buildTacticalMatchBench(selectedTacticalPlan, managerStartingXI)',
-              'Замены: " + substitutionsUsed + "/5 · запасных: " + availableBench.length'
+              'Замены: " + substitutionsUsed + "/5 · запасных: " + availableBench.length',
+              'if (applySubBtn) applySubBtn.addEventListener("click", applySubstitution);',
+              'if (applyLiveTacticBtn) applyLiveTacticBtn.addEventListener("click", applyLiveTactic);',
+              'var identityParts = ["#" + selected.number, playerName];',
+              'identityParts.join(" · ")'
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
