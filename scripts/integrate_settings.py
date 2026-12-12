@@ -83,7 +83,7 @@ def main() -> None:
         raise SystemExit('Settings must appear exactly once in the primary navigation order.')
     print('Settings page integrated: navigation, preferences, backup controls and local-only reset.')
 
-SETTINGS_CSS = r"""
+SETTINGS_CSS = r"""#page-settings { padding:2px; }
 #page-settings .tf-settings-shell { max-width:1120px; margin:0 auto; }
 #page-settings .tf-settings-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin:0 0 14px; padding:4px 2px; }
 #page-settings .tf-settings-kicker { color:#68bce8; font:800 9px/1.2 system-ui,sans-serif; letter-spacing:.16em; text-transform:uppercase; }
@@ -133,7 +133,7 @@ html.tf-reduced-motion *,html.tf-reduced-motion *::before,html.tf-reduced-motion
 }
 """
 
-SETTINGS_JS = r"""
+SETTINGS_JS = r"""(function () {
   "use strict";
   var reducedKey = "tf_reduce_motion";
   var compactKey = "tf_compact_ui";
@@ -209,7 +209,7 @@ SETTINGS_JS = r"""
   syncControls();
 """
 
-SETTINGS_PAGE = r'''
+SETTINGS_PAGE = r'''<section class="page" id="page-settings" aria-label="Настройки игры">
   <div class="tf-settings-shell">
     <div class="tf-settings-heading">
       <div>
