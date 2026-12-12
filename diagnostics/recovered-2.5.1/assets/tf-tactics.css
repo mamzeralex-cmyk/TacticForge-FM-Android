@@ -226,3 +226,45 @@
   .tft-report-columns { gap:8px; }
   .tft-report-columns ul { margin:3px 0; font-size:7px; }
 }
+
+
+/* The shared FM rail is fixed to the viewport; shift the complete game canvas clear of it. */
+body.tf-fm-has-rail > .app {
+  box-sizing:border-box !important;
+  width:100% !important;
+  max-width:none !important;
+  margin:0 !important;
+  padding-left:84px !important;
+  padding-right:12px !important;
+}
+body.tf-fm-has-rail .layout {
+  grid-template-columns:minmax(0,1fr) !important;
+  min-width:0 !important;
+}
+body.tf-fm-has-rail .layout > main {
+  min-width:0 !important;
+  width:100% !important;
+}
+#tfCareerNavGroup > .nav.tf-fm-native-nav {
+  width:66px !important;
+  min-width:66px !important;
+  max-width:66px !important;
+  flex:0 0 auto !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+#tf-fm-rail {
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+}
+@media (max-width:760px) {
+  body.tf-fm-has-rail > .app {
+    padding-left:78px !important;
+    padding-right:8px !important;
+  }
+}
