@@ -642,11 +642,9 @@ jobs:
               color: #062b24 !important;
               border: 1px solid #65e9b5 !important;
             }
-            /* The top dashboard keeps one primary action only; matches remain available from the Match section. */
-            #page-home #nextEvent,
-            .top .topmeta .tf-top-actions #nextEvent {
-              display: none !important;
-            }
+            /* The next-match action belongs to the top-right of the match panel. */
+            #page-home .tf-match-next-button { display: inline-flex !important; }
+            #page-home .tf-match-next-button[hidden] { display: none !important; }
             .top .topmeta .tf-top-actions button[hidden] {
               display: none !important;
             }
@@ -2310,7 +2308,84 @@ jobs:
                         @media (max-width:719px) {
                           #tfPlayerProfileScreen .tf-player-insights { grid-template-columns:1fr 1fr; }
                           #tfPlayerProfileScreen .tf-player-insight-summary { grid-column:1 / -1; min-height:58px; }
-                        }
+                        }            /* Match-first overview: exactly two aligned panels, no metrics or extra dashboard cards. */
+            #page-home .tf-overview-dashboard {
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+              align-items:stretch !important;
+              gap:12px !important;
+              min-height:390px !important;
+              margin:0 !important;
+              padding:12px !important;
+              border:1px solid #34536f !important;
+              border-radius:15px !important;
+              background:linear-gradient(140deg,#102b43 0%,#142c45 55%,#0b1c2f 100%) !important;
+            }
+            #page-home .tf-overview-match-card {
+              display:flex !important;
+              flex-direction:column !important;
+              justify-content:space-between !important;
+              min-width:0 !important;
+              min-height:360px !important;
+              padding:17px !important;
+              border:1px solid #365a77 !important;
+              border-radius:12px !important;
+              background:radial-gradient(circle at 12% 0%,rgba(54,130,171,.2),transparent 42%),linear-gradient(150deg,#10283e,#0b1b2d) !important;
+            }
+            #page-home .tf-match-panel-header {
+              display:flex !important;
+              align-items:flex-start !important;
+              justify-content:space-between !important;
+              gap:10px !important;
+              width:100% !important;
+              margin:0 0 15px !important;
+            }
+            #page-home .tf-match-kicker { display:block !important; margin:0 0 5px !important; color:#75cbb8 !important; font-size:8px !important; font-weight:950 !important; letter-spacing:.15em !important; }
+            #page-home .tf-match-panel-header h2 { margin:0 !important; color:#f0f6ff !important; font-size:clamp(18px,2vw,25px) !important; line-height:1.15 !important; font-weight:900 !important; }
+            #page-home .tf-match-next-button {
+              display:inline-flex !important; flex:0 0 auto !important; align-items:center !important; justify-content:center !important;
+              min-height:32px !important; max-width:46% !important; margin:0 !important; padding:6px 10px !important;
+              border:1px solid #456987 !important; border-radius:8px !important; background:linear-gradient(140deg,#254762,#1a354e) !important;
+              color:#e7f2ff !important; font-size:9px !important; font-weight:900 !important; line-height:1.2 !important;
+              white-space:normal !important; box-shadow:0 4px 10px rgba(0,0,0,.15) !important;
+            }
+            #page-home .tf-match-next-button:disabled { opacity:.68 !important; cursor:default !important; }
+            #page-home .tf-match-next-button[hidden] { display:none !important; }
+            #page-home .tf-next-match-content { display:flex !important; flex:1 1 auto !important; flex-direction:column !important; justify-content:center !important; min-width:0 !important; min-height:0 !important; }
+            #page-home .tf-next-match-meta { display:flex !important; align-items:center !important; justify-content:center !important; flex-wrap:wrap !important; gap:7px !important; margin:0 0 18px !important; }
+            #page-home .tf-next-match-meta span { padding:5px 8px !important; border:1px solid rgba(98,151,190,.25) !important; border-radius:20px !important; background:rgba(22,51,75,.72) !important; color:#c8daea !important; font-size:9px !important; font-weight:850 !important; line-height:1.2 !important; }
+            #page-home .tf-next-match-meta .tf-match-countdown { border-color:rgba(71,195,151,.32) !important; background:rgba(39,112,89,.18) !important; color:#8ee2bb !important; }
+            #page-home .tf-fixture-teams { display:grid !important; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important; align-items:center !important; gap:8px !important; width:100% !important; }
+            #page-home .tf-fixture-team { display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; min-width:0 !important; min-height:142px !important; padding:12px 8px !important; border:1px solid rgba(87,139,176,.25) !important; border-radius:10px !important; background:linear-gradient(145deg,rgba(26,60,86,.74),rgba(12,31,49,.92)) !important; text-align:center !important; }
+            #page-home .tf-fixture-team.is-away { background:linear-gradient(145deg,rgba(25,65,66,.64),rgba(12,31,49,.92)) !important; }
+            #page-home .tf-team-side { color:#7f9db8 !important; font-size:7px !important; font-weight:950 !important; letter-spacing:.12em !important; }
+            #page-home .tf-team-mark { display:flex !important; align-items:center !important; justify-content:center !important; width:56px !important; height:56px !important; margin:9px 0 !important; border:1px solid rgba(125,190,224,.35) !important; border-radius:50% !important; background:linear-gradient(145deg,#285b7a,#173750) !important; color:#f0f8ff !important; font-size:15px !important; font-weight:950 !important; box-shadow:0 5px 14px rgba(0,0,0,.2) !important; }
+            #page-home .tf-fixture-team.is-away .tf-team-mark { border-color:rgba(107,201,164,.32) !important; background:linear-gradient(145deg,#2b7666,#174638) !important; }
+            #page-home .tf-fixture-team strong { display:block !important; max-width:100% !important; color:#edf5ff !important; font-size:clamp(11px,1.25vw,16px) !important; font-weight:900 !important; line-height:1.2 !important; overflow-wrap:anywhere !important; }
+            #page-home .tf-fixture-versus { color:#8baac4 !important; font-size:12px !important; font-weight:950 !important; letter-spacing:.08em !important; }
+            #page-home .tf-next-match-venue { display:flex !important; flex-direction:column !important; align-items:center !important; gap:3px !important; margin:15px 0 0 !important; padding:10px !important; border:1px solid rgba(91,140,175,.22) !important; border-radius:8px !important; background:rgba(7,22,36,.48) !important; text-align:center !important; }
+            #page-home .tf-venue-label { color:#7594ad !important; font-size:7px !important; font-weight:950 !important; letter-spacing:.12em !important; }
+            #page-home .tf-next-match-venue strong { color:#dceaf7 !important; font-size:10px !important; font-weight:850 !important; }
+            #page-home .tf-next-match-venue small { color:#88a2ba !important; font-size:8px !important; }
+            #page-home .tf-next-match-empty { display:flex !important; align-items:center !important; justify-content:center !important; flex:1 1 auto !important; min-height:150px !important; padding:18px !important; border:1px dashed rgba(102,144,177,.28) !important; border-radius:10px !important; color:#8da7c0 !important; font-size:11px !important; text-align:center !important; }
+            #page-home .tf-match-time-controls { display:none !important; }
+            #page-home .tf-world-news-sidebar { display:flex !important; flex-direction:column !important; width:100% !important; height:100% !important; min-width:0 !important; min-height:360px !important; margin:0 !important; padding:13px !important; border-radius:12px !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-header { display:flex !important; flex:0 0 auto !important; align-items:center !important; justify-content:space-between !important; gap:7px !important; margin:0 0 10px !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-header h2 { font-size:clamp(16px,1.7vw,21px) !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-grid { display:flex !important; flex:1 1 auto !important; flex-direction:column !important; gap:8px !important; min-height:0 !important; overflow:hidden !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-lead { flex:0 0 42% !important; min-height:112px !important; padding:10px !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-list { display:grid !important; flex:1 1 auto !important; grid-template-columns:minmax(0,1fr) !important; align-content:start !important; min-height:0 !important; overflow-y:auto !important; overscroll-behavior:contain !important; gap:6px !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-item { padding:7px 9px !important; }
+            #page-home .tf-world-news-sidebar .tf-world-news-item p { -webkit-line-clamp:2 !important; }
+            @media (orientation:landscape) and (min-width:600px) {
+              #page-home .tf-overview-dashboard { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; min-height:390px !important; gap:12px !important; }
+              #page-home .tf-overview-match-card, #page-home .tf-world-news-sidebar { min-height:360px !important; }
+            }
+            @media (max-width:599px) and (orientation:portrait) {
+              #page-home .tf-overview-dashboard { grid-template-columns:minmax(0,1fr) !important; min-height:0 !important; }
+              #page-home .tf-overview-match-card, #page-home .tf-world-news-sidebar { min-height:320px !important; }
+            }
+
             
           </style>
 
@@ -3388,23 +3463,18 @@ jobs:
               var home = document.getElementById("page-home");
               if (!home) return;
               var hero = home.querySelector(".hero");
-              var welcome = home.querySelector("#welcome");
-              var summary = home.querySelector("#clubSummary");
+              var matchPanel = home.querySelector(".tf-overview-match-panel");
+              var newsPanel = home.querySelector(".tf-world-news-sidebar");
               var nextDay = home.querySelector("#nextDay");
               var nextEvent = home.querySelector("#nextEvent");
-              var clubPanel = home.querySelector(".hero > .panel");
-              var metrics = home.querySelector(".metrics");
-              var eventsPanel = home.querySelector("#homeEvents");
-              if (!hero || !welcome || !summary || !nextDay || !nextEvent || !clubPanel || !metrics || !eventsPanel) return;
+              if (!hero || !matchPanel || !newsPanel || !nextDay || !nextEvent) return;
 
               home.classList.add("tf-overview-page");
               hero.classList.add("tf-overview-dashboard");
-              var copy = welcome.parentElement;
-              if (copy && copy.parentElement === hero) copy.classList.add("tf-overview-copy");
-              clubPanel.classList.add("tf-overview-club-panel");
+              matchPanel.classList.add("tf-overview-match-card");
 
-              // Move the existing live controls into the sticky header's right side.
-              // Moving the actual nodes preserves the app.js click handlers; never clone them.
+              // Keep Next Day in the sticky header, while the match action stays
+              // in the upper-right corner of the nearest-match panel.
               var actionRow = nextDay.parentElement;
               var topMeta = document.querySelector(".top .topmeta");
               if (!topMeta) return;
@@ -3412,38 +3482,15 @@ jobs:
               if (!topActions) {
                 topActions = document.createElement("div");
                 topActions.className = "tf-top-actions";
-                topActions.setAttribute("aria-label", "Управление игровым временем и матчем");
+                topActions.setAttribute("aria-label", "Переход к следующему игровому дню");
                 topMeta.appendChild(topActions);
               }
               if (nextDay.parentElement !== topActions) topActions.appendChild(nextDay);
-              if (nextEvent.parentElement !== topActions) topActions.appendChild(nextEvent);
-              if (actionRow && actionRow !== topActions && actionRow.children.length === 0) {
-                actionRow.remove();
-              }
+              if (actionRow && actionRow !== topActions && actionRow.children.length === 0) actionRow.remove();
               nextDay.title = "Перейти к следующему игровому дню";
               nextDay.setAttribute("aria-label", "Следующий день");
-              nextEvent.title = "Доступно только в дату матча";
-              nextEvent.setAttribute("aria-label", "Открыть предматчевый центр в день матча");
-
-              metrics.classList.add("tf-overview-metrics");
-              ensureManagerBrief(home, metrics);
-              var eventsPanelOuter = eventsPanel.closest(".panel");
-              var calendarPage = document.getElementById("page-calendar");
-              if (eventsPanelOuter && calendarPage) {
-                eventsPanelOuter.classList.add("tf-overview-events", "tf-schedule-panel");
-                var scheduleTitle = eventsPanelOuter.querySelector("h2");
-                var desiredScheduleTitle = "Расписание матчей · ближайшие игры";
-                // Avoid a childList mutation on every body observer callback.
-                if (scheduleTitle && scheduleTitle.textContent !== desiredScheduleTitle) {
-                  scheduleTitle.textContent = desiredScheduleTitle;
-                }
-                if (eventsPanelOuter.parentElement !== calendarPage) {
-                  calendarPage.insertBefore(eventsPanelOuter, calendarPage.firstChild);
-                }
-              }
-
-              var safety = home.querySelector(":scope > .notice");
-              if (safety) safety.classList.add("tf-overview-safety");
+              nextEvent.title = "Открыть предматчевый центр в день матча";
+              nextEvent.setAttribute("aria-label", "Следующий матч");
             }
 
             function restoreNewCareerClubPicker() {
