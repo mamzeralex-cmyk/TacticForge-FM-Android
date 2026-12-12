@@ -1808,6 +1808,8 @@ jobs:
             var matchCounter = 0;
             var currentRival = RIVALS[0];
             var currentClub = "Arsenal";
+            var currentCareerFixture = null;
+            var careerFixtureFinalized = false;
             var engineMatchCounter = -1;
             var substitutionsUsed = 0;
             var availableBench = [];
@@ -1900,23 +1902,13 @@ jobs:
                 var world = typeof api.getWorld === "function" ? api.getWorld() : null;
                 var clubs = Array.isArray(state.clubs) ? state.clubs : (world && Array.isArray(world.clubs) ? world.clubs : []);
                 var club = clubs.find(function (item) { return item.id === state.managedClubId; });
+                var league = club && ((state.leagues || []).find(function (item) { return item.id === club.leagueId; }));
                 var rawDate = String(state.date || "2026-07-01");
-                var dateParts = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                var dateParts = rawDate.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
                 var dateStr = dateParts ? dateParts[3] + "." + dateParts[2] + "." + dateParts[1] : "01.07.2026";
-                return { club: club ? club.name : "Клуб не выбран", dateStr: dateStr };
+                return { club: club ? club.name : "Клуб не выбран", dateStr: dateStr, leagueName: league ? league.name : (club && club.league) || "Чемпионат" };
               }
-              var bodyText = (document.body && document.body.innerText) || "";
-              var lines = bodyText.split(/\r?\n/).map(function (item) { return item.trim(); }).filter(Boolean);
-              var fallbackClub = "Клуб не выбран";
-              for (var i = 0; i < lines.length; i++) {
-                if (lines[i].indexOf("·") !== -1 && lines[i].indexOf("КАРЬЕРА") === -1 && lines[i].indexOf("WORLD DATABASE") === -1) {
-                  var parts = lines[i].split("·");
-                  var candidate = parts[0].trim();
-                  if (candidate && candidate.length <= 40) { fallbackClub = candidate; break; }
-                }
-              }
-              var dateMatch = bodyText.match(/\b\d{2}\.\d{2}\.20\d{2}\b/);
-              return { club: fallbackClub, dateStr: dateMatch ? dateMatch[0] : "01.07.2026" };
+              return { club: "Клуб не выбран", dateStr: "01.07.2026", leagueName: "Чемпионат" };
             }
 
             function renderFormBadges(container, arr) {
@@ -1931,15 +1923,139 @@ jobs:
               }
             }
 
+            function getNextCareerFixture() {
+              var api = window.TFGame;
+              var state = api && api.state;
+              if (!state || !state.schedule || !state.managedClubId) return null;
+              var candidates = [];
+              Object.keys(state.schedule).forEach(function (leagueId) {
+                var games = state.schedule[leagueId] || [];
+                games.forEach(function (match) {
+                  if (!match.played && (match.homeId === state.managedClubId || match.awayId === state.managedClubId) &&
+                      String(match.date) >= String(state.date)) {
+                    candidates.push(match);
+                  }
+                });
+              });
+              candidates.sort(function (a, b) {
+                return String(a.date).localeCompare(String(b.date));
+              });
+              if (!candidates.length) return null;
+
+              var match = candidates[0];
+              var clubs = Array.isArray(state.clubs) ? state.clubs :
+                (typeof api.getWorld === "function" && api.getWorld().clubs ? api.getWorld().clubs : []);
+              var homeClub = clubs.find(function (club) { return club.id === match.homeId; });
+              var awayClub = clubs.find(function (club) { return club.id === match.awayId; });
+              var league = (state.leagues || []).find(function (item) { return item.id === match.leagueId; });
+              if (!homeClub || !awayClub) return null;
+              var managedIsHome = match.homeId === state.managedClubId;
+              return {
+                id: match.id,
+                leagueId: match.leagueId,
+                leagueName: league ? league.name : (homeClub.league || "Чемпионат"),
+                date: String(match.date),
+                homeId: match.homeId,
+                awayId: match.awayId,
+                homeName: homeClub.name,
+                awayName: awayClub.name,
+                homeStadium: homeClub.stadium || "Стадион не указан",
+                opponentName: managedIsHome ? awayClub.name : homeClub.name,
+                managedIsHome: managedIsHome
+              };
+            }
+
+            function prepareNextCareerFixture(advanceToMatchDay) {
+              var api = window.TFGame;
+              var fixture = getNextCareerFixture();
+              if (!fixture) {
+                currentCareerFixture = null;
+                careerFixtureFinalized = false;
+                return null;
+              }
+              if (advanceToMatchDay && api && typeof api.advanceDay === "function") {
+                var safety = 0;
+                while (api.state && String(api.state.date) < fixture.date && safety < 400) {
+                  api.advanceDay();
+                  safety += 1;
+                }
+                fixture = getNextCareerFixture();
+              }
+              currentCareerFixture = fixture;
+              careerFixtureFinalized = false;
+              return fixture;
+            }
+
+            function formatCareerFixtureDate(value) {
+              var parts = String(value || "").match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+              return parts ? parts[3] + "." + parts[2] + "." + parts[1] : String(value || "—");
+            }
+
+            function finalizeCareerFixture(snapshot) {
+              if (careerFixtureFinalized || !currentCareerFixture || !snapshot || !snapshot.score) return false;
+              var api = window.TFGame;
+              var state = api && api.state;
+              if (!state || !state.schedule || !state.standings) return false;
+              var games = state.schedule[currentCareerFixture.leagueId] || [];
+              var fixture = games.find(function (match) { return match.id === currentCareerFixture.id; });
+              if (!fixture || fixture.played) {
+                careerFixtureFinalized = true;
+                return false;
+              }
+
+              var managedGoals = Number(snapshot.score.home) || 0;
+              var opponentGoals = Number(snapshot.score.away) || 0;
+              fixture.homeGoals = currentCareerFixture.managedIsHome ? managedGoals : opponentGoals;
+              fixture.awayGoals = currentCareerFixture.managedIsHome ? opponentGoals : managedGoals;
+              fixture.played = true;
+
+              var leagueTable = state.standings[fixture.leagueId] || {};
+              var homeStats = leagueTable[fixture.homeId];
+              var awayStats = leagueTable[fixture.awayId];
+              if (homeStats && awayStats) {
+                homeStats.played += 1;
+                awayStats.played += 1;
+                homeStats.gf += fixture.homeGoals;
+                homeStats.ga += fixture.awayGoals;
+                awayStats.gf += fixture.awayGoals;
+                awayStats.ga += fixture.homeGoals;
+                if (fixture.homeGoals > fixture.awayGoals) {
+                  homeStats.w += 1; homeStats.pts += 3; awayStats.l += 1;
+                } else if (fixture.homeGoals < fixture.awayGoals) {
+                  awayStats.w += 1; awayStats.pts += 3; homeStats.l += 1;
+                } else {
+                  homeStats.d += 1; awayStats.d += 1;
+                  homeStats.pts += 1; awayStats.pts += 1;
+                }
+              }
+
+              careerFixtureFinalized = true;
+              if (typeof api.save === "function") api.save();
+              // Advance beyond the match date; already-played fixture is skipped by the day simulator.
+              if (typeof api.advanceDay === "function") api.advanceDay();
+              pushLog("Матч в календаре сохранён: " + fixture.homeGoals + " : " + fixture.awayGoals);
+              return true;
+            }
+
             function populatePreMatchHub() {
               var info = detectCareerInfo();
               currentClub = info.club;
-              currentRival = RIVALS[(Math.max(1, matchCounter) - 1) % RIVALS.length];
+              var fixture = currentCareerFixture || getNextCareerFixture();
+              var rivalTemplate = RIVALS[(Math.max(1, matchCounter) - 1) % RIVALS.length];
+              currentRival = Object.assign({}, rivalTemplate);
+              if (fixture) currentRival.name = fixture.opponentName;
+              var fixtureDate = fixture ? formatCareerFixtureDate(fixture.date) : info.dateStr;
+              var competition = fixture ? fixture.leagueName : (info.leagueName || "Чемпионат");
+              var venue = fixture ? fixture.homeStadium + (fixture.managedIsHome ? " · Дома" : " · В гостях") : "Стадион не указан";
               var hForm = FORMS[(Math.max(1, matchCounter) - 1) % FORMS.length];
               var aForm = FORMS[matchCounter % FORMS.length];
 
               if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Pre-Match Hub";
-              if (hubHeaderDate) hubHeaderDate.textContent = info.dateStr + " · Premier League";
+              if (hubHeaderDate) hubHeaderDate.textContent = fixtureDate + " · " + competition;
+              var competitionEl = document.getElementById("tfHubComp");
+              if (competitionEl) competitionEl.textContent = String(competition).toUpperCase() + " · PRE-MATCH HUB";
+              var stadiumEl = document.getElementById("tfHubStadium");
+              if (stadiumEl) stadiumEl.textContent = venue;
               if (hubHomeName) hubHomeName.textContent = currentClub;
               if (hubAwayName) hubAwayName.textContent = currentRival.name;
               if (homeEl) homeEl.textContent = currentClub;
@@ -1962,6 +2078,7 @@ jobs:
               stopLoop();
               if (advanceMatch) matchCounter += 1;
               else if (matchCounter === 0) matchCounter = 1;
+              prepareNextCareerFixture(!!advanceMatch);
               populatePreMatchHub();
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
@@ -2015,7 +2132,20 @@ jobs:
               lastTs = now;
               if (engine) {
                 engine.step(dt * speed);
-                syncHud(engine.getSnapshot());
+                var snapshot = engine.getSnapshot();
+                syncHud(snapshot);
+                if (engine.statusText === "Матч завершён" || (snapshot && snapshot.statusText === "Матч завершён")) {
+                  running = false;
+                  stopLoop();
+                  if (toggleBtn) {
+                    toggleBtn.disabled = true;
+                    toggleBtn.textContent = "Матч завершён";
+                  }
+                  if (speedBtn) speedBtn.disabled = true;
+                  finalizeCareerFixture(snapshot);
+                  if (statusEl) statusEl.textContent = "Матч завершён";
+                  return;
+                }
               }
               rafId = requestAnimationFrame(stepFrame);
             }
@@ -2102,7 +2232,8 @@ jobs:
                 if (start2DBtn) start2DBtn.style.display = "none";
                 setActiveNav(navMatch);
                 running = true;
-                if (toggleBtn) toggleBtn.textContent = "Пауза";
+                if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
+                if (speedBtn) speedBtn.disabled = false;
                 if (statusEl) statusEl.textContent = "Матч идёт";
                 lastTs = performance.now();
                 if (!rafId) rafId = requestAnimationFrame(stepFrame);
@@ -2113,6 +2244,7 @@ jobs:
               }
               stopLoop();
               if (matchCounter === 0) matchCounter = 1;
+              prepareNextCareerFixture(true);
               populatePreMatchHub();
 
               if (prematchStage) prematchStage.classList.add("hidden");
@@ -2127,8 +2259,8 @@ jobs:
 
               running = true;
               speed = 1;
-              if (toggleBtn) toggleBtn.textContent = "Пауза";
-              if (speedBtn) speedBtn.textContent = "1x";
+              if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
+              if (speedBtn) { speedBtn.disabled = false; speedBtn.textContent = "1x"; }
 
               var Ctor = window.TacticForgeMatchEngine
                 ? (typeof window.TacticForgeMatchEngine === "function"
