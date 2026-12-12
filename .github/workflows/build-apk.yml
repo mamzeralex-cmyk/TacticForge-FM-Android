@@ -3439,7 +3439,7 @@ jobs:
               html = index_path.read_text(encoding="utf-8")
 
               profile_source = Path("diagnostics/recovered-2.5.1/assets")
-              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css"):
+              for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-transfer-center.css"):
                   source_file = profile_source / filename
                   if not source_file.is_file():
                       raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -3455,7 +3455,8 @@ jobs:
               profile_style = '<link rel="stylesheet" href="./tf-manager-profile.css">'
               inbox_style = '<link rel="stylesheet" href="./tf-inbox.css">'
               tactics_style = '<link rel="stylesheet" href="./tf-tactics.css">'
-              for style_tag in (profile_style, inbox_style, tactics_style):
+              transfer_style = '<link rel="stylesheet" href="./tf-transfer-center.css">'
+              for style_tag in (profile_style, inbox_style, tactics_style, transfer_style):
                   if style_tag not in html:
                       if "</head>" not in html:
                           raise SystemExit("Cannot install manager communication styles: </head> is missing.")
@@ -3487,6 +3488,7 @@ jobs:
           test -s "$ASSETS_DIR/tf-inbox.css"
           test -s "$ASSETS_DIR/tf-tactics.js"
           test -s "$ASSETS_DIR/tf-tactics.css"
+          test -s "$ASSETS_DIR/tf-transfer-center.css"
           node --check "$ASSETS_DIR/tf-manager-profile.js"
           node --check "$ASSETS_DIR/tf-inbox.js"
           node --check "$ASSETS_DIR/tf-tactics.js"
@@ -4215,6 +4217,43 @@ jobs:
               raise SystemExit("Inbox stylesheet is not linked.")
           if '<link rel="stylesheet" href="./tf-tactics.css">' not in html:
               raise SystemExit("Tactics stylesheet is not linked.")
+          if '<link rel="stylesheet" href="./tf-transfer-center.css">' not in html:
+              raise SystemExit("Transfer centre stylesheet is not linked.")
+          transfer_css_path = assets / "tf-transfer-center.css"
+          if not transfer_css_path.is_file():
+              raise SystemExit("Transfer centre stylesheet was not copied into Android assets.")
+          transfer_css_text = transfer_css_path.read_text(encoding="utf-8")
+          for css_marker in (".tf-transfer-page", ".tf-transfer-overview", ".tf-transfer-card", ".tf-transfer-profile", ".tf-transfer-modal", ".tf-transfer-activity"):
+              if css_marker not in transfer_css_text:
+                  raise SystemExit("Transfer centre style is incomplete: " + css_marker)
+          transfer_html_ids = (
+              'id="transferBudget"', 'id="transferMarketCount"', 'id="transferShortlistCount"',
+              'id="transferNegotiationCount"', 'id="transferFocus"', 'id="transferSort"',
+              'id="transferFeedback"', 'data-transfer-view="market"',
+              'data-transfer-view="shortlist"', 'data-transfer-view="activity"'
+          )
+          missing_transfer_html = [marker for marker in transfer_html_ids if marker not in html]
+          if missing_transfer_html:
+              raise SystemExit("Transfer centre interface is incomplete: " + ", ".join(missing_transfer_html))
+          app_js_path = assets / "app.js"
+          app_js = app_js_path.read_text(encoding="utf-8")
+          required_transfer_logic = (
+              "function ensureTransferState()",
+              "function tfTransferPlayerProfile(",
+              "function tfTransferOpenOffer(",
+              "function tfTransferSubmitOffer(",
+              "function tfTransferComplete(",
+              "function tfTransferAcceptCounter(",
+              "function tfTransferRejectCounter(",
+              "function tfTransferRenderActivity(",
+              "state.transferShortlist",
+              "state.transferOffers",
+              "counterFee",
+              "function buyPlayer(id){tfTransferOpenOffer(id)}"
+          )
+          missing_transfer_logic = [marker for marker in required_transfer_logic if marker not in app_js]
+          if missing_transfer_logic:
+              raise SystemExit("Transfer centre behaviour is incomplete: " + ", ".join(missing_transfer_logic))
           profile_script_tag = '<script src="./tf-manager-profile.js"></script>'
           inbox_script_tag = '<script src="./tf-inbox.js"></script>'
           tactics_script_tag = '<script src="./tf-tactics.js"></script>'
