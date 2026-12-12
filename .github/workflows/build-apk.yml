@@ -3771,65 +3771,65 @@ html.tf-compact-ui .tf-settings-card { padding:11px !important; }
                   html = html[:nav_end] + settings_nav_button + html[nav_end:]
 
               settings_page = r'''<section class="page" id="page-settings" aria-label="Настройки игры">
-  <div class="tf-settings-shell">
-    <div class="tf-settings-heading">
-      <div>
-        <div class="tf-settings-kicker">TACTICFORGE FM / PREFERENCES</div>
-        <h1>Настройки игры</h1>
-        <p>Управление интерфейсом, сохранениями и параметрами карьеры.</p>
-      </div>
-      <div class="tf-settings-version" id="tf-settings-version">TACTICFORGE FM · 2.5.1</div>
-    </div>
-    <div class="tf-settings-grid">
-      <section class="tf-settings-card">
-        <h2>Интерфейс</h2>
-        <p class="tf-settings-subtitle">Настрой отображение игры под свой экран.</p>
-        <label class="tf-settings-option" for="tf-setting-reduced-motion">
-          <span class="tf-settings-option-copy"><b>Уменьшить анимацию</b><small>Отключает декоративные переходы и движение элементов интерфейса.</small></span>
-          <input type="checkbox" id="tf-setting-reduced-motion">
-        </label>
-        <label class="tf-settings-option" for="tf-setting-compact-ui">
-          <span class="tf-settings-option-copy"><b>Компактный интерфейс</b><small>Уменьшает отступы и показывает больше информации на экране.</small></span>
-          <input type="checkbox" id="tf-setting-compact-ui">
-        </label>
-      </section>
-      <section class="tf-settings-card">
-        <h2>Сохранение и данные</h2>
-        <p class="tf-settings-subtitle">Резервная копия помогает перенести карьеру на другое устройство.</p>
-        <div class="tf-settings-status-row">
-          <div><b>Автосохранение</b><small>Карьера сохраняется после игрового дня и изменений.</small></div>
-          <span class="tf-settings-status">АКТИВНО</span>
-        </div>
-        <div class="tf-settings-actions">
-          <button type="button" id="tf-settings-export">Экспортировать копию</button>
-          <button type="button" class="secondary" id="tf-settings-import">Импортировать копию</button>
-        </div>
-        <p class="tf-settings-note">Файлы сохранений хранятся локально. Перед переустановкой игры экспортируй резервную копию.</p>
-      </section>
-      <section class="tf-settings-card">
-        <h2>Игровой процесс</h2>
-        <p class="tf-settings-subtitle">Основные правила управления карьерой.</p>
-        <div class="tf-settings-info-list">
-          <div class="tf-settings-info"><span>Дата карьеры</span><b id="tf-settings-career-date">—</b></div>
-          <div class="tf-settings-info"><span>Переход дня</span><b>Вручную</b></div>
-          <div class="tf-settings-info"><span>Проведение матча</span><b>По дате календаря</b></div>
-          <div class="tf-settings-info"><span>Режим</span><b>Офлайн-карьера</b></div>
-        </div>
-        <p class="tf-settings-note">Настройки интерфейса не меняют результаты матчей, расписание, тренировки или состояние игроков.</p>
-      </section>
-      <section class="tf-settings-card">
-        <h2>Об игре</h2>
-        <p class="tf-settings-subtitle">TacticForge FM · футбольный менеджер для Android.</p>
-        <div class="tf-settings-info-list">
-          <div class="tf-settings-info"><span>Состояние карьеры</span><b>Локально на устройстве</b></div>
-          <div class="tf-settings-info"><span>Сброс карьеры</span><b>Отдельно в «Сохранении»</b></div>
-        </div>
-        <button type="button" id="tf-settings-reset">Сбросить только настройки интерфейса</button>
-        <div id="tf-settings-feedback" aria-live="polite"></div>
-      </section>
-    </div>
-  </div>
-</section>'''
+                <div class="tf-settings-shell">
+                  <div class="tf-settings-heading">
+                    <div>
+                      <div class="tf-settings-kicker">TACTICFORGE FM / PREFERENCES</div>
+                      <h1>Настройки игры</h1>
+                      <p>Управление интерфейсом, сохранениями и параметрами карьеры.</p>
+                    </div>
+                    <div class="tf-settings-version" id="tf-settings-version">TACTICFORGE FM · 2.5.1</div>
+                  </div>
+                  <div class="tf-settings-grid">
+                    <section class="tf-settings-card">
+                      <h2>Интерфейс</h2>
+                      <p class="tf-settings-subtitle">Настрой отображение игры под свой экран.</p>
+                      <label class="tf-settings-option" for="tf-setting-reduced-motion">
+                        <span class="tf-settings-option-copy"><b>Уменьшить анимацию</b><small>Отключает декоративные переходы и движение элементов интерфейса.</small></span>
+                        <input type="checkbox" id="tf-setting-reduced-motion">
+                      </label>
+                      <label class="tf-settings-option" for="tf-setting-compact-ui">
+                        <span class="tf-settings-option-copy"><b>Компактный интерфейс</b><small>Уменьшает отступы и показывает больше информации на экране.</small></span>
+                        <input type="checkbox" id="tf-setting-compact-ui">
+                      </label>
+                    </section>
+                    <section class="tf-settings-card">
+                      <h2>Сохранение и данные</h2>
+                      <p class="tf-settings-subtitle">Резервная копия помогает перенести карьеру на другое устройство.</p>
+                      <div class="tf-settings-status-row">
+                        <div><b>Автосохранение</b><small>Карьера сохраняется после игрового дня и изменений.</small></div>
+                        <span class="tf-settings-status">АКТИВНО</span>
+                      </div>
+                      <div class="tf-settings-actions">
+                        <button type="button" id="tf-settings-export">Экспортировать копию</button>
+                        <button type="button" class="secondary" id="tf-settings-import">Импортировать копию</button>
+                      </div>
+                      <p class="tf-settings-note">Файлы сохранений хранятся локально. Перед переустановкой игры экспортируй резервную копию.</p>
+                    </section>
+                    <section class="tf-settings-card">
+                      <h2>Игровой процесс</h2>
+                      <p class="tf-settings-subtitle">Основные правила управления карьерой.</p>
+                      <div class="tf-settings-info-list">
+                        <div class="tf-settings-info"><span>Дата карьеры</span><b id="tf-settings-career-date">—</b></div>
+                        <div class="tf-settings-info"><span>Переход дня</span><b>Вручную</b></div>
+                        <div class="tf-settings-info"><span>Проведение матча</span><b>По дате календаря</b></div>
+                        <div class="tf-settings-info"><span>Режим</span><b>Офлайн-карьера</b></div>
+                      </div>
+                      <p class="tf-settings-note">Настройки интерфейса не меняют результаты матчей, расписание, тренировки или состояние игроков.</p>
+                    </section>
+                    <section class="tf-settings-card">
+                      <h2>Об игре</h2>
+                      <p class="tf-settings-subtitle">TacticForge FM · футбольный менеджер для Android.</p>
+                      <div class="tf-settings-info-list">
+                        <div class="tf-settings-info"><span>Состояние карьеры</span><b>Локально на устройстве</b></div>
+                        <div class="tf-settings-info"><span>Сброс карьеры</span><b>Отдельно в «Сохранении»</b></div>
+                      </div>
+                      <button type="button" id="tf-settings-reset">Сбросить только настройки интерфейса</button>
+                      <div id="tf-settings-feedback" aria-live="polite"></div>
+                    </section>
+                  </div>
+                </div>
+              </section>'''
               if 'id="page-settings"' not in html:
                   if html.count("</main>") != 1:
                       raise SystemExit("Cannot safely locate the end of the game pages for Settings.")
