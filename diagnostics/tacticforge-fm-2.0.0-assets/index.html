@@ -3,7 +3,7 @@
 <body><div class="app">
 <header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span></div></header>
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
-<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="save">💾 Сохранение</button></nav>
+<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
 <section class="page active" id="page-home"><div class="hero"><div><div class="pill">КАРЬЕРА · 2026/27</div><h1 id="welcome">Добро пожаловать в футбольный мир</h1><p class="muted" id="clubSummary">Выберите клуб и начните карьеру менеджера.</p><div class="row"><button id="nextDay">Следующий день ▶</button><button class="secondary" id="nextEvent">К следующему матчу</button></div></div><div class="panel"><h2>Моя команда</h2><label for="managedClub">Выбрать клуб</label><select id="managedClub"></select><div class="notice" id="nextFixture">Календарь готовится…</div><p class="muted">Дата движется независимо от реального времени. Карьеру можно продолжать после 2040 года.</p></div></div>
 <div class="metrics"><div class="metric"><small>Дата карьеры</small><b id="metricDate">01.07.2026</b><span class="muted" id="metricWeek">Неделя 1</span></div><div class="metric"><small>Игроков в базе</small><b id="metricPlayers">3 000+</b><span class="muted">Глобальная база</span></div><div class="metric"><small>Клубов</small><b id="metricClubs">120</b><span class="muted">6 чемпионатов</span></div><div class="metric"><small>Трансферное окно</small><b id="metricWindow">Открыто</b><span class="muted" id="windowDates">Лето · 01.07–31.08</span></div></div>
@@ -55,6 +55,36 @@
     <div id="transferGrid" class="tf-transfer-grid"></div>
     <div id="transferActivity" class="tf-transfer-activity" hidden></div>
   </div>
+</section>
+<section class="page" id="page-finance">
+ <div class="tf-finance-page">
+  <div class="tf-finance-heading">
+   <div><div class="tf-finance-kicker">CLUB MANAGEMENT · FINANCIAL OFFICE</div><h2>Финансы клуба</h2><p>Баланс, доходы, расходы и движение средств в карьере.</p></div>
+   <div class="tf-finance-season"><span id="financeSeason">Сезон</span><b id="financeHealth">Финансы</b></div>
+  </div>
+  <div class="tf-finance-summary">
+   <article class="tf-finance-metric balance"><span>Баланс клуба</span><b id="financeBalance">€—</b><small>Те же средства, что доступны в трансферном центре</small></article>
+   <article class="tf-finance-metric"><span>Итог прошлого месяца</span><b id="financeLastNet">—</b><small id="financeLastMonth">Первый отчёт ещё не сформирован</small></article>
+   <article class="tf-finance-metric"><span>Зарплаты в неделю</span><b id="financeWeeklyPayroll">€—</b><small id="financeSquadCount">Основная команда</small></article>
+   <article class="tf-finance-metric"><span>Зарплаты в месяц</span><b id="financeMonthlyPayroll">€—</b><small>Расчёт по контрактам игроков</small></article>
+  </div>
+  <div id="financeNotice" class="tf-finance-notice"></div>
+  <div class="tf-finance-columns">
+   <section class="tf-finance-panel">
+    <div class="tf-finance-panel-head"><div><span class="tf-finance-section-kicker">MONTHLY REPORT</span><h3>Финансовый отчёт</h3></div><b id="financeStatementPeriod">Ожидание расчёта</b></div>
+    <div id="financeStatement" class="tf-finance-statement"></div>
+   </section>
+   <section class="tf-finance-panel">
+    <div class="tf-finance-panel-head"><div><span class="tf-finance-section-kicker">CLUB COSTS</span><h3>Структура расходов</h3></div><b id="financeExpenseTotal">€—</b></div>
+    <div id="financeExpenseBreakdown" class="tf-finance-breakdown"></div>
+    <div class="tf-finance-note">Зарплатные расходы рассчитываются по ведомости игроков. Операционные расходы и доходы моделируются игровым финансовым движком.</div>
+   </section>
+  </div>
+  <section class="tf-finance-panel tf-finance-ledger">
+   <div class="tf-finance-panel-head"><div><span class="tf-finance-section-kicker">ACCOUNT ACTIVITY</span><h3>Движение средств</h3></div><b id="financeTransactionCount">0 операций</b></div>
+   <div id="financeTransactions" class="tf-finance-transactions"></div>
+  </section>
+ </div>
 </section>
 <section class="page" id="page-save"><div class="panel"><h2>Сохранение карьеры</h2><p class="muted">Автосохранение включено после каждого игрового дня. Можно экспортировать резервную копию JSON и импортировать её позже.</p><div class="row"><button id="exportSave">Экспортировать сохранение</button><label class="secondary" style="padding:10px;border-radius:10px;text-align:center;cursor:pointer">Импортировать JSON<input id="importSave" type="file" accept="application/json" style="display:none"></label></div><button class="secondary" id="resetCareer">Новая карьера / сброс</button><div id="saveInfo" class="notice"></div></div></section>
 </main></div><footer class="foot">TacticForge FM 2.0.0 · офлайн-режим · карьера без ограничения по году</footer></div>
