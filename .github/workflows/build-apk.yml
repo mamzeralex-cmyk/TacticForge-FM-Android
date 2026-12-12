@@ -1901,12 +1901,12 @@ jobs:
                 var clubs = Array.isArray(state.clubs) ? state.clubs : (world && Array.isArray(world.clubs) ? world.clubs : []);
                 var club = clubs.find(function (item) { return item.id === state.managedClubId; });
                 var rawDate = String(state.date || "2026-07-01");
-                var dateParts = rawDate.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+                var dateParts = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
                 var dateStr = dateParts ? dateParts[3] + "." + dateParts[2] + "." + dateParts[1] : "01.07.2026";
                 return { club: club ? club.name : "Клуб не выбран", dateStr: dateStr };
               }
               var bodyText = (document.body && document.body.innerText) || "";
-              var lines = bodyText.split(/\\r?\\n/).map(function (item) { return item.trim(); }).filter(Boolean);
+              var lines = bodyText.split(/\r?\n/).map(function (item) { return item.trim(); }).filter(Boolean);
               var fallbackClub = "Клуб не выбран";
               for (var i = 0; i < lines.length; i++) {
                 if (lines[i].indexOf("·") !== -1 && lines[i].indexOf("КАРЬЕРА") === -1 && lines[i].indexOf("WORLD DATABASE") === -1) {
@@ -1915,7 +1915,7 @@ jobs:
                   if (candidate && candidate.length <= 40) { fallbackClub = candidate; break; }
                 }
               }
-              var dateMatch = bodyText.match(/\\b\\d{2}\\.\\d{2}\\.20\\d{2}\\b/);
+              var dateMatch = bodyText.match(/\b\d{2}\.\d{2}\.20\d{2}\b/);
               return { club: fallbackClub, dateStr: dateMatch ? dateMatch[0] : "01.07.2026" };
             }
 
@@ -3168,7 +3168,7 @@ jobs:
 
           import re
           for script_id in ("tf-career-match-script", "tf-start-menu-script"):
-              match = re.search(r'<script\\b[^>]*id="' + re.escape(script_id) + r'"[^>]*>(.*?)</script>', html, re.S)
+              match = re.search(r'<script\b[^>]*id="' + re.escape(script_id) + r'"[^>]*>(.*?)</script>', html, re.S)
               if not match:
                   raise SystemExit("Missing inline script: " + script_id)
               Path("/tmp/" + script_id + ".js").write_text(match.group(1), encoding="utf-8")
