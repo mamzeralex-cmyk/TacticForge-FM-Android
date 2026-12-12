@@ -5379,6 +5379,11 @@ jobs:
               if viewport_marker not in html:
                   raise SystemExit("Compact match viewport integration is missing: " + viewport_marker)
 
+          if 'width="1050" height="500"' not in html:
+              raise SystemExit("Compact 2D pitch dimensions are missing from the live match view.")
+          if ' · Центр матча' not in html:
+              raise SystemExit("Live match header does not switch from the pre-match hub title.")
+
           if "id='tf-menu-confirm-new'" not in html or "id='tf-menu-cancel-new'" not in html:
               raise SystemExit("In-game new-career confirmation controls are missing.")
           if "window.TFRequestNewCareer = startNewCareer" not in html:
