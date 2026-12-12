@@ -682,6 +682,7 @@
     const order = [
       nav.querySelector('[data-page="home"]'),
       nav.querySelector('[data-page="squad"]'),
+      nav.querySelector('[data-page="training"]'),
       nav.querySelector('[data-page="inbox"]'),
       tacticsButton,
       nav.querySelector('[data-page="table"]'),
