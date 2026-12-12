@@ -2073,7 +2073,7 @@ jobs:
               #tfPlayerProfileScreen .tf-player-profile-footer button { min-height: 26px; padding: 4px 8px; }
             }
 
-</style>
+          </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
             <div class="tf-fm-brand" aria-label="TacticForge FM">
