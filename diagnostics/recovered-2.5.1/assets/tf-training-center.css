@@ -1,0 +1,87 @@
+/* TacticForge FM · Training Centre */
+.tf-training-page{display:flex;flex-direction:column;gap:11px;min-width:0;padding:2px 0 12px;color:#eaf3ff}
+.tf-training-page *{box-sizing:border-box}
+.tf-training-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px}
+.tf-training-kicker{margin-bottom:4px;color:#6db9e7;font-size:8px;font-weight:950;letter-spacing:.18em}
+.tf-training-heading h2{margin:0;color:#f1f7ff;font-size:clamp(18px,2.1vw,25px);font-weight:900}
+.tf-training-heading p{margin:4px 0 0;color:#8da5c2;font-size:10px}
+.tf-training-season{display:grid;justify-items:end;gap:5px;color:#93aac6;font-size:9px}
+.tf-training-season b{padding:6px 10px;border:1px solid rgba(81,190,145,.32);border-radius:8px;background:rgba(38,142,101,.15);color:#72e0ab;font-size:10px}
+.tf-training-season b.high{border-color:rgba(232,190,112,.3);background:rgba(163,119,38,.14);color:#e8c77a}
+.tf-training-season b.light{border-color:rgba(99,174,220,.3);background:rgba(44,118,164,.14);color:#9edbfa}
+.tf-training-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.tf-training-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid rgba(119,153,190,.18);border-radius:9px;background:linear-gradient(145deg,#13263c,#0d1b2c)}
+.tf-training-metric span{overflow:hidden;color:#8fa8c6;font-size:8px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.tf-training-metric b{overflow:hidden;color:#eef8ff;font-size:clamp(13px,1.7vw,19px);font-weight:950;text-overflow:ellipsis;white-space:nowrap}
+.tf-training-metric small{color:#7189a8;font-size:7px;line-height:1.35}
+.tf-training-metric:nth-child(3) b,.tf-training-metric:nth-child(4) b{color:#79e2b0}
+.tf-training-notice{padding:9px 11px;border:1px solid rgba(100,155,201,.24);border-radius:9px;background:linear-gradient(100deg,#152f48,#1a354e);color:#bbd0e7;font-size:9px;line-height:1.45}
+.tf-training-notice strong{color:#78e1b0}
+.tf-training-panel{min-width:0;padding:11px;border:1px solid rgba(111,153,194,.2);border-radius:10px;background:linear-gradient(150deg,#102238,#0b192a)}
+.tf-training-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.tf-training-panel-head h3{margin:2px 0 0;color:#edf6ff;font-size:11px;font-weight:900}
+.tf-training-panel-head>b{flex:0 0 auto;color:#a8c0da;font-size:8px}
+.tf-training-section-kicker{color:#69b8e4;font-size:7px;font-weight:950;letter-spacing:.15em}
+.tf-training-intensity{display:flex;align-items:center;gap:7px;color:#8fa8c6;font-size:8px;font-weight:850}
+.tf-training-intensity select,.tf-training-week select,.tf-training-toolbar input,.tf-training-toolbar select,.tf-training-player select{min-width:0;min-height:31px;padding:5px 8px;border:1px solid rgba(124,157,196,.27);border-radius:6px;background:#0a1728;color:#eaf3ff;font-size:8px}
+.tf-training-week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.tf-training-week label{display:flex;flex-direction:column;gap:5px;min-width:0;padding:8px;border:1px solid rgba(108,150,192,.18);border-radius:8px;background:rgba(12,28,47,.82)}
+.tf-training-week label>span{color:#a7bfd9;font-size:8px;font-weight:900}
+.tf-training-week select{width:100%;height:34px;padding:4px 5px}
+.tf-training-footnote{margin-top:8px;color:#728ba9;font-size:7px;line-height:1.45}
+.tf-training-toolbar{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(150px,.8fr);gap:7px;margin-bottom:8px}
+.tf-training-toolbar label{display:block;min-width:0}
+.tf-training-toolbar label>span{display:block;margin:0 0 4px;color:#8ba3c1;font-size:8px;font-weight:850}
+.tf-training-toolbar input,.tf-training-toolbar select{width:100%;height:32px}
+.tf-training-roster{display:flex;flex-direction:column;gap:5px;max-height:clamp(170px,35vh,330px);overflow:auto;padding-right:2px;scrollbar-color:#34546f transparent}
+.tf-training-player{display:grid;grid-template-columns:minmax(150px,1fr) minmax(110px,.7fr) minmax(125px,.9fr);gap:8px;align-items:center;padding:7px 8px;border:1px solid rgba(116,151,190,.15);border-radius:7px;background:rgba(12,27,45,.75)}
+.tf-training-player-main{min-width:0}
+.tf-training-player-main strong{display:block;overflow:hidden;color:#e9f4ff;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.tf-training-player-main small{display:block;margin-top:3px;color:#8299b6;font-size:7px}
+.tf-training-ca{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tf-training-ca-line{display:flex;justify-content:space-between;gap:5px;color:#90a8c4;font-size:7px}
+.tf-training-ca-line strong{color:#d8eaff}
+.tf-training-ca-bar{height:5px;overflow:hidden;border-radius:5px;background:#20354b}
+.tf-training-ca-bar i{display:block;width:var(--growth);height:100%;border-radius:inherit;background:linear-gradient(90deg,#347fae,#69d3a0)}
+.tf-training-player select{width:100%;height:31px}
+.tf-training-history{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow:auto}
+.tf-training-session{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;border-radius:7px;background:rgba(13,31,49,.74)}
+.tf-training-session-date{color:#7f98b5;font-size:7px;white-space:nowrap}
+.tf-training-session-main{min-width:0}
+.tf-training-session-main strong{display:block;overflow:hidden;color:#dcecff;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.tf-training-session-main small{display:block;margin-top:2px;color:#7f97b4;font-size:7px}
+.tf-training-session-result{color:#78e0ad;font-size:8px;font-weight:950;white-space:nowrap}
+.tf-training-empty{padding:17px 10px;border:1px dashed rgba(125,155,190,.2);border-radius:8px;color:#8399b5;font-size:8px;text-align:center}
+@media(max-width:850px){.tf-training-week{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.tf-training-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-training-week{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-training-player{grid-template-columns:minmax(0,1fr) minmax(100px,.8fr)}.tf-training-player select{grid-column:1/-1}.tf-training-heading p{font-size:8px}}
+@media(orientation:landscape) and (max-height:560px){
+ .tf-training-page{gap:7px;padding-top:0}
+ .tf-training-heading{padding:0 2px}
+ .tf-training-kicker{font-size:6px;margin-bottom:2px}
+ .tf-training-heading h2{font-size:17px}
+ .tf-training-heading p{margin-top:2px;font-size:8px}
+ .tf-training-season{font-size:7px;gap:3px}
+ .tf-training-season b{padding:4px 7px;font-size:8px}
+ .tf-training-summary{gap:5px}
+ .tf-training-metric{gap:2px;padding:6px 8px}
+ .tf-training-metric span{font-size:7px}
+ .tf-training-metric b{font-size:13px}
+ .tf-training-metric small{font-size:6px}
+ .tf-training-notice{padding:6px 9px;font-size:8px}
+ .tf-training-panel{padding:8px}
+ .tf-training-panel-head{margin-bottom:6px}
+ .tf-training-panel-head h3{font-size:9px}
+ .tf-training-week{gap:5px}
+ .tf-training-week label{gap:3px;padding:6px}
+ .tf-training-week label>span{font-size:7px}
+ .tf-training-week select,.tf-training-intensity select{min-height:25px;height:25px;padding:3px 5px;font-size:7px}
+ .tf-training-toolbar{gap:5px;margin-bottom:6px}
+ .tf-training-toolbar label>span{margin-bottom:2px;font-size:7px}
+ .tf-training-toolbar input,.tf-training-toolbar select{height:25px;min-height:25px;padding:3px 5px;font-size:7px}
+ .tf-training-roster{max-height:240px;gap:4px}
+ .tf-training-player{gap:5px;padding:5px 6px}
+ .tf-training-player-main strong{font-size:8px}
+ .tf-training-player-main small,.tf-training-ca-line{font-size:6px}
+ .tf-training-player select{height:24px;min-height:24px;padding:3px 4px;font-size:7px}
+ .tf-training-footnote{margin-top:5px;font-size:6px}
+}
