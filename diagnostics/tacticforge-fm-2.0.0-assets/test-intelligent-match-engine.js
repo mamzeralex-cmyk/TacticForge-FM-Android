@@ -283,13 +283,14 @@ scoringProbe.pendingAction = {
   gk: scoringKeeper, to: { x: scoringGoal.x, y: scoringGoal.y }
 };
 scoringProbe.ball.inFlight = true;
+const kitTestOriginalRandom = stableMath.random;
 stableMath.random = () => 0.55;
 scoringProbe.resolveBallArrival();
 assert.equal(scoringProbe.score.home, 1,
   'An on-target average finish should not be automatically saved by an average goalkeeper.');
 assert(scoringProbe.getSnapshot().lastEvent.includes('ГОЛ!'),
   'A successful finish must be announced as a goal.');
-stableMath.random = originalRandom;
+stableMath.random = kitTestOriginalRandom;
 
 // Formation changes before kickoff must update the visible player markers, not only targets.
 const formationPreviewProbe = new Engine({
