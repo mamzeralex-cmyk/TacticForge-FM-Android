@@ -40,6 +40,65 @@ assert.notEqual(layoutsStart, -1, "Tactical formation layouts are missing.");
 const roleListStart = requireIndex(tacticsSource, "const roles = [", layoutsStart);
 vm.runInContext(tacticsSource.slice(layoutsStart, roleListStart) + "\nthis.tacticalLayouts = layouts;", context);
 
+const defaultsStart = requireIndex(tacticsSource, "const defaultRoles = {", roleListStart);
+const ensureTacticsStart = requireIndex(tacticsSource, "function ensureTactics() {", defaultsStart);
+vm.runInContext(
+  tacticsSource.slice(defaultsStart, ensureTacticsStart) +
+    "\nthis.autoAssignLineup = autoAssign;" +
+    "\nthis.lineupPositionList = positionList;" +
+    "\nthis.lineupCompatibility = compatibility;",
+  context
+);
+
+const selectionRoster = [
+  { id: "gk", primaryPosition: "GK", positions: ["GK"], group: "GK", ca: 70 },
+  { id: "lb", primaryPosition: "LB", positions: ["LB", "LWB"], group: "DF", ca: 73 },
+  { id: "cb-one", primaryPosition: "CB", positions: ["CB"], group: "DF", ca: 75 },
+  { id: "cb-two", primaryPosition: "CB", positions: ["CB"], group: "DF", ca: 74 },
+  { id: "rb", primaryPosition: "RB", positions: ["RB", "RWB"], group: "DF", ca: 72 },
+  { id: "dm", primaryPosition: "DM", positions: ["DM", "CM"], group: "MF", ca: 76 },
+  { id: "cm-one", primaryPosition: "CM", positions: ["CM", "AM"], group: "MF", ca: 78 },
+  { id: "cm-two", primaryPosition: "CM", positions: ["CM"], group: "MF", ca: 77 },
+  { id: "lw", primaryPosition: "lw", positions: ["lw", "am"], group: "FW", ca: 80 },
+  { id: "rw", primaryPosition: "RW", positions: ["RW"], group: "FW", ca: 79 },
+  { id: "st", primaryPosition: "ST", positions: ["ST", "CF"], group: "FW", ca: 81 },
+  { id: "elite-cm", primaryPosition: "cm", positions: ["cm", "am"], group: "MF", ca: 195 }
+];
+const recommendedTactics = {
+  formation: "4-3-3",
+  lineup: {},
+  roles: {},
+  captain: { captainId: "", viceCaptainId: "" },
+  setPieces: { penaltyTaker: "", freeKickTaker: "", cornerTaker: "" }
+};
+context.autoAssignLineup(recommendedTactics, selectionRoster);
+const selectedBySlot = Object.fromEntries(selectionRoster.map((player) => [player.id, player]));
+const selectedPlayer = (slot) => selectedBySlot[recommendedTactics.lineup[slot]];
+const selectedIds = Object.values(recommendedTactics.lineup);
+assert.equal(selectedIds.length, 11, "Position-aware auto-pick must fill all eleven slots.");
+assert.equal(new Set(selectedIds).size, 11, "Position-aware auto-pick must not duplicate players.");
+assert.equal(selectedPlayer("GK").id, "gk", "The goalkeeper must be assigned to GK.");
+assert.equal(selectedPlayer("LB").id, "lb", "A natural left-back must not lose LB to a high-CA midfielder.");
+assert.equal(selectedPlayer("RB").id, "rb", "A natural right-back must be preferred at RB.");
+assert.deepEqual(
+  [selectedPlayer("LCB").id, selectedPlayer("RCB").id].sort(),
+  ["cb-one", "cb-two"],
+  "Both centre-back slots must use the available natural centre-backs."
+);
+assert.equal(selectedPlayer("DM").id, "dm", "The natural defensive midfielder must be assigned to DM.");
+assert.ok(
+  [selectedPlayer("LCM").id, selectedPlayer("RCM").id].includes("elite-cm"),
+  "The elite central midfielder must be used in a central-midfield slot, not at full-back."
+);
+assert.equal(selectedPlayer("LW").id, "lw", "Lowercase player-position data must normalize correctly.");
+assert.equal(selectedPlayer("RW").id, "rw", "The right winger must be assigned to RW.");
+assert.equal(selectedPlayer("ST").id, "st", "The striker must be assigned to ST.");
+assert.ok(tacticsSource.includes('data-tft-action="auto-lineup"'), "The tactical centre must expose an explicit auto-pick button.");
+assert.ok(tacticsSource.includes("else if (name === 'auto-lineup') autoAssignStartingXI();"),
+  "The auto-pick button must invoke the lineup recommender.");
+assert.ok(tacticsSource.includes("if (incomplete || duplicates) autoAssign(tactics, roster);"),
+  "A valid saved or manually edited lineup must not be silently overwritten.");
+
 for (const formation of Object.keys(context.matchSlotOrder)) {
   const displaySlots = Array.from(context.homeRows[formation].reduce((all, row) => all.concat(row), []));
   const visualToTactical = displaySlots.map((slot) => context.resolveHomeTacticalSlot(formation, slot));
@@ -86,4 +145,4 @@ assert.ok(workflow.includes("if (isCurrentCareerMatchInProgress()) {"),
 assert.ok(workflow.includes("var validManagerXI = !!(managerStartingXI && managerStartingXI.length === 11"),
   "The match must validate a complete starting XI before creating the engine.");
 
-console.log("PRE-MATCH LINEUP TEST PASSED: all five formations map 11 unique positions; active-match edits are locked; incomplete XIs are rejected.");
+console.log("PRE-MATCH LINEUP TEST PASSED: formation mapping, match lock, XI validation and position-aware global auto-pick.");
