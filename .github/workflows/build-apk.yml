@@ -6344,15 +6344,37 @@ jobs:
                   groovy.write_text(content.rstrip() + "\n" + addition + "\n", encoding="utf-8")
           PY
 
+      - name: Configure resilient Maven Central mirror
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/tf-maven-mirror.init.gradle" <<'GRADLE_INIT'
+          gradle.beforeSettings { settings ->
+            settings.dependencyResolutionManagement.repositories {
+              maven {
+                name = "GoogleMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+          }
+          gradle.beforeProject { project ->
+            project.repositories {
+              maven {
+                name = "GoogleMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+          }
+          GRADLE_INIT
+
       - name: Build debug APK
         run: |
           set -euo pipefail
           cd "$GRADLE_DIR"
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon clean assembleDebug
+            ./gradlew --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" clean assembleDebug
           else
-            gradle --no-daemon clean assembleDebug
+            gradle --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" clean assembleDebug
           fi
 
       - name: Collect APK
