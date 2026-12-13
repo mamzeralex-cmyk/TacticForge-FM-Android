@@ -1,99 +1,222 @@
+/* TacticForge FM broadcast match presentation layer.
+ * Uses the current MatchEngine API without changing match simulation or scoring.
+ */
 (function (global) {
   "use strict";
-  const api = global.TacticForgeMatchEngine;
+
+  var api = global.TacticForgeMatchEngine;
   if (!api || !api.MatchEngine) return;
-  const proto = api.MatchEngine.prototype;
-  if (proto._tfFxPatched) return;
-  proto._tfFxPatched = true;
 
-  const origShoot = proto.shoot;
-  const origUpdateBall = proto.updateBall;
-  const origDraw = proto.draw;
-  const origDrawPlayer = proto.drawPlayer;
-
-  function fxOf(self) {
-    if (!self._fx) self._fx = { trail: [], shot: null };
-    return self._fx;
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
   }
 
-  proto.shoot = function (player) {
-    const fx = fxOf(this);
-    const goalX = player.side === 0 ? this.width - 18 : 18;
-    const goalY = this.height / 2 + (Math.random() * 96 - 48);
-    const acc = Math.max(0.1, Math.min(1, (player.shooting || 60) / 100));
-    const targetY = Math.max(24, Math.min(this.height - 24, goalY + (Math.random() * 2 - 1) * (1 - acc) * 90));
-    const dx = goalX - this.ball.x, dy = targetY - this.ball.y;
-    const dist = Math.max(1, Math.hypot(dx, dy));
-    if (typeof origShoot === "function") origShoot.call(this, player);
-    this.ball.owner = null;
-    this.ball.target = null;
-    this.ball.vx = (dx / dist) * 520;
-    this.ball.vy = (dy / dist) * 520;
-    fx.shot = { shooter: player, side: player.side };
+  function clockNow() {
+    return global.performance && typeof global.performance.now === "function"
+      ? global.performance.now()
+      : Date.now();
+  }
+
+  function MatchFX(engine, options) {
+    if (!engine || !engine.canvas || typeof engine.canvas.getContext !== "function") {
+      throw new Error("TacticForgeMatchFX requires a MatchEngine with a canvas.");
+    }
+    this.engine = engine;
+    this.canvas = engine.canvas;
+    this.ctx = this.canvas.getContext("2d");
+    this.options = Object.assign({
+      duration: 0.72,
+      goalDuration: 1.65,
+      showTicker: true,
+      tickerId: "tfLiveTicker"
+    }, options || {});
+    this.effects = [];
+    this.lastDrawAt = 0;
+    this.lastTickerText = "";
+    this.ticker = null;
+    this._ensureTicker();
+    this._syncTicker();
+  }
+
+  MatchFX.prototype._ensureTicker = function () {
+    if (!this.options.showTicker || !global.document) return;
+    var doc = global.document;
+    var existing = doc.getElementById(this.options.tickerId);
+    if (existing) {
+      this.ticker = existing;
+      return;
+    }
+    var stage = doc.getElementById("tf-live-stage");
+    if (!stage) return;
+
+    var ticker = doc.createElement("div");
+    ticker.id = this.options.tickerId;
+    ticker.className = "tf-live-commentary-ticker";
+    ticker.setAttribute("role", "status");
+    ticker.setAttribute("aria-live", "polite");
+    ticker.textContent = "СТАРТОВЫЙ СВИСТОК · МАТЧ НАЧАЛСЯ";
+
+    var target = doc.getElementById("tfLiveScrollArea") || stage;
+    var stats = doc.getElementById("tfLiveStats");
+    if (stats && stats.parentNode === target && typeof target.insertBefore === "function") {
+      target.insertBefore(ticker, stats);
+    } else {
+      target.appendChild(ticker);
+    }
+    this.ticker = ticker;
+
+    if (!doc.getElementById("tfLiveTickerStyle")) {
+      var style = doc.createElement("style");
+      style.id = "tfLiveTickerStyle";
+      style.textContent =
+        "#tf-live-stage #tfLiveTicker{" +
+        "position:absolute!important;z-index:12!important;left:8px!important;right:8px!important;" +
+        "bottom:53px!important;display:flex!important;align-items:center!important;min-width:0!important;" +
+        "height:23px!important;margin:0!important;padding:0 10px 0 42px!important;box-sizing:border-box!important;" +
+        "overflow:hidden!important;border:1px solid rgba(255,220,226,.34)!important;border-radius:4px!important;" +
+        "background:linear-gradient(90deg,rgba(88,19,39,.96),rgba(145,36,61,.96) 45%,rgba(83,18,37,.96))!important;" +
+        "box-shadow:0 3px 12px rgba(0,0,0,.24)!important;color:#fff4f5!important;" +
+        "font:800 9px/1.1 Arial,sans-serif!important;letter-spacing:.025em!important;" +
+        "white-space:nowrap!important;text-overflow:ellipsis!important;pointer-events:none!important;" +
+        "}" +
+        "#tf-live-stage #tfLiveTicker:before{" +
+        "content:'LIVE';position:absolute!important;left:0!important;top:0!important;bottom:0!important;" +
+        "display:flex!important;align-items:center!important;justify-content:center!important;width:34px!important;" +
+        "background:#e8b64e!important;color:#241a0b!important;font:950 8px/1 Arial,sans-serif!important;" +
+        "letter-spacing:.12em!important;border-right:1px solid rgba(255,255,255,.25)!important;" +
+        "}" +
+        "@media (orientation:landscape) and (max-height:520px){" +
+        "#tf-live-stage #tfLiveTicker{bottom:51px!important;height:21px!important;font-size:8px!important;}" +
+        "}";
+      (doc.head || doc.documentElement || stage).appendChild(style);
+    }
   };
 
-  proto.updateBall = function (dt) {
-    const fx = fxOf(this);
-    if (typeof origUpdateBall === "function") origUpdateBall.call(this, dt);
-    const b = this.ball;
-    if (!b) return;
-    fx.trail.push({ x: b.x, y: b.y });
-    if (fx.trail.length > 10) fx.trail.shift();
+  MatchFX.prototype._syncTicker = function () {
+    if (!this.ticker) return;
+    var text = String(this.engine.lastEvent || "МАТЧ ИДЁТ").replace(/\s+/g, " ").trim();
+    if (!text) text = "МАТЧ ИДЁТ";
+    if (text !== this.lastTickerText) {
+      this.ticker.textContent = text;
+      this.lastTickerText = text;
+    }
+  };
 
-    if (fx.shot && !b.owner && !b.target) {
-      const inGoalY = Math.abs(b.y - this.height / 2) <= 68;
-      const keeper = this.teams?.[1 - fx.shot.side]?.players?.[0] || null;
-      const hitRight = fx.shot.side === 0 && b.x >= this.width - 24;
-      const hitLeft = fx.shot.side === 1 && b.x <= 24;
-      if (hitRight || hitLeft) {
-        const shooter = fx.shot.shooter;
-        const side = fx.shot.side;
-        fx.shot = null;
-        if (inGoalY) {
-          const saved = keeper && Math.abs(b.y - keeper.y) <= 28;
-          if (!saved && Math.random() < 0.72) {
-            this.score[side] = (this.score[side] || 0) + 1;
-            this.addEvent?.("goal", `ГОЛ! ${shooter.name}`, { side, playerId: shooter.id });
-            this.settings?.onScore?.(this.score.slice());
-            this.resetAfterGoal?.();
-          } else if (keeper) {
-            b.owner = keeper; b.vx = 0; b.vy = 0;
-            this.addEvent?.("save", "Вратарь отражает удар");
-          }
+  MatchFX.prototype.pushFx = function (payload) {
+    if (!payload || !payload.type) return;
+    var ttl = payload.type === "goal" ? this.options.goalDuration : this.options.duration;
+    this.effects.push({
+      type: String(payload.type),
+      from: payload.from ? { x: Number(payload.from.x), y: Number(payload.from.y) } : null,
+      to: payload.to ? { x: Number(payload.to.x), y: Number(payload.to.y) } : null,
+      x: typeof payload.x === "number" ? payload.x : null,
+      y: typeof payload.y === "number" ? payload.y : null,
+      playerName: payload.player && payload.player.name ? String(payload.player.name) : "",
+      age: 0,
+      ttl: ttl
+    });
+    if (this.effects.length > 18) this.effects.splice(0, this.effects.length - 18);
+  };
+
+  MatchFX.prototype.update = function (dt) {
+    var delta = clamp(Number(dt) || 0, 0, 0.1);
+    if (!delta) return;
+    this.effects = this.effects.filter(function (effect) {
+      effect.age += delta;
+      return effect.age < effect.ttl;
+    });
+  };
+
+  MatchFX.prototype.draw = function () {
+    this._syncTicker();
+    var now = clockNow();
+    var delta = this.lastDrawAt ? clamp((now - this.lastDrawAt) / 1000, 0, 0.1) : 0;
+    this.lastDrawAt = now;
+    this.update(delta);
+
+    var ctx = this.ctx;
+    if (!ctx) return;
+    var width = this.engine.width || this.canvas.width || 1050;
+    var height = this.engine.height || this.canvas.height || 500;
+    if (typeof ctx.save !== "function") return;
+    ctx.save();
+
+    this.effects.forEach(function (effect) {
+      var progress = clamp(effect.age / effect.ttl, 0, 1);
+      var alpha = 1 - progress;
+      if ((effect.type === "pass" || effect.type === "shot") && effect.from && effect.to) {
+        ctx.beginPath();
+        ctx.moveTo(effect.from.x, effect.from.y);
+        ctx.lineTo(effect.to.x, effect.to.y);
+        ctx.strokeStyle = effect.type === "shot"
+          ? "rgba(255,211,91," + (alpha * 0.92) + ")"
+          : "rgba(245,250,255," + (alpha * 0.76) + ")";
+        ctx.lineWidth = effect.type === "shot" ? 3.2 : 2;
+        if (typeof ctx.setLineDash === "function") {
+          ctx.setLineDash(effect.type === "shot" ? [] : [7, 5]);
         }
+        ctx.stroke();
+        if (typeof ctx.setLineDash === "function") ctx.setLineDash([]);
+      } else if (typeof effect.x === "number" && typeof effect.y === "number") {
+        var radius = effect.type === "goal" ? 15 + progress * 56 : 10 + progress * 28;
+        ctx.beginPath();
+        ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = effect.type === "goal"
+          ? "rgba(255,219,101," + (alpha * 0.96) + ")"
+          : "rgba(153,220,255," + (alpha * 0.9) + ")";
+        ctx.lineWidth = effect.type === "goal" ? 4 : 2.5;
+        ctx.stroke();
+      }
+    });
+
+    var goal = this.effects.length ? this.effects[this.effects.length - 1] : null;
+    if (goal && goal.type === "goal") {
+      var fade = clamp(1 - goal.age / goal.ttl, 0, 1);
+      var boxWidth = Math.min(280, width * 0.42);
+      var boxHeight = goal.playerName ? 54 : 40;
+      var x = (width - boxWidth) / 2;
+      var y = height * 0.16;
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = "rgba(8,18,29,.88)";
+      ctx.fillRect(x, y, boxWidth, boxHeight);
+      ctx.strokeStyle = "#f4c85a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, boxWidth, boxHeight);
+      ctx.fillStyle = "#ffdf83";
+      ctx.font = "950 23px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("ГОЛ!", width / 2, y + 20);
+      if (goal.playerName) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 11px Arial";
+        ctx.fillText(goal.playerName, width / 2, y + 40);
       }
     }
+
+    ctx.restore();
   };
 
-  proto.drawPlayer = function (p) {
-    const c = this.ctx;
-    if (c && this.ball?.owner === p) {
-      c.save();
-      c.strokeStyle = "#fde047";
-      c.lineWidth = 2.5;
-      c.beginPath();
-      c.arc(p.x, p.y, 16.5, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
+  MatchFX.prototype.clear = function () {
+    this.effects.length = 0;
+    this.lastDrawAt = 0;
+  };
+
+  MatchFX.prototype.destroy = function () {
+    this.clear();
+    if (this.ticker && this.ticker.parentNode) {
+      this.ticker.parentNode.removeChild(this.ticker);
     }
-    origDrawPlayer?.call(this, p);
+    this.ticker = null;
   };
 
-  proto.draw = function () {
-    origDraw?.call(this);
-    const fx = fxOf(this);
-    const c = this.ctx;
-    if (!c) return;
-    c.save();
-    for (let i = 1; i < fx.trail.length; i++) {
-      const a = fx.trail[i - 1], b = fx.trail[i];
-      c.strokeStyle = `rgba(255,255,255,${(i / fx.trail.length) * 0.35})`;
-      c.lineWidth = 3;
-      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
-    }
-    c.restore();
-  };
+  function attach(engine, options) {
+    return new MatchFX(engine, options);
+  }
 
-  api.fxVersion = "0.2.0-fx";
-})(window);
-         
+  global.TacticForgeMatchFX = {
+    MatchFX: MatchFX,
+    attach: attach,
+    version: "1.0.0-broadcast"
+  };
+})(typeof window !== "undefined" ? window : globalThis);
