@@ -5532,7 +5532,9 @@ jobs:
 
               if label == "live scroll area reference":
                   import re
-                  if re.search(r'\bvar\s+liveScrollArea\s*=', source):
+                  has_scroll_area = re.search(r'\bvar\s+liveScrollArea\s*=', source)
+                  has_side_panel = re.search(r'\bvar\s+liveSidePanel\s*=', source)
+                  if has_scroll_area and has_side_panel:
                       return source
                   match = re.search(
                       r"""(?m)^([ \t]*)var\s+liveStage\s*=\s*document\.getElementById\(["']tf-live-stage["']\)\s*;""",
@@ -5540,9 +5542,14 @@ jobs:
                   )
                   if match:
                       indent = match.group(1)
-                      insertion = "\n" + indent + 'var liveScrollArea = document.getElementById("tfLiveScrollArea");'
+                      declarations = []
+                      if not has_scroll_area:
+                          declarations.append('var liveScrollArea = document.getElementById("tfLiveScrollArea");')
+                      if not has_side_panel:
+                          declarations.append('var liveSidePanel = document.getElementById("tfLiveSidePanel");')
+                      insertion = "".join("\n" + indent + declaration for declaration in declarations)
                       return source[:match.end()] + insertion + source[match.end():]
-                  raise SystemExit("Cannot locate the liveStage declaration to add its scroll area reference.")
+                  raise SystemExit("Cannot locate the liveStage declaration to add live match panel references.")
 
               if label == "fixture-aware home and away scoreboard mapping":
                   import re
@@ -6421,6 +6428,7 @@ jobs:
               'snap.stats[matchOrder.homeSide]',
               'liveScrollArea.id = "tfLiveScrollArea"',
               'liveScrollArea.className = "tf-live-scroll-area"',
+              'var liveSidePanel = document.getElementById("tfLiveSidePanel")',
               'livePitchColumn.id = "tfLivePitchColumn"',
               'livePitchColumn.className = "tf-live-pitch-column"',
               'liveSidePanel.id = "tfLiveSidePanel"',
@@ -6495,6 +6503,72 @@ jobs:
           node --check "$ASSETS_DIR/app.js"
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js "$ASSETS_DIR/app.js" "$ASSETS_DIR/index.html" "$ASSETS_DIR/tf-manager-profile.js"
+
+      - name: Verify 2D match startup initialization
+        run: |
+          set -euo pipefail
+          node - "$ASSETS_DIR/index.html" <<'NODE'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+
+          const htmlPath = process.argv[2];
+          const html = fs.readFileSync(htmlPath, "utf8");
+          const startMarker = 'var liveScrollArea = document.getElementById("tfLiveScrollArea");';
+          const endMarker = 'var hubHeaderClub = document.getElementById("tfHubHeaderClub");';
+          const start = html.indexOf(startMarker);
+          const end = html.indexOf(endMarker, start + startMarker.length);
+          assert.notEqual(start, -1, "Live match scroll-area declaration is missing.");
+          assert.notEqual(end, -1, "Live match bootstrap section is incomplete.");
+          assert.ok(
+            html.includes('var liveSidePanel = document.getElementById("tfLiveSidePanel");'),
+            "liveSidePanel must be declared before the live match DOM is rearranged."
+          );
+
+          function makeNode() {
+            return {
+              id: "",
+              className: "",
+              style: {},
+              scrollTop: 0,
+              children: [],
+              appendChild(child) {
+                this.children.push(child);
+                child.parentNode = this;
+                return child;
+              }
+            };
+          }
+
+          const liveScrollArea = makeNode();
+          const canvas = makeNode();
+          const document = {
+            getElementById(id) {
+              if (id === "tfLiveScrollArea") return liveScrollArea;
+              if (id === "tfCareerCanvas") return canvas;
+              return null;
+            },
+            createElement() { return makeNode(); }
+          };
+          const bootstrap = '"use strict"; (function () {\n' +
+            html.slice(start, end) + '\n})();';
+          assert.doesNotThrow(
+            () => vm.runInNewContext(bootstrap, { document }),
+            "The live match bootstrap must execute in strict mode without aborting button setup."
+          );
+          assert.equal(liveScrollArea.children.length, 2, "The pitch and live side panel must initialize.");
+          assert.equal(liveScrollArea.children[0].id, "tfLivePitchColumn");
+          assert.equal(liveScrollArea.children[1].id, "tfLiveSidePanel");
+          assert.ok(
+            html.includes('if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);'),
+            "The live 2D match start button must be connected."
+          );
+          assert.ok(
+            html.includes('if (nextEventButton) {'),
+            "The home-screen Open Match button handler must be installed."
+          );
+          console.log("2D MATCH STARTUP TEST PASSED: strict-mode bootstrap and match launch handlers are connected.");
+          NODE
 
       - name: Verify native WebView file chooser
         run: |
