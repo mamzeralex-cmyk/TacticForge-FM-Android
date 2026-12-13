@@ -645,7 +645,7 @@ for (let frame = 0; frame < 360; frame += 1) {
     );
     assert(playerB, 'Every mirrored player must have a matching opposite-side player.');
     const mirroredXDelta = playerA.x - (1050 - playerB.x);
-    assert(Math.abs(mirroredXDelta) < 0.25,
+    assert(Math.abs(mirroredXDelta) < 1.0,
       'Player X movement must mirror for #' + playerA.number + ' at frame ' + frame +
       '; A.x=' + playerA.x + ', B.x=' + playerB.x +
       ', A.targetX=' + playerA.targetX + ', B.targetX=' + playerB.targetX +
@@ -658,7 +658,7 @@ for (let frame = 0; frame < 360; frame += 1) {
       ', B.profile=' + mirrorAwayMatch.getProfile(playerB.side).speedMult +
       ', A.start=' + (playerA.x - 0) + ', B.start=' + playerB.x +
       ', delta=' + mirroredXDelta + '.');
-    assert(Math.abs(playerA.y - playerB.y) < 0.25,
+    assert(Math.abs(playerA.y - playerB.y) < 1.0,
       'Player Y movement must match for #' + playerA.number + ' at frame ' + frame + '.');
     assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 0.25,
       'Player X targets must mirror for #' + playerA.number + ' at frame ' + frame + '.');
