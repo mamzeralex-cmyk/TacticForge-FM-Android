@@ -7902,7 +7902,12 @@ jobs:
             getElementById(id) { return nodes[id] || null; },
             createElement() { return makeNode(); }
           };
+          const choiceStart = html.indexOf("function bindLiveChoice(");
+          const choiceEnd = html.indexOf("function addSelectOption(", choiceStart);
+          assert.notEqual(choiceStart, -1, "Custom live choice helper is missing.");
+          assert.notEqual(choiceEnd, -1, "Custom live choice helper is incomplete.");
           const bootstrap = '"use strict"; (function () {\n' +
+            html.slice(choiceStart, choiceEnd) + '\n' +
             html.slice(start, end) + '\n})();';
           assert.doesNotThrow(
             () => vm.runInNewContext(bootstrap, { document }),
