@@ -1536,10 +1536,10 @@
       var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
       var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
       var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
-      var keeperReach = clamp(this.goalHalfHeight * 1.35 + (keeperSkill - 70) * 0.14, 42, 58);
-      var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.08;
-      var saveChance = clamp(0.40 + (keeperSkill - shooter.shooting) * 0.004 +
-        (0.56 - shotQuality) * 0.18 + keeperSetBonus, 0.18, 0.72);
+      var keeperReach = clamp(this.goalHalfHeight * 1.55 + (keeperSkill - 70) * 0.16, 46, 68);
+      var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.075;
+      var saveChance = clamp(0.46 + (keeperSkill - shooter.shooting) * 0.0045 +
+        (0.56 - shotQuality) * 0.20 + keeperSetBonus, 0.22, 0.78);
       var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
         this.stats[defendingSide].saves += 1;
@@ -1714,8 +1714,9 @@
       shotThreshold = clamp(shotThreshold, 0.35, 0.56);
       // Scale attempts to simulated match time. A good opening should produce a shot
       // before the carrier releases the ball, without turning every possession into a shot.
+      // A lower per-simulated-second rate prevents repeated shots during one sustained attack.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 5.8;
+        (0.45 + shotLaneQuality * 0.55) * 2.8;
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
       if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
           shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
@@ -2063,9 +2064,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.11.0-finishing-realism";
+  MatchEngine.prototype.aiVersion = "0.12.0-match-balance";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.11.0-finishing-realism";
+  global.TacticForgeMatchEngine.version = "0.12.0-match-balance";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);

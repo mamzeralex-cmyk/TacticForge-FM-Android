@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.11.0-finishing-realism', 'Finishing realism engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.12.0-match-balance', 'Finishing realism engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -311,7 +311,8 @@ scoringKeeper.positioning = 70;
 scoringKeeper.y = scoringGoal.y;
 scoringProbe.pendingAction = {
   type: 'shot', shooter: scoringStriker, defendingSide: 'away',
-  gk: scoringKeeper, to: { x: scoringGoal.x, y: scoringGoal.y }
+  gk: scoringKeeper, to: { x: scoringGoal.x, y: scoringGoal.y },
+  quality: 0.68, pressure: 0
 };
 scoringProbe.ball.inFlight = true;
 const kitTestOriginalRandom = stableMath.random;
@@ -581,6 +582,8 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   awayPasses: matchFlowProbe.stats.away.passes,
   homeShots: matchFlowProbe.stats.home.shots,
   awayShots: matchFlowProbe.stats.away.shots,
+  homeGoals: matchFlowProbe.score.home,
+  awayGoals: matchFlowProbe.score.away,
   mirrorShotQuality: Number(mirrorProbe.getShotQuality(mirrorHomeStriker).toFixed(3)),
   keeperRegressionSaves: finishingProbe.stats.away.saves
 }));
