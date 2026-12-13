@@ -48,6 +48,7 @@ jobs:
           grep -q 'requestAnimationFrame(resetPreMatchViewport)' .github/workflows/build-apk.yml
           grep -q 'Вернуться к матчу' .github/workflows/build-apk.yml
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node diagnostics/recovered-2.5.1/tests/test-prematch-lineup.js
 
       - name: Verify Pre-Match Hub club kit colours
         run: |
@@ -4160,6 +4161,10 @@ jobs:
             var playerProfileOverlay = null;
             var playerProfileCloseBtn = null;
 
+            function isCurrentCareerMatchInProgress() {
+              return !!(engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён");
+            }
+
             function closePlayerProfile() {
               if (playerProfileOverlay) playerProfileOverlay.classList.add("hidden");
             }
@@ -4517,6 +4522,19 @@ jobs:
               ]
             };
 
+            // Presentation labels resolve to the canonical slots used by TFTactics and the match engine.
+            var HOME_FORMATION_SLOT_MAP = {
+              "4-3-3": { CDM: "DM" },
+              "4-4-2": { LST: "ST1", RST: "ST2" },
+              "4-2-3-1": { LAM: "LW", CAM: "AM", RAM: "RW", LDM: "DM1", RDM: "DM2" },
+              "3-4-2-1": {},
+              "4-1-4-1": {}
+            };
+            function resolveHomeTacticalSlot(formation, displaySlot) {
+              var mapping = HOME_FORMATION_SLOT_MAP[formation] || {};
+              return mapping[displaySlot] || displaySlot;
+            }
+
             function renderHomeFormationPreview() {
               if (!homeMiniPitchEl) return;
               var selectedFormation = selForm && HOME_FORMATION_ROWS[selForm.value]
@@ -4558,6 +4576,7 @@ jobs:
               if (!preMatchStartersEl || !preMatchBenchEl) return;
               var game = window.TFGame;
               var state = game && game.state;
+              var matchLocked = isCurrentCareerMatchInProgress();
               var tacticsApi = window.TFTactics;
               var plan = tacticsApi && typeof tacticsApi.getCurrent === "function"
                 ? tacticsApi.getCurrent() : null;
@@ -4576,11 +4595,13 @@ jobs:
                 ? selForm.value : (plan.formation || "4-3-3");
               var rows = HOME_FORMATION_ROWS[formation] || HOME_FORMATION_ROWS["4-3-3"];
               var slots = rows.reduce(function (all, row) { return all.concat(row); }, []);
+              var tacticalSlots = slots.map(function (slot) { return resolveHomeTacticalSlot(formation, slot); });
               var roster = state.players.filter(function (player) {
                 return player && String(player.clubId) === String(state.managedClubId) && !player.retired;
               });
               var assignedCount = 0;
-              if (selectedPreMatchSlot && (!slots.includes(selectedPreMatchSlot) ||
+              if (matchLocked) selectedPreMatchSlot = "";
+              if (selectedPreMatchSlot && (!tacticalSlots.includes(selectedPreMatchSlot) ||
                   !roster.some(function (player) {
                     return String(player.id) === String(plan.lineup[selectedPreMatchSlot]);
                   }))) {
@@ -4589,18 +4610,20 @@ jobs:
 
               preMatchStartersEl.textContent = "";
               slots.forEach(function (slot) {
+                var tacticalSlot = resolveHomeTacticalSlot(formation, slot);
                 var player = roster.find(function (item) {
-                  return String(item.id) === String(plan.lineup[slot]);
+                  return String(item.id) === String(plan.lineup[tacticalSlot]);
                 }) || null;
                 if (player) assignedCount += 1;
                 var button = document.createElement("button");
                 button.type = "button";
                 button.className = "tf-prematch-player" +
-                  (selectedPreMatchSlot === slot ? " is-selected" : "") +
-                  (player ? "" : " is-empty");
-                button.setAttribute("data-tf-prematch-slot", slot);
-                button.setAttribute("aria-pressed", selectedPreMatchSlot === slot ? "true" : "false");
-                if (!player) button.disabled = true;
+                  (selectedPreMatchSlot === tacticalSlot ? " is-selected" : "") +
+                  (player ? "" : " is-empty") + (matchLocked ? " is-locked" : "");
+                button.setAttribute("data-tf-prematch-slot", tacticalSlot);
+                button.setAttribute("data-tf-prematch-label", slot);
+                button.setAttribute("aria-pressed", selectedPreMatchSlot === tacticalSlot ? "true" : "false");
+                button.disabled = !player || matchLocked;
                 var badge = document.createElement("span");
                 badge.className = "tf-prematch-player-badge";
                 badge.textContent = slot;
@@ -4633,7 +4656,8 @@ jobs:
                 if (!player) return;
                 var button = document.createElement("button");
                 button.type = "button";
-                button.className = "tf-prematch-player";
+                button.className = "tf-prematch-player" + (matchLocked ? " is-locked" : "");
+                button.disabled = matchLocked;
                 button.setAttribute("data-tf-prematch-bench", String(player.id));
                 var badge = document.createElement("span");
                 badge.className = "tf-prematch-player-badge";
@@ -4665,11 +4689,12 @@ jobs:
                   benchForMatch.length + "/7";
               }
               if (preMatchSquadStatusEl) {
-                preMatchSquadStatusEl.textContent = statusMessage ||
-                  (selectedPreMatchSlot
+                preMatchSquadStatusEl.textContent = matchLocked
+                  ? "Матч уже идёт — стартовый состав зафиксирован. Предматчевые замены доступны перед следующим матчем."
+                  : (statusMessage || (selectedPreMatchSlot
                     ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь нажми запасного."
-                    : "Нажми игрока в старте, затем нажми запасного для замены.");
-                preMatchSquadStatusEl.classList.toggle("is-error", !!statusIsError);
+                    : "Нажми игрока в старте, затем нажми запасного для замены."));
+                preMatchSquadStatusEl.classList.toggle("is-error", !matchLocked && !!statusIsError);
               }
             }
 
@@ -4808,6 +4833,9 @@ jobs:
             }
 
             function populatePreMatchHub() {
+              var matchLocked = isCurrentCareerMatchInProgress();
+              if (selForm) selForm.disabled = matchLocked;
+              if (selMent) selMent.disabled = matchLocked;
               var info = detectCareerInfo();
               currentClub = info.club;
               var fixture = currentCareerFixture || getNextCareerFixture();
@@ -5522,6 +5550,25 @@ jobs:
                 attack: selectedTacticalPlan.attack
               } : null;
               var managerStartingXI = buildTacticalMatchPlayers(selectedTacticalPlan, selectedFormation);
+              var uniqueManagerIds = [];
+              var validManagerXI = !!(managerStartingXI && managerStartingXI.length === 11 &&
+                managerStartingXI.every(function (player) {
+                  if (!player || player.playerId == null || uniqueManagerIds.indexOf(String(player.playerId)) >= 0) return false;
+                  uniqueManagerIds.push(String(player.playerId));
+                  return true;
+                }));
+              if (!validManagerXI) {
+                running = false;
+                stopLoop();
+                if (prematchStage) prematchStage.classList.remove("hidden");
+                if (liveStage) liveStage.classList.add("hidden");
+                if (modal) modal.classList.remove("tf-live-mode");
+                if (switchHubBtn) switchHubBtn.style.display = "none";
+                if (start2DBtn) { start2DBtn.style.display = "inline-block"; start2DBtn.textContent = "Начать матч"; }
+                setActiveNav(navHub);
+                renderPreMatchSquad("Нельзя начать матч: назначь 11 разных футболистов на все позиции.", true);
+                return;
+              }
               var opponentClubId = currentCareerFixture
                 ? (currentCareerFixture.managedIsHome === false ? currentCareerFixture.homeId : currentCareerFixture.awayId)
                 : null;
@@ -6210,13 +6257,19 @@ jobs:
 
             if (prematchStage) {
               prematchStage.addEventListener("click", function (event) {
+                if (isCurrentCareerMatchInProgress()) {
+                  selectedPreMatchSlot = "";
+                  renderPreMatchSquad("Матч уже начался. Состав зафиксирован до финального свистка.");
+                  return;
+                }
                 var starterButton = event.target && event.target.closest
                   ? event.target.closest("[data-tf-prematch-slot]") : null;
                 if (starterButton && preMatchStartersEl && preMatchStartersEl.contains(starterButton)) {
                   var slot = starterButton.getAttribute("data-tf-prematch-slot") || "";
+                  var slotLabel = starterButton.getAttribute("data-tf-prematch-label") || slot;
                   selectedPreMatchSlot = selectedPreMatchSlot === slot ? "" : slot;
                   renderPreMatchSquad(selectedPreMatchSlot
-                    ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь нажми запасного."
+                    ? "Выбрана позиция " + slotLabel + ". Теперь нажми запасного."
                     : "Нажми игрока в старте, затем нажми запасного для замены.");
                   return;
                 }
@@ -6295,6 +6348,11 @@ jobs:
 
             if (selForm) {
               selForm.addEventListener("change", function () {
+                if (isCurrentCareerMatchInProgress()) {
+                  populatePreMatchHub();
+                  renderHomeFormationPreview();
+                  return;
+                }
                 if (engine && typeof engine.setTeamTactic === "function") {
                   engine.setTeamTactic("home", { formation: selForm.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
@@ -6309,6 +6367,10 @@ jobs:
 
             if (selMent) {
               selMent.addEventListener("change", function () {
+                if (isCurrentCareerMatchInProgress()) {
+                  populatePreMatchHub();
+                  return;
+                }
                 if (engine && typeof engine.setTeamTactic === "function") {
                   engine.setTeamTactic("home", { mentality: selMent.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
