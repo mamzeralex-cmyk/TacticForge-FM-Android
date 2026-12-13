@@ -33,6 +33,7 @@
     this.effects = [];
     this.lastDrawAt = 0;
     this.lastTickerText = "";
+    this.tickerTextOverride = null;
     this.ticker = null;
     this._ensureTicker();
     this._syncTicker();
@@ -94,12 +95,18 @@
 
   MatchFX.prototype._syncTicker = function () {
     if (!this.ticker) return;
-    var text = String(this.engine.lastEvent || "МАТЧ ИДЁТ").replace(/\s+/g, " ").trim();
+    var sourceText = this.tickerTextOverride !== null ? this.tickerTextOverride : this.engine.lastEvent;
+    var text = String(sourceText || "МАТЧ ИДЁТ").replace(/\s+/g, " ").trim();
     if (!text) text = "МАТЧ ИДЁТ";
     if (text !== this.lastTickerText) {
       this.ticker.textContent = text;
       this.lastTickerText = text;
     }
+  };
+
+  MatchFX.prototype.setTickerText = function (text) {
+    this.tickerTextOverride = text === null || text === undefined ? null : String(text);
+    this._syncTicker();
   };
 
   MatchFX.prototype.pushFx = function (payload) {

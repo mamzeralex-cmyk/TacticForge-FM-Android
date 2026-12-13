@@ -137,6 +137,18 @@ const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
 assert(fx && typeof fx.pushFx === 'function' && typeof fx.draw === 'function',
   'attach() must return a presentation controller.');
 assert(dom.elements.tfLiveTicker, 'Live commentary ticker must be mounted.');
+assert.equal(typeof fx.setTickerText, 'function', 'The HUD must be able to provide fixture-ordered commentary.');
+fx.setTickerText("3' ГОЛ! Artem Reed (1 : 0)");
+assert.equal(dom.elements.tfLiveTicker.textContent, "3' ГОЛ! Artem Reed (1 : 0)",
+  'The ticker must display the formatted event supplied by the live HUD, not the raw engine event.');
+engine.recordEvent("4' Передача: Felix Novak");
+fx.draw();
+assert.equal(dom.elements.tfLiveTicker.textContent, "3' ГОЛ! Artem Reed (1 : 0)",
+  'A raw engine event must not overwrite the fixture-ordered ticker override.');
+fx.setTickerText(null);
+fx.draw();
+assert.equal(dom.elements.tfLiveTicker.textContent, "4' Передача: Felix Novak",
+  'Clearing the override must restore the engine event fallback.');
 const tickerStyle = dom.elements.tfLiveTickerStyle;
 assert(tickerStyle && tickerStyle.textContent, 'Ticker layout stylesheet must be installed.');
 assert(tickerStyle.textContent.includes('top:5px!important'), 'Ticker must stay in the top stadium fascia.');
