@@ -292,7 +292,7 @@ assert.equal(engine.setSelectedPlayer('missing-player'), null,
 
 const renderedLabels = [];
 engine.drawPlayers({
-  beginPath() {}, arc() {}, fill() {}, stroke() {},
+  beginPath() {}, arc() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
   set fillStyle(value) {}, set strokeStyle(value) {},
   set lineWidth(value) {}, set font(value) {}, set textAlign(value) {},
   set textBaseline(value) {}, fillText(value) { renderedLabels.push(String(value)); }
@@ -312,7 +312,7 @@ const managedAwayPlayer = awayFixtureVisualProbe.players.find((player) =>
 );
 const playerTokenCenters = [];
 awayFixtureVisualProbe.drawPlayers({
-  beginPath() {}, arc(x,y) { playerTokenCenters.push({x,y}); }, fill() {}, stroke() {},
+  beginPath() {}, arc(x,y) { playerTokenCenters.push({x,y}); }, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
   set fillStyle(value) {}, set strokeStyle(value) {},
   set lineWidth(value) {}, set font(value) {}, set textAlign(value) {},
   set textBaseline(value) {}, fillText() {}
@@ -345,7 +345,7 @@ const kitColorProbe = new Engine({
 const kitFillColors = [];
 const kitStrokeColors = [];
 kitColorProbe.drawPlayers({
-  beginPath() {}, arc() {}, fill() {}, stroke() {},
+  beginPath() {}, arc() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
   set fillStyle(value) { kitFillColors.push(value); },
   set strokeStyle(value) { kitStrokeColors.push(value); },
   set lineWidth(value) {}, set font(value) {}, set textAlign(value) {},
