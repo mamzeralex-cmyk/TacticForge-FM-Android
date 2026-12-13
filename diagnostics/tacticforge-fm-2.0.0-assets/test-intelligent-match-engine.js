@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.9.0-finishing-and-club-kits', 'Finishing and club-kit engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.10.0-pressure-and-away-orientation', 'Finishing and club-kit engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -237,6 +237,37 @@ assert(renderedLabels.includes(String(spacingPair[0].number)),
 
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
+
+const awayFixtureVisualProbe = new Engine({
+  width: 1050, height: 500, flipHorizontal: true,
+  homePlayers: team('Managed Away', 78), awayPlayers: team('Fixture Home', 74)
+});
+const managedAwayPlayer = awayFixtureVisualProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const playerTokenCenters = [];
+awayFixtureVisualProbe.drawPlayers({
+  beginPath() {}, arc(x,y) { playerTokenCenters.push({x,y}); }, fill() {}, stroke() {},
+  set fillStyle(value) {}, set strokeStyle(value) {},
+  set lineWidth(value) {}, set font(value) {}, set textAlign(value) {},
+  set textBaseline(value) {}, fillText() {}
+});
+assert(playerTokenCenters.some((point) => point.x === 1050 - managedAwayPlayer.x),
+  'An away managed team must render on the right half of the field.');
+const renderedBallCenters = [];
+awayFixtureVisualProbe.ball.x = 275;
+awayFixtureVisualProbe.ball.y = 220;
+awayFixtureVisualProbe.drawBall({
+  beginPath() {}, arc(x,y) { renderedBallCenters.push({x,y}); }, fill() {}, stroke() {},
+  set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {}
+});
+assert(renderedBallCenters.every((point) => point.x === 1050 - 275),
+  'The ball must mirror with the players in an away fixture.');
+let mirroredFx = null;
+awayFixtureVisualProbe.onFx = (payload) => { mirroredFx = payload; };
+awayFixtureVisualProbe.emitFx({ type: 'shot', from: { x: 200, y: 180 }, to: { x: 900, y: 210 } });
+assert.equal(mirroredFx.from.x, 850, 'Shot effects must follow the mirrored pitch coordinates.');
+assert.equal(mirroredFx.to.x, 150, 'Shot effects must follow the mirrored pitch coordinates.');
 
 const kitColorProbe = new Engine({
   width: 1050, height: 500,
@@ -488,5 +519,11 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   players: engine.players.length,
   pressingPlayers: pressProfile.pressPlayers,
   passTarget: passOption.mate.name,
-  shotQuality: Number(shotQuality.toFixed(3))
+  shotQuality: Number(shotQuality.toFixed(3)),
+  homePossession: matchFlowProbe.getSnapshot().stats.home.possession,
+  awayPossession: matchFlowProbe.getSnapshot().stats.away.possession,
+  homePasses: matchFlowProbe.stats.home.passes,
+  awayPasses: matchFlowProbe.stats.away.passes,
+  homeShots: matchFlowProbe.stats.home.shots,
+  awayShots: matchFlowProbe.stats.away.shots
 }));

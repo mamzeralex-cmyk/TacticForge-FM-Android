@@ -3404,6 +3404,7 @@ jobs:
               if (!rect.width || !rect.height) return;
               var x = (event.clientX - rect.left) * (engine.width / rect.width);
               var y = (event.clientY - rect.top) * (engine.height / rect.height);
+              if (engine.flipHorizontal) x = engine.width - x;
               var nearest = findNearestCanvasPlayer(x, y);
               if (!nearest) return;
               var selected = typeof engine.setSelectedPlayer === "function"
@@ -4517,6 +4518,7 @@ jobs:
                 canvas: canvas,
                 width: canvas.width,
                 height: canvas.height,
+                flipHorizontal: currentCareerFixture && currentCareerFixture.managedIsHome === false,
                 homeFormation: selectedFormation,
                 awayFormation: "4-4-2",
                 homeMentality: selectedMentality,
@@ -6737,7 +6739,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.9.0-finishing-and-club-kits' not in match_engine_js:
+          if '0.10.0-pressure-and-away-orientation' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',
@@ -6837,6 +6839,7 @@ jobs:
               'grid-template-columns:minmax(0,1.25fr) minmax(168px,.9fr) !important;',
               'content:"ТРИБУНЫ · HOME END" !important;',
               'function findNearestCanvasPlayer(x, y)',
+              'if (engine.flipHorizontal) x = engine.width - x;',
               'function handleCanvasPlayerTap(event)',
               'canvas.addEventListener("pointerup", handleCanvasPlayerTap)',
               'selectedPlayerInfoEl.addEventListener("click"',
@@ -6851,6 +6854,7 @@ jobs:
               'var identityParts = ["#" + selected.number, playerName];',
               'identityParts.join(" · ")',
               'function getMatchDisplayOrder(fixture, managerClubName, opponentClubName)',
+              'flipHorizontal: currentCareerFixture && currentCareerFixture.managedIsHome === false',
               'function formatMatchEventForDisplay(eventText, snapshot, matchOrder, fixture)',
               'formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture)',
               'snap.score[matchOrder.homeSide]',
@@ -7018,6 +7022,8 @@ jobs:
 
 
           assert.ok(html.includes('canvas.addEventListener("pointerup", handleCanvasPlayerTap)'), "Android touch input must use Pointer Events.");
+          assert.ok(html.includes('if (engine.flipHorizontal) x = engine.width - x;'), "Away-fixture player hit testing must reverse the mirrored canvas coordinates.");
+          assert.ok(html.includes('flipHorizontal: currentCareerFixture && currentCareerFixture.managedIsHome === false'), "Away fixtures must render the managed team from the correct side of the pitch.");
           assert.ok(html.includes('selectedPlayerInfoEl.addEventListener("click"'), "Selected-player summary must reopen the player profile.");
           assert.ok(html.includes('selectedPlayerInfoEl.addEventListener("keydown"'), "Selected-player summary must support keyboard activation.");
           assert.ok(html.includes("function tfGetCareerMatchKit(club)"), "Club kit colour lookup must be present.");

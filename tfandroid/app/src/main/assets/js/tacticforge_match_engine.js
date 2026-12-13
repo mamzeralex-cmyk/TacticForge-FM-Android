@@ -128,6 +128,7 @@
   function MatchEngine(options) {
     var opts = options || {};
     this.canvas = opts.canvas || null;
+    this.flipHorizontal = opts.flipHorizontal === true;
     this.width = opts.width || (this.canvas ? this.canvas.width : 1050);
     this.height = opts.height || (this.canvas ? this.canvas.height : 680);
     this.onFx = typeof opts.onFx === "function" ? opts.onFx : null;
@@ -475,7 +476,16 @@
   };
 
   MatchEngine.prototype.emitFx = function (payload) {
-    if (this.onFx) this.onFx(payload);
+    if (!this.onFx) return;
+    if (!this.flipHorizontal || !payload) {
+      this.onFx(payload);
+      return;
+    }
+    var visualPayload = Object.assign({}, payload);
+    if (visualPayload.from) visualPayload.from = Object.assign({}, visualPayload.from, { x: this.width - visualPayload.from.x });
+    if (visualPayload.to) visualPayload.to = Object.assign({}, visualPayload.to, { x: this.width - visualPayload.to.x });
+    if (typeof visualPayload.x === "number") visualPayload.x = this.width - visualPayload.x;
+    this.onFx(visualPayload);
   };
 
   MatchEngine.prototype.recordEvent = function (text) {
@@ -725,7 +735,7 @@
     this.ball.endX = to.x;
     this.ball.endY = to.y;
     this.ball.arcHeight = passDist > 240 ? 14 : 4;
-    this.pendingAction = { type: "pass", passer: passer, target: target };
+    this.pendingAction = { type: "pass", passer: passer, target: target, from: from, to: to };
     this.dribbleTimer = 0;
     this.actionCooldown = 0.32;
 
@@ -919,7 +929,7 @@
         var ty = self.padY + zoneNormY * self.pitchHeight;
 
         if (!hasTeamBall && closestBySide[p.side] && closestBySide[p.side].id === p.id) {
-          if (dist(p, self.ball) < profile.pressRadius * 2.4) {
+          if (dist(p, self.ball) < profile.pressRadius * 3.0) {
             tx = self.ball.x;
             ty = self.ball.y;
           }
@@ -1077,51 +1087,53 @@
     var tokenRadius = clamp(this.pitchHeight * 0.028, 10, 14);
     this.players.forEach(function (p) {
       var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
+      var renderX = self.flipHorizontal ? self.width - p.x : p.x;
       var isKeeper = p.role === "GK";
       var teamColor = isHome ? self.teamColors.home : self.teamColors.away;
       var teamTrimColor = isHome ? self.teamTrimColors.home : self.teamTrimColors.away;
       var numberColor = isHome ? self.teamNumberColors.home : self.teamNumberColors.away;
       var keeperColor = isHome ? self.keeperColors.home : self.keeperColors.away;
       if (hasBall) {
-        ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 8, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 8, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
-        ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 5, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
         ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,226,116,.88)"; ctx.stroke();
       }
       if (self.selectedPlayerId === p.id) {
-        ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 5, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
         ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff2a8"; ctx.stroke();
       }
       // Green keeper tokens are distinct; their rim still identifies the team.
-      ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 1, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 1, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
-      ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius, 0, Math.PI * 2);
       ctx.fillStyle = isKeeper ? keeperColor : teamColor; ctx.fill();
       ctx.lineWidth = hasBall ? 2.8 : 2;
       ctx.strokeStyle = hasBall ? "#ffe082" : teamTrimColor; ctx.stroke();
-      ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
       ctx.lineWidth = 1;
       ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
       ctx.stroke();
       ctx.fillStyle = isKeeper ? "#163a2b" : numberColor;
       ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(p.number || "•"), p.x, p.y + 0.2);
+      ctx.fillText(String(p.number || "•"), renderX, p.y + 0.2);
     });
   };
 
   MatchEngine.prototype.drawBall = function (ctx) {
     var zLift = this.ball.z || 0;
+    var renderX = this.flipHorizontal ? this.width - this.ball.x : this.ball.x;
     if (zLift > 0.5) {
       ctx.beginPath();
-      ctx.arc(this.ball.x, this.ball.y + 4, 5.5, 0, Math.PI * 2);
+      ctx.arc(renderX, this.ball.y + 4, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
       ctx.fill();
     }
 
     var radius = 6.5 + Math.min(3.5, zLift * 0.2);
     ctx.beginPath();
-    ctx.arc(this.ball.x, this.ball.y - zLift, radius, 0, Math.PI * 2);
+    ctx.arc(renderX, this.ball.y - zLift, radius, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
     ctx.lineWidth = 2;
@@ -1245,7 +1257,7 @@
     var defence = instructions.defence || {};
     var attack = instructions.attack || {};
     var press = defence.press || "medium";
-    profile.pressPlayers = press === "veryHigh" ? 3 : (press === "high" ? 2 : 1);
+    profile.pressPlayers = press === "veryHigh" ? 3 : (press === "high" ? 2 : (press === "medium" ? 2 : 1));
     if (tactics.mentality === "attacking") profile.pressPlayers = Math.min(3, profile.pressPlayers + 1);
     profile.defensiveCompactness = defence.block === "high" ? 0.48 :
       (defence.block === "low" ? 0.18 : 0.32);
@@ -1436,7 +1448,7 @@
     this.ball.endX = to.x;
     this.ball.endY = to.y;
     this.ball.arcHeight = passDistance > 240 ? 14 : 4;
-    this.pendingAction = { type: "pass", passer: passer, target: target };
+    this.pendingAction = { type: "pass", passer: passer, target: target, from: from, to: to };
     this.dribbleTimer = 0;
     this.actionCooldown = 0.30;
     this.emitFx({ type: "pass", from: from, to: to, player: passer, target: target });
@@ -1544,12 +1556,21 @@
     this.ball.passToId = null;
     if (!intended) return;
     var passer = action && action.passer;
+    var passFrom = action && action.from ? action.from : (passer || this.ball);
+    var passTo = action && action.to ? action.to : this.ball;
+    var segmentX = passTo.x - passFrom.x;
+    var segmentY = passTo.y - passFrom.y;
+    var segmentLengthSquared = segmentX * segmentX + segmentY * segmentY || 1;
     var interceptor = null;
-    var interceptionDistance = 26;
+    var interceptionDistance = 38;
     for (var i = 0; i < this.players.length; i += 1) {
       var candidate = this.players[i];
       if (candidate.side === intended.side || candidate.role === "GK") continue;
-      var candidateDistance = dist(candidate, this.ball);
+      var projection = clamp(((candidate.x - passFrom.x) * segmentX +
+        (candidate.y - passFrom.y) * segmentY) / segmentLengthSquared, 0, 1);
+      var closestX = passFrom.x + projection * segmentX;
+      var closestY = passFrom.y + projection * segmentY;
+      var candidateDistance = Math.hypot(candidate.x - closestX, candidate.y - closestY);
       if (candidateDistance < interceptionDistance) {
         interceptionDistance = candidateDistance;
         interceptor = candidate;
@@ -1558,9 +1579,9 @@
     if (interceptor) {
       var passerSkill = passer ? (passer.passing * 0.70 + passer.vision * 0.30) : 72;
       var controlSkill = intended.firstTouch * 0.65 + intended.decisions * 0.35;
-      var interceptionChance = clamp(0.19 +
-        (interceptor.tackling - controlSkill) * 0.0032 +
-        (74 - passerSkill) * 0.0014, 0.04, 0.42);
+      var interceptionChance = clamp(0.21 +
+        (interceptor.tackling - controlSkill) * 0.0030 +
+        (74 - passerSkill) * 0.0012, 0.05, 0.44);
       if (Math.random() < interceptionChance) {
         this.ball.ownerId = interceptor.id;
         this.dribbleTimer = 0;
@@ -1650,7 +1671,7 @@
     if (this.actionCooldown > 0) return;
 
     var distanceToGoal = dist(owner, goal);
-    var inShootingZone = distanceToGoal < this.pitchWidth * 0.40;
+    var inShootingZone = distanceToGoal < this.pitchWidth * 0.43;
     if (inShootingZone && !isDefenderRole(owner.role)) {
       var shotAngleQuality = this.getShotAngleQuality(owner);
       var shotLaneQuality = this.getShotLaneQuality(owner);
@@ -1668,8 +1689,8 @@
         : {};
       var mentality = this.tactics[owner.side]
         ? this.tactics[owner.side].mentality : "balanced";
-      var shotThreshold = mentality === "attacking" ? 0.38 :
-        (mentality === "defensive" ? 0.48 : 0.41);
+      var shotThreshold = mentality === "attacking" ? 0.36 :
+        (mentality === "defensive" ? 0.46 : 0.39);
       if (attackInstructions.finalThird === "early") shotThreshold -= 0.045;
       else if (attackInstructions.finalThird === "work") shotThreshold += 0.045;
       if (owner.role === "ST" || owner.role === "LW" || owner.role === "RW") {
@@ -1680,11 +1701,11 @@
       } else if (distanceToGoal > this.pitchWidth * 0.25 && owner.longShots >= 82) {
         shotThreshold -= 0.015;
       }
-      shotThreshold = clamp(shotThreshold, 0.38, 0.58);
+      shotThreshold = clamp(shotThreshold, 0.35, 0.56);
       // Scale attempts to simulated match time. A good opening should produce a shot
       // before the carrier releases the ball, without turning every possession into a shot.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 5.0;
+        (0.45 + shotLaneQuality * 0.55) * 5.8;
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
       if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
           shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
@@ -1694,7 +1715,7 @@
       }
     }
 
-    if (closestOpponent && pressureDistance < 34) {
+    if (closestOpponent && pressureDistance < 44) {
       var defensiveSkill = closestOpponent.tackling * 0.58 +
         closestOpponent.workRate * 0.24 + closestOpponent.positioning * 0.18;
       var protectionSkill = owner.dribbling * 0.42 +
@@ -1705,7 +1726,7 @@
         ? defensiveInstructions.defence.tackling : "";
       var tackleStyleBonus = tackleStyle === "aggressive" ? 0.035 :
         (tackleStyle === "stay" ? -0.025 : 0);
-      var duelRate = clamp(0.13 + (defensiveSkill - protectionSkill) * 0.0015 +
+      var duelRate = clamp(0.14 + (defensiveSkill - protectionSkill) * 0.0015 +
         tackleStyleBonus, 0.06, 0.23);
       var tackleChance = 1 - Math.exp(-duelRate * dt * this.timeScale);
       if (Math.random() < tackleChance) {
@@ -1748,7 +1769,7 @@
         return dist(a, self.ball) - dist(b, self.ball);
       });
       var profile = profiles[side];
-      if (!defenders.length || dist(defenders[0], self.ball) > profile.pressRadius * 2.4) return;
+      if (!defenders.length || dist(defenders[0], self.ball) > profile.pressRadius * 3.0) return;
       var pressCount = Math.min(profile.pressPlayers, defenders.length);
       var receivers = self.players.filter(function (player) {
         return player.side !== side && player.role !== "GK" && player.id !== self.ball.ownerId;
@@ -1958,7 +1979,8 @@
         var matchProgress=clamp(self.matchSeconds/Math.max(1,self.durationSeconds),0,1);
         var endurance=clamp((player.stamina||70)/100,0.25,1);
         var fatigueFactor=clamp(1-matchProgress*(1-endurance)*0.85,0.72,1);
-        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*dt);
+        var pressSpeedFactor = pressIndex === 0 && !hasTeamBall ? 1.18 : 1;
+        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*pressSpeedFactor*dt);
         player.x+=(moveX/moveDistance)*stepDistance;player.y+=(moveY/moveDistance)*stepDistance;
       }
     });
@@ -2031,9 +2053,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.9.0-finishing-and-club-kits";
+  MatchEngine.prototype.aiVersion = "0.10.0-pressure-and-away-orientation";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.9.0-finishing-and-club-kits";
+  global.TacticForgeMatchEngine.version = "0.10.0-pressure-and-away-orientation";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);
