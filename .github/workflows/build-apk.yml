@@ -5204,6 +5204,12 @@ jobs:
               if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Итоги матча";
               if (hubHeaderDate) hubHeaderDate.textContent = (currentCareerFixture
                 ? formatCareerFixtureDate(currentCareerFixture.date) : "") + " · " + (currentCareerFixture ? currentCareerFixture.leagueName : "Матч завершён");
+              var nextFixtureAvailable = !!getNextCareerFixture();
+              var postMatchNextBtn = document.getElementById("tfPostMatchNextMatch");
+              if (postMatchNextBtn) {
+                postMatchNextBtn.disabled = !nextFixtureAvailable;
+                postMatchNextBtn.textContent = nextFixtureAvailable ? "Следующий матч" : "Сезон завершён";
+              }
               setActiveNav(navMatch);
             }
 
