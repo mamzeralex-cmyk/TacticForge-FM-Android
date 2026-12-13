@@ -668,6 +668,13 @@ for (let frame = 0; frame < 360; frame += 1) {
       '; A.x=' + playerA.x + ', B.x=' + playerB.x +
       ', A.targetX=' + playerA.targetX + ', B.targetX=' + playerB.targetX +
       ', A.baseNormX=' + playerA.baseNormX + ', B.baseNormX=' + playerB.baseNormX +
+      ', A.speed=' + playerA.speed + ', B.speed=' + playerB.speed +
+      ', A.workRate=' + playerA.workRate + ', B.workRate=' + playerB.workRate +
+      ', A.stamina=' + playerA.stamina + ', B.stamina=' + playerB.stamina +
+      ', A.gkSkill=' + playerA.gkSkill + ', B.gkSkill=' + playerB.gkSkill +
+      ', A.profile=' + mirrorHomeMatch.getProfile(playerA.side).speedMult +
+      ', B.profile=' + mirrorAwayMatch.getProfile(playerB.side).speedMult +
+      ', A.start=' + (playerA.x - 0) + ', B.start=' + playerB.x +
       ', delta=' + mirroredXDelta + '.');
     assert(Math.abs(playerA.y - playerB.y) < 1e-6,
       'Player Y movement must match for #' + playerA.number + ' at frame ' + frame + '.');
