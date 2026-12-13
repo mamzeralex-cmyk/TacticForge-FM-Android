@@ -27,6 +27,8 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-navigation-delegation.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-navigation-delegation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-individual-dribbling.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -8014,8 +8016,8 @@ jobs:
           training_label_fn = app_js.find("function trainingFocusLabel(focus){")
           if not (0 <= training_focus_decl < training_default_decl < training_state_fn < training_init_call < training_label_fn):
               raise SystemExit("Training state is initialized before its const declarations; this would stop app.js startup.")
-          if "document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)))" not in app_js:
-              raise SystemExit("Primary sidebar buttons are not connected to the shared page router.")
+          if "function handlePrimaryNavClick(event)" not in app_js or "document.addEventListener('click', handlePrimaryNavClick, true)" not in app_js:
+              raise SystemExit("Delegated main navigation click handling is missing.")
           required_training_logic = (
               "function ensureTrainingState()",
               "function processTraining(date)",

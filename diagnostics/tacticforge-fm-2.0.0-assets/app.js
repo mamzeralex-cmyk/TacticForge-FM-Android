@@ -981,7 +981,17 @@ function buyPlayer(id){tfTransferOpenOffer(id)}
 function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance();if($('page-opponent')&&$('page-opponent').classList.contains('active')&&window.TFOpponentAnalysis)window.TFOpponentAnalysis.render()}
 function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;localStorage.removeItem(KEY);state=makeInitial();calendarMonth='2026-07';save();location.reload()}
 // Wire UI.
-document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+function handlePrimaryNavClick(event){
+  const target=event&&event.target&&event.target.nodeType===1?event.target:(event&&event.target?event.target.parentElement:null);
+  const button=target&&typeof target.closest==='function'?target.closest('.nav button[data-page]'):null;
+  if(!button||button.disabled)return false;
+  const pageName=String(button.dataset&&button.dataset.page||'');
+  if(!pageName||['inbox','manager','tactics','settings','opponent'].includes(pageName))return false;
+  if(!$('page-'+pageName))return false;
+  showPage(pageName);
+  return true;
+}
+document.addEventListener('click', handlePrimaryNavClick, true);
 const tfTopNextDayButton=$('tfTopNextDay');
 if(tfTopNextDayButton){
   tfTopNextDayButton.addEventListener('click',function(event){
