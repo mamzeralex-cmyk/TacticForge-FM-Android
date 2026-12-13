@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.15.0-balanced-opponent-ai', 'Side-symmetric tactical engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.16.0-attacking-support-runs', 'Side-symmetric tactical engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -178,6 +178,61 @@ assert(Math.hypot(
 
 const passOption = engine.getBestPassOption(passer);
 assert(passOption && passOption.mate, 'The AI must find an available passing option.');
+
+// Midfield and wide attackers must offer forward support on either side of the pitch.
+const homeSupportProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-3-3',
+  homePlayers: team('Support Home', 76), awayPlayers: team('Support Away', 76)
+});
+const homeSupportCarrier = homeSupportProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const homeSupportMidfielder = homeSupportProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const homeSupportWinger = homeSupportProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+homeSupportCarrier.x = homeSupportProbe.padX + homeSupportProbe.pitchWidth * 0.66;
+homeSupportCarrier.y = homeSupportProbe.height / 2;
+homeSupportProbe.ball.ownerId = homeSupportCarrier.id;
+homeSupportProbe.ball.x = homeSupportCarrier.x;
+homeSupportProbe.ball.y = homeSupportCarrier.y;
+homeSupportProbe.updatePlayersMovement(1 / 60);
+assert(homeSupportMidfielder.targetX >
+  homeSupportProbe.padX + homeSupportProbe.pitchWidth * homeSupportMidfielder.baseNormX,
+  'A central midfielder must advance into a usable support position when the team attacks.');
+assert(homeSupportWinger.targetX >
+  homeSupportProbe.padX + homeSupportProbe.pitchWidth * homeSupportWinger.baseNormX,
+  'A wide attacker must support the ball-side attack without abandoning width.');
+const awaySupportProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-3-3',
+  homePlayers: team('Support Home Mirror', 76), awayPlayers: team('Support Away Mirror', 76)
+});
+const awaySupportCarrier = awaySupportProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'ST'
+);
+const awaySupportMidfielder = awaySupportProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'CM'
+);
+const awaySupportWinger = awaySupportProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'LW'
+);
+awaySupportCarrier.x = awaySupportProbe.padX + awaySupportProbe.pitchWidth * 0.34;
+awaySupportCarrier.y = awaySupportProbe.height / 2;
+awaySupportProbe.ball.ownerId = awaySupportCarrier.id;
+awaySupportProbe.ball.x = awaySupportCarrier.x;
+awaySupportProbe.ball.y = awaySupportCarrier.y;
+awaySupportProbe.updatePlayersMovement(1 / 60);
+assert(awaySupportMidfielder.targetX <
+  awaySupportProbe.padX + awaySupportProbe.pitchWidth * awaySupportMidfielder.baseNormX,
+  'An away central midfielder must make the mirrored forward support run.');
+assert(awaySupportWinger.targetX <
+  awaySupportProbe.padX + awaySupportProbe.pitchWidth * awaySupportWinger.baseNormX,
+  'An away wide attacker must make the mirrored support run.');
+
 assert.equal(engine.isOffsidePosition(passOption.mate, passer, 'home'), false,
   'The passing AI must not choose an offside receiver.');
 assert(Number.isFinite(passOption.score), 'Passing evaluation must return a finite decision score.');

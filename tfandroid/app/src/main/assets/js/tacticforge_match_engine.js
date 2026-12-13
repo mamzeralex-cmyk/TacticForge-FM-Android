@@ -1880,8 +1880,12 @@
             zoneNormX = clampSideNormX(zoneNormX * 0.62 +
               (ballNormX + direction * 0.07) * 0.38, side, 0.13, 0.91);
           } else if (isMidfielderRole(player.role)) {
-            zoneNormX = clampSideNormX(zoneNormX * 0.74 +
-              (ballNormX - direction * 0.045) * 0.26, side, 0.12, 0.88);
+            // Midfield support must arrive close enough to combine with the carrier,
+            // while box-to-box and mezzala roles make measured forward runs.
+            var supportBlend = isBoxToBox ? 0.44 : (isMezzala ? 0.40 : 0.34);
+            var supportLead = isBoxToBox ? 0.035 : (isMezzala ? 0.02 : -0.005);
+            zoneNormX = clampSideNormX(zoneNormX * (1 - supportBlend) +
+              (ballNormX + direction * supportLead) * supportBlend, side, 0.12, 0.88);
           }
 
           if (player.role === "ST") {
@@ -1899,6 +1903,9 @@
             var wideY = player.baseNormY < 0.5 ? 0.095 : 0.905;
             if (isInsideForward) wideY = player.baseNormY < 0.5 ? 0.30 : 0.70;
             zoneNormY = zoneNormY * 0.28 + wideY * 0.72;
+            // Keep the touchline outlet available, but let wingers support the ball-side attack.
+            zoneNormX = clampSideNormX(zoneNormX * 0.78 +
+              (ballNormX + direction * 0.055) * 0.22, side, 0.13, 0.91);
           }
 
           if (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") {
@@ -2134,10 +2141,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.15.0-balanced-opponent-ai";
+  MatchEngine.prototype.aiVersion = "0.16.0-attacking-support-runs";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.15.0-balanced-opponent-ai";
+  global.TacticForgeMatchEngine.version = "0.16.0-attacking-support-runs";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
