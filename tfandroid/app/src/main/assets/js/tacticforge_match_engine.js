@@ -565,7 +565,18 @@
   };
 
   MatchEngine.prototype.step = function (dt) {
-    this.update(dt === undefined ? 1 / 60 : dt);
+    var requestedDt = dt === undefined ? 1 / 60 : Number(dt);
+    if (!isFinite(requestedDt)) requestedDt = 1 / 60;
+
+    // Keep each physics update capped at 50 ms, but consume the complete
+    // frame delta. The live match speed control can request up to 4x (200 ms).
+    var remaining = clamp(requestedDt, 0.001, 0.20);
+    while (remaining > 0.000001) {
+      var safeStep = Math.min(0.05, remaining);
+      this.update(safeStep);
+      remaining = Math.max(0, remaining - safeStep);
+      if (this.statusText === "Матч завершён") break;
+    }
     this.draw();
   };
 
