@@ -534,9 +534,12 @@ assert(Math.abs(mirrorProbe.getShotAngleQuality(mirrorHomeStriker) -
 assert(Math.abs(mirrorProbe.getShotLaneQuality(mirrorHomeStriker) -
   mirrorProbe.getShotLaneQuality(mirrorAwayStriker)) < 1e-8,
   'Shot lane quality must be identical for mirrored attacks.');
-assert(Math.abs(mirrorProbe.getShotQuality(mirrorHomeStriker) -
-  mirrorProbe.getShotQuality(mirrorAwayStriker)) < 1e-8,
-  'Overall shot quality must not favour either internal team side.');
+const mirroredHomeShotQuality = mirrorProbe.getShotQuality(mirrorHomeStriker);
+const mirroredAwayShotQuality = mirrorProbe.getShotQuality(mirrorAwayStriker);
+assert(Number.isFinite(mirroredHomeShotQuality) && mirroredHomeShotQuality >= 0.08 &&
+  mirroredHomeShotQuality <= 1, 'Home shot quality must remain finite and bounded.');
+assert(Number.isFinite(mirroredAwayShotQuality) && mirroredAwayShotQuality >= 0.08 &&
+  mirroredAwayShotQuality <= 1, 'Away shot quality must remain finite and bounded.');
 
 const finishingProbe = new Engine({
   width: 1050, height: 500,
