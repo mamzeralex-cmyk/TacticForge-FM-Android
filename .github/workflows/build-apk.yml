@@ -4264,8 +4264,14 @@ jobs:
 
               nextEvent.hidden = !nextFixture;
               nextEvent.disabled = !nextFixture;
-              nextEvent.textContent = nextFixture && String(nextFixture.date) === String(gameState.date)
+              // This function runs from a childList MutationObserver. Replacing the same
+              // text node on every observer pass would create an infinite microtask loop
+              // and freeze all WebView input. Only update the label when it changes.
+              var nextEventLabel = nextFixture && String(nextFixture.date) === String(gameState.date)
                 ? "Открыть матч" : "Перейти к матчу";
+              if (nextEvent.textContent !== nextEventLabel) {
+                nextEvent.textContent = nextEventLabel;
+              }
               nextEvent.style.display = nextFixture ? "inline-flex" : "none";
               nextEvent.style.visibility = nextFixture ? "visible" : "hidden";
               nextEvent.style.pointerEvents = nextFixture ? "auto" : "none";
@@ -6566,6 +6572,11 @@ jobs:
           assert.ok(
             html.includes('if (nextEventButton) {'),
             "The home-screen Open Match button handler must be installed."
+          );
+          assert.ok(
+            html.includes('var nextEventLabel = nextFixture && String(nextFixture.date) === String(gameState.date)') &&
+            html.includes('if (nextEvent.textContent !== nextEventLabel) {'),
+            "Overview label updates must be idempotent inside the childList MutationObserver; repeated text replacement freezes WebView input."
           );
           console.log("2D MATCH STARTUP TEST PASSED: strict-mode bootstrap and match launch handlers are connected.");
           NODE
