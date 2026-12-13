@@ -986,7 +986,7 @@ function handlePrimaryNavClick(event){
   const button=target&&typeof target.closest==='function'?target.closest('.nav button[data-page]'):null;
   if(!button||button.disabled)return false;
   const pageName=String(button.dataset&&button.dataset.page||'');
-  if(!pageName||['inbox','manager','tactics','settings','opponent'].includes(pageName))return false;
+  if(!pageName||['inbox','manager','tactics','opponent'].includes(pageName))return false;
   if(!$('page-'+pageName))return false;
   showPage(pageName);
   return true;
