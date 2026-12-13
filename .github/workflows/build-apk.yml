@@ -5230,6 +5230,56 @@ jobs:
               });
             }
 
+            function buildOpponentMatchTactics(opponentPlayers, managerPlayers) {
+              function average(players, key, fallback) {
+                if (!Array.isArray(players) || !players.length) return fallback;
+                var total = 0, count = 0;
+                players.forEach(function (player) {
+                  var value = Number(player && player[key]);
+                  if (isFinite(value) && value > 0) { total += value; count += 1; }
+                });
+                return count ? total / count : fallback;
+              }
+              var opponentRating = average(opponentPlayers, "rating", 74);
+              var managerRating = average(managerPlayers, "rating", 74);
+              var pace = average(opponentPlayers, "pace", 72);
+              var passing = average(opponentPlayers, "passing", 72);
+              var vision = average(opponentPlayers, "vision", 72);
+              var decisions = average(opponentPlayers, "decisions", 72);
+              var dribbling = average(opponentPlayers, "dribbling", 72);
+              var shooting = average(opponentPlayers, "shooting", 72);
+              var relativeStrength = opponentRating - managerRating;
+              var isStronger = relativeStrength >= 4;
+              var isWeaker = relativeStrength <= -4;
+              var mentality = isStronger ? "attacking" : (isWeaker ? "defensive" : "balanced");
+              return {
+                mentality: mentality,
+                instructions: {
+                  shape: {
+                    width: pace >= 76 ? "wide" : "narrow",
+                    tempo: pace + passing >= 150 ? "high" : "medium",
+                    passing: passing >= 78 ? "short" : "direct",
+                    buildUp: pace >= 75 ? "quick" : "patient",
+                    creativity: vision + decisions >= 150 ? "expressive" : "disciplined"
+                  },
+                  defence: {
+                    press: isStronger ? "high" : "medium",
+                    line: isStronger ? "high" : (isWeaker ? "deep" : "standard"),
+                    block: isWeaker ? "high" : "low",
+                    tackling: isStronger && decisions >= 76 ? "aggressive" : "normal"
+                  },
+                  attack: {
+                    finalThird: shooting >= 76 ? "early" : "work",
+                    overlap: pace >= 74 ? "both" : "none",
+                    counter: "on",
+                    passIntoSpace: pace >= 72,
+                    dribbling: dribbling >= 77 ? "more" : "less"
+                  }
+                },
+                relativeStrength: relativeStrength
+              };
+            }
+
             function start2DMatch() {
               if (engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён") {
                 if (prematchStage) prematchStage.classList.add("hidden");
@@ -5300,6 +5350,7 @@ jobs:
                 ? (currentCareerFixture.managedIsHome === false ? currentCareerFixture.homeId : currentCareerFixture.awayId)
                 : null;
               var opponentStartingXI = buildCareerOpponentMatchPlayers(opponentClubId);
+              var opponentTacticalPlan = buildOpponentMatchTactics(opponentStartingXI, managerStartingXI);
               var matchState = window.TFGame && window.TFGame.state;
               var matchClubs = matchState && Array.isArray(matchState.clubs) ? matchState.clubs : [];
               var managerClub = matchClubs.find(function (club) {
@@ -5322,7 +5373,9 @@ jobs:
                 homeFormation: selectedFormation,
                 awayFormation: "4-4-2",
                 homeMentality: selectedMentality,
+                awayMentality: opponentTacticalPlan.mentality,
                 homeInstructions: selectedInstructions,
+                awayInstructions: opponentTacticalPlan.instructions,
                 homePlayers: managerStartingXI || undefined,
                 awayPlayers: opponentStartingXI || undefined,
                 homeColor: managerKit.primary,
@@ -5341,6 +5394,9 @@ jobs:
                 },
                 onStateChange: syncHud
               }) : null;
+              if (engine && typeof engine.assignInitialPossession === "function") {
+                engine.assignInitialPossession(matchCounter % 2 === 0 ? "away" : "home");
+              }
 
               engineMatchCounter = matchCounter;
               substitutionsUsed = 0;
@@ -7933,6 +7989,33 @@ jobs:
           assert.ok(html.includes("#tf-live-stage #tfLiveSidePanel {") && html.includes("width:174px !important;"),
             "The match controls must float in a compact panel over the pitch.");
           assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "The visible substitute bench must be removed from the live pitch screen.");
+          const opponentTacticsStart = html.lastIndexOf("function buildOpponentMatchTactics(");
+          const opponentTacticsEnd = html.indexOf("function start2DMatch()", opponentTacticsStart);
+          assert.notEqual(opponentTacticsStart, -1, "The opponent tactical AI helper must be present.");
+          assert.ok(opponentTacticsEnd > opponentTacticsStart, "The opponent tactical AI helper must be complete.");
+          const opponentTacticsContext = {};
+          vm.createContext(opponentTacticsContext);
+          vm.runInContext(html.slice(opponentTacticsStart, opponentTacticsEnd), opponentTacticsContext);
+          const opponentTacticsBuilder = opponentTacticsContext.buildOpponentMatchTactics;
+          const strongOpponent = opponentTacticsBuilder(
+            Array.from({length:11}, () => ({rating:82,pace:80,passing:80,vision:80,decisions:80,dribbling:80,shooting:80})),
+            Array.from({length:11}, () => ({rating:72,pace:72,passing:72,vision:72,decisions:72,dribbling:72,shooting:72}))
+          );
+          const weakerOpponent = opponentTacticsBuilder(
+            Array.from({length:11}, () => ({rating:68,pace:78,passing:68,vision:68,decisions:68,dribbling:80,shooting:70})),
+            Array.from({length:11}, () => ({rating:80,pace:78,passing:78,vision:78,decisions:78,dribbling:78,shooting:78}))
+          );
+          assert.equal(strongOpponent.mentality, "attacking", "A stronger opponent must use a proactive mentality.");
+          assert.equal(strongOpponent.instructions.defence.press, "high", "A stronger opponent must press more aggressively.");
+          assert.equal(weakerOpponent.mentality, "defensive", "A weaker opponent must protect space and counter.");
+          assert.equal(weakerOpponent.instructions.defence.line, "deep", "A weaker opponent must defend with a deeper line.");
+          assert.equal(weakerOpponent.instructions.attack.counter, "on", "A weaker opponent must retain counter-attacking options.");
+          assert.ok(html.includes('awayMentality: opponentTacticalPlan.mentality') &&
+            html.includes('awayInstructions: opponentTacticalPlan.instructions'),
+            "The opponent tactical plan must be passed into the live match engine.");
+          assert.ok(html.includes('engine.assignInitialPossession(matchCounter % 2 === 0 ? "away" : "home")'),
+            "Kickoff possession must alternate across career matches.");
+
           assert.ok(
             html.includes('if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);'),
             "The live 2D match start button must be connected."

@@ -1683,6 +1683,9 @@
 
     if (this.actionCooldown > 0) return;
 
+    var decisionLevel = (owner.vision + owner.decisions) / 200;
+    var passDelay = profile.passInterval * clamp(1.16 - (decisionLevel - 0.50) * 0.36,
+      0.84, 1.18);
     var distanceToGoal = dist(owner, goal);
     var inShootingZone = distanceToGoal < this.pitchWidth * 0.43;
     if (inShootingZone && !isDefenderRole(owner.role)) {
@@ -1692,6 +1695,11 @@
       var bestPass = this.getBestPassOption(owner);
       var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
         bestPass.openSpace > 38 && bestPass.score > 120;
+      if (clearForwardPass && this.dribbleTimer > passDelay * 0.62 &&
+          pressureDistance > 28) {
+        this.performPass(owner);
+        return;
+      }
       var teammateHasBetterChance = bestPass && bestPass.laneClear &&
         bestPass.forwardGain > 10 && bestPass.openSpace > 28 &&
         bestPass.score > 88 &&
@@ -1753,9 +1761,6 @@
     }
 
     var underPressure = pressureDistance < Math.max(34, profile.pressRadius * 0.30);
-    var decisionLevel = (owner.vision + owner.decisions) / 200;
-    var passDelay = profile.passInterval * clamp(1.16 - (decisionLevel - 0.50) * 0.36,
-      0.84, 1.18);
     if (this.dribbleTimer > passDelay || underPressure ||
         (isDefenderRole(owner.role) && this.dribbleTimer > 0.40)) {
       this.performPass(owner);

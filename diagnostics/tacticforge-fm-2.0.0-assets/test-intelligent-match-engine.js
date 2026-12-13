@@ -408,6 +408,57 @@ assert.equal(poorShotProbe.probe.ball.ownerId, poorShotProbe.striker.id,
   'After rejecting a poor shot, the attacker should retain possession and continue the move.');
 stableMath.random = originalRandom;
 
+// A clear forward lane in the final third should be used before a low-value shot is forced.
+const forwardPassProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Forward Pass Home', 78),
+  awayPlayers: team('Forward Pass Away', 74)
+});
+const forwardCarrier = forwardPassProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const forwardReceiver = forwardPassProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+assert(forwardCarrier && forwardReceiver, 'A forward carrier and wide receiver must exist.');
+const forwardGoal = forwardPassProbe.getGoalCenter('home');
+forwardCarrier.x = forwardGoal.x - forwardPassProbe.pitchWidth * 0.32;
+forwardCarrier.y = forwardPassProbe.height / 2;
+forwardCarrier.targetX = forwardCarrier.x;
+forwardCarrier.targetY = forwardCarrier.y;
+forwardReceiver.x = forwardGoal.x - forwardPassProbe.pitchWidth * 0.12;
+forwardReceiver.y = forwardCarrier.y - 36;
+forwardReceiver.targetX = forwardReceiver.x;
+forwardReceiver.targetY = forwardReceiver.y;
+forwardPassProbe.players.filter((player) => player.side === 'away' && player.role !== 'GK')
+  .forEach((player, index) => {
+    player.x = forwardPassProbe.padX + forwardPassProbe.pitchWidth * 0.08;
+    player.y = forwardPassProbe.padY + 36 + index * 30;
+  });
+forwardPassProbe.ball.ownerId = forwardCarrier.id;
+forwardPassProbe.ball.x = forwardCarrier.x;
+forwardPassProbe.ball.y = forwardCarrier.y;
+forwardPassProbe.dribbleTimer = 0.5;
+forwardPassProbe.actionCooldown = 0;
+forwardPassProbe.getShotQuality = (player) => player === forwardReceiver ? 0.35 : 0.70;
+forwardPassProbe.getShotAngleQuality = () => 0.9;
+forwardPassProbe.getShotLaneQuality = () => 0.9;
+forwardPassProbe.getBestPassOption = () => ({
+  mate: forwardReceiver,
+  distance: 180,
+  forwardGain: 60,
+  openSpace: 48,
+  score: 142,
+  laneClear: true
+});
+stableMath.random = () => 0.99;
+forwardPassProbe.updateBall(0.05);
+assert.equal(forwardPassProbe.pendingAction && forwardPassProbe.pendingAction.type, 'pass',
+  'A clear forward pass must be released promptly in the final third.');
+assert.equal(forwardPassProbe.stats.home.passes, 1,
+  'The forward-pass decision must register a completed pass attempt.');
+stableMath.random = originalRandom;
+
 const duelProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Duel Home', 78),
@@ -585,6 +636,39 @@ assert(calibrationTotals.shotlessSideMatches <= 1,
 assert(totalCalibratedGoals < 12 || (homeGoalShare >= 0.25 && homeGoalShare <= 0.75),
   'Goals must not be consistently concentrated on one side across the calibration matches.');
 
+const paritySamples = 12;
+const parityTotals = { homeShots: 0, awayShots: 0, homeGoals: 0, awayGoals: 0 };
+for (let seed = 1; seed <= paritySamples; seed += 1) {
+  let randomState = (seed * 7919) >>> 0;
+  stableMath.random = () => {
+    randomState = (1664525 * randomState + 1013904223) >>> 0;
+    return randomState / 4294967296;
+  };
+  const parityProbe = new Engine({
+    width: 1050, height: 500,
+    homeFormation: '4-3-3', awayFormation: '4-3-3',
+    homePlayers: team('Parity Home', 76),
+    awayPlayers: team('Parity Away', 76)
+  });
+  parityProbe.assignInitialPossession(seed % 2 === 0 ? 'home' : 'away');
+  for (let frame = 0; frame < 2400; frame += 1) parityProbe.update(0.05);
+  parityTotals.homeShots += parityProbe.stats.home.shots;
+  parityTotals.awayShots += parityProbe.stats.away.shots;
+  parityTotals.homeGoals += parityProbe.score.home;
+  parityTotals.awayGoals += parityProbe.score.away;
+}
+stableMath.random = calibrationOriginalRandom;
+const parityShotTotal = parityTotals.homeShots + parityTotals.awayShots;
+const parityGoalTotal = parityTotals.homeGoals + parityTotals.awayGoals;
+const parityHomeShotShare = parityTotals.homeShots / Math.max(1, parityShotTotal);
+const parityHomeGoalShare = parityTotals.homeGoals / Math.max(1, parityGoalTotal);
+assert(parityShotTotal >= paritySamples * 14,
+  'Equal-strength teams must still create a credible number of chances.');
+assert(parityHomeShotShare >= 0.38 && parityHomeShotShare <= 0.62,
+  'Equal-strength teams must receive a balanced share of shots regardless of alternating kickoff.');
+assert(parityGoalTotal < 10 || (parityHomeGoalShare >= 0.25 && parityHomeGoalShare <= 0.75),
+  'Equal-strength teams must not show a persistent goal-scoring advantage for one side.');
+
 const mirrorProbe = new Engine({
   width: 1050, height: 500,
   homeFormation: '4-4-2', awayFormation: '4-4-2',
@@ -664,5 +748,10 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   calibrationHomeShotShare: Number((homeShotShare * 100).toFixed(1)),
   shotlessSideMatches: calibrationTotals.shotlessSideMatches,
   averageFullTimeStamina: Number(averageFullTimeStamina.toFixed(1)),
+  parityHomeShots: parityTotals.homeShots,
+  parityAwayShots: parityTotals.awayShots,
+  parityHomeGoals: parityTotals.homeGoals,
+  parityAwayGoals: parityTotals.awayGoals,
+  parityHomeShotShare: Number((parityHomeShotShare * 100).toFixed(1)),
   keeperRegressionSaves: finishingProbe.stats.away.saves
 }));
