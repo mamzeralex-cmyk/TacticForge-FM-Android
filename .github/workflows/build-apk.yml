@@ -686,7 +686,37 @@ jobs:
             .top .topmeta .tf-top-actions button[hidden] {
               display: none !important;
             }
-            /* Clean top header: hide the game wordmark and world-database badge only. */
+            .top .topmeta #tfTopNextDay {
+              display:inline-flex !important;
+              flex:0 0 auto !important;
+              align-items:center !important;
+              justify-content:center !important;
+              min-height:34px !important;
+              margin-left:8px !important;
+              padding:7px 11px !important;
+              border:1px solid #65e9b5 !important;
+              border-radius:9px !important;
+              background:linear-gradient(100deg,#35d69a,#58e4ae) !important;
+              color:#062b24 !important;
+              font-size:10px !important;
+              font-weight:900 !important;
+              line-height:1.15 !important;
+              white-space:nowrap !important;
+              pointer-events:auto !important;
+              cursor:pointer !important;
+              z-index:20 !important;
+            }
+            .top .topmeta #tfTopNextDay:active { transform:translateY(1px); }
+            @media (max-width:860px) {
+              .top .topmeta #tfTopNextDay {
+                flex:0 0 auto !important;
+                min-height:29px !important;
+                margin-left:3px !important;
+                padding:4px 8px !important;
+                font-size:8px !important;
+              }
+            }
+                        /* Clean top header: hide the game wordmark and world-database badge only. */
             .top > .brand,
             .top .topmeta > .badge {
               display: none !important;
@@ -4197,34 +4227,27 @@ jobs:
 
             function enhanceClubOverview() {
               var home = document.getElementById("page-home");
-              if (!home) return;
+              var topNextDay = document.getElementById("tfTopNextDay");
+              if (!home || !topNextDay) return;
               var hero = home.querySelector(".hero");
               var matchPanel = home.querySelector(".tf-overview-match-panel");
               var newsPanel = home.querySelector(".tf-world-news-sidebar");
-              var nextDay = home.querySelector("#nextDay");
               var nextEvent = home.querySelector("#nextEvent");
-              if (!hero || !matchPanel || !newsPanel || !nextDay || !nextEvent) return;
+              if (!hero || !matchPanel || !newsPanel || !nextEvent) return;
 
               home.classList.add("tf-overview-page");
               hero.classList.add("tf-overview-dashboard");
               matchPanel.classList.add("tf-overview-match-card");
 
-              // Keep Next Day in the sticky header, while the match action stays
-              // in the upper-right corner of the nearest-match panel.
-              var actionRow = nextDay.parentElement;
-              var topMeta = document.querySelector(".top .topmeta");
-              if (!topMeta) return;
-              var topActions = topMeta.querySelector(".tf-top-actions");
-              if (!topActions) {
-                topActions = document.createElement("div");
-                topActions.className = "tf-top-actions";
-                topActions.setAttribute("aria-label", "Переход к следующему игровому дню");
-                topMeta.appendChild(topActions);
-              }
-              if (nextDay.parentElement !== topActions) topActions.appendChild(nextDay);
-              if (actionRow && actionRow !== topActions && actionRow.children.length === 0) actionRow.remove();
+              // The Next Day control is a permanent element in the global header.
+              // Never move it between pages or depend on a MutationObserver to create it.
+              topNextDay.hidden = false;
+              topNextDay.disabled = false;
+              topNextDay.style.display = "inline-flex";
+              topNextDay.style.visibility = "visible";
+              topNextDay.style.pointerEvents = "auto";
 
-              // Reconcile both visible actions after every renderHome() call.
+              // Reconcile the nearest-match action after each home render.
               var gameApi = window.TFGame;
               var gameState = gameApi && gameApi.state;
               var managedId = gameState && gameState.managedClubId;
@@ -4238,16 +4261,6 @@ jobs:
                   return String(a.date).localeCompare(String(b.date));
                 })[0] || null;
               }
-
-              nextDay.hidden = false;
-              nextDay.disabled = false;
-              nextDay.textContent = "Следующий день ▶";
-              nextDay.style.display = "inline-flex";
-              nextDay.style.visibility = "visible";
-              nextDay.style.pointerEvents = "auto";
-              topActions.hidden = false;
-              topActions.style.display = "flex";
-              topActions.style.visibility = "visible";
 
               nextEvent.hidden = !nextFixture;
               nextEvent.disabled = !nextFixture;
@@ -4674,47 +4687,20 @@ jobs:
               }, true);
             }
 
-            // Handle Next Day explicitly: advance exactly one day, or open Pre-Match Hub
-            // when the managed club has a fixture today. Never let a tap silently do nothing.
-            function handleManagedMatchdayNextDay(ev) {
+            // App.js advances one day through processDay(). If the engine blocks because
+            // today's date is the managed club fixture, open Pre-Match Hub at that same date.
+            window.addEventListener("tf:open-managed-match", function () {
               var api = window.TFGame;
               var state = api && api.state;
-              if (!api || !state) return;
-
-              ev.preventDefault();
-              ev.stopPropagation();
-              if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-
-              var clubId = state.managedClubId;
-              var today = String(state.date || "");
-              var fixtures = state.schedule ? Object.values(state.schedule).flat() : [];
-              var fixtureToday = fixtures.some(function (match) {
-                return match && !match.played && String(match.date) === today &&
-                  (match.homeId === clubId || match.awayId === clubId);
-              });
-              if (fixtureToday) {
-                currentCareerFixture = getNextCareerFixture();
-                showPreMatchHub(false, false);
+              var fixture = getNextCareerFixture();
+              if (!api || !state || !fixture || String(fixture.date) !== String(state.date)) {
+                console.error("TacticForge: blocked matchday event has no matching career fixture.");
                 return;
               }
-
-              var beforeDate = today;
-              var advanced = typeof api.advanceDay === "function" ? api.advanceDay() : false;
-              var afterState = api.state;
-              var afterDate = afterState && String(afterState.date || "");
-              if (advanced === false || !afterDate || afterDate === beforeDate) {
-                console.error("TacticForge: Next Day did not advance the career date.", {
-                  before: beforeDate, after: afterDate, result: advanced
-                });
-                nextDayButton = document.getElementById("nextDay");
-                if (nextDayButton) {
-                  nextDayButton.disabled = false;
-                  nextDayButton.title = "Не удалось продвинуть день — попробуйте ещё раз";
-                }
-              }
-            }
-            var nextDayButton = document.getElementById("nextDay");
-            if (nextDayButton) nextDayButton.addEventListener("click", handleManagedMatchdayNextDay, true);
+              currentCareerFixture = fixture;
+              careerFixtureFinalized = false;
+              showPreMatchHub(false, false);
+            });
 
             // Jump to the next managed fixture through the public game API. This is the
             // same tested calendar function used by the game engine; it never scores the fixture.
@@ -4735,10 +4721,8 @@ jobs:
 
               var targetDate = String(fixture.date || "");
               if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
-              var reached = false;
-              if (typeof api.nextMatch === "function") {
-                reached = api.nextMatch();
-              } else if (typeof api.advanceToDate === "function") {
+              var reached = targetDate === String(state.date);
+              if (!reached && typeof api.advanceToDate === "function") {
                 reached = api.advanceToDate(targetDate);
               }
               state = api.state;
@@ -6084,7 +6068,7 @@ jobs:
               "tf-career-match-modal", "tf-career-match-script",
               "tfNavHub", "tfNavTactics", "tfNavMatch",
               "tfStart2DBtn", "tfCmToggle", "tfCmClose", "tfCareerCanvas",
-              "importSave", "nextDay", "nextEvent",
+              "importSave", "tfTopNextDay", "nextEvent",
               "page-finance", "financeBalance", "financeLastNet",
               "financeWeeklyPayroll", "financeMonthlyPayroll",
               "financeStatement", "financeTransactions",
@@ -6445,12 +6429,10 @@ jobs:
               'liveSidePanel.appendChild(liveSideNode)',
               'if (liveSidePanel) liveSidePanel.scrollTop = 0;',
               'function openNextCareerMatch()',
-              'api.nextMatch()',
+              'api.advanceToDate(targetDate)',
               'showPreMatchHub(false, false)',
-              'nextDay.style.display = "inline-flex"',
-              'nextDay.disabled = false',
-              'function handleManagedMatchdayNextDay(ev)',
-              'api.advanceDay()',
+              'document.getElementById("tfTopNextDay")',
+              'window.addEventListener("tf:open-managed-match"',
               'nextEvent.disabled = !nextFixture',
               'nextEvent.textContent = nextFixture && String(nextFixture.date) === String(gameState.date)'
           ):
@@ -6487,11 +6469,17 @@ jobs:
               raise SystemExit("Next Match does not provide a clear jump-to-match action.")
           if "nextMatch:nextMatch" not in final_app_js:
               raise SystemExit("The tested next-match transition is not exposed to the match hub.")
+          if "$('tfTopNextDay')" not in final_app_js or "window.dispatchEvent(new Event('tf:open-managed-match'))" not in final_app_js:
+              raise SystemExit("The permanent header day button is not wired to the daily calendar transition.")
           profile_js = (assets / "tf-manager-profile.js").read_text(encoding="utf-8")
           if "Отпуск остановлен: сегодня матч вашей команды." not in profile_js:
               raise SystemExit("Manager vacation does not stop with a clear message at the managed club matchday.")
-          if "handleManagedMatchdayNextDay" not in html or 'addEventListener("click", handleManagedMatchdayNextDay, true)' not in html:
-              raise SystemExit("Next Day button is not protected on the managed club matchday.")
+          if 'id="tfTopNextDay"' not in html:
+              raise SystemExit("Permanent Next Day button is missing from the global app header.")
+          if "$('tfTopNextDay')" not in final_app_js:
+              raise SystemExit("Permanent Next Day button is not wired to the career calendar.")
+          if 'tf:open-managed-match' not in html or 'window.dispatchEvent(new Event(\'tf:open-managed-match\'))' not in final_app_js:
+              raise SystemExit("Managed matchday does not open Pre-Match Hub from the permanent Next Day control.")
           print("Final integration check passed:", len(required_ids), "UI controls and gameplay connections.")
           PY
 

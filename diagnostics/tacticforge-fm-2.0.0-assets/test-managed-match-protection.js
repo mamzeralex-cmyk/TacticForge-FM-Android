@@ -54,8 +54,12 @@ for (const marker of [
   'advanceToDate:advanceToDate',
   'nextMatch:nextMatch'
 ]) assert.ok(app.includes(marker), 'Missing game-engine guard: ' + marker);
-assert.ok(html.includes('handleManagedMatchdayNextDay'), 'Next Day UI interception is missing.');
-assert.ok(html.includes('showPreMatchHub(false, false)'), 'Matchday click does not open the pre-match hub.');
+assert.ok(html.includes('id="tfTopNextDay"'), 'Permanent global Next Day button is missing.');
+assert.ok(!html.includes('id="nextDay"'), 'Obsolete home-card Next Day button should not remain.');
+assert.ok(app.includes("$('tfTopNextDay')"), 'Global Next Day button is not wired in app.js.');
+assert.ok(app.includes("window.dispatchEvent(new Event('tf:open-managed-match'))"), 'Daily advance does not signal a managed matchday to the match hub.');
+assert.ok(html.includes('tf:open-managed-match'), 'Managed matchday event listener is missing from the 2D match integration.');
+assert.ok(html.includes('showPreMatchHub(false, false)'), 'Matchday event does not open the pre-match hub.');
 assert.ok(profile.includes('Отпуск остановлен: сегодня матч вашей команды.'), 'Vacation does not stop with a clear matchday message.');
 
 const names = [
