@@ -30,7 +30,7 @@ jobs:
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q '0.12.0-match-balance' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q '0.13.0-realism-engine' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q '#tf-live-stage #tfLiveControlDrawer\[open\]' .github/workflows/build-apk.yml
           grep -q '#tf-live-stage #tfLiveLog { display:none !important; }' .github/workflows/build-apk.yml
           grep -q 'width="1050" height="500"' .github/workflows/build-apk.yml
@@ -7291,7 +7291,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.12.0-match-balance' not in match_engine_js:
+          if '0.13.0-realism-engine' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',

@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.12.0-match-balance', 'Finishing realism engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.13.0-realism-engine', 'Finishing realism engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -308,7 +308,7 @@ const scoringGoal = scoringProbe.getGoalCenter('home');
 scoringStriker.shooting = 65;
 scoringKeeper.gkSkill = 70;
 scoringKeeper.positioning = 70;
-scoringKeeper.y = scoringGoal.y;
+scoringKeeper.y = scoringGoal.y - scoringProbe.goalHalfHeight * 2.5;
 scoringProbe.pendingAction = {
   type: 'shot', shooter: scoringStriker, defendingSide: 'away',
   gk: scoringKeeper, to: { x: scoringGoal.x, y: scoringGoal.y },
@@ -319,7 +319,7 @@ const kitTestOriginalRandom = stableMath.random;
 stableMath.random = () => 0.55;
 scoringProbe.resolveBallArrival();
 assert.equal(scoringProbe.score.home, 1,
-  'An on-target average finish should not be automatically saved by an average goalkeeper.');
+  'An unobstructed on-target finish should score when the goalkeeper is outside their reach.');
 assert(scoringProbe.getSnapshot().lastEvent.includes('ГОЛ!'),
   'A successful finish must be announced as a goal.');
 stableMath.random = kitTestOriginalRandom;
@@ -514,7 +514,57 @@ assert(matchFlowProbe.stats.away.shots >= 1,
   'The away team must generate shots during a 55-minute match simulation.');
 assert(matchFlowProbe.stats.home.shots + matchFlowProbe.stats.away.shots >= 6,
   'A 55-minute match must not remain nearly shot-free.');
+assert(matchFlowProbe.players.filter((player) => player.role !== 'GK')
+  .reduce((sum, player) => sum + player.stamina, 0) / 20 < 78,
+  'Outfield stamina must decrease as match time and movement accumulate.');
+assert(matchFlowProbe.getSnapshot().stats.home.offTarget ===
+  matchFlowProbe.stats.home.shots - matchFlowProbe.stats.home.onTarget,
+  'Off-target attempts must be tracked separately from shots on target.');
 
+
+const calibrationOriginalRandom = stableMath.random;
+const calibrationSamples = 16;
+const calibrationTotals = { shots: 0, onTarget: 0, saves: 0, goals: 0, stamina: 0 };
+for (let seed = 1; seed <= calibrationSamples; seed += 1) {
+  let randomState = (seed * 991) >>> 0;
+  stableMath.random = () => {
+    randomState = (1664525 * randomState + 1013904223) >>> 0;
+    return randomState / 4294967296;
+  };
+  const sample = new Engine({
+    width: 1050, height: 500,
+    homeFormation: '4-3-3', awayFormation: '4-4-2',
+    homePlayers: team('Calibration Home', 78),
+    awayPlayers: team('Calibration Away', 74)
+  });
+  for (let frame = 0; frame < 2400; frame += 1) sample.update(0.05);
+  calibrationTotals.shots += sample.stats.home.shots + sample.stats.away.shots;
+  calibrationTotals.onTarget += sample.stats.home.onTarget + sample.stats.away.onTarget;
+  calibrationTotals.saves += sample.stats.home.saves + sample.stats.away.saves;
+  calibrationTotals.goals += sample.score.home + sample.score.away;
+  const outfield = sample.players.filter((player) => player.role !== 'GK');
+  calibrationTotals.stamina += outfield.reduce((sum, player) => sum + player.stamina, 0) / outfield.length;
+  assert(outfield.every((player) => player.stamina >= 25 && player.stamina <= 100),
+    'Player stamina must remain within its physical limits.');
+}
+stableMath.random = calibrationOriginalRandom;
+
+const shotsPerMatch = calibrationTotals.shots / calibrationSamples;
+const onTargetRate = calibrationTotals.onTarget / Math.max(1, calibrationTotals.shots);
+const saveRate = calibrationTotals.saves / Math.max(1, calibrationTotals.onTarget);
+const goalsPerMatch = calibrationTotals.goals / calibrationSamples;
+const averageFullTimeStamina = calibrationTotals.stamina / calibrationSamples;
+
+assert(shotsPerMatch >= 15 && shotsPerMatch <= 26,
+  'A full match should generate a credible combined shot volume.');
+assert(onTargetRate >= 0.42 && onTargetRate <= 0.68,
+  'Shot accuracy must not make almost every attempt hit the target.');
+assert(saveRate >= 0.65 && saveRate <= 0.90,
+  'Goalkeepers must save a realistic share of on-target attempts.');
+assert(goalsPerMatch >= 1.4 && goalsPerMatch <= 3.8,
+  'Average scoring must remain within a believable full-match range.');
+assert(averageFullTimeStamina >= 55 && averageFullTimeStamina <= 78,
+  'Outfield players must visibly lose stamina over a full match without exhausting everyone.');
 
 const mirrorProbe = new Engine({
   width: 1050, height: 500,
@@ -585,5 +635,9 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   homeGoals: matchFlowProbe.score.home,
   awayGoals: matchFlowProbe.score.away,
   mirrorShotQuality: Number(mirrorProbe.getShotQuality(mirrorHomeStriker).toFixed(3)),
+  calibrationShotsPerMatch: Number(shotsPerMatch.toFixed(2)),
+  calibrationOnTargetRate: Number((onTargetRate * 100).toFixed(1)),
+  calibrationGoalsPerMatch: Number(goalsPerMatch.toFixed(2)),
+  averageFullTimeStamina: Number(averageFullTimeStamina.toFixed(1)),
   keeperRegressionSaves: finishingProbe.stats.away.saves
 }));

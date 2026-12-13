@@ -517,6 +517,7 @@
         home: {
           shots: this.stats.home.shots,
           onTarget: this.stats.home.onTarget,
+          offTarget: Math.max(0, this.stats.home.shots - this.stats.home.onTarget),
           passes: this.stats.home.passes,
           saves: this.stats.home.saves,
           possession: homePoss
@@ -524,6 +525,7 @@
         away: {
           shots: this.stats.away.shots,
           onTarget: this.stats.away.onTarget,
+          offTarget: Math.max(0, this.stats.away.shots - this.stats.away.onTarget),
           passes: this.stats.away.passes,
           saves: this.stats.away.saves,
           possession: awayPoss
@@ -1475,11 +1477,12 @@
       shooter.technique * 0.15 + shooter.longShots * 0.12;
     var distancePenalty = clamp((dist(shooter, goal) / this.pitchWidth - 0.20) * 26, 0, 18);
     // Skill, pressure and range all affect placement; shots should not automatically find the frame.
-    var inaccuracy = clamp(14 + (88 - shotSkill) * 0.42 +
-      pressure * 18 + distancePenalty, 14, 58);
+    var staminaPenalty = clamp((78 - (Number(shooter.stamina) || 75)) / 42, 0, 1) * 8;
+    var inaccuracy = clamp((14 + (88 - shotSkill) * 0.42 +
+      pressure * 18 + distancePenalty + staminaPenalty) * 3.4, 28, 120);
     var keeperY = gk ? gk.y : this.height / 2;
     var aimSide = keeperY > goal.y ? -1 : 1;
-    var targetOffset = this.goalHalfHeight * (0.38 + Math.random() * 0.62);
+    var targetOffset = this.goalHalfHeight * (0.45 + Math.random() * 0.85);
     var rawTargetY = goal.y + aimSide * targetOffset +
       (Math.random() - 0.5) * inaccuracy;
     var onTarget = Math.abs(rawTargetY - goal.y) <= this.goalHalfHeight;
@@ -1538,8 +1541,8 @@
       var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
       var keeperReach = clamp(this.goalHalfHeight * 1.55 + (keeperSkill - 70) * 0.16, 46, 68);
       var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.075;
-      var saveChance = clamp(0.46 + (keeperSkill - shooter.shooting) * 0.0045 +
-        (0.56 - shotQuality) * 0.20 + keeperSetBonus, 0.22, 0.78);
+      var saveChance = clamp(0.60 + (keeperSkill - shooter.shooting) * 0.0045 +
+        (0.56 - shotQuality) * 0.20 + keeperSetBonus, 0.22, 0.90);
       var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
         this.stats[defendingSide].saves += 1;
@@ -1699,8 +1702,8 @@
         : {};
       var mentality = this.tactics[owner.side]
         ? this.tactics[owner.side].mentality : "balanced";
-      var shotThreshold = mentality === "attacking" ? 0.36 :
-        (mentality === "defensive" ? 0.46 : 0.39);
+      var shotThreshold = mentality === "attacking" ? 0.32 :
+        (mentality === "defensive" ? 0.42 : 0.35);
       if (attackInstructions.finalThird === "early") shotThreshold -= 0.045;
       else if (attackInstructions.finalThird === "work") shotThreshold += 0.045;
       if (owner.role === "ST" || owner.role === "LW" || owner.role === "RW") {
@@ -1711,12 +1714,12 @@
       } else if (distanceToGoal > this.pitchWidth * 0.25 && owner.longShots >= 82) {
         shotThreshold -= 0.015;
       }
-      shotThreshold = clamp(shotThreshold, 0.35, 0.56);
+      shotThreshold = clamp(shotThreshold, 0.29, 0.56);
       // Scale attempts to simulated match time. A good opening should produce a shot
       // before the carrier releases the ball, without turning every possession into a shot.
       // A lower per-simulated-second rate prevents repeated shots during one sustained attack.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 2.8;
+        (0.45 + shotLaneQuality * 0.55) * 5.2;
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
       if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
           shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
@@ -2053,8 +2056,45 @@
 
   var tfMatchOriginalMovement = MatchEngine.prototype.updatePlayersMovement;
   MatchEngine.prototype.updatePlayersMovement = function (dt) {
+    var self = this;
+    var safeDelta = clamp(Number(dt) || 0, 0, 0.05);
+    var paused = this.resetCooldown > 0 || this.matchSeconds >= this.durationSeconds;
+    var before = this.players.map(function (player) {
+      return { x: player.x, y: player.y };
+    });
+
     tfMatchOriginalMovement.call(this, dt);
     this.resolvePlayerOverlaps();
+
+    if (paused || safeDelta <= 0) return;
+    var gameMinutes = safeDelta * this.timeScale / 60;
+    this.players.forEach(function (player, index) {
+      var stamina = Number(player.stamina);
+      if (!isFinite(stamina)) stamina = 75;
+      var drainRate = 0.005;
+
+      if (player.role !== "GK") {
+        var moved = Math.hypot(
+          player.x - before[index].x,
+          player.y - before[index].y
+        );
+        var movementCapacity = Math.max(1, (Number(player.speed) || 140) * safeDelta);
+        var effort = clamp(moved / movementCapacity, 0, 1.1);
+        var instructions = self.tactics[player.side] &&
+          self.tactics[player.side].instructions;
+        var defence = instructions && instructions.defence ? instructions.defence : {};
+        var press = defence.press || "medium";
+        var pressMultiplier = press === "veryHigh" ? 1.48 :
+          (press === "high" ? 1.26 : (press === "low" ? 0.84 : 1));
+        var workRate = clamp(0.90 + ((Number(player.workRate) || 70) - 70) * 0.004,
+          0.76, 1.10);
+        var carrierMultiplier = player.id === self.ball.ownerId ? 1.08 : 1;
+        drainRate = (0.012 + effort * 0.14) *
+          pressMultiplier * workRate * carrierMultiplier;
+      }
+
+      player.stamina = clamp(stamina - gameMinutes * drainRate, 25, 100);
+    });
   };
 
   MatchEngine.prototype.setSelectedPlayer = function (playerId) {
@@ -2064,9 +2104,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.12.0-match-balance";
+  MatchEngine.prototype.aiVersion = "0.13.0-realism-engine";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.12.0-match-balance";
+  global.TacticForgeMatchEngine.version = "0.13.0-realism-engine";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);
