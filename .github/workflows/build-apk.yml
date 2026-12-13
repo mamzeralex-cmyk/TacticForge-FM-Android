@@ -4223,17 +4223,44 @@ jobs:
               }
               if (nextDay.parentElement !== topActions) topActions.appendChild(nextDay);
               if (actionRow && actionRow !== topActions && actionRow.children.length === 0) actionRow.remove();
+
+              // Reconcile both visible actions after every renderHome() call.
+              var gameApi = window.TFGame;
+              var gameState = gameApi && gameApi.state;
+              var managedId = gameState && gameState.managedClubId;
+              var nextFixture = null;
+              if (gameState && gameState.schedule && managedId) {
+                nextFixture = Object.values(gameState.schedule).flat().filter(function (match) {
+                  return match && !match.played &&
+                    (match.homeId === managedId || match.awayId === managedId) &&
+                    String(match.date) >= String(gameState.date);
+                }).sort(function (a, b) {
+                  return String(a.date).localeCompare(String(b.date));
+                })[0] || null;
+              }
+
               nextDay.hidden = false;
               nextDay.disabled = false;
               nextDay.textContent = "Следующий день ▶";
               nextDay.style.display = "inline-flex";
               nextDay.style.visibility = "visible";
               nextDay.style.pointerEvents = "auto";
+              topActions.hidden = false;
               topActions.style.display = "flex";
               topActions.style.visibility = "visible";
+
+              nextEvent.hidden = !nextFixture;
+              nextEvent.disabled = !nextFixture;
+              nextEvent.textContent = nextFixture && String(nextFixture.date) === String(gameState.date)
+                ? "Открыть матч" : "Перейти к матчу";
+              nextEvent.style.display = nextFixture ? "inline-flex" : "none";
+              nextEvent.style.visibility = nextFixture ? "visible" : "hidden";
+              nextEvent.style.pointerEvents = nextFixture ? "auto" : "none";
+              nextEvent.title = nextFixture
+                ? "Перейти к дате ближайшего матча и открыть предматчевый центр"
+                : "Предстоящих матчей нет";
               nextDay.title = "Продвинуть календарь ровно на один день";
               nextDay.setAttribute("aria-label", "Следующий день");
-              nextEvent.title = "Перейти к дате ближайшего матча и открыть предматчевый центр";
               nextEvent.setAttribute("aria-label", "Перейти к следующему матчу");
             }
 
@@ -4647,69 +4674,92 @@ jobs:
               }, true);
             }
 
-            // A manager's fixture is a hard calendar boundary. Tapping Next Day on
-            // that date opens the pre-match hub; it cannot advance past the fixture.
+            // Handle Next Day explicitly: advance exactly one day, or open Pre-Match Hub
+            // when the managed club has a fixture today. Never let a tap silently do nothing.
             function handleManagedMatchdayNextDay(ev) {
               var api = window.TFGame;
               var state = api && api.state;
-              var clubId = state && state.managedClubId;
-              var today = state && String(state.date || "");
-              var fixtures = state && state.schedule ? Object.values(state.schedule).flat() : [];
-              var fixtureToday = fixtures.some(function (match) {
-                return !match.played && match.date === today &&
-                  (match.homeId === clubId || match.awayId === clubId);
-              });
-              if (!fixtureToday) return;
+              if (!api || !state) return;
+
               ev.preventDefault();
               ev.stopPropagation();
               if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-              showPreMatchHub(false, false);
+
+              var clubId = state.managedClubId;
+              var today = String(state.date || "");
+              var fixtures = state.schedule ? Object.values(state.schedule).flat() : [];
+              var fixtureToday = fixtures.some(function (match) {
+                return match && !match.played && String(match.date) === today &&
+                  (match.homeId === clubId || match.awayId === clubId);
+              });
+              if (fixtureToday) {
+                currentCareerFixture = getNextCareerFixture();
+                showPreMatchHub(false, false);
+                return;
+              }
+
+              var beforeDate = today;
+              var advanced = typeof api.advanceDay === "function" ? api.advanceDay() : false;
+              var afterState = api.state;
+              var afterDate = afterState && String(afterState.date || "");
+              if (advanced === false || !afterDate || afterDate === beforeDate) {
+                console.error("TacticForge: Next Day did not advance the career date.", {
+                  before: beforeDate, after: afterDate, result: advanced
+                });
+                nextDayButton = document.getElementById("nextDay");
+                if (nextDayButton) {
+                  nextDayButton.disabled = false;
+                  nextDayButton.title = "Не удалось продвинуть день — попробуйте ещё раз";
+                }
+              }
             }
             var nextDayButton = document.getElementById("nextDay");
             if (nextDayButton) nextDayButton.addEventListener("click", handleManagedMatchdayNextDay, true);
 
-            // Jump to the next managed fixture without auto-playing it.
-            // The calendar stops on the fixture date and opens Pre-Match Hub.
+            // Jump to the next managed fixture through the public game API. This is the
+            // same tested calendar function used by the game engine; it never scores the fixture.
             function openNextCareerMatch() {
               var api = window.TFGame;
               var state = api && api.state;
-              var fixture = getNextCareerFixture();
-              if (!api || !state || !fixture) return false;
+              if (!api || !state) return false;
+
+              var candidates = state.schedule ? Object.values(state.schedule).flat().filter(function (match) {
+                return match && !match.played &&
+                  (match.homeId === state.managedClubId || match.awayId === state.managedClubId) &&
+                  String(match.date) >= String(state.date);
+              }).sort(function (a, b) {
+                return String(a.date).localeCompare(String(b.date));
+              }) : [];
+              var fixture = candidates[0] || null;
+              if (!fixture) return false;
 
               var targetDate = String(fixture.date || "");
               if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
-              if (String(state.date) < targetDate) {
-                var reached = false;
-                if (typeof api.advanceToDate === "function") {
-                  reached = api.advanceToDate(targetDate);
-                } else if (typeof api.advanceDay === "function") {
-                  var safety = 0;
-                  while (api.state && String(api.state.date) < targetDate && safety < 450) {
-                    if (api.advanceDay() === false) break;
-                    safety += 1;
-                  }
-                  reached = !!api.state && String(api.state.date) === targetDate;
-                }
-                state = api.state;
-                if (!reached || !state || String(state.date) !== targetDate) {
-                  console.warn("TacticForge: could not reach the next matchday.", targetDate,
-                    state && state.date);
-                  return false;
-                }
+              var reached = false;
+              if (typeof api.nextMatch === "function") {
+                reached = api.nextMatch();
+              } else if (typeof api.advanceToDate === "function") {
+                reached = api.advanceToDate(targetDate);
+              }
+              state = api.state;
+              if (!reached || !state || String(state.date) !== targetDate) {
+                console.error("TacticForge: failed to reach the next match date.", {
+                  target: targetDate, current: state && state.date, result: reached
+                });
+                return false;
               }
 
               currentCareerFixture = getNextCareerFixture();
-              if (!currentCareerFixture || String(currentCareerFixture.date) !== String(api.state.date)) {
-                console.warn("TacticForge: next fixture is not available on the current matchday.");
-                return false;
-              }
+              if (!currentCareerFixture || String(currentCareerFixture.date) !== targetDate) return false;
               careerFixtureFinalized = false;
               showPreMatchHub(false, false);
-              return true;
+              return !!(modal && modal.classList.contains("open") &&
+                prematchStage && !prematchStage.classList.contains("hidden"));
             }
 
             var nextEventButton = document.getElementById("nextEvent");
             if (nextEventButton) {
+              nextEventButton.disabled = false;
               nextEventButton.addEventListener("click", function (ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
@@ -4718,6 +4768,8 @@ jobs:
                   var fixture = getNextCareerFixture();
                   nextEventButton.hidden = !fixture;
                   nextEventButton.disabled = !fixture;
+                  nextEventButton.textContent = fixture ? "Повторить переход к матчу" : "Матч не найден";
+                  console.error("TacticForge: next-match button could not open Pre-Match Hub.");
                 }
               }, true);
             }
@@ -6393,10 +6445,14 @@ jobs:
               'liveSidePanel.appendChild(liveSideNode)',
               'if (liveSidePanel) liveSidePanel.scrollTop = 0;',
               'function openNextCareerMatch()',
-              'api.advanceToDate(targetDate)',
+              'api.nextMatch()',
               'showPreMatchHub(false, false)',
               'nextDay.style.display = "inline-flex"',
-              'nextDay.disabled = false'
+              'nextDay.disabled = false',
+              'function handleManagedMatchdayNextDay(ev)',
+              'api.advanceDay()',
+              'nextEvent.disabled = !nextFixture',
+              'nextEvent.textContent = nextFixture && String(nextFixture.date) === String(gameState.date)'
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
@@ -6429,6 +6485,8 @@ jobs:
               raise SystemExit("Next Match remains disabled before the actual matchday.")
           if "matchButton.textContent=isMatchDay?'Открыть матч':'Перейти к матчу'" not in final_app_js:
               raise SystemExit("Next Match does not provide a clear jump-to-match action.")
+          if "nextMatch:nextMatch" not in final_app_js:
+              raise SystemExit("The tested next-match transition is not exposed to the match hub.")
           profile_js = (assets / "tf-manager-profile.js").read_text(encoding="utf-8")
           if "Отпуск остановлен: сегодня матч вашей команды." not in profile_js:
               raise SystemExit("Manager vacation does not stop with a clear message at the managed club matchday.")

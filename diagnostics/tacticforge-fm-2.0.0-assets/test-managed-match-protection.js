@@ -51,7 +51,8 @@ for (const marker of [
   'function advanceToDate(targetDate)',
   'if(match.homeId===managedId||match.awayId===managedId)continue;',
   'const blockedFixture=getManagedFixtureOnDate(state.date);',
-  'advanceToDate:advanceToDate'
+  'advanceToDate:advanceToDate',
+  'nextMatch:nextMatch'
 ]) assert.ok(app.includes(marker), 'Missing game-engine guard: ' + marker);
 assert.ok(html.includes('handleManagedMatchdayNextDay'), 'Next Day UI interception is missing.');
 assert.ok(html.includes('showPreMatchHub(false, false)'), 'Matchday click does not open the pre-match hub.');
