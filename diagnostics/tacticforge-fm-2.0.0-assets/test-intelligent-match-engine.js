@@ -599,6 +599,16 @@ const mirrorAwayMatch = new Engine({
 });
 mirrorHomeMatch.resetPositionsForKickoff('home');
 mirrorAwayMatch.resetPositionsForKickoff('away');
+for (const playerA of mirrorHomeMatch.players) {
+  const playerB = mirrorAwayMatch.players.find((candidate) =>
+    candidate.side !== playerA.side && candidate.number === playerA.number
+  );
+  assert(playerB, 'Every starting player must have a mirrored counterpart.');
+  assert(Math.abs(playerA.x - (1050 - playerB.x)) < 1e-6,
+    'Mirror test kickoff must start with horizontally mirrored player positions.');
+  assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 1e-6,
+    'Mirror test kickoff must start with horizontally mirrored player targets.');
+}
 for (let frame = 0; frame < 360; frame += 1) {
   let randomState = (0x1234ABCD + frame * 7919) >>> 0;
   const frameRandom = Array.from({length:256}, () => {
@@ -628,8 +638,13 @@ for (let frame = 0; frame < 360; frame += 1) {
       candidate.side !== playerA.side && candidate.number === playerA.number
     );
     assert(playerB, 'Every mirrored player must have a matching opposite-side player.');
-    assert(Math.abs(playerA.x - (1050 - playerB.x)) < 1e-6,
-      'Player X movement must mirror for #' + playerA.number + ' at frame ' + frame + '.');
+    const mirroredXDelta = playerA.x - (1050 - playerB.x);
+    assert(Math.abs(mirroredXDelta) < 1e-6,
+      'Player X movement must mirror for #' + playerA.number + ' at frame ' + frame +
+      '; A.x=' + playerA.x + ', B.x=' + playerB.x +
+      ', A.targetX=' + playerA.targetX + ', B.targetX=' + playerB.targetX +
+      ', A.baseNormX=' + playerA.baseNormX + ', B.baseNormX=' + playerB.baseNormX +
+      ', delta=' + mirroredXDelta + '.');
     assert(Math.abs(playerA.y - playerB.y) < 1e-6,
       'Player Y movement must match for #' + playerA.number + ' at frame ' + frame + '.');
     assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 1e-6,
