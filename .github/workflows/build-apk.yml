@@ -46,11 +46,11 @@ jobs:
           const vm = require("node:vm");
 
           const workflow = fs.readFileSync(".github/workflows/build-apk.yml", "utf8");
-          const kitStart = workflow.indexOf("            var TF_CAREER_CLUB_KITS = {");
-          const kitEnd = workflow.indexOf("            function buildCareerOpponentMatchPlayers(", kitStart);
-          const formationStart = workflow.indexOf("            var HOME_FORMATION_ROWS = {");
-          const renderStart = workflow.indexOf("            function renderHomeFormationPreview() {", formationStart);
-          const renderEnd = workflow.indexOf("            function getNextCareerFixture()", renderStart);
+          const kitStart = workflow.lastIndexOf("            var TF_CAREER_CLUB_KITS = {");
+          const kitEnd = workflow.lastIndexOf("            function buildCareerOpponentMatchPlayers(");
+          const formationStart = workflow.lastIndexOf("            var HOME_FORMATION_ROWS = {");
+          const renderStart = workflow.lastIndexOf("            function renderHomeFormationPreview() {");
+          const renderEnd = workflow.lastIndexOf("            function getNextCareerFixture()");
 
           assert(kitStart >= 0 && kitEnd > kitStart, "Club kit palette and lookup must be present.");
           assert(formationStart >= 0 && renderStart > formationStart && renderEnd > renderStart,
