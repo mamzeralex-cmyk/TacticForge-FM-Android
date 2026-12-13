@@ -8546,7 +8546,7 @@ jobs:
             requestAnimationFrame(callback) { this.queuedFrame = callback; return 56; }
           };
           vm.createContext(frameContext);
-          vm.runInContext(html.slice(frameStart, frameEnd) + "\\nthis.__stepFrame = stepFrame;", frameContext);
+          vm.runInContext(html.slice(frameStart, frameEnd) + "\nthis.__stepFrame = stepFrame;", frameContext);
           frameContext.__stepFrame(116);
           assert.deepEqual(frameContext.engine.updates, [0.016],
             "A live animation frame must advance the match engine.");
