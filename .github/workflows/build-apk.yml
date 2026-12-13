@@ -6448,7 +6448,7 @@ jobs:
               'document.getElementById("tfTopNextDay")',
               'window.addEventListener("tf:open-managed-match"',
               'nextEvent.disabled = !nextFixture',
-              'nextEvent.textContent = nextFixture && String(nextFixture.date) === String(gameState.date)'
+              'if (nextEvent.textContent !== nextEventLabel)'
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
