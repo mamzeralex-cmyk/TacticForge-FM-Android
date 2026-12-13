@@ -4235,6 +4235,10 @@ jobs:
               var nextEvent = home.querySelector("#nextEvent");
               if (!hero || !matchPanel || !newsPanel || !nextEvent) return;
 
+              // The home page is rendered asynchronously. Bind the match action when
+              // its button actually appears, not only during the initial page load.
+              bindNextEventButton(nextEvent);
+
               home.classList.add("tf-overview-page");
               hero.classList.add("tf-overview-dashboard");
               matchPanel.classList.add("tf-overview-match-card");
@@ -4741,22 +4745,27 @@ jobs:
                 prematchStage && !prematchStage.classList.contains("hidden"));
             }
 
-            var nextEventButton = document.getElementById("nextEvent");
-            if (nextEventButton) {
-              nextEventButton.disabled = false;
-              nextEventButton.addEventListener("click", function (ev) {
+            function bindNextEventButton(button) {
+              if (!button || button.dataset.tfOpenMatchBound === "1") return;
+              button.dataset.tfOpenMatchBound = "1";
+              button.disabled = false;
+              button.addEventListener("click", function (ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
                 if (!openNextCareerMatch()) {
                   var fixture = getNextCareerFixture();
-                  nextEventButton.hidden = !fixture;
-                  nextEventButton.disabled = !fixture;
-                  nextEventButton.textContent = fixture ? "Повторить переход к матчу" : "Матч не найден";
+                  button.hidden = !fixture;
+                  button.disabled = !fixture;
+                  button.textContent = fixture ? "Повторить переход к матчу" : "Матч не найден";
                   console.error("TacticForge: next-match button could not open Pre-Match Hub.");
                 }
               }, true);
             }
+
+            // Bind immediately when possible; enhanceClubOverview also binds after
+            // the asynchronously rendered home page inserts or recreates the button.
+            bindNextEventButton(document.getElementById("nextEvent"));
 
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () {
@@ -6480,8 +6489,8 @@ jobs:
               raise SystemExit("Overview enhancer still references the removed Next Day element and would abort match handlers.")
           if 'topNextDay.title = "Продвинуть календарь ровно на один день"' not in html or 'topNextDay.setAttribute("aria-label", "Следующий день")' not in html:
               raise SystemExit("Permanent Next Day header button metadata is not wired correctly.")
-          if 'nextEventButton.addEventListener("click"' not in html:
-              raise SystemExit("Open Match click handler was not installed in the career match module.")
+          if 'bindNextEventButton(nextEvent)' not in html or 'button.dataset.tfOpenMatchBound = "1"' not in html:
+              raise SystemExit("Open Match handler is not attached after the dynamic home button is rendered.")
           if "$('tfTopNextDay')" not in final_app_js:
               raise SystemExit("Permanent Next Day button is not wired to the career calendar.")
           if 'tf:open-managed-match' not in html or 'window.dispatchEvent(new Event(\'tf:open-managed-match\'))' not in final_app_js:
