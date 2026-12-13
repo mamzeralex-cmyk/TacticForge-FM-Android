@@ -599,6 +599,30 @@ const mirrorAwayMatch = new Engine({
 });
 mirrorHomeMatch.resetPositionsForKickoff('home');
 mirrorAwayMatch.resetPositionsForKickoff('away');
+console.log('MIRRORED MATCH KICKOFF STATE', JSON.stringify({
+  home: {
+    actionCooldown: mirrorHomeMatch.actionCooldown,
+    dribbleTimer: mirrorHomeMatch.dribbleTimer,
+    resetCooldown: mirrorHomeMatch.resetCooldown,
+    matchSeconds: mirrorHomeMatch.matchSeconds,
+    inFlight: mirrorHomeMatch.ball.inFlight,
+    owner: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId) &&
+      {side: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId).side,
+       role: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId).role,
+       number: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId).number}
+  },
+  away: {
+    actionCooldown: mirrorAwayMatch.actionCooldown,
+    dribbleTimer: mirrorAwayMatch.dribbleTimer,
+    resetCooldown: mirrorAwayMatch.resetCooldown,
+    matchSeconds: mirrorAwayMatch.matchSeconds,
+    inFlight: mirrorAwayMatch.ball.inFlight,
+    owner: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId) &&
+      {side: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId).side,
+       role: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId).role,
+       number: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId).number}
+  }
+}));
 for (const playerA of mirrorHomeMatch.players) {
   const playerB = mirrorAwayMatch.players.find((candidate) =>
     candidate.side !== playerA.side && candidate.number === playerA.number
