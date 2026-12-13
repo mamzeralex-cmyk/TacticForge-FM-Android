@@ -3080,62 +3080,289 @@ jobs:
             #tf-live-stage .tf-live-bench-list { display:flex !important; flex-wrap:wrap !important; gap:4px !important; }
             #tf-live-stage .tf-live-bench-player { padding:3px 5px !important; border:1px solid rgba(104,160,192,.24) !important; border-radius:5px !important; background:#172f43 !important; color:#d5e7f5 !important; font-size:8px !important; font-weight:800 !important; }
             #tf-live-stage .tf-live-bench-empty { color:#8ca7bb !important; font-size:8px !important; }
-            /* TacticForge full-pitch match view: the pitch becomes the main screen, not a side column. */
+            /* Broadcast-style 2D match: full pitch, compact scoreboard, no visible substitute bench. */
+            #tf-live-stage:not(.hidden) {
+              display:flex !important;
+              flex-direction:column !important;
+              min-width:0 !important;
+              min-height:0 !important;
+              overflow:hidden !important;
+            }
+            #tf-live-stage .tf-cm-bar {
+              display:flex !important;
+              flex:0 0 auto !important;
+              flex-wrap:nowrap !important;
+              align-items:center !important;
+              justify-content:space-between !important;
+              gap:6px !important;
+              min-height:36px !important;
+              margin:0 !important;
+              padding:4px 8px !important;
+              border:0 !important;
+              border-bottom:1px solid rgba(215,198,255,.22) !important;
+              border-radius:0 !important;
+              background:linear-gradient(100deg,#241044 0%,#3b1765 48%,#17143b 100%) !important;
+              box-shadow:0 3px 12px rgba(0,0,0,.24) !important;
+              overflow:hidden !important;
+            }
+            #tf-live-stage .tf-cm-bar > button {
+              flex:0 0 auto !important;
+              min-width:34px !important;
+              min-height:26px !important;
+              padding:4px 8px !important;
+              border:1px solid rgba(221,210,255,.22) !important;
+              border-radius:5px !important;
+              background:rgba(9,12,30,.76) !important;
+              color:#f8f6ff !important;
+              font-size:9px !important;
+              font-weight:900 !important;
+              line-height:1 !important;
+            }
+            #tf-live-stage .tf-cm-score {
+              display:flex !important;
+              flex:1 1 auto !important;
+              align-items:center !important;
+              justify-content:center !important;
+              gap:clamp(4px,1.2vw,14px) !important;
+              min-width:0 !important;
+              margin:0 !important;
+              padding:2px 8px !important;
+              border:1px solid rgba(230,220,255,.16) !important;
+              border-radius:5px !important;
+              background:rgba(7,10,25,.66) !important;
+              color:#fff !important;
+              white-space:nowrap !important;
+              overflow:hidden !important;
+            }
+            #tf-live-stage #tfLiveHome,
+            #tf-live-stage #tfLiveAway {
+              display:inline-block !important;
+              flex:1 1 0 !important;
+              min-width:0 !important;
+              max-width:38% !important;
+              padding:3px 6px !important;
+              border-radius:3px !important;
+              font-size:clamp(8px,1.15vw,12px) !important;
+              font-weight:950 !important;
+              line-height:1.05 !important;
+              text-overflow:ellipsis !important;
+              overflow:hidden !important;
+            }
+            #tf-live-stage #tfLiveHome { text-align:right !important; }
+            #tf-live-stage #tfLiveAway { text-align:left !important; }
+            #tf-live-stage #tfLiveScore {
+              flex:0 0 auto !important;
+              color:#fff !important;
+              font-size:clamp(14px,2vw,19px) !important;
+              font-weight:1000 !important;
+              letter-spacing:.04em !important;
+            }
+            #tf-live-stage #tfLiveMin {
+              flex:0 0 auto !important;
+              margin:0 !important;
+              padding-left:7px !important;
+              border-left:1px solid rgba(255,255,255,.22) !important;
+              color:#f4eaff !important;
+              font-size:clamp(9px,1.2vw,12px) !important;
+              font-weight:900 !important;
+            }
+            #tf-live-stage .tf-cm-status {
+              flex:0 0 auto !important;
+              max-width:95px !important;
+              margin:0 !important;
+              color:#d5c9f0 !important;
+              font-size:8px !important;
+              white-space:nowrap !important;
+            }
             #tf-live-stage .tf-live-scroll-area {
-              position:relative !important; display:block !important; width:100% !important;
-              height:100% !important; min-height:0 !important; overflow:hidden !important;
-              background:#101d27 !important;
+              position:relative !important;
+              display:block !important;
+              flex:1 1 0 !important;
+              width:100% !important;
+              height:100% !important;
+              min-width:0 !important;
+              min-height:0 !important;
+              overflow:hidden !important;
+              background:#718e61 !important;
+              isolation:isolate !important;
             }
             #tf-live-stage .tf-live-pitch-column {
-              position:absolute !important; inset:0 !important; display:flex !important;
-              align-items:center !important; justify-content:center !important; width:100% !important;
-              height:100% !important; min-height:0 !important; padding:0 !important; overflow:hidden !important;
-              border:0 !important; border-radius:0 !important;
-              background:linear-gradient(180deg,#7ea96b 0%,#6e9c5e 100%) !important; box-shadow:none !important;
+              position:absolute !important;
+              inset:0 !important;
+              display:flex !important;
+              align-items:center !important;
+              justify-content:center !important;
+              width:100% !important;
+              height:100% !important;
+              min-height:0 !important;
+              padding:0 !important;
+              overflow:hidden !important;
+              border:0 !important;
+              border-radius:0 !important;
+              background:linear-gradient(180deg,#7ea96b 0%,#6e9c5e 100%) !important;
+              box-shadow:none !important;
             }
             #tf-live-stage .tf-live-pitch-column::before,
             #tf-live-stage .tf-live-pitch-column::after {
-              content:"" !important; position:absolute !important; top:0 !important; bottom:0 !important;
-              left:0 !important; right:auto !important; width:clamp(10px,2.4vw,28px) !important;
-              height:auto !important; z-index:2 !important; border:0 !important; border-radius:0 !important;
-              pointer-events:none !important; background-color:#526c70 !important;
+              content:"" !important;
+              position:absolute !important;
+              top:0 !important;
+              bottom:0 !important;
+              left:0 !important;
+              right:auto !important;
+              width:clamp(8px,1.5vw,18px) !important;
+              height:auto !important;
+              z-index:2 !important;
+              border:0 !important;
+              border-radius:0 !important;
+              pointer-events:none !important;
+              background-color:#526c70 !important;
               background-image:repeating-linear-gradient(180deg,rgba(230,239,236,.18) 0 2px,transparent 2px 38px),linear-gradient(90deg,#263d48,#82969a,#263d48) !important;
-              opacity:.92 !important;
+              opacity:.86 !important;
             }
             #tf-live-stage .tf-live-pitch-column::after { left:auto !important; right:0 !important; }
             #tf-live-stage .tf-live-pitch-column #tfCareerCanvas {
-              position:relative !important; z-index:1 !important; display:block !important;
-              flex:0 1 auto !important; width:100% !important; height:100% !important;
-              max-width:100% !important; max-height:100% !important; aspect-ratio:2.1 / 1 !important;
-              object-fit:fill !important; object-position:center !important;
+              position:relative !important;
+              z-index:1 !important;
+              display:block !important;
+              flex:1 1 auto !important;
+              width:100% !important;
+              height:100% !important;
+              max-width:100% !important;
+              max-height:100% !important;
+              aspect-ratio:21 / 10 !important;
+              object-fit:fill !important;
+              object-position:center !important;
+              border:0 !important;
+              border-radius:0 !important;
             }
-            /* No substitute strip on the pitch screen; substitutions remain in Match Management. */
+            /* Substitutes are available only in the substitution controls, never as a pitch-side bench. */
             #tf-live-stage #tfLiveBench { display:none !important; }
             #tf-live-stage .tf-live-side-panel {
-              position:absolute !important; z-index:5 !important;
-              right:clamp(5px,1vw,12px) !important; bottom:clamp(5px,1vw,12px) !important;
-              display:flex !important; flex-direction:column !important; gap:4px !important;
-              width:clamp(150px,23vw,230px) !important; max-width:34% !important;
-              max-height:43% !important; min-height:0 !important; padding:5px !important;
-              overflow-x:hidden !important; overflow-y:auto !important;
-              border:1px solid rgba(224,239,247,.25) !important; border-radius:8px !important;
-              background:rgba(7,18,29,.82) !important; box-shadow:0 4px 18px rgba(0,0,0,.24) !important;
-              backdrop-filter:blur(5px) !important; scrollbar-width:thin !important;
+              position:absolute !important;
+              z-index:5 !important;
+              top:clamp(5px,1vw,10px) !important;
+              right:clamp(5px,1vw,12px) !important;
+              bottom:auto !important;
+              display:flex !important;
+              flex-direction:column !important;
+              gap:4px !important;
+              width:clamp(145px,21vw,210px) !important;
+              max-width:31% !important;
+              max-height:48% !important;
+              min-height:0 !important;
+              padding:5px !important;
+              overflow-x:hidden !important;
+              overflow-y:auto !important;
+              border:1px solid rgba(224,239,247,.22) !important;
+              border-radius:7px !important;
+              background:rgba(7,18,29,.76) !important;
+              box-shadow:0 4px 18px rgba(0,0,0,.22) !important;
+              backdrop-filter:blur(5px) !important;
+              scrollbar-width:thin !important;
             }
-            #tf-live-stage .tf-live-side-panel > * { min-width:0 !important; flex:0 0 auto !important; }
-            #tf-live-stage #tfSelectedPlayerInfo,#tf-live-stage #tfLiveControlDrawer { margin:0 !important; }
+            #tf-live-stage .tf-live-side-panel > * {
+              min-width:0 !important;
+              flex:0 0 auto !important;
+            }
+            #tf-live-stage #tfSelectedPlayerInfo,
+            #tf-live-stage #tfLiveControlDrawer {
+              margin:0 !important;
+            }
+            #tf-live-stage #tfSelectedPlayerInfo {
+              padding:5px 6px !important;
+              font-size:8px !important;
+              line-height:1.2 !important;
+            }
             #tf-live-stage #tfLiveStats {
-              display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
-              gap:3px !important; margin:0 !important; padding:5px !important;
-              background:rgba(8,24,36,.88) !important;
+              position:absolute !important;
+              z-index:6 !important;
+              left:0 !important;
+              right:0 !important;
+              bottom:0 !important;
+              display:flex !important;
+              flex-direction:column !important;
+              gap:4px !important;
+              width:100% !important;
+              margin:0 !important;
+              padding:5px clamp(8px,1.6vw,18px) 6px !important;
+              border:0 !important;
+              border-top:1px solid rgba(255,255,255,.24) !important;
+              border-radius:0 !important;
+              background:linear-gradient(180deg,rgba(17,19,43,.83),rgba(12,13,35,.96)) !important;
+              box-shadow:0 -3px 12px rgba(0,0,0,.18) !important;
+              box-sizing:border-box !important;
+              backdrop-filter:blur(4px) !important;
             }
-            #tf-live-stage #tfLiveStats span { min-width:0 !important; font-size:8px !important; line-height:1.2 !important; }
-            #tf-live-stage #tfLiveLog { max-height:65px !important; margin:0 !important; overflow-y:auto !important; font-size:8px !important; }
-            #tf-live-stage .tf-live-control-drawer summary { min-height:26px !important; padding:5px 7px !important; font-size:8px !important; }
-            @media (orientation:landscape) {
-              #tf-live-stage .tf-live-scroll-area { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; }
-              #tf-live-stage .tf-live-pitch-column { grid-column:1 !important; grid-row:1 !important; }
-              #tf-live-stage .tf-live-pitch-column #tfCareerCanvas { width:100% !important; height:100% !important; }
+            #tf-live-stage #tfLiveStats .tf-match-stat-line {
+              display:flex !important;
+              align-items:center !important;
+              justify-content:center !important;
+              flex-wrap:nowrap !important;
+              gap:clamp(8px,2vw,24px) !important;
+              min-width:0 !important;
+              color:#e7edf7 !important;
+              font-size:8px !important;
+              font-weight:800 !important;
+              line-height:1.1 !important;
+              white-space:nowrap !important;
+            }
+            #tf-live-stage #tfLiveStats .tf-match-stat-line span {
+              min-width:0 !important;
+              color:#dce7f1 !important;
+            }
+            #tf-live-stage #tfLiveStats .tf-match-stat-line b {
+              margin-left:3px !important;
+              color:#fff !important;
+              font-size:9px !important;
+              font-weight:950 !important;
+            }
+            #tf-live-stage #tfLiveStats .tf-possession-track {
+              display:flex !important;
+              width:100% !important;
+              height:17px !important;
+              min-height:17px !important;
+              overflow:hidden !important;
+              border:1px solid rgba(255,255,255,.27) !important;
+              border-radius:3px !important;
+              background:#172235 !important;
+              box-shadow:inset 0 1px 3px rgba(0,0,0,.3) !important;
+            }
+            #tf-live-stage #tfLiveStats .tf-possession-home,
+            #tf-live-stage #tfLiveStats .tf-possession-away {
+              display:flex !important;
+              flex:0 0 auto !important;
+              align-items:center !important;
+              justify-content:center !important;
+              min-width:0 !important;
+              height:100% !important;
+              overflow:hidden !important;
+              color:#fff !important;
+              font-size:9px !important;
+              font-weight:950 !important;
+              line-height:1 !important;
+              text-shadow:0 1px 2px rgba(0,0,0,.45) !important;
+              transition:width .25s ease !important;
+            }
+            #tf-live-stage #tfLiveLog {
+              max-height:58px !important;
+              margin:0 !important;
+              overflow-y:auto !important;
+              font-size:8px !important;
+              line-height:1.25 !important;
+            }
+            #tf-live-stage .tf-live-control-drawer summary {
+              min-height:25px !important;
+              padding:5px 7px !important;
+              font-size:8px !important;
+            }
+            @media (orientation:landscape) and (max-height:520px) {
+              #tf-live-stage .tf-cm-bar { min-height:30px !important; padding:2px 5px !important; }
+              #tf-live-stage .tf-cm-status { max-width:65px !important; font-size:7px !important; }
+              #tf-live-stage .tf-live-side-panel { max-height:46% !important; }
+              #tf-live-stage #tfLiveStats { gap:3px !important; padding:4px 8px 5px !important; }
+              #tf-live-stage #tfLiveStats .tf-match-stat-line { font-size:7px !important; }
+              #tf-live-stage #tfLiveStats .tf-possession-track { height:15px !important; min-height:15px !important; }
             }
             #tfPlayerProfileOverlay { position:absolute !important; inset:0 !important; z-index:40 !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:12px !important; background:rgba(3,10,18,.82) !important; backdrop-filter:blur(5px) !important; }
             #tfPlayerProfileOverlay.hidden { display:none !important; }
@@ -4090,6 +4317,17 @@ jobs:
               if (!snap) return;
               if (scoreEl && snap.score) scoreEl.textContent = snap.score.home + " : " + snap.score.away;
               if (minEl) minEl.textContent = snap.minute + "'";
+              var kitOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+              if (engine && engine.teamColors) {
+                if (homeEl) {
+                  homeEl.style.backgroundColor = engine.teamColors[kitOrder.homeSide] || "";
+                  homeEl.style.color = engine.teamNumberColors[kitOrder.homeSide] || "#ffffff";
+                }
+                if (awayEl) {
+                  awayEl.style.backgroundColor = engine.teamColors[kitOrder.awaySide] || "";
+                  awayEl.style.color = engine.teamNumberColors[kitOrder.awaySide] || "#ffffff";
+                }
+              }
               if (statusEl) {
                 var matchHasEnded = snap.statusText === "Матч завершён";
                 statusEl.textContent = matchHasEnded ? snap.statusText : (running ? "Матч идёт" : "Пауза");
@@ -4100,11 +4338,22 @@ jobs:
               if (statsEl && snap.stats) {
                 var h = snap.stats.home;
                 var a = snap.stats.away;
+                var homePossession = Math.max(0, Math.min(100, Math.round(Number(h.possession) || 0)));
+                var awayPossession = 100 - homePossession;
+                var homeKitColor = engine && engine.teamColors ? engine.teamColors[matchOrder.homeSide] : "#d12f40";
+                var awayKitColor = engine && engine.teamColors ? engine.teamColors[matchOrder.awaySide] : "#2860b7";
+                var homeKitText = engine && engine.teamNumberColors ? engine.teamNumberColors[matchOrder.homeSide] : "#ffffff";
+                var awayKitText = engine && engine.teamNumberColors ? engine.teamNumberColors[matchOrder.awaySide] : "#ffffff";
                 statsEl.innerHTML =
-                  "<span>Владение: " + h.possession + "% — " + a.possession + "%</span>" +
-                  "<span>Удары: " + h.shots + " — " + a.shots + "</span>" +
-                  "<span>В створ: " + h.onTarget + " — " + a.onTarget + "</span>" +
-                  "<span>Пасы: " + h.passes + " — " + a.passes + "</span>";
+                  '<div class="tf-match-stat-line">' +
+                    '<span>УДАРЫ <b>' + h.shots + ' — ' + a.shots + '</b></span>' +
+                    '<span>В СТВОР <b>' + h.onTarget + ' — ' + a.onTarget + '</b></span>' +
+                    '<span>ПАСЫ <b>' + h.passes + ' — ' + a.passes + '</b></span>' +
+                  '</div>' +
+                  '<div class="tf-possession-track" role="img" aria-label="Владение мячом: ' + homePossession + ' процентов против ' + awayPossession + ' процентов">' +
+                    '<div class="tf-possession-home" style="width:' + homePossession + '%;background-color:' + homeKitColor + ';color:' + homeKitText + '">' + homePossession + '%</div>' +
+                    '<div class="tf-possession-away" style="width:' + awayPossession + '%;background-color:' + awayKitColor + ';color:' + awayKitText + '">' + awayPossession + '%</div>' +
+                  '</div>';
               }
             }
 
@@ -6334,12 +6583,12 @@ jobs:
               selectedPlayerInfoEl,
               liveBenchEl,
               document.getElementById("tfLiveControlDrawer"),
-              statsEl,
               logEl
             ];
             liveSideNodes.forEach(function (liveSideNode) {
               if (liveSideNode) liveSidePanel.appendChild(liveSideNode);
             });
+            if (statsEl) liveScrollArea.appendChild(statsEl);
           } else if (liveScrollArea) {
             liveSidePanel = document.getElementById("tfLiveSidePanel");
           }"""
@@ -7270,15 +7519,18 @@ jobs:
             () => vm.runInNewContext(bootstrap, { document }),
             "The live match bootstrap must execute in strict mode without aborting button setup."
           );
-          assert.equal(liveScrollArea.children.length, 2, "The pitch and live side panel must initialize.");
+          assert.equal(liveScrollArea.children.length, 3, "The pitch, compact side controls, and bottom statistics bar must initialize.");
           assert.equal(liveScrollArea.children[0].id, "tfLivePitchColumn");
           assert.equal(liveScrollArea.children[1].id, "tfLiveSidePanel");
+          assert.equal(liveScrollArea.children[2].id, "tfLiveStats", "Live statistics must be placed directly over the bottom of the pitch.");
           const liveSidePanel = liveScrollArea.children[1];
           assert.deepEqual(
             Array.from(liveSidePanel.children, (node) => node.id),
-            ["tfSelectedPlayerInfo", "tfLiveBench", "tfLiveControlDrawer", "tfLiveStats", "tfLiveLog"],
-            "Player info, real substitutes, match controls, stats, and log must all be moved into the side panel."
+            ["tfSelectedPlayerInfo", "tfLiveBench", "tfLiveControlDrawer", "tfLiveLog"],
+            "Player summary, hidden bench data, match controls, and log must stay in the compact side panel."
           );
+          assert.ok(html.includes("tf-possession-track"), "The full-width possession bar must be present.");
+          assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "The visible substitute bench must be removed from the live pitch screen.");
           assert.ok(
             html.includes('if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);'),
             "The live 2D match start button must be connected."
