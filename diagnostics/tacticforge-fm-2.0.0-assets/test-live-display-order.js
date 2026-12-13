@@ -11,7 +11,10 @@ assert(helperStart >= 0, 'Fixture-aware display-order helper must exist in the A
 const helperEnd = workflow.indexOf('function syncHud(snap)', helperStart);
 assert(helperEnd > helperStart, 'Display-order helper block must end before syncHud.');
 
-const helperSource = workflow.slice(helperStart, helperEnd);
+const helperBlock = workflow.slice(helperStart, helperEnd);
+const pythonTemplateEnd = helperBlock.indexOf('"""');
+assert(pythonTemplateEnd >= 0, 'Fixture-aware helper block must be delimited inside the workflow template.');
+const helperSource = helperBlock.slice(0, pythonTemplateEnd).trim();
 const context = {};
 vm.createContext(context);
 vm.runInContext(
