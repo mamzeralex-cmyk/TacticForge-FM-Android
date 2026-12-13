@@ -4235,6 +4235,7 @@ jobs:
             var start2DBtn = document.getElementById("tfStart2DBtn");
             var prematchStage = document.getElementById("tf-prematch-stage");
             var liveStage = document.getElementById("tf-live-stage");
+            var postMatchStage = document.getElementById("tf-postmatch-stage");
 
             var toggleBtn = document.getElementById("tfCmToggle");
             var speedBtn = document.getElementById("tfCmSpeed");
@@ -8518,6 +8519,10 @@ jobs:
           const end = html.indexOf(endMarker, start + startMarker.length);
           assert.notEqual(start, -1, "Live match scroll-area declaration is missing.");
           assert.notEqual(end, -1, "Live match bootstrap section is incomplete.");
+          assert.ok(
+            html.includes('var postMatchStage = document.getElementById("tf-postmatch-stage");'),
+            "The post-match stage element must be bound before Pre-Match Hub is opened."
+          );
           assert.ok(
             html.includes('var liveSidePanel = document.getElementById("tfLiveSidePanel");'),
             "liveSidePanel must be declared before the live match DOM is rearranged."
