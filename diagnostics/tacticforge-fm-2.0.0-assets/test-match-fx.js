@@ -199,4 +199,32 @@ assert.equal(engine.ball.ownerId, beforeOwner,
   'Presentation effects must never replace or steal ball possession.');
 fx.clear();
 assert.equal(fx.effects.length, 0);
-console.log('MATCH FX TEST PASSED: compatible attachment, live ticker, visual effects and isolated simulation state.');
+
+// The live HUD requests 0.20 seconds at 4x speed. Physics must still run in
+// <=50 ms slices, while all requested simulation time is consumed in one frame.
+const speedProbe = {
+  updates: [],
+  drawCalls: 0,
+  update(dt) { this.updates.push(dt); },
+  draw() { this.drawCalls += 1; }
+};
+Engine.prototype.step.call(speedProbe, 0.20);
+assert.deepEqual(speedProbe.updates, [0.05, 0.05, 0.05, 0.05],
+  'A 4x frame must be processed as four safe physics updates, not truncated to one.');
+assert.equal(speedProbe.updates.reduce((total, dt) => total + dt, 0), 0.20,
+  'The complete 4x frame delta must be consumed.');
+assert.equal(speedProbe.drawCalls, 1,
+  'The broadcast canvas should redraw once after all physics substeps.');
+
+const fractionalSpeedProbe = {
+  updates: [],
+  drawCalls: 0,
+  update(dt) { this.updates.push(dt); },
+  draw() { this.drawCalls += 1; }
+};
+Engine.prototype.step.call(fractionalSpeedProbe, 0.067);
+assert.deepEqual(fractionalSpeedProbe.updates, [0.05, 0.017],
+  'Fractional frame deltas must be preserved when split into safe physics steps.');
+assert.equal(fractionalSpeedProbe.drawCalls, 1);
+
+console.log('MATCH FX + SPEED TEST PASSED: presentation effects, isolated simulation state and full 4x frame-time consumption.');
