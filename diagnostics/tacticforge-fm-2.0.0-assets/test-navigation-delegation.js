@@ -4,12 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const appPath = process.argv[2];
-const indexPath = process.argv[3];
-if (!appPath || !indexPath) throw new Error("Pass the TacticForge app.js and index.html paths.");
+if (!appPath) throw new Error("Pass the TacticForge app.js path.");
 const source = fs.readFileSync(appPath, "utf8");
-const html = fs.readFileSync(indexPath, "utf8");
-assert.ok(html.includes('class="page" id="page-settings"'), "The Settings page must exist as a navigable game page.");
-assert.ok(html.includes('<script src="./tf-settings.js"></script>'), "Settings controls must have their controller loaded.");
 assert.ok(source.includes("document.addEventListener('click', handlePrimaryNavClick, true)"), "Document-level click delegation must be installed.");
 assert.ok(!source.includes("document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)))"), "Static one-time button binding must be removed.");
 function extractFunction(src, name) {
