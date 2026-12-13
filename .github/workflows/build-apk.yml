@@ -29,6 +29,8 @@ jobs:
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
+          grep -q 'Broadcast mobile pitch-clearance overrides' .github/workflows/build-apk.yml
+          grep -q 'width:clamp(124px,12vw,154px)' .github/workflows/build-apk.yml
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -7080,6 +7082,27 @@ jobs:
             z-index: 20 !important;
             flex: 0 0 auto !important;
           }
+            /* Broadcast mobile pitch-clearance overrides: compact controls, no ticker over the touchline. */
+            #tf-live-stage #tfLiveSidePanel {
+              width:clamp(124px,12vw,154px) !important;
+              max-width:30vw !important;
+            }
+            @media (orientation:landscape) and (max-width:799px) {
+              #tf-live-stage #tfLiveSidePanel {
+                width:clamp(108px,20vw,132px) !important;
+                max-width:34vw !important;
+              }
+            }
+            @media (orientation:landscape) and (max-height:520px) {
+              #tf-live-stage #tfLiveSidePanel {
+                width:clamp(116px,12vw,148px) !important;
+              }
+              #tf-live-stage #tfSelectedPlayerInfo {
+                max-height:26px !important;
+                padding:3px 5px !important;
+                font-size:6.5px !important;
+              }
+            }
           </style>"""
                   if hud_override not in source:
                       if "</body>" in source:

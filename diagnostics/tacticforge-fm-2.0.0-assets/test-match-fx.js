@@ -137,6 +137,11 @@ const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
 assert(fx && typeof fx.pushFx === 'function' && typeof fx.draw === 'function',
   'attach() must return a presentation controller.');
 assert(dom.elements.tfLiveTicker, 'Live commentary ticker must be mounted.');
+const tickerStyle = dom.elements.tfLiveTickerStyle;
+assert(tickerStyle && tickerStyle.textContent, 'Ticker layout stylesheet must be installed.');
+assert(tickerStyle.textContent.includes('top:5px!important'), 'Ticker must stay in the top stadium fascia.');
+assert(tickerStyle.textContent.includes('bottom:auto!important'), 'Ticker must not cover the lower touchline or stats.');
+assert(tickerStyle.textContent.includes('width:min(440px,calc(100% - 190px))!important'), 'Ticker must remain compact instead of spanning the pitch.');
 assert.equal(dom.elements.tfLiveTicker.parentNode, dom.scrollArea,
   'Ticker must be inside the live pitch scroll area.');
 assert.equal(dom.scrollArea.children.indexOf(dom.elements.tfLiveTicker),
