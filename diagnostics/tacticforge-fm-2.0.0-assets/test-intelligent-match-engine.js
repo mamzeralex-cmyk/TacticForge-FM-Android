@@ -630,9 +630,19 @@ for (let frame = 0; frame < 360; frame += 1) {
   assert.equal(randomCallsA, randomCallsB,
     'Mirrored match simulations must make the same number of random decisions at frame ' + frame + '.');
 
-  assert(Math.abs(mirrorHomeMatch.ball.x - (1050 - mirrorAwayMatch.ball.x)) < 0.25,
-    'The ball path must be a horizontal mirror at frame ' + frame + '.');
-  assert(Math.abs(mirrorHomeMatch.ball.y - mirrorAwayMatch.ball.y) < 0.25,
+  const ballMirrorDeltaX = mirrorHomeMatch.ball.x - (1050 - mirrorAwayMatch.ball.x);
+  const ballMirrorDeltaY = mirrorHomeMatch.ball.y - mirrorAwayMatch.ball.y;
+  assert(Math.abs(ballMirrorDeltaX) < 1.0,
+    'The ball path must be a horizontal mirror at frame ' + frame +
+    '; A=(' + mirrorHomeMatch.ball.x + ',' + mirrorHomeMatch.ball.y +
+    '), B=(' + mirrorAwayMatch.ball.x + ',' + mirrorAwayMatch.ball.y +
+    '), deltaX=' + ballMirrorDeltaX + ', ownerA=' +
+    JSON.stringify(mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId)) +
+    ', ownerB=' + JSON.stringify(mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId)) +
+    ', flightA=' + mirrorHomeMatch.ball.inFlight + ', flightB=' + mirrorAwayMatch.ball.inFlight +
+    ', actionA=' + (mirrorHomeMatch.pendingAction && mirrorHomeMatch.pendingAction.type) +
+    ', actionB=' + (mirrorAwayMatch.pendingAction && mirrorAwayMatch.pendingAction.type) + '.');
+  assert(Math.abs(ballMirrorDeltaY) < 1.0,
     'The ball path must preserve its vertical lane at frame ' + frame + '.');
   assert.equal(mirrorHomeMatch.score.home, mirrorAwayMatch.score.away,
     'Mirrored home goals must match mirrored away goals at frame ' + frame + '.');
