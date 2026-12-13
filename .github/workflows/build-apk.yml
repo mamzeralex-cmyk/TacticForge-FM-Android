@@ -29,6 +29,9 @@ jobs:
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
+          grep -q "fx.setTickerText(displayEvent)" .github/workflows/build-apk.yml
+          grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" .github/workflows/build-apk.yml
           grep -q 'Broadcast mobile pitch-clearance overrides' .github/workflows/build-apk.yml
           grep -q 'width:clamp(124px,12vw,154px)' .github/workflows/build-apk.yml
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -4959,7 +4962,9 @@ jobs:
                 statusEl.textContent = matchHasEnded ? snap.statusText : (running ? "Матч идёт" : "Пауза");
               }
               if (snap.lastEvent) {
-                pushLog(formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture));
+                var displayEvent = formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture);
+                pushLog(displayEvent);
+                if (fx && typeof fx.setTickerText === "function") fx.setTickerText(displayEvent);
               }
               if (statsEl && snap.stats) {
                 var h = snap.stats.home;
@@ -7082,6 +7087,15 @@ jobs:
             z-index: 20 !important;
             flex: 0 0 auto !important;
           }
+            /* Hide the player hint until a player is actually selected; keep pitch touch targets clear. */
+            #tf-live-stage #tfSelectedPlayerInfo:not(.is-selected) {
+              display:none !important;
+            }
+            #tf-live-stage #tfSelectedPlayerInfo.is-selected {
+              max-height:25px !important;
+              padding:3px 5px !important;
+              font-size:6.5px !important;
+            }
             /* Broadcast mobile pitch-clearance overrides: compact controls, no ticker over the touchline. */
             #tf-live-stage #tfLiveSidePanel {
               width:clamp(124px,12vw,154px) !important;
