@@ -119,6 +119,8 @@
       x: typeof payload.x === "number" ? payload.x : null,
       y: typeof payload.y === "number" ? payload.y : null,
       playerName: payload.player && payload.player.name ? String(payload.player.name) : "",
+      moveName: payload.moveName ? String(payload.moveName) : "",
+      success: payload.success !== false,
       age: 0,
       ttl: ttl
     });
@@ -151,7 +153,31 @@
     this.effects.forEach(function (effect) {
       var progress = clamp(effect.age / effect.ttl, 0, 1);
       var alpha = 1 - progress;
-      if ((effect.type === "pass" || effect.type === "shot") && effect.from && effect.to) {
+      if ((effect.type === "dribble" || effect.type === "dribble-failed") &&
+          effect.from && effect.to) {
+        var midX = (effect.from.x + effect.to.x) / 2;
+        var midY = (effect.from.y + effect.to.y) / 2;
+        var wiggle = effect.success ? -13 : 10;
+        ctx.beginPath();
+        ctx.moveTo(effect.from.x, effect.from.y);
+        ctx.lineTo(midX - 5, midY + wiggle);
+        ctx.lineTo(midX + 6, midY - wiggle);
+        ctx.lineTo(effect.to.x, effect.to.y);
+        ctx.strokeStyle = effect.success
+          ? "rgba(255,220,105," + (alpha * 0.94) + ")"
+          : "rgba(255,112,112," + (alpha * 0.78) + ")";
+        ctx.lineWidth = effect.success ? 3 : 2.2;
+        ctx.stroke();
+        if (effect.moveName && typeof ctx.fillText === "function") {
+          ctx.fillStyle = effect.success
+            ? "rgba(255,239,180," + (alpha * 0.96) + ")"
+            : "rgba(255,190,190," + (alpha * 0.88) + ")";
+          ctx.font = "bold 9px Arial";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(effect.moveName, midX, midY - 15);
+        }
+      } else if ((effect.type === "pass" || effect.type === "shot") && effect.from && effect.to) {
         ctx.beginPath();
         ctx.moveTo(effect.from.x, effect.from.y);
         ctx.lineTo(effect.to.x, effect.to.y);
