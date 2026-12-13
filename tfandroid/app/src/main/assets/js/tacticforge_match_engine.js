@@ -1536,10 +1536,10 @@
       var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
       var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
       var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
-      var keeperReach = clamp(this.goalHalfHeight * 1.45 + (keeperSkill - 70) * 0.16, 44, 64);
-      var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.16;
-      var saveChance = clamp(0.48 + (keeperSkill - shooter.shooting) * 0.0045 +
-        (0.56 - shotQuality) * 0.24 + keeperSetBonus, 0.22, 0.82);
+      var keeperReach = clamp(this.goalHalfHeight * 1.35 + (keeperSkill - 70) * 0.14, 42, 58);
+      var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.08;
+      var saveChance = clamp(0.40 + (keeperSkill - shooter.shooting) * 0.004 +
+        (0.56 - shotQuality) * 0.18 + keeperSetBonus, 0.18, 0.72);
       var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
         this.stats[defendingSide].saves += 1;
