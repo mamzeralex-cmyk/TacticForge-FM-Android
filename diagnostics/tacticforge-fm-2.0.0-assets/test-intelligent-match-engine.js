@@ -597,8 +597,8 @@ const mirrorAwayMatch = new Engine({
   homePlayers: team('Mirror Match B Home', 76),
   awayPlayers: team('Mirror Match B Away', 76)
 });
-mirrorHomeMatch.assignInitialPossession('home');
-mirrorAwayMatch.assignInitialPossession('away');
+mirrorHomeMatch.resetPositionsForKickoff('home');
+mirrorAwayMatch.resetPositionsForKickoff('away');
 for (let frame = 0; frame < 360; frame += 1) {
   let randomState = (0x1234ABCD + frame * 7919) >>> 0;
   const frameRandom = Array.from({length:256}, () => {
