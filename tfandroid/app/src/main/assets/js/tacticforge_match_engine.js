@@ -1186,12 +1186,15 @@
   MatchEngine.prototype.createTeams = function (customHome, customAway) {
     tfOriginalCreateTeams.call(this, customHome, customAway);
     var self = this;
-    this.players.forEach(function (player, index) {
+    var sideIndexes = { home: 0, away: 0 };
+    this.players.forEach(function (player) {
       var sideList = player.side === "home" ? customHome : customAway;
+      var sideIndex = sideIndexes[player.side] || 0;
+      sideIndexes[player.side] = sideIndex + 1;
       var fallbackFormation = FORMATIONS[self.tactics[player.side].formation] || FORMATIONS["4-4-2"];
       var template = Array.isArray(sideList) && sideList.length === 11
-        ? (sideList[index] || {})
-        : (fallbackFormation[index] || {});
+        ? (sideList[sideIndex] || {})
+        : (fallbackFormation[sideIndex] || {});
       player.rating = tfSkill(player.rating, 76);
       player.pace = tfSkill(template.pace || template.speed, player.pace || player.rating);
       player.passing = tfSkill(template.passing || template.pass, player.passing || player.rating);

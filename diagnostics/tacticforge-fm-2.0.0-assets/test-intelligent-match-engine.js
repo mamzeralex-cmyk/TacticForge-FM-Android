@@ -599,30 +599,12 @@ const mirrorAwayMatch = new Engine({
 });
 mirrorHomeMatch.resetPositionsForKickoff('home');
 mirrorAwayMatch.resetPositionsForKickoff('away');
-console.log('MIRRORED MATCH KICKOFF STATE', JSON.stringify({
-  home: {
-    actionCooldown: mirrorHomeMatch.actionCooldown,
-    dribbleTimer: mirrorHomeMatch.dribbleTimer,
-    resetCooldown: mirrorHomeMatch.resetCooldown,
-    matchSeconds: mirrorHomeMatch.matchSeconds,
-    inFlight: mirrorHomeMatch.ball.inFlight,
-    owner: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId) &&
-      {side: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId).side,
-       role: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId).role,
-       number: mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId).number}
-  },
-  away: {
-    actionCooldown: mirrorAwayMatch.actionCooldown,
-    dribbleTimer: mirrorAwayMatch.dribbleTimer,
-    resetCooldown: mirrorAwayMatch.resetCooldown,
-    matchSeconds: mirrorAwayMatch.matchSeconds,
-    inFlight: mirrorAwayMatch.ball.inFlight,
-    owner: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId) &&
-      {side: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId).side,
-       role: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId).role,
-       number: mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId).number}
-  }
-}));
+const homeProbeKeeper = mirrorHomeMatch.players.find((player) => player.side === 'home' && player.role === 'GK');
+const awayProbeKeeper = mirrorAwayMatch.players.find((player) => player.side === 'away' && player.role === 'GK');
+assert.equal(homeProbeKeeper.workRate, 75, 'The home-side custom keeper work rate must be loaded.');
+assert.equal(awayProbeKeeper.workRate, 75, 'The away-side custom keeper work rate must be loaded from its own local lineup index.');
+assert.equal(homeProbeKeeper.stamina, 80, 'The home-side custom keeper stamina must be loaded.');
+assert.equal(awayProbeKeeper.stamina, 80, 'The away-side custom keeper stamina must be loaded from its own local lineup index.');
 for (const playerA of mirrorHomeMatch.players) {
   const playerB = mirrorAwayMatch.players.find((candidate) =>
     candidate.side !== playerA.side && candidate.number === playerA.number
@@ -752,8 +734,6 @@ const totalCalibratedGoals = calibrationTotals.homeGoals + calibrationTotals.awa
 const homeGoalShare = calibrationTotals.homeGoals / Math.max(1, totalCalibratedGoals);
 console.log('STRENGTH-DIFFERENCE CALIBRATION', JSON.stringify({
   shots: { home: calibrationTotals.homeShots, away: calibrationTotals.awayShots },
-  onTarget: { home: calibrationTotals.homeShots - (calibrationTotals.shots - calibrationTotals.onTarget), away: calibrationTotals.awayShots },
-  saves: { home: calibrationTotals.homeGoals, away: calibrationTotals.awayGoals },
   goals: { home: calibrationTotals.homeGoals, away: calibrationTotals.awayGoals },
   homeShotShare: Number((homeShotShare * 100).toFixed(1)),
   homeGoalShare: Number((homeGoalShare * 100).toFixed(1))

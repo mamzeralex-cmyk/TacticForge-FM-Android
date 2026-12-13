@@ -32,6 +32,8 @@ jobs:
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q '0.14.0-side-symmetric-ai' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'function clampSideNormX(value, side, min, max)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q 'var sideIndexes = { home: 0, away: 0 }' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q 'sideIndexes\[player.side\] = sideIndex + 1' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var perpendicularX = -direction \* laneY / laneLength' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q '#tf-live-stage #tfLiveControlDrawer\[open\]' .github/workflows/build-apk.yml
           grep -q '#tf-live-stage #tfLiveLog { display:none !important; }' .github/workflows/build-apk.yml
