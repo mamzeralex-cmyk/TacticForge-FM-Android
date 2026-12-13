@@ -5874,6 +5874,8 @@ jobs:
           if html.count(canvas_ref_marker) != 1:
               raise SystemExit("Expected exactly one live match canvas reference for dynamic scroll wrapper.")
           dynamic_scroll_wrapper = """var canvas = document.getElementById("tfCareerCanvas");
+          var selectedPlayerInfoEl = document.getElementById("tfSelectedPlayerInfo");
+          var liveBenchEl = document.getElementById("tfLiveBench");
           if (!liveScrollArea && canvas && canvas.parentNode) {
             liveScrollArea = document.createElement("div");
             liveScrollArea.id = "tfLiveScrollArea";
@@ -6704,12 +6706,22 @@ jobs:
 
           const liveScrollArea = makeNode();
           const canvas = makeNode();
+          const selectedPlayerInfo = Object.assign(makeNode(), { id: "tfSelectedPlayerInfo" });
+          const liveBench = Object.assign(makeNode(), { id: "tfLiveBench" });
+          const controlDrawer = Object.assign(makeNode(), { id: "tfLiveControlDrawer" });
+          const stats = Object.assign(makeNode(), { id: "tfLiveStats" });
+          const log = Object.assign(makeNode(), { id: "tfLiveLog" });
+          const nodes = {
+            tfLiveScrollArea: liveScrollArea,
+            tfCareerCanvas: canvas,
+            tfSelectedPlayerInfo: selectedPlayerInfo,
+            tfLiveBench: liveBench,
+            tfLiveControlDrawer: controlDrawer,
+            tfLiveStats: stats,
+            tfLiveLog: log
+          };
           const document = {
-            getElementById(id) {
-              if (id === "tfLiveScrollArea") return liveScrollArea;
-              if (id === "tfCareerCanvas") return canvas;
-              return null;
-            },
+            getElementById(id) { return nodes[id] || null; },
             createElement() { return makeNode(); }
           };
           const bootstrap = '"use strict"; (function () {\n' +
@@ -6721,6 +6733,12 @@ jobs:
           assert.equal(liveScrollArea.children.length, 2, "The pitch and live side panel must initialize.");
           assert.equal(liveScrollArea.children[0].id, "tfLivePitchColumn");
           assert.equal(liveScrollArea.children[1].id, "tfLiveSidePanel");
+          const liveSidePanel = liveScrollArea.children[1];
+          assert.deepEqual(
+            Array.from(liveSidePanel.children, (node) => node.id),
+            ["tfSelectedPlayerInfo", "tfLiveBench", "tfLiveControlDrawer", "tfLiveStats", "tfLiveLog"],
+            "Player info, real substitutes, match controls, stats, and log must all be moved into the side panel."
+          );
           assert.ok(
             html.includes('if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);'),
             "The live 2D match start button must be connected."
