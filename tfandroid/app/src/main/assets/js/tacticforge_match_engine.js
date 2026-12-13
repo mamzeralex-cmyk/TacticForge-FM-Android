@@ -988,26 +988,53 @@
     var goalDepth = Math.max(18, this.padX * 0.17);
     var goalTop = midY - this.goalHalfHeight, goalHeight = this.goalHalfHeight * 2;
 
-    // Concrete stands, rails and crowd texture around the playing surface.
+    // Stadium bowl with dense, deterministic crowd seating on all four sides.
     var stands = ctx.createLinearGradient(0, 0, this.width, this.height);
-    stands.addColorStop(0, "#aeb7b8"); stands.addColorStop(0.48, "#d0d5d3");
-    stands.addColorStop(1, "#929d9e");
+    stands.addColorStop(0, "#263e51"); stands.addColorStop(0.48, "#52677a");
+    stands.addColorStop(1, "#1c3348");
     ctx.fillStyle = stands; ctx.fillRect(0, 0, this.width, this.height);
-    [0.12, 0.30, 0.70, 0.88].forEach(function (ratio) {
-      var railY = this.height * ratio;
-      ctx.fillStyle = "rgba(35,48,54,.12)";
-      ctx.fillRect(0, railY, left - 5, 5);
-      ctx.fillRect(right + 5, railY, this.width - right - 5, 5);
+
+    var crowdPalette = [
+      "rgba(226,235,241,.88)", "rgba(177,197,211,.88)", "rgba(89,133,164,.92)",
+      "rgba(50,91,126,.95)", "rgba(238,241,232,.88)", "rgba(129,153,169,.92)",
+      "rgba(168,76,82,.80)", "rgba(49,67,84,.95)"
+    ];
+    var sideBands = [
+      { x: 5, width: Math.max(0, left - 10), side: 0 },
+      { x: right + 5, width: Math.max(0, this.width - right - 10), side: 1 }
+    ];
+    sideBands.forEach(function (band) {
+      var rows = 22, seats = 20;
+      for (var row = 0; row < rows; row++) {
+        var seatY = top + 7 + row * Math.max(1, (this.pitchHeight - 14) / (rows - 1));
+        for (var col = 0; col < seats; col++) {
+          // A few gaps form stair aisles and keep the stands from looking tiled.
+          if ((col === 6 || col === 13) && row % 4 !== 0) continue;
+          var seatX = band.x + 3 + col * Math.max(1, (band.width - 7) / (seats - 1));
+          var paletteIndex = (row * 5 + col * 3 + band.side * 2) % crowdPalette.length;
+          ctx.fillStyle = crowdPalette[paletteIndex];
+          ctx.fillRect(seatX, seatY, 2.8, 4.2);
+        }
+      }
     }, this);
-    for (var row = 0; row < 7; row++) {
-      var seatY = top + 8 + row * Math.max(8, (this.pitchHeight - 16) / 6);
-      for (var col = 0; col < 7; col++) {
-        ctx.fillStyle = (row + col) % 3 === 0
-          ? "rgba(44,75,91,.22)" : "rgba(245,248,242,.34)";
-        ctx.fillRect(7 + col * 4, seatY, 2, 3);
-        ctx.fillRect(this.width - 9 - col * 4, seatY, 2, 3);
+
+    // Crowd rows behind the near and far touchlines.
+    for (var edgeRow = 0; edgeRow < 3; edgeRow++) {
+      for (var edgeSeat = 0; edgeSeat < 142; edgeSeat++) {
+        var edgeX = 5 + edgeSeat * (this.width - 10) / 142;
+        var edgeColor = crowdPalette[(edgeSeat * 3 + edgeRow * 5) % crowdPalette.length];
+        ctx.fillStyle = edgeColor;
+        ctx.fillRect(edgeX, 2 + edgeRow * 6, 3, 3);
+        ctx.fillRect(edgeX, this.height - 5 - edgeRow * 6, 3, 3);
       }
     }
+
+    [0.12, 0.30, 0.70, 0.88].forEach(function (ratio) {
+      var railY = this.height * ratio;
+      ctx.fillStyle = "rgba(8,21,32,.34)";
+      ctx.fillRect(0, railY, left - 5, 4);
+      ctx.fillRect(right + 5, railY, this.width - right - 5, 4);
+    }, this);
 
     // Match-day LED advertising strips in the stadium wings.
     var boardW = Math.max(38, this.padX * 0.62);
@@ -1144,6 +1171,29 @@
       ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(String(p.number || "•"), renderX, p.y + 0.2);
+
+      // Broadcast name tag for the selected player and current ball carrier.
+      if (hasBall || self.selectedPlayerId === p.id) {
+        var nameLabel = String(p.name || "").trim();
+        if (nameLabel.length > 17) nameLabel = nameLabel.slice(0, 16) + "…";
+        if (nameLabel) {
+          var labelWidth = clamp(nameLabel.length * 5.7 + 12, 42, 116);
+          var labelX = clamp(renderX - labelWidth / 2, self.padX + 2,
+            self.padX + self.pitchWidth - labelWidth - 2);
+          var labelY = clamp(p.y - tokenRadius - 19, self.padY + 2,
+            self.padY + self.pitchHeight - 17);
+          ctx.fillStyle = "rgba(5,16,27,.88)";
+          ctx.fillRect(labelX, labelY, labelWidth, 15);
+          ctx.strokeStyle = hasBall ? "#f6d46e" : "rgba(225,241,250,.72)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(labelX, labelY, labelWidth, 15);
+          ctx.fillStyle = "#f7fbff";
+          ctx.font = "bold 8px Arial";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(nameLabel, labelX + labelWidth / 2, labelY + 7.5);
+        }
+      }
     });
   };
 
