@@ -36,7 +36,7 @@ jobs:
           grep -q "fx.setTickerText(displayEvent)" .github/workflows/build-apk.yml
           grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" .github/workflows/build-apk.yml
           grep -q 'Broadcast mobile pitch-clearance overrides' .github/workflows/build-apk.yml
-          grep -q 'width:clamp(96px,8vw,112px)' .github/workflows/build-apk.yml
+          grep -q 'width:clamp(54px,7vw,64px)' .github/workflows/build-apk.yml
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -7408,25 +7408,35 @@ jobs:
               display:none !important;
             }
             #tf-live-stage #tfSelectedPlayerInfo.is-selected {
-              max-height:25px !important;
-              padding:3px 5px !important;
-              font-size:6.5px !important;
+              position:absolute !important;
+              left:8px !important;
+              right:auto !important;
+              top:auto !important;
+              bottom:8px !important;
+              width:clamp(120px,22vw,176px) !important;
+              max-width:calc(100% - 24px) !important;
+              max-height:34px !important;
+              padding:5px 7px !important;
+              font-size:7px !important;
+              line-height:1.2 !important;
+              z-index:24 !important;
             }
-            /* Compact tactical shortcut: preserve access without covering the playing area. */
+            /* The pitch stays clear; only a small tactical shortcut floats in the corner. */
             #tf-live-stage #tfLiveSidePanel {
-              width:clamp(96px,8vw,112px) !important;
-              max-width:22vw !important;
-              gap:3px !important;
+              width:clamp(54px,7vw,64px) !important;
+              min-width:54px !important;
+              max-width:18vw !important;
+              gap:2px !important;
             }
             #tf-live-stage #tfLiveControlDrawer summary {
-              min-height:28px !important;
-              padding:5px 6px !important;
+              min-height:38px !important;
+              padding:7px 4px !important;
               justify-content:center !important;
             }
             #tf-live-stage #tfLiveControlDrawer summary span {
-              font-size:8px !important;
+              font-size:7.5px !important;
               line-height:1 !important;
-              letter-spacing:.06em !important;
+              letter-spacing:.04em !important;
               text-align:center !important;
             }
             #tf-live-stage #tfLiveControlDrawer summary small {
@@ -7519,8 +7529,11 @@ jobs:
                       raise SystemExit("Cannot locate syncHud snapshot guard.")
                   guard_end = sync_match.end() + guard.end()
                   match_order_line = "var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);"
-                  sync_end = source.find("\n            }", guard_end)
-                  sync_region = source[sync_match.start():sync_end if sync_end >= 0 else len(source)]
+                  sync_end_match = re.search(r'\n[ \t]*function\s+syncHudSafely\s*\(', source[guard_end:])
+                  if not sync_end_match:
+                      raise SystemExit("Cannot locate syncHud end before the guarded HUD updater.")
+                  sync_end = guard_end + sync_end_match.start()
+                  sync_region = source[sync_match.start():sync_end]
                   if match_order_line not in sync_region:
                       source = source[:guard_end] + "\n              " + match_order_line + source[guard_end:]
                   score_pattern = r'scoreEl\.textContent\s*=\s*snap\.score\.home\s*\+\s*["\']\s*:\s*["\']\s*\+\s*snap\.score\.away\s*;'
@@ -7673,8 +7686,8 @@ jobs:
             liveScrollArea.appendChild(livePitchColumn);
             liveScrollArea.appendChild(liveSidePanel);
             livePitchColumn.appendChild(canvas);
+            if (selectedPlayerInfoEl) livePitchColumn.appendChild(selectedPlayerInfoEl);
             var liveSideNodes = [
-              selectedPlayerInfoEl,
               document.getElementById("tfLiveControlDrawer"),
               logEl
             ];
@@ -8391,6 +8404,7 @@ jobs:
               'liveSidePanel.id = "tfLiveSidePanel"',
               'liveSidePanel.className = "tf-live-side-panel"',
               'livePitchColumn.appendChild(canvas)',
+              'livePitchColumn.appendChild(selectedPlayerInfoEl)',
               'liveSidePanel.appendChild(liveSideNode)',
               'if (liveSidePanel) liveSidePanel.scrollTop = 0;',
               'function openNextCareerMatch()',
@@ -8563,6 +8577,57 @@ jobs:
           assert.ok(html.includes('"eng-pl"'), "Premier League kit palettes must be present.");
           assert.ok(html.includes('"fra-1"'), "Ligue 1 kit palettes must be present.");
           console.log("MATCH UI INTERACTION TEST PASSED: enlarged touch targets, profile re-open action, and real substitute shirt numbers.");
+
+          const hudContext = {
+            currentCareerFixture: {
+              managedIsHome: false,
+              homeName: "Newcastle United",
+              awayName: "Arsenal"
+            },
+            currentClub: "Arsenal",
+            currentRival: { name: "Newcastle United" },
+            scoreEl: { textContent: "0 : 0" },
+            minEl: { textContent: "1'" },
+            homeEl: { style: {} },
+            awayEl: { style: {} },
+            statusEl: { textContent: "" },
+            statsEl: { innerHTML: "" },
+            engine: {
+              teamColors: { home: "#111111", away: "#e60000" },
+              teamNumberColors: { home: "#ffffff", away: "#ffffff" }
+            },
+            running: true,
+            pushLog() {},
+            fx: null
+          };
+          vm.createContext(hudContext);
+          hudContext.getMatchDisplayOrder = vm.runInContext(
+            "(" + extractFunction(html, "getMatchDisplayOrder") + ")",
+            hudContext
+          );
+          hudContext.syncHud = vm.runInContext(
+            "(" + extractFunction(html, "syncHud") + ")",
+            hudContext
+          );
+          hudContext.syncHud({
+            minute: 38,
+            score: { home: 2, away: 1 },
+            statusText: "Матч идёт",
+            lastEvent: null,
+            stats: {
+              home: { shots: 5, onTarget: 2, passes: 42, possession: 45 },
+              away: { shots: 7, onTarget: 4, passes: 58, possession: 55 }
+            }
+          });
+          assert.equal(hudContext.scoreEl.textContent, "1 : 2",
+            "The live scoreboard must map the managed away club into the left-side score.");
+          assert.equal(hudContext.minEl.textContent, "38'",
+            "The visible live match clock must update from the engine snapshot.");
+          assert.ok(hudContext.statsEl.innerHTML.includes("7 — 5"),
+            "Live statistics must update using the same fixture-aware side order.");
+          assert.equal(hudContext.statusEl.textContent, "Матч идёт",
+            "The live status must still update after the score and clock.");
+          console.log("LIVE HUD CLOCK TEST PASSED: generated score, minute and fixture-ordered statistics update together.");
           NODE
 
       - name: Verify 2D match startup initialization
@@ -8692,11 +8757,17 @@ jobs:
             "Statistics must not cover the pitch during live play.");
           assert.ok(html.includes('id="tf-postmatch-stage"') && html.includes('id="tfLiveStats" class="tf-cm-stats tf-postmatch-stats"'),
             "The statistics element must belong to a separate post-match report.");
+          const livePitchColumn = liveScrollArea.children[0];
+          assert.deepEqual(
+            Array.from(livePitchColumn.children, (node) => node.id),
+            ["tfCareerCanvas", "tfSelectedPlayerInfo"],
+            "The player card must stay attached to the pitch corner, outside the tactics panel."
+          );
           const liveSidePanel = liveScrollArea.children[1];
           assert.deepEqual(
             Array.from(liveSidePanel.children, (node) => node.id),
-            ["tfSelectedPlayerInfo", "tfLiveControlDrawer", "tfLiveLog"],
-            "Player summary, match controls, and log must stay in the compact side panel."
+            ["tfLiveControlDrawer", "tfLiveLog"],
+            "Only tactical controls and the hidden event log belong in the compact side panel."
           );
           assert.ok(html.includes("tf-possession-track"), "The full-width possession bar must be present.");
           assert.ok(html.includes('id="tfLiveFormationMenu"') && html.includes('id="tfLiveMentalityMenu"'),
@@ -8707,7 +8778,7 @@ jobs:
             "The live pitch must use the full-width overlay layout, not a split grid.");
           const compactPanelMarker = html.lastIndexOf("/* Compact tactical shortcut: preserve access without covering the playing area. */");
           assert.ok(compactPanelMarker >= 0 &&
-            html.slice(compactPanelMarker, compactPanelMarker + 1400).includes("width:clamp(96px,8vw,112px) !important;"),
+            html.slice(compactPanelMarker, compactPanelMarker + 1400).includes("width:clamp(54px,7vw,64px) !important;"),
             "The match controls must use a narrow tactical shortcut instead of a wide panel over the pitch.");
           assert.ok(html.includes('<span>ТАКТИКА</span>') &&
             html.includes("#tf-live-stage #tfLiveControlDrawer summary small {"),
