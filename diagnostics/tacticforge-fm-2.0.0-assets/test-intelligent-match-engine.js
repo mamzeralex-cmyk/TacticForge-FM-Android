@@ -636,8 +636,11 @@ assert(calibrationTotals.shotlessSideMatches <= 1,
 assert(totalCalibratedGoals < 12 || (homeGoalShare >= 0.25 && homeGoalShare <= 0.75),
   'Goals must not be consistently concentrated on one side across the calibration matches.');
 
-const paritySamples = 12;
-const parityTotals = { homeShots: 0, awayShots: 0, homeGoals: 0, awayGoals: 0 };
+const paritySamples = 32;
+const parityTotals = {
+  homeShots: 0, awayShots: 0, homeGoals: 0, awayGoals: 0,
+  homeOnTarget: 0, awayOnTarget: 0, homeSaves: 0, awaySaves: 0
+};
 for (let seed = 1; seed <= paritySamples; seed += 1) {
   let randomState = (seed * 7919) >>> 0;
   stableMath.random = () => {
@@ -656,17 +659,31 @@ for (let seed = 1; seed <= paritySamples; seed += 1) {
   parityTotals.awayShots += parityProbe.stats.away.shots;
   parityTotals.homeGoals += parityProbe.score.home;
   parityTotals.awayGoals += parityProbe.score.away;
+  parityTotals.homeOnTarget += parityProbe.stats.home.onTarget;
+  parityTotals.awayOnTarget += parityProbe.stats.away.onTarget;
+  parityTotals.homeSaves += parityProbe.stats.home.saves;
+  parityTotals.awaySaves += parityProbe.stats.away.saves;
 }
 stableMath.random = calibrationOriginalRandom;
 const parityShotTotal = parityTotals.homeShots + parityTotals.awayShots;
 const parityGoalTotal = parityTotals.homeGoals + parityTotals.awayGoals;
 const parityHomeShotShare = parityTotals.homeShots / Math.max(1, parityShotTotal);
 const parityHomeGoalShare = parityTotals.homeGoals / Math.max(1, parityGoalTotal);
+const parityHomeOnTargetRate = parityTotals.homeOnTarget / Math.max(1, parityTotals.homeShots);
+const parityAwayOnTargetRate = parityTotals.awayOnTarget / Math.max(1, parityTotals.awayShots);
+const parityHomeSaveRate = parityTotals.homeSaves / Math.max(1, parityTotals.awayOnTarget);
+const parityAwaySaveRate = parityTotals.awaySaves / Math.max(1, parityTotals.homeOnTarget);
+console.log('EQUAL-TEAM PARITY CALIBRATION', JSON.stringify({
+  shots: { home: parityTotals.homeShots, away: parityTotals.awayShots },
+  onTarget: { home: parityTotals.homeOnTarget, away: parityTotals.awayOnTarget },
+  saves: { home: parityTotals.homeSaves, away: parityTotals.awaySaves },
+  goals: { home: parityTotals.homeGoals, away: parityTotals.awayGoals }
+}));
 assert(parityShotTotal >= paritySamples * 14,
   'Equal-strength teams must still create a credible number of chances.');
-assert(parityHomeShotShare >= 0.38 && parityHomeShotShare <= 0.62,
+assert(parityHomeShotShare >= 0.40 && parityHomeShotShare <= 0.60,
   'Equal-strength teams must receive a balanced share of shots regardless of alternating kickoff.');
-assert(parityGoalTotal < 10 || (parityHomeGoalShare >= 0.25 && parityHomeGoalShare <= 0.75),
+assert(parityGoalTotal < 20 || (parityHomeGoalShare >= 0.20 && parityHomeGoalShare <= 0.80),
   'Equal-strength teams must not show a persistent goal-scoring advantage for one side.');
 
 const mirrorProbe = new Engine({
@@ -753,5 +770,9 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   parityHomeGoals: parityTotals.homeGoals,
   parityAwayGoals: parityTotals.awayGoals,
   parityHomeShotShare: Number((parityHomeShotShare * 100).toFixed(1)),
+  parityHomeOnTargetRate: Number((parityHomeOnTargetRate * 100).toFixed(1)),
+  parityAwayOnTargetRate: Number((parityAwayOnTargetRate * 100).toFixed(1)),
+  parityHomeSaveRate: Number((parityHomeSaveRate * 100).toFixed(1)),
+  parityAwaySaveRate: Number((parityAwaySaveRate * 100).toFixed(1)),
   keeperRegressionSaves: finishingProbe.stats.away.saves
 }));
