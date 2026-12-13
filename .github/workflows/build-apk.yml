@@ -7216,7 +7216,6 @@ jobs:
               raise SystemExit("Expected exactly one live match canvas reference for dynamic scroll wrapper.")
           dynamic_scroll_wrapper = """var canvas = document.getElementById("tfCareerCanvas");
           var selectedPlayerInfoEl = document.getElementById("tfSelectedPlayerInfo");
-          var liveBenchEl = document.getElementById("tfLiveBench");
           if (!liveScrollArea && canvas && canvas.parentNode) {
             liveScrollArea = document.createElement("div");
             liveScrollArea.id = "tfLiveScrollArea";
@@ -7243,7 +7242,6 @@ jobs:
             livePitchColumn.appendChild(canvas);
             var liveSideNodes = [
               selectedPlayerInfoEl,
-              liveBenchEl,
               document.getElementById("tfLiveControlDrawer"),
               logEl
             ];
@@ -8162,7 +8160,6 @@ jobs:
           const liveScrollArea = makeNode();
           const canvas = makeNode();
           const selectedPlayerInfo = Object.assign(makeNode(), { id: "tfSelectedPlayerInfo" });
-          const liveBench = Object.assign(makeNode(), { id: "tfLiveBench" });
           const controlDrawer = Object.assign(makeNode(), { id: "tfLiveControlDrawer" });
           const stats = Object.assign(makeNode(), { id: "tfLiveStats" });
           const log = Object.assign(makeNode(), { id: "tfLiveLog" });
@@ -8170,7 +8167,6 @@ jobs:
             tfLiveScrollArea: liveScrollArea,
             tfCareerCanvas: canvas,
             tfSelectedPlayerInfo: selectedPlayerInfo,
-            tfLiveBench: liveBench,
             tfLiveControlDrawer: controlDrawer,
             tfLiveStats: stats,
             tfLiveLog: log
@@ -8180,7 +8176,7 @@ jobs:
             createElement() { return makeNode(); }
           };
           const choiceStart = html.indexOf("function bindLiveChoice(");
-          const choiceEnd = html.indexOf("function addSelectOption(", choiceStart);
+          const choiceEnd = html.indexOf("function applyLiveTactic(", choiceStart);
           assert.notEqual(choiceStart, -1, "Custom live choice helper is missing.");
           assert.notEqual(choiceEnd, -1, "Custom live choice helper is incomplete.");
           const bootstrap = '"use strict"; (function () {\n' +
@@ -8197,8 +8193,8 @@ jobs:
           const liveSidePanel = liveScrollArea.children[1];
           assert.deepEqual(
             Array.from(liveSidePanel.children, (node) => node.id),
-            ["tfSelectedPlayerInfo", "tfLiveBench", "tfLiveControlDrawer", "tfLiveLog"],
-            "Player summary, hidden bench data, match controls, and log must stay in the compact side panel."
+            ["tfSelectedPlayerInfo", "tfLiveControlDrawer", "tfLiveLog"],
+            "Player summary, match controls, and log must stay in the compact side panel."
           );
           assert.ok(html.includes("tf-possession-track"), "The full-width possession bar must be present.");
           assert.ok(html.includes('id="tfLiveFormationMenu"') && html.includes('id="tfLiveMentalityMenu"'),
@@ -8209,7 +8205,8 @@ jobs:
             "The live pitch must use the full-width overlay layout, not a split grid.");
           assert.ok(html.includes("#tf-live-stage #tfLiveSidePanel {") && html.includes("width:174px !important;"),
             "The match controls must float in a compact panel over the pitch.");
-          assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "The visible substitute bench must be removed from the live pitch screen.");
+          assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "Legacy live-bench styling must remain hidden.");
+          assert.ok(!html.includes('id="tfLiveBench"'), "The live match markup must not contain a substitute bench.");
           const opponentTacticsStart = html.lastIndexOf("function buildOpponentMatchTactics(");
           const opponentTacticsEnd = html.indexOf("function start2DMatch()", opponentTacticsStart);
           assert.notEqual(opponentTacticsStart, -1, "The opponent tactical AI helper must be present.");
