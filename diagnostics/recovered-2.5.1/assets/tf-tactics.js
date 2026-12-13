@@ -110,8 +110,11 @@
     ).sort((a, b) => Number(b.ca || 0) - Number(a.ca || 0));
   }
   function positionList(player) {
-    const result = Array.isArray(player.positions) ? player.positions.slice() : [];
-    if (player.primaryPosition && !result.includes(player.primaryPosition)) result.unshift(player.primaryPosition);
+    const result = Array.isArray(player.positions)
+      ? player.positions.map((position) => String(position || '').trim().toUpperCase()).filter(Boolean)
+      : [];
+    const primary = String(player.primaryPosition || '').trim().toUpperCase();
+    if (primary && !result.includes(primary)) result.unshift(primary);
     return result;
   }
   function slotTargets(slot) {
@@ -129,18 +132,35 @@
   }
   function compatibility(player, slot) {
     const list = positionList(player);
-    const group = String(player.group || '').toUpperCase();
+    const primary = String(player.primaryPosition || '').trim().toUpperCase();
+    const group = String(player.group || '').trim().toUpperCase();
     const wanted = slotTargets(slot);
-    let bonus = 0;
-    if (list.includes(slot)) bonus = 46;
-    else if (wanted.some((item) => list.includes(item))) bonus = 30;
-    else if (slot === 'GK' && group === 'GK') bonus = 24;
-    else if (/^(LB|RB|LCB|RCB|CB|LWB|RWB)$/.test(slot) && group === 'DF') bonus = 10;
-    else if (/^(DM|DM1|DM2|LCM|RCM|LM|RM|LW|RW|AM|LAM|RAM)$/.test(slot) && group === 'MF') bonus = 10;
-    else if (/^(ST|ST1|ST2)$/.test(slot) && group === 'FW') bonus = 10;
-    if (slot === 'GK' && group !== 'GK' && !list.includes('GK')) bonus -= 45;
-    if (slot !== 'GK' && group === 'GK') bonus -= 80;
-    return Number(player.ca || 0) + bonus;
+    const expectedGroup = /^(LB|RB|LCB|RCB|CB|LWB|RWB)$/.test(slot) ? 'DF'
+      : /^(DM|DM1|DM2|LCM|RCM|LM|RM|LW|RW|AM|LAM|RAM)$/.test(slot) ? 'MF'
+      : /^(ST|ST1|ST2)$/.test(slot) ? 'FW' : '';
+    const rawAbility = Number(player.ca);
+    const ability = Number.isFinite(rawAbility) ? Math.max(0, Math.min(200, rawAbility)) : 0;
+    let fitRank = 0;
+
+    if (slot === 'GK') {
+      fitRank = list.includes('GK') || group === 'GK' ? 6 : -10;
+    } else if (group === 'GK') {
+      fitRank = -10;
+    } else {
+      const primaryIndex = wanted.indexOf(primary);
+      if (primaryIndex === 0) fitRank = 5;
+      else if (wanted.length && list.includes(wanted[0])) fitRank = 4;
+      else if (primaryIndex > 0) fitRank = 3;
+      else {
+        const secondaryIndex = wanted.findIndex((position) => list.includes(position));
+        if (secondaryIndex > 0) fitRank = 2;
+        else if (expectedGroup && group === expectedGroup) fitRank = 1;
+      }
+    }
+
+    // A full fit tier outweighs the maximum combined CA contribution of the XI,
+    // so squad quality cannot compensate for a materially worse positional fit.
+    return fitRank * 10000 + ability;
   }
 
   function freshDefaults() {
@@ -158,17 +178,57 @@
 
   function autoAssign(tactics, roster) {
     const layout = layouts[tactics.formation] || layouts['4-3-3'];
-    const remaining = roster.slice();
-    const nextLineup = {};
-    layout.slice().sort((a, b) => (a[0] === 'GK' ? -1 : b[0] === 'GK' ? 1 : 0)).forEach((entry) => {
-      const slot = entry[0];
-      let bestIndex = -1;
-      let bestScore = -Infinity;
-      for (let i = 0; i < remaining.length; i += 1) {
-        const score = compatibility(remaining[i], slot);
-        if (score > bestScore) { bestScore = score; bestIndex = i; }
+    const slots = layout.map((entry) => entry[0]);
+    const stateCount = 1 << slots.length;
+    const fullMask = stateCount - 1;
+    let states = new Array(stateCount);
+    states[0] = { score: 0, assignment: new Array(slots.length) };
+
+    // Dynamic programming finds the best unique player-to-slot assignment
+    // across the whole XI instead of making a greedy decision for each slot.
+    roster.forEach((player) => {
+      const next = states.slice();
+      for (let mask = 0; mask < stateCount; mask += 1) {
+        const state = states[mask];
+        if (!state) continue;
+        for (let slotIndex = 0; slotIndex < slots.length; slotIndex += 1) {
+          const bit = 1 << slotIndex;
+          if (mask & bit) continue;
+          const nextMask = mask | bit;
+          const candidateScore = state.score + compatibility(player, slots[slotIndex]);
+          if (!next[nextMask] || candidateScore > next[nextMask].score) {
+            const assignment = state.assignment.slice();
+            assignment[slotIndex] = player;
+            next[nextMask] = { score: candidateScore, assignment };
+          }
+        }
       }
-      if (bestIndex >= 0) nextLineup[slot] = remaining.splice(bestIndex, 1)[0].id;
+      states = next;
+    });
+
+    let bestState = states[fullMask];
+    if (!bestState) {
+      let bestMask = 0;
+      let bestCount = -1;
+      let bestScore = -Infinity;
+      for (let mask = 0; mask < stateCount; mask += 1) {
+        const state = states[mask];
+        if (!state) continue;
+        let count = 0;
+        for (let bits = mask; bits; bits &= bits - 1) count += 1;
+        if (count > bestCount || (count === bestCount && state.score > bestScore)) {
+          bestMask = mask;
+          bestCount = count;
+          bestScore = state.score;
+        }
+      }
+      bestState = states[bestMask];
+    }
+
+    const nextLineup = {};
+    slots.forEach((slot, index) => {
+      const player = bestState && bestState.assignment[index];
+      if (player) nextLineup[slot] = player.id;
       if (!tactics.roles[slot]) tactics.roles[slot] = defaultRoles[slot] || 'Central Midfielder';
     });
     tactics.lineup = nextLineup;
@@ -586,6 +646,21 @@
       renderSquad();
     }
   }
+  function autoAssignStartingXI() {
+    const t = ensureTactics();
+    const roster = squad();
+    if (roster.length < 11) {
+      showToast('Для автоподбора нужно не меньше 11 доступных игроков.');
+      return;
+    }
+    autoAssign(t, roster);
+    selectedSlot = null;
+    dirty = true;
+    save();
+    render();
+    showToast('Стартовый состав подобран с учётом позиций и уровня игроков.');
+  }
+
   function resetPositions() {
     const t = ensureTactics();
     t.positions = {};
@@ -859,6 +934,7 @@
       '<div class="tft-box top"></div><div class="tft-box bottom"></div><div class="tft-six top"></div><div class="tft-six bottom"></div>' +
       '<div class="tft-spot top"></div><div class="tft-spot bottom"></div></div><div id="tft-markers"></div></div>' +
       '<div class="tft-pitch-foot"><span>Перетащи игрока · нажми на него, чтобы выбрать роль</span>' +
+      '<button type="button" class="subtle" data-tft-action="auto-lineup" title="Заново подобрать XI по позициям и CA">Подобрать состав</button>' +
       '<button type="button" data-tft-action="reset-positions">Сброс позиций</button></div>' +
       '<div id="tft-controls" class="tft-controls"></div></section>' +
       '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>SQUAD MANAGEMENT</span><h2>Состав команды</h2></div></div>' +
@@ -904,6 +980,7 @@
       else if (name === 'report') reportTactic();
       else if (name === 'fix') applySuggestedFixes();
       else if (name === 'apply') applyTactics();
+      else if (name === 'auto-lineup') autoAssignStartingXI();
       else if (name === 'reset-positions') resetPositions();
     });
     page.addEventListener('change', (event) => {
@@ -981,6 +1058,7 @@
     window.TFTactics = {
       open, close, save: saveTactic, report: reportTactic, apply: applyTactics,
       getCurrent: () => clone(ensureTactics()),
+      autoAssignStartingXI,
       setStartingPlayer: (slot, playerId) => assignSubstitute(playerId, slot, true),
       syncFromMatch: matchTacticsFromEngine
     };
