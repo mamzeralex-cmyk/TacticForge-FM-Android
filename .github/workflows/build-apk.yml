@@ -4170,6 +4170,104 @@ jobs:
               return players.length === 11 && players.every(Boolean) ? players : null;
             }
 
+            function buildCareerOpponentMatchPlayers(clubId) {
+              var game = window.TFGame;
+              var state = game && game.state;
+              var slots = TF_MATCH_SLOT_ORDER["4-4-2"];
+              if (!state || !Array.isArray(state.players) || clubId == null || !slots) return null;
+
+              var roster = state.players.filter(function (player) {
+                return player && String(player.clubId) === String(clubId) && !player.retired;
+              });
+              if (roster.length < 11) return null;
+
+              var positionPreferences = {
+                GK: ["GK"],
+                LB: ["LB", "LWB"],
+                LCB: ["CB"],
+                RCB: ["CB"],
+                RB: ["RB", "RWB"],
+                LM: ["LM", "LW", "AM", "CM", "RM"],
+                LCM: ["CM", "DM", "AM"],
+                RCM: ["CM", "DM", "AM"],
+                RM: ["RM", "RW", "AM", "CM", "LM"],
+                ST1: ["ST", "CF", "LW", "RW"],
+                ST2: ["ST", "CF", "LW", "RW"]
+              };
+              var usedIds = Object.create(null);
+
+              function positionList(player) {
+                var list = Array.isArray(player.positions) ? player.positions.slice() : [];
+                var primary = String(player.primaryPosition || "").toUpperCase();
+                if (primary && list.indexOf(primary) < 0) list.push(primary);
+                return list.map(function (position) { return String(position || "").toUpperCase(); });
+              }
+
+              function choosePlayer(slot) {
+                var preferred = positionPreferences[slot] || [];
+                var best = null;
+                var bestRank = Infinity;
+                var bestAbility = -Infinity;
+                roster.forEach(function (player) {
+                  var key = String(player.id);
+                  if (usedIds[key]) return;
+                  var positions = positionList(player);
+                  var rank = preferred.length + 1;
+                  for (var p = 0; p < preferred.length; p += 1) {
+                    if (positions.indexOf(preferred[p]) >= 0) {
+                      rank = p;
+                      break;
+                    }
+                  }
+                  var ability = Number(player.ca) || 0;
+                  if (rank < bestRank || (rank === bestRank && ability > bestAbility)) {
+                    best = player;
+                    bestRank = rank;
+                    bestAbility = ability;
+                  }
+                });
+                if (best) usedIds[String(best.id)] = true;
+                return best;
+              }
+
+              var players = slots.map(function (slot, index) {
+                var player = choosePlayer(slot);
+                if (!player) return null;
+                var attributes = player.attributes || {};
+                var ca = Number(player.ca || 0);
+                var rating = Math.max(50, Math.min(95, Math.round(55 + ca * 0.22)));
+                var sourceNumber = player.shirtNumber || player.squadNumber || player.number;
+                var shirtNumber = Number(sourceNumber);
+                return {
+                  playerId: player.id,
+                  number: isFinite(shirtNumber) && shirtNumber > 0 ? Math.round(shirtNumber) : index + 1,
+                  name: String(player.name || "Игрок"),
+                  slot: slot,
+                  tacticalRole: "",
+                  role: tfMatchRole(slot, ""),
+                  rating: rating,
+                  pace: tfMatchAttribute(attributes.pace, rating),
+                  passing: tfMatchAttribute(attributes.passing, rating),
+                  shooting: tfMatchAttribute(attributes.finishing, rating),
+                  vision: tfMatchAttribute(attributes.vision, rating),
+                  decisions: tfMatchAttribute(attributes.decisions, rating),
+                  technique: tfMatchAttribute(attributes.technique, rating),
+                  dribbling: tfMatchAttribute(attributes.dribbling, rating),
+                  tackling: tfMatchAttribute(attributes.tackling, rating),
+                  positioning: tfMatchAttribute(attributes.positioning, rating),
+                  offBall: tfMatchAttribute(attributes.positioning, rating),
+                  firstTouch: tfMatchAttribute(attributes.firstTouch, rating),
+                  composure: tfMatchAttribute(attributes.composure, rating),
+                  stamina: tfMatchAttribute(attributes.stamina, rating),
+                  workRate: tfMatchAttribute(attributes.workRate, rating),
+                  strength: tfMatchAttribute(attributes.strength, rating),
+                  longShots: tfMatchAttribute(attributes.longShots, rating),
+                  gk: slot === "GK" ? Math.max(rating, tfMatchAttribute(attributes.reflexes, rating)) : 52
+                };
+              });
+              return players.length === 11 && players.every(Boolean) ? players : null;
+            }
+
             function tfBenchPlayerNumber(player, index) {
               var sourceNumber = player && (player.shirtNumber || player.squadNumber || player.number);
               var shirtNumber = Number(sourceNumber);
@@ -4306,15 +4404,21 @@ jobs:
                 attack: selectedTacticalPlan.attack
               } : null;
               var managerStartingXI = buildTacticalMatchPlayers(selectedTacticalPlan, selectedFormation);
+              var opponentClubId = currentCareerFixture
+                ? (currentCareerFixture.managedIsHome === false ? currentCareerFixture.homeId : currentCareerFixture.awayId)
+                : null;
+              var opponentStartingXI = buildCareerOpponentMatchPlayers(opponentClubId);
 
               engine = Ctor ? new Ctor({
                 canvas: canvas,
                 width: canvas.width,
                 height: canvas.height,
                 homeFormation: selectedFormation,
+                awayFormation: "4-4-2",
                 homeMentality: selectedMentality,
                 homeInstructions: selectedInstructions,
                 homePlayers: managerStartingXI || undefined,
+                awayPlayers: opponentStartingXI || undefined,
                 onFx: function (payload) {
                   if (fx && typeof fx.pushFx === "function") fx.pushFx(payload);
                 },
@@ -6760,6 +6864,46 @@ jobs:
           assert.equal(benchNumber({ squadNumber: 18 }, 0), 18, "Squad number must be used when shirt number is absent.");
           assert.equal(benchNumber({ number: 7 }, 0), 7, "Existing number field must be preserved.");
           assert.equal(benchNumber({}, 2), 14, "A deterministic fallback is required when the roster has no number.");
+
+          const opponentContext = {
+            window: {
+              TFGame: {
+                state: {
+                  players: [
+                    { id: "rival-gk", clubId: "rival", name: "Rival Keeper", positions: ["GK"], primaryPosition: "GK", ca: 130, attributes: { pace: 14, passing: 12, finishing: 4, reflexes: 16 } },
+                    { id: "rival-lb", clubId: "rival", name: "Rival Left Back", positions: ["LB"], primaryPosition: "LB", ca: 112, attributes: { pace: 13 } },
+                    { id: "rival-cb1", clubId: "rival", name: "Rival Centre Back One", positions: ["CB"], primaryPosition: "CB", ca: 124, attributes: { tackling: 15 } },
+                    { id: "rival-cb2", clubId: "rival", name: "Rival Centre Back Two", positions: ["CB"], primaryPosition: "CB", ca: 121, attributes: { tackling: 14 } },
+                    { id: "rival-rb", clubId: "rival", name: "Rival Right Back", positions: ["RB"], primaryPosition: "RB", ca: 110, attributes: { pace: 12 } },
+                    { id: "rival-lm", clubId: "rival", name: "Rival Left Midfielder", positions: ["LM", "LW"], primaryPosition: "LM", ca: 116, attributes: { pace: 15 } },
+                    { id: "rival-cm", clubId: "rival", name: "Rival Central Midfielder", positions: ["CM"], primaryPosition: "CM", ca: 125, attributes: { passing: 16 } },
+                    { id: "rival-dm", clubId: "rival", name: "Rival Defensive Midfielder", positions: ["DM", "CM"], primaryPosition: "DM", ca: 119, attributes: { tackling: 15 } },
+                    { id: "rival-rm", clubId: "rival", name: "Rival Right Midfielder", positions: ["RW", "RM"], primaryPosition: "RW", ca: 118, attributes: { pace: 16 } },
+                    { id: "rival-st", clubId: "rival", name: "Rival Striker", positions: ["ST"], primaryPosition: "ST", ca: 132, attributes: { finishing: 17 } },
+                    { id: "rival-cf", clubId: "rival", name: "Rival Forward", positions: ["CF"], primaryPosition: "CF", ca: 127, attributes: { finishing: 15 } },
+                    { id: "manager-gk", clubId: "manager", name: "Manager Keeper", positions: ["GK"], primaryPosition: "GK", ca: 195, attributes: { pace: 20 } }
+                  ]
+                }
+              }
+            },
+            TF_MATCH_SLOT_ORDER: { "4-4-2": ["GK", "LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "ST1", "ST2"] },
+            Math, Number, String, Array, Object, isFinite
+          };
+          vm.createContext(opponentContext);
+          opponentContext.tfMatchRole = vm.runInContext("(" + extractFunction(html, "tfMatchRole") + ")", opponentContext);
+          opponentContext.tfMatchAttribute = vm.runInContext("(" + extractFunction(html, "tfMatchAttribute") + ")", opponentContext);
+          const buildOpponentXI = vm.runInContext("(" + extractFunction(html, "buildCareerOpponentMatchPlayers") + ")", opponentContext);
+          const opponentXI = buildOpponentXI("rival");
+          assert.equal(opponentXI.length, 11, "Opponent starting XI must contain eleven players.");
+          assert.equal(new Set(opponentXI.map((player) => player.playerId)).size, 11, "Opponent starting XI must not contain duplicate players.");
+          assert.ok(opponentXI.every((player) => String(player.playerId).startsWith("rival-")), "Opponent XI must use the fixture opponent's actual roster, not the manager or a template.");
+          assert.equal(opponentXI.map((player) => player.slot).join(","), "GK,LB,LCB,RCB,RB,LM,LCM,RCM,RM,ST1,ST2", "Opponent players must be assigned across all 4-4-2 slots.");
+          assert.equal(opponentXI[0].pace, 70, "Opponent attributes must be carried into match players.");
+          assert.equal(buildOpponentXI("unknown-club"), null, "A missing opponent roster must safely fall back instead of creating a partial XI.");
+          assert.ok(html.includes('awayFormation: "4-4-2"'), "Opponent formation must match the generated opponent lineup.");
+          assert.ok(html.includes("awayPlayers: opponentStartingXI || undefined"), "The real opponent XI must be passed to the match engine.");
+          console.log("OPPONENT LINEUP TEST PASSED: eleven unique players from the fixture club, positional selection, and real attributes.");
+
 
           assert.ok(html.includes('canvas.addEventListener("pointerup", handleCanvasPlayerTap)'), "Android touch input must use Pointer Events.");
           assert.ok(html.includes('selectedPlayerInfoEl.addEventListener("click"'), "Selected-player summary must reopen the player profile.");
