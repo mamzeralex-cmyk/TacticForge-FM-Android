@@ -671,6 +671,22 @@ const saveRate = calibrationTotals.saves / Math.max(1, calibrationTotals.onTarge
 const goalsPerMatch = calibrationTotals.goals / calibrationSamples;
 const averageFullTimeStamina = calibrationTotals.stamina / calibrationSamples;
 
+console.log('MATCH CALIBRATION SNAPSHOT', JSON.stringify({
+  shotsPerMatch: Number(shotsPerMatch.toFixed(2)),
+  onTargetRate: Number((onTargetRate * 100).toFixed(1)),
+  saveRate: Number((saveRate * 100).toFixed(1)),
+  goalsPerMatch: Number(goalsPerMatch.toFixed(2)),
+  homeShots: calibrationTotals.homeShots,
+  awayShots: calibrationTotals.awayShots,
+  homeOnTarget: calibrationTotals.onTarget,
+  combinedOnTarget: calibrationTotals.onTarget,
+  homeGoals: calibrationTotals.homeGoals,
+  awayGoals: calibrationTotals.awayGoals,
+  totalGoals: calibrationTotals.goals,
+  homeShotShare: Number((calibrationTotals.homeShots / Math.max(1, calibrationTotals.shots) * 100).toFixed(1)),
+  homeGoalShare: Number((calibrationTotals.homeGoals / Math.max(1, calibrationTotals.goals) * 100).toFixed(1))
+}));
+
 assert(shotsPerMatch >= 15 && shotsPerMatch <= 26,
   'A full match should generate a credible combined shot volume.');
 assert(onTargetRate >= 0.42 && onTargetRate <= 0.68,
