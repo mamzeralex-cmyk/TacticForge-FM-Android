@@ -70,8 +70,8 @@
       style.id = "tfLiveTickerStyle";
       style.textContent =
         "#tf-live-stage #tfLiveTicker{" +
-        "position:absolute!important;z-index:12!important;left:8px!important;right:8px!important;" +
-        "bottom:53px!important;display:flex!important;align-items:center!important;min-width:0!important;" +
+        "position:absolute!important;z-index:12!important;left:8px!important;right:auto!important;top:5px!important;" +
+        "width:min(440px,calc(100% - 190px))!important;bottom:auto!important;display:flex!important;align-items:center!important;min-width:0!important;" +
         "height:23px!important;margin:0!important;padding:0 10px 0 42px!important;box-sizing:border-box!important;" +
         "overflow:hidden!important;border:1px solid rgba(255,220,226,.34)!important;border-radius:4px!important;" +
         "background:linear-gradient(90deg,rgba(88,19,39,.96),rgba(145,36,61,.96) 45%,rgba(83,18,37,.96))!important;" +
@@ -86,7 +86,7 @@
         "letter-spacing:.12em!important;border-right:1px solid rgba(255,255,255,.25)!important;" +
         "}" +
         "@media (orientation:landscape) and (max-height:520px){" +
-        "#tf-live-stage #tfLiveTicker{bottom:51px!important;height:21px!important;font-size:8px!important;}" +
+        "#tf-live-stage #tfLiveTicker{top:4px!important;bottom:auto!important;width:min(360px,calc(100% - 150px))!important;height:21px!important;font-size:8px!important;}" +
         "}";
       (doc.head || doc.documentElement || stage).appendChild(style);
     }
