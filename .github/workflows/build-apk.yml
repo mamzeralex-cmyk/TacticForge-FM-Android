@@ -37,6 +37,78 @@ jobs:
           grep -q 'Вернуться к матчу' .github/workflows/build-apk.yml
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
 
+      - name: Verify Pre-Match Hub club kit colours
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+
+          const workflow = fs.readFileSync(".github/workflows/build-apk.yml", "utf8");
+          const kitStart = workflow.indexOf("            var TF_CAREER_CLUB_KITS = {");
+          const kitEnd = workflow.indexOf("            function buildCareerOpponentMatchPlayers(", kitStart);
+          const formationStart = workflow.indexOf("            var HOME_FORMATION_ROWS = {");
+          const renderStart = workflow.indexOf("            function renderHomeFormationPreview() {", formationStart);
+          const renderEnd = workflow.indexOf("            function getNextCareerFixture()", renderStart);
+
+          assert(kitStart >= 0 && kitEnd > kitStart, "Club kit palette and lookup must be present.");
+          assert(formationStart >= 0 && renderStart > formationStart && renderEnd > renderStart,
+            "The Pre-Match Hub formation renderer must be present.");
+
+          function makeNode() {
+            const node = {
+              style: {},
+              children: [],
+              className: "",
+              textContent: "",
+              title: "",
+              appendChild(child) { this.children.push(child); return child; },
+              setAttribute(name, value) { this[name] = value; }
+            };
+            Object.defineProperty(node, "innerHTML", {
+              get() { return ""; },
+              set(value) { if (value === "") this.children.length = 0; }
+            });
+            return node;
+          }
+
+          const context = {
+            window: { TFGame: { state: null } },
+            document: { createElement: makeNode },
+            selForm: { value: "4-3-3" },
+            homeMiniPitchEl: makeNode()
+          };
+          vm.createContext(context);
+          vm.runInContext(workflow.slice(kitStart, kitEnd), context);
+          vm.runInContext(workflow.slice(formationStart, renderEnd), context);
+
+          const cases = [
+            { id: "eng-pl-17", name: "Newcastle United", primary: "#000000", secondary: "#FFFFFF" },
+            { id: "eng-pl-02", name: "Arsenal", primary: "#EF0107", secondary: "#FFFFFF" }
+          ];
+
+          for (const club of cases) {
+            context.window.TFGame.state = {
+              managedClubId: club.id,
+              clubs: [{ id: club.id, name: club.name }]
+            };
+            context.homeMiniPitchEl = makeNode();
+            context.renderHomeFormationPreview();
+
+            const pills = context.homeMiniPitchEl.children.flatMap((line) => line.children);
+            assert.equal(pills.length, 11, club.name + " must keep all eleven formation positions.");
+            assert(pills.every((pill) => pill.style.backgroundColor === club.primary),
+              club.name + " formation markers must use the club's primary shirt colour.");
+            assert(pills.every((pill) => pill.style.border === "1px solid " + club.secondary),
+              club.name + " formation markers must use the secondary shirt colour as trim.");
+            assert(pills.every((pill) => pill.style.color === "#FFFFFF"),
+              club.name + " formation labels must remain readable.");
+          }
+
+          console.log("PRE-MATCH KIT COLOUR TEST PASSED: Newcastle black/white and Arsenal red/white.");
+          NODE
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -3691,6 +3763,16 @@ jobs:
               var selectedFormation = selForm && HOME_FORMATION_ROWS[selForm.value]
                 ? selForm.value : "4-3-3";
               var rows = HOME_FORMATION_ROWS[selectedFormation];
+              var previewState = window.TFGame && window.TFGame.state;
+              var previewClub = previewState && Array.isArray(previewState.clubs)
+                ? previewState.clubs.find(function (club) {
+                    return club && String(club.id) === String(previewState.managedClubId);
+                  }) : null;
+              var previewKit = typeof TF_CAREER_CLUB_KITS !== "undefined"
+                ? tfGetCareerMatchKit(previewClub)
+                : { primary: "#0284c7", secondary: "#ffffff" };
+              var previewNumberColor = typeof tfCareerNumberColor === "function"
+                ? tfCareerNumberColor(previewKit.primary) : "#ffffff";
               homeMiniPitchEl.innerHTML = "";
               rows.forEach(function (positions) {
                 var line = document.createElement("div");
@@ -3698,6 +3780,9 @@ jobs:
                 positions.forEach(function (position) {
                   var pill = document.createElement("span");
                   pill.className = "tf-pos-pill home";
+                  pill.style.backgroundColor = previewKit.primary;
+                  pill.style.border = "1px solid " + previewKit.secondary;
+                  pill.style.color = previewNumberColor;
                   pill.textContent = position;
                   pill.title = position;
                   line.appendChild(pill);
@@ -3706,6 +3791,8 @@ jobs:
               });
               homeMiniPitchEl.setAttribute("aria-label", "Тактическая расстановка " + selectedFormation);
               homeMiniPitchEl.setAttribute("data-formation", selectedFormation);
+              homeMiniPitchEl.setAttribute("data-kit-primary", previewKit.primary);
+              homeMiniPitchEl.setAttribute("data-kit-secondary", previewKit.secondary);
             }
 
             function getNextCareerFixture() {
