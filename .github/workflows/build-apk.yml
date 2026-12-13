@@ -3378,19 +3378,34 @@ jobs:
             }
             document.addEventListener("keydown",function(event){if(event.key==="Escape")closePlayerProfile();});
 
+            var selectedMatchPlayer = null;
+            var selectedMatchPlayerClub = "";
+
+            function findNearestCanvasPlayer(x, y) {
+              if (!engine || !Array.isArray(engine.players)) return null;
+              var nearest = null;
+              var nearestDistance = Infinity;
+              engine.players.forEach(function (player) {
+                if (!player || !isFinite(Number(player.x)) || !isFinite(Number(player.y))) return;
+                var distance = Math.hypot(Number(player.x) - x, Number(player.y) - y);
+                if (distance < nearestDistance) {
+                  nearest = player;
+                  nearestDistance = distance;
+                }
+              });
+              var hitRadius = Math.max(44, Math.round(Number(engine.height || 500) * 0.085));
+              return nearest && nearestDistance <= hitRadius ? nearest : null;
+            }
+
             function handleCanvasPlayerTap(event) {
-              if (!engine || !canvas || !selectedPlayerInfoEl || !engine.players) return;
+              if (!event || !engine || !canvas || !selectedPlayerInfoEl || !engine.players) return;
+              if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
               var rect = canvas.getBoundingClientRect();
               if (!rect.width || !rect.height) return;
               var x = (event.clientX - rect.left) * (engine.width / rect.width);
               var y = (event.clientY - rect.top) * (engine.height / rect.height);
-              var nearest = null;
-              var nearestDistance = Infinity;
-              engine.players.forEach(function (player) {
-                var distance = Math.hypot(player.x - x, player.y - y);
-                if (distance < nearestDistance) { nearest = player; nearestDistance = distance; }
-              });
-              if (!nearest || nearestDistance > 28) return;
+              var nearest = findNearestCanvasPlayer(x, y);
+              if (!nearest) return;
               var selected = typeof engine.setSelectedPlayer === "function"
                 ? engine.setSelectedPlayer(nearest.id) : nearest;
               if (!selected) return;
@@ -3401,12 +3416,35 @@ jobs:
               if (roleName && roleName.toLocaleLowerCase() !== playerName.toLocaleLowerCase()) {
                 identityParts.push(roleName);
               }
+              selectedMatchPlayer = selected;
+              selectedMatchPlayerClub = clubName;
               selectedPlayerInfoEl.textContent = identityParts.join(" · ") +
                 " · " + clubName + " · Рейтинг " + Math.round(Number(selected.rating) || 0);
               selectedPlayerInfoEl.classList.add("is-selected");
+              selectedPlayerInfoEl.setAttribute("role", "button");
+              selectedPlayerInfoEl.setAttribute("tabindex", "0");
+              selectedPlayerInfoEl.setAttribute("aria-label", "Открыть профиль футболиста " + playerName);
+              selectedPlayerInfoEl.style.cursor = "pointer";
               openPlayerProfile(selected, clubName);
             }
-            if (canvas) canvas.addEventListener("click", handleCanvasPlayerTap);
+
+            if (selectedPlayerInfoEl) {
+              selectedPlayerInfoEl.addEventListener("click", function () {
+                if (selectedMatchPlayer) openPlayerProfile(selectedMatchPlayer, selectedMatchPlayerClub);
+              });
+              selectedPlayerInfoEl.addEventListener("keydown", function (event) {
+                if (selectedMatchPlayer && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  openPlayerProfile(selectedMatchPlayer, selectedMatchPlayerClub);
+                }
+              });
+            }
+            if (canvas) {
+              canvas.style.touchAction = "manipulation";
+              canvas.style.cursor = "pointer";
+              if (window.PointerEvent) canvas.addEventListener("pointerup", handleCanvasPlayerTap);
+              else canvas.addEventListener("click", handleCanvasPlayerTap);
+            }
 
             function setActiveNav(btn) {
               var all = document.querySelectorAll("#tf-fm-rail .tf-fm-rail-btn");
@@ -4132,6 +4170,12 @@ jobs:
               return players.length === 11 && players.every(Boolean) ? players : null;
             }
 
+            function tfBenchPlayerNumber(player, index) {
+              var sourceNumber = player && (player.shirtNumber || player.squadNumber || player.number);
+              var shirtNumber = Number(sourceNumber);
+              return isFinite(shirtNumber) && shirtNumber > 0 ? Math.round(shirtNumber) : index + 12;
+            }
+
             function buildTacticalMatchBench(tacticalPlan, selectedXI) {
               var game = window.TFGame;
               var state = game && game.state;
@@ -4171,7 +4215,7 @@ jobs:
                 var rating = Math.max(50, Math.min(95, Math.round(55 + ca * 0.22)));
                 return {
                   id: String(player.id),
-                  number: index + 12,
+                  number: tfBenchPlayerNumber(player, index),
                   name: String(player.name || "Игрок"),
                   rating: rating,
                   pace: tfMatchAttribute(attributes.pace, rating),
@@ -6667,6 +6711,63 @@ jobs:
           node --check "$ASSETS_DIR/app.js"
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-protection.js "$ASSETS_DIR/app.js" "$ASSETS_DIR/index.html" "$ASSETS_DIR/tf-manager-profile.js"
+          node - "$ASSETS_DIR/index.html" <<'NODE'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const html = fs.readFileSync(process.argv[2], "utf8");
+
+          function extractFunction(source, name) {
+            const match = new RegExp("\\\\bfunction\\\\s+" + name + "\\\\s*\\\\(").exec(source);
+            assert.ok(match, "Missing generated helper: " + name);
+            const open = source.indexOf("{", match.index + match[0].length);
+            let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
+            for (let i = open; i < source.length; i += 1) {
+              const ch = source[i], next = source[i + 1];
+              if (lineComment) { if (ch === "\\n") lineComment = false; continue; }
+              if (blockComment) { if (ch === "*" && next === "/") { blockComment = false; i += 1; } continue; }
+              if (quote) {
+                if (escaped) { escaped = false; continue; }
+                if (ch === "\\\\") { escaped = true; continue; }
+                if (ch === quote) quote = null;
+                continue;
+              }
+              if (ch === "/" && next === "/") { lineComment = true; i += 1; continue; }
+              if (ch === "/" && next === "*") { blockComment = true; i += 1; continue; }
+              if (ch === "'" || ch === '"' || ch === "\\x60") { quote = ch; continue; }
+              if (ch === "{") depth += 1;
+              if (ch === "}" && --depth === 0) return source.slice(match.index, i + 1);
+            }
+            throw new Error("Unclosed generated helper: " + name);
+          }
+
+          const context = {
+            engine: {
+              height: 500,
+              players: [
+                { id: "home-1", x: 200, y: 210 },
+                { id: "away-1", x: 280, y: 210 }
+              ]
+            },
+            Math, Number, isFinite
+          };
+          vm.createContext(context);
+          const hitTest = vm.runInContext("(" + extractFunction(html, "findNearestCanvasPlayer") + ")", context);
+          assert.equal(hitTest(230, 210).id, "home-1", "Touch hit-test must select the nearest player inside its enlarged target.");
+          assert.equal(hitTest(250, 210).id, "away-1", "Touch hit-test must resolve the closest marker when players are nearby.");
+          assert.equal(hitTest(150, 210), null, "Touches outside the player hit radius must not select a distant player.");
+
+          const benchNumber = vm.runInContext("(" + extractFunction(html, "tfBenchPlayerNumber") + ")", context);
+          assert.equal(benchNumber({ shirtNumber: 29, squadNumber: 22 }, 0), 29, "Real shirt number must take priority.");
+          assert.equal(benchNumber({ squadNumber: 18 }, 0), 18, "Squad number must be used when shirt number is absent.");
+          assert.equal(benchNumber({ number: 7 }, 0), 7, "Existing number field must be preserved.");
+          assert.equal(benchNumber({}, 2), 14, "A deterministic fallback is required when the roster has no number.");
+
+          assert.ok(html.includes('canvas.addEventListener("pointerup", handleCanvasPlayerTap)'), "Android touch input must use Pointer Events.");
+          assert.ok(html.includes('selectedPlayerInfoEl.addEventListener("click"'), "Selected-player summary must reopen the player profile.");
+          assert.ok(html.includes('selectedPlayerInfoEl.addEventListener("keydown"'), "Selected-player summary must support keyboard activation.");
+          console.log("MATCH UI INTERACTION TEST PASSED: enlarged touch targets, profile re-open action, and real substitute shirt numbers.");
+          NODE
 
       - name: Verify 2D match startup initialization
         run: |
