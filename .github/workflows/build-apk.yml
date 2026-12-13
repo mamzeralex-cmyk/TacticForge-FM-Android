@@ -3987,6 +3987,11 @@ jobs:
               .tf-postmatch-actions button { min-height:27px !important; padding:5px 9px !important; }
             }
 
+            /* Keep the report out of the way whenever the match or hub is active. */
+            #tf-postmatch-stage.hidden {
+              display: none !important;
+            }
+
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -5131,10 +5136,8 @@ jobs:
             }
 
             function stopLoop() {
-              if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
-              }
+              if (rafId !== null) cancelAnimationFrame(rafId);
+              rafId = null;
             }
 
             function renderPostMatchReport(snapshot) {
@@ -5235,6 +5238,8 @@ jobs:
             }
 
             function stepFrame(now) {
+              // The queued frame has fired; clear its id before any early return.
+              rafId = null;
               if (!modal || !modal.classList.contains("open") || !running) return;
               var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
               lastTs = now;
@@ -8519,6 +8524,38 @@ jobs:
           const end = html.indexOf(endMarker, start + startMarker.length);
           assert.notEqual(start, -1, "Live match scroll-area declaration is missing.");
           assert.notEqual(end, -1, "Live match bootstrap section is incomplete.");
+          const activePostMatchRule = html.indexOf("#tf-postmatch-stage:not(.hidden)");
+          const hiddenPostMatchRule = html.indexOf("#tf-postmatch-stage.hidden");
+          assert.ok(activePostMatchRule >= 0 && hiddenPostMatchRule > activePostMatchRule,
+            "The hidden post-match report must override the later display:flex rule.");
+          assert.ok(html.slice(hiddenPostMatchRule, hiddenPostMatchRule + 160).includes("display: none !important;"),
+            "A hidden post-match report must be removed from layout and touch hit-testing.");
+          const frameStart = html.indexOf("function stepFrame(now) {");
+          const frameEnd = html.indexOf("function bindLiveChoice(", frameStart);
+          assert.ok(frameStart >= 0 && frameEnd > frameStart, "The live match animation loop is missing.");
+          const frameContext = {
+            rafId: 55, lastTs: 100, speed: 1, running: true,
+            modal: { classList: { contains: (name) => name === "open" } },
+            engine: {
+              statusText: "Матч идёт",
+              updates: [],
+              step(dt) { this.updates.push(dt); },
+              getSnapshot() { return { statusText: "Матч идёт" }; }
+            },
+            syncHud() {},
+            requestAnimationFrame(callback) { this.queuedFrame = callback; return 56; }
+          };
+          vm.createContext(frameContext);
+          vm.runInContext(html.slice(frameStart, frameEnd) + "\\nthis.__stepFrame = stepFrame;", frameContext);
+          frameContext.__stepFrame(116);
+          assert.deepEqual(frameContext.engine.updates, [0.016],
+            "A live animation frame must advance the match engine.");
+          assert.equal(frameContext.rafId, 56, "The next animation frame must be registered.");
+          frameContext.running = false;
+          frameContext.rafId = 56;
+          frameContext.__stepFrame(132);
+          assert.equal(frameContext.rafId, null,
+            "An early-return animation callback must clear its stale request id so resume can restart the loop.");
           assert.ok(
             html.includes('var postMatchStage = document.getElementById("tf-postmatch-stage");'),
             "The post-match stage element must be bound before Pre-Match Hub is opened."
