@@ -418,35 +418,44 @@
     renderSquad();
   }
 
-  function assignSubstitute(playerId) {
+  function assignSubstitute(playerId, targetSlot, silent) {
     const t = ensureTactics();
+    const slot = targetSlot || selectedSlot;
     const activeSlots = (layouts[t.formation] || []).map((entry) => entry[0]);
-    if (!selectedSlot || !activeSlots.includes(selectedSlot) || !currentLineupPlayer(selectedSlot)) {
-      showToast('Сначала выбери футболиста на зелёном поле, затем нажми запасного.');
-      return;
+    const reject = (message) => {
+      if (!silent) showToast(message);
+      return false;
+    };
+    if (!slot || !activeSlots.includes(slot) || !currentLineupPlayer(slot)) {
+      return reject('Сначала выбери футболиста из стартового состава.');
     }
-    const incoming = squad().find((player) => player.id === playerId);
+    const incoming = squad().find((player) => String(player.id) === String(playerId));
     if (!incoming) {
-      showToast('Этот футболист больше не доступен в составе.');
       renderSquad();
-      return;
+      return reject('Этот футболист больше не доступен в составе.');
     }
-    if (Object.values(t.lineup).includes(incoming.id)) {
-      showToast('Этот футболист уже находится в стартовом составе.');
-      return;
+    if (Object.values(t.lineup).some((id) => String(id) === String(incoming.id))) {
+      return reject('Этот футболист уже находится в стартовом составе.');
     }
-    const outgoing = currentLineupPlayer(selectedSlot);
-    t.lineup[selectedSlot] = incoming.id;
-    if (!t.roles[selectedSlot]) t.roles[selectedSlot] = defaultRoles[selectedSlot] || 'Central Midfielder';
+    const outgoing = currentLineupPlayer(slot);
+    const previousPlayerId = t.lineup[slot];
+    t.lineup[slot] = incoming.id;
+    if (!t.roles[slot]) t.roles[slot] = defaultRoles[slot] || 'Central Midfielder';
     dirty = true;
     lastReport = null;
-    const slot = selectedSlot;
+    selectedSlot = slot;
     const saved = save();
+    if (!saved) {
+      t.lineup[slot] = previousPlayerId;
+      dirty = true;
+      renderPitch();
+      renderSquad();
+      return reject('Не удалось сохранить изменение состава.');
+    }
     renderPitch();
     renderSquad();
-    showToast(saved
-      ? incoming.name + ' заменил ' + playerName(outgoing) + ' на позиции ' + slot + '.'
-      : 'Замена сделана, но сохранение не подтвердилось.');
+    if (!silent) showToast(incoming.name + ' заменил ' + playerName(outgoing) + ' на позиции ' + slot + '.');
+    return true;
   }
 
   function updateSavedIndicator() {
@@ -971,7 +980,9 @@
     installPrimaryRailOrder();
     window.TFTactics = {
       open, close, save: saveTactic, report: reportTactic, apply: applyTactics,
-      getCurrent: () => clone(ensureTactics()), syncFromMatch: matchTacticsFromEngine
+      getCurrent: () => clone(ensureTactics()),
+      setStartingPlayer: (slot, playerId) => assignSubstitute(playerId, slot, true),
+      syncFromMatch: matchTacticsFromEngine
     };
     console.info('TacticForge FM full tactical centre module loaded.');
   } catch (error) {

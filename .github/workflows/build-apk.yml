@@ -3693,6 +3693,137 @@ jobs:
               #tf-live-stage #tfLiveControlDrawer[open] { width:clamp(235px,46vw,330px) !important; max-width:calc(100vw - 82px) !important; }
               #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tools { max-height:calc(100dvh - 98px) !important; }
             }
+
+            /* Pre-Match Hub squad selection: all lineup changes happen before kickoff. */
+            #tf-prematch-stage .tf-prematch-squad-card {
+              display:block !important;
+              margin-top:10px !important;
+              padding:10px !important;
+              border:1px solid rgba(104,156,190,.34) !important;
+              border-radius:9px !important;
+              background:linear-gradient(145deg,rgba(17,42,61,.96),rgba(9,24,39,.98)) !important;
+            }
+            .tf-prematch-squad-head {
+              display:flex !important;
+              align-items:center !important;
+              justify-content:space-between !important;
+              gap:10px !important;
+              margin-bottom:8px !important;
+            }
+            .tf-prematch-squad-count {
+              margin-top:3px !important;
+              color:#e4f2fb !important;
+              font-size:10px !important;
+              font-weight:900 !important;
+            }
+            .tf-prematch-squad-status {
+              max-width:48% !important;
+              color:#8eb8cf !important;
+              font-size:8px !important;
+              line-height:1.35 !important;
+              text-align:right !important;
+            }
+            .tf-prematch-squad-status.is-error { color:#f0a2a2 !important; }
+            .tf-prematch-squad-grid {
+              display:grid !important;
+              grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr) !important;
+              gap:9px !important;
+              min-width:0 !important;
+            }
+            .tf-prematch-squad-title {
+              margin:0 0 5px !important;
+              color:#81a9c2 !important;
+              font-size:8px !important;
+              font-weight:950 !important;
+              letter-spacing:.1em !important;
+            }
+            .tf-prematch-squad-list {
+              display:grid !important;
+              grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+              gap:4px !important;
+              max-height:190px !important;
+              min-width:0 !important;
+              overflow-x:hidden !important;
+              overflow-y:auto !important;
+              overscroll-behavior:contain !important;
+            }
+            .tf-prematch-player {
+              display:flex !important;
+              align-items:center !important;
+              gap:5px !important;
+              width:100% !important;
+              min-width:0 !important;
+              min-height:36px !important;
+              margin:0 !important;
+              padding:5px 6px !important;
+              border:1px solid rgba(113,153,181,.24) !important;
+              border-radius:6px !important;
+              background:rgba(9,24,39,.88) !important;
+              color:#eaf4fb !important;
+              text-align:left !important;
+              box-shadow:none !important;
+            }
+            .tf-prematch-player:disabled { opacity:.62 !important; cursor:default !important; }
+            .tf-prematch-player.is-selected {
+              border-color:#4bc8a7 !important;
+              background:rgba(24,93,78,.42) !important;
+              box-shadow:inset 0 0 0 1px rgba(75,200,167,.18) !important;
+            }
+            .tf-prematch-player.is-empty {
+              border-style:dashed !important;
+              color:#7891a4 !important;
+            }
+            .tf-prematch-player-badge {
+              display:flex !important;
+              flex:0 0 32px !important;
+              min-height:25px !important;
+              align-items:center !important;
+              justify-content:center !important;
+              border:1px solid rgba(120,169,196,.25) !important;
+              border-radius:5px !important;
+              background:#18344b !important;
+              color:#bfe7f7 !important;
+              font-size:8px !important;
+              font-weight:950 !important;
+            }
+            .tf-prematch-player-copy {
+              display:flex !important;
+              flex:1 1 auto !important;
+              flex-direction:column !important;
+              min-width:0 !important;
+              gap:2px !important;
+            }
+            .tf-prematch-player-name {
+              display:block !important;
+              overflow:hidden !important;
+              color:#edf6fb !important;
+              font-size:8px !important;
+              font-weight:900 !important;
+              text-overflow:ellipsis !important;
+              white-space:nowrap !important;
+            }
+            .tf-prematch-player-meta {
+              display:block !important;
+              overflow:hidden !important;
+              color:#7899b1 !important;
+              font-size:7px !important;
+              font-weight:700 !important;
+              text-overflow:ellipsis !important;
+              white-space:nowrap !important;
+            }
+            .tf-prematch-squad-empty {
+              grid-column:1 / -1 !important;
+              padding:9px !important;
+              border:1px dashed rgba(113,153,181,.25) !important;
+              border-radius:6px !important;
+              color:#829eb2 !important;
+              font-size:8px !important;
+            }
+            @media (max-width:560px) {
+              .tf-prematch-squad-grid { grid-template-columns:minmax(0,1fr) !important; }
+              .tf-prematch-squad-list { max-height:155px !important; }
+              .tf-prematch-squad-status { max-width:54% !important; }
+            }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -3819,6 +3950,27 @@ jobs:
                     </div>
                   </div>
                 </div>
+                <section id="tfPrematchSquadCard" class="tf-hub-card tf-prematch-squad-card" aria-label="Состав на матч">
+                  <div class="tf-prematch-squad-head">
+                    <div>
+                      <div class="tf-hub-comp">СОСТАВ НА МАТЧ · СТАРТОВЫЕ 11 И ЗАПАСНЫЕ</div>
+                      <div id="tfPreMatchSquadCount" class="tf-prematch-squad-count">Стартовый состав · 0/11</div>
+                    </div>
+                    <div id="tfPreMatchSquadStatus" class="tf-prematch-squad-status" aria-live="polite">
+                      Выбери игрока в старте, затем запасного.
+                    </div>
+                  </div>
+                  <div class="tf-prematch-squad-grid">
+                    <section>
+                      <div class="tf-prematch-squad-title">СТАРТОВЫЕ 11 · НАЖМИ ДЛЯ ВЫБОРА</div>
+                      <div id="tfPrematchStarters" class="tf-prematch-squad-list" role="list"></div>
+                    </section>
+                    <section>
+                      <div class="tf-prematch-squad-title">ЗАПАСНЫЕ · 7 ИГРОКОВ В ЗАЯВКЕ</div>
+                      <div id="tfPrematchBench" class="tf-prematch-squad-list" role="list"></div>
+                    </section>
+                  </div>
+                </section>
               </div>
 
               <div id="tf-live-stage" class="hidden">
@@ -3838,28 +3990,9 @@ jobs:
                 <div id="tfSelectedPlayerInfo" class="tf-selected-player-info" aria-live="polite">
                   Нажмите на футболиста на поле, чтобы посмотреть его профиль.
                 </div>
-                <div id="tfLiveBench" class="tf-live-bench">
-                  <div class="tf-live-bench-title">СКАМЕЙКА ЗАПАСНЫХ</div>
-                  <div id="tfLiveBenchPlayers" class="tf-live-bench-list"><span class="tf-live-bench-empty">Состав загружается…</span></div>
-                </div>
                 <details id="tfLiveControlDrawer" class="tf-live-control-drawer">
-                  <summary><span>УПРАВЛЕНИЕ МАТЧЕМ</span><small>Замены и тактика</small></summary>
+                  <summary><span>УПРАВЛЕНИЕ МАТЧЕМ</span><small>Тактические команды</small></summary>
                   <div class="tf-live-tools">
-                    <section class="tf-live-tool-card" aria-label="Замены">
-                      <div class="tf-live-tool-title">ЗАМЕНЫ · ЛИМИТ 5</div>
-                      <div class="tf-live-tool-grid">
-                        <label>Уходит
-                          <select id="tfSubOut" aria-label="Игрок, которого заменить"></select>
-                        </label>
-                        <label>Выходит
-                          <select id="tfSubIn" aria-label="Игрок со скамейки"></select>
-                        </label>
-                      </div>
-                      <div class="tf-live-tool-actions">
-                        <button id="tfApplySub" type="button">Сделать замену</button>
-                        <span id="tfSubStatus" class="tf-live-tool-status">Замены: 0/5 · запасных: 0</span>
-                      </div>
-                    </section>
                     <section class="tf-live-tool-card" aria-label="Тактика во время матча">
                       <div class="tf-live-tool-title">ТАКТИКА ВО ВРЕМЯ МАТЧА</div>
                       <div class="tf-live-tool-grid">
@@ -3971,12 +4104,6 @@ jobs:
             var logEl = document.getElementById("tfLiveLog");
             var canvas = document.getElementById("tfCareerCanvas");
             var selectedPlayerInfoEl = document.getElementById("tfSelectedPlayerInfo");
-            var liveBenchEl = document.getElementById("tfLiveBench");
-            var liveBenchPlayersEl = document.getElementById("tfLiveBenchPlayers");
-            var subOutEl = document.getElementById("tfSubOut");
-            var subInEl = document.getElementById("tfSubIn");
-            var applySubBtn = document.getElementById("tfApplySub");
-            var subStatusEl = document.getElementById("tfSubStatus");
             var liveFormationEl = document.getElementById("tfLiveFormation");
             var liveMentalityEl = document.getElementById("tfLiveMentality");
             var liveFormationChoiceSync = bindLiveChoice(
@@ -4010,7 +4137,12 @@ jobs:
             var oppWeaknessesEl = document.getElementById("tfOppWeaknesses");
             var hubPunditEl = document.getElementById("tfHubPundit");
             var homeMiniPitchEl = document.getElementById("tfHomeMiniPitch");
+            var preMatchStartersEl = document.getElementById("tfPrematchStarters");
+            var preMatchBenchEl = document.getElementById("tfPrematchBench");
+            var preMatchSquadCountEl = document.getElementById("tfPreMatchSquadCount");
+            var preMatchSquadStatusEl = document.getElementById("tfPreMatchSquadStatus");
 
+            var selectedPreMatchSlot = "";
             var engine = null;
             var fx = null;
             var rafId = null;
@@ -4024,8 +4156,6 @@ jobs:
             var currentCareerFixture = null;
             var careerFixtureFinalized = false;
             var engineMatchCounter = -1;
-            var substitutionsUsed = 0;
-            var availableBench = [];
             var movedButtons = [];
             var playerProfileOverlay = null;
             var playerProfileCloseBtn = null;
@@ -4424,6 +4554,125 @@ jobs:
               homeMiniPitchEl.setAttribute("data-kit-secondary", previewKit.secondary);
             }
 
+            function renderPreMatchSquad(statusMessage, statusIsError) {
+              if (!preMatchStartersEl || !preMatchBenchEl) return;
+              var game = window.TFGame;
+              var state = game && game.state;
+              var tacticsApi = window.TFTactics;
+              var plan = tacticsApi && typeof tacticsApi.getCurrent === "function"
+                ? tacticsApi.getCurrent() : null;
+              if (!state || !Array.isArray(state.players) || !plan || !plan.lineup) {
+                preMatchStartersEl.textContent = "Состав пока недоступен";
+                preMatchBenchEl.textContent = "Скамейка пока недоступна";
+                if (preMatchSquadCountEl) preMatchSquadCountEl.textContent = "Стартовый состав · —/11";
+                if (preMatchSquadStatusEl) {
+                  preMatchSquadStatusEl.textContent = "Открой тактику и сохрани стартовый состав.";
+                  preMatchSquadStatusEl.classList.add("is-error");
+                }
+                return;
+              }
+
+              var formation = selForm && HOME_FORMATION_ROWS[selForm.value]
+                ? selForm.value : (plan.formation || "4-3-3");
+              var rows = HOME_FORMATION_ROWS[formation] || HOME_FORMATION_ROWS["4-3-3"];
+              var slots = rows.reduce(function (all, row) { return all.concat(row); }, []);
+              var roster = state.players.filter(function (player) {
+                return player && String(player.clubId) === String(state.managedClubId) && !player.retired;
+              });
+              var assignedCount = 0;
+              if (selectedPreMatchSlot && (!slots.includes(selectedPreMatchSlot) ||
+                  !roster.some(function (player) {
+                    return String(player.id) === String(plan.lineup[selectedPreMatchSlot]);
+                  }))) {
+                selectedPreMatchSlot = "";
+              }
+
+              preMatchStartersEl.textContent = "";
+              slots.forEach(function (slot) {
+                var player = roster.find(function (item) {
+                  return String(item.id) === String(plan.lineup[slot]);
+                }) || null;
+                if (player) assignedCount += 1;
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "tf-prematch-player" +
+                  (selectedPreMatchSlot === slot ? " is-selected" : "") +
+                  (player ? "" : " is-empty");
+                button.setAttribute("data-tf-prematch-slot", slot);
+                button.setAttribute("aria-pressed", selectedPreMatchSlot === slot ? "true" : "false");
+                if (!player) button.disabled = true;
+                var badge = document.createElement("span");
+                badge.className = "tf-prematch-player-badge";
+                badge.textContent = slot;
+                var copy = document.createElement("span");
+                copy.className = "tf-prematch-player-copy";
+                var name = document.createElement("span");
+                name.className = "tf-prematch-player-name";
+                name.textContent = player ? String(player.name || "Футболист") : "Игрок не назначен";
+                var meta = document.createElement("span");
+                meta.className = "tf-prematch-player-meta";
+                meta.textContent = player
+                  ? [String(player.primaryPosition || player.group || "—"),
+                     (Number(player.age) || 0) + " лет",
+                     "CA " + (Number(player.ca) || 0)].join(" · ")
+                  : "Нет игрока на позиции";
+                copy.appendChild(name);
+                copy.appendChild(meta);
+                button.appendChild(badge);
+                button.appendChild(copy);
+                preMatchStartersEl.appendChild(button);
+              });
+
+              var selectedXI = buildTacticalMatchPlayers(plan, formation);
+              var benchForMatch = buildTacticalMatchBench(plan, selectedXI);
+              preMatchBenchEl.textContent = "";
+              benchForMatch.forEach(function (matchPlayer) {
+                var player = roster.find(function (item) {
+                  return String(item.id) === String(matchPlayer.id);
+                });
+                if (!player) return;
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "tf-prematch-player";
+                button.setAttribute("data-tf-prematch-bench", String(player.id));
+                var badge = document.createElement("span");
+                badge.className = "tf-prematch-player-badge";
+                badge.textContent = "#" + String(matchPlayer.number || "—");
+                var copy = document.createElement("span");
+                copy.className = "tf-prematch-player-copy";
+                var name = document.createElement("span");
+                name.className = "tf-prematch-player-name";
+                name.textContent = String(player.name || "Футболист");
+                var meta = document.createElement("span");
+                meta.className = "tf-prematch-player-meta";
+                meta.textContent = [String(player.primaryPosition || player.group || "—"),
+                  (Number(player.age) || 0) + " лет", "CA " + (Number(player.ca) || 0)].join(" · ");
+                copy.appendChild(name);
+                copy.appendChild(meta);
+                button.appendChild(badge);
+                button.appendChild(copy);
+                preMatchBenchEl.appendChild(button);
+              });
+              if (!preMatchBenchEl.children.length) {
+                var emptyBench = document.createElement("div");
+                emptyBench.className = "tf-prematch-squad-empty";
+                emptyBench.textContent = "Нет доступных запасных игроков.";
+                preMatchBenchEl.appendChild(emptyBench);
+              }
+              if (preMatchSquadCountEl) {
+                preMatchSquadCountEl.textContent = "Стартовый состав · " +
+                  assignedCount + "/" + slots.length + " · запасные в заявке · " +
+                  benchForMatch.length + "/7";
+              }
+              if (preMatchSquadStatusEl) {
+                preMatchSquadStatusEl.textContent = statusMessage ||
+                  (selectedPreMatchSlot
+                    ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь нажми запасного."
+                    : "Нажми игрока в старте, затем нажми запасного для замены.");
+                preMatchSquadStatusEl.classList.toggle("is-error", !!statusIsError);
+              }
+            }
+
             function getNextCareerFixture() {
               var api = window.TFGame;
               var state = api && api.state;
@@ -4594,6 +4843,7 @@ jobs:
               renderFormBadges(hubHomeForm, hForm);
               renderFormBadges(hubAwayForm, aForm);
               renderHomeFormationPreview();
+              renderPreMatchSquad();
             }
 
             function resetPreMatchViewport() {
@@ -4607,6 +4857,7 @@ jobs:
             function showPreMatchHub(advanceMatch, focusPlan) {
               running = false;
               stopLoop();
+              selectedPreMatchSlot = "";
               if (advanceMatch) matchCounter += 1;
               else if (matchCounter === 0) matchCounter = 1;
               prepareNextCareerFixture(!!advanceMatch);
@@ -4771,87 +5022,6 @@ jobs:
               });
               sync();
               return sync;
-            }
-
-            function addSelectOption(selectEl, value, label) {
-              if (!selectEl) return;
-              var option = document.createElement("option");
-              option.value = String(value);
-              option.textContent = label;
-              selectEl.appendChild(option);
-            }
-
-            function populateSubstitutionControls() {
-              if (!engine || !subOutEl || !subInEl) return;
-              subOutEl.innerHTML = "";
-              subInEl.innerHTML = "";
-              var onPitch = engine.players.filter(function (player) { return player.side === "home"; });
-              onPitch.forEach(function (player) {
-                addSelectOption(subOutEl, player.id,
-                  "#" + player.number + " " + player.name + " · " + player.role);
-              });
-              if (availableBench.length) {
-                availableBench.forEach(function (player) {
-                  addSelectOption(subInEl, player.id, "#" + player.number + " " + player.name);
-                });
-              } else {
-                var emptyBenchOption = document.createElement("option");
-                emptyBenchOption.value = "";
-                emptyBenchOption.textContent = "Нет запасных в заявке";
-                emptyBenchOption.disabled = true;
-                emptyBenchOption.selected = true;
-                subInEl.appendChild(emptyBenchOption);
-              }
-              if (subStatusEl) {
-                subStatusEl.textContent = "Замены: " + substitutionsUsed + "/5 · запасных: " + availableBench.length;
-              }
-              if (applySubBtn) applySubBtn.disabled = substitutionsUsed >= 5 || !availableBench.length;
-              if (liveBenchPlayersEl) {
-                liveBenchPlayersEl.textContent = "";
-                if (!availableBench.length) {
-                  var noBench = document.createElement("span");
-                  noBench.className = "tf-live-bench-empty";
-                  noBench.textContent = "Нет доступных запасных";
-                  liveBenchPlayersEl.appendChild(noBench);
-                } else {
-                  availableBench.forEach(function(player) {
-                    var benchPlayer=document.createElement("span");
-                    benchPlayer.className="tf-live-bench-player";
-                    benchPlayer.textContent="#" + player.number + " " + player.name;
-                    liveBenchPlayersEl.appendChild(benchPlayer);
-                  });
-                }
-              }
-            }
-
-            function applySubstitution() {
-              if (!engine || typeof engine.substitutePlayer !== "function") {
-                if (subStatusEl) subStatusEl.textContent = "Движок матча не готов";
-                return;
-              }
-              if (substitutionsUsed >= 5) {
-                if (subStatusEl) subStatusEl.textContent = "Лимит замен исчерпан";
-                return;
-              }
-              var outgoing = engine.players.filter(function (player) {
-                return player.side === "home" && player.id === subOutEl.value;
-              })[0];
-              var incomingIndex = availableBench.findIndex(function (player) {
-                return String(player.id) === subInEl.value;
-              });
-              if (!outgoing || incomingIndex < 0) {
-                if (subStatusEl) subStatusEl.textContent = "Выбери обоих игроков";
-                return;
-              }
-              var incoming = availableBench[incomingIndex];
-              if (!engine.substitutePlayer("home", outgoing.id, incoming)) {
-                if (subStatusEl) subStatusEl.textContent = "Не удалось выполнить замену";
-                return;
-              }
-              availableBench.splice(incomingIndex, 1);
-              substitutionsUsed += 1;
-              populateSubstitutionControls();
-              if (subStatusEl) subStatusEl.textContent = "Замена выполнена · " + substitutionsUsed + "/5";
             }
 
             function applyLiveTactic() {
@@ -5305,7 +5475,7 @@ jobs:
                 if (!rafId) rafId = requestAnimationFrame(stepFrame);
                 if (engine && typeof engine.draw === "function") engine.draw();
                 syncHud(engine.getSnapshot());
-                populateSubstitutionControls();
+                
                 return;
               }
               stopLoop();
@@ -5405,13 +5575,11 @@ jobs:
               }
 
               engineMatchCounter = matchCounter;
-              substitutionsUsed = 0;
-              availableBench = buildTacticalMatchBench(selectedTacticalPlan, managerStartingXI);
               if (liveFormationEl) liveFormationEl.value = selForm ? selForm.value : "4-3-3";
               if (liveMentalityEl) liveMentalityEl.value = selMent ? selMent.value : "balanced";
               liveFormationChoiceSync();
               liveMentalityChoiceSync();
-              populateSubstitutionControls();
+              
 
               fx = null;
               if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
@@ -6040,6 +6208,50 @@ jobs:
               }, true);
             }
 
+            if (prematchStage) {
+              prematchStage.addEventListener("click", function (event) {
+                var starterButton = event.target && event.target.closest
+                  ? event.target.closest("[data-tf-prematch-slot]") : null;
+                if (starterButton && preMatchStartersEl && preMatchStartersEl.contains(starterButton)) {
+                  var slot = starterButton.getAttribute("data-tf-prematch-slot") || "";
+                  selectedPreMatchSlot = selectedPreMatchSlot === slot ? "" : slot;
+                  renderPreMatchSquad(selectedPreMatchSlot
+                    ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь нажми запасного."
+                    : "Нажми игрока в старте, затем нажми запасного для замены.");
+                  return;
+                }
+
+                var benchButton = event.target && event.target.closest
+                  ? event.target.closest("[data-tf-prematch-bench]") : null;
+                if (!benchButton || !preMatchBenchEl || !preMatchBenchEl.contains(benchButton)) return;
+                if (!selectedPreMatchSlot) {
+                  renderPreMatchSquad("Сначала выбери футболиста из стартовых 11.", true);
+                  return;
+                }
+                var playerId = benchButton.getAttribute("data-tf-prematch-bench");
+                var currentPlan = window.TFTactics && typeof window.TFTactics.getCurrent === "function"
+                  ? window.TFTactics.getCurrent() : null;
+                var gameState = window.TFGame && window.TFGame.state;
+                var outgoing = currentPlan && gameState && Array.isArray(gameState.players)
+                  ? gameState.players.find(function (player) {
+                      return String(player.id) === String(currentPlan.lineup[selectedPreMatchSlot]);
+                    }) : null;
+                var incoming = gameState && Array.isArray(gameState.players)
+                  ? gameState.players.find(function (player) {
+                      return String(player.id) === String(playerId);
+                    }) : null;
+                if (!outgoing || !incoming ||
+                    !window.TFTactics ||
+                    typeof window.TFTactics.setStartingPlayer !== "function" ||
+                    !window.TFTactics.setStartingPlayer(selectedPreMatchSlot, playerId)) {
+                  renderPreMatchSquad("Не удалось изменить состав. Проверь выбранных футболистов.", true);
+                  return;
+                }
+                selectedPreMatchSlot = "";
+                renderPreMatchSquad(incoming.name + " заменил " + outgoing.name + " в стартовом составе.");
+              });
+            }
+
             if (navHub) navHub.addEventListener("click", function () { showPreMatchHub(false, false); });
             if (navTactics) navTactics.addEventListener("click", function () {
               if (window.TFTactics && typeof window.TFTactics.open === "function") {
@@ -6079,7 +6291,6 @@ jobs:
               });
             }
 
-            if (applySubBtn) applySubBtn.addEventListener("click", applySubstitution);
             if (applyLiveTacticBtn) applyLiveTacticBtn.addEventListener("click", applyLiveTactic);
 
             if (selForm) {
@@ -7705,8 +7916,13 @@ jobs:
               raise SystemExit("Tactical starting XI is not connected to the 2D match engine.")
           for match_ui_marker in (
               'id="tfLiveControlDrawer"',
+              'id="tfPrematchStarters"',
+              'id="tfPrematchBench"',
+              'function renderPreMatchSquad(statusMessage, statusIsError)',
+              'window.TFTactics.setStartingPlayer(selectedPreMatchSlot, playerId)',
+              'data-tf-prematch-slot',
+              'data-tf-prematch-bench',
               'id="tfSelectedPlayerInfo"',
-              'id="tfLiveBenchPlayers"',
               'function openPlayerProfile(player, clubName)',
               'openPlayerProfile(selected, clubName)',
               'grid-template-columns:minmax(0,1.25fr) minmax(168px,.9fr) !important;',
@@ -7720,9 +7936,6 @@ jobs:
               'function tfBenchPlayerNumber(player, index)',
               'number: tfBenchPlayerNumber(player, index)',
               'function buildTacticalMatchBench(tacticalPlan, selectedXI)',
-              'availableBench = buildTacticalMatchBench(selectedTacticalPlan, managerStartingXI)',
-              'Замены: " + substitutionsUsed + "/5 · запасных: " + availableBench.length',
-              'if (applySubBtn) applySubBtn.addEventListener("click", applySubstitution);',
               'if (applyLiveTacticBtn) applyLiveTacticBtn.addEventListener("click", applyLiveTactic);',
               'var identityParts = ["#" + selected.number, playerName];',
               'identityParts.join(" · ")',
@@ -7752,6 +7965,8 @@ jobs:
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
+          if 'id="tfSubOut"' in html or 'id="tfSubIn"' in html or 'id="tfApplySub"' in html:
+              raise SystemExit("Live 2D match still contains substitution controls; substitutions belong in Pre-Match Hub.")
           if "Резерв " + chr(35) + "12" in html or "Резерв " + chr(35) + "18" in html:
               raise SystemExit("Hard-coded placeholder substitutes remain in the match screen.")
           match_skill_markers = (
