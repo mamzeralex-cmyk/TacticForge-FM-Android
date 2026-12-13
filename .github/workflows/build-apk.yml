@@ -32,6 +32,8 @@ jobs:
           grep -q 'width="1050" height="500"' .github/workflows/build-apk.yml
           grep -q ' · Центр матча' .github/workflows/build-apk.yml
           grep -q 'id="tfHomeMiniPitch"' .github/workflows/build-apk.yml
+          grep -q "TacticForge full-pitch match view" .github/workflows/build-apk.yml
+          grep -q "#tf-live-stage #tfLiveBench { display:none !important; }" .github/workflows/build-apk.yml
           grep -q 'function renderHomeFormationPreview' .github/workflows/build-apk.yml
           grep -q 'requestAnimationFrame(resetPreMatchViewport)' .github/workflows/build-apk.yml
           grep -q 'Вернуться к матчу' .github/workflows/build-apk.yml
@@ -3078,6 +3080,63 @@ jobs:
             #tf-live-stage .tf-live-bench-list { display:flex !important; flex-wrap:wrap !important; gap:4px !important; }
             #tf-live-stage .tf-live-bench-player { padding:3px 5px !important; border:1px solid rgba(104,160,192,.24) !important; border-radius:5px !important; background:#172f43 !important; color:#d5e7f5 !important; font-size:8px !important; font-weight:800 !important; }
             #tf-live-stage .tf-live-bench-empty { color:#8ca7bb !important; font-size:8px !important; }
+            /* TacticForge full-pitch match view: the pitch becomes the main screen, not a side column. */
+            #tf-live-stage .tf-live-scroll-area {
+              position:relative !important; display:block !important; width:100% !important;
+              height:100% !important; min-height:0 !important; overflow:hidden !important;
+              background:#101d27 !important;
+            }
+            #tf-live-stage .tf-live-pitch-column {
+              position:absolute !important; inset:0 !important; display:flex !important;
+              align-items:center !important; justify-content:center !important; width:100% !important;
+              height:100% !important; min-height:0 !important; padding:0 !important; overflow:hidden !important;
+              border:0 !important; border-radius:0 !important;
+              background:linear-gradient(180deg,#7ea96b 0%,#6e9c5e 100%) !important; box-shadow:none !important;
+            }
+            #tf-live-stage .tf-live-pitch-column::before,
+            #tf-live-stage .tf-live-pitch-column::after {
+              content:"" !important; position:absolute !important; top:0 !important; bottom:0 !important;
+              left:0 !important; right:auto !important; width:clamp(10px,2.4vw,28px) !important;
+              height:auto !important; z-index:2 !important; border:0 !important; border-radius:0 !important;
+              pointer-events:none !important; background-color:#526c70 !important;
+              background-image:repeating-linear-gradient(180deg,rgba(230,239,236,.18) 0 2px,transparent 2px 38px),linear-gradient(90deg,#263d48,#82969a,#263d48) !important;
+              opacity:.92 !important;
+            }
+            #tf-live-stage .tf-live-pitch-column::after { left:auto !important; right:0 !important; }
+            #tf-live-stage .tf-live-pitch-column #tfCareerCanvas {
+              position:relative !important; z-index:1 !important; display:block !important;
+              flex:0 1 auto !important; width:100% !important; height:100% !important;
+              max-width:100% !important; max-height:100% !important; aspect-ratio:2.1 / 1 !important;
+              object-fit:fill !important; object-position:center !important;
+            }
+            /* No substitute strip on the pitch screen; substitutions remain in Match Management. */
+            #tf-live-stage #tfLiveBench { display:none !important; }
+            #tf-live-stage .tf-live-side-panel {
+              position:absolute !important; z-index:5 !important;
+              right:clamp(5px,1vw,12px) !important; bottom:clamp(5px,1vw,12px) !important;
+              display:flex !important; flex-direction:column !important; gap:4px !important;
+              width:clamp(150px,23vw,230px) !important; max-width:34% !important;
+              max-height:43% !important; min-height:0 !important; padding:5px !important;
+              overflow-x:hidden !important; overflow-y:auto !important;
+              border:1px solid rgba(224,239,247,.25) !important; border-radius:8px !important;
+              background:rgba(7,18,29,.82) !important; box-shadow:0 4px 18px rgba(0,0,0,.24) !important;
+              backdrop-filter:blur(5px) !important; scrollbar-width:thin !important;
+            }
+            #tf-live-stage .tf-live-side-panel > * { min-width:0 !important; flex:0 0 auto !important; }
+            #tf-live-stage #tfSelectedPlayerInfo,#tf-live-stage #tfLiveControlDrawer { margin:0 !important; }
+            #tf-live-stage #tfLiveStats {
+              display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+              gap:3px !important; margin:0 !important; padding:5px !important;
+              background:rgba(8,24,36,.88) !important;
+            }
+            #tf-live-stage #tfLiveStats span { min-width:0 !important; font-size:8px !important; line-height:1.2 !important; }
+            #tf-live-stage #tfLiveLog { max-height:65px !important; margin:0 !important; overflow-y:auto !important; font-size:8px !important; }
+            #tf-live-stage .tf-live-control-drawer summary { min-height:26px !important; padding:5px 7px !important; font-size:8px !important; }
+            @media (orientation:landscape) {
+              #tf-live-stage .tf-live-scroll-area { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; }
+              #tf-live-stage .tf-live-pitch-column { grid-column:1 !important; grid-row:1 !important; }
+              #tf-live-stage .tf-live-pitch-column #tfCareerCanvas { width:100% !important; height:100% !important; }
+            }
             #tfPlayerProfileOverlay { position:absolute !important; inset:0 !important; z-index:40 !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:12px !important; background:rgba(3,10,18,.82) !important; backdrop-filter:blur(5px) !important; }
             #tfPlayerProfileOverlay.hidden { display:none !important; }
             #tfPlayerProfileOverlay .tf-player-profile-card { width:min(440px,96%) !important; max-height:92% !important; overflow-y:auto !important; padding:14px !important; border:1px solid rgba(100,166,205,.38) !important; border-radius:12px !important; background:linear-gradient(145deg,#142c42,#091725) !important; box-shadow:0 18px 55px rgba(0,0,0,.55) !important; color:#e7f1fa !important; }
