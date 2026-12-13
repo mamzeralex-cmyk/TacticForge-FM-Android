@@ -115,6 +115,24 @@
       : clamp(value, min, max);
   }
 
+  function getPressCoverTarget(ball, receiver, direction, pressIndex) {
+    var laneX = receiver.x - ball.x;
+    var laneY = receiver.y - ball.y;
+    var laneLength = Math.hypot(laneX, laneY) || 1;
+    var perpendicularX = -direction * laneY / laneLength;
+    var perpendicularY = direction * laneX / laneLength;
+    var sideOffset = pressIndex % 2 === 1 ? -24 : 24;
+    if (sideOffset < 0) {
+      perpendicularX = -perpendicularX;
+      perpendicularY = -perpendicularY;
+    }
+    var laneCoverDistance = Math.max(64, laneLength * 0.48);
+    return {
+      x: ball.x + (laneX / laneLength) * laneCoverDistance + perpendicularX * sideOffset,
+      y: ball.y + (laneY / laneLength) * laneCoverDistance + perpendicularY * sideOffset
+    };
+  }
+
   function dist(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
@@ -1813,18 +1831,10 @@
           var laneX=receiver.x-self.ball.x,laneY=receiver.y-self.ball.y;
           var laneLength=Math.hypot(laneX,laneY)||1;
           var direction = side === "home" ? 1 : -1;
-          var perpendicularX = -direction * laneY / laneLength;
-          var perpendicularY = direction * laneX / laneLength;
-          var sideOffset = i % 2 === 1 ? -24 : 24;
-          if (sideOffset < 0) {
-            perpendicularX = -perpendicularX;
-            perpendicularY = -perpendicularY;
-          }
-          var laneCoverDistance = Math.max(64, laneLength * 0.48);
-          pressCoverTargetsBySide[side][presser.id] = {
-            x: self.ball.x + (laneX / laneLength) * laneCoverDistance + perpendicularX * sideOffset,
-            y: self.ball.y + (laneY / laneLength) * laneCoverDistance + perpendicularY * sideOffset
-          };
+          var receiver = receivers[Math.min(i - 1, receivers.length - 1)];
+          pressCoverTargetsBySide[side][presser.id] = getPressCoverTarget(
+            self.ball, receiver, direction, i
+          );
         }
       }
     });
@@ -2124,10 +2134,11 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.14.0-side-symmetric-ai";
+  MatchEngine.prototype.aiVersion = "0.15.0-balanced-opponent-ai";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.14.0-side-symmetric-ai";
+  global.TacticForgeMatchEngine.version = "0.15.0-balanced-opponent-ai";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
+  global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
 })(typeof window !== "undefined" ? window : globalThis);

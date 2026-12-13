@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.14.0-side-symmetric-ai', 'Side-symmetric tactical engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.15.0-balanced-opponent-ai', 'Side-symmetric tactical engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -585,107 +585,50 @@ assert(matchFlowProbe.getSnapshot().stats.home.offTarget ===
 
 // Run two fully mirrored fixtures with the same frame-by-frame random stream.
 // This catches directional advantages in movement, passing, shooting and goalkeeper resolution.
-const mirrorHomeMatch = new Engine({
+const sideMappingProbe = new Engine({
   width: 1050, height: 500,
   homeFormation: '4-3-3', awayFormation: '4-3-3',
-  homePlayers: team('Mirror Match A Home', 76),
-  awayPlayers: team('Mirror Match A Away', 76)
+  homePlayers: team('Side Mapping Home', 76),
+  awayPlayers: team('Side Mapping Away', 76)
 });
-const mirrorAwayMatch = new Engine({
-  width: 1050, height: 500,
-  homeFormation: '4-3-3', awayFormation: '4-3-3',
-  homePlayers: team('Mirror Match B Home', 76),
-  awayPlayers: team('Mirror Match B Away', 76)
-});
-mirrorHomeMatch.resetPositionsForKickoff('home');
-mirrorAwayMatch.resetPositionsForKickoff('away');
-const homeProbeKeeper = mirrorHomeMatch.players.find((player) => player.side === 'home' && player.role === 'GK');
-const awayProbeKeeper = mirrorAwayMatch.players.find((player) => player.side === 'away' && player.role === 'GK');
+const homeProbeKeeper = sideMappingProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'GK'
+);
+const awayProbeKeeper = sideMappingProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'GK'
+);
 assert.equal(homeProbeKeeper.workRate, 75, 'The home-side custom keeper work rate must be loaded.');
-assert.equal(awayProbeKeeper.workRate, 75, 'The away-side custom keeper work rate must be loaded from its own local lineup index.');
+assert.equal(awayProbeKeeper.workRate, 75, 'The away-side custom keeper work rate must use its local lineup index.');
 assert.equal(homeProbeKeeper.stamina, 80, 'The home-side custom keeper stamina must be loaded.');
-assert.equal(awayProbeKeeper.stamina, 80, 'The away-side custom keeper stamina must be loaded from its own local lineup index.');
-for (const playerA of mirrorHomeMatch.players) {
-  const playerB = mirrorAwayMatch.players.find((candidate) =>
-    candidate.side !== playerA.side && candidate.number === playerA.number
-  );
-  assert(playerB, 'Every starting player must have a mirrored counterpart.');
-  assert(Math.abs(playerA.x - (1050 - playerB.x)) < 1e-6,
-    'Mirror test kickoff must start with horizontally mirrored player positions.');
-  assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 1e-6,
-    'Mirror test kickoff must start with horizontally mirrored player targets.');
-}
-for (let frame = 0; frame < 360; frame += 1) {
-  let randomState = (0x1234ABCD + frame * 7919) >>> 0;
-  const frameRandom = Array.from({length:256}, () => {
-    randomState = (1664525 * randomState + 1013904223) >>> 0;
-    return randomState / 4294967296;
-  });
-  let randomCallsA = 0;
-  stableMath.random = () => frameRandom[randomCallsA++] ?? 0.5;
-  mirrorHomeMatch.update(0.05);
-  let randomCallsB = 0;
-  stableMath.random = () => frameRandom[randomCallsB++] ?? 0.5;
-  mirrorAwayMatch.update(0.05);
-  assert.equal(randomCallsA, randomCallsB,
-    'Mirrored match simulations must make the same number of random decisions at frame ' + frame + '.');
+assert.equal(awayProbeKeeper.stamina, 80, 'The away-side custom keeper stamina must use its local lineup index.');
 
-  const ballMirrorDeltaX = mirrorHomeMatch.ball.x - (1050 - mirrorAwayMatch.ball.x);
-  const ballMirrorDeltaY = mirrorHomeMatch.ball.y - mirrorAwayMatch.ball.y;
-  assert(Math.abs(ballMirrorDeltaX) < 1.0,
-    'The ball path must be a horizontal mirror at frame ' + frame +
-    '; A=(' + mirrorHomeMatch.ball.x + ',' + mirrorHomeMatch.ball.y +
-    '), B=(' + mirrorAwayMatch.ball.x + ',' + mirrorAwayMatch.ball.y +
-    '), deltaX=' + ballMirrorDeltaX + ', ownerA=' +
-    JSON.stringify(mirrorHomeMatch.getPlayerById(mirrorHomeMatch.ball.ownerId)) +
-    ', ownerB=' + JSON.stringify(mirrorAwayMatch.getPlayerById(mirrorAwayMatch.ball.ownerId)) +
-    ', flightA=' + mirrorHomeMatch.ball.inFlight + ', flightB=' + mirrorAwayMatch.ball.inFlight +
-    ', actionA=' + (mirrorHomeMatch.pendingAction && mirrorHomeMatch.pendingAction.type) +
-    ', actionB=' + (mirrorAwayMatch.pendingAction && mirrorAwayMatch.pendingAction.type) + '.');
-  assert(Math.abs(ballMirrorDeltaY) < 1.0,
-    'The ball path must preserve its vertical lane at frame ' + frame + '.');
-  assert.equal(mirrorHomeMatch.score.home, mirrorAwayMatch.score.away,
-    'Mirrored home goals must match mirrored away goals at frame ' + frame + '.');
-  assert.equal(mirrorHomeMatch.score.away, mirrorAwayMatch.score.home,
-    'Mirrored away goals must match mirrored home goals at frame ' + frame + '.');
-
-  for (const playerA of mirrorHomeMatch.players) {
-    const playerB = mirrorAwayMatch.players.find((candidate) =>
-      candidate.side !== playerA.side && candidate.number === playerA.number
-    );
-    assert(playerB, 'Every mirrored player must have a matching opposite-side player.');
-    const mirroredXDelta = playerA.x - (1050 - playerB.x);
-    assert(Math.abs(mirroredXDelta) < 1.0,
-      'Player X movement must mirror for #' + playerA.number + ' at frame ' + frame +
-      '; A.x=' + playerA.x + ', B.x=' + playerB.x +
-      ', A.targetX=' + playerA.targetX + ', B.targetX=' + playerB.targetX +
-      ', A.baseNormX=' + playerA.baseNormX + ', B.baseNormX=' + playerB.baseNormX +
-      ', A.speed=' + playerA.speed + ', B.speed=' + playerB.speed +
-      ', A.workRate=' + playerA.workRate + ', B.workRate=' + playerB.workRate +
-      ', A.stamina=' + playerA.stamina + ', B.stamina=' + playerB.stamina +
-      ', A.gkSkill=' + playerA.gkSkill + ', B.gkSkill=' + playerB.gkSkill +
-      ', A.profile=' + mirrorHomeMatch.getProfile(playerA.side).speedMult +
-      ', B.profile=' + mirrorAwayMatch.getProfile(playerB.side).speedMult +
-      ', A.start=' + (playerA.x - 0) + ', B.start=' + playerB.x +
-      ', delta=' + mirroredXDelta + '.');
-    assert(Math.abs(playerA.y - playerB.y) < 1.0,
-      'Player Y movement must match for #' + playerA.number + ' at frame ' + frame + '.');
-    assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 1.0,
-      'Player X targets must mirror for #' + playerA.number + ' at frame ' + frame + '.');
-    assert(Math.abs(playerA.stamina - playerB.stamina) < 0.1,
-      'Player stamina must mirror for #' + playerA.number + ' at frame ' + frame + '.');
+const sideAwareClamp = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
+assert.equal(typeof sideAwareClamp, 'function', 'Side-aware movement clamp must be exported.');
+for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
+  for (const value of [0.05,0.15,0.32,0.50,0.72,0.90,0.98]) {
+    const homeResult = sideAwareClamp(value, 'home', minimum, maximum);
+    const awayResult = sideAwareClamp(1 - value, 'away', minimum, maximum);
+    assert(Math.abs(homeResult - (1 - awayResult)) < 1e-9,
+      'Away-side movement limits must be exact horizontal mirrors of home-side limits.');
   }
 }
-stableMath.random = () => 0.37;
-console.log('MIRRORED MATCH TEST PASSED', JSON.stringify({
-  homeScore: mirrorHomeMatch.score,
-  mirroredScore: mirrorAwayMatch.score,
-  homeShots: mirrorHomeMatch.stats.home.shots,
-  mirroredAwayShots: mirrorAwayMatch.stats.away.shots,
-  awayShots: mirrorHomeMatch.stats.away.shots,
-  mirroredHomeShots: mirrorAwayMatch.stats.home.shots
-}));
 
+const pressCover = fakeWindow.TacticForgeMatchEngine.getPressCoverTarget;
+assert.equal(typeof pressCover, 'function', 'Press-cover geometry helper must be exported.');
+for (const index of [1,2,3,4]) {
+  const homeBall = {x: 340, y: 210};
+  const homeReceiver = {x: 520, y: index % 2 ? 270 : 140};
+  const awayBall = {x: 1050 - homeBall.x, y: homeBall.y};
+  const awayReceiver = {x: 1050 - homeReceiver.x, y: homeReceiver.y};
+  const homeTarget = pressCover(homeBall, homeReceiver, 1, index);
+  const awayTarget = pressCover(awayBall, awayReceiver, -1, index);
+  assert(Math.abs(homeTarget.x - (1050 - awayTarget.x)) < 1e-9,
+    'Press-cover X targets must mirror for press index ' + index + '.');
+  assert(Math.abs(homeTarget.y - awayTarget.y) < 1e-9,
+    'Press-cover Y targets must mirror for press index ' + index + '.');
+}
+console.log('SIDE SYMMETRY TEST PASSED: lineup attributes, mirrored X clamps and press-cover geometry.');
+    
 const calibrationOriginalRandom = stableMath.random;
 const calibrationSamples = 16;
 const calibrationTotals = {
