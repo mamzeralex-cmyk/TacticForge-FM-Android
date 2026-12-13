@@ -176,7 +176,19 @@ fx.pushFx({
   y: 250,
   player: { name: 'Forward' }
 });
+fx.pushFx({
+  type: 'dribble',
+  from: { x: 450, y: 260 },
+  to: { x: 505, y: 225 },
+  player: { name: 'Skillful winger' },
+  moveName: 'Эластико',
+  success: true
+});
 fx.draw();
+const dribbleEffect = fx.effects.find((effect) => effect.type === 'dribble');
+assert(dribbleEffect && dribbleEffect.moveName === 'Эластико' && dribbleEffect.success,
+  'The broadcast layer must retain the individual skill-move name and outcome.');
+
 assert(drawContext.calls.stroke > 0, 'Match effects must render on the engine canvas.');
 assert(drawContext.calls.fillText > 0, 'Player identifiers and goal banners must render.');
 engine.draw();
