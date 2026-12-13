@@ -519,7 +519,7 @@ jobs:
             }
             .tf-hub-grid {
               display: grid;
-              grid-template-columns: 1.05fr 1fr;
+              grid-template-columns: minmax(0, 1fr);
               gap: 10px;
             }
             @media (max-width: 780px) {
@@ -3833,6 +3833,158 @@ jobs:
               .tf-prematch-squad-list { max-height:155px !important; }
               .tf-prematch-squad-status { max-width:54% !important; }
             }
+
+            /* One-column Pre-Match Hub after removing the right scouting panel. */
+            #tf-prematch-stage .tf-hub-grid {
+              grid-template-columns:minmax(0,1fr) !important;
+              width:100% !important;
+            }
+            #tf-prematch-stage .tf-hub-grid > .tf-hub-col {
+              width:100% !important;
+              min-width:0 !important;
+            }
+            #tf-postmatch-stage:not(.hidden) {
+              display:flex !important;
+              flex:1 1 auto !important;
+              flex-direction:column !important;
+              gap:10px !important;
+              min-height:0 !important;
+              padding:4px 2px 8px !important;
+              overflow-x:hidden !important;
+              overflow-y:auto !important;
+              overscroll-behavior:contain !important;
+            }
+            .tf-postmatch-summary,
+            .tf-postmatch-stats-card {
+              min-width:0 !important;
+              padding:12px !important;
+              border:1px solid rgba(105,157,190,.28) !important;
+              border-radius:10px !important;
+              background:linear-gradient(145deg,#10263b,#0b1728) !important;
+              box-shadow:0 6px 18px rgba(0,0,0,.16) !important;
+            }
+            .tf-postmatch-kicker {
+              color:#75cbb8 !important;
+              font-size:8px !important;
+              font-weight:950 !important;
+              letter-spacing:.16em !important;
+              text-align:center !important;
+            }
+            .tf-postmatch-heading {
+              margin:5px 0 11px !important;
+              color:#f0f6ff !important;
+              font-size:clamp(15px,2vw,21px) !important;
+              font-weight:950 !important;
+              text-align:center !important;
+            }
+            .tf-postmatch-scoreline {
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+              align-items:center !important;
+              gap:10px !important;
+              width:100% !important;
+            }
+            .tf-postmatch-scoreline strong {
+              min-width:0 !important;
+              color:#e7f2ff !important;
+              font-size:clamp(10px,1.5vw,16px) !important;
+              font-weight:950 !important;
+              line-height:1.2 !important;
+              overflow-wrap:anywhere !important;
+            }
+            .tf-postmatch-scoreline strong:first-child { text-align:right !important; }
+            .tf-postmatch-scoreline strong:last-child { text-align:left !important; }
+            .tf-postmatch-score {
+              padding:5px 14px !important;
+              border:1px solid rgba(133,180,210,.26) !important;
+              border-radius:8px !important;
+              background:#081525 !important;
+              color:#fff !important;
+              font-size:clamp(23px,3vw,34px) !important;
+              font-weight:1000 !important;
+              line-height:1 !important;
+              white-space:nowrap !important;
+            }
+            .tf-postmatch-result {
+              margin-top:9px !important;
+              color:#8edfc3 !important;
+              font-size:10px !important;
+              font-weight:900 !important;
+              text-align:center !important;
+            }
+            #tf-postmatch-stage #tfLiveStats {
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) !important;
+              gap:0 !important;
+              width:100% !important;
+              margin:0 !important;
+              padding:0 !important;
+              border:0 !important;
+              background:transparent !important;
+              box-shadow:none !important;
+            }
+            .tf-postmatch-stat-head,
+            .tf-postmatch-stat-row {
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) minmax(54px,.42fr) minmax(54px,.42fr) !important;
+              align-items:center !important;
+              gap:8px !important;
+              min-width:0 !important;
+              padding:7px 5px !important;
+              border-bottom:1px solid rgba(128,165,190,.14) !important;
+            }
+            .tf-postmatch-stat-head {
+              color:#80a8c4 !important;
+              font-size:8px !important;
+              font-weight:950 !important;
+              letter-spacing:.08em !important;
+            }
+            .tf-postmatch-stat-row span {
+              min-width:0 !important;
+              color:#c8d8e6 !important;
+              font-size:9px !important;
+              font-weight:750 !important;
+            }
+            .tf-postmatch-stat-row strong {
+              color:#f4f8fc !important;
+              font-size:10px !important;
+              font-weight:950 !important;
+              text-align:center !important;
+              font-variant-numeric:tabular-nums !important;
+            }
+            .tf-postmatch-stat-row strong.home { color:#bfe7ff !important; }
+            .tf-postmatch-stat-row strong.away { color:#ffe0b9 !important; }
+            .tf-postmatch-actions {
+              display:flex !important;
+              flex-wrap:wrap !important;
+              justify-content:center !important;
+              gap:8px !important;
+              padding:2px 0 5px !important;
+            }
+            .tf-postmatch-actions button {
+              min-height:34px !important;
+              padding:7px 12px !important;
+              border:1px solid #365a77 !important;
+              border-radius:7px !important;
+              background:#142c43 !important;
+              color:#e7f2ff !important;
+              font-size:9px !important;
+              font-weight:950 !important;
+            }
+            .tf-postmatch-actions button.tf-postmatch-primary {
+              border-color:#278e7a !important;
+              background:linear-gradient(135deg,#16705f,#115245) !important;
+              color:#f0fff9 !important;
+            }
+            @media (orientation:landscape) and (max-height:520px) {
+              #tf-postmatch-stage:not(.hidden) { gap:6px !important; padding:2px 2px 4px !important; }
+              .tf-postmatch-summary,.tf-postmatch-stats-card { padding:7px 9px !important; }
+              .tf-postmatch-heading { margin:3px 0 6px !important; font-size:14px !important; }
+              .tf-postmatch-score { padding:4px 10px !important; font-size:22px !important; }
+              .tf-postmatch-stat-head,.tf-postmatch-stat-row { padding:4px 5px !important; }
+              .tf-postmatch-actions button { min-height:27px !important; padding:5px 9px !important; }
+            }
+
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -3924,40 +4076,7 @@ jobs:
                     </div>
                   </div>
 
-                  <div class="tf-hub-col">
-                    <div class="tf-hub-card">
-                      <div id="tfHubOppTitle" class="tf-hub-comp">СОПЕРНИК · CHELSEA</div>
-                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;">
-                        <div class="tf-meta-list">
-                          <div class="tf-meta-lbl">Стиль</div>
-                          <div id="tfOppStyle" style="font-weight:700;margin-bottom:5px;">Контроль мяча</div>
-                          <div class="tf-meta-lbl">Схема</div>
-                          <div id="tfOppForm" style="font-weight:700;margin-bottom:5px;">4-3-3</div>
-                          <div class="tf-meta-lbl">Лидер</div>
-                          <div id="tfOppKey" style="font-weight:700;">Palmer, C</div>
-                        </div>
-                        <div class="tf-mini-pitch">
-                          <div class="tf-pitch-line"><span class="tf-pos-pill">GK</span></div>
-                          <div class="tf-pitch-line"><span class="tf-pos-pill">LB</span><span class="tf-pos-pill">CB</span><span class="tf-pos-pill">CB</span><span class="tf-pos-pill">RB</span></div>
-                          <div class="tf-pitch-line"><span class="tf-pos-pill">CM</span><span class="tf-pos-pill">CDM</span><span class="tf-pos-pill">CM</span></div>
-                          <div class="tf-pitch-line"><span class="tf-pos-pill">LW</span><span class="tf-pos-pill">ST</span><span class="tf-pos-pill">RW</span></div>
-                        </div>
-                      </div>
-                      <div class="tf-scout-split">
-                        <div>
-                          <div class="tf-meta-lbl">Сильные стороны</div>
-                          <div id="tfOppStrengths">• Темп атак<br>• Прессинг<br>• Форма</div>
-                        </div>
-                        <div>
-                          <div class="tf-meta-lbl">Слабые стороны</div>
-                          <div id="tfOppWeaknesses">• Зоны за спиной флангов</div>
-                        </div>
-                      </div>
-                      <div id="tfHubPundit" class="tf-pundit">
-                        "Плотное противостояние в центре поля и быстрый выход в атаку определят исход встречи."
-                      </div>
-                    </div>
-                  </div>
+
                 </div>
                 <section id="tfPrematchSquadCard" class="tf-hub-card tf-prematch-squad-card" aria-label="Состав на матч">
                   <div class="tf-prematch-squad-head">
@@ -4043,13 +4162,28 @@ jobs:
                     </section>
                   </div>
                 </details>
-                <div id="tfLiveStats" class="tf-cm-stats">
-                  <span>Владение: 50% — 50%</span>
-                  <span>Удары: 0 — 0</span>
-                  <span>В створ: 0 — 0</span>
-                  <span>Пасы: 0 — 0</span>
-                </div>
                 <div id="tfLiveLog" class="tf-cm-log">Стартовый свисток</div>
+              </div>
+              <div id="tf-postmatch-stage" class="hidden" aria-label="Итоги матча">
+                <section class="tf-postmatch-summary">
+                  <div class="tf-postmatch-kicker">TacticForge FM · ПОСЛЕ МАТЧА</div>
+                  <div class="tf-postmatch-heading">Итоги матча</div>
+                  <div class="tf-postmatch-scoreline">
+                    <strong id="tfPostMatchHomeName">Команда хозяев</strong>
+                    <div id="tfPostMatchScore" class="tf-postmatch-score">0 : 0</div>
+                    <strong id="tfPostMatchAwayName">Команда гостей</strong>
+                  </div>
+                  <div id="tfPostMatchResult" class="tf-postmatch-result">Финальный свисток</div>
+                </section>
+                <section class="tf-postmatch-stats-card">
+                  <div class="tf-postmatch-kicker">ПОЛНЫЙ ОТЧЁТ</div>
+                  <div class="tf-postmatch-heading">Статистика матча</div>
+                  <div id="tfLiveStats" class="tf-cm-stats tf-postmatch-stats"></div>
+                </section>
+                <div class="tf-postmatch-actions">
+                  <button id="tfPostMatchReturnPitch" type="button">Посмотреть поле</button>
+                  <button id="tfPostMatchNextMatch" type="button" class="tf-postmatch-primary">Следующий матч</button>
+                </div>
               </div>
             </div>
           </div>
@@ -4912,7 +5046,11 @@ jobs:
               populatePreMatchHub();
               if (prematchStage) prematchStage.classList.remove("hidden");
               if (liveStage) liveStage.classList.add("hidden");
-              if (modal) modal.classList.remove("tf-live-mode");
+              if (postMatchStage) postMatchStage.classList.add("hidden");
+              if (modal) {
+                modal.classList.remove("tf-live-mode");
+                modal.classList.remove("tf-postmatch-mode");
+              }
               if (liveStage) liveStage.scrollTop = 0;
               if (switchHubBtn) switchHubBtn.style.display = "none";
               if (start2DBtn) {
@@ -4996,6 +5134,103 @@ jobs:
               }
             }
 
+            function renderPostMatchReport(snapshot) {
+              if (!snapshot || !snapshot.score || !snapshot.stats || !postMatchStage) return;
+              var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+              var homeStats = snapshot.stats[matchOrder.homeSide] || {};
+              var awayStats = snapshot.stats[matchOrder.awaySide] || {};
+              var homeGoals = Math.max(0, Math.round(Number(snapshot.score[matchOrder.homeSide]) || 0));
+              var awayGoals = Math.max(0, Math.round(Number(snapshot.score[matchOrder.awaySide]) || 0));
+              var managedGoals = Math.max(0, Math.round(Number(snapshot.score.home) || 0));
+              var opponentGoals = Math.max(0, Math.round(Number(snapshot.score.away) || 0));
+              function statValue(stats, key) {
+                return Math.max(0, Math.round(Number(stats[key]) || 0));
+              }
+              var possessionHome = statValue(homeStats, "possession");
+              var possessionAway = statValue(awayStats, "possession");
+              if (possessionHome + possessionAway === 0) {
+                possessionHome = 50;
+                possessionAway = 50;
+              }
+              var rows = [
+                ["Владение мячом", possessionHome + "%", possessionAway + "%"],
+                ["Удары", statValue(homeStats, "shots"), statValue(awayStats, "shots")],
+                ["Удары в створ", statValue(homeStats, "onTarget"), statValue(awayStats, "onTarget")],
+                ["Удары мимо", statValue(homeStats, "offTarget"), statValue(awayStats, "offTarget")],
+                ["Пасы", statValue(homeStats, "passes"), statValue(awayStats, "passes")],
+                ["Сэйвы вратаря", statValue(homeStats, "saves"), statValue(awayStats, "saves")],
+                ["Попытки обводки", statValue(homeStats, "dribblesAttempted"), statValue(awayStats, "dribblesAttempted")],
+                ["Успешные обводки", statValue(homeStats, "dribblesCompleted"), statValue(awayStats, "dribblesCompleted")],
+                ["Потери при обводке", statValue(homeStats, "dribblesLost"), statValue(awayStats, "dribblesLost")]
+              ];
+              var homeName = matchOrder.homeName || currentClub;
+              var awayName = matchOrder.awayName || currentRival.name;
+              var homeNameEl = document.getElementById("tfPostMatchHomeName");
+              var awayNameEl = document.getElementById("tfPostMatchAwayName");
+              var scoreNode = document.getElementById("tfPostMatchScore");
+              var resultNode = document.getElementById("tfPostMatchResult");
+              if (homeNameEl) homeNameEl.textContent = homeName;
+              if (awayNameEl) awayNameEl.textContent = awayName;
+              if (scoreNode) scoreNode.textContent = homeGoals + " : " + awayGoals;
+              if (resultNode) {
+                var resultText = managedGoals > opponentGoals ? "Победа вашей команды" :
+                  (managedGoals < opponentGoals ? "Поражение" : "Ничья");
+                var fixtureDate = currentCareerFixture ? formatCareerFixtureDate(currentCareerFixture.date) : "";
+                resultNode.textContent = resultText + (fixtureDate ? " · " + fixtureDate : "") + " · Финальный свисток";
+              }
+              if (statsEl) {
+                statsEl.innerHTML =
+                  '<div class="tf-postmatch-stat-head"><span>ПОКАЗАТЕЛЬ</span><span>' +
+                    String(homeName).replace(/[&<>"]/g, function (ch) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]; }) +
+                    '</span><span>' +
+                    String(awayName).replace(/[&<>"]/g, function (ch) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]; }) +
+                    '</span></div>' +
+                  rows.map(function (row) {
+                    return '<div class="tf-postmatch-stat-row"><span>' + row[0] +
+                      '</span><strong class="home">' + row[1] +
+                      '</strong><strong class="away">' + row[2] + '</strong></div>';
+                  }).join("");
+              }
+              if (prematchStage) prematchStage.classList.add("hidden");
+              if (liveStage) liveStage.classList.add("hidden");
+              postMatchStage.classList.remove("hidden");
+              postMatchStage.scrollTop = 0;
+              if (modal) {
+                modal.classList.remove("tf-live-mode");
+                modal.classList.add("tf-postmatch-mode");
+              }
+              if (switchHubBtn) switchHubBtn.style.display = "none";
+              if (start2DBtn) start2DBtn.style.display = "none";
+              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Итоги матча";
+              if (hubHeaderDate) hubHeaderDate.textContent = (currentCareerFixture
+                ? formatCareerFixtureDate(currentCareerFixture.date) : "") + " · " + (currentCareerFixture ? currentCareerFixture.leagueName : "Матч завершён");
+              var nextFixtureAvailable = !!getNextCareerFixture();
+              var postMatchNextBtn = document.getElementById("tfPostMatchNextMatch");
+              if (postMatchNextBtn) {
+                postMatchNextBtn.disabled = !nextFixtureAvailable;
+                postMatchNextBtn.textContent = nextFixtureAvailable ? "Следующий матч" : "Сезон завершён";
+              }
+              setActiveNav(navMatch);
+            }
+
+            function returnToPostMatchPitch() {
+              if (!postMatchStage || !liveStage) return;
+              postMatchStage.classList.add("hidden");
+              liveStage.classList.remove("hidden");
+              if (modal) {
+                modal.classList.remove("tf-postmatch-mode");
+                modal.classList.add("tf-live-mode");
+              }
+              if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
+              if (statusEl) statusEl.textContent = "Матч завершён";
+              if (switchHubBtn) {
+                switchHubBtn.textContent = "Итоги матча";
+                switchHubBtn.style.display = "inline-block";
+              }
+              if (start2DBtn) start2DBtn.style.display = "none";
+              setActiveNav(navMatch);
+            }
+
             function stepFrame(now) {
               if (!modal || !modal.classList.contains("open") || !running) return;
               var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
@@ -5014,6 +5249,7 @@ jobs:
                   if (speedBtn) speedBtn.disabled = true;
                   finalizeCareerFixture(snapshot);
                   if (statusEl) statusEl.textContent = "Матч завершён";
+                  renderPostMatchReport(snapshot);
                   return;
                 }
               }
@@ -5498,10 +5734,17 @@ jobs:
               if (engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён") {
                 if (prematchStage) prematchStage.classList.add("hidden");
                 if (liveStage) liveStage.classList.remove("hidden");
-                if (modal) modal.classList.add("tf-live-mode");
+                if (postMatchStage) postMatchStage.classList.add("hidden");
+                if (modal) {
+                  modal.classList.remove("tf-postmatch-mode");
+                  modal.classList.add("tf-live-mode");
+                }
                 if (modal) modal.scrollTop = 0;
                 if (liveStage) liveStage.scrollTop = 0;
-                if (switchHubBtn) switchHubBtn.style.display = "inline-block";
+                if (switchHubBtn) {
+                  switchHubBtn.textContent = "Pre-Match Hub";
+                  switchHubBtn.style.display = "inline-block";
+                }
                 if (start2DBtn) start2DBtn.style.display = "none";
                 if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
                 setActiveNav(navMatch);
@@ -5530,8 +5773,15 @@ jobs:
 
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
-                if (modal) modal.classList.add("tf-live-mode");
-              if (switchHubBtn) switchHubBtn.style.display = "inline-block";
+              if (postMatchStage) postMatchStage.classList.add("hidden");
+              if (modal) {
+                modal.classList.remove("tf-postmatch-mode");
+                modal.classList.add("tf-live-mode");
+              }
+              if (switchHubBtn) {
+                switchHubBtn.textContent = "Pre-Match Hub";
+                switchHubBtn.style.display = "inline-block";
+              }
               if (start2DBtn) start2DBtn.style.display = "none";
               setActiveNav(navMatch);
 
@@ -6326,8 +6576,23 @@ jobs:
             if (navMatch) navMatch.addEventListener("click", start2DMatch);
 
             if (closeBtn) closeBtn.addEventListener("click", closeModalToCareer);
-            if (switchHubBtn) switchHubBtn.addEventListener("click", function () { showPreMatchHub(false, false); });
+            if (switchHubBtn) switchHubBtn.addEventListener("click", function () {
+              if (engine && engine.statusText === "Матч завершён" && typeof engine.getSnapshot === "function") {
+                renderPostMatchReport(engine.getSnapshot());
+              } else {
+                showPreMatchHub(false, false);
+              }
+            });
             if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);
+            var postMatchReturnBtn = document.getElementById("tfPostMatchReturnPitch");
+            if (postMatchReturnBtn) postMatchReturnBtn.addEventListener("click", returnToPostMatchPitch);
+            var postMatchNextBtn = document.getElementById("tfPostMatchNextMatch");
+            if (postMatchNextBtn) postMatchNextBtn.addEventListener("click", function () {
+              if (!openNextCareerMatch()) {
+                postMatchNextBtn.disabled = true;
+                postMatchNextBtn.textContent = "Следующего матча нет";
+              }
+            });
 
             if (toggleBtn) {
               toggleBtn.addEventListener("click", function () {
@@ -7300,6 +7565,7 @@ jobs:
             var liveStage = document.getElementById("tf-live-stage");""",
               """            var prematchStage = document.getElementById("tf-prematch-stage");
             var liveStage = document.getElementById("tf-live-stage");
+            var postMatchStage = document.getElementById("tf-postmatch-stage");
             var liveScrollArea = document.getElementById("tfLiveScrollArea");
             var liveSidePanel = document.getElementById("tfLiveSidePanel");""",
               "live scroll area reference"
@@ -7350,7 +7616,7 @@ jobs:
             liveSideNodes.forEach(function (liveSideNode) {
               if (liveSideNode) liveSidePanel.appendChild(liveSideNode);
             });
-            if (statsEl) liveScrollArea.appendChild(statsEl);
+            /* Match statistics stay inside the post-match report, away from the live pitch. */
           } else if (liveScrollArea) {
             liveSidePanel = document.getElementById("tfLiveSidePanel");
           }"""
@@ -8016,6 +8282,13 @@ jobs:
               raise SystemExit("Tactical starting XI is not connected to the 2D match engine.")
           for match_ui_marker in (
               'id="tfLiveControlDrawer"',
+              'id="tf-postmatch-stage"',
+              'id="tfPostMatchReturnPitch"',
+              'id="tfPostMatchNextMatch"',
+              'function renderPostMatchReport(snapshot)',
+              'renderPostMatchReport(snapshot)',
+              'renderPostMatchReport(engine.getSnapshot())',
+              'function returnToPostMatchPitch()',
               'id="tfPrematchStarters"',
               'id="tfPrematchBench"',
               'function renderPreMatchSquad(statusMessage, statusIsError)',
@@ -8065,6 +8338,10 @@ jobs:
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
+          if 'id="tfHubOppTitle"' in html:
+              raise SystemExit("The right-hand opponent scouting panel must not be shown in Pre-Match Hub.")
+          if 'liveScrollArea.appendChild(statsEl)' in html:
+              raise SystemExit("Match statistics must not be placed over the live 2D pitch.")
           if 'id="tfSubOut"' in html or 'id="tfSubIn"' in html or 'id="tfApplySub"' in html:
               raise SystemExit("Live 2D match still contains substitution controls; substitutions belong in Pre-Match Hub.")
           if "Резерв " + chr(35) + "12" in html or "Резерв " + chr(35) + "18" in html:
@@ -8288,10 +8565,13 @@ jobs:
             () => vm.runInNewContext(bootstrap, { document }),
             "The live match bootstrap must execute in strict mode without aborting button setup."
           );
-          assert.equal(liveScrollArea.children.length, 3, "The pitch, compact side controls, and bottom statistics bar must initialize.");
+          assert.equal(liveScrollArea.children.length, 2, "Only the pitch and its optional live controls belong in the live viewport.");
           assert.equal(liveScrollArea.children[0].id, "tfLivePitchColumn");
           assert.equal(liveScrollArea.children[1].id, "tfLiveSidePanel");
-          assert.equal(liveScrollArea.children[2].id, "tfLiveStats", "Live statistics must be placed directly over the bottom of the pitch.");
+          assert.ok(!liveScrollArea.children.some((node) => node.id === "tfLiveStats"),
+            "Statistics must not cover the pitch during live play.");
+          assert.ok(html.includes('id="tf-postmatch-stage"') && html.includes('id="tfLiveStats" class="tf-cm-stats tf-postmatch-stats"'),
+            "The statistics element must belong to a separate post-match report.");
           const liveSidePanel = liveScrollArea.children[1];
           assert.deepEqual(
             Array.from(liveSidePanel.children, (node) => node.id),
