@@ -4223,10 +4223,18 @@ jobs:
               }
               if (nextDay.parentElement !== topActions) topActions.appendChild(nextDay);
               if (actionRow && actionRow !== topActions && actionRow.children.length === 0) actionRow.remove();
-              nextDay.title = "Перейти к следующему игровому дню";
+              nextDay.hidden = false;
+              nextDay.disabled = false;
+              nextDay.textContent = "Следующий день ▶";
+              nextDay.style.display = "inline-flex";
+              nextDay.style.visibility = "visible";
+              nextDay.style.pointerEvents = "auto";
+              topActions.style.display = "flex";
+              topActions.style.visibility = "visible";
+              nextDay.title = "Продвинуть календарь ровно на один день";
               nextDay.setAttribute("aria-label", "Следующий день");
-              nextEvent.title = "Открыть предматчевый центр в день матча";
-              nextEvent.setAttribute("aria-label", "Следующий матч");
+              nextEvent.title = "Перейти к дате ближайшего матча и открыть предматчевый центр";
+              nextEvent.setAttribute("aria-label", "Перейти к следующему матчу");
             }
 
             function restoreNewCareerClubPicker() {
@@ -4660,31 +4668,57 @@ jobs:
             var nextDayButton = document.getElementById("nextDay");
             if (nextDayButton) nextDayButton.addEventListener("click", handleManagedMatchdayNextDay, true);
 
-            // The match action is displayed by app.js only when the current
-            // career date exactly matches an unplayed fixture. It only opens the
-            // pre-match hub; it must never fast-forward or auto-play the fixture.
+            // Jump to the next managed fixture without auto-playing it.
+            // The calendar stops on the fixture date and opens Pre-Match Hub.
+            function openNextCareerMatch() {
+              var api = window.TFGame;
+              var state = api && api.state;
+              var fixture = getNextCareerFixture();
+              if (!api || !state || !fixture) return false;
+
+              var targetDate = String(fixture.date || "");
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
+              if (String(state.date) < targetDate) {
+                var reached = false;
+                if (typeof api.advanceToDate === "function") {
+                  reached = api.advanceToDate(targetDate);
+                } else if (typeof api.advanceDay === "function") {
+                  var safety = 0;
+                  while (api.state && String(api.state.date) < targetDate && safety < 450) {
+                    if (api.advanceDay() === false) break;
+                    safety += 1;
+                  }
+                  reached = !!api.state && String(api.state.date) === targetDate;
+                }
+                state = api.state;
+                if (!reached || !state || String(state.date) !== targetDate) {
+                  console.warn("TacticForge: could not reach the next matchday.", targetDate,
+                    state && state.date);
+                  return false;
+                }
+              }
+
+              currentCareerFixture = getNextCareerFixture();
+              if (!currentCareerFixture || String(currentCareerFixture.date) !== String(api.state.date)) {
+                console.warn("TacticForge: next fixture is not available on the current matchday.");
+                return false;
+              }
+              careerFixtureFinalized = false;
+              showPreMatchHub(false, false);
+              return true;
+            }
+
             var nextEventButton = document.getElementById("nextEvent");
             if (nextEventButton) {
               nextEventButton.addEventListener("click", function (ev) {
-                var api = window.TFGame;
-                var state = api && api.state;
-                var clubId = state && state.managedClubId;
-                var today = state && String(state.date || "");
-                var fixtures = state && state.schedule ? Object.values(state.schedule).flat() : [];
-                var fixtureToday = fixtures.some(function (match) {
-                  return !match.played && match.date === today &&
-                    (match.homeId === clubId || match.awayId === clubId);
-                });
-                if (!fixtureToday) {
-                  ev.preventDefault();
-                  ev.stopImmediatePropagation();
-                  nextEventButton.hidden = true;
-                  nextEventButton.disabled = true;
-                  return;
-                }
                 ev.preventDefault();
-                ev.stopImmediatePropagation();
-                showPreMatchHub(true, false);
+                ev.stopPropagation();
+                if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+                if (!openNextCareerMatch()) {
+                  var fixture = getNextCareerFixture();
+                  nextEventButton.hidden = !fixture;
+                  nextEventButton.disabled = !fixture;
+                }
               }, true);
             }
 
@@ -6357,7 +6391,12 @@ jobs:
               'liveSidePanel.className = "tf-live-side-panel"',
               'livePitchColumn.appendChild(canvas)',
               'liveSidePanel.appendChild(liveSideNode)',
-              'if (liveSidePanel) liveSidePanel.scrollTop = 0;'
+              'if (liveSidePanel) liveSidePanel.scrollTop = 0;',
+              'function openNextCareerMatch()',
+              'api.advanceToDate(targetDate)',
+              'showPreMatchHub(false, false)',
+              'nextDay.style.display = "inline-flex"',
+              'nextDay.disabled = false'
           ):
               if match_ui_marker not in html:
                   raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
@@ -6386,6 +6425,10 @@ jobs:
               raise SystemExit("Training simulation is not limited to one session per weekday.")
           if "advanceToDate:advanceToDate" not in final_app_js:
               raise SystemExit("Batched calendar advancement API is missing from the game.")
+          if "matchButton.disabled=!fixture" not in final_app_js:
+              raise SystemExit("Next Match remains disabled before the actual matchday.")
+          if "matchButton.textContent=isMatchDay?'Открыть матч':'Перейти к матчу'" not in final_app_js:
+              raise SystemExit("Next Match does not provide a clear jump-to-match action.")
           profile_js = (assets / "tf-manager-profile.js").read_text(encoding="utf-8")
           if "Отпуск остановлен: сегодня матч вашей команды." not in profile_js:
               raise SystemExit("Manager vacation does not stop with a clear message at the managed club matchday.")

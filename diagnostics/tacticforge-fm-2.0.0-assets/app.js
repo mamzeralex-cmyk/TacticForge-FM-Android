@@ -568,10 +568,11 @@ function renderHome(){
   const matchButton=$('nextEvent');
   if(matchButton){
     matchButton.hidden=!fixture;
-    matchButton.disabled=!isMatchDay;
-    matchButton.textContent=isMatchDay?'Открыть матч':'Следующий матч';
+    matchButton.disabled=!fixture;
+    matchButton.textContent=isMatchDay?'Открыть матч':'Перейти к матчу';
+    matchButton.title=isMatchDay?'Открыть предматчевый центр':'Перейти к дате ближайшего матча';
     matchButton.setAttribute('aria-label',isMatchDay?'Открыть предматчевый центр':
-      'Ближайший матч · '+(fixture?fmtDate(fixture.date):'нет запланированных матчей'));
+      'Перейти к ближайшему матчу · '+(fixture?fmtDate(fixture.date):'нет запланированных матчей'));
     matchButton.dataset.matchDate=fixture?fixture.date:'';
   }
   const details=$('tfNextMatchContent');

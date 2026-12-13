@@ -159,4 +159,17 @@ const advancedAfterMatch = vm.runInContext('advanceToDate("2026-09-12")', contex
 assert.equal(advancedAfterMatch, true, 'Batch advancement should resume after the managed fixture is played.');
 assert.equal(state.date, '2026-09-12', 'The calendar did not continue after match completion.');
 
-console.log('MANAGED MATCH PROTECTION TEST PASSED: own fixtures cannot be auto-scored or skipped; other fixtures resume after the user match.');
+// The home-screen "Перейти к матчу" action reaches the next managed
+// fixture date in one operation without auto-playing the fixture.
+const nextManaged = {
+  id: 'manager-fixture-next', leagueId: 'league-a', date: '2026-09-15',
+  homeId: 'manager', awayId: 'rival', played: false,
+  homeGoals: null, awayGoals: null
+};
+state.schedule['league-a'].push(nextManaged);
+const jumpedToNextMatch = vm.runInContext('nextMatch()', context);
+assert.equal(jumpedToNextMatch, true, 'Jump-to-match should reach the next managed fixture date.');
+assert.equal(state.date, '2026-09-15', 'Jump-to-match did not stop on the next fixture date.');
+assert.equal(nextManaged.played, false, 'Jump-to-match must not auto-play the managed fixture.');
+
+console.log('MANAGED MATCH PROTECTION TEST PASSED: daily advance stops for managed fixtures; jump-to-match reaches the fixture date without auto-playing it.');
