@@ -198,8 +198,8 @@
 
     this.score = { home: 0, away: 0 };
     this.stats = {
-      home: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionSeconds: 0 },
-      away: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionSeconds: 0 }
+      home: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionSeconds: 0, dribblesAttempted: 0, dribblesCompleted: 0, dribblesLost: 0 },
+      away: { shots: 0, onTarget: 0, passes: 0, saves: 0, possessionSeconds: 0, dribblesAttempted: 0, dribblesCompleted: 0, dribblesLost: 0 }
     };
 
     this.matchSeconds = 0;
@@ -544,6 +544,9 @@
           offTarget: Math.max(0, this.stats.home.shots - this.stats.home.onTarget),
           passes: this.stats.home.passes,
           saves: this.stats.home.saves,
+          dribblesAttempted: this.stats.home.dribblesAttempted,
+          dribblesCompleted: this.stats.home.dribblesCompleted,
+          dribblesLost: this.stats.home.dribblesLost,
           possession: homePoss
         },
         away: {
@@ -552,6 +555,9 @@
           offTarget: Math.max(0, this.stats.away.shots - this.stats.away.onTarget),
           passes: this.stats.away.passes,
           saves: this.stats.away.saves,
+          dribblesAttempted: this.stats.away.dribblesAttempted,
+          dribblesCompleted: this.stats.away.dribblesCompleted,
+          dribblesLost: this.stats.away.dribblesLost,
           possession: awayPoss
         }
       }
@@ -1272,9 +1278,21 @@
       player.decisions = tfSkill(template.decisions, player.rating);
       player.technique = tfSkill(template.technique, player.rating);
       player.dribbling = tfSkill(template.dribbling, player.technique);
+      player.acceleration = tfSkill(template.acceleration, player.pace);
+      player.agility = tfSkill(template.agility, player.dribbling);
+      player.balance = tfSkill(template.balance, player.dribbling);
+      player.flair = tfSkill(template.flair, player.technique);
+      player.anticipation = tfSkill(template.anticipation, player.positioning);
       player.tackling = tfSkill(template.tackling, player.rating);
       player.positioning = tfSkill(template.positioning, player.rating);
       player.offBall = tfSkill(template.offBall, player.positioning);
+      player.dribbleCooldownUntil = 0;
+      player.dribbleBurstUntil = 0;
+      player.dribbleTargetX = player.x;
+      player.dribbleTargetY = player.y;
+      player.dribbleMovesAttempted = 0;
+      player.dribbleMovesCompleted = 0;
+      player.dribblesFaced = 0;
       player.firstTouch = tfSkill(template.firstTouch, player.technique);
       player.composure = tfSkill(template.composure, player.rating);
       player.stamina = tfSkill(template.stamina, 75);
@@ -1308,6 +1326,18 @@
     replacement.decisions = tfSkill(incoming.decisions, oldProfile.decisions);
     replacement.technique = tfSkill(incoming.technique, oldProfile.technique);
     replacement.dribbling = tfSkill(incoming.dribbling, oldProfile.dribbling);
+    replacement.acceleration = tfSkill(incoming.acceleration, oldProfile.acceleration);
+    replacement.agility = tfSkill(incoming.agility, oldProfile.agility);
+    replacement.balance = tfSkill(incoming.balance, oldProfile.balance);
+    replacement.flair = tfSkill(incoming.flair, oldProfile.flair);
+    replacement.anticipation = tfSkill(incoming.anticipation, oldProfile.anticipation);
+    replacement.dribbleCooldownUntil = 0;
+    replacement.dribbleBurstUntil = 0;
+    replacement.dribbleTargetX = replacement.x;
+    replacement.dribbleTargetY = replacement.y;
+    replacement.dribbleMovesAttempted = 0;
+    replacement.dribbleMovesCompleted = 0;
+    replacement.dribblesFaced = 0;
     replacement.tackling = tfSkill(incoming.tackling, oldProfile.tackling);
     replacement.positioning = tfSkill(incoming.positioning, oldProfile.positioning);
     replacement.offBall = tfSkill(incoming.offBall, oldProfile.offBall);
@@ -1591,6 +1621,119 @@
     return true;
   };
 
+  MatchEngine.prototype.attemptDribbleMove = function (carrier, defender, pressureDistance) {
+    if (!carrier || !defender || carrier.side === defender.side ||
+        carrier.role === "GK" || this.ball.ownerId !== carrier.id) return false;
+
+    var attacking = (carrier.dribbling * 0.32) +
+      (carrier.technique * 0.18) +
+      (carrier.agility * 0.15) +
+      (carrier.balance * 0.09) +
+      (carrier.flair * 0.12) +
+      (carrier.decisions * 0.08) +
+      (carrier.acceleration * 0.06);
+    var defending = (defender.tackling * 0.32) +
+      (defender.positioning * 0.19) +
+      (defender.anticipation * 0.16) +
+      (defender.strength * 0.12) +
+      (defender.pace * 0.08) +
+      (defender.workRate * 0.07) +
+      (defender.balance * 0.06);
+    var pressureModifier = clamp(((Number(pressureDistance) || 42) - 42) * 0.0012, -0.035, 0.035);
+    var successChance = clamp(0.49 + (attacking - defending) * 0.006 + pressureModifier, 0.18, 0.84);
+    var moveName = "Финт корпусом";
+    if (carrier.dribbling >= 88 && carrier.technique >= 86 && carrier.flair >= 86) {
+      moveName = "Эластико";
+    } else if (carrier.technique >= 84 && carrier.agility >= 82 && carrier.flair >= 78) {
+      moveName = "Рулетка";
+    } else if (carrier.dribbling >= 74 && carrier.technique >= 74) {
+      moveName = "Степовер";
+    } else if (carrier.acceleration >= 80 && carrier.pace >= 78) {
+      moveName = "Резкий рывок";
+    }
+
+    var direction = carrier.side === "home" ? 1 : -1;
+    var forwardDistance = clamp(31 + (carrier.acceleration - 55) * 0.28, 27, 46);
+    var lateralDistance = clamp(27 + (carrier.agility - 55) * 0.22, 24, 40);
+    var targetX = clamp(carrier.x + direction * forwardDistance,
+      this.padX + 18, this.padX + this.pitchWidth - 18);
+    var candidates = [
+      clamp(carrier.y - lateralDistance, this.padY + 18, this.padY + this.pitchHeight - 18),
+      clamp(carrier.y + lateralDistance, this.padY + 18, this.padY + this.pitchHeight - 18)
+    ];
+    var bestY = candidates[0];
+    var bestSpace = -Infinity;
+    for (var i = 0; i < candidates.length; i += 1) {
+      var candidatePoint = { x: targetX, y: candidates[i] };
+      var nearestSpace = this.players.filter(function (player) {
+        return player.side !== carrier.side && player.role !== "GK";
+      }).reduce(function (minimum, opponent) {
+        return Math.min(minimum, dist(candidatePoint, opponent));
+      }, 999);
+      var boundarySpace = Math.min(candidates[i] - this.padY,
+        this.padY + this.pitchHeight - candidates[i]);
+      var laneScore = nearestSpace + boundarySpace * 0.12;
+      if (laneScore > bestSpace) {
+        bestSpace = laneScore;
+        bestY = candidates[i];
+      }
+    }
+    var from = { x: carrier.x, y: carrier.y };
+    var to = { x: targetX, y: bestY };
+    var sideStats = this.stats[carrier.side];
+    sideStats.dribblesAttempted += 1;
+    carrier.dribbleMovesAttempted = (carrier.dribbleMovesAttempted || 0) + 1;
+    defender.dribblesFaced = (defender.dribblesFaced || 0) + 1;
+    carrier.dribbleCooldownUntil = this.matchSeconds + clamp(19 - carrier.flair * 0.055, 13, 17);
+
+    if (Math.random() < successChance) {
+      sideStats.dribblesCompleted += 1;
+      carrier.dribbleMovesCompleted = (carrier.dribbleMovesCompleted || 0) + 1;
+      carrier.dribbleTargetX = to.x;
+      carrier.dribbleTargetY = to.y;
+      carrier.dribbleBurstUntil = this.matchSeconds + clamp(7.5 + carrier.acceleration * 0.025, 8, 10);
+      carrier.targetX = to.x;
+      carrier.targetY = to.y;
+      this.ball.x = from.x;
+      this.ball.y = from.y;
+      this.dribbleTimer = 0.05;
+      this.actionCooldown = 0.06;
+      this.emitFx({
+        type: "dribble",
+        from: from,
+        to: to,
+        player: carrier,
+        moveName: moveName,
+        success: true
+      });
+      this.recordEvent(this.getMinute() + "' " + moveName + ": " +
+        carrier.name + " обыгрывает " + defender.name + "!");
+      return true;
+    }
+
+    var turnoverChance = clamp(0.24 + (defending - attacking) * 0.009, 0.12, 0.66);
+    this.emitFx({
+      type: "dribble-failed",
+      from: from,
+      to: to,
+      player: carrier,
+      moveName: moveName,
+      success: false
+    });
+    if (Math.random() < turnoverChance) {
+      sideStats.dribblesLost += 1;
+      this.ball.ownerId = defender.id;
+      this.dribbleTimer = 0;
+      this.actionCooldown = 0.42;
+      this.recordEvent(this.getMinute() + "' Потеря после финта: " +
+        carrier.name + " — отбор " + defender.name);
+    } else {
+      this.actionCooldown = 0.18;
+      this.recordEvent(this.getMinute() + "' Неудачный финт: " + carrier.name);
+    }
+    return true;
+  };
+
   MatchEngine.prototype.resolveBallArrival = function () {
     var action = this.pendingAction;
     this.pendingAction = null;
@@ -1742,20 +1885,59 @@
       return;
     }
 
-    var ballControl = (owner.dribbling * 0.48 + owner.firstTouch * 0.30 +
-      owner.pace * 0.22) / 100;
+    var activeDribbleBurst = owner.dribbleBurstUntil > this.matchSeconds;
+    if (!activeDribbleBurst && closestOpponent &&
+        pressureDistance >= 20 && pressureDistance <= 76 &&
+        directionX * (closestOpponent.x - owner.x) > -30 &&
+        this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
+        this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
+      var dribbleRate = 0.0035 +
+        (owner.dribbling - 50) * 0.000045 +
+        (owner.flair - 50) * 0.000025 +
+        (owner.agility - 50) * 0.000015;
+      if (owner.role === "LW" || owner.role === "RW" || owner.role === "LM" ||
+          owner.role === "RM" || owner.role === "CAM" || owner.role === "ST") {
+        dribbleRate += 0.001;
+      }
+      if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
+      var dribbleInstructions = this.tactics[owner.side] &&
+        this.tactics[owner.side].instructions
+        ? this.tactics[owner.side].instructions.attack || {}
+        : {};
+      if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.35;
+      else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
+      dribbleRate = clamp(dribbleRate, 0.0015, 0.012);
+      var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
+      if (Math.random() < dribbleAttemptChance) {
+        this.attemptDribbleMove(owner, closestOpponent, pressureDistance);
+        return;
+      }
+    }
+
+    var ballControl = (owner.dribbling * 0.42 + owner.firstTouch * 0.22 +
+      owner.technique * 0.16 + owner.balance * 0.10 + owner.pace * 0.10) / 100;
     var dribblePush = (isDefenderRole(owner.role) ? 54 : 94) *
-      profile.forwardBias * (0.78 + ballControl * 0.34);
+      profile.forwardBias * (0.76 + ballControl * 0.38);
     var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 18;
     if (closestOpponent && pressureDistance < 48) {
       lateralAvoid += closestOpponent.y > owner.y ? -36 : 36;
     }
-    owner.targetX = clamp(owner.x + directionX * dribblePush,
-      this.padX + 24, this.padX + this.pitchWidth - 24);
-    owner.targetY = clamp(owner.y + directionY * 25 + lateralAvoid,
-      this.padY + 22, this.padY + this.pitchHeight - 22);
-    this.ball.x = owner.x + directionX * 11;
-    this.ball.y = owner.y + directionY * 11;
+    if (activeDribbleBurst) {
+      owner.targetX = owner.dribbleTargetX;
+      owner.targetY = owner.dribbleTargetY;
+      var burstDx = owner.targetX - owner.x;
+      var burstDy = owner.targetY - owner.y;
+      var burstLength = Math.hypot(burstDx, burstDy) || 1;
+      this.ball.x = owner.x + burstDx / burstLength * 11;
+      this.ball.y = owner.y + burstDy / burstLength * 11;
+    } else {
+      owner.targetX = clamp(owner.x + directionX * dribblePush,
+        this.padX + 24, this.padX + this.pitchWidth - 24);
+      owner.targetY = clamp(owner.y + directionY * 25 + lateralAvoid,
+        this.padY + 22, this.padY + this.pitchHeight - 22);
+      this.ball.x = owner.x + directionX * 11;
+      this.ball.y = owner.y + directionY * 11;
+    }
     this.dribbleTimer += dt;
 
     if (this.actionCooldown > 0) return;
@@ -2081,7 +2263,10 @@
         var endurance=clamp((player.stamina||70)/100,0.25,1);
         var fatigueFactor=clamp(1-matchProgress*(1-endurance)*0.85,0.72,1);
         var pressSpeedFactor = pressIndex === 0 && !hasTeamBall ? 1.18 : 1;
-        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*pressSpeedFactor*dt);
+        var dribbleBurstFactor = player.id === self.ball.ownerId &&
+          player.dribbleBurstUntil > self.matchSeconds
+          ? clamp(1 + ((player.acceleration || 65) - 65) * 0.0025, 1, 1.13) : 1;
+        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*pressSpeedFactor*dribbleBurstFactor*dt);
         player.x+=(moveX/moveDistance)*stepDistance;player.y+=(moveY/moveDistance)*stepDistance;
       }
     });
@@ -2191,10 +2376,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.16.0-attacking-support-runs";
+  MatchEngine.prototype.aiVersion = "0.17.0-attribute-driven-dribbling";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.16.0-attacking-support-runs";
+  global.TacticForgeMatchEngine.version = "0.17.0-attribute-driven-dribbling";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
