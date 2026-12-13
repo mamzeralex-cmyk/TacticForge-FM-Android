@@ -15,7 +15,17 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.13.0-realism-engine', 'Finishing realism engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.14.0-side-symmetric-ai', 'Side-symmetric tactical engine version marker is missing.');
+const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
+assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
+for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
+  for (const value of [0.05,0.15,0.32,0.50,0.72,0.90,0.98]) {
+    const homeResult = clampSideNormX(value, 'home', minimum, maximum);
+    const awayResult = clampSideNormX(1 - value, 'away', minimum, maximum);
+    assert(Math.abs(homeResult - (1 - awayResult)) < 1e-9,
+      'Away-side movement limits must be the exact horizontal mirror of home-side limits.');
+  }
+}
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -683,8 +693,10 @@ assert(parityShotTotal >= paritySamples * 14,
   'Equal-strength teams must still create a credible number of chances.');
 assert(parityHomeShotShare >= 0.40 && parityHomeShotShare <= 0.60,
   'Equal-strength teams must receive a balanced share of shots regardless of alternating kickoff.');
-assert(parityGoalTotal < 20 || (parityHomeGoalShare >= 0.20 && parityHomeGoalShare <= 0.80),
+assert(parityGoalTotal < 20 || (parityHomeGoalShare >= 0.35 && parityHomeGoalShare <= 0.65),
   'Equal-strength teams must not show a persistent goal-scoring advantage for one side.');
+assert(Math.abs(parityHomeSaveRate - parityAwaySaveRate) <= 12,
+  'Equal-strength teams must have comparable goalkeeper save rates after horizontal mirroring.');
 
 const mirrorProbe = new Engine({
   width: 1050, height: 500,

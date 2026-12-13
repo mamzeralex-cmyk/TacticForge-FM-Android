@@ -109,6 +109,12 @@
     return Math.max(min, Math.min(max, val));
   }
 
+  function clampSideNormX(value, side, min, max) {
+    return side === "away"
+      ? clamp(value, 1 - max, 1 - min)
+      : clamp(value, min, max);
+  }
+
   function dist(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
@@ -1803,8 +1809,14 @@
           var receiver=receivers[Math.min(i-1,receivers.length-1)];
           var laneX=receiver.x-self.ball.x,laneY=receiver.y-self.ball.y;
           var laneLength=Math.hypot(laneX,laneY)||1;
-          var perpendicularX=-laneY/laneLength,perpendicularY=laneX/laneLength;
-          var sideOffset=i%2===1?-24:24;
+          var direction = side === "home" ? 1 : -1;
+          var perpendicularX = -direction * laneY / laneLength;
+          var perpendicularY = Math.abs(laneX) / laneLength;
+          var sideOffset = i % 2 === 1 ? -24 : 24;
+          if (sideOffset < 0) {
+            perpendicularX = -perpendicularX;
+            perpendicularY = -perpendicularY;
+          }
           var laneCoverDistance = Math.max(64, laneLength * 0.48);
           pressCoverTargetsBySide[side][presser.id] = {
             x: self.ball.x + (laneX / laneLength) * laneCoverDistance + perpendicularX * sideOffset,
@@ -1845,18 +1857,18 @@
         player.targetX = keeperX;
         player.targetY = keeperY;
       } else if (player.id !== self.ball.ownerId) {
-        var zoneNormX = clamp(player.baseNormX + (hasTeamBall
+        var zoneNormX = clampSideNormX(player.baseNormX + (hasTeamBall
           ? profile.attackShiftX * direction
-          : -profile.defenseShiftX * direction), 0.12, 0.90);
+          : -profile.defenseShiftX * direction), side, 0.12, 0.90);
         var zoneNormY = clamp(player.baseNormY + shiftY, 0.10, 0.90);
 
         if (hasTeamBall) {
           if (isAttackerRole(player.role)) {
-            zoneNormX = clamp(zoneNormX * 0.62 +
-              (ballNormX + direction * 0.07) * 0.38, 0.13, 0.91);
+            zoneNormX = clampSideNormX(zoneNormX * 0.62 +
+              (ballNormX + direction * 0.07) * 0.38, side, 0.13, 0.91);
           } else if (isMidfielderRole(player.role)) {
-            zoneNormX = clamp(zoneNormX * 0.74 +
-              (ballNormX - direction * 0.045) * 0.26, 0.12, 0.88);
+            zoneNormX = clampSideNormX(zoneNormX * 0.74 +
+              (ballNormX - direction * 0.045) * 0.26, side, 0.12, 0.88);
           }
 
           if (player.role === "ST") {
@@ -1866,8 +1878,8 @@
             var safeRunX = offsideLine - direction * 20;
             if (direction > 0) runTargetX = Math.min(runTargetX, safeRunX);
             else runTargetX = Math.max(runTargetX, safeRunX);
-            var runNormX = clamp((runTargetX - self.padX) / self.pitchWidth, 0.13, 0.91);
-            zoneNormX = clamp(zoneNormX * 0.30 + runNormX * 0.70, 0.13, 0.91);
+            var runNormX = clampSideNormX((runTargetX - self.padX) / self.pitchWidth, side, 0.13, 0.91);
+            zoneNormX = clampSideNormX(zoneNormX * 0.30 + runNormX * 0.70, side, 0.13, 0.91);
           }
 
           if (isWide) {
@@ -1877,7 +1889,7 @@
           }
 
           if (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") {
-            zoneNormX = clamp(ballNormX + direction * 0.045, 0.14, 0.88);
+            zoneNormX = clampSideNormX(ballNormX + direction * 0.045, side, 0.14, 0.88);
             zoneNormY = zoneNormY * 0.45 + ballNormY * 0.55;
           }
 
@@ -1889,21 +1901,21 @@
           if (isMezzala) {
             var halfSpace=player.baseNormY<0.5?0.32:0.68;
             zoneNormY=zoneNormY*0.42+halfSpace*0.58;
-            zoneNormX=clamp(zoneNormX+direction*0.035,0.12,0.90);
+            zoneNormX=clampSideNormX(zoneNormX+direction*0.035,side,0.12,0.90);
           }
-          if (isBoxToBox) zoneNormX=clamp(zoneNormX*0.58+(ballNormX+direction*0.08)*0.42,0.12,0.90);
+          if (isBoxToBox) zoneNormX=clampSideNormX(zoneNormX*0.58+(ballNormX+direction*0.08)*0.42,side,0.12,0.90);
           if (isDeepPlaymaker||isAnchor) {
             var screenDistance=isAnchor?0.13:0.085;
             var supportX=ballNormX-direction*screenDistance;
-            zoneNormX=clamp(zoneNormX*0.58+supportX*0.42,0.12,0.88);
+            zoneNormX=clampSideNormX(zoneNormX*0.58+supportX*0.42,side,0.12,0.88);
             zoneNormY=zoneNormY*0.72+0.5*0.28;
           }
           if (isAdvancedPlaymaker) {
-            zoneNormX=clamp(zoneNormX*0.56+(ballNormX+direction*0.06)*0.44,0.14,0.90);
+            zoneNormX=clampSideNormX(zoneNormX*0.56+(ballNormX+direction*0.06)*0.44,side,0.14,0.90);
             zoneNormY=zoneNormY*0.58+ballNormY*0.42;
           }
           if (isTargetForward&&player.role==="ST") {
-            zoneNormX=clamp(zoneNormX*0.70+(ballNormX+direction*0.035)*0.30,0.13,0.90);
+            zoneNormX=clampSideNormX(zoneNormX*0.70+(ballNormX+direction*0.035)*0.30,side,0.13,0.90);
             zoneNormY=zoneNormY*0.65+0.5*0.35;
           }
 
@@ -1912,7 +1924,7 @@
               (profile.overlap === "left" && wingSide === "left") ||
               (profile.overlap === "right" && wingSide === "right");
             if (canOverlap && direction * (ballNormX - player.baseNormX) > -0.02) {
-              zoneNormX = clamp(zoneNormX + direction * 0.075, 0.12, 0.91);
+              zoneNormX = clampSideNormX(zoneNormX + direction * 0.075, side, 0.12, 0.91);
               zoneNormY = player.baseNormY < 0.5 ? 0.13 : 0.87;
             }
           }
@@ -1925,13 +1937,13 @@
             var forwardLimit = line - direction * 18;
             var targetX = self.padX + zoneNormX * self.pitchWidth;
             if (direction * (targetX - forwardLimit) > 0) {
-              zoneNormX = clamp((forwardLimit - self.padX) / self.pitchWidth, 0.12, 0.91);
+              zoneNormX = clampSideNormX((forwardLimit - self.padX) / self.pitchWidth, side, 0.12, 0.91);
             }
           }
         } else {
           var lineShift = profile.lineHeight === 0.72 ? 0.035 :
             (profile.lineHeight === 0.30 ? -0.055 : 0);
-          zoneNormX = clamp(zoneNormX + direction * lineShift, 0.11, 0.83);
+          zoneNormX = clampSideNormX(zoneNormX + direction * lineShift, side, 0.11, 0.83);
           zoneNormY = 0.5 + (zoneNormY - 0.5) *
             (1 - profile.defensiveCompactness * 0.48) +
             (ballNormY - 0.5) * profile.lateralShiftY * 0.28;
@@ -1943,7 +1955,7 @@
             zoneNormY = zoneNormY * 0.44 + (ballNormY * 0.42 + 0.07) * 0.56;
           }
           if (isDefenderRole(player.role)) {
-            zoneNormX = clamp(zoneNormX - direction * 0.025, 0.10, 0.82);
+            zoneNormX = clampSideNormX(zoneNormX - direction * 0.025, side, 0.10, 0.82);
           }
         }
 
@@ -2109,9 +2121,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.13.0-realism-engine";
+  MatchEngine.prototype.aiVersion = "0.14.0-side-symmetric-ai";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.13.0-realism-engine";
+  global.TacticForgeMatchEngine.version = "0.14.0-side-symmetric-ai";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
+  global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
 })(typeof window !== "undefined" ? window : globalThis);
