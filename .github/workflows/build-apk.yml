@@ -8287,6 +8287,7 @@ jobs:
               'id="tfPostMatchNextMatch"',
               'function renderPostMatchReport(snapshot)',
               'renderPostMatchReport(snapshot)',
+              'renderPostMatchReport(engine.getSnapshot())',
               'function returnToPostMatchPitch()',
               'id="tfPrematchStarters"',
               'id="tfPrematchBench"',
