@@ -2933,17 +2933,71 @@ jobs:
               #tf-live-stage #tfLiveAway { font-size:8px !important; }
               #tf-live-stage .tf-cm-status { font-size:6px !important; }
             }
+            /* Phone landscape: pitch and controls remain visible side by side. */
             @media (orientation:landscape) and (max-width:799px) {
-              #tf-career-match-modal.tf-live-mode .tf-cm-actions {
-                right:3px !important;
-                gap:2px !important;
+              #tf-career-match-modal.tf-live-mode .tf-cm-actions { right:3px !important; gap:2px !important; }
+              #tf-career-match-modal.tf-live-mode .tf-cm-actions button { min-height:19px !important; padding:2px 5px !important; font-size:8px !important; }
+              #tf-live-stage { position:relative !important; min-height:0 !important; overflow:hidden !important; }
+              #tf-live-stage .tf-cm-bar { min-height:27px !important; padding-right:148px !important; gap:3px !important; }
+              #tf-live-stage .tf-live-scroll-area {
+                display:grid !important; grid-template-columns:minmax(0,1.25fr) minmax(168px,.9fr) !important;
+                grid-template-rows:minmax(0,1fr) !important; align-items:stretch !important; gap:0 6px !important;
+                width:100% !important; height:100% !important; min-height:0 !important; overflow:hidden !important;
               }
-              #tf-career-match-modal.tf-live-mode .tf-cm-actions button {
-                padding:1px 3px !important;
-                font-size:7px !important;
+              #tf-live-stage .tf-live-pitch-column {
+                position:relative !important; grid-column:1 !important; grid-row:1 !important; display:flex !important;
+                flex-direction:column !important; align-self:stretch !important; justify-content:center !important;
+                height:100% !important; min-height:0 !important; padding:17px 3px !important; border-radius:9px !important;
+                background:linear-gradient(180deg,#172c3c 0%,#102b3c 18%,#0d4b39 19%,#0d4b39 81%,#102b3c 82%,#172c3c 100%) !important;
+                box-shadow:inset 0 0 0 1px rgba(151,190,209,.25),0 5px 16px rgba(0,0,0,.24) !important; overflow:hidden !important;
               }
-              #tf-live-stage .tf-cm-bar { padding-right:132px !important; }
+              #tf-live-stage .tf-live-pitch-column::before,#tf-live-stage .tf-live-pitch-column::after {
+                position:absolute !important; left:3px !important; right:3px !important; height:13px !important;
+                display:flex !important; align-items:center !important; justify-content:center !important;
+                color:#d5e4ed !important; font-size:6px !important; font-weight:900 !important; letter-spacing:.16em !important;
+                text-shadow:0 1px 2px #07111b !important; background-color:#20394b !important;
+                background-image:radial-gradient(circle,rgba(218,235,246,.8) 0 1px,transparent 1.4px),linear-gradient(90deg,#20394b,#35536a,#20394b) !important;
+                background-size:7px 6px,100% 100% !important; border:1px solid rgba(164,196,216,.2) !important;
+                border-radius:4px !important; z-index:2 !important; pointer-events:none !important;
+              }
+              #tf-live-stage .tf-live-pitch-column::before { content:"ТРИБУНЫ · HOME END" !important; top:2px !important; }
+              #tf-live-stage .tf-live-pitch-column::after { content:"СТАДИОН · SUPPORTERS" !important; bottom:2px !important; }
+              #tf-live-stage .tf-live-pitch-column #tfCareerCanvas {
+                position:relative !important; z-index:1 !important; display:block !important; flex:0 1 auto !important;
+                width:100% !important; height:auto !important; max-width:100% !important; max-height:100% !important;
+                aspect-ratio:2.1 / 1 !important; object-fit:contain !important;
+              }
+              #tf-live-stage .tf-live-side-panel {
+                grid-column:2 !important; grid-row:1 !important; align-self:stretch !important; width:100% !important;
+                height:100% !important; max-height:100% !important; min-height:0 !important; padding:0 3px 7px 0 !important;
+                gap:5px !important; overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior:contain !important;
+                scrollbar-width:thin !important;
+              }
+              #tf-live-stage .tf-live-side-panel > * { min-width:0 !important; }
+              #tf-live-stage #tfLiveBench,#tf-live-stage #tfSelectedPlayerInfo,#tf-live-stage #tfLiveControlDrawer { margin:0 !important; }
+              #tf-live-stage #tfLiveStats { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:4px !important; margin:0 !important; padding:6px !important; }
+              #tf-live-stage #tfLiveStats span { min-width:0 !important; font-size:9px !important; line-height:1.2 !important; }
+              #tf-live-stage #tfLiveLog { max-height:76px !important; margin:0 !important; overflow-y:auto !important; }
             }
+            #tf-live-stage .tf-live-bench { padding:6px 7px !important; border:1px solid rgba(107,158,190,.28) !important; border-radius:7px !important; background:linear-gradient(115deg,#102b40,#0c1c2d) !important; }
+            #tf-live-stage .tf-live-bench-title { margin-bottom:5px !important; color:#83a9c5 !important; font-size:8px !important; font-weight:950 !important; letter-spacing:.12em !important; }
+            #tf-live-stage .tf-live-bench-list { display:flex !important; flex-wrap:wrap !important; gap:4px !important; }
+            #tf-live-stage .tf-live-bench-player { padding:3px 5px !important; border:1px solid rgba(104,160,192,.24) !important; border-radius:5px !important; background:#172f43 !important; color:#d5e7f5 !important; font-size:8px !important; font-weight:800 !important; }
+            #tf-live-stage .tf-live-bench-empty { color:#8ca7bb !important; font-size:8px !important; }
+            #tfPlayerProfileOverlay { position:absolute !important; inset:0 !important; z-index:40 !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:12px !important; background:rgba(3,10,18,.82) !important; backdrop-filter:blur(5px) !important; }
+            #tfPlayerProfileOverlay.hidden { display:none !important; }
+            #tfPlayerProfileOverlay .tf-player-profile-card { width:min(440px,96%) !important; max-height:92% !important; overflow-y:auto !important; padding:14px !important; border:1px solid rgba(100,166,205,.38) !important; border-radius:12px !important; background:linear-gradient(145deg,#142c42,#091725) !important; box-shadow:0 18px 55px rgba(0,0,0,.55) !important; color:#e7f1fa !important; }
+            #tfPlayerProfileOverlay .tf-player-profile-head { display:flex !important; align-items:flex-start !important; gap:10px !important; }
+            #tfPlayerProfileOverlay .tf-player-shirt { display:flex !important; flex:0 0 42px !important; width:42px !important; height:48px !important; align-items:center !important; justify-content:center !important; border:1px solid rgba(123,191,224,.4) !important; border-radius:9px !important; background:linear-gradient(145deg,#276080,#17364e) !important; color:#fff !important; font-size:17px !important; font-weight:950 !important; }
+            #tfPlayerProfileOverlay .tf-player-profile-name { flex:1 1 auto !important; min-width:0 !important; font-size:16px !important; font-weight:950 !important; line-height:1.2 !important; }
+            #tfPlayerProfileOverlay .tf-player-profile-meta { margin-top:4px !important; color:#9bb6cb !important; font-size:9px !important; font-weight:750 !important; }
+            #tfPlayerProfileOverlay #tfPlayerProfileClose { flex:0 0 auto !important; min-width:30px !important; min-height:30px !important; border:1px solid rgba(135,175,205,.3) !important; border-radius:7px !important; background:#203b52 !important; color:#fff !important; font-size:16px !important; }
+            #tfPlayerProfileOverlay .tf-player-profile-rating { margin:12px 0 8px !important; padding:8px 10px !important; border-radius:7px !important; background:rgba(38,105,130,.2) !important; color:#aee8dc !important; font-size:11px !important; font-weight:900 !important; }
+            #tfPlayerProfileOverlay .tf-player-profile-stats { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:6px !important; }
+            #tfPlayerProfileOverlay .tf-player-stat { display:flex !important; flex-direction:column !important; gap:3px !important; padding:7px !important; border:1px solid rgba(110,157,187,.2) !important; border-radius:7px !important; background:rgba(19,43,63,.8) !important; }
+            #tfPlayerProfileOverlay .tf-player-stat span { color:#89a7be !important; font-size:8px !important; font-weight:800 !important; }
+            #tfPlayerProfileOverlay .tf-player-stat strong { color:#eff8ff !important; font-size:13px !important; font-weight:950 !important; }
+            @media (orientation:landscape) and (max-width:799px) { #tfPlayerProfileOverlay { padding:5px !important; } #tfPlayerProfileOverlay .tf-player-profile-card { width:min(390px,94%) !important; padding:10px !important; } #tfPlayerProfileOverlay .tf-player-profile-stats { gap:4px !important; } #tfPlayerProfileOverlay .tf-player-stat { padding:5px !important; } }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -3089,6 +3143,10 @@ jobs:
                 <div id="tfSelectedPlayerInfo" class="tf-selected-player-info" aria-live="polite">
                   Нажмите на футболиста на поле, чтобы посмотреть его профиль.
                 </div>
+                <div id="tfLiveBench" class="tf-live-bench">
+                  <div class="tf-live-bench-title">СКАМЕЙКА ЗАПАСНЫХ</div>
+                  <div id="tfLiveBenchPlayers" class="tf-live-bench-list"><span class="tf-live-bench-empty">Состав загружается…</span></div>
+                </div>
                 <details id="tfLiveControlDrawer" class="tf-live-control-drawer">
                   <summary><span>УПРАВЛЕНИЕ МАТЧЕМ</span><small>Замены и тактика</small></summary>
                   <div class="tf-live-tools">
@@ -3204,6 +3262,8 @@ jobs:
             var logEl = document.getElementById("tfLiveLog");
             var canvas = document.getElementById("tfCareerCanvas");
             var selectedPlayerInfoEl = document.getElementById("tfSelectedPlayerInfo");
+            var liveBenchEl = document.getElementById("tfLiveBench");
+            var liveBenchPlayersEl = document.getElementById("tfLiveBenchPlayers");
             var subOutEl = document.getElementById("tfSubOut");
             var subInEl = document.getElementById("tfSubIn");
             var applySubBtn = document.getElementById("tfApplySub");
@@ -3244,6 +3304,79 @@ jobs:
             var substitutionsUsed = 0;
             var availableBench = [];
             var movedButtons = [];
+            var playerProfileOverlay = null;
+            var playerProfileCloseBtn = null;
+
+            function closePlayerProfile() {
+              if (playerProfileOverlay) playerProfileOverlay.classList.add("hidden");
+            }
+
+            function openPlayerProfile(player, clubName) {
+              if (!player) return;
+              if (!playerProfileOverlay) {
+                playerProfileOverlay = document.createElement("div");
+                playerProfileOverlay.id = "tfPlayerProfileOverlay";
+                playerProfileOverlay.className = "hidden";
+                playerProfileOverlay.setAttribute("role","dialog");
+                playerProfileOverlay.setAttribute("aria-modal","true");
+                playerProfileOverlay.setAttribute("aria-label","Профиль футболиста");
+                var card = document.createElement("section");
+                card.className = "tf-player-profile-card";
+                var head = document.createElement("div");
+                head.className = "tf-player-profile-head";
+                var shirt = document.createElement("div");
+                shirt.className = "tf-player-shirt";
+                shirt.id = "tfPlayerProfileNumber";
+                var identity = document.createElement("div");
+                identity.style.cssText = "flex:1;min-width:0;";
+                var name = document.createElement("div");
+                name.className = "tf-player-profile-name";
+                name.id = "tfPlayerProfileName";
+                var meta = document.createElement("div");
+                meta.className = "tf-player-profile-meta";
+                meta.id = "tfPlayerProfileMeta";
+                identity.appendChild(name); identity.appendChild(meta);
+                playerProfileCloseBtn = document.createElement("button");
+                playerProfileCloseBtn.type = "button";
+                playerProfileCloseBtn.id = "tfPlayerProfileClose";
+                playerProfileCloseBtn.setAttribute("aria-label","Закрыть профиль");
+                playerProfileCloseBtn.textContent = "×";
+                playerProfileCloseBtn.addEventListener("click",closePlayerProfile);
+                head.appendChild(shirt); head.appendChild(identity); head.appendChild(playerProfileCloseBtn);
+                var rating = document.createElement("div");
+                rating.className = "tf-player-profile-rating";
+                rating.id = "tfPlayerProfileRating";
+                var stats = document.createElement("div");
+                stats.className = "tf-player-profile-stats";
+                stats.id = "tfPlayerProfileStats";
+                card.appendChild(head); card.appendChild(rating); card.appendChild(stats);
+                playerProfileOverlay.appendChild(card);
+                playerProfileOverlay.addEventListener("click",function(event){if(event.target===playerProfileOverlay)closePlayerProfile();});
+                var stage = document.getElementById("tf-live-stage");
+                if(stage) stage.appendChild(playerProfileOverlay);
+              }
+              var playerName = String(player.name || player.role || "Футболист").trim();
+              var roleName = String(player.tacticalRole || player.role || player.slot || "—").trim();
+              playerProfileOverlay.querySelector("#tfPlayerProfileNumber").textContent = String(player.number || "—");
+              playerProfileOverlay.querySelector("#tfPlayerProfileName").textContent = playerName;
+              playerProfileOverlay.querySelector("#tfPlayerProfileMeta").textContent =
+                clubName + " · " + roleName + " · " + (player.side === "home" ? "Основной состав" : "Соперник");
+              playerProfileOverlay.querySelector("#tfPlayerProfileRating").textContent =
+                "ОБЩИЙ РЕЙТИНГ · " + Math.round(Number(player.rating) || 0);
+              var statsEl = playerProfileOverlay.querySelector("#tfPlayerProfileStats");
+              statsEl.textContent = "";
+              [["Скорость","pace"],["Пас","passing"],["Удар","shooting"],["Видение","vision"],
+               ["Техника","technique"],["Дриблинг","dribbling"],["Отбор","tackling"],
+               ["Позиция","positioning"],["Выносливость","stamina"]].forEach(function(item){
+                var stat=document.createElement("div"); stat.className="tf-player-stat";
+                var label=document.createElement("span"); label.textContent=item[0];
+                var value=document.createElement("strong"); value.textContent=String(Math.round(Number(player[item[1]])||0));
+                stat.appendChild(label); stat.appendChild(value); statsEl.appendChild(stat);
+              });
+              playerProfileOverlay.classList.remove("hidden");
+              if(playerProfileCloseBtn) playerProfileCloseBtn.focus();
+            }
+            document.addEventListener("keydown",function(event){if(event.key==="Escape")closePlayerProfile();});
 
             function handleCanvasPlayerTap(event) {
               if (!engine || !canvas || !selectedPlayerInfoEl || !engine.players) return;
@@ -3271,6 +3404,7 @@ jobs:
               selectedPlayerInfoEl.textContent = identityParts.join(" · ") +
                 " · " + clubName + " · Рейтинг " + Math.round(Number(selected.rating) || 0);
               selectedPlayerInfoEl.classList.add("is-selected");
+              openPlayerProfile(selected, clubName);
             }
             if (canvas) canvas.addEventListener("click", handleCanvasPlayerTap);
 
@@ -3831,6 +3965,22 @@ jobs:
                 subStatusEl.textContent = "Замены: " + substitutionsUsed + "/5 · запасных: " + availableBench.length;
               }
               if (applySubBtn) applySubBtn.disabled = substitutionsUsed >= 5 || !availableBench.length;
+              if (liveBenchPlayersEl) {
+                liveBenchPlayersEl.textContent = "";
+                if (!availableBench.length) {
+                  var noBench = document.createElement("span");
+                  noBench.className = "tf-live-bench-empty";
+                  noBench.textContent = "Нет доступных запасных";
+                  liveBenchPlayersEl.appendChild(noBench);
+                } else {
+                  availableBench.forEach(function(player) {
+                    var benchPlayer=document.createElement("span");
+                    benchPlayer.className="tf-live-bench-player";
+                    benchPlayer.textContent="#" + player.number + " " + player.name;
+                    liveBenchPlayersEl.appendChild(benchPlayer);
+                  });
+                }
+              }
             }
 
             function applySubstitution() {
@@ -5750,6 +5900,7 @@ jobs:
             livePitchColumn.appendChild(canvas);
             var liveSideNodes = [
               selectedPlayerInfoEl,
+              liveBenchEl,
               document.getElementById("tfLiveControlDrawer"),
               statsEl,
               logEl
@@ -6418,6 +6569,11 @@ jobs:
           for match_ui_marker in (
               'id="tfLiveControlDrawer"',
               'id="tfSelectedPlayerInfo"',
+              'id="tfLiveBenchPlayers"',
+              'function openPlayerProfile(player, clubName)',
+              'openPlayerProfile(selected, clubName)',
+              'grid-template-columns:minmax(0,1.25fr) minmax(168px,.9fr) !important;',
+              'content:"ТРИБУНЫ · HOME END" !important;',
               'function handleCanvasPlayerTap(event)',
               'canvas.addEventListener("click", handleCanvasPlayerTap)',
               'function buildTacticalMatchBench(tacticalPlan, selectedXI)',
