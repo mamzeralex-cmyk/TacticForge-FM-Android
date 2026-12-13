@@ -5738,7 +5738,7 @@ jobs:
             var livePitchColumn = document.createElement("div");
             livePitchColumn.id = "tfLivePitchColumn";
             livePitchColumn.className = "tf-live-pitch-column";
-            liveSidePanel = document.createElement("div");
+            var liveSidePanel = document.createElement("div");
             liveSidePanel.id = "tfLiveSidePanel";
             liveSidePanel.className = "tf-live-side-panel";
             liveScrollArea.appendChild(livePitchColumn);
@@ -6435,6 +6435,7 @@ jobs:
               'liveSidePanel.id = "tfLiveSidePanel"',
               'liveSidePanel.className = "tf-live-side-panel"',
               'livePitchColumn.appendChild(canvas)',
+              'var liveSidePanel = document.createElement("div")',
               'liveSidePanel.appendChild(liveSideNode)',
               'if (liveSidePanel) liveSidePanel.scrollTop = 0;',
               'function openNextCareerMatch()',
