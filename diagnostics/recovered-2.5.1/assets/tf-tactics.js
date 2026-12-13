@@ -158,9 +158,9 @@
       }
     }
 
-    // One fit tier outweighs a CA difference, so a highly rated player is not
-    // pulled into an unrelated position while a natural-position player is available.
-    return fitRank * 1000 + ability;
+    // A full fit tier outweighs the maximum combined CA contribution of the XI,
+    // so squad quality cannot compensate for a materially worse positional fit.
+    return fitRank * 10000 + ability;
   }
 
   function freshDefaults() {
