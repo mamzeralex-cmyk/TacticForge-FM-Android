@@ -8722,7 +8722,7 @@ jobs:
           }
 
           const liveScrollArea = makeNode();
-          const canvas = makeNode();
+          const canvas = Object.assign(makeNode(), { id: "tfCareerCanvas" });
           const selectedPlayerInfo = Object.assign(makeNode(), { id: "tfSelectedPlayerInfo" });
           const controlDrawer = Object.assign(makeNode(), { id: "tfLiveControlDrawer" });
           const stats = Object.assign(makeNode(), { id: "tfLiveStats" });
