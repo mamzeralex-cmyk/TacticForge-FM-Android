@@ -583,6 +583,71 @@ assert(matchFlowProbe.getSnapshot().stats.home.offTarget ===
   'Off-target attempts must be tracked separately from shots on target.');
 
 
+// Run two fully mirrored fixtures with the same frame-by-frame random stream.
+// This catches directional advantages in movement, passing, shooting and goalkeeper resolution.
+const mirrorHomeMatch = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-3-3',
+  homePlayers: team('Mirror Match A Home', 76),
+  awayPlayers: team('Mirror Match A Away', 76)
+});
+const mirrorAwayMatch = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-3-3',
+  homePlayers: team('Mirror Match B Home', 76),
+  awayPlayers: team('Mirror Match B Away', 76)
+});
+mirrorHomeMatch.assignInitialPossession('home');
+mirrorAwayMatch.assignInitialPossession('away');
+for (let frame = 0; frame < 360; frame += 1) {
+  let randomState = (0x1234ABCD + frame * 7919) >>> 0;
+  const frameRandom = Array.from({length:256}, () => {
+    randomState = (1664525 * randomState + 1013904223) >>> 0;
+    return randomState / 4294967296;
+  });
+  let randomCallsA = 0;
+  stableMath.random = () => frameRandom[randomCallsA++] ?? 0.5;
+  mirrorHomeMatch.update(0.05);
+  let randomCallsB = 0;
+  stableMath.random = () => frameRandom[randomCallsB++] ?? 0.5;
+  mirrorAwayMatch.update(0.05);
+  assert.equal(randomCallsA, randomCallsB,
+    'Mirrored match simulations must make the same number of random decisions at frame ' + frame + '.');
+
+  assert(Math.abs(mirrorHomeMatch.ball.x - (1050 - mirrorAwayMatch.ball.x)) < 1e-6,
+    'The ball path must be a horizontal mirror at frame ' + frame + '.');
+  assert(Math.abs(mirrorHomeMatch.ball.y - mirrorAwayMatch.ball.y) < 1e-6,
+    'The ball path must preserve its vertical lane at frame ' + frame + '.');
+  assert.equal(mirrorHomeMatch.score.home, mirrorAwayMatch.score.away,
+    'Mirrored home goals must match mirrored away goals at frame ' + frame + '.');
+  assert.equal(mirrorHomeMatch.score.away, mirrorAwayMatch.score.home,
+    'Mirrored away goals must match mirrored home goals at frame ' + frame + '.');
+
+  for (const playerA of mirrorHomeMatch.players) {
+    const playerB = mirrorAwayMatch.players.find((candidate) =>
+      candidate.side !== playerA.side && candidate.number === playerA.number
+    );
+    assert(playerB, 'Every mirrored player must have a matching opposite-side player.');
+    assert(Math.abs(playerA.x - (1050 - playerB.x)) < 1e-6,
+      'Player X movement must mirror for #' + playerA.number + ' at frame ' + frame + '.');
+    assert(Math.abs(playerA.y - playerB.y) < 1e-6,
+      'Player Y movement must match for #' + playerA.number + ' at frame ' + frame + '.');
+    assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 1e-6,
+      'Player X targets must mirror for #' + playerA.number + ' at frame ' + frame + '.');
+    assert(Math.abs(playerA.stamina - playerB.stamina) < 1e-6,
+      'Player stamina must mirror for #' + playerA.number + ' at frame ' + frame + '.');
+  }
+}
+stableMath.random = () => 0.37;
+console.log('MIRRORED MATCH TEST PASSED', JSON.stringify({
+  homeScore: mirrorHomeMatch.score,
+  mirroredScore: mirrorAwayMatch.score,
+  homeShots: mirrorHomeMatch.stats.home.shots,
+  mirroredAwayShots: mirrorAwayMatch.stats.away.shots,
+  awayShots: mirrorHomeMatch.stats.away.shots,
+  mirroredHomeShots: mirrorAwayMatch.stats.home.shots
+}));
+
 const calibrationOriginalRandom = stableMath.random;
 const calibrationSamples = 16;
 const calibrationTotals = {
