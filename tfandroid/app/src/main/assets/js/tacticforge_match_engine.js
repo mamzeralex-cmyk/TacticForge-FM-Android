@@ -122,7 +122,7 @@
   }
 
   function isAttackerRole(role) {
-    return role === "ST" || role === "LW" || role === "RW" || role === "CAM" || role === "LAM" || role === "RAM";
+    return role === "ST" || role === "LW" || role === "RW" || role === "LM" || role === "RM" || role === "CAM" || role === "LAM" || role === "RAM";
   }
 
   function MatchEngine(options) {
@@ -1470,14 +1470,19 @@
       return Math.min(best, dist(player, shooter));
     }, 999);
     var pressure = clamp((54 - nearest) / 54, 0, 1);
-    var shotSkill = shooter.shooting * 0.58 + shooter.composure * 0.20 +
-      shooter.technique * 0.12 + shooter.longShots * 0.10;
-    var inaccuracy = clamp(5 + (100 - shotSkill) * 0.27 + pressure * 13, 4, 32);
+    var shotQuality = this.getShotQuality(shooter);
+    var shotSkill = shooter.shooting * 0.55 + shooter.composure * 0.18 +
+      shooter.technique * 0.15 + shooter.longShots * 0.12;
+    var distancePenalty = clamp((dist(shooter, goal) / this.pitchWidth - 0.20) * 26, 0, 18);
+    // Skill, pressure and range all affect placement; shots should not automatically find the frame.
+    var inaccuracy = clamp(14 + (88 - shotSkill) * 0.42 +
+      pressure * 18 + distancePenalty, 14, 58);
     var keeperY = gk ? gk.y : this.height / 2;
     var aimSide = keeperY > goal.y ? -1 : 1;
-    var rawTargetY = goal.y + aimSide * (12 + Math.random() * 22) +
+    var targetOffset = this.goalHalfHeight * (0.38 + Math.random() * 0.62);
+    var rawTargetY = goal.y + aimSide * targetOffset +
       (Math.random() - 0.5) * inaccuracy;
-    var onTarget = Math.abs(rawTargetY - goal.y) <= this.goalHalfHeight + 4;
+    var onTarget = Math.abs(rawTargetY - goal.y) <= this.goalHalfHeight;
     if (onTarget) this.stats[shooter.side].onTarget += 1;
     var targetY = clamp(rawTargetY, goal.y - this.goalHalfHeight - 18,
       goal.y + this.goalHalfHeight + 18);
@@ -1498,7 +1503,8 @@
     this.actionCooldown = 0.62;
     this.pendingAction = {
       type: "shot", shooter: shooter, defendingSide: defendingSide,
-      gk: gk, to: to, onTarget: onTarget
+      gk: gk, to: to, onTarget: onTarget,
+      quality: shotQuality, pressure: pressure
     };
     this.emitFx({ type: "shot", from: from, to: to, player: shooter });
     this.recordEvent(this.getMinute() + "' Удар по воротам: " + shooter.name);
@@ -1529,8 +1535,12 @@
       }
       var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
       var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
-      var saveChance = clamp(0.43 + (keeperSkill - shooter.shooting) * 0.0065, 0.16, 0.72);
-      var saved = keeper && keeperDistance < 42 && Math.random() < saveChance;
+      var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
+      var keeperReach = clamp(this.goalHalfHeight * 1.45 + (keeperSkill - 70) * 0.16, 44, 64);
+      var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.16;
+      var saveChance = clamp(0.48 + (keeperSkill - shooter.shooting) * 0.0045 +
+        (0.56 - shotQuality) * 0.24 + keeperSetBonus, 0.22, 0.82);
+      var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
         this.stats[defendingSide].saves += 1;
         this.emitFx({ type: "save", x: target.x, y: target.y, player: keeper });
@@ -2053,9 +2063,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.10.0-pressure-and-away-orientation";
+  MatchEngine.prototype.aiVersion = "0.11.0-finishing-realism";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.10.0-pressure-and-away-orientation";
+  global.TacticForgeMatchEngine.version = "0.11.0-finishing-realism";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);

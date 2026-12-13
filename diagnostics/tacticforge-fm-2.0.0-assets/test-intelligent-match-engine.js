@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.10.0-pressure-and-away-orientation', 'Finishing and club-kit engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.11.0-finishing-realism', 'Finishing realism engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -514,6 +514,58 @@ assert(matchFlowProbe.stats.away.shots >= 1,
 assert(matchFlowProbe.stats.home.shots + matchFlowProbe.stats.away.shots >= 6,
   'A 55-minute match must not remain nearly shot-free.');
 
+
+const mirrorProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-4-2', awayFormation: '4-4-2',
+  homePlayers: team('Mirror Home', 78),
+  awayPlayers: team('Mirror Away', 78)
+});
+const mirrorHomeStriker = mirrorProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const mirrorAwayStriker = mirrorProbe.players.find((player) => player.side === 'away' && player.role === 'ST');
+assert(mirrorHomeStriker && mirrorAwayStriker, 'Both mirrored formations must contain a striker.');
+mirrorHomeStriker.x = mirrorProbe.padX + mirrorProbe.pitchWidth * 0.72;
+mirrorHomeStriker.y = mirrorProbe.padY + mirrorProbe.pitchHeight * 0.46;
+mirrorAwayStriker.x = mirrorProbe.padX + mirrorProbe.pitchWidth * 0.28;
+mirrorAwayStriker.y = mirrorHomeStriker.y;
+assert(Math.abs(mirrorProbe.getShotAngleQuality(mirrorHomeStriker) -
+  mirrorProbe.getShotAngleQuality(mirrorAwayStriker)) < 1e-8,
+  'Shot angle quality must be identical for mirrored attacks.');
+assert(Math.abs(mirrorProbe.getShotLaneQuality(mirrorHomeStriker) -
+  mirrorProbe.getShotLaneQuality(mirrorAwayStriker)) < 1e-8,
+  'Shot lane quality must be identical for mirrored attacks.');
+assert(Math.abs(mirrorProbe.getShotQuality(mirrorHomeStriker) -
+  mirrorProbe.getShotQuality(mirrorAwayStriker)) < 1e-8,
+  'Overall shot quality must not favour either internal team side.');
+
+const finishingProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Finishing Home', 78),
+  awayPlayers: team('Finishing Away', 78)
+});
+const finishingShooter = finishingProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const finishingKeeper = finishingProbe.players.find((player) => player.side === 'away' && player.role === 'GK');
+assert(finishingShooter && finishingKeeper, 'A striker and opposing goalkeeper are required for finishing tests.');
+finishingShooter.x = finishingProbe.padX + finishingProbe.pitchWidth * 0.70;
+finishingShooter.y = finishingProbe.height / 2;
+finishingKeeper.y = finishingProbe.height / 2;
+finishingProbe.ball.x = finishingShooter.x;
+finishingProbe.ball.y = finishingShooter.y;
+finishingKeeper.gkSkill = 90;
+finishingKeeper.positioning = 90;
+finishingProbe.performShot(finishingShooter);
+const finishingAction = finishingProbe.pendingAction;
+assert(finishingAction && finishingAction.quality >= 0.08 && finishingAction.quality <= 1,
+  'Shot quality must be carried into the resolution phase.');
+assert.equal(finishingProbe.stats.home.onTarget, 1,
+  'A centred, controlled test shot should still be counted on target.');
+finishingKeeper.y = finishingAction.to.y;
+finishingProbe.resolveBallArrival();
+assert.equal(finishingProbe.stats.away.saves, 1,
+  'A well-positioned high-quality goalkeeper must be able to save an on-target shot.');
+assert.equal(finishingProbe.score.home, 0,
+  'A saved shot must not be recorded as a goal.');
+
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
   players: engine.players.length,
@@ -525,5 +577,7 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   homePasses: matchFlowProbe.stats.home.passes,
   awayPasses: matchFlowProbe.stats.away.passes,
   homeShots: matchFlowProbe.stats.home.shots,
-  awayShots: matchFlowProbe.stats.away.shots
+  awayShots: matchFlowProbe.stats.away.shots,
+  mirrorShotQuality: Number(mirrorProbe.getShotQuality(mirrorHomeStriker).toFixed(3)),
+  keeperRegressionSaves: finishingProbe.stats.away.saves
 }));

@@ -1925,6 +1925,28 @@ jobs:
               min-width: 0;
               margin-top: 4px;
             }
+            /* Keep live tactical labels and values readable inside the narrow landscape side rail. */
+            .tf-live-tool-card[aria-label="Тактика во время матча"] .tf-live-tool-grid {
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) !important;
+              gap:7px !important;
+            }
+            .tf-live-tool-card[aria-label="Тактика во время матча"] label {
+              display:block !important;
+              min-width:0 !important;
+              line-height:1.2 !important;
+              white-space:normal !important;
+            }
+            .tf-live-tool-card[aria-label="Тактика во время матча"] select {
+              display:block !important;
+              width:100% !important;
+              min-width:0 !important;
+              min-height:30px !important;
+              margin-top:4px !important;
+              padding:5px 22px 5px 8px !important;
+              font-size:11px !important;
+              line-height:1.2 !important;
+            }
             .tf-live-tool-actions {
               display: flex;
               flex-wrap: wrap;
@@ -6739,7 +6761,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.10.0-pressure-and-away-orientation' not in match_engine_js:
+          if '0.11.0-finishing-realism' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',
@@ -6770,6 +6792,11 @@ jobs:
           ):
               if viewport_marker not in html:
                   raise SystemExit("Compact match viewport integration is missing: " + viewport_marker)
+
+          if '.tf-live-tool-card[aria-label="Тактика во время матча"] .tf-live-tool-grid' not in html:
+              raise SystemExit("Live tactical controls must use a full-width stacked layout.")
+          if 'min-height:30px !important;' not in html:
+              raise SystemExit("Live tactical select controls are too short for touch input.")
 
           if 'width="1050" height="500"' not in html:
               raise SystemExit("Compact 2D pitch dimensions are missing from the live match view.")
