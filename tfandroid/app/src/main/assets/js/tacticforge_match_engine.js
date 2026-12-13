@@ -133,6 +133,22 @@
     this.onFx = typeof opts.onFx === "function" ? opts.onFx : null;
     this.onAfterDraw = typeof opts.onAfterDraw === "function" ? opts.onAfterDraw : null;
     this.onStateChange = typeof opts.onStateChange === "function" ? opts.onStateChange : null;
+    this.teamColors = {
+      home: opts.homeColor || "#e64e58",
+      away: opts.awayColor || "#378ef0"
+    };
+    this.teamTrimColors = {
+      home: opts.homeSecondaryColor || "#ffffff",
+      away: opts.awaySecondaryColor || "#ffffff"
+    };
+    this.teamNumberColors = {
+      home: opts.homeNumberColor || "#ffffff",
+      away: opts.awayNumberColor || "#ffffff"
+    };
+    this.keeperColors = {
+      home: opts.homeKeeperColor || "#c8ef83",
+      away: opts.awayKeeperColor || "#f6c453"
+    };
 
     // Broadcast camera: preserve a full stadium surround while keeping all player,
     // ball and goal coordinates relative to the real playing surface.
@@ -1061,7 +1077,11 @@
     var tokenRadius = clamp(this.pitchHeight * 0.028, 10, 14);
     this.players.forEach(function (p) {
       var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
-      var isKeeper = p.role === "GK", teamColor = isHome ? "#e64e58" : "#378ef0";
+      var isKeeper = p.role === "GK";
+      var teamColor = isHome ? self.teamColors.home : self.teamColors.away;
+      var teamTrimColor = isHome ? self.teamTrimColors.home : self.teamTrimColors.away;
+      var numberColor = isHome ? self.teamNumberColors.home : self.teamNumberColors.away;
+      var keeperColor = isHome ? self.keeperColors.home : self.keeperColors.away;
       if (hasBall) {
         ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 8, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
@@ -1076,14 +1096,14 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius + 1, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
       ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius, 0, Math.PI * 2);
-      ctx.fillStyle = isKeeper ? "#c8ef83" : teamColor; ctx.fill();
+      ctx.fillStyle = isKeeper ? keeperColor : teamColor; ctx.fill();
       ctx.lineWidth = hasBall ? 2.8 : 2;
-      ctx.strokeStyle = hasBall ? "#ffe082" : "#f4fff4"; ctx.stroke();
+      ctx.strokeStyle = hasBall ? "#ffe082" : teamTrimColor; ctx.stroke();
       ctx.beginPath(); ctx.arc(p.x, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
       ctx.lineWidth = 1;
       ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
       ctx.stroke();
-      ctx.fillStyle = isKeeper ? "#163a2b" : "#ffffff";
+      ctx.fillStyle = isKeeper ? "#163a2b" : numberColor;
       ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(String(p.number || "•"), p.x, p.y + 0.2);
@@ -1440,10 +1460,10 @@
     var pressure = clamp((54 - nearest) / 54, 0, 1);
     var shotSkill = shooter.shooting * 0.58 + shooter.composure * 0.20 +
       shooter.technique * 0.12 + shooter.longShots * 0.10;
-    var inaccuracy = clamp(7 + (100 - shotSkill) * 0.30 + pressure * 17, 5, 40);
+    var inaccuracy = clamp(5 + (100 - shotSkill) * 0.27 + pressure * 13, 4, 32);
     var keeperY = gk ? gk.y : this.height / 2;
     var aimSide = keeperY > goal.y ? -1 : 1;
-    var rawTargetY = goal.y + aimSide * (22 + Math.random() * 28) +
+    var rawTargetY = goal.y + aimSide * (12 + Math.random() * 22) +
       (Math.random() - 0.5) * inaccuracy;
     var onTarget = Math.abs(rawTargetY - goal.y) <= this.goalHalfHeight + 4;
     if (onTarget) this.stats[shooter.side].onTarget += 1;
@@ -1497,7 +1517,7 @@
       }
       var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
       var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
-      var saveChance = clamp(0.60 + (keeperSkill - shooter.shooting) * 0.007, 0.32, 0.86);
+      var saveChance = clamp(0.43 + (keeperSkill - shooter.shooting) * 0.0065, 0.16, 0.72);
       var saved = keeper && keeperDistance < 42 && Math.random() < saveChance;
       if (saved) {
         this.stats[defendingSide].saves += 1;
@@ -1641,15 +1661,15 @@
       var teammateHasBetterChance = bestPass && bestPass.laneClear &&
         bestPass.forwardGain > 10 && bestPass.openSpace > 28 &&
         bestPass.score > 88 &&
-        this.getShotQuality(bestPass.mate) > shotQuality + 0.09;
+        this.getShotQuality(bestPass.mate) > shotQuality + 0.12;
       var attackInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
         ? this.tactics[owner.side].instructions.attack || {}
         : {};
       var mentality = this.tactics[owner.side]
         ? this.tactics[owner.side].mentality : "balanced";
-      var shotThreshold = mentality === "attacking" ? 0.41 :
-        (mentality === "defensive" ? 0.51 : 0.44);
+      var shotThreshold = mentality === "attacking" ? 0.38 :
+        (mentality === "defensive" ? 0.48 : 0.41);
       if (attackInstructions.finalThird === "early") shotThreshold -= 0.045;
       else if (attackInstructions.finalThird === "work") shotThreshold += 0.045;
       if (owner.role === "ST" || owner.role === "LW" || owner.role === "RW") {
@@ -1664,7 +1684,7 @@
       // Scale attempts to simulated match time. A good opening should produce a shot
       // before the carrier releases the ball, without turning every possession into a shot.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 4.0;
+        (0.45 + shotLaneQuality * 0.55) * 5.0;
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
       if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
           shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
@@ -2011,9 +2031,9 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.8.0-defensive-balance";
+  MatchEngine.prototype.aiVersion = "0.9.0-finishing-and-club-kits";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.8.0-defensive-balance";
+  global.TacticForgeMatchEngine.version = "0.9.0-finishing-and-club-kits";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
 })(typeof window !== "undefined" ? window : globalThis);

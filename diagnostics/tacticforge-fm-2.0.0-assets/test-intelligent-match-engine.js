@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.8.0-defensive-balance', 'Defensive balance engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.9.0-finishing-and-club-kits', 'Finishing and club-kit engine version marker is missing.');
 
 const roleList = ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
 function team(prefix, rating) {
@@ -237,6 +237,59 @@ assert(renderedLabels.includes(String(spacingPair[0].number)),
 
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
+
+const kitColorProbe = new Engine({
+  width: 1050, height: 500,
+  homeColor: '#EF0107', awayColor: '#FFFFFF',
+  homeSecondaryColor: '#FFFFFF', awaySecondaryColor: '#E00020',
+  homeNumberColor: '#FFFFFF', awayNumberColor: '#14202B',
+  homeKeeperColor: '#C8EF83', awayKeeperColor: '#F6C453',
+  homePlayers: team('Kit Home', 78), awayPlayers: team('Kit Away', 74)
+});
+const kitFillColors = [];
+const kitStrokeColors = [];
+kitColorProbe.drawPlayers({
+  beginPath() {}, arc() {}, fill() {}, stroke() {},
+  set fillStyle(value) { kitFillColors.push(value); },
+  set strokeStyle(value) { kitStrokeColors.push(value); },
+  set lineWidth(value) {}, set font(value) {}, set textAlign(value) {},
+  set textBaseline(value) {}, fillText() {}
+});
+assert(kitFillColors.includes('#EF0107') && kitFillColors.includes('#FFFFFF'),
+  'Outfield markers must use each club kit colour, not hard-coded red and blue.');
+assert(kitStrokeColors.includes('#FFFFFF') && kitStrokeColors.includes('#E00020'),
+  'Secondary kit colours must remain visible as marker trim.');
+assert(kitFillColors.includes('#C8EF83') && kitFillColors.includes('#F6C453'),
+  'Each team goalkeeper must have a distinct keeper-kit colour.');
+
+const scoringProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Scoring Home', 78), awayPlayers: team('Scoring Away', 74)
+});
+const scoringStriker = scoringProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const scoringKeeper = scoringProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'GK'
+);
+assert(scoringStriker && scoringKeeper, 'A striker and goalkeeper must exist for the finishing test.');
+const scoringGoal = scoringProbe.getGoalCenter('home');
+scoringStriker.shooting = 65;
+scoringKeeper.gkSkill = 70;
+scoringKeeper.positioning = 70;
+scoringKeeper.y = scoringGoal.y;
+scoringProbe.pendingAction = {
+  type: 'shot', shooter: scoringStriker, defendingSide: 'away',
+  gk: scoringKeeper, to: { x: scoringGoal.x, y: scoringGoal.y }
+};
+scoringProbe.ball.inFlight = true;
+stableMath.random = () => 0.55;
+scoringProbe.resolveBallArrival();
+assert.equal(scoringProbe.score.home, 1,
+  'An on-target average finish should not be automatically saved by an average goalkeeper.');
+assert(scoringProbe.getSnapshot().lastEvent.includes('ГОЛ!'),
+  'A successful finish must be announced as a goal.');
+stableMath.random = originalRandom;
 
 // Formation changes before kickoff must update the visible player markers, not only targets.
 const formationPreviewProbe = new Engine({
