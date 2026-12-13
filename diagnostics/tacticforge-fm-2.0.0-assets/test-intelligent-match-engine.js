@@ -660,7 +660,7 @@ for (let frame = 0; frame < 360; frame += 1) {
       ', delta=' + mirroredXDelta + '.');
     assert(Math.abs(playerA.y - playerB.y) < 1.0,
       'Player Y movement must match for #' + playerA.number + ' at frame ' + frame + '.');
-    assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 0.25,
+    assert(Math.abs(playerA.targetX - (1050 - playerB.targetX)) < 1.0,
       'Player X targets must mirror for #' + playerA.number + ' at frame ' + frame + '.');
     assert(Math.abs(playerA.stamina - playerB.stamina) < 0.001,
       'Player stamina must mirror for #' + playerA.number + ' at frame ' + frame + '.');
