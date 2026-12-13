@@ -1814,7 +1814,7 @@
           var laneLength=Math.hypot(laneX,laneY)||1;
           var direction = side === "home" ? 1 : -1;
           var perpendicularX = -direction * laneY / laneLength;
-          var perpendicularY = Math.abs(laneX) / laneLength;
+          var perpendicularY = direction * laneX / laneLength;
           var sideOffset = i % 2 === 1 ? -24 : 24;
           if (sideOffset < 0) {
             perpendicularX = -perpendicularX;
