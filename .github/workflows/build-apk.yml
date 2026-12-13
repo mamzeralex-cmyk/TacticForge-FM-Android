@@ -2742,15 +2742,6 @@ jobs:
             }
 
             /* Independent match columns: the pitch never participates in the right-panel scroll. */
-            #tf-live-stage:not(.hidden) {
-              display:flex !important;
-              flex-direction:column !important;
-              flex:1 1 0 !important;
-              min-height:0 !important;
-              height:100% !important;
-              overflow:hidden !important;
-              overscroll-behavior:contain !important;
-            }
             #tf-live-stage .tf-live-scroll-area {
               display:flex !important;
               flex:1 1 0 !important;
