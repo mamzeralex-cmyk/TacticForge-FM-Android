@@ -5223,7 +5223,10 @@ jobs:
               }
               if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
               if (statusEl) statusEl.textContent = "Матч завершён";
-              if (switchHubBtn) switchHubBtn.style.display = "none";
+              if (switchHubBtn) {
+                switchHubBtn.textContent = "Итоги матча";
+                switchHubBtn.style.display = "inline-block";
+              }
               if (start2DBtn) start2DBtn.style.display = "none";
               setActiveNav(navMatch);
             }
@@ -5738,7 +5741,10 @@ jobs:
                 }
                 if (modal) modal.scrollTop = 0;
                 if (liveStage) liveStage.scrollTop = 0;
-                if (switchHubBtn) switchHubBtn.style.display = "inline-block";
+                if (switchHubBtn) {
+                  switchHubBtn.textContent = "Pre-Match Hub";
+                  switchHubBtn.style.display = "inline-block";
+                }
                 if (start2DBtn) start2DBtn.style.display = "none";
                 if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
                 setActiveNav(navMatch);
@@ -5772,7 +5778,10 @@ jobs:
                 modal.classList.remove("tf-postmatch-mode");
                 modal.classList.add("tf-live-mode");
               }
-              if (switchHubBtn) switchHubBtn.style.display = "inline-block";
+              if (switchHubBtn) {
+                switchHubBtn.textContent = "Pre-Match Hub";
+                switchHubBtn.style.display = "inline-block";
+              }
               if (start2DBtn) start2DBtn.style.display = "none";
               setActiveNav(navMatch);
 
@@ -6567,7 +6576,13 @@ jobs:
             if (navMatch) navMatch.addEventListener("click", start2DMatch);
 
             if (closeBtn) closeBtn.addEventListener("click", closeModalToCareer);
-            if (switchHubBtn) switchHubBtn.addEventListener("click", function () { showPreMatchHub(false, false); });
+            if (switchHubBtn) switchHubBtn.addEventListener("click", function () {
+              if (engine && engine.statusText === "Матч завершён" && typeof engine.getSnapshot === "function") {
+                renderPostMatchReport(engine.getSnapshot());
+              } else {
+                showPreMatchHub(false, false);
+              }
+            });
             if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);
             var postMatchReturnBtn = document.getElementById("tfPostMatchReturnPitch");
             if (postMatchReturnBtn) postMatchReturnBtn.addEventListener("click", returnToPostMatchPitch);
