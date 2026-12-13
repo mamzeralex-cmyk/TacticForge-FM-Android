@@ -8776,7 +8776,7 @@ jobs:
             "Custom live tactical menus must stay synchronized with the match tactic state.");
           assert.ok(html.includes("#tf-live-stage #tfLiveScrollArea {") && html.includes("display:block !important;"),
             "The live pitch must use the full-width overlay layout, not a split grid.");
-          const compactPanelMarker = html.lastIndexOf("/* Compact tactical shortcut: preserve access without covering the playing area. */");
+          const compactPanelMarker = html.lastIndexOf("/* The pitch stays clear; only a small tactical shortcut floats in the corner. */");
           assert.ok(compactPanelMarker >= 0 &&
             html.slice(compactPanelMarker, compactPanelMarker + 1400).includes("width:clamp(54px,7vw,64px) !important;"),
             "The match controls must use a narrow tactical shortcut instead of a wide panel over the pitch.");
