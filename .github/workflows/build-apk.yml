@@ -6620,8 +6620,13 @@ jobs:
               'openPlayerProfile(selected, clubName)',
               'grid-template-columns:minmax(0,1.25fr) minmax(168px,.9fr) !important;',
               'content:"ТРИБУНЫ · HOME END" !important;',
+              'function findNearestCanvasPlayer(x, y)',
               'function handleCanvasPlayerTap(event)',
-              'canvas.addEventListener("click", handleCanvasPlayerTap)',
+              'canvas.addEventListener("pointerup", handleCanvasPlayerTap)',
+              'selectedPlayerInfoEl.addEventListener("click"',
+              'selectedPlayerInfoEl.addEventListener("keydown"',
+              'function tfBenchPlayerNumber(player, index)',
+              'number: tfBenchPlayerNumber(player, index)',
               'function buildTacticalMatchBench(tacticalPlan, selectedXI)',
               'availableBench = buildTacticalMatchBench(selectedTacticalPlan, managerStartingXI)',
               'Замены: " + substitutionsUsed + "/5 · запасных: " + availableBench.length',
@@ -6717,15 +6722,22 @@ jobs:
           const vm = require("node:vm");
           const html = fs.readFileSync(process.argv[2], "utf8");
 
-          const hitStart = html.indexOf("function findNearestCanvasPlayer(");
-          const hitEnd = html.indexOf("\n            function handleCanvasPlayerTap(", hitStart);
-          assert.ok(hitStart >= 0 && hitEnd > hitStart, "Generated player hit-test helper is missing.");
-          const hitTestSource = html.slice(hitStart, hitEnd).trim();
-
-          const benchStart = html.indexOf("function tfBenchPlayerNumber(");
-          const benchEnd = html.indexOf("\n            function buildTacticalMatchBench(", benchStart);
-          assert.ok(benchStart >= 0 && benchEnd > benchStart, "Generated substitute shirt-number helper is missing.");
-          const benchNumberSource = html.slice(benchStart, benchEnd).trim();
+          function extractFunction(source, name) {
+            const marker = "function " + name + "(";
+            const start = source.indexOf(marker);
+            assert.ok(start >= 0, "Generated helper is missing: " + name);
+            const open = source.indexOf("{", start + marker.length);
+            assert.ok(open >= 0, "Generated helper body is missing: " + name);
+            let depth = 0;
+            for (let i = open; i < source.length; i += 1) {
+              if (source[i] === "{") depth += 1;
+              else if (source[i] === "}") {
+                depth -= 1;
+                if (depth === 0) return source.slice(start, i + 1);
+              }
+            }
+            throw new Error("Generated helper has unbalanced braces: " + name);
+          }
 
           const context = {
             engine: {
@@ -6738,12 +6750,12 @@ jobs:
             Math, Number, isFinite
           };
           vm.createContext(context);
-          const hitTest = vm.runInContext("(" + hitTestSource + ")", context);
+          const hitTest = vm.runInContext("(" + extractFunction(html, "findNearestCanvasPlayer") + ")", context);
           assert.equal(hitTest(230, 210).id, "home-1", "Touch hit-test must select the nearest player inside its enlarged target.");
           assert.equal(hitTest(250, 210).id, "away-1", "Touch hit-test must resolve the closest marker when players are nearby.");
           assert.equal(hitTest(150, 210), null, "Touches outside the player hit radius must not select a distant player.");
 
-          const benchNumber = vm.runInContext("(" + benchNumberSource + ")", context);
+          const benchNumber = vm.runInContext("(" + extractFunction(html, "tfBenchPlayerNumber") + ")", context);
           assert.equal(benchNumber({ shirtNumber: 29, squadNumber: 22 }, 0), 29, "Real shirt number must take priority.");
           assert.equal(benchNumber({ squadNumber: 18 }, 0), 18, "Squad number must be used when shirt number is absent.");
           assert.equal(benchNumber({ number: 7 }, 0), 7, "Existing number field must be preserved.");
