@@ -3081,13 +3081,6 @@ jobs:
             #tf-live-stage .tf-live-bench-player { padding:3px 5px !important; border:1px solid rgba(104,160,192,.24) !important; border-radius:5px !important; background:#172f43 !important; color:#d5e7f5 !important; font-size:8px !important; font-weight:800 !important; }
             #tf-live-stage .tf-live-bench-empty { color:#8ca7bb !important; font-size:8px !important; }
             /* Broadcast-style 2D match: full pitch, compact scoreboard, no visible substitute bench. */
-            #tf-live-stage:not(.hidden) {
-              display:flex !important;
-              flex-direction:column !important;
-              min-width:0 !important;
-              min-height:0 !important;
-              overflow:hidden !important;
-            }
             #tf-live-stage .tf-cm-bar {
               display:flex !important;
               flex:0 0 auto !important;
