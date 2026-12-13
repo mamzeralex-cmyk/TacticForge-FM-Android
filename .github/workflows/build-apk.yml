@@ -8590,6 +8590,7 @@ jobs:
           const frameStart = html.indexOf("function stepFrame(now) {");
           const frameEnd = html.indexOf("function bindLiveChoice(", frameStart);
           assert.ok(frameStart >= 0 && frameEnd > frameStart, "The live match animation loop is missing.");
+          const frameTestMetrics = { hudFrames: 0 };
           const frameContext = {
             rafId: 55, lastTs: 100, speed: 1, running: true,
             modal: { classList: { contains: () => false } },
@@ -8602,7 +8603,7 @@ jobs:
                 return { statusText: "Матч идёт", minute: Math.min(90, Math.floor(this.matchSeconds / 60) + 1) };
               }
             },
-            syncHudSafely() { this.hudFrames = (this.hudFrames || 0) + 1; },
+            syncHudSafely() { frameTestMetrics.hudFrames += 1; },
             requestAnimationFrame(callback) { this.queuedFrame = callback; return 56; }
           };
           vm.createContext(frameContext);
@@ -8618,7 +8619,7 @@ jobs:
             "The live simulation clock must consume successive animation frames.");
           assert.equal(frameContext.engine.getSnapshot().minute, 2,
             "The displayed match minute must advance after approximately 80 real-time frames at 1x.");
-          assert.equal(frameContext.hudFrames, 84,
+          assert.equal(frameTestMetrics.hudFrames, 84,
             "A HUD presentation update must be attempted without controlling the frame loop.");
           assert.ok(!html.slice(frameStart, frameEnd).includes('modal.classList.contains("open")'),
             "The match animation loop must not stop solely because a presentation class changes.");
