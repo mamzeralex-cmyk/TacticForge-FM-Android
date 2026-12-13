@@ -3513,6 +3513,180 @@ jobs:
             #tfPlayerProfileOverlay .tf-player-stat span { color:#89a7be !important; font-size:8px !important; font-weight:800 !important; }
             #tfPlayerProfileOverlay .tf-player-stat strong { color:#eff8ff !important; font-size:13px !important; font-weight:950 !important; }
             @media (orientation:landscape) and (max-width:799px) { #tfPlayerProfileOverlay { padding:5px !important; } #tfPlayerProfileOverlay .tf-player-profile-card { width:min(390px,94%) !important; padding:10px !important; } #tfPlayerProfileOverlay .tf-player-profile-stats { gap:4px !important; } #tfPlayerProfileOverlay .tf-player-stat { padding:5px !important; } }
+            /* Final broadcast layout override: the pitch owns the full width; controls float above it. */
+            #tf-live-stage #tfLiveScrollArea {
+              display:block !important;
+              position:relative !important;
+              width:100% !important;
+              height:100% !important;
+              min-width:0 !important;
+              min-height:0 !important;
+              overflow:hidden !important;
+              isolation:isolate !important;
+            }
+            #tf-live-stage #tfLivePitchColumn {
+              position:absolute !important;
+              inset:0 !important;
+              display:flex !important;
+              width:100% !important;
+              height:100% !important;
+              min-width:0 !important;
+              min-height:0 !important;
+              padding:0 !important;
+              border:0 !important;
+              overflow:hidden !important;
+              z-index:1 !important;
+            }
+            #tf-live-stage #tfLivePitchColumn #tfCareerCanvas {
+              display:block !important;
+              width:100% !important;
+              height:100% !important;
+              max-width:100% !important;
+              max-height:100% !important;
+              object-fit:fill !important;
+            }
+            #tf-live-stage #tfLiveSidePanel {
+              position:absolute !important;
+              grid-column:auto !important;
+              grid-row:auto !important;
+              top:7px !important;
+              right:7px !important;
+              bottom:auto !important;
+              display:flex !important;
+              flex-direction:column !important;
+              align-items:stretch !important;
+              width:174px !important;
+              max-width:42vw !important;
+              height:auto !important;
+              max-height:none !important;
+              min-height:0 !important;
+              margin:0 !important;
+              padding:0 !important;
+              gap:4px !important;
+              overflow:visible !important;
+              border:0 !important;
+              border-radius:0 !important;
+              background:transparent !important;
+              box-shadow:none !important;
+              z-index:20 !important;
+            }
+            #tf-live-stage #tfSelectedPlayerInfo {
+              max-height:30px !important;
+              margin:0 !important;
+              padding:4px 6px !important;
+              overflow:hidden !important;
+              border:1px solid rgba(226,239,247,.22) !important;
+              border-radius:5px !important;
+              background:rgba(7,18,29,.76) !important;
+              font-size:7px !important;
+            }
+            #tf-live-stage #tfLiveControlDrawer {
+              position:relative !important;
+              width:100% !important;
+              max-width:100% !important;
+              margin:0 !important;
+              overflow:visible !important;
+              border:1px solid rgba(220,235,246,.23) !important;
+              border-radius:5px !important;
+              background:rgba(7,18,29,.88) !important;
+              box-shadow:0 3px 10px rgba(0,0,0,.2) !important;
+            }
+            #tf-live-stage #tfLiveControlDrawer[open] {
+              position:absolute !important;
+              top:0 !important;
+              right:0 !important;
+              width:clamp(250px,40vw,370px) !important;
+              max-width:calc(100vw - 90px) !important;
+              max-height:calc(100% - 76px) !important;
+              overflow:visible !important;
+              border:1px solid rgba(140,184,211,.5) !important;
+              border-radius:8px !important;
+              background:rgba(7,18,29,.98) !important;
+              box-shadow:0 12px 32px rgba(0,0,0,.5) !important;
+              backdrop-filter:blur(8px) !important;
+              z-index:45 !important;
+            }
+            #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tools {
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) !important;
+              max-height:calc(100dvh - 116px) !important;
+              padding:7px !important;
+              gap:7px !important;
+              overflow-x:hidden !important;
+              overflow-y:auto !important;
+              overscroll-behavior:contain !important;
+            }
+            #tf-live-stage #tfLiveStats {
+              position:absolute !important;
+              z-index:10 !important;
+              left:0 !important;
+              right:0 !important;
+              bottom:0 !important;
+              width:100% !important;
+              margin:0 !important;
+              box-sizing:border-box !important;
+            }
+            .tf-live-choice { position:relative !important; min-width:0 !important; }
+            .tf-live-choice-trigger {
+              display:flex !important;
+              width:100% !important;
+              min-width:0 !important;
+              min-height:31px !important;
+              align-items:center !important;
+              justify-content:space-between !important;
+              gap:8px !important;
+              margin-top:4px !important;
+              padding:5px 8px !important;
+              border:1px solid rgba(123,170,200,.3) !important;
+              border-radius:6px !important;
+              background:linear-gradient(180deg,#1b344a,#102438) !important;
+              color:#f0f7fc !important;
+              font-size:9px !important;
+              font-weight:850 !important;
+              text-align:left !important;
+            }
+            .tf-live-choice-chevron { color:#82b8d7 !important; font-size:11px !important; }
+            .tf-live-choice-menu {
+              position:absolute !important;
+              top:calc(100% + 4px) !important;
+              left:0 !important;
+              right:0 !important;
+              z-index:80 !important;
+              display:grid !important;
+              grid-template-columns:minmax(0,1fr) !important;
+              gap:3px !important;
+              padding:4px !important;
+              border:1px solid rgba(115,167,200,.42) !important;
+              border-radius:7px !important;
+              background:rgba(6,19,32,.98) !important;
+              box-shadow:0 10px 24px rgba(0,0,0,.5) !important;
+            }
+            .tf-live-choice-menu[hidden] { display:none !important; }
+            .tf-live-choice-menu button {
+              display:flex !important;
+              width:100% !important;
+              min-height:29px !important;
+              align-items:center !important;
+              justify-content:flex-start !important;
+              padding:5px 8px !important;
+              border:1px solid transparent !important;
+              border-radius:5px !important;
+              background:transparent !important;
+              color:#dcebf6 !important;
+              font-size:9px !important;
+              font-weight:800 !important;
+              text-align:left !important;
+            }
+            .tf-live-choice-menu button.is-selected {
+              border-color:rgba(56,189,248,.42) !important;
+              background:rgba(14,116,144,.3) !important;
+              color:#f0fbff !important;
+            }
+            @media (orientation:landscape) and (max-width:799px) {
+              #tf-live-stage #tfLiveSidePanel { width:150px !important; max-width:40vw !important; }
+              #tf-live-stage #tfLiveControlDrawer[open] { width:clamp(235px,46vw,330px) !important; max-width:calc(100vw - 82px) !important; }
+              #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tools { max-height:calc(100dvh - 98px) !important; }
+            }
           </style>
 
           <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -3684,20 +3858,34 @@ jobs:
                       <div class="tf-live-tool-title">ТАКТИКА ВО ВРЕМЯ МАТЧА</div>
                       <div class="tf-live-tool-grid">
                         <label>Расстановка
-                          <select id="tfLiveFormation">
-                            <option value="4-3-3">4-3-3</option>
-                            <option value="4-4-2">4-4-2</option>
-                            <option value="4-2-3-1">4-2-3-1</option>
-                            <option value="3-4-2-1">3-4-2-1</option>
-                            <option value="4-1-4-1">4-1-4-1</option>
-                          </select>
+                          <input type="hidden" id="tfLiveFormation" value="4-3-3">
+                          <div class="tf-live-choice" id="tfLiveFormationChoice" data-tf-live-choice="formation">
+                            <button type="button" class="tf-live-choice-trigger" id="tfLiveFormationTrigger"
+                              aria-haspopup="listbox" aria-expanded="false">
+                              <span id="tfLiveFormationLabel">4-3-3</span><span class="tf-live-choice-chevron">▾</span>
+                            </button>
+                            <div class="tf-live-choice-menu" id="tfLiveFormationMenu" role="listbox" hidden>
+                              <button type="button" role="option" data-value="4-3-3" aria-selected="true">4-3-3</button>
+                              <button type="button" role="option" data-value="4-4-2" aria-selected="false">4-4-2</button>
+                              <button type="button" role="option" data-value="4-2-3-1" aria-selected="false">4-2-3-1</button>
+                              <button type="button" role="option" data-value="3-4-2-1" aria-selected="false">3-4-2-1</button>
+                              <button type="button" role="option" data-value="4-1-4-1" aria-selected="false">4-1-4-1</button>
+                            </div>
+                          </div>
                         </label>
                         <label>Настрой
-                          <select id="tfLiveMentality">
-                            <option value="balanced">Баланс</option>
-                            <option value="attacking">Атака</option>
-                            <option value="defensive">Оборона</option>
-                          </select>
+                          <input type="hidden" id="tfLiveMentality" value="balanced">
+                          <div class="tf-live-choice" id="tfLiveMentalityChoice" data-tf-live-choice="mentality">
+                            <button type="button" class="tf-live-choice-trigger" id="tfLiveMentalityTrigger"
+                              aria-haspopup="listbox" aria-expanded="false">
+                              <span id="tfLiveMentalityLabel">Баланс</span><span class="tf-live-choice-chevron">▾</span>
+                            </button>
+                            <div class="tf-live-choice-menu" id="tfLiveMentalityMenu" role="listbox" hidden>
+                              <button type="button" role="option" data-value="balanced" aria-selected="true">Баланс</button>
+                              <button type="button" role="option" data-value="attacking" aria-selected="false">Атака</button>
+                              <button type="button" role="option" data-value="defensive" aria-selected="false">Оборона</button>
+                            </div>
+                          </div>
                         </label>
                       </div>
                       <div class="tf-live-tool-actions">
@@ -3785,6 +3973,20 @@ jobs:
             var subStatusEl = document.getElementById("tfSubStatus");
             var liveFormationEl = document.getElementById("tfLiveFormation");
             var liveMentalityEl = document.getElementById("tfLiveMentality");
+            var liveFormationChoiceSync = bindLiveChoice(
+              liveFormationEl,
+              document.getElementById("tfLiveFormationChoice"),
+              document.getElementById("tfLiveFormationTrigger"),
+              document.getElementById("tfLiveFormationMenu"),
+              document.getElementById("tfLiveFormationLabel")
+            );
+            var liveMentalityChoiceSync = bindLiveChoice(
+              liveMentalityEl,
+              document.getElementById("tfLiveMentalityChoice"),
+              document.getElementById("tfLiveMentalityTrigger"),
+              document.getElementById("tfLiveMentalityMenu"),
+              document.getElementById("tfLiveMentalityLabel")
+            );
             var applyLiveTacticBtn = document.getElementById("tfApplyLiveTactic");
             var liveTacticStatusEl = document.getElementById("tfLiveTacticStatus");
 
@@ -4523,6 +4725,48 @@ jobs:
               rafId = requestAnimationFrame(stepFrame);
             }
 
+            function bindLiveChoice(valueEl, rootEl, triggerEl, menuEl, labelEl) {
+              if (!valueEl || !rootEl || !triggerEl || !menuEl || !labelEl) return function () {};
+              function sync() {
+                var value = String(valueEl.value || "");
+                var selected = null;
+                Array.prototype.forEach.call(menuEl.querySelectorAll("button[data-value]"), function (option) {
+                  var active = option.getAttribute("data-value") === value;
+                  option.setAttribute("aria-selected", active ? "true" : "false");
+                  option.classList.toggle("is-selected", active);
+                  if (active) selected = option;
+                });
+                if (selected) labelEl.textContent = selected.textContent.trim();
+              }
+              function close() {
+                menuEl.hidden = true;
+                triggerEl.setAttribute("aria-expanded", "false");
+              }
+              triggerEl.addEventListener("click", function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                var opening = menuEl.hidden;
+                menuEl.hidden = !opening;
+                triggerEl.setAttribute("aria-expanded", opening ? "true" : "false");
+              });
+              menuEl.addEventListener("click", function (event) {
+                var option = event.target && event.target.closest
+                  ? event.target.closest("button[data-value]") : null;
+                if (!option || !menuEl.contains(option)) return;
+                valueEl.value = option.getAttribute("data-value") || "";
+                sync();
+                close();
+              });
+              document.addEventListener("click", function (event) {
+                if (!rootEl.contains(event.target)) close();
+              });
+              document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") close();
+              });
+              sync();
+              return sync;
+            }
+
             function addSelectOption(selectEl, value, label) {
               if (!selectEl) return;
               var option = document.createElement("option");
@@ -4621,6 +4865,10 @@ jobs:
               engine.setTeamTactic("home", { formation: formation, mentality: mentality, instructions: tacticalInstructions });
               if (selForm) selForm.value = formation;
               if (selMent) selMent.value = mentality;
+              if (liveFormationEl) liveFormationEl.value = formation;
+              if (liveMentalityEl) liveMentalityEl.value = mentality;
+              liveFormationChoiceSync();
+              liveMentalityChoiceSync();
               if (window.TFTactics && typeof window.TFTactics.syncFromMatch === "function") {
                 window.TFTactics.syncFromMatch(formation, mentality);
               }
@@ -5099,6 +5347,8 @@ jobs:
               availableBench = buildTacticalMatchBench(selectedTacticalPlan, managerStartingXI);
               if (liveFormationEl) liveFormationEl.value = selForm ? selForm.value : "4-3-3";
               if (liveMentalityEl) liveMentalityEl.value = selMent ? selMent.value : "balanced";
+              liveFormationChoiceSync();
+              liveMentalityChoiceSync();
               populateSubstitutionControls();
 
               fx = null;
@@ -5803,6 +6053,10 @@ jobs:
               var mentality = detail.mentality || "balanced";
               if (selForm) selForm.value = formation;
               if (selMent) selMent.value = mentality;
+              if (liveFormationEl) liveFormationEl.value = formation;
+              if (liveMentalityEl) liveMentalityEl.value = mentality;
+              liveFormationChoiceSync();
+              liveMentalityChoiceSync();
               if (engine && typeof engine.setTeamTactic === "function") {
                 engine.setTeamTactic("home", {
                   formation: formation,
@@ -7665,6 +7919,14 @@ jobs:
             "Player summary, hidden bench data, match controls, and log must stay in the compact side panel."
           );
           assert.ok(html.includes("tf-possession-track"), "The full-width possession bar must be present.");
+          assert.ok(html.includes('id="tfLiveFormationMenu"') && html.includes('id="tfLiveMentalityMenu"'),
+            "Live formation and mentality must use the custom in-app choice menus, not Android native spinners.");
+          assert.ok(html.includes("function bindLiveChoice(") && html.includes("liveFormationChoiceSync();"),
+            "Custom live tactical menus must stay synchronized with the match tactic state.");
+          assert.ok(html.includes("#tf-live-stage #tfLiveScrollArea {") && html.includes("display:block !important;"),
+            "The live pitch must use the full-width overlay layout, not a split grid.");
+          assert.ok(html.includes("#tf-live-stage #tfLiveSidePanel {") && html.includes("width:174px !important;"),
+            "The match controls must float in a compact panel over the pitch.");
           assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "The visible substitute bench must be removed from the live pitch screen.");
           assert.ok(
             html.includes('if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);'),

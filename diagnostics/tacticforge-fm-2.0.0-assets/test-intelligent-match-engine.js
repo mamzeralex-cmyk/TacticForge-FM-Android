@@ -524,7 +524,10 @@ assert(matchFlowProbe.getSnapshot().stats.home.offTarget ===
 
 const calibrationOriginalRandom = stableMath.random;
 const calibrationSamples = 16;
-const calibrationTotals = { shots: 0, onTarget: 0, saves: 0, goals: 0, stamina: 0 };
+const calibrationTotals = {
+  shots: 0, onTarget: 0, saves: 0, goals: 0, stamina: 0,
+  homeShots: 0, awayShots: 0, homeGoals: 0, awayGoals: 0, shotlessSideMatches: 0
+};
 for (let seed = 1; seed <= calibrationSamples; seed += 1) {
   let randomState = (seed * 991) >>> 0;
   stableMath.random = () => {
@@ -538,6 +541,12 @@ for (let seed = 1; seed <= calibrationSamples; seed += 1) {
     awayPlayers: team('Calibration Away', 74)
   });
   for (let frame = 0; frame < 2400; frame += 1) sample.update(0.05);
+  calibrationTotals.homeShots += sample.stats.home.shots;
+  calibrationTotals.awayShots += sample.stats.away.shots;
+  calibrationTotals.homeGoals += sample.score.home;
+  calibrationTotals.awayGoals += sample.score.away;
+  calibrationTotals.shotlessSideMatches +=
+    sample.stats.home.shots === 0 || sample.stats.away.shots === 0 ? 1 : 0;
   calibrationTotals.shots += sample.stats.home.shots + sample.stats.away.shots;
   calibrationTotals.onTarget += sample.stats.home.onTarget + sample.stats.away.onTarget;
   calibrationTotals.saves += sample.stats.home.saves + sample.stats.away.saves;
@@ -565,6 +574,16 @@ assert(goalsPerMatch >= 1.4 && goalsPerMatch <= 3.8,
   'Average scoring must remain within a believable full-match range.');
 assert(averageFullTimeStamina >= 55 && averageFullTimeStamina <= 78,
   'Outfield players must visibly lose stamina over a full match without exhausting everyone.');
+const totalCalibratedShots = calibrationTotals.homeShots + calibrationTotals.awayShots;
+const homeShotShare = calibrationTotals.homeShots / Math.max(1, totalCalibratedShots);
+const totalCalibratedGoals = calibrationTotals.homeGoals + calibrationTotals.awayGoals;
+const homeGoalShare = calibrationTotals.homeGoals / Math.max(1, totalCalibratedGoals);
+assert(homeShotShare >= 0.35 && homeShotShare <= 0.65,
+  'The two sides must receive a reasonably balanced share of chances across the calibration matches.');
+assert(calibrationTotals.shotlessSideMatches <= 1,
+  'Neither side should be routinely starved of attempts across the calibration matches.');
+assert(totalCalibratedGoals < 12 || (homeGoalShare >= 0.25 && homeGoalShare <= 0.75),
+  'Goals must not be consistently concentrated on one side across the calibration matches.');
 
 const mirrorProbe = new Engine({
   width: 1050, height: 500,
@@ -638,6 +657,12 @@ console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   calibrationShotsPerMatch: Number(shotsPerMatch.toFixed(2)),
   calibrationOnTargetRate: Number((onTargetRate * 100).toFixed(1)),
   calibrationGoalsPerMatch: Number(goalsPerMatch.toFixed(2)),
+  calibrationHomeShots: calibrationTotals.homeShots,
+  calibrationAwayShots: calibrationTotals.awayShots,
+  calibrationHomeGoals: calibrationTotals.homeGoals,
+  calibrationAwayGoals: calibrationTotals.awayGoals,
+  calibrationHomeShotShare: Number((homeShotShare * 100).toFixed(1)),
+  shotlessSideMatches: calibrationTotals.shotlessSideMatches,
   averageFullTimeStamina: Number(averageFullTimeStamina.toFixed(1)),
   keeperRegressionSaves: finishingProbe.stats.away.saves
 }));
