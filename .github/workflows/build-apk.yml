@@ -34,6 +34,7 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-individual-dribbling.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js .github/workflows/build-apk.yml tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js .github/workflows/build-apk.yml
           node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
           grep -q "fx.setTickerText(displayEvent)" .github/workflows/build-apk.yml
           grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" .github/workflows/build-apk.yml
@@ -42,7 +43,7 @@ jobs:
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q '0.17.0-attribute-driven-dribbling' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q '0.18.0-attribute-driven-dribbling-frequency' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'function clampSideNormX(value, side, min, max)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var sideIndexes = { home: 0, away: 0 }' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'sideIndexes\[player.side\] = sideIndex + 1' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -5178,6 +5179,14 @@ jobs:
               rafId = null;
             }
 
+            function resetPostMatchViewport() {
+              var matchBox = modal && modal.querySelector
+                ? modal.querySelector(".tf-cm-box") : null;
+              if (modal) modal.scrollTop = 0;
+              if (matchBox) matchBox.scrollTop = 0;
+              if (postMatchStage) postMatchStage.scrollTop = 0;
+            }
+
             function renderPostMatchReport(snapshot) {
               if (!snapshot || !snapshot.score || !snapshot.stats || !postMatchStage) return;
               var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
@@ -5238,10 +5247,13 @@ jobs:
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.add("hidden");
               postMatchStage.classList.remove("hidden");
-              postMatchStage.scrollTop = 0;
               if (modal) {
                 modal.classList.remove("tf-live-mode");
                 modal.classList.add("tf-postmatch-mode");
+              }
+              resetPostMatchViewport();
+              if (typeof requestAnimationFrame === "function") {
+                requestAnimationFrame(resetPostMatchViewport);
               }
               if (switchHubBtn) switchHubBtn.style.display = "none";
               if (start2DBtn) start2DBtn.style.display = "none";
@@ -8477,7 +8489,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.17.0-attribute-driven-dribbling' not in match_engine_js:
+          if '0.18.0-attribute-driven-dribbling-frequency' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',

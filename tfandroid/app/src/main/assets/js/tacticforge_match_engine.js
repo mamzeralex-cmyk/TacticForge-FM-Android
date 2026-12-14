@@ -1704,7 +1704,7 @@
     sideStats.dribblesAttempted += 1;
     carrier.dribbleMovesAttempted = (carrier.dribbleMovesAttempted || 0) + 1;
     defender.dribblesFaced = (defender.dribblesFaced || 0) + 1;
-    carrier.dribbleCooldownUntil = this.matchSeconds + clamp(19 - carrier.flair * 0.055, 13, 17);
+    carrier.dribbleCooldownUntil = this.matchSeconds + clamp(15 - carrier.flair * 0.05, 10, 14);
 
     if (Math.random() < successChance) {
       sideStats.dribblesCompleted += 1;
@@ -1907,17 +1907,18 @@
 
     var activeDribbleBurst = owner.dribbleBurstUntil > this.matchSeconds;
     if (!activeDribbleBurst && closestOpponent &&
-        pressureDistance >= 18 && pressureDistance <= 88 &&
+        pressureDistance >= 18 && pressureDistance <= 96 &&
         directionX * (closestOpponent.x - owner.x) > -42 &&
         this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
         this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
-      var dribbleRate = 0.0042 +
-        (owner.dribbling - 50) * 0.000045 +
-        (owner.flair - 50) * 0.000025 +
-        (owner.agility - 50) * 0.000015;
+      // More frequent one-on-ones, still weighted by technique, flair, agility and role.
+      var dribbleRate = 0.0055 +
+        (owner.dribbling - 50) * 0.00005 +
+        (owner.flair - 50) * 0.000027 +
+        (owner.agility - 50) * 0.000018;
       if (owner.role === "LW" || owner.role === "RW" || owner.role === "LM" ||
           owner.role === "RM" || owner.role === "CAM" || owner.role === "ST") {
-        dribbleRate += 0.0012;
+        dribbleRate += 0.0014;
       }
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
@@ -1926,7 +1927,7 @@
         : {};
       if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.35;
       else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
-      dribbleRate = clamp(dribbleRate, 0.0015, 0.014);
+      dribbleRate = clamp(dribbleRate, 0.0015, 0.016);
       var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
       if (Math.random() < dribbleAttemptChance) {
         this.attemptDribbleMove(owner, closestOpponent, pressureDistance);
@@ -2396,10 +2397,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.17.0-attribute-driven-dribbling";
+  MatchEngine.prototype.aiVersion = "0.18.0-attribute-driven-dribbling-frequency";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.17.0-attribute-driven-dribbling";
+  global.TacticForgeMatchEngine.version = "0.18.0-attribute-driven-dribbling-frequency";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;

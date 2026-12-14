@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.17.0-attribute-driven-dribbling', 'Attribute-driven dribbling engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.18.0-attribute-driven-dribbling-frequency', 'Attribute-driven dribbling engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -688,6 +688,7 @@ const calibrationOriginalRandom = stableMath.random;
 const calibrationSamples = 16;
 const calibrationTotals = {
   shots: 0, onTarget: 0, saves: 0, goals: 0, stamina: 0,
+  dribblesAttempted: 0, dribblesCompleted: 0, dribblesLost: 0,
   homeShots: 0, awayShots: 0, homeGoals: 0, awayGoals: 0, shotlessSideMatches: 0
 };
 for (let seed = 1; seed <= calibrationSamples; seed += 1) {
@@ -713,6 +714,9 @@ for (let seed = 1; seed <= calibrationSamples; seed += 1) {
   calibrationTotals.onTarget += sample.stats.home.onTarget + sample.stats.away.onTarget;
   calibrationTotals.saves += sample.stats.home.saves + sample.stats.away.saves;
   calibrationTotals.goals += sample.score.home + sample.score.away;
+  calibrationTotals.dribblesAttempted += sample.stats.home.dribblesAttempted + sample.stats.away.dribblesAttempted;
+  calibrationTotals.dribblesCompleted += sample.stats.home.dribblesCompleted + sample.stats.away.dribblesCompleted;
+  calibrationTotals.dribblesLost += sample.stats.home.dribblesLost + sample.stats.away.dribblesLost;
   const outfield = sample.players.filter((player) => player.role !== 'GK');
   calibrationTotals.stamina += outfield.reduce((sum, player) => sum + player.stamina, 0) / outfield.length;
   assert(outfield.every((player) => player.stamina >= 25 && player.stamina <= 100),
@@ -725,12 +729,18 @@ const onTargetRate = calibrationTotals.onTarget / Math.max(1, calibrationTotals.
 const saveRate = calibrationTotals.saves / Math.max(1, calibrationTotals.onTarget);
 const goalsPerMatch = calibrationTotals.goals / calibrationSamples;
 const averageFullTimeStamina = calibrationTotals.stamina / calibrationSamples;
+const dribblesPerMatch = calibrationTotals.dribblesAttempted / calibrationSamples;
+const dribbleSuccessRate = calibrationTotals.dribblesCompleted / Math.max(1, calibrationTotals.dribblesAttempted);
 
 console.log('MATCH CALIBRATION SNAPSHOT', JSON.stringify({
   shotsPerMatch: Number(shotsPerMatch.toFixed(2)),
   onTargetRate: Number((onTargetRate * 100).toFixed(1)),
   saveRate: Number((saveRate * 100).toFixed(1)),
   goalsPerMatch: Number(goalsPerMatch.toFixed(2)),
+  dribblesPerMatch: Number(dribblesPerMatch.toFixed(2)),
+  dribbleSuccessRate: Number((dribbleSuccessRate * 100).toFixed(1)),
+  dribblesCompleted: calibrationTotals.dribblesCompleted,
+  dribblesLost: calibrationTotals.dribblesLost,
   homeShots: calibrationTotals.homeShots,
   awayShots: calibrationTotals.awayShots,
   homeOnTarget: calibrationTotals.onTarget,
@@ -750,6 +760,10 @@ assert(saveRate >= 0.65 && saveRate <= 0.90,
   'Goalkeepers must save a realistic share of on-target attempts.');
 assert(goalsPerMatch >= 1.4 && goalsPerMatch <= 3.8,
   'Average scoring must remain within a believable full-match range.');
+assert(dribblesPerMatch >= 3.5 && dribblesPerMatch <= 12,
+  'A full match must feature regular but not excessive individual one-on-one dribbling.');
+assert(dribbleSuccessRate >= 0.25 && dribbleSuccessRate <= 0.82,
+  'Dribble outcomes must still distinguish technical players from strong defenders.');
 assert(averageFullTimeStamina >= 55 && averageFullTimeStamina <= 78,
   'Outfield players must visibly lose stamina over a full match without exhausting everyone.');
 const totalCalibratedShots = calibrationTotals.homeShots + calibrationTotals.awayShots;
