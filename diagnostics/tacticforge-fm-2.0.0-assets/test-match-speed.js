@@ -23,6 +23,10 @@ assert(workflow.includes('#tf-live-stage #tfCmToggle { order:0 !important; min-w
   workflow.includes('#tf-live-stage .tf-cm-score { order:2 !important; }'),
   'Pause and speed buttons must appear before the flexible score row so mobile overflow cannot hide them.');
 
+assert(workflow.includes('width:min(260px,72vw) !important;') &&
+  workflow.includes('max-width:calc(100vw - 100px) !important;'),
+  'The open tactical drawer must stay compact and leave the pitch visible on a landscape phone.');
+
 assert(workflow.includes('function setMatchSpeed(nextSpeed)') &&
   workflow.includes('function cycleMatchSpeed()') &&
   workflow.includes('cycleMatchSpeed();'),
