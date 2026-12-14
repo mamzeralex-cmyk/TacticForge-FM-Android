@@ -1655,10 +1655,19 @@
     var moveName = "Финт корпусом";
     if (carrier.dribbling >= 88 && carrier.technique >= 86 && carrier.flair >= 86) {
       moveName = "Эластико";
+    } else if (carrier.agility >= 92 && carrier.technique >= 84 && carrier.flair >= 82) {
+      moveName = "Марсельская рулетка";
+    } else if (carrier.technique >= 85 && carrier.decisions >= 80 &&
+        carrier.dribbling >= 78 && carrier.flair >= 76) {
+      moveName = "Финт Кройфа";
+    } else if (carrier.dribbling >= 82 && carrier.technique >= 80 && carrier.flair >= 78) {
+      moveName = "Двойной степовер";
     } else if (carrier.technique >= 84 && carrier.agility >= 82 && carrier.flair >= 78) {
       moveName = "Рулетка";
     } else if (carrier.dribbling >= 74 && carrier.technique >= 74) {
       moveName = "Степовер";
+    } else if (carrier.flair >= 72 && carrier.technique >= 70) {
+      moveName = "Ложный замах";
     } else if (carrier.acceleration >= 80 && carrier.pace >= 78) {
       moveName = "Резкий рывок";
     }
@@ -1898,17 +1907,17 @@
 
     var activeDribbleBurst = owner.dribbleBurstUntil > this.matchSeconds;
     if (!activeDribbleBurst && closestOpponent &&
-        pressureDistance >= 20 && pressureDistance <= 76 &&
-        directionX * (closestOpponent.x - owner.x) > -30 &&
+        pressureDistance >= 18 && pressureDistance <= 88 &&
+        directionX * (closestOpponent.x - owner.x) > -42 &&
         this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
         this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
-      var dribbleRate = 0.0035 +
+      var dribbleRate = 0.0042 +
         (owner.dribbling - 50) * 0.000045 +
         (owner.flair - 50) * 0.000025 +
         (owner.agility - 50) * 0.000015;
       if (owner.role === "LW" || owner.role === "RW" || owner.role === "LM" ||
           owner.role === "RM" || owner.role === "CAM" || owner.role === "ST") {
-        dribbleRate += 0.001;
+        dribbleRate += 0.0012;
       }
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
@@ -1917,7 +1926,7 @@
         : {};
       if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.35;
       else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
-      dribbleRate = clamp(dribbleRate, 0.0015, 0.012);
+      dribbleRate = clamp(dribbleRate, 0.0015, 0.014);
       var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
       if (Math.random() < dribbleAttemptChance) {
         this.attemptDribbleMove(owner, closestOpponent, pressureDistance);

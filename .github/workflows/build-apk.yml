@@ -32,6 +32,8 @@ jobs:
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-individual-dribbling.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js .github/workflows/build-apk.yml tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
           grep -q "fx.setTickerText(displayEvent)" .github/workflows/build-apk.yml
           grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" .github/workflows/build-apk.yml
@@ -2874,6 +2876,24 @@ jobs:
             #tf-live-stage #tfLiveMin { flex:0 0 auto !important; }
             #tf-live-stage #tfCmToggle { order:1 !important; }
             #tf-live-stage #tfCmSpeed { order:2 !important; }
+            #tf-live-stage #tfCmSpeed {
+              min-width:38px !important;
+              min-height:23px !important;
+              padding:4px 8px !important;
+              border:1px solid rgba(242,204,120,.78) !important;
+              border-radius:6px !important;
+              background:linear-gradient(180deg,#795026,#4c2b1d) !important;
+              color:#fff5d8 !important;
+              font-size:10px !important;
+              font-weight:950 !important;
+              letter-spacing:.02em !important;
+              box-shadow:0 1px 5px rgba(0,0,0,.24) !important;
+            }
+            #tf-live-stage #tfCmSpeed:active { transform:scale(.96); }
+            #tf-live-stage #tfCmSpeed:focus-visible {
+              outline:2px solid #f4d18c !important;
+              outline-offset:2px !important;
+            }
             #tf-live-stage .tf-cm-status {
               order:3 !important;
               flex:0 0 auto !important;
@@ -4111,7 +4131,7 @@ jobs:
               <div id="tf-live-stage" class="hidden">
                 <div class="tf-cm-bar">
                   <button id="tfCmToggle" type="button">Пауза</button>
-                  <button id="tfCmSpeed" type="button">1x</button>
+                  <button id="tfCmSpeed" type="button" aria-label="Скорость матча: 1x" title="Переключить скорость матча (1x, 2x, 4x)">1x</button>
                   <div class="tf-cm-score">
                     <span id="tfLiveHome" style="color:#f87171;">Arsenal</span>
                     <span id="tfLiveScore">0 : 0</span>
@@ -5253,6 +5273,27 @@ jobs:
               setActiveNav(navMatch);
             }
 
+            function setMatchSpeed(nextSpeed) {
+              var selectedSpeed = Number(nextSpeed);
+              if (selectedSpeed !== 1 && selectedSpeed !== 2 && selectedSpeed !== 4) {
+                selectedSpeed = 1;
+              }
+              speed = selectedSpeed;
+              if (speedBtn) {
+                var label = speed + "x";
+                speedBtn.textContent = label;
+                speedBtn.setAttribute("aria-label", "Скорость матча: " + label);
+                speedBtn.setAttribute("aria-valuetext", label);
+                speedBtn.setAttribute("data-match-speed", String(speed));
+                speedBtn.title = "Скорость матча: " + label + " · Нажми для переключения";
+              }
+              return speed;
+            }
+
+            function cycleMatchSpeed() {
+              return setMatchSpeed(speed === 1 ? 2 : (speed === 2 ? 4 : 1));
+            }
+
             function stepFrame(now) {
               // Clear the id of the frame that has just fired before scheduling the next one.
               rafId = null;
@@ -5839,9 +5880,9 @@ jobs:
               pushLog("Матч #" + matchCounter + ": " + currentClub + " — " + currentRival.name);
 
               running = true;
-              speed = 1;
               if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
-              if (speedBtn) { speedBtn.disabled = false; speedBtn.textContent = "1x"; }
+              if (speedBtn) speedBtn.disabled = false;
+              setMatchSpeed(1);
 
               var Ctor = window.TacticForgeMatchEngine
                 ? (typeof window.TacticForgeMatchEngine === "function"
@@ -6750,8 +6791,7 @@ jobs:
 
             if (speedBtn) {
               speedBtn.addEventListener("click", function () {
-                speed = speed === 1 ? 2 : (speed === 2 ? 4 : 1);
-                speedBtn.textContent = speed + "x";
+                cycleMatchSpeed();
               });
             }
 

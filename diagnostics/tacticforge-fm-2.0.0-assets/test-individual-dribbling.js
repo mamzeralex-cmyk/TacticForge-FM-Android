@@ -120,6 +120,33 @@ assert(emitted.some((payload) => payload.type === 'dribble' && payload.moveName 
 assert(elite.engine.lastEvent.includes('Эластико'),
   'A successful individual move must be recorded with its move name and player.');
 
+
+const rouletteFx = [];
+const roulette = makeDuel({
+  dribbling: 17, technique: 18, agility: 19, balance: 18,
+  flair: 17, acceleration: 16, decisions: 18, pace: 18
+}, {
+  tackling: 8, positioning: 9, anticipation: 8, strength: 9,
+  pace: 9, workRate: 9, balance: 9
+}, (payload) => rouletteFx.push(payload));
+stableMath.random = () => 0;
+roulette.engine.attemptDribbleMove(roulette.carrier, roulette.defender, 35);
+assert(rouletteFx.some((payload) => payload.type === 'dribble' && payload.moveName === 'Марсельская рулетка' && payload.success),
+  'High agility, technique and flair should unlock the Marseille roulette move.');
+
+const cruyffFx = [];
+const cruyff = makeDuel({
+  dribbling: 17, technique: 18, agility: 17, balance: 17,
+  flair: 16, acceleration: 16, decisions: 18, pace: 17
+}, {
+  tackling: 8, positioning: 9, anticipation: 8, strength: 9,
+  pace: 9, workRate: 9, balance: 9
+}, (payload) => cruyffFx.push(payload));
+stableMath.random = () => 0;
+cruyff.engine.attemptDribbleMove(cruyff.carrier, cruyff.defender, 35);
+assert(cruyffFx.some((payload) => payload.type === 'dribble' && payload.moveName === 'Финт Кройфа' && payload.success),
+  'High technique, decisions and dribbling should unlock the Cruyff turn.');
+
 const weak = makeDuel({
   dribbling: 5, technique: 5, agility: 5, balance: 5,
   flair: 5, acceleration: 6, decisions: 5, pace: 8
