@@ -2023,7 +2023,8 @@
       var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
         (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
-      if (prioritizeShot && Math.random() < shotProbability) {
+      if (hasShootingOpportunity && !teammateHasClearlyBetterChance &&
+          Math.random() < shotProbability) {
         this.performShot(owner);
         return;
       }
@@ -2413,10 +2414,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.19.0-shot-priority-dribbling";
+  MatchEngine.prototype.aiVersion = "0.20.0-balanced-shot-selection";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.19.0-shot-priority-dribbling";
+  global.TacticForgeMatchEngine.version = "0.20.0-balanced-shot-selection";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;

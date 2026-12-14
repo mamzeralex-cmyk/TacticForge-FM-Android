@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.19.0-shot-priority-dribbling', 'Attribute-driven dribbling engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.20.0-balanced-shot-selection', 'Attribute-driven dribbling engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -567,6 +567,20 @@ stableMath.random = () => 0.01;
 responsiveShotProbe.probe.updateBall(1 / 60);
 assert.equal(responsiveShotProbe.probe.pendingAction && responsiveShotProbe.probe.pendingAction.type, 'shot',
   'A high-quality central chance must not be needlessly delayed.');
+stableMath.random = () => 0;
+
+// A viable medium-range chance must still be taken when no clear forward pass exists.
+// Previously only close-range or exceptional chances could trigger a shot; all other
+// valid shooting opportunities were silently skipped and the carrier kept passing.
+const mediumRangeShotProbe = makeShotProbe(250, 250, false);
+mediumRangeShotProbe.probe.getShotQuality = () => 0.68;
+mediumRangeShotProbe.probe.getShotAngleQuality = () => 0.72;
+mediumRangeShotProbe.probe.getShotLaneQuality = () => 0.92;
+mediumRangeShotProbe.probe.getBestPassOption = () => null;
+stableMath.random = () => 0.01;
+mediumRangeShotProbe.probe.updateBall(1 / 60);
+assert.equal(mediumRangeShotProbe.probe.pendingAction && mediumRangeShotProbe.probe.pendingAction.type, 'shot',
+  'A viable medium-range shooting chance must not be ignored when no clear forward pass exists.');
 stableMath.random = () => 0;
 
 const poorShotProbe = makeShotProbe(210, 65, true);
