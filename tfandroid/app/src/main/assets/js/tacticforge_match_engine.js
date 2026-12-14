@@ -2019,7 +2019,7 @@
       // before the carrier releases the ball, without turning every possession into a shot.
       // Close-range chances receive a modest urgency boost; long shots remain skill-gated.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 5.2;
+        (0.45 + shotLaneQuality * 0.55) * 4.3;
       var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
         (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
@@ -2414,10 +2414,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.20.0-balanced-shot-selection";
+  MatchEngine.prototype.aiVersion = "0.20.1-calibrated-shot-selection";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.20.0-balanced-shot-selection";
+  global.TacticForgeMatchEngine.version = "0.20.1-calibrated-shot-selection";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
