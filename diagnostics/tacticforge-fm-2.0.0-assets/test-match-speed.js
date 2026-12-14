@@ -16,6 +16,13 @@ const engineSource = fs.readFileSync(enginePath, 'utf8');
 assert(workflow.includes('id="tfCmSpeed"') &&
   workflow.includes('aria-label="Скорость матча: 1x"'),
   'The live match speed control must be visible and accessible.');
+assert(workflow.includes('id="tfCmToggle"') && workflow.includes('id="tfCmSpeed"'),
+  'Both pause and match-speed controls must be present in the live HUD.');
+assert(workflow.includes('#tf-live-stage #tfCmToggle { order:0 !important; min-width:38px !important; }') &&
+  workflow.includes('#tf-live-stage #tfCmSpeed { order:1 !important; }') &&
+  workflow.includes('#tf-live-stage .tf-cm-score { order:2 !important; }'),
+  'Pause and speed buttons must appear before the flexible score row so mobile overflow cannot hide them.');
+
 assert(workflow.includes('function setMatchSpeed(nextSpeed)') &&
   workflow.includes('function cycleMatchSpeed()') &&
   workflow.includes('cycleMatchSpeed();'),

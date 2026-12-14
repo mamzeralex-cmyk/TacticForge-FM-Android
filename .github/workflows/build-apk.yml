@@ -2847,7 +2847,7 @@ jobs:
             }
             #tf-live-stage .tf-cm-score {
               display:flex !important;
-              order:0 !important;
+              order:2 !important;
               flex:1 1 auto !important;
               min-width:0 !important;
               max-width:none !important;
@@ -2874,8 +2874,10 @@ jobs:
             }
             #tf-live-stage #tfLiveScore,
             #tf-live-stage #tfLiveMin { flex:0 0 auto !important; }
-            #tf-live-stage #tfCmToggle { order:1 !important; }
-            #tf-live-stage #tfCmSpeed { order:2 !important; }
+            /* Keep pause and speed controls before the flexible score row on narrow screens. */
+            #tf-live-stage #tfCmToggle { order:0 !important; min-width:38px !important; }
+            #tf-live-stage #tfCmSpeed { order:1 !important; }
+            #tf-live-stage .tf-cm-score { order:2 !important; }
             #tf-live-stage #tfCmSpeed {
               min-width:38px !important;
               min-height:23px !important;
