@@ -7844,15 +7844,19 @@ jobs:
               if (awayEl) awayEl.textContent = matchOrder.awayName;""",
               "actual fixture team names in pre-match and live HUD"
           )
-          html = replace_match_ui_once(
-              html,
-              """              if (statsEl && snap.stats) {
-                var h = snap.stats.home;
-                var a = snap.stats.away;""",
-              """              if (statsEl && snap.stats) {
-                var h = snap.stats[matchOrder.homeSide];
-                var a = snap.stats[matchOrder.awaySide];""",
-              "fixture-ordered live match statistics"
+          stats_sync_start = '              if (statsEl && snap.stats) {'
+          stats_sync_end = '              }\n            }\n\n            function syncHudSafely(snapshot) {'
+          if html.count(stats_sync_start) != 1:
+              raise SystemExit("Expected exactly one live HUD statistics block to defer until full time.")
+          stats_sync_index = html.index(stats_sync_start)
+          stats_sync_end_index = html.find(stats_sync_end, stats_sync_index)
+          if stats_sync_end_index < 0:
+              raise SystemExit("Cannot safely locate the end of the live HUD statistics block.")
+          # Keep the report data out of the running HUD; renderPostMatchReport fills it after full time.
+          html = (
+              html[:stats_sync_index]
+              + "              /* Match statistics are rendered only after the final whistle. */\\n"
+              + html[stats_sync_end_index + len("              }\\n"):]
           )
           html = replace_match_ui_once(
               html,
@@ -8853,6 +8857,34 @@ jobs:
             "Statistics must not cover the pitch during live play.");
           assert.ok(html.includes('id="tf-postmatch-stage"') && html.includes('id="tfLiveStats" class="tf-cm-stats tf-postmatch-stats"'),
             "The statistics element must belong to a separate post-match report.");
+
+          const preMatchStart = html.indexOf('<div id="tf-prematch-stage">');
+          const liveStageStart = html.indexOf('<div id="tf-live-stage"', preMatchStart);
+          assert.ok(preMatchStart >= 0 && liveStageStart > preMatchStart,
+            "The Pre-Match Hub must have a clearly bounded stage before the live match.");
+          const preMatchMarkup = html.slice(preMatchStart, liveStageStart);
+          assert.equal((preMatchMarkup.match(/class="tf-hub-col"/g) || []).length, 1,
+            "Pre-Match Hub must have one content column; the old right-side panel must not return.");
+          assert.ok(!preMatchMarkup.includes('tfLiveStats'),
+            "Match statistics must not appear inside Pre-Match Hub.");
+          assert.ok(html.includes('#tf-prematch-stage .tf-hub-grid') &&
+            html.includes('grid-template-columns:minmax(0,1fr) !important;'),
+            "Pre-Match Hub must retain its single-column layout.");
+
+          const syncHudStart = html.indexOf("function syncHud(snap) {");
+          const syncHudEnd = html.indexOf("function syncHudSafely(snapshot) {", syncHudStart);
+          assert.ok(syncHudStart >= 0 && syncHudEnd > syncHudStart,
+            "The live HUD updater must remain available.");
+          assert.ok(!html.slice(syncHudStart, syncHudEnd).includes("statsEl.innerHTML"),
+            "The live HUD must not render the post-match statistics report.");
+          const postMatchStart = html.indexOf('<div id="tf-postmatch-stage"');
+          const postMatchStatsCard = html.indexOf('<section class="tf-postmatch-stats-card">', postMatchStart);
+          const statsElement = html.indexOf('id="tfLiveStats" class="tf-cm-stats tf-postmatch-stats"');
+          const postMatchActions = html.indexOf('<div class="tf-postmatch-actions">', postMatchStatsCard);
+          assert.ok(postMatchStart >= 0 && postMatchStatsCard > postMatchStart &&
+            statsElement > postMatchStatsCard && postMatchActions > statsElement,
+            "The statistics element must be nested in the dedicated post-match report.");
+
           const livePitchColumn = liveScrollArea.children[0];
           assert.deepEqual(
             Array.from(livePitchColumn.children, (node) => node.id),
