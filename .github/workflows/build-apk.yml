@@ -8766,7 +8766,7 @@ jobs:
             homeEl: { style: {} },
             awayEl: { style: {} },
             statusEl: { textContent: "" },
-            statsEl: { innerHTML: "" },
+            statsEl: { innerHTML: "preserve-post-match-report" },
             engine: {
               teamColors: { home: "#111111", away: "#e60000" },
               teamNumberColors: { home: "#ffffff", away: "#ffffff" }
@@ -8800,11 +8800,11 @@ jobs:
             "The live scoreboard must not render a second match clock.");
           assert.ok(!html.includes('<span id=' + '"tfLiveMin"'),
             "The only visible match minute must remain in the LIVE commentary ticker.");
-          assert.ok(hudContext.statsEl.innerHTML.includes("7 — 5"),
-            "Live statistics must update using the same fixture-aware side order.");
+          assert.equal(hudContext.statsEl.innerHTML, "preserve-post-match-report",
+            "The live HUD must leave the dedicated post-match statistics report untouched.");
           assert.equal(hudContext.statusEl.textContent, "Матч идёт",
             "The live status must still update after the score and clock.");
-          console.log("LIVE HUD TEST PASSED: fixture-ordered score and statistics update without a duplicate clock.");
+          console.log("LIVE HUD TEST PASSED: fixture-ordered score/status update without touching the post-match report.");
           NODE
 
       - name: Verify 2D match startup initialization
