@@ -7890,7 +7890,7 @@ jobs:
               ch = career_script[scan]
               nxt = career_script[scan + 1] if scan + 1 < sync_end else ""
               if line_comment:
-                  if ch == "\\n":
+                  if ch == "\n":
                       line_comment = False
               elif block_comment:
                   if ch == "*" and nxt == "/":
@@ -7899,7 +7899,7 @@ jobs:
               elif quote:
                   if escaped:
                       escaped = False
-                  elif ch == "\\\\":
+                  elif ch == "\\":
                       escaped = True
                   elif ch == quote:
                       quote = None
@@ -7922,10 +7922,16 @@ jobs:
           if stats_close < 0:
               raise SystemExit("Cannot find the end of the live statistics block safely.")
 
-          stats_line_start = career_script.rfind("\\n", 0, stats_start) + 1
+          stats_line_start = career_script.rfind("\n", 0, stats_start) + 1
           stats_indent = career_script[stats_line_start:stats_start]
           report_only_comment = stats_indent + "/* Full match statistics are rendered once in the post-match report. */"
           career_script = career_script[:stats_line_start] + report_only_comment + career_script[stats_close + 1:]
+          if "statsEl.innerHTML" in career_script[sync_start:sync_end]:
+              raise SystemExit("Live HUD still rewrites the post-match statistics element.")
+          report_start = career_script.find("function renderPostMatchReport(snapshot)")
+          report_end = career_script.find("function returnToPostMatchPitch()", report_start)
+          if report_start < 0 or report_end < 0 or "statsEl.innerHTML" not in career_script[report_start:report_end]:
+              raise SystemExit("Post-match report no longer owns the full statistics renderer.")
           html = html[:career_script_body_start] + career_script + html[career_script_end:]
 
           html = replace_match_ui_once(
