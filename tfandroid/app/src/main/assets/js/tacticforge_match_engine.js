@@ -1781,7 +1781,7 @@
       var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
       var keeperReach = clamp(this.goalHalfHeight * 1.55 + (keeperSkill - 70) * 0.16, 46, 68);
       var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.075;
-      var saveChance = clamp(0.60 + (keeperSkill - shooter.shooting) * 0.0045 +
+      var saveChance = clamp(0.65 + (keeperSkill - shooter.shooting) * 0.0045 +
         (0.56 - shotQuality) * 0.20 + keeperSetBonus, 0.22, 0.90);
       var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
@@ -2414,10 +2414,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.20.1-calibrated-shot-selection";
+  MatchEngine.prototype.aiVersion = "0.20.2-shot-finishing-calibration";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.20.1-calibrated-shot-selection";
+  global.TacticForgeMatchEngine.version = "0.20.2-shot-finishing-calibration";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
