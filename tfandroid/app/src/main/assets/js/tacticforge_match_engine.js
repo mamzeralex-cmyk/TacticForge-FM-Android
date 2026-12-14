@@ -1995,13 +1995,17 @@
 
       var hasShootingOpportunity = shotQuality >= shotThreshold &&
         shotAngleQuality >= 0.34 && shotLaneQuality >= 0.12;
+      var closeRangeShot = distanceToGoal < this.pitchWidth * 0.30;
+      var betterChanceMargin = closeRangeShot ? 0.18 : 0.12;
       var teammateHasClearlyBetterChance = bestPass && bestPass.laneClear &&
         bestPass.forwardGain > 10 && bestPass.openSpace > 28 &&
         bestPass.score > 88 &&
-        this.getShotQuality(bestPass.mate) > shotQuality + 0.12;
-      // A good forward pass must not cancel a good shot from the ball carrier.
-      // Only release the ball when the receiver genuinely has a better chance.
-      var prioritizeShot = hasShootingOpportunity && !teammateHasClearlyBetterChance;
+        this.getShotQuality(bestPass.mate) > shotQuality + betterChanceMargin;
+      // Prioritize shots in close range or when the carrier has an exceptional
+      // shooting opportunity; preserve combinations from the edge of the final third.
+      var decisiveShotQuality = shotQuality >= 0.82;
+      var prioritizeShot = hasShootingOpportunity &&
+        (closeRangeShot || decisiveShotQuality) && !teammateHasClearlyBetterChance;
 
       var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
         bestPass.openSpace > 38 && bestPass.score > 120;
