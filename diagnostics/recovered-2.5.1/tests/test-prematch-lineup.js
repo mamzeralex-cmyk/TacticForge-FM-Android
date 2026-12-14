@@ -147,6 +147,19 @@ assert.ok(workflow.includes('engine.substitutePlayer("home", outgoingEnginePlaye
   "A live substitution must replace the player in the actual 2D match engine.");
 assert.ok(workflow.includes("window.TFTactics.setStartingPlayer(slot, previousPlayerId);"),
   "A failed engine substitution must roll back the saved lineup change.");
+assert.ok(workflow.includes("var selectedPreMatchBenchId = \"\";"),
+  "The selected reserve must be remembered when the reserve is tapped first.");
+assert.ok(workflow.includes("selectedPreMatchBenchId === String(player.id) ? \" is-selected\" : \"\""),
+  "The selected reserve must remain visibly highlighted after re-render.");
+assert.ok(workflow.includes("if (selectedPreMatchBenchId) {") &&
+  workflow.includes("performPreMatchSubstitution(slot, selectedPreMatchBenchId, matchLocked)"),
+  "Selecting the starter after the reserve must complete the substitution immediately.");
+assert.ok(workflow.includes("selectedPreMatchSlot = selectedPreMatchSlot === slot ? \"\" : slot;") &&
+  workflow.includes("performPreMatchSubstitution(selectedPreMatchSlot, playerId, matchLocked)"),
+  "The reverse order, starter first then reserve, must also complete the substitution.");
+assert.ok(workflow.includes("Выбран запасной ") &&
+  workflow.includes("Выбери игрока основы и запасного в любом порядке"),
+  "The interface must explain the two-order substitution flow.");
 assert.ok(workflow.includes("if (selForm) selForm.disabled = false;") &&
   workflow.includes("if (selMent) selMent.disabled = false;"),
   "Formation and mentality controls must remain editable during the live match.");

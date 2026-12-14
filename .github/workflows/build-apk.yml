@@ -4292,6 +4292,7 @@ jobs:
             var preMatchSquadStatusEl = document.getElementById("tfPreMatchSquadStatus");
 
             var selectedPreMatchSlot = "";
+            var selectedPreMatchBenchId = "";
             var engine = null;
             var fx = null;
             var rafId = null;
@@ -4795,6 +4796,9 @@ jobs:
 
               var selectedXI = buildTacticalMatchPlayers(plan, formation);
               var benchForMatch = buildTacticalMatchBench(plan, selectedXI);
+              if (selectedPreMatchBenchId && !benchForMatch.some(function (matchPlayer) {
+                return String(matchPlayer.id) === String(selectedPreMatchBenchId);
+              })) selectedPreMatchBenchId = "";
               preMatchBenchEl.textContent = "";
               benchForMatch.forEach(function (matchPlayer) {
                 var player = roster.find(function (item) {
@@ -4803,9 +4807,11 @@ jobs:
                 if (!player) return;
                 var button = document.createElement("button");
                 button.type = "button";
-                button.className = "tf-prematch-player";
+                button.className = "tf-prematch-player" +
+                  (selectedPreMatchBenchId === String(player.id) ? " is-selected" : "");
                 button.disabled = false;
                 button.setAttribute("data-tf-prematch-bench", String(player.id));
+                button.setAttribute("aria-pressed", selectedPreMatchBenchId === String(player.id) ? "true" : "false");
                 var badge = document.createElement("span");
                 badge.className = "tf-prematch-player-badge";
                 badge.textContent = "#" + String(matchPlayer.number || "—");
@@ -4841,8 +4847,10 @@ jobs:
                     ? "Матч идёт — выбрана позиция " + selectedPreMatchSlot + ". Нажми запасного, чтобы выполнить замену."
                     : "Матч идёт — выбери игрока в стартовом составе, затем запасного для замены.")
                   : (selectedPreMatchSlot
-                    ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь нажми запасного."
-                    : "Нажми игрока в старте, затем нажми запасного для замены."));
+                    ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь выбери запасного."
+                    : (selectedPreMatchBenchId
+                      ? "Выбран запасной. Теперь выбери футболиста из стартового состава."
+                      : "Выбери игрока основы и запасного в любом порядке — замена произойдёт после выбора обоих.")));
                 preMatchSquadStatusEl.classList.toggle("is-error", !matchLocked && !!statusIsError);
               }
             }
@@ -6607,6 +6615,28 @@ jobs:
               return { ok: true, outgoing: outgoing, incoming: incoming };
             }
 
+            function performPreMatchSubstitution(slot, playerId, matchLocked) {
+              var currentPlan = window.TFTactics && typeof window.TFTactics.getCurrent === "function"
+                ? window.TFTactics.getCurrent() : null;
+              var gameState = window.TFGame && window.TFGame.state;
+              var outgoing = currentPlan && gameState && Array.isArray(gameState.players)
+                ? gameState.players.find(function (player) {
+                    return String(player.id) === String(currentPlan.lineup[slot]);
+                  }) : null;
+              var incoming = gameState && Array.isArray(gameState.players)
+                ? gameState.players.find(function (player) { return String(player.id) === String(playerId); }) : null;
+              if (!outgoing || !incoming) {
+                return { ok: false, message: "Не удалось определить выбранных футболистов." };
+              }
+
+              if (matchLocked) return substituteCareerMatchPlayer(slot, playerId);
+              if (!window.TFTactics || typeof window.TFTactics.setStartingPlayer !== "function" ||
+                  !window.TFTactics.setStartingPlayer(slot, playerId)) {
+                return { ok: false, message: "Не удалось сохранить изменение состава." };
+              }
+              return { ok: true, outgoing: outgoing, incoming: incoming };
+            }
+
             if (prematchStage) {
               prematchStage.addEventListener("click", function (event) {
                 var matchLocked = isCurrentCareerMatchInProgress();
@@ -6616,52 +6646,58 @@ jobs:
                   if (starterButton.disabled) return;
                   var slot = starterButton.getAttribute("data-tf-prematch-slot") || "";
                   var slotLabel = starterButton.getAttribute("data-tf-prematch-label") || slot;
+
+                  if (selectedPreMatchBenchId) {
+                    var benchFirstResult = performPreMatchSubstitution(slot, selectedPreMatchBenchId, matchLocked);
+                    if (!benchFirstResult.ok) {
+                      renderPreMatchSquad(benchFirstResult.message || "Не удалось выполнить замену.", true);
+                      return;
+                    }
+                    selectedPreMatchSlot = "";
+                    selectedPreMatchBenchId = "";
+                    renderPreMatchSquad(benchFirstResult.incoming.name + " вышел вместо " +
+                      benchFirstResult.outgoing.name + ". Замена выполнена.");
+                    return;
+                  }
+
                   selectedPreMatchSlot = selectedPreMatchSlot === slot ? "" : slot;
                   renderPreMatchSquad(selectedPreMatchSlot
                     ? (matchLocked
-                      ? "Матч идёт — выбрана позиция " + slotLabel + ". Нажми запасного, чтобы выполнить замену."
-                      : "Выбрана позиция " + slotLabel + ". Теперь нажми запасного.")
+                      ? "Матч идёт — выбрана позиция " + slotLabel + ". Теперь выбери запасного."
+                      : "Выбрана позиция " + slotLabel + ". Теперь выбери запасного.")
                     : (matchLocked
-                      ? "Матч идёт — выбери игрока в стартовом составе, затем запасного для замены."
-                      : "Нажми игрока в старте, затем нажми запасного для замены."));
+                      ? "Матч идёт — выбери стартового игрока или запасного в любом порядке."
+                      : "Выбери игрока основы и запасного в любом порядке — замена произойдёт после выбора обоих."));
                   return;
                 }
+
                 var benchButton = event.target && event.target.closest
                   ? event.target.closest("[data-tf-prematch-bench]") : null;
                 if (!benchButton || !preMatchBenchEl || !preMatchBenchEl.contains(benchButton) || benchButton.disabled) return;
+                var playerId = benchButton.getAttribute("data-tf-prematch-bench") || "";
+
                 if (!selectedPreMatchSlot) {
-                  renderPreMatchSquad("Сначала выбери футболиста из стартовых 11.", true);
+                  selectedPreMatchBenchId = selectedPreMatchBenchId === playerId ? "" : playerId;
+                  var selectedBenchPlayer = selectedPreMatchBenchId && window.TFGame && window.TFGame.state &&
+                    Array.isArray(window.TFGame.state.players)
+                    ? window.TFGame.state.players.find(function (player) {
+                        return String(player.id) === String(selectedPreMatchBenchId);
+                      }) : null;
+                  renderPreMatchSquad(selectedBenchPlayer
+                    ? "Выбран запасной " + selectedBenchPlayer.name + ". Теперь выбери футболиста из стартового состава."
+                    : "Выбери игрока основы и запасного в любом порядке.");
                   return;
                 }
-                var playerId = benchButton.getAttribute("data-tf-prematch-bench");
-                if (matchLocked) {
-                  var liveResult = substituteCareerMatchPlayer(selectedPreMatchSlot, playerId);
-                  if (!liveResult.ok) {
-                    renderPreMatchSquad(liveResult.message || "Не удалось выполнить замену.", true);
-                    return;
-                  }
-                  selectedPreMatchSlot = "";
-                  renderPreMatchSquad(liveResult.incoming.name + " вышел вместо " +
-                    liveResult.outgoing.name + ". Замена выполнена.");
-                  return;
-                }
-                var currentPlan = window.TFTactics && typeof window.TFTactics.getCurrent === "function"
-                  ? window.TFTactics.getCurrent() : null;
-                var gameState = window.TFGame && window.TFGame.state;
-                var outgoing = currentPlan && gameState && Array.isArray(gameState.players)
-                  ? gameState.players.find(function (player) {
-                      return String(player.id) === String(currentPlan.lineup[selectedPreMatchSlot]);
-                    }) : null;
-                var incoming = gameState && Array.isArray(gameState.players)
-                  ? gameState.players.find(function (player) { return String(player.id) === String(playerId); }) : null;
-                if (!outgoing || !incoming || !window.TFTactics ||
-                    typeof window.TFTactics.setStartingPlayer !== "function" ||
-                    !window.TFTactics.setStartingPlayer(selectedPreMatchSlot, playerId)) {
-                  renderPreMatchSquad("Не удалось изменить состав. Проверь выбранных футболистов.", true);
+
+                var result = performPreMatchSubstitution(selectedPreMatchSlot, playerId, matchLocked);
+                if (!result.ok) {
+                  renderPreMatchSquad(result.message || "Не удалось выполнить замену.", true);
                   return;
                 }
                 selectedPreMatchSlot = "";
-                renderPreMatchSquad(incoming.name + " заменил " + outgoing.name + " в стартовом составе.");
+                selectedPreMatchBenchId = "";
+                renderPreMatchSquad(result.incoming.name + " вышел вместо " +
+                  result.outgoing.name + ". Замена выполнена.");
               });
             }
 
