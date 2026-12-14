@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.18.0-attribute-driven-dribbling-frequency', 'Attribute-driven dribbling engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.19.0-shot-priority-dribbling', 'Attribute-driven dribbling engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -302,6 +302,112 @@ assert(renderedLabels.includes(String(spacingPair[0].number)),
 
 const shotQuality = engine.getShotQuality(receiver);
 assert(shotQuality >= 0.08 && shotQuality <= 1, 'Shot quality must stay within its normalized bounds.');
+
+const shotPriorityProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Shot Priority Home', 78),
+  awayPlayers: team('Shot Priority Away', 74)
+});
+const shotPriorityCarrier = shotPriorityProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const shotPriorityReceiver = shotPriorityProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+shotPriorityCarrier.x = shotPriorityProbe.padX + shotPriorityProbe.pitchWidth * 0.68;
+shotPriorityCarrier.y = shotPriorityProbe.height / 2;
+shotPriorityCarrier.targetX = shotPriorityCarrier.x;
+shotPriorityCarrier.targetY = shotPriorityCarrier.y;
+shotPriorityCarrier.shooting = 94;
+shotPriorityCarrier.longShots = 82;
+shotPriorityCarrier.dribbleCooldownUntil = shotPriorityProbe.matchSeconds + 100;
+shotPriorityProbe.ball.ownerId = shotPriorityCarrier.id;
+shotPriorityProbe.ball.x = shotPriorityCarrier.x;
+shotPriorityProbe.ball.y = shotPriorityCarrier.y;
+shotPriorityProbe.matchSeconds = 120;
+shotPriorityProbe.dribbleTimer = 4;
+shotPriorityProbe.actionCooldown = 0;
+shotPriorityProbe.players.filter((player) =>
+  player.side === 'away' && player.role !== 'GK'
+).forEach((player, index) => {
+  player.x = shotPriorityProbe.padX + shotPriorityProbe.pitchWidth * 0.38;
+  player.y = shotPriorityProbe.padY + shotPriorityProbe.pitchHeight *
+    (0.12 + (index % 5) * 0.18);
+});
+shotPriorityProbe.getShotAngleQuality = () => 0.82;
+shotPriorityProbe.getShotLaneQuality = () => 0.82;
+shotPriorityProbe.getShotQuality = (player) => player === shotPriorityCarrier ? 0.88 : 0.42;
+shotPriorityProbe.getBestPassOption = () => ({
+  mate: shotPriorityReceiver,
+  distance: 150,
+  forwardGain: 82,
+  openSpace: 94,
+  laneClear: true,
+  score: 155
+});
+let prioritizedShots = 0;
+let preemptingPasses = 0;
+shotPriorityProbe.performShot = () => { prioritizedShots += 1; return true; };
+shotPriorityProbe.performPass = () => { preemptingPasses += 1; return true; };
+const decisionRandom = stableMath.random;
+stableMath.random = () => 0;
+shotPriorityProbe.updateBall(0.05);
+stableMath.random = decisionRandom;
+assert.equal(prioritizedShots, 1,
+  'A striker with a clear high-quality shot must shoot even when a progressive forward pass is available.');
+assert.equal(preemptingPasses, 0,
+  'An eligible shot must not be pre-empted by the early clear-forward-pass rule.');
+
+const passPriorityProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Pass Priority Home', 78),
+  awayPlayers: team('Pass Priority Away', 74)
+});
+const passCarrier = passPriorityProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const passReceiver = passPriorityProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+passCarrier.x = passPriorityProbe.padX + passPriorityProbe.pitchWidth * 0.68;
+passCarrier.y = passPriorityProbe.height / 2;
+passCarrier.dribbleCooldownUntil = passPriorityProbe.matchSeconds + 100;
+passPriorityProbe.ball.ownerId = passCarrier.id;
+passPriorityProbe.ball.x = passCarrier.x;
+passPriorityProbe.ball.y = passCarrier.y;
+passPriorityProbe.matchSeconds = 120;
+passPriorityProbe.dribbleTimer = 4;
+passPriorityProbe.actionCooldown = 0;
+passPriorityProbe.players.filter((player) =>
+  player.side === 'away' && player.role !== 'GK'
+).forEach((player,index) => {
+  player.x = passPriorityProbe.padX + passPriorityProbe.pitchWidth * 0.38;
+  player.y = passPriorityProbe.padY + passPriorityProbe.pitchHeight *
+    (0.12 + (index % 5) * 0.18);
+});
+passPriorityProbe.getShotAngleQuality = () => 0.20;
+passPriorityProbe.getShotLaneQuality = () => 0.08;
+passPriorityProbe.getShotQuality = () => 0.20;
+passPriorityProbe.getBestPassOption = () => ({
+  mate: passReceiver,
+  distance: 150,
+  forwardGain: 82,
+  openSpace: 94,
+  laneClear: true,
+  score: 155
+});
+let sensiblePasses = 0;
+let blockedShots = 0;
+passPriorityProbe.performShot = () => { blockedShots += 1; return true; };
+passPriorityProbe.performPass = () => { sensiblePasses += 1; return true; };
+passPriorityProbe.updateBall(0.05);
+assert.equal(sensiblePasses, 1,
+  'The AI must still select a clear forward pass when the carrier has no viable shooting angle.');
+assert.equal(blockedShots, 0,
+  'The shot-priority rule must not force low-quality or blocked shots.');
+
 
 const awayFixtureVisualProbe = new Engine({
   width: 1050, height: 500, flipHorizontal: true,

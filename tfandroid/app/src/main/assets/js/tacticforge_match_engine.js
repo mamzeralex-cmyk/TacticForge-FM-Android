@@ -1973,17 +1973,6 @@
       var shotLaneQuality = this.getShotLaneQuality(owner);
       var shotQuality = this.getShotQuality(owner);
       var bestPass = this.getBestPassOption(owner);
-      var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
-        bestPass.openSpace > 38 && bestPass.score > 120;
-      if (clearForwardPass && this.dribbleTimer > passDelay * 0.62 &&
-          pressureDistance > 28) {
-        this.performPass(owner);
-        return;
-      }
-      var teammateHasBetterChance = bestPass && bestPass.laneClear &&
-        bestPass.forwardGain > 10 && bestPass.openSpace > 28 &&
-        bestPass.score > 88 &&
-        this.getShotQuality(bestPass.mate) > shotQuality + 0.12;
       var attackInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
         ? this.tactics[owner.side].instructions.attack || {}
@@ -2003,15 +1992,34 @@
         shotThreshold -= 0.015;
       }
       shotThreshold = clamp(shotThreshold, 0.29, 0.56);
+
+      var hasShootingOpportunity = shotQuality >= shotThreshold &&
+        shotAngleQuality >= 0.34 && shotLaneQuality >= 0.12;
+      var teammateHasClearlyBetterChance = bestPass && bestPass.laneClear &&
+        bestPass.forwardGain > 10 && bestPass.openSpace > 28 &&
+        bestPass.score > 88 &&
+        this.getShotQuality(bestPass.mate) > shotQuality + 0.12;
+      // A good forward pass must not cancel a good shot from the ball carrier.
+      // Only release the ball when the receiver genuinely has a better chance.
+      var prioritizeShot = hasShootingOpportunity && !teammateHasClearlyBetterChance;
+
+      var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
+        bestPass.openSpace > 38 && bestPass.score > 120;
+      if (!prioritizeShot && clearForwardPass &&
+          this.dribbleTimer > passDelay * 0.62 && pressureDistance > 28) {
+        this.performPass(owner);
+        return;
+      }
+
       // Scale attempts to simulated match time. A good opening should produce a shot
       // before the carrier releases the ball, without turning every possession into a shot.
-      // A lower per-simulated-second rate prevents repeated shots during one sustained attack.
+      // Close-range chances receive a modest urgency boost; long shots remain skill-gated.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
         (0.45 + shotLaneQuality * 0.55) * 5.2;
-      var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale);
-      if (shotQuality >= shotThreshold && shotAngleQuality >= 0.34 &&
-          shotLaneQuality >= 0.12 && !teammateHasBetterChance &&
-          Math.random() < shotProbability) {
+      var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
+        (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
+      var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
+      if (prioritizeShot && Math.random() < shotProbability) {
         this.performShot(owner);
         return;
       }
@@ -2039,6 +2047,10 @@
         return;
       }
     }
+
+    // Keep possession for another decision tick when a clear shot is available.
+    // Defenders can still win the ball through the tackle resolution above.
+    if (prioritizeShot) return;
 
     var underPressure = pressureDistance < Math.max(34, profile.pressRadius * 0.30);
     if (this.dribbleTimer > passDelay || underPressure ||
@@ -2397,10 +2409,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.18.0-attribute-driven-dribbling-frequency";
+  MatchEngine.prototype.aiVersion = "0.19.0-shot-priority-dribbling";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.18.0-attribute-driven-dribbling-frequency";
+  global.TacticForgeMatchEngine.version = "0.19.0-shot-priority-dribbling";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
