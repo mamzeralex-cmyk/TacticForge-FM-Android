@@ -4116,7 +4116,6 @@ jobs:
                     <span id="tfLiveHome" style="color:#f87171;">Arsenal</span>
                     <span id="tfLiveScore">0 : 0</span>
                     <span id="tfLiveAway" style="color:#38bdf8;">Chelsea</span>
-                    <span id="tfLiveMin" style="color:#94a3b8;margin-left:4px;">1'</span>
                   </div>
                   <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
                 </div>
@@ -4249,7 +4248,6 @@ jobs:
             var homeEl = document.getElementById("tfLiveHome");
             var awayEl = document.getElementById("tfLiveAway");
             var scoreEl = document.getElementById("tfLiveScore");
-            var minEl = document.getElementById("tfLiveMin");
             var statusEl = document.getElementById("tfLiveStatus");
             var statsEl = document.getElementById("tfLiveStats");
             var logEl = document.getElementById("tfLiveLog");
@@ -4750,7 +4748,6 @@ jobs:
                 return player && String(player.clubId) === String(state.managedClubId) && !player.retired;
               });
               var assignedCount = 0;
-              if (matchLocked) selectedPreMatchSlot = "";
               if (selectedPreMatchSlot && (!tacticalSlots.includes(selectedPreMatchSlot) ||
                   !roster.some(function (player) {
                     return String(player.id) === String(plan.lineup[selectedPreMatchSlot]);
@@ -4769,11 +4766,11 @@ jobs:
                 button.type = "button";
                 button.className = "tf-prematch-player" +
                   (selectedPreMatchSlot === tacticalSlot ? " is-selected" : "") +
-                  (player ? "" : " is-empty") + (matchLocked ? " is-locked" : "");
+                  (player ? "" : " is-empty");
                 button.setAttribute("data-tf-prematch-slot", tacticalSlot);
                 button.setAttribute("data-tf-prematch-label", slot);
                 button.setAttribute("aria-pressed", selectedPreMatchSlot === tacticalSlot ? "true" : "false");
-                button.disabled = !player || matchLocked;
+                button.disabled = !player;
                 var badge = document.createElement("span");
                 badge.className = "tf-prematch-player-badge";
                 badge.textContent = slot;
@@ -4806,8 +4803,8 @@ jobs:
                 if (!player) return;
                 var button = document.createElement("button");
                 button.type = "button";
-                button.className = "tf-prematch-player" + (matchLocked ? " is-locked" : "");
-                button.disabled = matchLocked;
+                button.className = "tf-prematch-player";
+                button.disabled = false;
                 button.setAttribute("data-tf-prematch-bench", String(player.id));
                 var badge = document.createElement("span");
                 badge.className = "tf-prematch-player-badge";
@@ -4839,9 +4836,11 @@ jobs:
                   benchForMatch.length + "/7";
               }
               if (preMatchSquadStatusEl) {
-                preMatchSquadStatusEl.textContent = matchLocked
-                  ? "Матч уже идёт — стартовый состав зафиксирован. Предматчевые замены доступны перед следующим матчем."
-                  : (statusMessage || (selectedPreMatchSlot
+                preMatchSquadStatusEl.textContent = statusMessage || (matchLocked
+                  ? (selectedPreMatchSlot
+                    ? "Матч идёт — выбрана позиция " + selectedPreMatchSlot + ". Нажми запасного, чтобы выполнить замену."
+                    : "Матч идёт — выбери игрока в стартовом составе, затем запасного для замены.")
+                  : (selectedPreMatchSlot
                     ? "Выбрана позиция " + selectedPreMatchSlot + ". Теперь нажми запасного."
                     : "Нажми игрока в старте, затем нажми запасного для замены."));
                 preMatchSquadStatusEl.classList.toggle("is-error", !matchLocked && !!statusIsError);
@@ -4984,8 +4983,8 @@ jobs:
 
             function populatePreMatchHub() {
               var matchLocked = isCurrentCareerMatchInProgress();
-              if (selForm) selForm.disabled = matchLocked;
-              if (selMent) selMent.disabled = matchLocked;
+              if (selForm) selForm.disabled = false;
+              if (selMent) selMent.disabled = false;
               var info = detectCareerInfo();
               currentClub = info.club;
               var fixture = currentCareerFixture || getNextCareerFixture();
@@ -5092,7 +5091,6 @@ jobs:
             function syncHud(snap) {
               if (!snap) return;
               if (scoreEl && snap.score) scoreEl.textContent = snap.score.home + " : " + snap.score.away;
-              if (minEl) minEl.textContent = snap.minute + "'";
               var kitOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
               if (engine && engine.teamColors) {
                 if (homeEl) {
@@ -6565,33 +6563,88 @@ jobs:
               }, true);
             }
 
+            function substituteCareerMatchPlayer(slot, playerId) {
+              if (!engine || !isCurrentCareerMatchInProgress() ||
+                  !window.TFTactics || typeof window.TFTactics.getCurrent !== "function" ||
+                  typeof window.TFTactics.setStartingPlayer !== "function" ||
+                  typeof engine.substitutePlayer !== "function") {
+                return { ok: false, message: "Матч или состав недоступен для замены." };
+              }
+              var currentPlan = window.TFTactics.getCurrent();
+              var formation = engine.tactics && engine.tactics.home
+                ? engine.tactics.home.formation : (currentPlan.formation || "4-3-3");
+              var slotOrder = TF_MATCH_SLOT_ORDER[formation] || [];
+              var slotIndex = slotOrder.indexOf(slot);
+              var homePlayers = engine.players.filter(function (player) { return player.side === "home"; });
+              var outgoingEnginePlayer = slotIndex >= 0 ? homePlayers[slotIndex] : null;
+              var selectedXI = buildTacticalMatchPlayers(currentPlan, formation);
+              var matchBench = buildTacticalMatchBench(currentPlan, selectedXI);
+              var incomingMatchPlayer = matchBench.find(function (player) {
+                return String(player.id) === String(playerId);
+              });
+              var gameState = window.TFGame && window.TFGame.state;
+              var outgoing = currentPlan && gameState && Array.isArray(gameState.players)
+                ? gameState.players.find(function (player) { return String(player.id) === String(currentPlan.lineup[slot]); }) : null;
+              var incoming = gameState && Array.isArray(gameState.players)
+                ? gameState.players.find(function (player) { return String(player.id) === String(playerId); }) : null;
+              if (slotIndex < 0 || !outgoingEnginePlayer || !outgoing || !incoming || !incomingMatchPlayer) {
+                return { ok: false, message: "Не удалось определить игрока или позицию для замены." };
+              }
+              var previousPlayerId = currentPlan.lineup[slot];
+              if (!window.TFTactics.setStartingPlayer(slot, playerId)) {
+                return { ok: false, message: "Не удалось сохранить изменение состава." };
+              }
+              var selectedOutgoing = engine.selectedPlayerId === outgoingEnginePlayer.id;
+              var replaced = engine.substitutePlayer("home", outgoingEnginePlayer.id, incomingMatchPlayer);
+              if (!replaced) {
+                window.TFTactics.setStartingPlayer(slot, previousPlayerId);
+                return { ok: false, message: "Движок матча отклонил замену. Состав возвращён к прежнему состоянию." };
+              }
+              if (selectedOutgoing && engine.players[slotIndex]) {
+                engine.selectedPlayerId = engine.players[slotIndex].id;
+              }
+              syncHudSafely(engine.getSnapshot());
+              return { ok: true, outgoing: outgoing, incoming: incoming };
+            }
+
             if (prematchStage) {
               prematchStage.addEventListener("click", function (event) {
-                if (isCurrentCareerMatchInProgress()) {
-                  selectedPreMatchSlot = "";
-                  renderPreMatchSquad("Матч уже начался. Состав зафиксирован до финального свистка.");
-                  return;
-                }
+                var matchLocked = isCurrentCareerMatchInProgress();
                 var starterButton = event.target && event.target.closest
                   ? event.target.closest("[data-tf-prematch-slot]") : null;
                 if (starterButton && preMatchStartersEl && preMatchStartersEl.contains(starterButton)) {
+                  if (starterButton.disabled) return;
                   var slot = starterButton.getAttribute("data-tf-prematch-slot") || "";
                   var slotLabel = starterButton.getAttribute("data-tf-prematch-label") || slot;
                   selectedPreMatchSlot = selectedPreMatchSlot === slot ? "" : slot;
                   renderPreMatchSquad(selectedPreMatchSlot
-                    ? "Выбрана позиция " + slotLabel + ". Теперь нажми запасного."
-                    : "Нажми игрока в старте, затем нажми запасного для замены.");
+                    ? (matchLocked
+                      ? "Матч идёт — выбрана позиция " + slotLabel + ". Нажми запасного, чтобы выполнить замену."
+                      : "Выбрана позиция " + slotLabel + ". Теперь нажми запасного.")
+                    : (matchLocked
+                      ? "Матч идёт — выбери игрока в стартовом составе, затем запасного для замены."
+                      : "Нажми игрока в старте, затем нажми запасного для замены."));
                   return;
                 }
-
                 var benchButton = event.target && event.target.closest
                   ? event.target.closest("[data-tf-prematch-bench]") : null;
-                if (!benchButton || !preMatchBenchEl || !preMatchBenchEl.contains(benchButton)) return;
+                if (!benchButton || !preMatchBenchEl || !preMatchBenchEl.contains(benchButton) || benchButton.disabled) return;
                 if (!selectedPreMatchSlot) {
                   renderPreMatchSquad("Сначала выбери футболиста из стартовых 11.", true);
                   return;
                 }
                 var playerId = benchButton.getAttribute("data-tf-prematch-bench");
+                if (matchLocked) {
+                  var liveResult = substituteCareerMatchPlayer(selectedPreMatchSlot, playerId);
+                  if (!liveResult.ok) {
+                    renderPreMatchSquad(liveResult.message || "Не удалось выполнить замену.", true);
+                    return;
+                  }
+                  selectedPreMatchSlot = "";
+                  renderPreMatchSquad(liveResult.incoming.name + " вышел вместо " +
+                    liveResult.outgoing.name + ". Замена выполнена.");
+                  return;
+                }
                 var currentPlan = window.TFTactics && typeof window.TFTactics.getCurrent === "function"
                   ? window.TFTactics.getCurrent() : null;
                 var gameState = window.TFGame && window.TFGame.state;
@@ -6600,11 +6653,8 @@ jobs:
                       return String(player.id) === String(currentPlan.lineup[selectedPreMatchSlot]);
                     }) : null;
                 var incoming = gameState && Array.isArray(gameState.players)
-                  ? gameState.players.find(function (player) {
-                      return String(player.id) === String(playerId);
-                    }) : null;
-                if (!outgoing || !incoming ||
-                    !window.TFTactics ||
+                  ? gameState.players.find(function (player) { return String(player.id) === String(playerId); }) : null;
+                if (!outgoing || !incoming || !window.TFTactics ||
                     typeof window.TFTactics.setStartingPlayer !== "function" ||
                     !window.TFTactics.setStartingPlayer(selectedPreMatchSlot, playerId)) {
                   renderPreMatchSquad("Не удалось изменить состав. Проверь выбранных футболистов.", true);
@@ -6673,11 +6723,7 @@ jobs:
 
             if (selForm) {
               selForm.addEventListener("change", function () {
-                if (isCurrentCareerMatchInProgress()) {
-                  populatePreMatchHub();
-                  renderHomeFormationPreview();
-                  return;
-                }
+                var matchIsLive = isCurrentCareerMatchInProgress();
                 if (engine && typeof engine.setTeamTactic === "function") {
                   engine.setTeamTactic("home", { formation: selForm.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
@@ -6685,17 +6731,20 @@ jobs:
                 if (window.TFTactics && typeof window.TFTactics.syncFromMatch === "function") {
                   window.TFTactics.syncFromMatch(selForm.value, null);
                 }
+                if (matchIsLive && liveFormationEl) {
+                  liveFormationEl.value = selForm.value;
+                  liveFormationChoiceSync();
+                  if (liveTacticStatusEl) liveTacticStatusEl.textContent = selForm.value + " · схема применена";
+                }
                 populatePreMatchHub();
                 renderHomeFormationPreview();
+                if (matchIsLive && engine) syncHudSafely(engine.getSnapshot());
               });
             }
 
             if (selMent) {
               selMent.addEventListener("change", function () {
-                if (isCurrentCareerMatchInProgress()) {
-                  populatePreMatchHub();
-                  return;
-                }
+                var matchIsLive = isCurrentCareerMatchInProgress();
                 if (engine && typeof engine.setTeamTactic === "function") {
                   engine.setTeamTactic("home", { mentality: selMent.value });
                   if (!running && typeof engine.draw === "function") engine.draw();
@@ -6703,7 +6752,15 @@ jobs:
                 if (window.TFTactics && typeof window.TFTactics.syncFromMatch === "function") {
                   window.TFTactics.syncFromMatch(null, selMent.value);
                 }
+                if (matchIsLive && liveMentalityEl) {
+                  liveMentalityEl.value = selMent.value;
+                  liveMentalityChoiceSync();
+                  if (liveTacticStatusEl) liveTacticStatusEl.textContent =
+                    (selMent.value === "attacking" ? "Атака" : selMent.value === "defensive" ? "Оборона" : "Баланс") +
+                    " · настрой применён";
+                }
                 populatePreMatchHub();
+                if (matchIsLive && engine) syncHudSafely(engine.getSnapshot());
               });
             }
 
@@ -8587,7 +8644,7 @@ jobs:
             currentClub: "Arsenal",
             currentRival: { name: "Newcastle United" },
             scoreEl: { textContent: "0 : 0" },
-            minEl: { textContent: "1'" },
+            minEl: null,
             homeEl: { style: {} },
             awayEl: { style: {} },
             statusEl: { textContent: "" },
@@ -8621,13 +8678,15 @@ jobs:
           });
           assert.equal(hudContext.scoreEl.textContent, "1 : 2",
             "The live scoreboard must map the managed away club into the left-side score.");
-          assert.equal(hudContext.minEl.textContent, "38'",
-            "The visible live match clock must update from the engine snapshot.");
+          assert.equal(hudContext.minEl, null,
+            "The live scoreboard must not render a second match clock.");
+          assert.ok(!html.includes('<span id=' + '"tfLiveMin"'),
+            "The only visible match minute must remain in the LIVE commentary ticker.");
           assert.ok(hudContext.statsEl.innerHTML.includes("7 — 5"),
             "Live statistics must update using the same fixture-aware side order.");
           assert.equal(hudContext.statusEl.textContent, "Матч идёт",
             "The live status must still update after the score and clock.");
-          console.log("LIVE HUD CLOCK TEST PASSED: generated score, minute and fixture-ordered statistics update together.");
+          console.log("LIVE HUD TEST PASSED: fixture-ordered score and statistics update without a duplicate clock.");
           NODE
 
       - name: Verify 2D match startup initialization

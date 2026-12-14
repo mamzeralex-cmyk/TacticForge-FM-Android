@@ -45,6 +45,7 @@ const ensureTacticsStart = requireIndex(tacticsSource, "function ensureTactics()
 vm.runInContext(
   tacticsSource.slice(defaultsStart, ensureTacticsStart) +
     "\nthis.autoAssignLineup = autoAssign;" +
+    "\nthis.defaultRolesForTest = defaultRoles;" +
     "\nthis.lineupPositionList = positionList;" +
     "\nthis.lineupCompatibility = compatibility;",
   context
@@ -136,13 +137,70 @@ lockContext.engine.statusText = "Матч идёт";
 lockContext.engineMatchCounter = 41;
 assert.equal(lockContext.checkCurrentMatchLock(), false, "A previous match must not lock the next fixture.");
 
-assert.ok(workflow.includes("button.disabled = !player || matchLocked;"),
-  "Starting XI controls must be disabled while the current match is active.");
-assert.ok(workflow.includes("button.disabled = matchLocked;"),
-  "Substitute controls must be disabled while the current match is active.");
-assert.ok(workflow.includes("if (isCurrentCareerMatchInProgress()) {"),
-  "Pre-Match click actions must reject edits after kick-off.");
+assert.ok(workflow.includes("button.disabled = !player;"),
+  "A valid starter must remain selectable for an in-match substitution.");
+assert.ok(workflow.includes("button.disabled = false;"),
+  "Bench players must remain selectable while the match is live.");
+assert.ok(workflow.includes("function substituteCareerMatchPlayer(slot, playerId)"),
+  "The Pre-Match Hub must route live substitutions into the active match engine.");
+assert.ok(workflow.includes('engine.substitutePlayer("home", outgoingEnginePlayer.id, incomingMatchPlayer)'),
+  "A live substitution must replace the player in the actual 2D match engine.");
+assert.ok(workflow.includes("window.TFTactics.setStartingPlayer(slot, previousPlayerId);"),
+  "A failed engine substitution must roll back the saved lineup change.");
+assert.ok(workflow.includes("if (selForm) selForm.disabled = false;") &&
+  workflow.includes("if (selMent) selMent.disabled = false;"),
+  "Formation and mentality controls must remain editable during the live match.");
+assert.ok(workflow.includes('engine.setTeamTactic("home", { formation: selForm.value });') &&
+  workflow.includes('engine.setTeamTactic("home", { mentality: selMent.value });'),
+  "Pre-Match tactical selectors must update the running match engine.");
+assert.ok(!workflow.includes('<span id=' + '"tfLiveMin"'),
+  "The LIVE scoreboard must not show a second match clock.");
 assert.ok(workflow.includes("var validManagerXI = !!(managerStartingXI && managerStartingXI.length === 11"),
   "The match must validate a complete starting XI before creating the engine.");
 
-console.log("PRE-MATCH LINEUP TEST PASSED: formation mapping, match lock, XI validation and position-aware global auto-pick.");
+const liveFormationState = {
+  formation: "4-3-3",
+  lineup: Object.fromEntries(context.tacticalLayouts["4-3-3"].map((entry, index) =>
+    [entry[0], "live-player-" + index])),
+  roles: Object.fromEntries(context.tacticalLayouts["4-3-3"].map((entry, index) =>
+    [entry[0], "custom-role-" + index])),
+  positions: Object.fromEntries(context.tacticalLayouts["4-3-3"].map((entry, index) =>
+    [entry[0], { x: 10 + index, y: 20 + index }]))
+};
+const originalLivePlayerIds = Object.values(liveFormationState.lineup).slice().sort();
+let autoAssignDuringLiveChange = 0;
+const liveSyncContext = {
+  layouts: context.tacticalLayouts,
+  defaultRoles: context.defaultRolesForTest,
+  clone: (value) => JSON.parse(JSON.stringify(value)),
+  ensureTactics: () => liveFormationState,
+  autoAssign: () => { autoAssignDuringLiveChange += 1; },
+  squad: () => selectionRoster,
+  save: () => true,
+  page: null,
+  dirty: false
+};
+vm.createContext(liveSyncContext);
+const syncStart = requireIndex(tacticsSource, "function matchTacticsFromEngine(");
+const syncEnd = requireIndex(tacticsSource, "\n  try {", syncStart);
+vm.runInContext(
+  tacticsSource.slice(syncStart, syncEnd) + "\nthis.syncLiveTactics = matchTacticsFromEngine;",
+  liveSyncContext
+);
+liveSyncContext.syncLiveTactics("4-2-3-1", "attacking");
+assert.equal(liveFormationState.formation, "4-2-3-1",
+  "A live formation change must update the stored tactical formation.");
+assert.deepEqual(Object.values(liveFormationState.lineup).slice().sort(), originalLivePlayerIds,
+  "Changing formation during a match must preserve all eleven current players.");
+assert.equal(new Set(Object.values(liveFormationState.lineup)).size, 11,
+  "A live formation change must never duplicate a starter.");
+assert.equal(liveFormationState.roles["DM1"], "custom-role-5",
+  "Existing role assignments must follow their player into the corresponding new slot.");
+assert.deepEqual(liveFormationState.positions["DM1"], { x: 15, y: 25 },
+  "Saved player positioning must remain attached to its player when the shape changes.");
+assert.equal(liveFormationState.mentality, "attacking",
+  "A live mentality change must update the tactical plan.");
+assert.equal(autoAssignDuringLiveChange, 0,
+  "A valid live starting XI must not be silently replaced by automatic squad selection.");
+
+console.log("PRE-MATCH / LIVE LINEUP TEST PASSED: formation mapping, in-match substitutions, tactical changes and XI preservation.");

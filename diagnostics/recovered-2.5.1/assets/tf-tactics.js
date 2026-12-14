@@ -1045,7 +1045,31 @@
   function matchTacticsFromEngine(formation, mentality) {
     const t = ensureTactics();
     if (layouts[formation] && t.formation !== formation) {
-      t.formation = formation; t.positions = {}; t.roles = {}; autoAssign(t, squad());
+      const previousLayout = layouts[t.formation] || layouts['4-3-3'];
+      const nextLayout = layouts[formation];
+      const previousSlots = previousLayout.map((entry) => entry[0]);
+      const nextLineup = {};
+      const nextRoles = {};
+      const nextPositions = {};
+      nextLayout.forEach((entry, index) => {
+        const nextSlot = entry[0];
+        const previousSlot = previousSlots[index];
+        const playerId = t.lineup && t.lineup[previousSlot];
+        if (playerId != null) nextLineup[nextSlot] = playerId;
+        nextRoles[nextSlot] = (t.roles && t.roles[previousSlot]) ||
+          defaultRoles[nextSlot] || 'Central Midfielder';
+        if (t.positions && t.positions[previousSlot]) {
+          nextPositions[nextSlot] = clone(t.positions[previousSlot]);
+        }
+      });
+      const assignedIds = Object.values(nextLineup).map((id) => String(id));
+      const completeUniqueLineup = nextLayout.length === 11 &&
+        assignedIds.length === 11 && new Set(assignedIds).size === 11;
+      t.formation = formation;
+      t.lineup = nextLineup;
+      t.roles = nextRoles;
+      t.positions = nextPositions;
+      if (!completeUniqueLineup) autoAssign(t, squad());
     }
     if (mentality) t.mentality = mentality;
     dirty = true; save();

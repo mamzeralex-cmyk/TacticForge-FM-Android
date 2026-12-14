@@ -50,6 +50,13 @@ assert.equal(
   'Goal commentary must use the same displayed order as the scoreboard for an away managed fixture.'
 );
 
+const liveEventWithMinute = "38' Тактическая замена: игрок вышел на поле";
+assert.equal(
+  context.formatMatchEventForDisplay(liveEventWithMinute, { score: { home: 1, away: 0 } }, awayOrder, null),
+  liveEventWithMinute,
+  'The LIVE commentary must retain the minute prefix even after the duplicate scoreboard clock is removed.'
+);
+
 const homeOrder = context.getMatchDisplayOrder({
   managedIsHome: true,
   homeName: 'Arsenal',
@@ -65,6 +72,8 @@ assert(workflow.includes('scoreEl.textContent = snap.score[matchOrder.homeSide] 
   'The live scoreboard must use fixture display order.');
 assert(workflow.includes('fx.setTickerText(displayEvent);'),
   'The live HUD must pass its formatted event to the ticker.');
+assert(!workflow.includes('<span id=' + '"tfLiveMin"'),
+  'A duplicate minute indicator must not appear beside the LIVE score.');
 assert(workflow.includes('#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)'),
   'The default player hint must be hidden until a player is selected.');
 
