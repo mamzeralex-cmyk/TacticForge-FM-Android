@@ -31,7 +31,7 @@ const fakeWindow={},stableMath=Object.create(Math);stableMath.random=()=>.99;
 const context={window:fakeWindow,Math:stableMath,console,Number,String,Object,Array,RegExp,Date,isFinite};
 vm.createContext(context);vm.runInContext(source,context,{filename:enginePath});
 const Engine=fakeWindow.TacticForgeMatchEngine&&fakeWindow.TacticForgeMatchEngine.MatchEngine;
-assert.equal(typeof Engine,'function');assert.equal(fakeWindow.TacticForgeMatchEngine.version,'0.24.0-multi-goal-replay-player-stats');
+assert.equal(typeof Engine,'function');assert.equal(fakeWindow.TacticForgeMatchEngine.version,'0.25.0-individual-dribble-skills');
 const half=new Engine({width:1050,height:500});half.matchSeconds=half.durationSeconds/2-1.5;half.update(.05);
 assert.equal(half.statusText,'Перерыв');assert.equal(half.matchSeconds,half.durationSeconds/2);assert.equal(half.getMinute(),45);
 const stopped=half.matchSeconds;half.step(.12);assert.equal(half.matchSeconds,stopped);

@@ -16,7 +16,7 @@ vm.createContext(context);
 vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine.MatchEngine;
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.24.0-multi-goal-replay-player-stats');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.25.0-individual-dribble-skills');
 assert.equal(typeof Engine.prototype.attemptDribbleMove, 'function',
   'The engine must expose its attribute-based one-on-one resolution.');
 

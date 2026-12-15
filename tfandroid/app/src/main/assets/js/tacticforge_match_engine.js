@@ -109,6 +109,15 @@
     return Math.max(min, Math.min(max, val));
   }
 
+  function normalizeSkillAttribute(value, fallback) {
+    var parsed = value === undefined || value === null || value === ""
+      ? Number(fallback) : Number(value);
+    if (!isFinite(parsed)) parsed = Number(fallback);
+    if (!isFinite(parsed)) parsed = 70;
+    if (parsed > 0 && parsed <= 20) parsed *= 5;
+    return clamp(parsed, 1, 100);
+  }
+
   function clampSideNormX(value, side, min, max) {
     return side === "away"
       ? clamp(value, 1 - max, 1 - min)
@@ -286,10 +295,10 @@
 
     var outgoing = this.players[playerIndex];
     var rating = Number(incoming.rating || incoming.overall || 74);
-    var pace = Number(incoming.pace || incoming.speed || rating);
-    var passing = Number(incoming.passing || incoming.pass || rating);
-    var shooting = Number(incoming.shooting || incoming.shot || rating);
-    var gkSkill = Number(incoming.gk || incoming.reflexes || rating);
+    var pace = normalizeSkillAttribute(incoming.pace !== undefined ? incoming.pace : incoming.speed, rating);
+    var passing = normalizeSkillAttribute(incoming.passing !== undefined ? incoming.passing : incoming.pass, rating);
+    var shooting = normalizeSkillAttribute(incoming.shooting !== undefined ? incoming.shooting : incoming.shot, rating);
+    var gkSkill = normalizeSkillAttribute(incoming.gk !== undefined ? incoming.gk : incoming.reflexes, rating);
     var role = outgoing.role;
     var replacement = {
       id: side + "-sub-" + String(incoming.number || (playerIndex + 12)),
@@ -309,7 +318,25 @@
       rating: rating,
       passing: passing,
       shooting: shooting,
-      gkSkill: gkSkill
+      gkSkill: gkSkill,
+      acceleration: normalizeSkillAttribute(incoming.acceleration, pace),
+      dribbling: normalizeSkillAttribute(incoming.dribbling, rating),
+      technique: normalizeSkillAttribute(incoming.technique, rating),
+      agility: normalizeSkillAttribute(incoming.agility, rating),
+      balance: normalizeSkillAttribute(incoming.balance, rating),
+      flair: normalizeSkillAttribute(incoming.flair, rating),
+      anticipation: normalizeSkillAttribute(incoming.anticipation, rating),
+      tackling: normalizeSkillAttribute(incoming.tackling, rating),
+      positioning: normalizeSkillAttribute(incoming.positioning, rating),
+      decisions: normalizeSkillAttribute(incoming.decisions, rating),
+      vision: normalizeSkillAttribute(incoming.vision, passing),
+      offBall: normalizeSkillAttribute(incoming.offBall, rating),
+      firstTouch: normalizeSkillAttribute(incoming.firstTouch, rating),
+      composure: normalizeSkillAttribute(incoming.composure, rating),
+      stamina: normalizeSkillAttribute(incoming.stamina, 82),
+      workRate: normalizeSkillAttribute(incoming.workRate, rating),
+      strength: normalizeSkillAttribute(incoming.strength, rating),
+      longShots: normalizeSkillAttribute(incoming.longShots, shooting)
     };
 
     if (this.ball.ownerId === outgoing.id) this.ball.ownerId = replacement.id;
@@ -397,10 +424,10 @@
         var py = self.padY + normY * self.pitchHeight;
         var role = tpl.role || "CM";
         var rating = Number(tpl.rating || tpl.overall || 76);
-        var pace = Number(tpl.pace || tpl.speed || rating);
-        var passing = Number(tpl.passing || tpl.pass || rating);
-        var shooting = Number(tpl.shooting || tpl.shot || rating);
-        var gkSkill = Number(tpl.gk || tpl.reflexes || rating);
+        var pace = normalizeSkillAttribute(tpl.pace !== undefined ? tpl.pace : tpl.speed, rating);
+        var passing = normalizeSkillAttribute(tpl.passing !== undefined ? tpl.passing : tpl.pass, rating);
+        var shooting = normalizeSkillAttribute(tpl.shooting !== undefined ? tpl.shooting : tpl.shot, rating);
+        var gkSkill = normalizeSkillAttribute(tpl.gk !== undefined ? tpl.gk : tpl.reflexes, rating);
 
         self.players.push({
           id: side + "-" + (idx + 1),
@@ -420,7 +447,25 @@
           rating: rating,
           passing: passing,
           shooting: shooting,
-          gkSkill: gkSkill
+          gkSkill: gkSkill,
+          acceleration: normalizeSkillAttribute(tpl.acceleration, pace),
+          dribbling: normalizeSkillAttribute(tpl.dribbling, rating),
+          technique: normalizeSkillAttribute(tpl.technique, rating),
+          agility: normalizeSkillAttribute(tpl.agility, rating),
+          balance: normalizeSkillAttribute(tpl.balance, rating),
+          flair: normalizeSkillAttribute(tpl.flair, rating),
+          anticipation: normalizeSkillAttribute(tpl.anticipation, rating),
+          tackling: normalizeSkillAttribute(tpl.tackling, rating),
+          positioning: normalizeSkillAttribute(tpl.positioning, rating),
+          decisions: normalizeSkillAttribute(tpl.decisions, rating),
+          vision: normalizeSkillAttribute(tpl.vision, passing),
+          offBall: normalizeSkillAttribute(tpl.offBall, rating),
+          firstTouch: normalizeSkillAttribute(tpl.firstTouch, rating),
+          composure: normalizeSkillAttribute(tpl.composure, rating),
+          stamina: normalizeSkillAttribute(tpl.stamina, 82),
+          workRate: normalizeSkillAttribute(tpl.workRate, rating),
+          strength: normalizeSkillAttribute(tpl.strength, rating),
+          longShots: normalizeSkillAttribute(tpl.longShots, shooting)
         });
       });
     }
@@ -2648,10 +2693,10 @@
     try{return tfOriginalDrawWithReplay.call(this);}finally{this.players=livePlayers;this.ball=liveBall;}
   };
 
-  MatchEngine.prototype.aiVersion = "0.24.0-multi-goal-replay-player-stats";
+  MatchEngine.prototype.aiVersion = "0.25.0-individual-dribble-skills";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.24.0-multi-goal-replay-player-stats";
+  global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
