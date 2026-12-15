@@ -242,11 +242,19 @@ assert.ok(reportCss.includes("min-height:150px !important") &&
 assert.ok(reportCss.includes("position:sticky !important") &&
   reportCss.includes("bottom:0 !important"),
   "The post-match action buttons must stay reachable.");
-assert.ok(reportCss.includes("max-height:none !important") &&
-  reportCss.includes("overflow:visible !important"),
+const landscapeCssStart = html.indexOf("/* TacticForge landscape readability pass:");
+assert.ok(landscapeCssStart >= 0, "The generated landscape CSS override block must be present.");
+const landscapeCssEnd = html.indexOf("</style>", landscapeCssStart);
+assert.ok(landscapeCssEnd > landscapeCssStart,
+  "The generated landscape CSS override block must be closed inside its own stylesheet.");
+const landscapeCss = html.slice(landscapeCssStart, landscapeCssEnd);
+assert.ok(landscapeCss.includes("#tf-postmatch-stage #tfLiveStats {") &&
+  landscapeCss.includes("max-height:none !important") &&
+  landscapeCss.includes("overflow:visible !important"),
   "The statistics must use the report page as their only scroll container.");
-assert.ok(reportCss.includes("top:0 !important") &&
-  reportCss.includes("z-index:20 !important"),
+assert.ok(landscapeCss.includes("#tf-postmatch-stage .tf-postmatch-tabs {") &&
+  landscapeCss.includes("top:0 !important") &&
+  landscapeCss.includes("z-index:20 !important"),
   "The report tabs must remain visible above statistics without clipping their first row.");
 
 console.log("POST-MATCH REPORT TEST PASSED: both tabs, nine team metrics, both teams' player cards, goal replays and a non-collapsing scroll area.");
