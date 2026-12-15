@@ -240,6 +240,7 @@ const liveEngine={
 };
 const applyContext={
  engine:liveEngine,engineMatchCounter:7,matchCounter:7,running:false,
+ liveFormationEl:{value:'4-3-3'},liveMentalityEl:{value:'balanced'},
  buildTacticalMatchPlayers(){return desiredPlan;},
  pushLog(value){calls.push({type:'log',value});},
  syncHudSafely(){},populatePreMatchHub(){},renderHomeFormationPreview(){}
