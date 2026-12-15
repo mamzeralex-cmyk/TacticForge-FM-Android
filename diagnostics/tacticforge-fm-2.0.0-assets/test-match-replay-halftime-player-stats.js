@@ -84,10 +84,10 @@ assert.equal(rulesMatch._tfRestart,null,'A corner must restart play after its sh
 assert(rulesMatch.pendingAction&&rulesMatch.pendingAction.type==='pass','A corner must be delivered back into play.');
 
 rulesMatch.pendingAction=null;rulesMatch.ball.inFlight=false;rulesMatch.ball.ownerId=rulesAwayDefender.id;
-const savedRandom=Math.random;
-Math.random=()=>0;
+const savedRandom=stableMath.random;
+stableMath.random=()=>0;
 rulesMatch.performPass(rulesAwayDefender);
-Math.random=savedRandom;
+stableMath.random=savedRandom;
 assert(rulesMatch.pendingAction&&rulesMatch.pendingAction._tfThrowIn,'A misplaced pass must be able to cross the touchline.');
 rulesMatch.resolveBallArrival();
 assert.equal(rulesMatch.stats.home.throwIns,1,'The opponent must receive the throw-in after the away side plays the ball out.');
