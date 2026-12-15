@@ -549,6 +549,8 @@ function makePassLabelProbe(targetProgress) {
   passer.y = probe.height / 2;
   target.x = probe.padX + probe.pitchWidth * targetProgress;
   target.y = probe.height / 2 - 20;
+  target.targetX = target.x;
+  target.targetY = target.y;
   probe.ball.ownerId = passer.id;
   probe.ball.x = passer.x;
   probe.ball.y = passer.y;
@@ -1077,7 +1079,7 @@ assert.equal(finishingProbe.score.home, 0,
 assert.equal(finishingProbe.lastAssistCandidate, null,
   'A saved shot must clear the prior assist candidate before a new possession.');
 
-assert.equal(Engine.prototype.attackAIversion, '0.26.0-coordinated-attacks',
+assert.equal(Engine.prototype.attackAIversion, '0.27.0-patterned-attacks',
   'The coordinated-attacking AI version marker must be present.');
 
 // Coordinated attacking patterns must persist through a same-team pass and then rotate.
@@ -1093,8 +1095,9 @@ const patternReceiver = attackPatternProbe.players.find((player) =>
   player.side === 'home' && player.role === 'ST'
 );
 const firstAttackPattern = attackPatternProbe.getAttackPattern('home', patternCarrier);
-assert(['wingOverload','channelRuns','centralCombination','switchPlay','counterAttack']
-  .includes(firstAttackPattern.type), 'The attacking planner must select a supported team pattern.');
+assert(['wingOverload','channelRuns','centralCombination','switchPlay','counterAttack',
+  'underlapRuns','thirdManCombination','diagonalRuns'].includes(firstAttackPattern.type),
+  'The attacking planner must select a supported team pattern.');
 assert.equal(attackPatternProbe.getAttackPattern('home', patternReceiver).type,
   firstAttackPattern.type, 'A pattern must persist when the ball moves to a teammate.');
 attackPatternProbe.matchSeconds = firstAttackPattern.expiresAt + 1;
@@ -1120,8 +1123,8 @@ function buildAttackingPassProbe(config) {
   passer.y = probe.padY + probe.pitchHeight * config.fromY;
   target.x = probe.padX + probe.pitchWidth * config.toX;
   target.y = probe.padY + probe.pitchHeight * config.toY;
-  target.targetX = target.x;
-  target.targetY = target.y;
+  target.targetX = target.x + (config.runAheadX || 0);
+  target.targetY = target.y + (config.runAheadY || 0);
   target.offBall = 84;
   passer.x = Math.max(probe.padX + 16, Math.min(probe.padX + probe.pitchWidth - 16, passer.x));
   target.x = Math.max(probe.padX + 16, Math.min(probe.padX + probe.pitchWidth - 16, target.x));
@@ -1157,16 +1160,38 @@ assert.equal(crossProbe.probe.pendingAction.passType, 'cross',
   'A wide player in the attacking third must be able to deliver a cross.');
 const throughProbe = buildAttackingPassProbe({
   passerRole: 'CM', targetRole: 'ST', fromX: 0.49, fromY: 0.50,
-  toX: 0.68, toY: 0.54, forwardGain: 0.19, pattern: 'channelRuns'
+  toX: 0.68, toY: 0.54, forwardGain: 0.19, pattern: 'channelRuns',
+  runAheadX: 60, runAheadY: -14
 });
 assert.equal(throughProbe.probe.pendingAction.passType, 'through',
   'A forward runner in open space must receive a through ball.');
+assert(throughProbe.probe.pendingAction.to.x > throughProbe.target.x + 42,
+  'A through ball must lead the receiver into their forward run, not to their old position.');
 const switchProbe = buildAttackingPassProbe({
   passerRole: 'CM', targetRole: 'RW', fromX: 0.43, fromY: 0.74,
   toX: 0.77, toY: 0.18, forwardGain: 0.34, pattern: 'switchPlay'
 });
 assert.equal(switchProbe.probe.pendingAction.passType, 'switch',
   'The switch-play pattern must allow a long diagonal pass to the far flank.');
+const underlapPassProbe = buildAttackingPassProbe({
+  passerRole: 'LW', targetRole: 'LB', fromX: 0.55, fromY: 0.13,
+  toX: 0.69, toY: 0.34, forwardGain: 0.10, pattern: 'underlapRuns'
+});
+assert.equal(underlapPassProbe.probe.pendingAction.passType, 'underlap',
+  'A winger must be able to find a full-back underlapping into the half-space.');
+const thirdManPassProbe = buildAttackingPassProbe({
+  passerRole: 'CM', targetRole: 'ST', fromX: 0.53, fromY: 0.50,
+  toX: 0.67, toY: 0.50, forwardGain: 0.14, pattern: 'thirdManCombination'
+});
+assert.equal(thirdManPassProbe.probe.pendingAction.passType, 'thirdMan',
+  'A central combination must be able to release a third-man runner.');
+const diagonalPassProbe = buildAttackingPassProbe({
+  passerRole: 'CM', targetRole: 'RW', fromX: 0.44, fromY: 0.50,
+  toX: 0.74, toY: 0.16, forwardGain: 0.30, pattern: 'diagonalRuns'
+});
+assert.equal(diagonalPassProbe.probe.pendingAction.passType, 'diagonal',
+  'A central player must be able to release a diagonal channel run.');
+
 const wallPassProbe = buildAttackingPassProbe({
   passerRole: 'CM', targetRole: 'CAM', fromX: 0.48, fromY: 0.45,
   toX: 0.55, toY: 0.51, forwardGain: 0.05, pattern: 'centralCombination'
@@ -1217,6 +1242,63 @@ assert(overloadWinger.targetY >
   overloadMovementProbe.padY + overloadMovementProbe.pitchHeight * overloadWinger.baseNormY +
   overloadMovementProbe.pitchHeight * 0.08,
   'A winger must move inside during a coordinated wide overload.');
+
+const underlapMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Underlap Home', 78), awayPlayers: team('Underlap Away', 74)
+});
+const underlapCarrier = underlapMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const underlapFullBack = underlapMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LB'
+);
+const underlapWinger = underlapMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+underlapMovementProbe.ball.ownerId = underlapCarrier.id;
+underlapMovementProbe.ball.x = underlapMovementProbe.padX + underlapMovementProbe.pitchWidth * 0.52;
+underlapMovementProbe.ball.y = underlapMovementProbe.padY + underlapMovementProbe.pitchHeight * 0.27;
+underlapCarrier.x = underlapMovementProbe.ball.x;
+underlapCarrier.y = underlapMovementProbe.ball.y;
+underlapMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'underlapRuns', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+underlapMovementProbe.updatePlayersMovement(1 / 60);
+assert(underlapFullBack.targetY >
+  underlapMovementProbe.padY + underlapMovementProbe.pitchHeight * underlapFullBack.baseNormY +
+  underlapMovementProbe.pitchHeight * 0.08,
+  'The ball-side full-back must attack the inside half-space during an underlap pattern.');
+assert(underlapWinger.targetY <
+  underlapMovementProbe.padY + underlapMovementProbe.pitchHeight * 0.20,
+  'The winger must preserve the outside lane while the full-back underlaps.');
+
+const thirdManMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Third-Man Home', 78), awayPlayers: team('Third-Man Away', 74)
+});
+const thirdManCarrier = thirdManMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const thirdManRunner = thirdManMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CAM'
+);
+thirdManMovementProbe.ball.ownerId = thirdManCarrier.id;
+thirdManMovementProbe.ball.x = thirdManMovementProbe.padX + thirdManMovementProbe.pitchWidth * 0.50;
+thirdManMovementProbe.ball.y = thirdManMovementProbe.padY + thirdManMovementProbe.pitchHeight * 0.50;
+thirdManCarrier.x = thirdManMovementProbe.ball.x;
+thirdManCarrier.y = thirdManMovementProbe.ball.y;
+thirdManMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'thirdManCombination', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+thirdManMovementProbe.updatePlayersMovement(1 / 60);
+assert(thirdManRunner.targetX >
+  thirdManMovementProbe.ball.x + thirdManMovementProbe.pitchWidth * 0.07,
+  'The attacking midfielder must make a late third-man run beyond the striker.');
 
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
