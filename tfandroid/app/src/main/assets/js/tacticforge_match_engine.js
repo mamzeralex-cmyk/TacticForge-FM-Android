@@ -2964,11 +2964,22 @@
     return snapshot;
   };
 
+  var tfRulesOriginalUpdateBall = MatchEngine.prototype.updateBall;
+  MatchEngine.prototype.updateBall = function (dt) {
+    this._tfLiveDecisionActive = true;
+    try {
+      return tfRulesOriginalUpdateBall.call(this, dt);
+    } finally {
+      this._tfLiveDecisionActive = false;
+    }
+  };
+
   var tfRulesOriginalAttemptDribble = MatchEngine.prototype.attemptDribbleMove;
   MatchEngine.prototype.attemptDribbleMove = function (carrier, defender, pressureDistance) {
     var result = tfRulesOriginalAttemptDribble.call(this, carrier, defender, pressureDistance);
-    if (result && carrier && defender && this.ball.ownerId === defender.id &&
-        this.statusText === "Матч идёт" && Math.random() < 0.20) {
+    if (this._tfLiveDecisionActive && result && carrier && defender &&
+        this.ball.ownerId === defender.id && this.statusText === "Матч идёт" &&
+        Math.random() < 0.20) {
       this.awardFoul(defender, carrier, { x: carrier.x, y: carrier.y });
     }
     return result;
