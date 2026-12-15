@@ -5168,6 +5168,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (modal) modal.scrollTop = 0;
     if (matchBox) matchBox.scrollTop = 0;
     if (postMatchStage) postMatchStage.scrollTop = 0;
+    if (statsEl) statsEl.scrollTop = 0;
   }
 
   function renderPostMatchReport(snapshot) {
@@ -5322,6 +5323,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           Array.prototype.forEach.call(statsEl.querySelectorAll("[data-tf-postmatch-pane]"), function (pane) {
             pane.hidden = pane.getAttribute("data-tf-postmatch-pane") !== selectedView;
           });
+          // Each report tab starts at its own first row. Keeping the previous
+          // inner scrollTop hid the new pane's heading behind the sticky tabs.
+          resetPostMatchViewport();
         });
       });
     }

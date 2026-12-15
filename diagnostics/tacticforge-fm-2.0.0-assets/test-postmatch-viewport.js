@@ -25,6 +25,7 @@ assert(reportSource.includes('requestAnimationFrame(resetPostMatchViewport)'),
 
 const box = { scrollTop: 91 };
 const postMatchStage = { scrollTop: 62 };
+const statsEl = { scrollTop: 37 };
 const modal = {
   scrollTop: 45,
   querySelector(selector) {
@@ -32,7 +33,7 @@ const modal = {
     return box;
   }
 };
-const context = { modal, postMatchStage };
+const context = { modal, postMatchStage, statsEl };
 vm.createContext(context);
 vm.runInContext(
   workflow.slice(helperStart, helperEnd) +
@@ -44,6 +45,7 @@ context.__resetPostMatchViewport();
 assert.equal(modal.scrollTop, 0, 'The outer match modal must return to the top.');
 assert.equal(box.scrollTop, 0, 'The match content box must return to the top.');
 assert.equal(postMatchStage.scrollTop, 0, 'The post-match report must return to its score summary.');
+assert.equal(statsEl.scrollTop, 0, 'The statistics pane must reset to its first row.');
 
 
 const layoutStart = workflow.lastIndexOf('/* Keep the report readable on short landscape screens:');

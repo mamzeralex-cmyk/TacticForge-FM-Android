@@ -120,7 +120,10 @@ const context = {
   },
   formatCareerFixtureDate() { return "02.10.2026"; },
   getNextCareerFixture() { return null; },
-  resetPostMatchViewport() {},
+  resetPostMatchViewport() {
+    statsEl.scrollTop = 0;
+    postMatchStage.scrollTop = 0;
+  },
   setActiveNav() {},
   playGoalReplay() {},
   requestAnimationFrame() { return 1; }
@@ -163,6 +166,22 @@ const snapshot = {
   ]
 };
 context.__renderReport(snapshot);
+
+statsEl.scrollTop = 260;
+postMatchStage.scrollTop = 140;
+assert.ok(playerTab.listeners.click && playerTab.listeners.click.length === 1,
+  "The individual-player tab must have a working click handler.");
+playerTab.listeners.click[0]();
+assert.equal(statsEl.scrollTop, 0,
+  "Switching to player statistics must reveal the overview and first player row.");
+assert.equal(postMatchStage.scrollTop, 0,
+  "Switching report tabs must return to the top of the report.");
+assert.equal(matchPane.hidden, true, "The match pane must hide after selecting player statistics.");
+assert.equal(playerPane.hidden, false, "The player pane must become visible after selection.");
+statsEl.scrollTop = 180;
+matchTab.listeners.click[0]();
+assert.equal(statsEl.scrollTop, 0,
+  "Switching back to match statistics must return to the first match metric.");
 
 assert.equal(statsEl.getAttribute("data-report-ready"), "true",
   "The statistics block must be explicitly marked as rendered.");
