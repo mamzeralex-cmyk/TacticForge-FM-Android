@@ -1,4 +1,4 @@
-name: TacticForge FM APK Build
+name: "TacticForge FM APK Build"
 # Trigger one APK build for match replay and player-statistics verification
 
 on:
