@@ -3859,8 +3859,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     display: none !important;
   }
 
-  /* Keep the report readable on short landscape screens: the page scrolls,
-     while the statistics area always receives a usable viewport of its own. */
+  /* The report page owns scrolling; the statistics pane expands naturally below its sticky tabs. */
   #tf-postmatch-stage:not(.hidden) {
     min-height:0 !important;
     overflow-x:hidden !important;
@@ -5302,7 +5301,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (modal) modal.scrollTop = 0;
     if (matchBox) matchBox.scrollTop = 0;
     if (postMatchStage) postMatchStage.scrollTop = 0;
-    if (statsEl) statsEl.scrollTop = 0;
   }
 
   function renderPostMatchReport(snapshot) {
@@ -5537,9 +5535,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           Array.prototype.forEach.call(statsEl.querySelectorAll("[data-tf-postmatch-pane]"), function (pane) {
             pane.hidden = pane.getAttribute("data-tf-postmatch-pane") !== selectedView;
           });
-          // Preserve the report scroll position so the selected tab stays visible.
-          // Only reset the statistics pane; do not jump back to the score summary.
-          if (statsEl) statsEl.scrollTop = 0;
+          // The report stage is the sole scroll container. Keep its position
+          // unchanged so the sticky tab strip remains visible after a tab switch.
         });
       });
     }

@@ -177,21 +177,15 @@ context.__renderReport(snapshot);
 assert.ok(context.hubHeaderClub.textContent.includes("Brighton & Hove Albion 1–1 Arsenal"),
   "The compact match header must identify both teams and the final score.");
 
-statsEl.scrollTop = 260;
 postMatchStage.scrollTop = 140;
 assert.ok(playerTab.listeners.click && playerTab.listeners.click.length === 1,
   "The individual-player tab must have a working click handler.");
 playerTab.listeners.click[0]();
-assert.equal(statsEl.scrollTop, 0,
-  "Switching to player statistics must reveal the overview and first player row.");
 assert.equal(postMatchStage.scrollTop, 140,
   "Switching report tabs must preserve the current report position so the tab bar stays visible.");
 assert.equal(matchPane.hidden, true, "The match pane must hide after selecting player statistics.");
 assert.equal(playerPane.hidden, false, "The player pane must become visible after selection.");
-statsEl.scrollTop = 180;
 matchTab.listeners.click[0]();
-assert.equal(statsEl.scrollTop, 0,
-  "Switching back to match statistics must return to the first match metric.");
 assert.equal(postMatchStage.scrollTop, 140,
   "Switching back to match statistics must not jump the report to its score summary.");
 
@@ -252,6 +246,8 @@ assert.ok(landscapeCss.includes("#tf-postmatch-stage #tfLiveStats {") &&
   landscapeCss.includes("max-height:none !important") &&
   landscapeCss.includes("overflow:visible !important"),
   "The statistics must use the report page as their only scroll container.");
+assert.ok(!renderer.includes("statsEl.scrollTop = 0;"),
+  "Post-match tab handlers must not target an obsolete nested scroll container.");
 assert.ok(landscapeCss.includes("#tf-postmatch-stage .tf-postmatch-tabs {") &&
   landscapeCss.includes("top:0 !important") &&
   landscapeCss.includes("z-index:20 !important"),

@@ -1,5 +1,5 @@
 name: "TacticForge FM APK Build"
-# Trigger one APK build for match replay and player-statistics verification
+# One signed APK build after match UI and report regression checks
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify JS engine files
         run: |
@@ -137,13 +137,13 @@ jobs:
           NODE
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
@@ -769,7 +769,7 @@ jobs:
           ls -lh artifacts/
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: TacticForge-FM-Android-APK
           path: artifacts/TacticForge-FM-debug.apk

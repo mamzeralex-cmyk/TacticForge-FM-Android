@@ -23,9 +23,15 @@ assert(workflow.includes('#tf-live-stage #tfCmToggle { order:0 !important; min-w
   workflow.includes('#tf-live-stage .tf-cm-score { order:2 !important; }'),
   'Pause and speed buttons must appear before the flexible score row so mobile overflow cannot hide them.');
 
-assert(workflow.includes('width:min(260px,72vw) !important;') &&
-  workflow.includes('max-width:calc(100vw - 100px) !important;'),
-  'The open tactical drawer must stay compact and leave the pitch visible on a landscape phone.');
+const compactPanelMarker = workflow.indexOf('/* TacticForge landscape readability pass:');
+assert(compactPanelMarker >= 0, 'The final compact tactics override must be present.');
+const compactPanelEnd = workflow.indexOf('"""', compactPanelMarker);
+assert(compactPanelEnd > compactPanelMarker, 'The final compact tactics CSS must be complete.');
+const compactPanelCss = workflow.slice(compactPanelMarker, compactPanelEnd);
+assert(compactPanelCss.includes('width:min(190px,48vw) !important;') &&
+  compactPanelCss.includes('max-width:calc(100vw - 104px) !important;') &&
+  compactPanelCss.includes('max-height:calc(100vh - 48px) !important;'),
+  'The final expanded tactics drawer must stay compact and scrollable on a landscape phone.');
 
 assert(workflow.includes('function setMatchSpeed(nextSpeed)') &&
   workflow.includes('function cycleMatchSpeed()') &&

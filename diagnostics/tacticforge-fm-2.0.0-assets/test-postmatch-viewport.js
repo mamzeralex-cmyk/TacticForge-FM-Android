@@ -22,8 +22,8 @@ assert(reportSource.includes('resetPostMatchViewport();'),
   'Opening the post-match report must reset its scroll position immediately.');
 assert(reportSource.includes('requestAnimationFrame(resetPostMatchViewport)'),
   'Opening the post-match report must reset scrolling again after the layout is committed.');
-assert(reportSource.includes('if (statsEl) statsEl.scrollTop = 0;'),
-  'Changing report tabs must reset only the statistics scroller.');
+assert(!reportSource.includes('statsEl.scrollTop = 0;'),
+  'The report must not manipulate a nested statistics scroller when switching tabs.');
 assert(reportSource.includes('matchOrder.homeName + " " + homeGoals + "–" + awayGoals + " " + matchOrder.awayName'),
   'The compact post-match header must identify both teams and the final score.');
 
@@ -49,7 +49,8 @@ context.__resetPostMatchViewport();
 assert.equal(modal.scrollTop, 0, 'The outer match modal must return to the top.');
 assert.equal(box.scrollTop, 0, 'The match content box must return to the top.');
 assert.equal(postMatchStage.scrollTop, 0, 'The post-match report must return to its score summary.');
-assert.equal(statsEl.scrollTop, 0, 'The statistics pane must reset to its first row.');
+assert.equal(statsEl.scrollTop, 37,
+  'The statistics element is not a scroll container; only the outer report page is reset.');
 
 const layoutStart = workflow.indexOf('/* TacticForge landscape readability pass:');
 assert(layoutStart >= 0, 'The final landscape readability overrides must be present.');
@@ -60,6 +61,9 @@ assert(layoutCss.includes('#tf-live-stage #tfLiveControlDrawer[open] {') &&
   layoutCss.includes('width:min(190px,48vw) !important;') &&
   layoutCss.includes('max-height:calc(100vh - 88px) !important;'),
   'The expanded live tactics drawer must be compact and scrollable on short landscape screens.');
+assert(layoutCss.includes('#tf-postmatch-stage:not(.hidden) {') &&
+  layoutCss.includes('overflow-y:auto !important;'),
+  'The post-match page must remain the single scroll container.');
 assert(layoutCss.includes('#tf-postmatch-stage .tf-postmatch-stats-card {') &&
   layoutCss.includes('overflow:visible !important;'),
   'The statistics card must not clip its sticky tab strip.');
