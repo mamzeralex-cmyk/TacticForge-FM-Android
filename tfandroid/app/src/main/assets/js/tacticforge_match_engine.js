@@ -492,6 +492,8 @@
     this.ball.passToId = null;
     this.ball.arcHeight = 0;
     this.pendingAction = null;
+    this._tfAttackPattern = null;
+    this._tfWallRun = null;
     this.dribbleTimer = 0;
     this.actionCooldown = 0.35;
     this.assignInitialPossession(kickoffSide || "home");
@@ -1521,12 +1523,39 @@
       var backPassPenalty = forwardGain < -12 ? (inOwnThird ? -62 : -28) : 0;
       var roleBonus = isAttackerRole(mate.role) && forwardGain > 20 ? 13 : 0;
       var decisionBonus = ((passer.vision + passer.decisions + passer.passing) / 300) * 15;
+      var plan = self._tfAttackPattern && self._tfAttackPattern.side === passer.side
+        ? self._tfAttackPattern : null;
+      var passerProgress = passer.side === "home"
+        ? (passer.x - self.padX) / self.pitchWidth
+        : (self.padX + self.pitchWidth - passer.x) / self.pitchWidth;
+      var passerWide = ["LW", "RW", "LM", "RM", "LB", "RB", "LWB", "RWB"].indexOf(passer.role) >= 0 ||
+        Math.abs(passer.y - self.height / 2) > self.pitchHeight * 0.25;
+      var centralReceiver = ["ST", "CAM", "LAM", "RAM", "CM", "CDM"].indexOf(mate.role) >= 0 ||
+        Math.abs(mate.y - self.height / 2) < self.pitchHeight * 0.23;
+      var passVariantBonus = 0;
+      if (passerWide && centralReceiver && passerProgress > 0.58 && laneClear) {
+        passVariantBonus += passerProgress > 0.76 && forwardGain < self.pitchWidth * 0.08 ? 34 : 18;
+      }
+      if (plan && plan.type === "switchPlay" &&
+          Math.abs(mate.y - passer.y) > self.pitchHeight * 0.34 &&
+          ["LW", "RW", "LM", "RM"].indexOf(mate.role) >= 0) {
+        passVariantBonus += 26;
+      }
+      if (laneClear && forwardGain > self.pitchWidth * 0.085 &&
+          mate.offBall >= 64 && nearestOpponent > 38) {
+        passVariantBonus += 18;
+      }
+      var wallRunBonus = self._tfWallRun &&
+        self._tfWallRun.side === passer.side &&
+        self._tfWallRun.playerId === mate.id &&
+        self.matchSeconds <= self._tfWallRun.expiresAt ? 42 : 0;
       var riskPenalty = distance > self.pitchWidth * 0.42
         ? (1 - profile.riskTolerance) * (distance - self.pitchWidth * 0.42) * 0.20
         : 0;
       var score = progressive + openSpace * 0.46 + safeLane + receiverMovement +
-        receiverQuality * 12 + roleBonus + decisionBonus + backPassPenalty -
-        distancePenalty - pressurePenalty - riskPenalty + Math.random() * 5;
+        receiverQuality * 12 + roleBonus + decisionBonus + passVariantBonus +
+        wallRunBonus + backPassPenalty - distancePenalty - pressurePenalty -
+        riskPenalty + Math.random() * 5;
       return {
         mate: mate,
         score: score,
@@ -1598,36 +1627,152 @@
       return false;
     }
     var target = option.mate;
-    var passDistance = option.distance;
-    var from = { x: this.ball.x, y: this.ball.y };
-    var lead = clamp((target.offBall - 55) * 0.34 + (passer.vision - 65) * 0.16, 0, 22);
+    var passDistance = dist(passer, target);
     var direction = passer.side === "home" ? 1 : -1;
+    var attackPattern = this.getAttackPattern(passer.side, passer);
+    var passerProgress = passer.side === "home"
+      ? (passer.x - this.padX) / this.pitchWidth
+      : (this.padX + this.pitchWidth - passer.x) / this.pitchWidth;
+    var wideRoles = ["LW", "RW", "LM", "RM", "LB", "RB", "LWB", "RWB"];
+    var centralRoles = ["ST", "CAM", "LAM", "RAM", "CM", "CDM"];
+    var sourceWide = wideRoles.indexOf(passer.role) >= 0 ||
+      Math.abs(passer.y - this.height / 2) > this.pitchHeight * 0.25;
+    var centralTarget = centralRoles.indexOf(target.role) >= 0 ||
+      Math.abs(target.y - this.height / 2) < this.pitchHeight * 0.23;
+    var activeWallRun = this._tfWallRun &&
+      this._tfWallRun.side === passer.side &&
+      this.matchSeconds <= this._tfWallRun.expiresAt;
+    var wallReturn = activeWallRun && this._tfWallRun.playerId === target.id;
+    var passType = "ground";
+    var passLabel = "";
+
+    if (wallReturn) {
+      passType = "wallReturn";
+      passLabel = "Возврат после стенки";
+    } else if (sourceWide && passerProgress >= 0.75 && centralTarget &&
+        option.laneClear && option.forwardGain < this.pitchWidth * 0.08) {
+      passType = "cutback";
+      passLabel = "Прострел под удар";
+    } else if (sourceWide && passerProgress >= 0.58 && centralTarget &&
+        option.laneClear && option.forwardGain > -this.pitchWidth * 0.12) {
+      passType = "cross";
+      passLabel = "Навес";
+    } else if (attackPattern && attackPattern.type === "switchPlay" &&
+        Math.abs(target.y - passer.y) > this.pitchHeight * 0.34 &&
+        passDistance > this.pitchWidth * 0.22) {
+      passType = "switch";
+      passLabel = "Диагональный перевод";
+    } else if (option.forwardGain > this.pitchWidth * 0.075 &&
+        option.laneClear && option.openSpace > 34 &&
+        target.offBall >= 58) {
+      passType = "through";
+      passLabel = "Пас вразрез";
+    } else if (!activeWallRun && attackPattern &&
+        attackPattern.type === "centralCombination" &&
+        passDistance < this.pitchWidth * 0.24 &&
+        option.forwardGain > this.pitchWidth * 0.015 &&
+        centralRoles.indexOf(passer.role) >= 0 &&
+        centralTarget && passer.vision + passer.decisions >= 132) {
+      passType = "wallPass";
+      passLabel = "Стенка";
+    }
+
+    var lead = clamp((target.offBall - 55) * 0.34 +
+      (passer.vision - 65) * 0.16, 0, 22);
+    if (passType === "through") {
+      lead = clamp(20 + (target.offBall - 55) * 0.55 +
+        (passer.vision - 65) * 0.12, 18, 50);
+    } else if (passType === "switch") {
+      lead = clamp(10 + (target.offBall - 55) * 0.18, 8, 22);
+    } else if (passType === "wallPass") {
+      lead = 4;
+    } else if (passType === "wallReturn") {
+      lead = clamp(14 + (target.offBall - 55) * 0.25, 12, 28);
+    }
+    var from = { x: this.ball.x, y: this.ball.y };
     var to = {
-      x: clamp(target.x + direction * lead, this.padX + 10, this.padX + this.pitchWidth - 10),
-      y: clamp(target.y + (target.targetY - target.y) * 0.18, this.padY + 10, this.padY + this.pitchHeight - 10)
+      x: clamp(target.x + direction * lead,
+        this.padX + 10, this.padX + this.pitchWidth - 10),
+      y: clamp(target.y + (target.targetY - target.y) * 0.18,
+        this.padY + 10, this.padY + this.pitchHeight - 10)
     };
-    this.stats[passer.side].passes += 1;
+    var arcHeight = passDistance > 240 ? 14 : 4;
+    if (passType === "cross") {
+      to.x = clamp(target.x + direction * 8,
+        this.padX + 10, this.padX + this.pitchWidth - 10);
+      to.y = clamp(target.y + (this.height / 2 - target.y) * 0.10,
+        this.padY + 10, this.padY + this.pitchHeight - 10);
+      arcHeight = clamp(22 + passer.vision * 0.07, 25, 31);
+    } else if (passType === "cutback") {
+      to.x = clamp(target.x - direction * 4,
+        this.padX + 10, this.padX + this.pitchWidth - 10);
+      to.y = clamp(target.y + (this.height / 2 - target.y) * 0.16,
+        this.padY + 10, this.padY + this.pitchHeight - 10);
+      arcHeight = 3;
+    } else if (passType === "switch") {
+      arcHeight = 28;
+    } else if (passType === "through") {
+      arcHeight = passDistance > this.pitchWidth * 0.24 ? 13 : 7;
+    } else if (passType === "wallPass" || passType === "wallReturn") {
+      arcHeight = 4;
+    }
+
+    if (this.stats[passer.side]) this.stats[passer.side].passes += 1;
+    if (passType === "wallReturn") {
+      this._tfWallRun = null;
+    } else if (passType === "wallPass") {
+      var wallTargetX = passer.x + direction * this.pitchWidth * 0.15;
+      var wallOffsideLine = this.getOffsideLine(passer.side);
+      wallTargetX = direction > 0
+        ? Math.min(wallTargetX, wallOffsideLine - 22)
+        : Math.max(wallTargetX, wallOffsideLine + 22);
+      this._tfWallRun = {
+        side: passer.side,
+        playerId: passer.id,
+        targetX: wallTargetX,
+        targetY: clamp(target.y + (this.height / 2 - target.y) * 0.24,
+          this.padY + 18, this.padY + this.pitchHeight - 18),
+        expiresAt: this.matchSeconds + 20
+      };
+    }
+
     this.ball.ownerId = null;
     this.ball.inFlight = true;
     this.ball.passToId = target.id;
     this.ball.flightTime = 0;
-    this.ball.flightDuration = clamp(dist(from, to) / (590 + passer.passing * 1.2), 0.16, 0.54);
+    var passSpeed = passType === "cross" || passType === "switch"
+      ? 520 + passer.passing * 1.15
+      : 590 + passer.passing * 1.2;
+    var flightBonus = passType === "cross" || passType === "switch" ? 0.055 : 0;
+    this.ball.flightDuration = clamp(dist(from, to) / passSpeed + flightBonus, 0.16, 0.62);
     this.ball.startX = from.x;
     this.ball.startY = from.y;
     this.ball.endX = to.x;
     this.ball.endY = to.y;
-    this.ball.arcHeight = passDistance > 240 ? 14 : 4;
-    this.pendingAction = { type: "pass", passer: passer, target: target, from: from, to: to };
+    this.ball.arcHeight = arcHeight;
+    this.pendingAction = {
+      type: "pass", passer: passer, target: target, from: from, to: to,
+      passType: passType
+    };
     this.dribbleTimer = 0;
     this.actionCooldown = 0.30;
-    this.emitFx({ type: "pass", from: from, to: to, player: passer, target: target });
-    var targetAttackProgress = target.side === "home"
-      ? (to.x - this.padX) / this.pitchWidth
-      : (this.padX + this.pitchWidth - to.x) / this.pitchWidth;
-    var breaksIntoFinalThird = targetAttackProgress >= 0.66;
-    if (option.forwardGain > Math.max(86, this.pitchWidth * 0.105) &&
-        option.openSpace > 35 && option.laneClear && breaksIntoFinalThird) {
-      this.recordEvent(this.getMinute() + "' Проникающая передача: " + passer.name);
+    this.emitFx({
+      type: "pass", from: from, to: to, player: passer, target: target,
+      passType: passType, moveName: passLabel
+    });
+
+    if (passLabel) {
+      this.recordEvent(this.getMinute() + "' " + passLabel + ": " +
+        passer.name + " → " + target.name);
+    } else {
+      var targetAttackProgress = target.side === "home"
+        ? (to.x - this.padX) / this.pitchWidth
+        : (this.padX + this.pitchWidth - to.x) / this.pitchWidth;
+      var breaksIntoFinalThird = targetAttackProgress >= 0.66;
+      if (option.forwardGain > Math.max(86, this.pitchWidth * 0.105) &&
+          option.openSpace > 35 && option.laneClear && breaksIntoFinalThird) {
+        this.recordEvent(this.getMinute() + "' Проникающая передача: " + passer.name);
+      }
     }
     return true;
   };
@@ -2137,7 +2282,18 @@
     var ballNormX = clamp((this.ball.x - this.padX) / this.pitchWidth, 0, 1);
     var ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
     var owner = this.getPlayerById(this.ball.ownerId);
-    var ballOwnerSide = owner ? owner.side : null;
+    var pendingPasser = this.ball.inFlight && this.pendingAction &&
+      this.pendingAction.type === "pass" ? this.pendingAction.passer : null;
+    var ballOwnerSide = owner ? owner.side : (pendingPasser ? pendingPasser.side : null);
+    var attackCarrier = owner || pendingPasser;
+    var attackPattern = attackCarrier
+      ? this.getAttackPattern(attackCarrier.side, attackCarrier)
+      : this.getAttackPattern(null, null);
+    if (this._tfWallRun &&
+        (this._tfWallRun.side !== ballOwnerSide ||
+         this.matchSeconds > this._tfWallRun.expiresAt)) {
+      this._tfWallRun = null;
+    }
     var profiles = {
       home: this.getProfile("home"),
       away: this.getProfile("away")
@@ -2289,6 +2445,129 @@
           }
           if (isInvertedBack) {
             zoneNormY = zoneNormY * 0.62 + 0.5 * 0.38;
+          }
+
+          // Dynamic team patterns add coordinated runs without discarding the selected formation.
+          if (attackPattern && hasTeamBall) {
+            var patternLaneUpper = attackPattern.laneNormY < 0.5;
+            var playerOnPatternLane = (player.baseNormY < 0.5) === patternLaneUpper;
+            var patternWideY = player.baseNormY < 0.5 ? 0.095 : 0.905;
+            var patternInsideY = player.baseNormY < 0.5 ? 0.33 : 0.67;
+            var patternChannelY = patternLaneUpper ? 0.37 : 0.63;
+            var patternRunAhead = 0;
+            if (attackPattern.type === "wingOverload") {
+              if (isFullBack && playerOnPatternLane) {
+                var fullbackOverlap = profile.overlap === "both" ||
+                  (profile.overlap === "left" && player.baseNormY < 0.5) ||
+                  (profile.overlap === "right" && player.baseNormY >= 0.5);
+                patternRunAhead = fullbackOverlap ? 0.105 : 0.045;
+                var fullbackRunX = clampSideNormX(ballNormX + direction * patternRunAhead,
+                  side, 0.12, 0.91);
+                zoneNormX = direction > 0 ? Math.max(zoneNormX, fullbackRunX) :
+                  Math.min(zoneNormX, fullbackRunX);
+                zoneNormY = patternWideY;
+              }
+              if (isWide) {
+                zoneNormY = zoneNormY * 0.30 +
+                  (playerOnPatternLane ? patternInsideY : patternWideY) * 0.70;
+                patternRunAhead = playerOnPatternLane ? 0.045 : 0.075;
+              }
+              if (player.role === "ST") {
+                patternRunAhead = 0.075;
+                zoneNormY = zoneNormY * 0.78 + 0.50 * 0.22;
+              }
+              if (isBoxToBox || isMezzala) {
+                patternRunAhead = Math.max(patternRunAhead, 0.075);
+                var overloadHalfSpace = player.baseNormY < 0.5 ? 0.38 : 0.62;
+                zoneNormY = zoneNormY * 0.48 + overloadHalfSpace * 0.52;
+              }
+            } else if (attackPattern.type === "channelRuns") {
+              if (player.role === "ST") {
+                patternRunAhead = 0.15;
+                zoneNormY = zoneNormY * 0.34 + patternChannelY * 0.66;
+              } else if (isWide) {
+                patternRunAhead = playerOnPatternLane ? 0.055 : 0.13;
+                var wingerRunY = playerOnPatternLane ? patternWideY :
+                  (patternLaneUpper ? 0.43 : 0.57);
+                zoneNormY = zoneNormY * 0.24 + wingerRunY * 0.76;
+              } else if (isFullBack && playerOnPatternLane && profile.overlap !== "none") {
+                patternRunAhead = 0.055;
+                zoneNormY = patternWideY;
+              }
+              if (isBoxToBox || isMezzala) {
+                patternRunAhead = Math.max(patternRunAhead, 0.105);
+                zoneNormY = zoneNormY * 0.42 +
+                  (player.baseNormY < 0.5 ? 0.38 : 0.62) * 0.58;
+              }
+            } else if (attackPattern.type === "centralCombination") {
+              if (player.role === "ST") {
+                var dropTargetX = clampSideNormX(ballNormX + direction * 0.055,
+                  side, 0.12, 0.90);
+                zoneNormX = zoneNormX * 0.34 + dropTargetX * 0.66;
+                zoneNormY = zoneNormY * 0.52 + 0.50 * 0.48;
+              } else if (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") {
+                var pocketTargetX = clampSideNormX(ballNormX + direction * 0.105,
+                  side, 0.14, 0.90);
+                zoneNormX = zoneNormX * 0.36 + pocketTargetX * 0.64;
+                zoneNormY = zoneNormY * 0.42 + ballNormY * 0.58;
+              } else if (player.role === "CM") {
+                patternRunAhead = (isBoxToBox || isMezzala) ? 0.105 : 0.025;
+                zoneNormY = zoneNormY * 0.56 + ballNormY * 0.44;
+              }
+              if (isWide) {
+                zoneNormY = zoneNormY * 0.32 +
+                  (playerOnPatternLane ? patternInsideY : patternWideY) * 0.68;
+                patternRunAhead = Math.max(patternRunAhead, 0.045);
+              }
+            } else if (attackPattern.type === "switchPlay") {
+              if (isWide) {
+                patternRunAhead = playerOnPatternLane ? 0.035 : 0.135;
+                zoneNormY = zoneNormY * 0.22 + patternWideY * 0.78;
+              } else if (isFullBack && !playerOnPatternLane && profile.overlap !== "none") {
+                patternRunAhead = 0.07;
+                zoneNormY = patternWideY;
+              } else if (player.role === "CAM" || isMidfielderRole(player.role)) {
+                patternRunAhead = 0.035;
+                zoneNormY = zoneNormY * 0.54 + 0.50 * 0.46;
+              }
+              if (player.role === "ST") patternRunAhead = Math.max(patternRunAhead, 0.08);
+            } else if (attackPattern.type === "counterAttack") {
+              if (isAttackerRole(player.role)) {
+                patternRunAhead = player.role === "ST" ? 0.17 : (isWide ? 0.145 : 0.115);
+                if (player.role === "ST") {
+                  zoneNormY = zoneNormY * 0.38 + 0.50 * 0.62;
+                } else if (isWide) {
+                  zoneNormY = zoneNormY * 0.30 + patternChannelY * 0.70;
+                }
+              }
+              if (isBoxToBox || isMezzala) {
+                patternRunAhead = Math.max(patternRunAhead, 0.11);
+                zoneNormY = zoneNormY * 0.44 +
+                  (player.baseNormY < 0.5 ? 0.39 : 0.61) * 0.56;
+              }
+            }
+            if (patternRunAhead > 0) {
+              var coordinatedRunX = clampSideNormX(
+                ballNormX + direction * patternRunAhead, side, 0.12, 0.91
+              );
+              zoneNormX = direction > 0 ? Math.max(zoneNormX, coordinatedRunX) :
+                Math.min(zoneNormX, coordinatedRunX);
+            }
+          }
+
+          if (self._tfWallRun && self._tfWallRun.side === side &&
+              self._tfWallRun.playerId === player.id &&
+              self.matchSeconds <= self._tfWallRun.expiresAt) {
+            var wallRunWorldX = self._tfWallRun.targetX;
+            var wallRunOffsideLine = self.getOffsideLine(side);
+            wallRunWorldX = direction > 0
+              ? Math.min(wallRunWorldX, wallRunOffsideLine - 20)
+              : Math.max(wallRunWorldX, wallRunOffsideLine + 20);
+            zoneNormX = clampSideNormX(
+              (wallRunWorldX - self.padX) / self.pitchWidth, side, 0.12, 0.91
+            );
+            zoneNormY = clamp((self._tfWallRun.targetY - self.padY) /
+              self.pitchHeight, 0.12, 0.88);
           }
 
           if (isAttackerRole(player.role)) {
@@ -3136,6 +3415,67 @@
     }
     return tfRulesOriginalUpdate.call(this, dt);
   };
+
+  // Coordinated attacking AI: preserve a pattern during a possession, then vary it.
+  MatchEngine.prototype.getAttackPattern = function (side, owner) {
+    if (!side || !owner || owner.side !== side || owner.role === "GK") {
+      if (!side) this._tfAttackPattern = null;
+      return null;
+    }
+    var current = this._tfAttackPattern;
+    if (current && current.side === side && this.matchSeconds < current.expiresAt) {
+      return current;
+    }
+    var instructions = this.tactics[side] && this.tactics[side].instructions
+      ? this.tactics[side].instructions : {};
+    var attack = instructions.attack || {};
+    var shape = instructions.shape || {};
+    var choices = [
+      { type: "wingOverload", weight: 2.0 },
+      { type: "channelRuns", weight: 2.1 },
+      { type: "centralCombination", weight: 2.0 },
+      { type: "switchPlay", weight: 1.45 },
+      { type: "counterAttack", weight: 1.6 }
+    ];
+    if (attack.overlap && attack.overlap !== "none") choices[0].weight += 0.8;
+    if (attack.passIntoSpace) choices[1].weight += 0.65;
+    if (attack.counter === "on") choices[4].weight += 0.95;
+    if (attack.counter === "off") choices[4].weight *= 0.55;
+    if (shape.creativity === "expressive") choices[2].weight += 0.7;
+    if (shape.width === "wide") {
+      choices[0].weight += 0.35;
+      choices[3].weight += 0.45;
+    }
+    var totalWeight = choices.reduce(function (sum, choice) {
+      return sum + choice.weight;
+    }, 0);
+    var roll = Math.random() * totalWeight;
+    var selectedIndex = 0;
+    for (var i = 0; i < choices.length; i += 1) {
+      roll -= choices[i].weight;
+      if (roll <= 0) {
+        selectedIndex = i;
+        break;
+      }
+    }
+    if (current && current.side === side && choices.length > 1 &&
+        choices[selectedIndex].type === current.type) {
+      selectedIndex = (selectedIndex + 1) % choices.length;
+    }
+    var ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
+    var laneNormY = ballNormY < 0.38 ? 0.27 :
+      (ballNormY > 0.62 ? 0.73 : (Math.random() < 0.5 ? 0.27 : 0.73));
+    this._tfAttackPattern = {
+      side: side,
+      type: choices[selectedIndex].type,
+      laneNormY: laneNormY,
+      createdAt: this.matchSeconds,
+      expiresAt: this.matchSeconds + clamp(13 + (owner.decisions || 70) * 0.07, 17, 21)
+    };
+    return this._tfAttackPattern;
+  };
+
+  MatchEngine.prototype.attackAIversion = "0.26.0-coordinated-attacks";
 
     global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";

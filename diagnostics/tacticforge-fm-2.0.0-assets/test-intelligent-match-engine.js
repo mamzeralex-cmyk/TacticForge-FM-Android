@@ -1067,6 +1067,147 @@ assert.equal(finishingProbe.stats.away.saves, 1,
 assert.equal(finishingProbe.score.home, 0,
   'A saved shot must not be recorded as a goal.');
 
+assert.equal(Engine.prototype.attackAIversion, '0.26.0-coordinated-attacks',
+  'The coordinated-attacking AI version marker must be present.');
+
+// Coordinated attacking patterns must persist through a same-team pass and then rotate.
+const attackPatternProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Pattern Home', 78), awayPlayers: team('Pattern Away', 74)
+});
+const patternCarrier = attackPatternProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const patternReceiver = attackPatternProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const firstAttackPattern = attackPatternProbe.getAttackPattern('home', patternCarrier);
+assert(['wingOverload','channelRuns','centralCombination','switchPlay','counterAttack']
+  .includes(firstAttackPattern.type), 'The attacking planner must select a supported team pattern.');
+assert.equal(attackPatternProbe.getAttackPattern('home', patternReceiver).type,
+  firstAttackPattern.type, 'A pattern must persist when the ball moves to a teammate.');
+attackPatternProbe.matchSeconds = firstAttackPattern.expiresAt + 1;
+const nextAttackPattern = attackPatternProbe.getAttackPattern('home', patternReceiver);
+assert.notEqual(nextAttackPattern.type, firstAttackPattern.type,
+  'The attacking planner must rotate to another pattern after its possession phase expires.');
+
+// Build controlled pass situations to verify that different spaces produce different deliveries.
+function buildAttackingPassProbe(config) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homeFormation: '4-3-3', awayFormation: '4-4-2',
+    homePlayers: team('Pass Variety Home', 78), awayPlayers: team('Pass Variety Away', 74)
+  });
+  const passer = probe.players.find((player) =>
+    player.side === 'home' && player.role === config.passerRole
+  );
+  const target = probe.players.find((player) =>
+    player.side === 'home' && player.role === config.targetRole
+  );
+  assert(passer && target, 'A controlled attacking pass requires both selected roles.');
+  passer.x = probe.padX + probe.pitchWidth * config.fromX;
+  passer.y = probe.padY + probe.pitchHeight * config.fromY;
+  target.x = probe.padX + probe.pitchWidth * config.toX;
+  target.y = probe.padY + probe.pitchHeight * config.toY;
+  target.targetX = target.x;
+  target.targetY = target.y;
+  target.offBall = 84;
+  passer.x = Math.max(probe.padX + 16, Math.min(probe.padX + probe.pitchWidth - 16, passer.x));
+  target.x = Math.max(probe.padX + 16, Math.min(probe.padX + probe.pitchWidth - 16, target.x));
+  probe.ball.ownerId = passer.id;
+  probe.ball.x = passer.x;
+  probe.ball.y = passer.y;
+  probe.getAttackPattern = () => ({
+    side: 'home', type: config.pattern, laneNormY: 0.27,
+    createdAt: 0, expiresAt: 100
+  });
+  probe.getBestPassOption = () => ({
+    mate: target,
+    distance: Math.hypot(target.x - passer.x, target.y - passer.y),
+    forwardGain: config.forwardGain * probe.pitchWidth,
+    openSpace: 90,
+    laneClear: true,
+    score: 150
+  });
+  probe.performPass(passer);
+  return { probe, passer, target };
+}
+const cutbackProbe = buildAttackingPassProbe({
+  passerRole: 'LW', targetRole: 'ST', fromX: 0.84, fromY: 0.13,
+  toX: 0.73, toY: 0.48, forwardGain: -0.11, pattern: 'wingOverload'
+});
+assert.equal(cutbackProbe.probe.pendingAction.passType, 'cutback',
+  'A wide player near the byline must be able to cut the ball back.');
+const crossProbe = buildAttackingPassProbe({
+  passerRole: 'LW', targetRole: 'ST', fromX: 0.66, fromY: 0.13,
+  toX: 0.78, toY: 0.48, forwardGain: 0.12, pattern: 'wingOverload'
+});
+assert.equal(crossProbe.probe.pendingAction.passType, 'cross',
+  'A wide player in the attacking third must be able to deliver a cross.');
+const throughProbe = buildAttackingPassProbe({
+  passerRole: 'CM', targetRole: 'ST', fromX: 0.49, fromY: 0.50,
+  toX: 0.68, toY: 0.54, forwardGain: 0.19, pattern: 'channelRuns'
+});
+assert.equal(throughProbe.probe.pendingAction.passType, 'through',
+  'A forward runner in open space must receive a through ball.');
+const switchProbe = buildAttackingPassProbe({
+  passerRole: 'CM', targetRole: 'RW', fromX: 0.43, fromY: 0.74,
+  toX: 0.77, toY: 0.18, forwardGain: 0.34, pattern: 'switchPlay'
+});
+assert.equal(switchProbe.probe.pendingAction.passType, 'switch',
+  'The switch-play pattern must allow a long diagonal pass to the far flank.');
+const wallPassProbe = buildAttackingPassProbe({
+  passerRole: 'CM', targetRole: 'CAM', fromX: 0.48, fromY: 0.45,
+  toX: 0.55, toY: 0.51, forwardGain: 0.05, pattern: 'centralCombination'
+});
+assert.equal(wallPassProbe.probe.pendingAction.passType, 'wallPass',
+  'A short central combination must be able to trigger a give-and-go.');
+assert.equal(wallPassProbe.probe._tfWallRun.playerId, wallPassProbe.passer.id,
+  'The passer must make a forward run after releasing the wall pass.');
+wallPassProbe.probe.ball.inFlight = false;
+wallPassProbe.probe.pendingAction = null;
+wallPassProbe.probe.ball.ownerId = wallPassProbe.target.id;
+wallPassProbe.probe.ball.x = wallPassProbe.target.x;
+wallPassProbe.probe.ball.y = wallPassProbe.target.y;
+wallPassProbe.probe.getBestPassOption = () => ({
+  mate: wallPassProbe.passer,
+  distance: Math.hypot(wallPassProbe.passer.x - wallPassProbe.target.x,
+    wallPassProbe.passer.y - wallPassProbe.target.y),
+  forwardGain: -0.04 * wallPassProbe.probe.pitchWidth,
+  openSpace: 80, laneClear: true, score: 150
+});
+wallPassProbe.probe.performPass(wallPassProbe.target);
+assert.equal(wallPassProbe.probe.pendingAction.passType, 'wallReturn',
+  'The receiver must be able to return the ball to the wall-pass runner.');
+
+// A flank overload should pull the near winger inside rather than leaving every attacker on its base lane.
+const overloadMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Overload Home', 78), awayPlayers: team('Overload Away', 74)
+});
+const overloadCarrier = overloadMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const overloadWinger = overloadMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+overloadMovementProbe.ball.ownerId = overloadCarrier.id;
+overloadMovementProbe.ball.x = overloadMovementProbe.padX + overloadMovementProbe.pitchWidth * 0.52;
+overloadMovementProbe.ball.y = overloadMovementProbe.padY + overloadMovementProbe.pitchHeight * 0.27;
+overloadCarrier.x = overloadMovementProbe.ball.x;
+overloadCarrier.y = overloadMovementProbe.ball.y;
+overloadMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'wingOverload', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+overloadMovementProbe.updatePlayersMovement(1 / 60);
+assert(overloadWinger.targetY >
+  overloadMovementProbe.padY + overloadMovementProbe.pitchHeight * overloadWinger.baseNormY +
+  overloadMovementProbe.pitchHeight * 0.08,
+  'A winger must move inside during a coordinated wide overload.');
+
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
   players: engine.players.length,
