@@ -9,6 +9,13 @@ const workflow=fs.readFileSync(workflowPath,'utf8'),source=fs.readFileSync(engin
 for(const id of ['tfCmReplay','tfPostMatchReplay','tfHalftimePanel','tfHalftimeStats',
  'tfHalftimePlanStatus','tfResumeSecondHalf','tfOpenHalftimeTactics'])
  assert(workflow.includes('id="'+id+'"'),'The Android match UI is missing '+id+'.');
+assert(workflow.includes('#tf-live-stage .tf-halftime-panel.hidden { display:none !important; }'),
+ 'A hidden halftime overlay must override the live-stage display rule after the second-half action.');
+assert(workflow.includes('id="tfHalftimeStatsWrap"')&&
+ workflow.includes('document.getElementById("tfHalftimeStats")'),
+ 'The halftime statistics renderer must find or recreate the current live stats node.');
+assert(workflow.includes('engine.statusText === "Перерыв" ||\n          engine.statusText === "Матч завершён" || replayPlaybackActive'),
+ 'Match speed must remain locked while the halftime or replay overlay is active.');
 assert(workflow.includes('function showHalftimePanel()')&&workflow.includes('function resumeSecondHalf()')&&
  workflow.includes('resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf)'),
  'Half-time must stop the match and expose a second-half action.');
@@ -74,13 +81,18 @@ const currentHalftimePanel={
  classList:{remove(){}},
  querySelector(selector){
   if(selector==='#tfHalftimeScore')return currentScoreEl;
-  if(selector==='#tfHalftimeStats')return currentStatsEl;
+  if(selector==='#tfHalftimeStats')return null;
   if(selector==='#tfHalftimePlanStatus')return currentStatusEl;
   return null;
  },
  querySelectorAll(){return previewButtons;}
 };
-const halftimeNodes={tfHalftimePanel:currentHalftimePanel};
+const halftimeNodes={
+ tfHalftimePanel:currentHalftimePanel,
+ tfHalftimeScore:currentScoreEl,
+ tfHalftimeStats:currentStatsEl,
+ tfHalftimePlanStatus:currentStatusEl
+};
 const halftimeRefreshQueue=[];
 const summaryContext={
  halftimeRefreshGuard:false,
@@ -180,6 +192,9 @@ const delayedHalftimePanel={
  querySelectorAll(){return previewButtons;}
 };
 halftimeNodes.tfHalftimePanel=delayedHalftimePanel;
+halftimeNodes.tfHalftimeScore=delayedScoreEl;
+halftimeNodes.tfHalftimeStats=delayedStatsEl;
+halftimeNodes.tfHalftimePlanStatus=delayedStatusEl;
 halftimeRefreshQueue.shift()();
 assert.equal(summaryContext.halftimePanel,delayedHalftimePanel,
  'The deferred halftime refresh must rebind to the panel inserted after the initial state change.');
@@ -209,6 +224,40 @@ assert(currentStatsEl.innerHTML.includes('— <i>—</i> —'),
  'Unavailable halftime metrics must use explicit placeholders rather than leaving the card blank.');
 summaryContext.engine.getSnapshot=originalHalftimeSnapshot;
 
+
+const resumeStart=workflow.indexOf('function resumeSecondHalf() {');
+const resumeEnd=workflow.indexOf('function playGoalReplay(',resumeStart);
+assert(resumeStart>=0&&resumeEnd>resumeStart,'Second-half resume helper must have valid function boundaries.');
+let stalePanelHideCount=0, activePanelHideCount=0;
+const activePanelForResume={
+ classList:{add(name){if(name==='hidden')activePanelHideCount+=1;}}
+};
+const resumeContext={
+ engine:{
+  statusText:'Перерыв',
+  resumeSecondHalf(){this.statusText='Матч идёт';return true;},
+  getSnapshot(){return {statusText:'Матч идёт',score:{home:0,away:0},stats:{home:{},away:{}}};}
+ },
+ document:{getElementById(id){return id==='tfHalftimePanel'?activePanelForResume:null;}},
+ halftimePanel:{classList:{add(){stalePanelHideCount+=1;}}},
+ liveStage:{setAttribute(name,value){this[name]=value;}},
+ window:{TFTactics:null},
+ running:false,rafId:7,
+ toggleBtn:{disabled:true,textContent:'Перерыв'},
+ speedBtn:{disabled:true},statusEl:{textContent:'Перерыв'},
+ syncHudSafely(){},performance:{now(){return 100;}},
+ requestAnimationFrame(){throw new Error('A running frame must not be duplicated.');}
+};
+vm.createContext(resumeContext);
+vm.runInContext(workflow.slice(resumeStart,resumeEnd)+
+ '\\nthis.__resumeSecondHalf=resumeSecondHalf;',resumeContext);
+assert.equal(resumeContext.__resumeSecondHalf(),true);
+assert.equal(activePanelHideCount,1,
+ 'Resuming the second half must hide the panel currently present in the document.');
+assert.equal(stalePanelHideCount,0,
+ 'Resuming the second half must not only hide a detached stale panel reference.');
+assert.equal(resumeContext.liveStage['data-match-phase'],'second-half');
+assert.equal(resumeContext.engine.statusText,'Матч идёт');
 
 const tacticStart=workflow.indexOf('function applyLiveTactic()');
 const tacticEnd=workflow.indexOf('var TF_MATCH_SLOT_ORDER',tacticStart);

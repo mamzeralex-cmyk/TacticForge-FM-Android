@@ -4250,7 +4250,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
             <p id="tfHalftimeScore">0 : 0</p>
             <span>Оцени ход игры и выбери настрой команды.</span>
           </div>
-          <div class="tf-halftime-stats-wrap">
+          <div id="tfHalftimeStatsWrap" class="tf-halftime-stats-wrap">
             <div class="tf-halftime-section-kicker">СТАТИСТИКА ПЕРВОГО ТАЙМА</div>
             <div id="tfHalftimeStats" class="tf-halftime-stats" aria-live="polite"></div>
           </div>
@@ -5645,17 +5645,33 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (typeof document !== "undefined" && document &&
         typeof document.getElementById === "function") {
       var activeHalftimePanel = document.getElementById("tfHalftimePanel");
+      var activeHalftimeScore = document.getElementById("tfHalftimeScore");
+      var activeHalftimeStats = document.getElementById("tfHalftimeStats");
+      var activeHalftimePlanStatus = document.getElementById("tfHalftimePlanStatus");
+      var activeHalftimeStatsWrap = document.getElementById("tfHalftimeStatsWrap");
       if (activeHalftimePanel) halftimePanel = activeHalftimePanel;
-    }
-    if (halftimePanel && typeof halftimePanel.querySelector === "function") {
-      var activeHalftimeScore = halftimePanel.querySelector("#tfHalftimeScore");
-      var activeHalftimeStats = halftimePanel.querySelector("#tfHalftimeStats");
-      var activeHalftimePlanStatus = halftimePanel.querySelector("#tfHalftimePlanStatus");
+      if (!activeHalftimeScore && halftimePanel && halftimePanel.querySelector) {
+        activeHalftimeScore = halftimePanel.querySelector("#tfHalftimeScore");
+      }
+      if (!activeHalftimeStats && halftimePanel && halftimePanel.querySelector) {
+        activeHalftimeStats = halftimePanel.querySelector("#tfHalftimeStats");
+      }
+      if (!activeHalftimePlanStatus && halftimePanel && halftimePanel.querySelector) {
+        activeHalftimePlanStatus = halftimePanel.querySelector("#tfHalftimePlanStatus");
+      }
+      if (!activeHalftimeStats && activeHalftimeStatsWrap && document.createElement) {
+        activeHalftimeStats = document.createElement("div");
+        activeHalftimeStats.id = "tfHalftimeStats";
+        activeHalftimeStats.className = "tf-halftime-stats";
+        activeHalftimeStats.setAttribute("aria-live", "polite");
+        activeHalftimeStatsWrap.appendChild(activeHalftimeStats);
+      }
       if (activeHalftimeScore) halftimeScoreEl = activeHalftimeScore;
       if (activeHalftimeStats) halftimeStatsEl = activeHalftimeStats;
       if (activeHalftimePlanStatus) halftimePlanStatusEl = activeHalftimePlanStatus;
     }
 
+    if (liveStage && liveStage.setAttribute) liveStage.setAttribute("data-match-phase", "halftime");
     if (halftimePanel) {
       var halftimeSnapshot = engine && typeof engine.getSnapshot === "function"
         ? engine.getSnapshot() : null;
@@ -5700,7 +5716,11 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           return '<div class="tf-halftime-stat"><span>' + metric[0] + '</span><strong>' +
             metric[1] + ' <i>—</i> ' + metric[2] + '</strong></div>';
         }).join("");
+        halftimeStatsEl.hidden = false;
+        if (halftimeStatsEl.removeAttribute) halftimeStatsEl.removeAttribute("hidden");
+        if (halftimeStatsEl.style) halftimeStatsEl.style.display = "grid";
         if (typeof halftimeStatsEl.setAttribute === "function") {
+          halftimeStatsEl.setAttribute("aria-busy", "false");
           halftimeStatsEl.setAttribute("data-render-ready", "true");
         }
       }
@@ -5710,6 +5730,10 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       syncHalftimePlanButtons(currentMentality || "balanced");
       halftimePanel.classList.remove("hidden");
     }
+    toggleBtn = document.getElementById("tfCmToggle") || toggleBtn;
+    speedBtn = document.getElementById("tfCmSpeed") || speedBtn;
+    statusEl = document.getElementById("tfLiveStatus") || statusEl;
+    replayBtn = document.getElementById("tfCmReplay") || replayBtn;
     if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = "Перерыв"; }
     if (speedBtn) speedBtn.disabled = true;
     if (statusEl) statusEl.textContent = "Перерыв";
@@ -5735,13 +5759,22 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
   }
   function resumeSecondHalf() {
+    if (typeof document !== "undefined" && document.getElementById) {
+      var currentHalftimePanel = document.getElementById("tfHalftimePanel");
+      if (currentHalftimePanel) halftimePanel = currentHalftimePanel;
+    }
     if (!engine || typeof engine.resumeSecondHalf !== "function") return false;
     if (window.TFTactics && typeof window.TFTactics.hasPendingMatchChanges === "function" &&
         window.TFTactics.hasPendingMatchChanges() && typeof window.TFTactics.apply === "function") {
       if (window.TFTactics.apply() === false) return false;
     }
     if (!engine.resumeSecondHalf()) return false;
+    if (typeof document !== "undefined" && document.getElementById) {
+      var resumedHalftimePanel = document.getElementById("tfHalftimePanel");
+      if (resumedHalftimePanel) halftimePanel = resumedHalftimePanel;
+    }
     if (halftimePanel) halftimePanel.classList.add("hidden");
+    if (liveStage && liveStage.setAttribute) liveStage.setAttribute("data-match-phase", "second-half");
     running = true;
     if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
     if (speedBtn) speedBtn.disabled = false;
@@ -6367,6 +6400,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       if (start2DBtn) start2DBtn.style.display = "none";
       if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
       setActiveNav(navMatch);
+      var currentHalftimePanel = document.getElementById("tfHalftimePanel");
+      if (currentHalftimePanel) halftimePanel = currentHalftimePanel;
       if (halftimePanel) halftimePanel.classList.add("hidden");
       if (engine.statusText === "Перерыв") {
         running = false; stopLoop(); showHalftimePanel();
@@ -7305,9 +7340,13 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });
   if (resumeSecondHalfBtn) resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf);
   if (halftimeTacticsBtn) halftimeTacticsBtn.addEventListener("click", function () {
-    if (engine && engine.statusText === "Перерыв" &&
-        window.TFTactics && typeof window.TFTactics.openInMatch === "function") {
-      window.TFTactics.openInMatch();
+    if (!engine || engine.statusText !== "Перерыв") return;
+    if (!window.TFTactics || typeof window.TFTactics.openInMatch !== "function") {
+      pushLog("Тактический центр пока недоступен.");
+      return;
+    }
+    if (window.TFTactics.openInMatch() === false) {
+      pushLog("Не удалось открыть тактический центр. Проверь раздел «Тактика».");
     }
   });
   if (halftimePanel) {
@@ -7347,6 +7386,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   if (speedBtn) {
     speedBtn.addEventListener("click", function () {
+      if (!engine || engine.statusText === "Перерыв" ||
+          engine.statusText === "Матч завершён" || replayPlaybackActive) return;
       cycleMatchSpeed();
     });
   }
@@ -7729,6 +7770,7 @@ if index_path.is_file():
     text-align:left !important;
   }
   #tf-live-stage .tf-halftime-panel:not(.hidden) { display:grid !important; }
+  #tf-live-stage .tf-halftime-panel.hidden { display:none !important; }
   #tf-live-stage .tf-halftime-main {
     display:grid !important;
     grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr) !important;
