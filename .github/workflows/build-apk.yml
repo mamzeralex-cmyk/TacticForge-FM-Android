@@ -343,6 +343,8 @@ jobs:
 
           const htmlPath = process.argv[2];
           const html = fs.readFileSync(htmlPath, "utf8");
+          const appJsPath = require("node:path").join(require("node:path").dirname(htmlPath), "app.js");
+          const appJs = fs.readFileSync(appJsPath, "utf8");
           const startMarker = 'var liveScrollArea = document.getElementById("tfLiveScrollArea");';
           const endMarker = 'var hubHeaderClub = document.getElementById("tfHubHeaderClub");';
           const start = html.indexOf(startMarker);
@@ -500,7 +502,7 @@ jobs:
           assert.ok(html.includes("window.TFGame.refreshHome()") &&
             html.includes("homeNavButton.click();"),
             "Continue must refresh the dashboard and use the native Overview navigation.");
-          assert.ok(html.includes("refreshHome:renderHome"),
+          assert.ok(appJs.includes("refreshHome:renderHome"),
             "The game API must expose the Overview refresh function for post-match navigation.");
 
           const livePitchColumn = liveScrollArea.children[0];
