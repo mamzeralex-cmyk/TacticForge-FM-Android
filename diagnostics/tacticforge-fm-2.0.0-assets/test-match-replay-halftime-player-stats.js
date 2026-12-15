@@ -65,7 +65,7 @@ const livePauseContext={
  window:{TFTactics:{openInMatch(){liveOpenCalls+=1;return true;}}}
 };
 vm.createContext(livePauseContext);
-vm.runInContext(pauseHelperSource+String.fromCharCode(10)+'this.__openMatchTactics=openMatchTactics;',halftimePauseContext);
+vm.runInContext(pauseHelperSource+String.fromCharCode(10)+'this.__openMatchTactics=openMatchTactics;',livePauseContext);
 assert.equal(vm.runInContext('__openMatchTactics()',livePauseContext),true,
  'The Pause control must successfully open the tactical workspace during active play.');
 assert.equal(livePauseContext.running,false,
