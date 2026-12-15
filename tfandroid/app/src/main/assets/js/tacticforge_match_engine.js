@@ -1798,7 +1798,7 @@
     // Skill, pressure and range all affect placement; shots should not automatically find the frame.
     var staminaPenalty = clamp((78 - (Number(shooter.stamina) || 75)) / 42, 0, 1) * 8;
     var inaccuracy = clamp((14 + (88 - shotSkill) * 0.42 +
-      pressure * 18 + distancePenalty + staminaPenalty) * 3.75, 28, 120);
+      pressure * 18 + distancePenalty + staminaPenalty) * 4.0, 28, 120);
     var keeperY = gk ? gk.y : this.height / 2;
     var aimSide = keeperY > goal.y ? -1 : 1;
     var targetOffset = this.goalHalfHeight * (0.45 + Math.random() * 0.85);
@@ -1980,9 +1980,9 @@
       var keeperDistance = keeper ? Math.abs((keeper.y || this.height / 2) - target.y) : 999;
       var keeperSkill = keeper ? (keeper.gkSkill * 0.68 + keeper.positioning * 0.32) : 70;
       var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
-      var keeperReach = clamp(this.goalHalfHeight * 1.55 + (keeperSkill - 70) * 0.16, 46, 68);
+      var keeperReach = clamp(this.goalHalfHeight * 1.65 + (keeperSkill - 70) * 0.16, 46, 72);
       var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.075;
-      var saveChance = clamp(0.69 + (keeperSkill - shooter.shooting) * 0.0045 +
+      var saveChance = clamp(0.73 + (keeperSkill - shooter.shooting) * 0.0045 +
         (0.56 - shotQuality) * 0.20 + keeperSetBonus, 0.22, 0.90);
       var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
@@ -2206,7 +2206,9 @@
       } else if (distanceToGoal > this.pitchWidth * 0.25 && owner.longShots >= 82) {
         shotThreshold -= 0.015;
       }
-      shotThreshold = clamp(shotThreshold, 0.29, 0.56);
+      // Demand a slightly better opening before attempting to finish; retain skill-based differences.
+      shotThreshold += 0.05;
+      shotThreshold = clamp(shotThreshold, 0.34, 0.61);
 
       var hasShootingOpportunity = shotQuality >= shotThreshold &&
         shotAngleQuality >= 0.34 && shotLaneQuality >= 0.12;
@@ -2218,9 +2220,11 @@
         this.getShotQuality(bestPass.mate) > shotQuality + betterChanceMargin;
       // Prioritize shots in close range or when the carrier has an exceptional
       // shooting opportunity; preserve combinations from the edge of the final third.
-      var decisiveShotQuality = shotQuality >= 0.82;
+      var decisiveShotQuality = shotQuality >= 0.84;
+      var closeRangeFinishingQuality = shotQuality >= Math.max(0.62, shotThreshold + 0.18);
       var prioritizeShot = hasShootingOpportunity &&
-        (closeRangeShot || decisiveShotQuality) && !teammateHasClearlyBetterChance;
+        (decisiveShotQuality || (closeRangeShot && closeRangeFinishingQuality)) &&
+        !teammateHasClearlyBetterChance;
 
       var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
         bestPass.openSpace > 38 && bestPass.score > 120;
@@ -2230,11 +2234,9 @@
         return;
       }
 
-      // Scale attempts to simulated match time. A good opening should produce a shot
-      // before the carrier releases the ball, without turning every possession into a shot.
-      // Close-range chances receive a modest urgency boost; long shots remain skill-gated.
+      // Finish decisively when the lane is genuinely good, but let marginal openings develop into combinations.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 3.25;
+        (0.45 + shotLaneQuality * 0.55) * 3.0;
       var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
         (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
