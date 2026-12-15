@@ -1932,14 +1932,28 @@
     }
 
     var direction = carrier.side === "home" ? 1 : -1;
+    var dribbleGoal = this.getGoalCenter(carrier.side);
+    var goalwardDistance = direction * (dribbleGoal.x - carrier.x);
+    var penaltyBoxDepth = this.pitchWidth * 0.16;
+    var penaltyBoxHalfWidth = this.pitchHeight * 0.25;
+    var boxEntryApproach = goalwardDistance > penaltyBoxDepth * 0.55 &&
+      goalwardDistance <= this.pitchWidth * 0.31 &&
+      Math.abs(carrier.y - dribbleGoal.y) <= this.pitchHeight * 0.43;
     var forwardDistance = clamp(31 + (carrier.acceleration - 55) * 0.28, 27, 46);
     var lateralDistance = clamp(27 + (carrier.agility - 55) * 0.22, 24, 40);
-    var targetX = clamp(carrier.x + direction * forwardDistance,
+    var targetX = clamp(carrier.x + direction * forwardDistance *
+      (boxEntryApproach ? 1.18 : 1),
       this.padX + 18, this.padX + this.pitchWidth - 18);
     var candidates = [
       clamp(carrier.y - lateralDistance, this.padY + 18, this.padY + this.pitchHeight - 18),
       clamp(carrier.y + lateralDistance, this.padY + 18, this.padY + this.pitchHeight - 18)
     ];
+    if (boxEntryApproach) {
+      var boxLaneY = dribbleGoal.y + (carrier.y >= dribbleGoal.y ? 1 : -1) *
+        penaltyBoxHalfWidth * 0.82;
+      candidates.push(clamp(boxLaneY,
+        this.padY + 18, this.padY + this.pitchHeight - 18));
+    }
     var bestY = candidates[0];
     var bestSpace = -Infinity;
     var escapeSide = defender.y > carrier.y ? -1 : 1;
@@ -1955,6 +1969,19 @@
       var moveSide = candidates[i] < carrier.y ? -1 : 1;
       var escapeBonus = moveSide === escapeSide ? 18 : 0;
       var laneScore = nearestSpace + boundarySpace * 0.12 + escapeBonus;
+      if (boxEntryApproach) {
+        var currentOutsideBox = Math.max(0,
+          Math.abs(carrier.y - dribbleGoal.y) - penaltyBoxHalfWidth);
+        var candidateOutsideBox = Math.max(0,
+          Math.abs(candidates[i] - dribbleGoal.y) - penaltyBoxHalfWidth);
+        laneScore += (currentOutsideBox - candidateOutsideBox) * 0.72;
+        var candidateGoalGap = direction * (dribbleGoal.x - targetX);
+        var entersPenaltyArea = candidateGoalGap >= this.pitchWidth * 0.035 &&
+          candidateGoalGap <= penaltyBoxDepth &&
+          Math.abs(candidates[i] - dribbleGoal.y) <= penaltyBoxHalfWidth;
+        if (entersPenaltyArea) laneScore += 48;
+        laneScore += clamp(direction * (targetX - carrier.x) * 0.18, 0, 10);
+      }
       if (laneScore > bestSpace) {
         bestSpace = laneScore;
         bestY = candidates[i];
@@ -2170,6 +2197,15 @@
       return dist(a, owner) - dist(b, owner);
     })[0] || null;
     var dribblePressureDistance = dribbleDefender ? dist(dribbleDefender, owner) : 999;
+    var attackDirection = owner.side === "home" ? 1 : -1;
+    var goalwardDistance = attackDirection * (goal.x - owner.x);
+    var penaltyBoxDepth = this.pitchWidth * 0.16;
+    var penaltyBoxHalfWidth = this.pitchHeight * 0.25;
+    var boxEntryApproach = goalwardDistance > penaltyBoxDepth * 0.55 &&
+      goalwardDistance <= this.pitchWidth * 0.31 &&
+      Math.abs(owner.y - goal.y) <= this.pitchHeight * 0.43;
+    var insidePenaltyArea = goalwardDistance <= penaltyBoxDepth &&
+      Math.abs(owner.y - goal.y) <= penaltyBoxHalfWidth;
 
     if (owner.role === "GK" && this.dribbleTimer > 0.22) {
       this.performPass(owner);
@@ -2204,6 +2240,9 @@
         ? (owner.x - this.padX) / this.pitchWidth
         : (this.padX + this.pitchWidth - owner.x) / this.pitchWidth;
       if (ownerProgress > 0.56 && nearbyDefenderCount <= 2) dribbleRate *= 1.08;
+      // In the final approach, encourage a controlled take-on instead of an early recycle pass.
+      if (boxEntryApproach && nearbyDefenderCount <= 2) dribbleRate *= 1.28;
+      else if (insidePenaltyArea && nearbyDefenderCount <= 2) dribbleRate *= 1.12;
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
@@ -2223,6 +2262,8 @@
       owner.technique * 0.16 + owner.balance * 0.10 + owner.pace * 0.10) / 100;
     var dribblePush = (isDefenderRole(owner.role) ? 54 : 94) *
       profile.forwardBias * (0.76 + ballControl * 0.38);
+    if (boxEntryApproach) dribblePush *= 1.12;
+    else if (insidePenaltyArea) dribblePush *= 1.05;
     var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 18;
     if (closestOpponent && pressureDistance < 48) {
       lateralAvoid += closestOpponent.y > owner.y ? -36 : 36;
@@ -2238,7 +2279,18 @@
     } else {
       owner.targetX = clamp(owner.x + directionX * dribblePush,
         this.padX + 24, this.padX + this.pitchWidth - 24);
-      owner.targetY = clamp(owner.y + directionY * 25 + lateralAvoid,
+      var movementTargetY = owner.y + directionY * 25 + lateralAvoid;
+      if (boxEntryApproach &&
+          Math.abs(owner.y - goal.y) > penaltyBoxHalfWidth * 0.82) {
+        var boxLaneY = goal.y + (owner.y >= goal.y ? 1 : -1) *
+          penaltyBoxHalfWidth * 0.82;
+        var centerwardStep = clamp(boxLaneY - owner.y, -40, 40);
+        movementTargetY = owner.y + centerwardStep * 0.72 +
+          directionY * 10 + lateralAvoid * 0.25;
+      } else if (insidePenaltyArea) {
+        movementTargetY = owner.y + directionY * 28 + lateralAvoid * 0.55;
+      }
+      owner.targetY = clamp(movementTargetY,
         this.padY + 22, this.padY + this.pitchHeight - 22);
       this.ball.x = owner.x + directionX * 11;
       this.ball.y = owner.y + directionY * 11;
@@ -3649,7 +3701,7 @@
     return this._tfAttackPattern;
   };
 
-  MatchEngine.prototype.attackAIversion = "0.28.0-skilled-duels-spacing";
+  MatchEngine.prototype.attackAIversion = "0.29.0-box-entry-dribbling";
 
     global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";

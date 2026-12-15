@@ -1079,8 +1079,8 @@ assert.equal(finishingProbe.score.home, 0,
 assert.equal(finishingProbe.lastAssistCandidate, null,
   'A saved shot must clear the prior assist candidate before a new possession.');
 
-assert.equal(Engine.prototype.attackAIversion, '0.28.0-skilled-duels-spacing',
-  'The coordinated-attacking AI version marker must be present.');
+assert.equal(Engine.prototype.attackAIversion, '0.29.0-box-entry-dribbling',
+  'The box-entry dribbling AI version marker must be present.');
 
 const oneOnOneProbe = new Engine({
   width: 1050, height: 500,
@@ -1122,6 +1122,90 @@ oneOnOneProbe.updateBall(0.05);
 stableMath.random = originalRandomForDribbleProbe;
 assert.equal(selectedDribbleDefender, forwardDefender,
   'The dribble AI must select a defender in front even when a closer marker is trailing the carrier.');
+
+// A winger just outside the final-third box lane should be more willing to take on a marker.
+const boxAttemptProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Box Approach Home', 78), awayPlayers: team('Box Approach Away', 74)
+});
+const boxAttemptCarrier = boxAttemptProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+const boxAttemptDefenders = boxAttemptProbe.players.filter((player) =>
+  player.side === 'away' && player.role !== 'GK'
+);
+boxAttemptCarrier.x = boxAttemptProbe.padX + boxAttemptProbe.pitchWidth * 0.70;
+boxAttemptCarrier.y = boxAttemptProbe.height / 2;
+boxAttemptProbe.ball.ownerId = boxAttemptCarrier.id;
+boxAttemptProbe.ball.x = boxAttemptCarrier.x;
+boxAttemptProbe.ball.y = boxAttemptCarrier.y;
+boxAttemptDefenders.forEach((player) => {
+  player.x = boxAttemptProbe.padX + boxAttemptProbe.pitchWidth * 0.90;
+  player.y = boxAttemptProbe.padY + boxAttemptProbe.pitchHeight * 0.82;
+});
+const boxAttemptMarker = boxAttemptDefenders[0];
+boxAttemptMarker.x = boxAttemptCarrier.x + 55;
+boxAttemptMarker.y = boxAttemptCarrier.y;
+boxAttemptProbe.matchSeconds = 120;
+boxAttemptProbe.dribbleTimer = 0.5;
+boxAttemptProbe.actionCooldown = 0;
+let boxTakeOnTriggered = false;
+boxAttemptProbe.attemptDribbleMove = () => {
+  boxTakeOnTriggered = true;
+  return true;
+};
+const originalRandomForBoxAttempt = stableMath.random;
+stableMath.random = () => 0.049;
+boxAttemptProbe.updateBall(0.05);
+stableMath.random = originalRandomForBoxAttempt;
+assert.equal(boxTakeOnTriggered, true,
+  'A wide attacker near the penalty area should take on an isolated defender more often.');
+
+// A successful take-on at the edge of the area should choose a forward route into the box.
+function verifyBoxEntryDribble(side) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homeFormation: '4-3-3', awayFormation: '4-4-2',
+    homePlayers: team('Box Dribble Home', 78), awayPlayers: team('Box Dribble Away', 74)
+  });
+  const direction = side === 'home' ? 1 : -1;
+  const carrier = probe.players.find((player) =>
+    player.side === side && player.role === 'LW'
+  );
+  const defenders = probe.players.filter((player) =>
+    player.side !== side && player.role !== 'GK'
+  );
+  const goal = probe.getGoalCenter(side);
+  carrier.x = goal.x - direction * probe.pitchWidth * 0.19;
+  carrier.y = probe.padY + probe.pitchHeight * 0.19;
+  probe.ball.ownerId = carrier.id;
+  probe.ball.x = carrier.x;
+  probe.ball.y = carrier.y;
+  defenders.forEach((player) => {
+    player.x = side === 'home'
+      ? probe.padX + probe.pitchWidth * 0.90
+      : probe.padX + probe.pitchWidth * 0.10;
+    player.y = probe.padY + probe.pitchHeight * 0.82;
+  });
+  const marker = defenders[0];
+  marker.x = carrier.x + direction * 40;
+  marker.y = carrier.y - 18;
+  probe.matchSeconds = 120;
+  const oldRandom = stableMath.random;
+  stableMath.random = () => 0;
+  const result = probe.attemptDribbleMove(carrier, marker, 52);
+  stableMath.random = oldRandom;
+  assert.equal(result, true, 'A capable attacker should complete the controlled box-entry test take-on.');
+  const targetGoalGap = direction * (goal.x - carrier.dribbleTargetX);
+  assert(targetGoalGap >= probe.pitchWidth * 0.035 &&
+    targetGoalGap <= probe.pitchWidth * 0.16,
+    'The successful take-on should carry the ball across the penalty-area front line.');
+  assert(Math.abs(carrier.dribbleTargetY - goal.y) <= probe.pitchHeight * 0.25,
+    'The successful take-on should finish in the lateral width of the penalty area.');
+}
+verifyBoxEntryDribble('home');
+verifyBoxEntryDribble('away');
 
 // Coordinated attacking patterns must persist through a same-team pass and then rotate.
 const attackPatternProbe = new Engine({
