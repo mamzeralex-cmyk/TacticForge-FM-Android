@@ -81,13 +81,16 @@ const currentHalftimePanel={
  querySelectorAll(){return previewButtons;}
 };
 const halftimeNodes={tfHalftimePanel:currentHalftimePanel};
+const halftimeRefreshQueue=[];
 const summaryContext={
  halftimePanel:staleHalftimePanel,
  halftimeScoreEl:staleScoreEl,
  halftimeStatsEl:staleStatsEl,
  halftimePlanStatusEl:staleStatusEl,
  document:{getElementById(id){return halftimeNodes[id]||null;}},
+ window:{requestAnimationFrame(callback){halftimeRefreshQueue.push(callback);}},
  engine:{
+  statusText:'Перерыв',
   lastGoalReplay:[{},{}],
   getSnapshot(){return {
    score:{home:0,away:1},
@@ -150,13 +153,55 @@ assert.equal(staleStatsEl.innerHTML,'detached stats',
 assert.equal(currentStatsEl.getAttribute('data-render-ready'),'true',
  'The active halftime statistics node must expose its successful render state.');
 
+// Simulate the WebView replacing the live-stage subtree after the first
+// halftime render, but before the browser has settled the next two frames.
+assert.equal(halftimeRefreshQueue.length,1,
+ 'The first halftime render must schedule a deferred DOM-stability refresh.');
+halftimeRefreshQueue.shift()();
+assert.equal(halftimeRefreshQueue.length,1,
+ 'The halftime refresh must wait for a second layout frame before rebinding.');
+const delayedScoreEl={textContent:''};
+const delayedStatsEl={
+ innerHTML:'',
+ attributes:Object.create(null),
+ setAttribute(name,value){this.attributes[name]=String(value);},
+ getAttribute(name){return this.attributes[name]||null;}
+};
+const delayedStatusEl={textContent:''};
+const delayedHalftimePanel={
+ classList:{remove(){}},
+ querySelector(selector){
+  if(selector==='#tfHalftimeScore')return delayedScoreEl;
+  if(selector==='#tfHalftimeStats')return delayedStatsEl;
+  if(selector==='#tfHalftimePlanStatus')return delayedStatusEl;
+  return null;
+ },
+ querySelectorAll(){return previewButtons;}
+};
+halftimeNodes.tfHalftimePanel=delayedHalftimePanel;
+halftimeRefreshQueue.shift()();
+assert.equal(summaryContext.halftimePanel,delayedHalftimePanel,
+ 'The deferred halftime refresh must rebind to the panel inserted after the initial state change.');
+assert.equal(summaryContext.halftimeScoreEl,delayedScoreEl,
+ 'The deferred halftime refresh must update the visible replacement score node.');
+assert.equal(summaryContext.halftimeStatsEl,delayedStatsEl,
+ 'The deferred halftime refresh must update the visible replacement statistics node.');
+assert.equal(delayedScoreEl.textContent,'Leeds United 0 : 1 Arsenal');
+assert.equal(delayedStatsEl.innerHTML.split('class="tf-halftime-stat"').length-1,8,
+ 'The replacement halftime panel must receive all eight statistics rows.');
+assert(delayedStatsEl.innerHTML.includes('48% <i>—</i> 52%'),
+ 'The replacement halftime panel must receive the first-half statistics values.');
+assert.equal(delayedStatsEl.getAttribute('data-render-ready'),'true');
+halftimeNodes.tfHalftimePanel=currentHalftimePanel;
+summaryContext.__showHalftimePanel(true);
+
 const originalHalftimeSnapshot=summaryContext.engine.getSnapshot;
 summaryContext.engine.getSnapshot=()=>({
  score:{home:0,away:1},
  stats:null,
  tactics:{home:{mentality:'attacking'}}
 });
-summaryContext.__showHalftimePanel();
+summaryContext.__showHalftimePanel(true);
 assert.equal(currentStatsEl.innerHTML.split('class="tf-halftime-stat"').length-1,8,
  'The halftime statistics card must remain populated when individual stat data is unavailable.');
 assert(currentStatsEl.innerHTML.includes('— <i>—</i> —'),
