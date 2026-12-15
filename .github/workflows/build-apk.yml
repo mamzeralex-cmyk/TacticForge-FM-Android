@@ -1,5 +1,5 @@
 name: TacticForge FM APK Build
-# Trigger one APK build to verify defensive balance and match controls
+# Trigger one APK build for match replay and player-statistics verification
 
 on:
   push:
