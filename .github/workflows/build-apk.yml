@@ -43,7 +43,7 @@ jobs:
           grep -q 'width:clamp(54px,7vw,64px)' scripts/ci/add-tacticforge-start-screen.sh
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.65' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q '0.25.0-individual-dribble-skills' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'data-tf-postmatch-view="players"' scripts/ci/prepare-android-project.sh
           grep -q 'tfPostMatchGoalList' scripts/ci/prepare-android-project.sh
