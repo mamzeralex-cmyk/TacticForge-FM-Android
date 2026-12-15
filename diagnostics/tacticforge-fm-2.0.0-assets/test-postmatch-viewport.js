@@ -51,7 +51,7 @@ assert.equal(box.scrollTop, 0, 'The match content box must return to the top.');
 assert.equal(postMatchStage.scrollTop, 0, 'The post-match report must return to its score summary.');
 assert.equal(statsEl.scrollTop, 0, 'The statistics pane must reset to its first row.');
 
-const layoutStart = workflow.lastIndexOf('/* TacticForge landscape readability pass:');
+const layoutStart = workflow.indexOf('/* TacticForge landscape readability pass:');
 assert(layoutStart >= 0, 'The final landscape readability overrides must be present.');
 const layoutEnd = workflow.indexOf('"""', layoutStart);
 assert(layoutEnd > layoutStart, 'The landscape CSS block must be complete.');
