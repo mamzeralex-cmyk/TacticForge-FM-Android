@@ -1079,8 +1079,8 @@ assert.equal(finishingProbe.score.home, 0,
 assert.equal(finishingProbe.lastAssistCandidate, null,
   'A saved shot must clear the prior assist candidate before a new possession.');
 
-assert.equal(Engine.prototype.attackAIversion, '0.29.0-box-entry-dribbling',
-  'The box-entry dribbling AI version marker must be present.');
+assert.equal(Engine.prototype.attackAIversion, '0.30.0-box-carry-engagement',
+  'The box-entry carry AI version marker must be present.');
 
 const oneOnOneProbe = new Engine({
   width: 1050, height: 500,
@@ -1161,6 +1161,47 @@ boxAttemptProbe.updateBall(0.05);
 stableMath.random = originalRandomForBoxAttempt;
 assert.equal(boxTakeOnTriggered, true,
   'A wide attacker near the penalty area should take on an isolated defender more often.');
+
+// The final-third trigger must also recognize a marker at realistic engagement distance,
+// before the defender enters the old 104px radius.
+const extendedBoxProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Extended Box Home', 78), awayPlayers: team('Extended Box Away', 74)
+});
+const extendedCarrier = extendedBoxProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+const extendedDefenders = extendedBoxProbe.players.filter((player) =>
+  player.side === 'away' && player.role !== 'GK'
+);
+const extendedGoal = extendedBoxProbe.getGoalCenter('home');
+extendedCarrier.x = extendedGoal.x - extendedBoxProbe.pitchWidth * 0.36;
+extendedCarrier.y = extendedBoxProbe.height / 2;
+extendedBoxProbe.ball.ownerId = extendedCarrier.id;
+extendedBoxProbe.ball.x = extendedCarrier.x;
+extendedBoxProbe.ball.y = extendedCarrier.y;
+extendedDefenders.forEach((player) => {
+  player.x = extendedBoxProbe.padX + extendedBoxProbe.pitchWidth * 0.96;
+  player.y = extendedBoxProbe.padY + extendedBoxProbe.pitchHeight * 0.82;
+});
+const extendedMarker = extendedDefenders[0];
+extendedMarker.x = extendedCarrier.x + 124;
+extendedMarker.y = extendedCarrier.y + 12;
+extendedBoxProbe.matchSeconds = 120;
+extendedBoxProbe.dribbleTimer = 0.5;
+extendedBoxProbe.actionCooldown = 0;
+let extendedTakeOnTarget = null;
+extendedBoxProbe.attemptDribbleMove = (carrier, defender) => {
+  extendedTakeOnTarget = defender;
+  return true;
+};
+const originalRandomForExtendedBox = stableMath.random;
+stableMath.random = () => 0;
+extendedBoxProbe.updateBall(0.05);
+stableMath.random = originalRandomForExtendedBox;
+assert.equal(extendedTakeOnTarget, extendedMarker,
+  'A carrier approaching the box must recognize a defender just beyond the old 104px engagement radius.');
 
 // A successful take-on at the edge of the area should choose a forward route into the box.
 function verifyBoxEntryDribble(side) {

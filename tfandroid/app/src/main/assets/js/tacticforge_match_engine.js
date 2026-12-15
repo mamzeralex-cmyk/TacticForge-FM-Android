@@ -1937,12 +1937,12 @@
     var penaltyBoxDepth = this.pitchWidth * 0.16;
     var penaltyBoxHalfWidth = this.pitchHeight * 0.25;
     var boxEntryApproach = goalwardDistance > penaltyBoxDepth * 0.55 &&
-      goalwardDistance <= this.pitchWidth * 0.31 &&
-      Math.abs(carrier.y - dribbleGoal.y) <= this.pitchHeight * 0.43;
+      goalwardDistance <= this.pitchWidth * 0.40 &&
+      Math.abs(carrier.y - dribbleGoal.y) <= this.pitchHeight * 0.46;
     var forwardDistance = clamp(31 + (carrier.acceleration - 55) * 0.28, 27, 46);
     var lateralDistance = clamp(27 + (carrier.agility - 55) * 0.22, 24, 40);
     var targetX = clamp(carrier.x + direction * forwardDistance *
-      (boxEntryApproach ? 1.18 : 1),
+      (boxEntryApproach ? 1.20 : 1),
       this.padX + 18, this.padX + this.pitchWidth - 18);
     var candidates = [
       clamp(carrier.y - lateralDistance, this.padY + 18, this.padY + this.pitchHeight - 18),
@@ -2188,24 +2188,27 @@
       return dist(a, owner) - dist(b, owner);
     })[0] || null;
     var pressureDistance = closestOpponent ? dist(closestOpponent, owner) : 999;
-    // Pick the marker in the carrier's forward lane; a trailing defender must not mask a 1v1 ahead.
-    var dribbleDefender = opponents.filter(function (player) {
-      var forwardGap = directionX * (player.x - owner.x);
-      return forwardGap >= -8 && forwardGap <= 116 &&
-        Math.abs(player.y - owner.y) <= self.pitchHeight * 0.38;
-    }).sort(function (a, b) {
-      return dist(a, owner) - dist(b, owner);
-    })[0] || null;
-    var dribblePressureDistance = dribbleDefender ? dist(dribbleDefender, owner) : 999;
     var attackDirection = owner.side === "home" ? 1 : -1;
     var goalwardDistance = attackDirection * (goal.x - owner.x);
     var penaltyBoxDepth = this.pitchWidth * 0.16;
     var penaltyBoxHalfWidth = this.pitchHeight * 0.25;
+    // Start the inward-carry decision earlier so it can develop before defenders are on top of the carrier.
     var boxEntryApproach = goalwardDistance > penaltyBoxDepth * 0.55 &&
-      goalwardDistance <= this.pitchWidth * 0.31 &&
-      Math.abs(owner.y - goal.y) <= this.pitchHeight * 0.43;
+      goalwardDistance <= this.pitchWidth * 0.40 &&
+      Math.abs(owner.y - goal.y) <= this.pitchHeight * 0.46;
     var insidePenaltyArea = goalwardDistance <= penaltyBoxDepth &&
       Math.abs(owner.y - goal.y) <= penaltyBoxHalfWidth;
+    // A defender can be a viable take-on target before entering the tight 1v1 radius.
+    var dribbleDefender = opponents.filter(function (player) {
+      var forwardGap = directionX * (player.x - owner.x);
+      var forwardReach = boxEntryApproach ? 148 : 116;
+      var lateralReach = boxEntryApproach ? 0.44 : 0.38;
+      return forwardGap >= -12 && forwardGap <= forwardReach &&
+        Math.abs(player.y - owner.y) <= self.pitchHeight * lateralReach;
+    }).sort(function (a, b) {
+      return dist(a, owner) - dist(b, owner);
+    })[0] || null;
+    var dribblePressureDistance = dribbleDefender ? dist(dribbleDefender, owner) : 999;
 
     if (owner.role === "GK" && this.dribbleTimer > 0.22) {
       this.performPass(owner);
@@ -2213,8 +2216,9 @@
     }
 
     var activeDribbleBurst = owner.dribbleBurstUntil > this.matchSeconds;
+    var takeOnReach = boxEntryApproach ? 128 : 104;
     if (!activeDribbleBurst && dribbleDefender &&
-        dribblePressureDistance >= 18 && dribblePressureDistance <= 104 &&
+        dribblePressureDistance >= 18 && dribblePressureDistance <= takeOnReach &&
         this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
         this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
       // Skilled attackers take on an isolated marker; congested lanes favour a pass.
@@ -2241,8 +2245,8 @@
         : (this.padX + this.pitchWidth - owner.x) / this.pitchWidth;
       if (ownerProgress > 0.56 && nearbyDefenderCount <= 2) dribbleRate *= 1.08;
       // In the final approach, encourage a controlled take-on instead of an early recycle pass.
-      if (boxEntryApproach && nearbyDefenderCount <= 2) dribbleRate *= 1.28;
-      else if (insidePenaltyArea && nearbyDefenderCount <= 2) dribbleRate *= 1.12;
+      if (boxEntryApproach && nearbyDefenderCount <= 2) dribbleRate *= 1.38;
+      else if (insidePenaltyArea && nearbyDefenderCount <= 2) dribbleRate *= 1.16;
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
@@ -2250,7 +2254,7 @@
         : {};
       if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.25;
       else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
-      dribbleRate = clamp(dribbleRate, 0.0015, 0.024);
+      dribbleRate = clamp(dribbleRate, 0.0015, 0.028);
       var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
       if (Math.random() < dribbleAttemptChance) {
         this.attemptDribbleMove(owner, dribbleDefender, dribblePressureDistance);
@@ -2262,7 +2266,7 @@
       owner.technique * 0.16 + owner.balance * 0.10 + owner.pace * 0.10) / 100;
     var dribblePush = (isDefenderRole(owner.role) ? 54 : 94) *
       profile.forwardBias * (0.76 + ballControl * 0.38);
-    if (boxEntryApproach) dribblePush *= 1.12;
+    if (boxEntryApproach) dribblePush *= 1.16;
     else if (insidePenaltyArea) dribblePush *= 1.05;
     var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 18;
     if (closestOpponent && pressureDistance < 48) {
@@ -2302,6 +2306,7 @@
     var decisionLevel = (owner.vision + owner.decisions) / 200;
     var passDelay = profile.passInterval * clamp(1.16 - (decisionLevel - 0.50) * 0.36,
       0.84, 1.18);
+    if (boxEntryApproach) passDelay *= 1.12;
     var distanceToGoal = dist(owner, goal);
     var inShootingZone = distanceToGoal < this.pitchWidth * 0.43;
     if (inShootingZone && !isDefenderRole(owner.role)) {
@@ -3702,7 +3707,7 @@
     return this._tfAttackPattern;
   };
 
-  MatchEngine.prototype.attackAIversion = "0.29.0-box-entry-dribbling";
+  MatchEngine.prototype.attackAIversion = "0.30.0-box-carry-engagement";
 
     global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
