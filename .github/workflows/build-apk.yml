@@ -498,7 +498,7 @@ jobs:
             html.includes('postMatchContinueBtn.addEventListener("click", continueToCareerHome)'),
             "The full-time report must provide a working Continue action to the career Overview.");
           assert.ok(html.includes("window.TFGame.refreshHome()") &&
-            html.includes("homeButton.click();"),
+            html.includes("homeNavButton.click();"),
             "Continue must refresh the dashboard and use the native Overview navigation.");
           assert.ok(html.includes("refreshHome:renderHome"),
             "The game API must expose the Overview refresh function for post-match navigation.");
