@@ -29,9 +29,29 @@ fi
 
 ASSETS_DIR="$MAIN_DIR/assets"
 ASSETS_JS="$ASSETS_DIR/js"
-mkdir -p "$ASSETS_JS"
+BRANDING_DIR="$ASSETS_DIR/branding"
+mkdir -p "$ASSETS_JS" "$BRANDING_DIR" "$MAIN_DIR/res/drawable-nodpi"
 cp tfandroid/app/src/main/assets/js/tacticforge_match_engine.js "$ASSETS_JS/"
 cp tfandroid/app/src/main/assets/js/tacticforge_match_fx.js "$ASSETS_JS/"
+test -s branding/tf-launcher.webp
+test -s branding/tf-splash.webp
+cp branding/tf-launcher.webp "$BRANDING_DIR/"
+cp branding/tf-splash.webp "$BRANDING_DIR/"
+cp branding/tf-launcher.webp "$MAIN_DIR/res/drawable-nodpi/tf_launcher.webp"
+python3 - "$MANIFEST" <<'PY_MANIFEST'
+import sys
+from pathlib import Path
+p=Path(sys.argv[1])
+s=p.read_text(encoding="utf-8")
+app="<application"
+if s.count(app)!=1:
+    raise SystemExit("Expected exactly one Android application element.")
+if 'android:icon="@drawable/tf_launcher"' not in s:
+    s=s.replace(app, app+' android:icon="@drawable/tf_launcher" android:roundIcon="@drawable/tf_launcher"',1)
+p.write_text(s,encoding="utf-8")
+if 'android:icon="@drawable/tf_launcher"' not in s:
+    raise SystemExit("TacticForge launcher icon was not connected to the Android manifest.")
+PY_MANIFEST
 
 echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
@@ -1971,17 +1991,13 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     border-bottom:1px solid rgba(120,165,204,.16);
   }
   .tf-fm-brand-mark {
-    display:grid;
-    place-items:center;
-    width:42px;
-    height:42px;
+    display:block;
+    width:46px;
+    height:46px;
+    object-fit:cover;
     border:1px solid rgba(96,190,235,.42);
     border-radius:13px;
-    background:linear-gradient(145deg,#173b58,#10243a 70%);
-    color:#d5f2ff;
-    font-size:15px;
-    font-weight:950;
-    letter-spacing:-.06em;
+    background:#071321;
     box-shadow:inset 0 1px rgba(255,255,255,.11),0 5px 16px rgba(0,0,0,.26);
   }
   .tf-fm-brand-caption {
@@ -4136,7 +4152,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
 <aside id="tf-fm-rail" aria-label="Навигация FM">
   <div class="tf-fm-brand" aria-label="TacticForge FM">
-    <div class="tf-fm-brand-mark">TF</div>
+    <img class="tf-fm-brand-mark" src="./branding/tf-launcher.webp" alt="TacticForge FM — эмблема TF" width="46" height="46">
     <div class="tf-fm-brand-caption">MANAGER</div>
   </div>
   <div id="tfCareerNavGroup" style="display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;"></div>
@@ -7997,6 +8013,10 @@ test -s "$ASSETS_DIR/tf-opponent-analysis.js"
 test -s "$ASSETS_DIR/tf-opponent-analysis.css"
 test -s "$ASSETS_DIR/tf-settings.css"
 test -s "$ASSETS_DIR/tf-settings.js"
+test -s "$ASSETS_DIR/branding/tf-launcher.webp"
+test -s "$ASSETS_DIR/branding/tf-splash.webp"
+test -s "$MAIN_DIR/res/drawable-nodpi/tf_launcher.webp"
+grep -q 'android:icon="@drawable/tf_launcher"' "$MAIN_DIR/AndroidManifest.xml"
 node --check "$ASSETS_DIR/tf-settings.js"
 node --check "$ASSETS_DIR/app.js"
 node --check "$ASSETS_DIR/tf-manager-profile.js"

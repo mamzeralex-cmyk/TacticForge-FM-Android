@@ -164,6 +164,17 @@ jobs:
         run: bash scripts/ci/prepare-android-project.sh
       - name: Add TacticForge FM start screen
         run: bash scripts/ci/add-tacticforge-start-screen.sh
+
+      - name: Verify TacticForge FM branding assets
+        run: |
+          set -euo pipefail
+          test -s "$ASSETS_DIR/branding/tf-launcher.webp"
+          test -s "$ASSETS_DIR/branding/tf-splash.webp"
+          test -s "$MAIN_DIR/res/drawable-nodpi/tf_launcher.webp"
+          grep -q 'android:icon="@drawable/tf_launcher"' "$MAIN_DIR/AndroidManifest.xml"
+          grep -q 'tf-menu-brand-splash' "$ASSETS_DIR/index.html"
+          grep -q 'tf-splash.webp' "$ASSETS_DIR/index.html"
+          echo "TACTICFORGE BRANDING CHECK PASSED: Android launcher icon and in-game splash are installed."
       - name: Verify post-match report rendering and halftime tactical overlay
         run: |
           set -euo pipefail

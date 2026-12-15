@@ -66,17 +66,19 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
     background: repeating-linear-gradient(115deg,#22b6c1 0 9%,#146f8c 9% 15%,transparent 15% 23%);
     opacity: .95;
   }
-  #tf-start-menu .tf-menu-brand {
-    margin: 2px 0 5px;
-    color: #f5f2e9;
-    font-size: clamp(27px,5vw,43px);
-    font-weight: 1000;
-    letter-spacing: -.065em;
-    line-height: .96;
-    text-align: center;
-    text-shadow: 0 3px 0 rgba(0,0,0,.28);
+  #tf-start-menu .tf-menu-brand-splash {
+    display:block;
+    width:100%;
+    max-height:190px;
+    aspect-ratio:16 / 9;
+    margin:0 auto 8px;
+    border:1px solid rgba(90,169,220,.38);
+    border-radius:12px;
+    background:#071321;
+    object-fit:cover;
+    object-position:center;
+    box-shadow:0 10px 28px rgba(0,0,0,.38),0 0 22px rgba(20,139,220,.12);
   }
-  #tf-start-menu .tf-menu-brand span { color: #55dca7; }
   #tf-start-menu .tf-menu-edition {
     margin: 8px 0 17px;
     color: #8da7bd;
@@ -243,7 +245,7 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
   @media (max-width:700px) {
     #tf-start-menu { padding: 9px; }
     #tf-start-menu .tf-menu-stage { width: min(100%,500px); padding: 15px; }
-    #tf-start-menu .tf-menu-brand { font-size: clamp(25px,7vw,34px); }
+    #tf-start-menu .tf-menu-brand-splash { max-height:155px; margin-bottom:6px; }
     #tf-start-menu .tf-menu-edition { margin-bottom: 10px; }
     #tf-start-menu .tf-menu-save { min-height: 61px; }
     #tf-start-menu .tf-menu-action { min-height: 39px; padding: 9px 12px; }
@@ -253,7 +255,7 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
   @media (orientation:landscape) and (max-height:620px) {
     #tf-start-menu { align-items: flex-start; }
     #tf-start-menu .tf-menu-stage { width: min(100%,650px); padding: 11px 17px; }
-    #tf-start-menu .tf-menu-brand { font-size: 25px; }
+    #tf-start-menu .tf-menu-brand-splash { max-height:112px; margin-bottom:4px; }
     #tf-start-menu .tf-menu-edition { margin: 4px 0 8px; }
     #tf-start-menu .tf-menu-tagline { margin-bottom: 8px; }
     #tf-start-menu .tf-menu-save { min-height: 52px; margin-bottom: 8px; }
@@ -278,7 +280,7 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
 </style>
 <section id="tf-start-menu" role="dialog" aria-modal="true" aria-label="Главное меню TacticForge FM">
   <div class="tf-menu-stage">
-    <div class="tf-menu-brand">TACTIC<span>FORGE</span> FM</div>
+    <img class="tf-menu-brand-splash" src="./branding/tf-splash.webp" alt="TacticForge FM — официальная эмблема на стадионе" width="640" height="360">
     <div class="tf-menu-edition">FOOTBALL MANAGEMENT SIMULATION</div>
     <p class="tf-menu-tagline">Твоя команда. Твои решения. Твоя история.</p>
     <button type="button" class="tf-menu-save" id="tf-menu-continue">
@@ -1593,6 +1595,9 @@ for match_ui_marker in (
     'id="tfPostMatchNextMatch"',
     'id="tfPostMatchContinue"',
     'function continueToCareerHome()',
+    'class="tf-menu-brand-splash"',
+    'src="./branding/tf-splash.webp"',
+    'src="./branding/tf-launcher.webp"',
     'function renderPostMatchReport(snapshot)',
     'renderPostMatchReport(snapshot)',
     'renderPostMatchReport(engine.getSnapshot())',
