@@ -2882,7 +2882,7 @@
   MatchEngine.prototype.resumeSecondHalf=function(){
     if(!this.halftimeReached||this.secondHalf||this.statusText!=="Перерыв")return false;
     this.secondHalf=true;this.statusText="Матч идёт";
-    this.lastAssistCandidate=null;this._tfWallRun=null;this._tfAttackPattern=null;
+    this.lastAssistCandidate=null;
     this.resetPositionsForKickoff("away");this.actionCooldown=.55;
     this.recordEvent("Начался второй тайм");return true;
   };
@@ -3148,8 +3148,6 @@
     }
     this.stats[side][statKey] += 1;
     this.lastAssistCandidate = null;
-    this._tfWallRun = null;
-    this._tfAttackPattern = null;
     taker.x = restartSpot.x;
     taker.y = restartSpot.y;
     taker.targetX = restartSpot.x;
@@ -3286,8 +3284,6 @@
     var currentOwner = this.getPlayerById(this.ball.ownerId);
     if (previousOwner && currentOwner && previousOwner.side !== currentOwner.side) {
       this.lastAssistCandidate = null;
-      this._tfWallRun = null;
-      this._tfAttackPattern = null;
     }
     var eventText = String(this.lastEvent || "");
     var isTackle = eventText.indexOf("Отбор:") >= 0 ||
@@ -3336,8 +3332,6 @@
     var action = this.pendingAction;
     if (action && action.type === "pass" && action._tfThrowIn) {
       this.lastAssistCandidate = null;
-      this._tfWallRun = null;
-      this._tfAttackPattern = null;
       this.pendingAction = null;
       this.ball.inFlight = false;
       this.ball.z = 0;
