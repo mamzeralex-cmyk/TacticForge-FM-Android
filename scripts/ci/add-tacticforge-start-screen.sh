@@ -1233,6 +1233,7 @@ required_ids = (
     "tf-career-match-modal", "tf-career-match-script",
     "tfNavHub", "tfNavTactics", "tfNavMatch",
     "tfStart2DBtn", "tfCmToggle", "tfSwitchHubBtn", "tfCareerCanvas",
+    "tfPostMatchContinue",
     "importSave", "tfTopNextDay", "nextEvent",
     "page-finance", "financeBalance", "financeLastNet",
     "financeWeeklyPayroll", "financeMonthlyPayroll",
@@ -1301,6 +1302,14 @@ if missing_transfer_html:
     raise SystemExit("Transfer centre interface is incomplete: " + ", ".join(missing_transfer_html))
 app_js_path = assets / "app.js"
 app_js = app_js_path.read_text(encoding="utf-8")
+tf_game_api_marker = "window.TFGame={"
+if app_js.count(tf_game_api_marker) != 1:
+    raise SystemExit("The game API must be initialized exactly once before the match can refresh Overview.")
+if "refreshHome:renderHome" not in app_js:
+    app_js = app_js.replace(tf_game_api_marker, tf_game_api_marker + "refreshHome:renderHome,", 1)
+    app_js_path.write_text(app_js, encoding="utf-8")
+if "refreshHome:renderHome" not in app_js:
+    raise SystemExit("The TFGame API is missing its Overview refresh method.")
 if app_js.count("function renderTransfers()") != 1 or app_js.count("function tfTransferSubmitOffer(") != 1:
     raise SystemExit("The updated base app.js transfer logic was not staged exactly once.")
 training_focus_decl = app_js.find("const TRAINING_FOCUSES=")
@@ -1582,6 +1591,8 @@ for match_ui_marker in (
     'id="tf-postmatch-stage"',
     'id="tfPostMatchReturnPitch"',
     'id="tfPostMatchNextMatch"',
+    'id="tfPostMatchContinue"',
+    'function continueToCareerHome()',
     'function renderPostMatchReport(snapshot)',
     'renderPostMatchReport(snapshot)',
     'renderPostMatchReport(engine.getSnapshot())',
@@ -1670,6 +1681,8 @@ if missing_match_skills:
 if "var fixtureReady = prepareNextCareerFixture(true)" not in html:
     raise SystemExit("2D Match start is not tied to a real career fixture.")
 final_app_js = (assets / "app.js").read_text(encoding="utf-8")
+if "refreshHome:renderHome" not in final_app_js:
+    raise SystemExit("The post-match Continue action cannot refresh the career Overview.")
 if final_app_js.count("training=wd>=1&&wd<=5") != 2 or "training=wd===1" in final_app_js:
     raise SystemExit("Calendar training markers do not match the Monday-Friday training engine.")
 if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in final_app_js:

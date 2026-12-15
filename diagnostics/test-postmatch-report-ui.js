@@ -40,6 +40,13 @@ assert.ok(pauseClickHandler.includes('openMatchTactics();') &&
   "The top-bar Пауза action must open tactics directly.");
 assert.ok(!html.includes('id="tfOpenHalftimeTactics"'),
   "The separate halftime tactics button must not be present.");
+assert.ok(html.includes('<button id="tfPostMatchContinue" type="button" class="tf-postmatch-primary">Продолжить</button>'),
+  "The post-match report must provide a primary Continue action.");
+assert.ok(html.includes('function continueToCareerHome() {') &&
+  html.includes('window.TFGame.refreshHome()'),
+  "Continue must close the match workspace and refresh the career Overview.");
+assert.ok(html.includes('postMatchContinueBtn.addEventListener("click", continueToCareerHome)'),
+  "The Continue button must be connected to the home-navigation action.");
 
 assert.equal(count(html, 'id="tfLiveStats"'), 1,
   "The generated report must contain one unique statistics container.");
@@ -308,4 +315,70 @@ assert.ok(landscapeCss.includes("#tf-postmatch-stage .tf-postmatch-tabs {") &&
   landscapeCss.includes("z-index:20 !important"),
   "The report tabs must remain visible above statistics without clipping their first row.");
 
-console.log("POST-MATCH REPORT TEST PASSED: both tabs, nine team metrics, both teams' player cards, goal replays and a non-collapsing scroll area.");
+const continueStart = html.indexOf("function continueToCareerHome() {");
+const continueEnd = html.indexOf("function setMatchSpeed(", continueStart);
+assert.ok(continueStart >= 0 && continueEnd > continueStart,
+  "The post-match Continue navigation helper must be available.");
+const continueSource = html.slice(continueStart, continueEnd);
+const homeButton = makeElement("homeButton");
+homeButton.clickCount = 0;
+homeButton.click = function () { this.clickCount += 1; };
+const stateFlags = { running: true, stopped: 0, refreshed: 0, profileClosed: 0, activeNav: null };
+const classState = initial => {
+  const values = new Set(initial || []);
+  return {
+    add(name) { values.add(name); },
+    remove(...names) { names.forEach(name => values.delete(name)); },
+    toggle(name, force) {
+      if (force === undefined) { if (values.has(name)) values.delete(name); else values.add(name); }
+      else if (force) values.add(name); else values.delete(name);
+      return values.has(name);
+    },
+    contains(name) { return values.has(name); }
+  };
+};
+const continueContext = {
+  running: true,
+  replayPlaybackActive: true,
+  replayReturnToReport: true,
+  replayResumeMatch: true,
+  stopLoop() { stateFlags.stopped += 1; },
+  closePlayerProfile() { stateFlags.profileClosed += 1; },
+  setActiveNav(button) { stateFlags.activeNav = button; },
+  careerNavGroup: { querySelector(selector) {
+    assert.equal(selector, '.nav button[data-page="home"]');
+    return homeButton;
+  }},
+  postMatchStage: { classList: classState() },
+  liveStage: { classList: classState() },
+  prematchStage: { classList: classState(['hidden']) },
+  halftimePanel: { classList: classState() },
+  modal: { classList: classState(['open','tf-live-mode','tf-postmatch-mode']) },
+  document: {
+    querySelector() { return null; },
+    getElementById(id) { return id === 'page-home' ? { classList: classState() } : null; },
+    querySelectorAll() { return []; }
+  },
+  window: { TFGame: { refreshHome() { stateFlags.refreshed += 1; } } }
+};
+vm.createContext(continueContext);
+vm.runInContext(continueSource + "\\nthis.__continueToCareerHome = continueToCareerHome;", continueContext);
+assert.equal(vm.runInContext("__continueToCareerHome()", continueContext), true,
+  "Continue must complete the return to the career home page.");
+assert.equal(continueContext.running, false, "Continue must leave match simulation stopped.");
+assert.equal(stateFlags.stopped, 1, "Continue must stop the match animation loop.");
+assert.equal(stateFlags.profileClosed, 1, "Continue must close any remaining player profile overlay.");
+assert.equal(stateFlags.refreshed, 1, "Continue must refresh home-screen career data.");
+assert.equal(homeButton.clickCount, 1, "Continue must activate the native Overview navigation button.");
+assert.equal(stateFlags.activeNav, homeButton, "The Overview navigation item must be highlighted.");
+assert.equal(continueContext.replayPlaybackActive, false, "Continue must clear replay playback state.");
+assert.equal(continueContext.replayReturnToReport, false, "Continue must clear replay report-return state.");
+assert.equal(continueContext.replayResumeMatch, false, "Continue must clear replay resume state.");
+assert.equal(continueContext.modal.classList.contains('open'), false, "Continue must close the match modal.");
+assert.equal(continueContext.modal.classList.contains('tf-live-mode'), false, "Continue must clear live-match modal styling.");
+assert.equal(continueContext.modal.classList.contains('tf-postmatch-mode'), false, "Continue must clear post-match modal styling.");
+assert.equal(continueContext.postMatchStage.classList.contains('hidden'), true, "Continue must hide the match report.");
+assert.equal(continueContext.liveStage.classList.contains('hidden'), true, "Continue must hide the 2D pitch.");
+assert.equal(continueContext.prematchStage.classList.contains('hidden'), false, "Continue must reset the match modal to its pre-match stage.");
+
+console.log("POST-MATCH REPORT TEST PASSED: team/player tabs, report rendering, replay controls and return-to-home navigation.");

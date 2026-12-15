@@ -4336,7 +4336,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       <div class="tf-postmatch-actions">
         <button id="tfPostMatchReplay" type="button" disabled hidden>▶ Повтор гола</button>
         <button id="tfPostMatchReturnPitch" type="button">Посмотреть поле</button>
-        <button id="tfPostMatchNextMatch" type="button" class="tf-postmatch-primary">Следующий матч</button>
+        <button id="tfPostMatchNextMatch" type="button">Следующий матч</button>
+        <button id="tfPostMatchContinue" type="button" class="tf-postmatch-primary">Продолжить</button>
       </div>
     </div>
   </div>
@@ -5612,6 +5613,51 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
     if (start2DBtn) start2DBtn.style.display = "none";
     setActiveNav(navMatch);
+  }
+
+  function continueToCareerHome() {
+    // The full-time fixture has already been saved. Stop any remaining visual
+    // loop and close the match workspace before routing to the career overview.
+    running = false;
+    stopLoop();
+    replayPlaybackActive = false;
+    replayReturnToReport = false;
+    replayResumeMatch = false;
+    closePlayerProfile();
+    if (window.TFTactics && typeof window.TFTactics.closeInMatch === "function") {
+      window.TFTactics.closeInMatch();
+    }
+    if (postMatchStage) postMatchStage.classList.add("hidden");
+    if (liveStage) liveStage.classList.add("hidden");
+    if (prematchStage) prematchStage.classList.remove("hidden");
+    if (halftimePanel) halftimePanel.classList.add("hidden");
+    if (modal) modal.classList.remove("open", "tf-live-mode", "tf-postmatch-mode");
+
+    // Refresh the Overview from the saved career state before displaying it.
+    if (window.TFGame && typeof window.TFGame.refreshHome === "function") {
+      window.TFGame.refreshHome();
+    }
+    var homeNavButton = careerNavGroup && careerNavGroup.querySelector
+      ? careerNavGroup.querySelector('.nav button[data-page="home"]') : null;
+    if (!homeNavButton && document.querySelector) {
+      homeNavButton = document.querySelector('.nav button[data-page="home"]');
+    }
+    if (homeNavButton && typeof homeNavButton.click === "function") {
+      homeNavButton.click();
+      setActiveNav(homeNavButton);
+      return true;
+    }
+
+    // Defensive fallback for an unusual WebView where the native nav button
+    // is temporarily unavailable.
+    var homePage = document.getElementById("page-home");
+    if (homePage && document.querySelectorAll) {
+      Array.prototype.forEach.call(document.querySelectorAll(".page"), function (page) {
+        page.classList.toggle("active", page === homePage);
+      });
+      return true;
+    }
+    return false;
   }
 
   function setMatchSpeed(nextSpeed) {
@@ -7350,6 +7396,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);
   var postMatchReturnBtn = document.getElementById("tfPostMatchReturnPitch");
   if (postMatchReturnBtn) postMatchReturnBtn.addEventListener("click", returnToPostMatchPitch);
+  var postMatchContinueBtn = document.getElementById("tfPostMatchContinue");
+  if (postMatchContinueBtn) postMatchContinueBtn.addEventListener("click", continueToCareerHome);
   if (replayBtn) replayBtn.addEventListener("click", function () { playGoalReplay(false); });
   if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });
   if (resumeSecondHalfBtn) resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf);
