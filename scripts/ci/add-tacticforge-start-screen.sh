@@ -1568,7 +1568,7 @@ if "tf-tactics-nav-icon" not in html:
     raise SystemExit("The tactical board sidebar icon is missing.")
 for nav_marker in (
     'class="tf-fm-brand"',
-    'class="tf-fm-brand-mark">TF',
+    'class="tf-fm-brand-mark" src="./branding/tf-launcher.webp"',
     'navShortLabels',
     'button.dataset.tfLabel',
     'navHub.dataset.tfLabel = "Матч"',
