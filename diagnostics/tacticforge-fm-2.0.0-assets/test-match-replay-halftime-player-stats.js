@@ -58,14 +58,35 @@ const previewButtons=['balanced','attacking','defensive'].map(value=>{
  const attrs={'data-tf-halftime-mentality':value};
  return {attrs,setAttribute(name,next){attrs[name]=String(next);},getAttribute(name){return attrs[name]||null;}};
 });
-const summaryContext={
- halftimePanel:{
-  classList:{remove(){}},
-  querySelectorAll(){return previewButtons;}
+const staleHalftimePanel={classList:{remove(){}},querySelectorAll(){return previewButtons;}};
+const staleScoreEl={textContent:'stale score'};
+const staleStatsEl={innerHTML:'detached stats'};
+const staleStatusEl={textContent:'stale status'};
+const currentScoreEl={textContent:''};
+const currentStatsEl={
+ innerHTML:'',
+ attributes:Object.create(null),
+ setAttribute(name,value){this.attributes[name]=String(value);},
+ getAttribute(name){return this.attributes[name]||null;}
+};
+const currentStatusEl={textContent:''};
+const currentHalftimePanel={
+ classList:{remove(){}},
+ querySelector(selector){
+  if(selector==='#tfHalftimeScore')return currentScoreEl;
+  if(selector==='#tfHalftimeStats')return currentStatsEl;
+  if(selector==='#tfHalftimePlanStatus')return currentStatusEl;
+  return null;
  },
- halftimeScoreEl:{textContent:''},
- halftimeStatsEl:{innerHTML:''},
- halftimePlanStatusEl:{textContent:''},
+ querySelectorAll(){return previewButtons;}
+};
+const halftimeNodes={tfHalftimePanel:currentHalftimePanel};
+const summaryContext={
+ halftimePanel:staleHalftimePanel,
+ halftimeScoreEl:staleScoreEl,
+ halftimeStatsEl:staleStatsEl,
+ halftimePlanStatusEl:staleStatusEl,
+ document:{getElementById(id){return halftimeNodes[id]||null;}},
  engine:{
   lastGoalReplay:[{},{}],
   getSnapshot(){return {
@@ -115,6 +136,33 @@ assert(summaryContext.halftimeStatsEl.innerHTML.includes('Владение')&&
  'The half-time panel must show first-half possession, shots, passing and discipline/set-piece counts in fixture order.');
 assert.equal(previewButtons[1].getAttribute('aria-pressed'),'true',
  'The half-time panel must select the manager current mentality at the interval.');
+
+assert.equal(summaryContext.halftimePanel,currentHalftimePanel,
+ 'The halftime renderer must re-resolve the visible panel after a WebView DOM replacement.');
+assert.equal(summaryContext.halftimeScoreEl,currentScoreEl,
+ 'The halftime renderer must re-resolve the visible score element.');
+assert.equal(summaryContext.halftimeStatsEl,currentStatsEl,
+ 'The halftime renderer must not write into a detached statistics element.');
+assert.equal(summaryContext.halftimePlanStatusEl,currentStatusEl,
+ 'The halftime renderer must re-resolve its plan-status element.');
+assert.equal(staleStatsEl.innerHTML,'detached stats',
+ 'The detached statistics element must remain untouched.');
+assert.equal(currentStatsEl.getAttribute('data-render-ready'),'true',
+ 'The active halftime statistics node must expose its successful render state.');
+
+const originalHalftimeSnapshot=summaryContext.engine.getSnapshot;
+summaryContext.engine.getSnapshot=()=>({
+ score:{home:0,away:1},
+ stats:null,
+ tactics:{home:{mentality:'attacking'}}
+});
+summaryContext.__showHalftimePanel();
+assert.equal(currentStatsEl.innerHTML.split('class="tf-halftime-stat"').length-1,8,
+ 'The halftime statistics card must remain populated when individual stat data is unavailable.');
+assert(currentStatsEl.innerHTML.includes('— <i>—</i> —'),
+ 'Unavailable halftime metrics must use explicit placeholders rather than leaving the card blank.');
+summaryContext.engine.getSnapshot=originalHalftimeSnapshot;
+
 
 const tacticStart=workflow.indexOf('function applyLiveTactic()');
 const tacticEnd=workflow.indexOf('var TF_MATCH_SLOT_ORDER',tacticStart);

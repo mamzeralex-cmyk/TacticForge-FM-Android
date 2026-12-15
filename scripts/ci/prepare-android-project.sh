@@ -5639,6 +5639,22 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
 
   function showHalftimePanel() {
+    // Android WebView may detach/recreate the live-stage subtree when switching
+    // match views. Resolve the visible halftime nodes on every render.
+    if (typeof document !== "undefined" && document &&
+        typeof document.getElementById === "function") {
+      var activeHalftimePanel = document.getElementById("tfHalftimePanel");
+      if (activeHalftimePanel) halftimePanel = activeHalftimePanel;
+    }
+    if (halftimePanel && typeof halftimePanel.querySelector === "function") {
+      var activeHalftimeScore = halftimePanel.querySelector("#tfHalftimeScore");
+      var activeHalftimeStats = halftimePanel.querySelector("#tfHalftimeStats");
+      var activeHalftimePlanStatus = halftimePanel.querySelector("#tfHalftimePlanStatus");
+      if (activeHalftimeScore) halftimeScoreEl = activeHalftimeScore;
+      if (activeHalftimeStats) halftimeStatsEl = activeHalftimeStats;
+      if (activeHalftimePlanStatus) halftimePlanStatusEl = activeHalftimePlanStatus;
+    }
+
     if (halftimePanel) {
       var halftimeSnapshot = engine && typeof engine.getSnapshot === "function"
         ? engine.getSnapshot() : null;
@@ -5648,26 +5664,46 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         halftimeScoreEl.textContent = (order.homeName || currentClub) + " " + score[order.homeSide] +
           " : " + score[order.awaySide] + " " + (order.awayName || currentRival.name);
       }
-      if (halftimeStatsEl && halftimeSnapshot && halftimeSnapshot.stats) {
-        var homeStats = halftimeSnapshot.stats[order.homeSide] || {};
-        var awayStats = halftimeSnapshot.stats[order.awaySide] || {};
-        var homePossession = Math.max(0, Math.min(100, Math.round(Number(homeStats.possession) || 0)));
-        var awayPossession = Math.max(0, Math.min(100, Math.round(Number(awayStats.possession) || 0)));
+
+      // Keep the card populated when a metric is unavailable instead of
+      // showing an empty panel that looks like a failed render.
+      if (halftimeStatsEl) {
+        var statsSnapshot = halftimeSnapshot && halftimeSnapshot.stats &&
+          typeof halftimeSnapshot.stats === "object" ? halftimeSnapshot.stats : {};
+        var homeSide = order && (order.homeSide === "home" || order.homeSide === "away")
+          ? order.homeSide : "home";
+        var awaySide = order && (order.awaySide === "home" || order.awaySide === "away")
+          ? order.awaySide : (homeSide === "home" ? "away" : "home");
+        if (awaySide === homeSide) awaySide = homeSide === "home" ? "away" : "home";
+        var homeStats = statsSnapshot[homeSide] || {};
+        var awayStats = statsSnapshot[awaySide] || {};
+
+        function formatHalftimeStat(stats, key, suffix) {
+          var rawValue = stats ? stats[key] : null;
+          if (rawValue === undefined || rawValue === null || rawValue === "" ||
+              !isFinite(Number(rawValue))) return "—";
+          return String(Math.max(0, Math.round(Number(rawValue)))) + (suffix || "");
+        }
+
         var halftimeMetrics = [
-          ["Владение", homePossession + "%", awayPossession + "%"],
-          ["Удары", Math.max(0, Math.round(Number(homeStats.shots) || 0)), Math.max(0, Math.round(Number(awayStats.shots) || 0))],
-          ["В створ", Math.max(0, Math.round(Number(homeStats.onTarget) || 0)), Math.max(0, Math.round(Number(awayStats.onTarget) || 0))],
-          ["Пасы", Math.max(0, Math.round(Number(homeStats.passes) || 0)), Math.max(0, Math.round(Number(awayStats.passes) || 0))],
-          ["Угловые", Math.max(0, Math.round(Number(homeStats.corners) || 0)), Math.max(0, Math.round(Number(awayStats.corners) || 0))],
-          ["Штрафные", Math.max(0, Math.round(Number(homeStats.freeKicks) || 0)), Math.max(0, Math.round(Number(awayStats.freeKicks) || 0))],
-          ["Фолы", Math.max(0, Math.round(Number(homeStats.fouls) || 0)), Math.max(0, Math.round(Number(awayStats.fouls) || 0))],
-          ["Жёлтые карточки", Math.max(0, Math.round(Number(homeStats.yellowCards) || 0)), Math.max(0, Math.round(Number(awayStats.yellowCards) || 0))]
+          ["Владение", formatHalftimeStat(homeStats, "possession", "%"), formatHalftimeStat(awayStats, "possession", "%")],
+          ["Удары", formatHalftimeStat(homeStats, "shots"), formatHalftimeStat(awayStats, "shots")],
+          ["В створ", formatHalftimeStat(homeStats, "onTarget"), formatHalftimeStat(awayStats, "onTarget")],
+          ["Пасы", formatHalftimeStat(homeStats, "passes"), formatHalftimeStat(awayStats, "passes")],
+          ["Угловые", formatHalftimeStat(homeStats, "corners"), formatHalftimeStat(awayStats, "corners")],
+          ["Штрафные", formatHalftimeStat(homeStats, "freeKicks"), formatHalftimeStat(awayStats, "freeKicks")],
+          ["Фолы", formatHalftimeStat(homeStats, "fouls"), formatHalftimeStat(awayStats, "fouls")],
+          ["Жёлтые карточки", formatHalftimeStat(homeStats, "yellowCards"), formatHalftimeStat(awayStats, "yellowCards")]
         ];
         halftimeStatsEl.innerHTML = halftimeMetrics.map(function (metric) {
           return '<div class="tf-halftime-stat"><span>' + metric[0] + '</span><strong>' +
             metric[1] + ' <i>—</i> ' + metric[2] + '</strong></div>';
         }).join("");
+        if (typeof halftimeStatsEl.setAttribute === "function") {
+          halftimeStatsEl.setAttribute("data-render-ready", "true");
+        }
       }
+
       var currentMentality = halftimeSnapshot && halftimeSnapshot.tactics &&
         halftimeSnapshot.tactics.home ? halftimeSnapshot.tactics.home.mentality : "balanced";
       syncHalftimePlanButtons(currentMentality || "balanced");
