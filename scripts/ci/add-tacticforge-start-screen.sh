@@ -1252,6 +1252,14 @@ if 'id="tfCmClose"' in html:
     missing.append("obsolete tfCmClose career-return button")
 if missing:
     raise SystemExit("Required UI elements missing from final HTML: " + ", ".join(missing))
+branding_markers = (
+    'class="tf-menu-brand-splash"',
+    'src="./branding/tf-splash.webp"',
+    'src="./branding/tf-launcher.webp"'
+)
+missing_branding = [marker for marker in branding_markers if marker not in html]
+if missing_branding:
+    raise SystemExit("Official TacticForge branding is missing from the start screen: " + ", ".join(missing_branding))
 for script_id in ("tf-start-menu-script", "tf-career-match-script"):
     matches = re.findall(r'<script\b[^>]*id="' + re.escape(script_id) + r'"', html)
     if len(matches) != 1:
@@ -1595,9 +1603,6 @@ for match_ui_marker in (
     'id="tfPostMatchNextMatch"',
     'id="tfPostMatchContinue"',
     'function continueToCareerHome()',
-    'class="tf-menu-brand-splash"',
-    'src="./branding/tf-splash.webp"',
-    'src="./branding/tf-launcher.webp"',
     'function renderPostMatchReport(snapshot)',
     'renderPostMatchReport(snapshot)',
     'renderPostMatchReport(engine.getSnapshot())',
