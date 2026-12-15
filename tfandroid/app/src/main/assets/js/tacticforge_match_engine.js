@@ -2964,26 +2964,11 @@
     return snapshot;
   };
 
-  var tfRulesOriginalUpdateBall = MatchEngine.prototype.updateBall;
-  MatchEngine.prototype.updateBall = function (dt) {
-    this._tfLiveDecisionActive = true;
-    try {
-      return tfRulesOriginalUpdateBall.call(this, dt);
-    } finally {
-      this._tfLiveDecisionActive = false;
-    }
-  };
-
-  var tfRulesOriginalUpdateBall = MatchEngine.prototype.updateBall;
+  var tfRulesOriginalUpdateBallWithFoulDetection = MatchEngine.prototype.updateBall;
   MatchEngine.prototype.updateBall = function (dt) {
     var previousOwner = this.getPlayerById(this.ball.ownerId);
-    this._tfLiveDecisionActive = true;
     var result;
-    try {
-      result = tfRulesOriginalUpdateBall.call(this, dt);
-    } finally {
-      this._tfLiveDecisionActive = false;
-    }
+    result = tfRulesOriginalUpdateBallWithFoulDetection.call(this, dt);
     var currentOwner = this.getPlayerById(this.ball.ownerId);
     var eventText = String(this.lastEvent || "");
     var isTackle = eventText.indexOf("Отбор:") >= 0 ||
