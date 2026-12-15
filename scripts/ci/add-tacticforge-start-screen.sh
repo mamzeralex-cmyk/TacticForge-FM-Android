@@ -1234,7 +1234,7 @@ required_ids = (
     "tf-fm-rail", "tfCareerNavGroup",
     "tf-career-match-modal", "tf-career-match-script",
     "tfNavHub", "tfNavTactics", "tfNavMatch",
-    "tfStart2DBtn", "tfCmToggle", "tfCmClose", "tfCareerCanvas",
+    "tfStart2DBtn", "tfCmToggle", "tfSwitchHubBtn", "tfCareerCanvas",
     "importSave", "tfTopNextDay", "nextEvent",
     "page-finance", "financeBalance", "financeLastNet",
     "financeWeeklyPayroll", "financeMonthlyPayroll",
@@ -1245,6 +1245,10 @@ required_ids = (
 missing = [item for item in required_ids if not re.search(r'id="' + re.escape(item) + r'"', html)]
 if "tfPlayerProfileScreen" not in html:
     missing.append("tfPlayerProfileScreen profile renderer")
+if '<button id="tfSwitchHubBtn" type="button">Пауза</button>' not in html:
+    missing.append("live match Пауза button")
+if 'id="tfCmClose"' in html:
+    missing.append("obsolete tfCmClose career-return button")
 if missing:
     raise SystemExit("Required UI elements missing from final HTML: " + ", ".join(missing))
 for script_id in ("tf-start-menu-script", "tf-career-match-script"):
