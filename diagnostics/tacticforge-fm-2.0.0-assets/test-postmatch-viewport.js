@@ -46,24 +46,25 @@ assert.equal(box.scrollTop, 0, 'The match content box must return to the top.');
 assert.equal(postMatchStage.scrollTop, 0, 'The post-match report must return to its score summary.');
 
 
-const layoutStart = workflow.lastIndexOf('/* Post-match layout: keep scrolling inside the statistics card and reserve a real footer for actions. */');
-assert(layoutStart >= 0, 'The post-match report must define its dedicated scroll and footer layout.');
+const layoutStart = workflow.lastIndexOf('/* Keep the report readable on short landscape screens:');
+assert(layoutStart >= 0, 'The non-collapsing post-match report layout must be present.');
 const layoutEnd = workflow.indexOf('</style>', layoutStart);
 assert(layoutEnd > layoutStart, 'The post-match layout CSS must remain inside the application stylesheet.');
 const layoutCss = workflow.slice(layoutStart, layoutEnd);
 assert(layoutCss.includes('#tf-postmatch-stage:not(.hidden) {') &&
-  layoutCss.includes('overflow:hidden !important;'),
-  'The report shell must not scroll underneath the action footer.');
-assert(layoutCss.includes('.tf-postmatch-stats-card {') &&
-  layoutCss.includes('flex:1 1 auto !important;') &&
-  layoutCss.includes('overflow:hidden !important;'),
-  'The statistics card must own the flexible content area.');
-assert(layoutCss.includes('#tf-postmatch-stage #tfLiveStats {') &&
   layoutCss.includes('overflow-y:auto !important;'),
-  'Only the statistics rows should scroll vertically.');
-assert(layoutCss.includes('.tf-postmatch-actions {') &&
-  layoutCss.includes('position:relative !important;') &&
+  'The report page must scroll when the full report exceeds the viewport.');
+assert(layoutCss.includes('.tf-postmatch-stats-card {') &&
+  layoutCss.includes('min-height:190px !important;') &&
   layoutCss.includes('flex:0 0 auto !important;'),
-  'The action buttons must occupy their own non-overlay footer row.');
+  'The statistics card must retain a real minimum height.');
+assert(layoutCss.includes('#tf-postmatch-stage #tfLiveStats {') &&
+  layoutCss.includes('min-height:150px !important;') &&
+  layoutCss.includes('overflow-y:auto !important;'),
+  'The statistics rows must have their own non-collapsing scroll area.');
+assert(layoutCss.includes('.tf-postmatch-actions {') &&
+  layoutCss.includes('position:sticky !important;') &&
+  layoutCss.includes('bottom:0 !important;'),
+  'The action buttons must remain reachable at the bottom of the report.');
 
-console.log('POST-MATCH VIEWPORT TEST PASSED: report scroll resets; stats own the scroll area and actions stay in a reserved footer.');
+console.log('POST-MATCH VIEWPORT TEST PASSED: page scroll, guaranteed statistics height and sticky actions.');

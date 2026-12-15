@@ -170,6 +170,9 @@ assert.ok(statsEl.innerHTML.includes('data-tf-postmatch-view="match"'),
   "The team-match statistics tab must be present.");
 assert.ok(statsEl.innerHTML.includes('data-tf-postmatch-view="players"'),
   "The individual-player tab must be present.");
+assert.ok(statsEl.innerHTML.includes('data-tf-postmatch-pane="match"') &&
+  !statsEl.innerHTML.includes('data-tf-postmatch-pane="match" hidden'),
+  "The team-match statistics pane must be visible by default.");
 assert.equal(count(statsEl.innerHTML, 'class="tf-postmatch-stat-row"'), 9,
   "All nine team statistics must be rendered.");
 assert.ok(statsEl.innerHTML.includes("Brighton &amp; Hove Albion") &&
@@ -181,23 +184,20 @@ assert.ok(statsEl.innerHTML.includes("Brighton Striker") &&
 assert.equal(goalList.children.length, 3,
   "The report must show the replay heading and both scored goals.");
 
-const stageRuleStart = html.lastIndexOf("#tf-postmatch-stage:not(.hidden)");
-const stageRuleEnd = html.indexOf("}", stageRuleStart);
-const stageRule = html.slice(stageRuleStart, stageRuleEnd);
-assert.ok(stageRule.includes("overflow-y:auto !important"),
-  "The post-match page must scroll when report content exceeds the landscape viewport.");
-const cardRuleStart = html.lastIndexOf("#tf-postmatch-stage .tf-postmatch-stats-card");
-const cardRuleEnd = html.indexOf("}", cardRuleStart);
-const cardRule = html.slice(cardRuleStart, cardRuleEnd);
-assert.ok(/min-height:\s*160px\s*!important/.test(html.slice(cardRuleStart, html.indexOf("}", cardRuleStart + 1))) ||
-  /min-height:\s*190px\s*!important/.test(cardRule),
-  "The statistics card must not collapse to its heading.");
-const statsRuleStart = html.lastIndexOf("#tf-postmatch-stage #tfLiveStats");
-const statsRuleEnd = html.indexOf("}", statsRuleStart);
-const statsRule = html.slice(statsRuleStart, statsRuleEnd);
-assert.ok(/min-height:\s*(118|150)px\s*!important/.test(statsRule),
-  "The statistics content must have a guaranteed visible scroll area.");
-assert.ok(/overflow-y:auto\s*!important/.test(statsRule),
-  "The full statistics report must remain scrollable.");
+const reportCssStart = html.lastIndexOf("/* Keep the report readable on short landscape screens:");
+assert.ok(reportCssStart >= 0, "The final non-collapsing post-match CSS override is missing.");
+const reportCssEnd = html.indexOf("</style>", reportCssStart);
+const reportCss = html.slice(reportCssStart, reportCssEnd);
+assert.ok(/overflow-y:auto\\s*!important/.test(reportCss),
+  "The post-match page and statistics content must remain scrollable.");
+assert.ok(/min-height:190px\\s*!important/.test(reportCss) &&
+  /min-height:160px\\s*!important/.test(reportCss),
+  "The statistics card must retain a minimum height on regular and short landscape screens.");
+assert.ok(/min-height:150px\\s*!important/.test(reportCss) &&
+  /min-height:118px\\s*!important/.test(reportCss),
+  "The statistics container must never collapse to zero height.");
+assert.ok(/position:sticky\\s*!important/.test(reportCss) &&
+  /bottom:0\\s*!important/.test(reportCss),
+  "The post-match action buttons must stay reachable.");
 
 console.log("POST-MATCH REPORT TEST PASSED: both tabs, nine team metrics, both teams' player cards, goal replays and a non-collapsing scroll area.");
