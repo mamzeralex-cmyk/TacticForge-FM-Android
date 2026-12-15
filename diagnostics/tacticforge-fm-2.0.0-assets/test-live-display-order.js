@@ -5,7 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const workflow = fs.readFileSync('scripts/ci/add-tacticforge-start-screen.sh', 'utf8');
+const workflow = [
+  fs.readFileSync('scripts/ci/add-tacticforge-start-screen.sh', 'utf8'),
+  fs.readFileSync('scripts/ci/prepare-android-project.sh', 'utf8')
+].join('\n');
 const helperStart = workflow.indexOf('function getMatchDisplayOrder(fixture, managerClubName, opponentClubName)');
 assert(helperStart >= 0, 'Fixture-aware display-order helper must exist in the APK integration workflow.');
 const helperEnd = workflow.indexOf('function syncHud(snap)', helperStart);
