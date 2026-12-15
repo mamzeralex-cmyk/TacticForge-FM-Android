@@ -188,16 +188,16 @@ const reportCssStart = html.lastIndexOf("/* Keep the report readable on short la
 assert.ok(reportCssStart >= 0, "The final non-collapsing post-match CSS override is missing.");
 const reportCssEnd = html.indexOf("</style>", reportCssStart);
 const reportCss = html.slice(reportCssStart, reportCssEnd);
-assert.ok(/overflow-y:auto\\s*!important/.test(reportCss),
+assert.ok(reportCss.includes("overflow-y:auto !important"),
   "The post-match page and statistics content must remain scrollable.");
-assert.ok(/min-height:190px\\s*!important/.test(reportCss) &&
-  /min-height:160px\\s*!important/.test(reportCss),
+assert.ok(reportCss.includes("min-height:190px !important") &&
+  reportCss.includes("min-height:160px !important"),
   "The statistics card must retain a minimum height on regular and short landscape screens.");
-assert.ok(/min-height:150px\\s*!important/.test(reportCss) &&
-  /min-height:118px\\s*!important/.test(reportCss),
+assert.ok(reportCss.includes("min-height:150px !important") &&
+  reportCss.includes("min-height:118px !important"),
   "The statistics container must never collapse to zero height.");
-assert.ok(/position:sticky\\s*!important/.test(reportCss) &&
-  /bottom:0\\s*!important/.test(reportCss),
+assert.ok(reportCss.includes("position:sticky !important") &&
+  reportCss.includes("bottom:0 !important"),
   "The post-match action buttons must stay reachable.");
 
 console.log("POST-MATCH REPORT TEST PASSED: both tabs, nine team metrics, both teams' player cards, goal replays and a non-collapsing scroll area.");
