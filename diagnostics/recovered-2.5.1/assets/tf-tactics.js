@@ -827,7 +827,7 @@
       return false;
     }
     markCurrentPlanApplied();
-    showToast('Тактика сохранена и применена ко второму тайму.');
+    showToast('Тактика сохранена и применена к текущему матчу.');
     return true;
   }
   function syncFromMatch(formation, mentality) {
@@ -883,14 +883,14 @@
     overlay.className = 'tf-halftime-tactics-host';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Тактика команды во время перерыва');
+    overlay.setAttribute('aria-label', 'Тактика команды во время матча');
     overlay.innerHTML =
       '<header class="tf-halftime-tactics-head">' +
-        '<div class="tf-halftime-tactics-title"><small>ПЕРЕРЫВ · TACTICAL CENTRE</small>' +
-          '<strong>Настройки команды</strong><span>Изменения применятся ко второму тайму</span></div>' +
+        '<div class="tf-halftime-tactics-title"><small>МАТЧ · ТАКТИЧЕСКИЙ ЦЕНТР</small>' +
+          '<strong>Настройки команды</strong><span>Изменения применятся после возвращения на поле</span></div>' +
         '<div class="tf-halftime-tactics-actions">' +
           '<button type="button" class="tf-halftime-tactics-apply">Применить и вернуться</button>' +
-          '<button type="button" class="tf-halftime-tactics-back">Назад к перерыву</button>' +
+          '<button type="button" class="tf-halftime-tactics-back">Назад к матчу</button>' +
         '</div>' +
       '</header>' +
       '<div id="tfHalftimeTacticsMount" class="tf-halftime-tactics-mount"></div>';

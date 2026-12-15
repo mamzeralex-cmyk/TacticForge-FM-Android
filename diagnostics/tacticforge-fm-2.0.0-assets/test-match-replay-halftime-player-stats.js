@@ -7,8 +7,11 @@ const workflowPath=process.argv[2],enginePath=process.argv[3],tacticsPath=proces
 if(!workflowPath||!enginePath||!tacticsPath)throw new Error('Expected match integration source, engine and full tactics module paths.');
 const workflow=fs.readFileSync(workflowPath,'utf8'),source=fs.readFileSync(enginePath,'utf8'),tacticsSource=fs.readFileSync(tacticsPath,'utf8');
 for(const id of ['tfCmReplay','tfPostMatchReplay','tfHalftimePanel','tfHalftimeStats',
- 'tfHalftimePlanStatus','tfResumeSecondHalf','tfOpenHalftimeTactics'])
+ 'tfHalftimePlanStatus','tfResumeSecondHalf'])
  assert(workflow.includes('id="'+id+'"'),'The Android match UI is missing '+id+'.');
+assert(!workflow.includes('id="tfOpenHalftimeTactics"')&&
+ !workflow.includes('Открыть полную тактику · состав и роли'),
+ 'The separate halftime tactics button must be removed from the match UI.');
 assert(workflow.includes('#tf-live-stage .tf-halftime-panel.hidden { display:none !important; }'),
  'A hidden halftime overlay must override the live-stage display rule after the second-half action.');
 assert(workflow.includes('id="tfHalftimeStatsWrap"')&&
@@ -28,10 +31,76 @@ assert(workflow.includes('function applyTacticalPlanToLiveMatch(detail, formatio
  workflow.includes('engine.substitutePlayer("home", outgoing.id, planned)')&&
  workflow.includes('Удалённый игрок остаётся вне поля'),
  'Applying halftime tactics must update live players through match-safe substitutions and keep sent-off players excluded.');
-assert(workflow.includes('window.TFTactics.openInMatch()')&&
+assert(workflow.includes('function openMatchTactics()')&&
+ workflow.includes('window.TFTactics.openInMatch()')&&
  workflow.includes('window.TFTactics.hasPendingMatchChanges()')&&
  workflow.includes('window.TFTactics.markCurrentPlanApplied()'),
- 'Opening halftime tactics, applying pending edits and marking the initial plan must be connected.');
+ 'The live Pause control, in-match tactics overlay and pending tactical plan must be connected.');
+const pauseClickStart=workflow.indexOf('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {');
+const pauseClickEnd=workflow.indexOf('\\n  if (start2DBtn)',pauseClickStart);
+assert(pauseClickStart>=0&&pauseClickEnd>pauseClickStart,
+ 'The top-bar Pause click handler must be present.');
+const pauseClickHandler=workflow.slice(pauseClickStart,pauseClickEnd);
+assert(pauseClickHandler.includes('openMatchTactics();')&&!pauseClickHandler.includes('showPreMatchHub(false, false);'),
+ 'The top-bar Pause control must open tactics directly instead of returning to Pre-Match Hub.');
+assert(tacticsSource.includes('Изменения применятся после возвращения на поле')&&
+ tacticsSource.includes('Назад к матчу')&&
+ tacticsSource.includes('Тактика сохранена и применена к текущему матчу.'),
+ 'The in-match tactical workspace must use match-minute-neutral wording.');
+
+const pauseHelperStart=workflow.indexOf('function openMatchTactics() {');
+const pauseHelperEnd=workflow.indexOf('\\n  if (switchHubBtn)',pauseHelperStart);
+assert(pauseHelperStart>=0&&pauseHelperEnd>pauseHelperStart,
+ 'The match Pause action must have a dedicated tactics-entry helper.');
+const pauseHelperSource=workflow.slice(pauseHelperStart,pauseHelperEnd);
+let liveOpenCalls=0,liveStopCalls=0,liveDrawCalls=0;
+const livePauseLogs=[];
+const livePauseContext={
+ engine:{statusText:'Матч идёт',draw(){liveDrawCalls+=1;}},
+ running:true,
+ toggleBtn:{disabled:false,textContent:'Пауза'},
+ statusEl:{textContent:'Матч идёт'},
+ stopLoop(){liveStopCalls+=1;},
+ pushLog(message){livePauseLogs.push(message);},
+ window:{TFTactics:{openInMatch(){liveOpenCalls+=1;return true;}}}
+};
+vm.createContext(livePauseContext);
+vm.runInContext(pauseHelperSource+'\\nthis.__openMatchTactics=openMatchTactics;',livePauseContext);
+assert.equal(vm.runInContext('__openMatchTactics()',livePauseContext),true,
+ 'The Pause control must successfully open the tactical workspace during active play.');
+assert.equal(livePauseContext.running,false,
+ 'Opening tactics must pause the live match without advancing its minute.');
+assert.equal(liveStopCalls,1,'Opening tactics must stop the match animation loop.');
+assert.equal(liveDrawCalls,1,'The pitch must be redrawn in its paused state.');
+assert.equal(liveOpenCalls,1,'The full tactical workspace must open exactly once.');
+assert.equal(livePauseContext.toggleBtn.textContent,'Продолжить',
+ 'Returning from tactics must leave the match paused until the manager resumes it.');
+assert.equal(livePauseContext.toggleBtn.disabled,false,
+ 'The manager must be able to resume a match after leaving tactics.');
+assert.equal(livePauseContext.statusEl.textContent,'Пауза · настройки тактики');
+
+let halfOpenCalls=0,halfStopCalls=0;
+const halftimePauseContext={
+ engine:{statusText:'Перерыв',draw(){}},
+ running:false,
+ toggleBtn:{disabled:true,textContent:'Перерыв'},
+ statusEl:{textContent:'Перерыв'},
+ stopLoop(){halfStopCalls+=1;},
+ pushLog(){},
+ window:{TFTactics:{openInMatch(){halfOpenCalls+=1;return true;}}}
+};
+vm.createContext(halftimePauseContext);
+vm.runInContext(pauseHelperSource+'\\nthis.__openMatchTactics=openMatchTactics;',halftimePauseContext);
+assert.equal(vm.runInContext('__openMatchTactics()',halftimePauseContext),true,
+ 'The same Pause control must open tactics during halftime.');
+assert.equal(halftimePauseContext.running,false,
+ 'Opening tactics at halftime must not resume the second half automatically.');
+assert.equal(halfOpenCalls,1,'The tactical workspace must open once during halftime.');
+assert.equal(halfStopCalls,1,'The simulation loop must remain stopped at halftime.');
+assert.equal(halftimePauseContext.toggleBtn.disabled,true,
+ 'The normal resume control must remain locked until the second-half action.');
+assert.equal(halftimePauseContext.toggleBtn.textContent,'Перерыв');
+assert.equal(halftimePauseContext.statusEl.textContent,'Перерыв · настройки тактики');
 for(const mentality of ['balanced','attacking','defensive'])
  assert(workflow.includes('data-tf-halftime-mentality="'+mentality+'"'),
   'The half-time screen must offer the '+mentality+' tactical plan.');

@@ -744,7 +744,6 @@ html = replace_match_ui_once(
         <h2>Командная установка</h2>
         <p id="tfHalftimeScore">0 : 0</p>
         <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
-        <button id="tfOpenHalftimeTactics" type="button" class="tf-halftime-open-tactics">Открыть полную тактику · состав и роли</button>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <div id="tfLiveScrollArea" class="tf-live-scroll-area">
@@ -757,7 +756,6 @@ html = replace_match_ui_once(
         <h2>Командная установка</h2>
         <p id="tfHalftimeScore">0 : 0</p>
         <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
-        <button id="tfOpenHalftimeTactics" type="button" class="tf-halftime-open-tactics">Открыть полную тактику · состав и роли</button>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <div id="tfLiveScrollArea" class="tf-live-scroll-area">
@@ -1633,6 +1631,9 @@ for match_ui_marker in (
     'function openNextCareerMatch()',
     'api.advanceToDate(targetDate)',
     'showPreMatchHub(false, false)',
+    'function openMatchTactics()',
+    'window.TFTactics.openInMatch()',
+    'if (switchHubBtn) switchHubBtn.addEventListener',
     'document.getElementById("tfTopNextDay")',
     'window.addEventListener("tf:open-managed-match"',
     'nextEvent.disabled = !nextFixture',
@@ -1640,6 +1641,10 @@ for match_ui_marker in (
 ):
     if match_ui_marker not in html:
         raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
+if 'id="tfOpenHalftimeTactics"' in html or "Открыть полную тактику · состав и роли" in html:
+    raise SystemExit("The separate halftime tactics button must be removed; use the live Pause control.")
+if "function openMatchTactics()" not in html or "window.TFTactics.openInMatch()" not in html:
+    raise SystemExit("The live Pause control is not connected to the full match tactics workspace.")
 if 'id="tfHubOppTitle"' in html:
     raise SystemExit("The right-hand opponent scouting panel must not be shown in Pre-Match Hub.")
 if 'liveScrollArea.appendChild(statsEl)' in html:

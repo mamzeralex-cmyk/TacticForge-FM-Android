@@ -522,8 +522,19 @@ jobs:
             "The visible live control must be a compact, clearly labelled tactics shortcut.");
           assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "Legacy live-bench styling must remain hidden.");
           assert.ok(!html.includes('id="tfLiveBench"'), "The live match markup must not contain a substitute bench.");
-          assert.ok(html.includes('id="tfOpenHalftimeTactics"'), "The halftime screen must expose the existing full tactics centre.");
-          assert.ok(html.includes('window.TFTactics.openInMatch()'), "The halftime tactics button must open the real tactical workspace.");
+          assert.ok(!html.includes('id="tfOpenHalftimeTactics"'), "The separate halftime tactics button must be removed.");
+          assert.ok(html.includes("function openMatchTactics()") &&
+            html.includes("window.TFTactics.openInMatch()") &&
+            html.includes('toggleBtn.textContent = isHalftime ? "Перерыв" : "Продолжить";'),
+            "The top-bar Pause control must open the full tactics workspace and keep the match paused.");
+          const pauseClickStart = html.indexOf('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {');
+          const pauseClickEnd = html.indexOf("\\n  if (start2DBtn)", pauseClickStart);
+          assert.ok(pauseClickStart >= 0 && pauseClickEnd > pauseClickStart,
+            "The top-bar Pause click handler must be present.");
+          const pauseClickHandler = html.slice(pauseClickStart, pauseClickEnd);
+          assert.ok(pauseClickHandler.includes("openMatchTactics();") &&
+            !pauseClickHandler.includes("showPreMatchHub(false, false);"),
+            "The top-bar Pause control must enter tactics directly rather than opening Pre-Match Hub.");
           const opponentTacticsStart = html.lastIndexOf("function buildOpponentMatchTactics(");
           const opponentTacticsEnd = html.indexOf("function start2DMatch()", opponentTacticsStart);
           assert.notEqual(opponentTacticsStart, -1, "The opponent tactical AI helper must be present.");

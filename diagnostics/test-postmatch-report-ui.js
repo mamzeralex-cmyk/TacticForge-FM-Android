@@ -26,11 +26,20 @@ assert.ok(matchHeader.includes('id="tfStart2DBtn"'),
   "The start/resume-match action must remain in the match top bar.");
 assert.equal(count(html, 'switchHubBtn.textContent = "Пауза";'), 2,
   "Starting or resuming a live match must restore the Пауза label.");
-assert.ok(html.includes('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {') &&
-  html.includes('showPreMatchHub(false, false);'),
-  "The Пауза button must continue opening the tactical hub and stopping the live match.");
-assert.ok(html.includes('function showPreMatchHub(advanceMatch, focusPlan) {\n    running = false;\n    stopLoop();'),
-  "Opening the tactical hub must pause the simulation loop.");
+assert.ok(html.includes('function openMatchTactics() {') &&
+  html.includes('window.TFTactics.openInMatch()') &&
+  html.includes('running = false;\\n    stopLoop();'),
+  "The Пауза button must stop the match and open the full tactics workspace.");
+const pauseClickStart = html.indexOf('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {');
+const pauseClickEnd = html.indexOf('\\n  if (start2DBtn)', pauseClickStart);
+assert.ok(pauseClickStart >= 0 && pauseClickEnd > pauseClickStart,
+  "The top-bar Пауза action must be present.");
+const pauseClickHandler = html.slice(pauseClickStart, pauseClickEnd);
+assert.ok(pauseClickHandler.includes('openMatchTactics();') &&
+  !pauseClickHandler.includes('showPreMatchHub(false, false);'),
+  "The top-bar Пауза action must open tactics directly.");
+assert.ok(!html.includes('id="tfOpenHalftimeTactics"'),
+  "The separate halftime tactics button must not be present.");
 
 assert.equal(count(html, 'id="tfLiveStats"'), 1,
   "The generated report must contain one unique statistics container.");

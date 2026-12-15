@@ -4263,7 +4263,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           </div>
           <small id="tfHalftimePlanStatus" class="tf-halftime-plan-status">Текущая установка: Баланс</small>
         </div>
-        <button id="tfOpenHalftimeTactics" type="button" class="tf-halftime-open-tactics">Открыть полную тактику · состав и роли</button>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <canvas id="tfCareerCanvas" width="1050" height="500" tabindex="0"
@@ -4398,7 +4397,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var halftimeStatsEl = document.getElementById("tfHalftimeStats");
   var halftimePlanStatusEl = document.getElementById("tfHalftimePlanStatus");
   var resumeSecondHalfBtn = document.getElementById("tfResumeSecondHalf");
-  var halftimeTacticsBtn = document.getElementById("tfOpenHalftimeTactics");
   var halftimeRefreshGuard = false;
   var replayPlaybackActive = false;
   var replayReturnToReport = false;
@@ -7316,11 +7314,37 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   });
   if (navMatch) navMatch.addEventListener("click", start2DMatch);
 
+  function openMatchTactics() {
+    if (!engine || !window.TFTactics || typeof window.TFTactics.openInMatch !== "function") {
+      pushLog("Тактический центр пока недоступен.");
+      return false;
+    }
+
+    // Pause the simulation before mounting the tactical workspace. Closing the
+    // workspace never resumes the match automatically; the manager chooses when.
+    running = false;
+    stopLoop();
+    var isHalftime = engine.statusText === "Перерыв";
+    if (toggleBtn) {
+      toggleBtn.disabled = isHalftime;
+      toggleBtn.textContent = isHalftime ? "Перерыв" : "Продолжить";
+    }
+    if (statusEl) statusEl.textContent = isHalftime
+      ? "Перерыв · настройки тактики" : "Пауза · настройки тактики";
+    if (typeof engine.draw === "function") engine.draw();
+
+    if (window.TFTactics.openInMatch() === false) {
+      pushLog("Не удалось открыть тактический центр. Матч оставлен на паузе.");
+      return false;
+    }
+    return true;
+  }
+
   if (switchHubBtn) switchHubBtn.addEventListener("click", function () {
     if (engine && engine.statusText === "Матч завершён" && typeof engine.getSnapshot === "function") {
       renderPostMatchReport(engine.getSnapshot());
     } else {
-      showPreMatchHub(false, false);
+      openMatchTactics();
     }
   });
   if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);
@@ -7329,16 +7353,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   if (replayBtn) replayBtn.addEventListener("click", function () { playGoalReplay(false); });
   if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });
   if (resumeSecondHalfBtn) resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf);
-  if (halftimeTacticsBtn) halftimeTacticsBtn.addEventListener("click", function () {
-    if (!engine || engine.statusText !== "Перерыв") return;
-    if (!window.TFTactics || typeof window.TFTactics.openInMatch !== "function") {
-      pushLog("Тактический центр пока недоступен.");
-      return;
-    }
-    if (window.TFTactics.openInMatch() === false) {
-      pushLog("Не удалось открыть тактический центр. Проверь раздел «Тактика».");
-    }
-  });
   if (halftimePanel) {
     halftimePanel.addEventListener("click", function (event) {
       var button = event.target && event.target.closest
