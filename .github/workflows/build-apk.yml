@@ -163,6 +163,8 @@ jobs:
         run: bash scripts/ci/prepare-android-project.sh
       - name: Add TacticForge FM start screen
         run: bash scripts/ci/add-tacticforge-start-screen.sh
+      - name: Verify post-match report rendering
+        run: node diagnostics/test-postmatch-report-ui.js "$ASSETS_DIR/index.html"
       - name: Verify managed match participation protection
         run: |
           set -euo pipefail

@@ -3859,24 +3859,29 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     display: none !important;
   }
 
-  /* Post-match layout: keep scrolling inside the statistics card and reserve a real footer for actions. */
+  /* Keep the report readable on short landscape screens: the page scrolls,
+     while the statistics area always receives a usable viewport of its own. */
   #tf-postmatch-stage:not(.hidden) {
-    overflow:hidden !important;
-    overscroll-behavior:none !important;
+    min-height:0 !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
   }
   #tf-postmatch-stage .tf-postmatch-summary {
     flex:0 0 auto !important;
   }
   #tf-postmatch-stage .tf-postmatch-stats-card {
     display:flex !important;
-    flex:1 1 auto !important;
+    flex:0 0 auto !important;
     flex-direction:column !important;
-    min-height:0 !important;
+    min-height:190px !important;
     overflow:hidden !important;
   }
   #tf-postmatch-stage #tfLiveStats {
-    flex:1 1 auto !important;
-    min-height:0 !important;
+    display:block !important;
+    flex:0 0 auto !important;
+    min-height:150px !important;
+    max-height:42vh !important;
     overflow-x:hidden !important;
     overflow-y:auto !important;
     overscroll-behavior:contain !important;
@@ -3884,12 +3889,26 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     scrollbar-width:thin !important;
   }
   #tf-postmatch-stage .tf-postmatch-actions {
-    position:relative !important;
+    position:sticky !important;
+    bottom:0 !important;
     inset:auto !important;
     flex:0 0 auto !important;
     margin-top:0 !important;
     padding:8px 4px max(8px,env(safe-area-inset-bottom)) !important;
     background:linear-gradient(180deg,#0b1728,#081525) !important;
+  }
+  @media (orientation:landscape) and (max-height:650px) {
+    #tf-postmatch-stage:not(.hidden) { gap:6px !important; }
+    #tf-postmatch-stage .tf-postmatch-summary { padding:8px 9px !important; }
+    #tf-postmatch-stage .tf-postmatch-heading { margin:3px 0 6px !important; font-size:15px !important; }
+    #tf-postmatch-stage .tf-postmatch-score { padding:4px 10px !important; font-size:22px !important; }
+    #tf-postmatch-stage .tf-postmatch-result { margin-top:5px !important; }
+    #tf-postmatch-stage .tf-postmatch-goal-list { margin-top:6px !important; gap:4px !important; }
+    #tf-postmatch-stage .tf-postmatch-goal-replay { min-height:25px !important; padding:4px 7px !important; }
+    #tf-postmatch-stage .tf-postmatch-stats-card { min-height:160px !important; padding:8px 9px !important; }
+    #tf-postmatch-stage #tfLiveStats { min-height:118px !important; max-height:27vh !important; padding-bottom:8px !important; }
+    #tf-postmatch-stage .tf-postmatch-actions { padding:6px 4px max(6px,env(safe-area-inset-bottom)) !important; }
+    #tf-postmatch-stage .tf-postmatch-actions button { min-height:36px !important; padding:6px 10px !important; }
   }
   #tf-live-stage { position:relative !important; }
   #tf-live-stage #tfCmReplay {
@@ -5153,6 +5172,24 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   function renderPostMatchReport(snapshot) {
     if (!snapshot || !snapshot.score || !snapshot.stats || !postMatchStage) return;
+    // Re-resolve the report node at render time. WebView layout transitions can
+    // detach/reparent the initial reference; never silently render an empty card.
+    statsEl = (postMatchStage.querySelector && postMatchStage.querySelector("#tfLiveStats")) ||
+      document.getElementById("tfLiveStats") || statsEl;
+    if (!statsEl && postMatchStage.querySelector) {
+      var reportStatsCard = postMatchStage.querySelector(".tf-postmatch-stats-card");
+      if (reportStatsCard) {
+        statsEl = document.createElement("div");
+        statsEl.id = "tfLiveStats";
+        statsEl.className = "tf-cm-stats tf-postmatch-stats";
+        reportStatsCard.appendChild(statsEl);
+      }
+    }
+    if (statsEl) {
+      statsEl.hidden = false;
+      if (statsEl.removeAttribute) statsEl.removeAttribute("hidden");
+      if (statsEl.setAttribute) statsEl.setAttribute("data-report-ready", "false");
+    }
     var matchOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
     var homeStats = snapshot.stats[matchOrder.homeSide] || {};
     var awayStats = snapshot.stats[matchOrder.awaySide] || {};
@@ -5274,6 +5311,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         '</div>' +
         '<section class="tf-postmatch-pane" data-tf-postmatch-pane="match">' + matchStatsHtml + '</section>' +
         '<section class="tf-postmatch-pane" data-tf-postmatch-pane="players" hidden>' + playerStatsHtml + '</section>';
+      statsEl.setAttribute("data-report-ready", "true");
+      statsEl.setAttribute("aria-label", "Полная статистика матча");
       Array.prototype.forEach.call(statsEl.querySelectorAll("button[data-tf-postmatch-view]"), function (button) {
         button.addEventListener("click", function () {
           var selectedView = button.getAttribute("data-tf-postmatch-view");
