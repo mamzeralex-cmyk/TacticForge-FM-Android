@@ -111,4 +111,10 @@ assert(!rulesMatch.players.some(p=>p.id===rulesAwayDefender.id),'A red-carded pl
 assert(rulesMatch.getSnapshot().matchEvents.some(event=>event.type==='redCard'));
 assert.equal(rulesMatch.getSnapshot().playerStats.find(p=>p.id===rulesAwayDefender.id).yellowCards,2);
 assert.equal(rulesMatch.getSnapshot().playerStats.find(p=>p.id===rulesAwayDefender.id).redCards,1);
+for(let f=0;f<10&&rulesMatch._tfRestart;f++)rulesMatch.update(.05);
+assert(rulesMatch.pendingAction&&rulesMatch.pendingAction.type==='shot'&&rulesMatch.pendingAction._tfPenalty,
+ 'The penalty restart must create an on-target penalty attempt.');
+for(let f=0;f<20&&rulesMatch.score.home===0;f++)rulesMatch.update(.05);
+assert.equal(rulesMatch.score.home,1,'A high-quality penalty against a goalkeeper must be able to score.');
+assert(rulesMatch.getSnapshot().goalReplays.length>=1,'A scored penalty must be added to the goal-replay archive.');
 console.log('MATCH FEATURES TEST PASSED: half-time, goal replays, corners, throw-ins, free kicks, penalties, yellow/red cards and player match statistics.');
