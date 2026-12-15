@@ -1910,7 +1910,7 @@
       (defender.workRate * 0.07) +
       (defender.balance * 0.06);
     var pressureModifier = clamp(((Number(pressureDistance) || 42) - 42) * 0.0012, -0.035, 0.035);
-    var successChance = clamp(0.49 + (attacking - defending) * 0.006 + pressureModifier, 0.18, 0.84);
+    var successChance = clamp(0.555 + (attacking - defending) * 0.0068 + pressureModifier, 0.18, 0.86);
     var moveName = "Финт корпусом";
     if (carrier.dribbling >= 88 && carrier.technique >= 86 && carrier.flair >= 86) {
       moveName = "Эластико";
@@ -1942,6 +1942,7 @@
     ];
     var bestY = candidates[0];
     var bestSpace = -Infinity;
+    var escapeSide = defender.y > carrier.y ? -1 : 1;
     for (var i = 0; i < candidates.length; i += 1) {
       var candidatePoint = { x: targetX, y: candidates[i] };
       var nearestSpace = this.players.filter(function (player) {
@@ -1951,7 +1952,9 @@
       }, 999);
       var boundarySpace = Math.min(candidates[i] - this.padY,
         this.padY + this.pitchHeight - candidates[i]);
-      var laneScore = nearestSpace + boundarySpace * 0.12;
+      var moveSide = candidates[i] < carrier.y ? -1 : 1;
+      var escapeBonus = moveSide === escapeSide ? 18 : 0;
+      var laneScore = nearestSpace + boundarySpace * 0.12 + escapeBonus;
       if (laneScore > bestSpace) {
         bestSpace = laneScore;
         bestY = candidates[i];
@@ -2158,6 +2161,15 @@
       return dist(a, owner) - dist(b, owner);
     })[0] || null;
     var pressureDistance = closestOpponent ? dist(closestOpponent, owner) : 999;
+    // Pick the marker in the carrier's forward lane; a trailing defender must not mask a 1v1 ahead.
+    var dribbleDefender = opponents.filter(function (player) {
+      var forwardGap = directionX * (player.x - owner.x);
+      return forwardGap >= -8 && forwardGap <= 116 &&
+        Math.abs(player.y - owner.y) <= self.pitchHeight * 0.38;
+    }).sort(function (a, b) {
+      return dist(a, owner) - dist(b, owner);
+    })[0] || null;
+    var dribblePressureDistance = dribbleDefender ? dist(dribbleDefender, owner) : 999;
 
     if (owner.role === "GK" && this.dribbleTimer > 0.22) {
       this.performPass(owner);
@@ -2165,45 +2177,44 @@
     }
 
     var activeDribbleBurst = owner.dribbleBurstUntil > this.matchSeconds;
-    if (!activeDribbleBurst && closestOpponent &&
-        pressureDistance >= 18 && pressureDistance <= 96 &&
-        directionX * (closestOpponent.x - owner.x) > -42 &&
+    if (!activeDribbleBurst && dribbleDefender &&
+        dribblePressureDistance >= 18 && dribblePressureDistance <= 104 &&
         this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
         this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
-      // More frequent one-on-ones, still weighted by technique, flair, agility and role.
-      var dribbleRate = 0.0062 +
-        (owner.dribbling - 50) * 0.00005 +
-        (owner.flair - 50) * 0.000027 +
-        (owner.agility - 50) * 0.000018;
+      // Skilled attackers take on an isolated marker; congested lanes favour a pass.
+      var dribbleRate = 0.0093 +
+        (owner.dribbling - 50) * 0.00007 +
+        (owner.flair - 50) * 0.00004 +
+        (owner.agility - 50) * 0.000025;
       var wideOneOnOne = owner.role === "LW" || owner.role === "RW" ||
         owner.role === "LM" || owner.role === "RM";
       if (wideOneOnOne || owner.role === "CAM" || owner.role === "ST") {
-        dribbleRate += wideOneOnOne ? 0.0019 : 0.0015;
+        dribbleRate += wideOneOnOne ? 0.0032 : 0.0024;
       }
       var nearbyDefenderCount = opponents.reduce(function (count, defender) {
-        return count + (dist(defender, owner) < 88 ? 1 : 0);
+        return count + (dist(defender, owner) < 92 ? 1 : 0);
       }, 0);
-      if (wideOneOnOne && pressureDistance > 32 && pressureDistance < 82 &&
-          nearbyDefenderCount <= 2) {
-        dribbleRate *= 1.15;
+      if (wideOneOnOne && dribblePressureDistance > 34 &&
+          dribblePressureDistance < 90 && nearbyDefenderCount <= 2) {
+        dribbleRate *= 1.25;
       }
-      if (nearbyDefenderCount >= 3) dribbleRate *= 0.72;
-      else if (nearbyDefenderCount === 2) dribbleRate *= 0.88;
+      if (nearbyDefenderCount >= 3) dribbleRate *= 0.65;
+      else if (nearbyDefenderCount === 2) dribbleRate *= 0.86;
       var ownerProgress = owner.side === "home"
         ? (owner.x - this.padX) / this.pitchWidth
         : (this.padX + this.pitchWidth - owner.x) / this.pitchWidth;
-      if (ownerProgress > 0.56 && nearbyDefenderCount <= 2) dribbleRate *= 1.06;
+      if (ownerProgress > 0.56 && nearbyDefenderCount <= 2) dribbleRate *= 1.08;
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
         ? this.tactics[owner.side].instructions.attack || {}
         : {};
-      if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.35;
+      if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.25;
       else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
-      dribbleRate = clamp(dribbleRate, 0.0015, 0.016);
+      dribbleRate = clamp(dribbleRate, 0.0015, 0.024);
       var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
       if (Math.random() < dribbleAttemptChance) {
-        this.attemptDribbleMove(owner, closestOpponent, pressureDistance);
+        this.attemptDribbleMove(owner, dribbleDefender, dribblePressureDistance);
         return;
       }
     }
@@ -2737,7 +2748,7 @@
           if(teammate.side!==side||teammate.id===player.id||teammate.role==="GK")continue;
           var awayX=player.x-teammate.x,awayY=player.y-teammate.y;
           var awayDistance=Math.hypot(awayX,awayY);
-          var safeDistance=clamp(self.pitchHeight*0.125,50,58);
+          var safeDistance=clamp(self.pitchHeight*0.135,54,62);
           if(awayDistance>=safeDistance)continue;
           if(awayDistance<0.5){
             var fallbackAngle=playerIndex<otherIndex?Math.PI/2:-Math.PI/2;
@@ -2771,7 +2782,7 @@
   };
 
   MatchEngine.prototype.resolvePlayerOverlaps = function () {
-    var teammateDistance = 31;
+    var teammateDistance = 35;
     var opponentDistance = 31;
     for (var pass = 0; pass < 8; pass += 1) {
       for (var i = 0; i < this.players.length; i += 1) {
@@ -3638,7 +3649,7 @@
     return this._tfAttackPattern;
   };
 
-  MatchEngine.prototype.attackAIversion = "0.27.0-patterned-attacks";
+  MatchEngine.prototype.attackAIversion = "0.28.0-skilled-duels-spacing";
 
     global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";

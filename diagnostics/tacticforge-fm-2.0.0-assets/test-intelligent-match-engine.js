@@ -245,7 +245,7 @@ engine.updatePlayersMovement(1 / 60);
 assert(Math.hypot(
   spacingPair[0].targetX - spacingPair[1].targetX,
   spacingPair[0].targetY - spacingPair[1].targetY
-) > 28, 'Teammates sharing the same space must receive separated movement targets.');
+) > 34, 'Teammates sharing the same space must receive separated movement targets.');
 
 spacingPair[0].x = engine.padX + engine.pitchWidth * 0.56; spacingPair[0].y = engine.padY + engine.pitchHeight * 0.68;
 spacingPair[1].x = engine.padX + engine.pitchWidth * 0.56; spacingPair[1].y = engine.padY + engine.pitchHeight * 0.68;
@@ -942,7 +942,7 @@ assert(saveRate >= 0.65 && saveRate <= 0.90,
   'Goalkeepers must save a realistic share of on-target attempts.');
 assert(goalsPerMatch >= 1.4 && goalsPerMatch <= 3.8,
   'Average scoring must remain within a believable full-match range.');
-assert(dribblesPerMatch >= 3.5 && dribblesPerMatch <= 12,
+assert(dribblesPerMatch >= 4.0 && dribblesPerMatch <= 12,
   'A full match must feature regular but not excessive individual one-on-one dribbling.');
 assert(dribbleSuccessRate >= 0.25 && dribbleSuccessRate <= 0.82,
   'Dribble outcomes must still distinguish technical players from strong defenders.');
@@ -1079,8 +1079,49 @@ assert.equal(finishingProbe.score.home, 0,
 assert.equal(finishingProbe.lastAssistCandidate, null,
   'A saved shot must clear the prior assist candidate before a new possession.');
 
-assert.equal(Engine.prototype.attackAIversion, '0.27.0-patterned-attacks',
+assert.equal(Engine.prototype.attackAIversion, '0.28.0-skilled-duels-spacing',
   'The coordinated-attacking AI version marker must be present.');
+
+const oneOnOneProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Dribble Home', 78), awayPlayers: team('Dribble Away', 74)
+});
+const oneOnOneCarrier = oneOnOneProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+const oneOnOneDefenders = oneOnOneProbe.players.filter((player) =>
+  player.side === 'away' && player.role !== 'GK'
+);
+oneOnOneCarrier.x = oneOnOneProbe.padX + oneOnOneProbe.pitchWidth * 0.48;
+oneOnOneCarrier.y = oneOnOneProbe.padY + oneOnOneProbe.pitchHeight * 0.22;
+oneOnOneProbe.ball.ownerId = oneOnOneCarrier.id;
+oneOnOneProbe.ball.x = oneOnOneCarrier.x;
+oneOnOneProbe.ball.y = oneOnOneCarrier.y;
+oneOnOneDefenders.forEach((player) => {
+  player.x = oneOnOneProbe.padX + oneOnOneProbe.pitchWidth * 0.90;
+  player.y = oneOnOneProbe.padY + oneOnOneProbe.pitchHeight * 0.82;
+});
+const trailingDefender = oneOnOneDefenders[0];
+const forwardDefender = oneOnOneDefenders[1];
+trailingDefender.x = oneOnOneCarrier.x - 18;
+trailingDefender.y = oneOnOneCarrier.y;
+forwardDefender.x = oneOnOneCarrier.x + 52;
+forwardDefender.y = oneOnOneCarrier.y + 8;
+oneOnOneProbe.matchSeconds = 120;
+oneOnOneProbe.dribbleTimer = 0.5;
+oneOnOneProbe.actionCooldown = 0;
+const originalRandomForDribbleProbe = stableMath.random;
+stableMath.random = () => 0;
+let selectedDribbleDefender = null;
+oneOnOneProbe.attemptDribbleMove = (carrier, defender) => {
+  selectedDribbleDefender = defender;
+  return true;
+};
+oneOnOneProbe.updateBall(0.05);
+stableMath.random = originalRandomForDribbleProbe;
+assert.equal(selectedDribbleDefender, forwardDefender,
+  'The dribble AI must select a defender in front even when a closer marker is trailing the carrier.');
 
 // Coordinated attacking patterns must persist through a same-team pass and then rotate.
 const attackPatternProbe = new Engine({
