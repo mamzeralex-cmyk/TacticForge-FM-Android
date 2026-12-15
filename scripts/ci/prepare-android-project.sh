@@ -4075,6 +4075,40 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   .tf-postmatch-player-metrics small { font-size:7.5px !important; }
   .tf-postmatch-player-metrics b { font-size:10.5px !important; }
   .tf-postmatch-goal-replay { white-space:normal !important; text-align:left !important; }
+
+  /* Set-piece, discipline and event timeline presentation. */
+  .tf-postmatch-timeline {
+    margin:12px 0 2px !important;
+    padding:9px !important;
+    border:1px solid rgba(105,157,190,.22) !important;
+    border-radius:8px !important;
+    background:rgba(6,19,32,.72) !important;
+  }
+  .tf-postmatch-timeline-title {
+    margin:0 0 7px !important;
+    color:#83d7c0 !important;
+    font-size:8px !important;
+    font-weight:950 !important;
+    letter-spacing:.12em !important;
+  }
+  .tf-postmatch-event {
+    display:grid !important;
+    grid-template-columns:18px 34px minmax(0,1fr) !important;
+    align-items:start !important;
+    gap:6px !important;
+    padding:6px 2px !important;
+    border-top:1px solid rgba(128,165,190,.12) !important;
+  }
+  .tf-postmatch-event > b { font-size:11px !important; text-align:center !important; }
+  .tf-postmatch-event time { color:#8ea9c0 !important; font-size:8px !important; font-weight:950 !important; font-variant-numeric:tabular-nums !important; }
+  .tf-postmatch-event > span { min-width:0 !important; color:#dce8f2 !important; font-size:8px !important; line-height:1.35 !important; overflow-wrap:anywhere !important; }
+  .tf-postmatch-event small { display:block !important; margin-top:2px !important; color:#7794ad !important; font-size:7px !important; }
+  .tf-event-yellowCard > b { color:#f6d46a !important; }
+  .tf-event-redCard > b { color:#fa7777 !important; }
+  .tf-event-corner > b { color:#87d8c0 !important; }
+  .tf-event-penalty > b,.tf-event-goal > b { color:#85d5f5 !important; }
+  .tf-postmatch-no-events { margin-top:10px !important; padding:8px !important; color:#819bb0 !important; font-size:8px !important; text-align:center !important; }
+  .tf-postmatch-player-metrics { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
 </style>
 
 <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -5334,7 +5368,14 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       ["Сэйвы вратаря", statValue(homeStats, "saves"), statValue(awayStats, "saves"), statValue(homeStats, "saves"), statValue(awayStats, "saves")],
       ["Попытки обводки", homeDribbles, awayDribbles, homeDribbles, awayDribbles],
       ["Успешные обводки", statValue(homeStats, "dribblesCompleted"), statValue(awayStats, "dribblesCompleted"), statValue(homeStats, "dribblesCompleted"), statValue(awayStats, "dribblesCompleted")],
-      ["Потери при обводке", statValue(homeStats, "dribblesLost"), statValue(awayStats, "dribblesLost"), statValue(homeStats, "dribblesLost"), statValue(awayStats, "dribblesLost")]
+      ["Потери при обводке", statValue(homeStats, "dribblesLost"), statValue(awayStats, "dribblesLost"), statValue(homeStats, "dribblesLost"), statValue(awayStats, "dribblesLost")],
+      ["Угловые", statValue(homeStats, "corners"), statValue(awayStats, "corners"), statValue(homeStats, "corners"), statValue(awayStats, "corners")],
+      ["Штрафные", statValue(homeStats, "freeKicks"), statValue(awayStats, "freeKicks"), statValue(homeStats, "freeKicks"), statValue(awayStats, "freeKicks")],
+      ["Ауты", statValue(homeStats, "throwIns"), statValue(awayStats, "throwIns"), statValue(homeStats, "throwIns"), statValue(awayStats, "throwIns")],
+      ["Пенальти", statValue(homeStats, "penalties"), statValue(awayStats, "penalties"), statValue(homeStats, "penalties"), statValue(awayStats, "penalties")],
+      ["Жёлтые карточки", statValue(homeStats, "yellowCards"), statValue(awayStats, "yellowCards"), statValue(homeStats, "yellowCards"), statValue(awayStats, "yellowCards")],
+      ["Красные карточки", statValue(homeStats, "redCards"), statValue(awayStats, "redCards"), statValue(homeStats, "redCards"), statValue(awayStats, "redCards")],
+      ["Фолы", statValue(homeStats, "fouls"), statValue(awayStats, "fouls"), statValue(homeStats, "fouls"), statValue(awayStats, "fouls")]
     ];
     var homeName = matchOrder.homeName || currentClub;
     var awayName = matchOrder.awayName || currentRival.name;
@@ -5394,6 +5435,27 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         quickMetric("УДАРЫ В СТВОР", homeOnTarget, awayOnTarget) +
         quickMetric("ТОЧНОСТЬ ПАСОВ", homePassAccuracy + "%", awayPassAccuracy + "%") +
         '</div>';
+      var matchEvents = Array.isArray(snapshot.matchEvents) ? snapshot.matchEvents : [];
+      function matchEventIcon(type) {
+        return ({
+          goal: "⚽", shot: "◉", save: "🧤", tackle: "✦", interception: "↗",
+          foul: "⚠", corner: "🚩", freeKick: "◉", throwIn: "↗", penalty: "⚽",
+          yellowCard: "🟨", redCard: "🟥"
+        })[type] || "•";
+      }
+      var timelineHtml = matchEvents.length
+        ? '<section class="tf-postmatch-timeline"><div class="tf-postmatch-timeline-title">ХРОНОЛОГИЯ СОБЫТИЙ</div>' +
+          matchEvents.slice(-24).reverse().map(function (event) {
+            var eventTeam = event.side === matchOrder.homeSide ? homeName :
+              (event.side === matchOrder.awaySide ? awayName : "");
+            return '<div class="tf-postmatch-event tf-event-' + escapePlayerText(event.type) + '">' +
+              '<b>' + matchEventIcon(event.type) + '</b><time>' +
+              Math.max(0, Number(event.minute) || 0) + '′</time><span>' +
+              escapePlayerText(event.text || event.type) +
+              (eventTeam ? '<small>' + escapePlayerText(eventTeam) + '</small>' : '') +
+              '</span></div>';
+          }).join("") + '</section>'
+        : '<div class="tf-postmatch-no-events">Ключевые события матча появятся здесь.</div>';
       var matchStatsHtml = quickStatsHtml +
         '<div class="tf-postmatch-stat-head"><span>ПОКАЗАТЕЛЬ</span><span>' +
           escapePlayerText(homeName) + '</span><span>' +
@@ -5406,7 +5468,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
               '<span class="home"><i style="width:' + statBarWidth(row[3], row[4]) + '%"></i></span>' +
               '<span class="away"><i style="width:' + statBarWidth(row[4], row[3]) + '%"></i></span>' +
             '</div></div>';
-        }).join("");
+        }).join("") + timelineHtml;
       function playerMetric(label, value) {
         return '<div><small>' + label + '</small><b>' + value + '</b></div>';
       }
@@ -5430,7 +5492,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
               playerMetric("ОТБОРЫ", Number(player.tackles || 0)) +
               playerMetric("ПЕРЕХВАТЫ", Number(player.interceptions || 0)) +
               playerMetric("СЭЙВЫ", Number(player.saves || 0)) +
-              playerMetric("ОБВОДКИ", Number(player.dribblesCompleted || 0) + "/" + Number(player.dribblesAttempted || 0));
+              playerMetric("ОБВОДКИ", Number(player.dribblesCompleted || 0) + "/" + Number(player.dribblesAttempted || 0)) +
+              playerMetric("ЖК / КК", Number(player.yellowCards || 0) + " / " + Number(player.redCards || 0));
             return '<article class="tf-postmatch-player-card"><div class="tf-postmatch-player-head">' +
               '<div><div class="tf-postmatch-player-name">' + playerName + '</div>' +
               '<small class="tf-postmatch-player-role">' + escapePlayerText(player.role) + '</small></div>' +

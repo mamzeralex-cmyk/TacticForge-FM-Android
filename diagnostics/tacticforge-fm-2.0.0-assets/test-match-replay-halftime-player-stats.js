@@ -71,4 +71,44 @@ assert.equal(match.replayFramesActive,match.goalReplays[0].frames);
 assert.equal(match.lastGoal.side,'away','Selecting an older replay must not overwrite the latest goal.');
 for(let f=0;f<80&&match.replayActive;f++)match.step(.1);
 assert.equal(match.replayActive,false);
-console.log('MATCH FEATURES TEST PASSED: half-time, every goal replay, scorer/assist and individual match statistics.');
+
+// Match rules: corner and throw-in restarts, foul decisions, penalties and discipline.
+const rulesMatch=new Engine({width:1050,height:500});
+const rulesHomeForward=rulesMatch.players.find(p=>p.side==='home'&&p.role==='ST');
+const rulesAwayDefender=rulesMatch.players.find(p=>p.side==='away'&&p.role!=='GK');
+assert(rulesHomeForward&&rulesAwayDefender);
+assert.equal(rulesMatch.awardRestart('corner','home',{x:rulesMatch.padX+rulesMatch.pitchWidth,y:rulesMatch.padY+8},rulesHomeForward.id),true);
+assert.equal(rulesMatch.stats.home.corners,1);
+for(let f=0;f<10&&rulesMatch._tfRestart;f++)rulesMatch.update(.05);
+assert.equal(rulesMatch._tfRestart,null,'A corner must restart play after its short set-piece pause.');
+assert(rulesMatch.pendingAction&&rulesMatch.pendingAction.type==='pass','A corner must be delivered back into play.');
+
+rulesMatch.pendingAction=null;rulesMatch.ball.inFlight=false;rulesMatch.ball.ownerId=rulesAwayDefender.id;
+const savedRandom=Math.random;
+Math.random=()=>0;
+rulesMatch.performPass(rulesAwayDefender);
+Math.random=savedRandom;
+assert(rulesMatch.pendingAction&&rulesMatch.pendingAction._tfThrowIn,'A misplaced pass must be able to cross the touchline.');
+rulesMatch.resolveBallArrival();
+assert.equal(rulesMatch.stats.home.throwIns,1,'The opponent must receive the throw-in after the away side plays the ball out.');
+
+rulesMatch.matchSeconds+=60;
+assert.equal(rulesMatch.awardFoul(rulesAwayDefender,rulesHomeForward,{x:rulesMatch.padX+rulesMatch.pitchWidth*.5,y:rulesMatch.height/2}),true);
+assert.equal(rulesMatch.stats.away.fouls,1);
+assert.equal(rulesMatch.stats.home.freeKicks,1,'A foul outside the penalty area must award a free kick.');
+
+rulesMatch.matchSeconds+=60;
+const homeGoal=rulesMatch.getGoalCenter('home');
+assert.equal(rulesMatch.awardFoul(rulesAwayDefender,rulesHomeForward,{x:homeGoal.x-rulesMatch.pitchWidth*.10,y:rulesMatch.height/2}),true);
+assert.equal(rulesMatch.stats.home.penalties,1,'A foul inside the penalty area must award a penalty.');
+assert.equal(rulesMatch._tfRestart.type,'penalty');
+assert.equal(rulesMatch.awardCard(rulesAwayDefender,'yellow'),true);
+assert.equal(rulesMatch.awardCard(rulesAwayDefender,'yellow'),true);
+assert.equal(rulesMatch.stats.away.yellowCards,2);
+assert.equal(rulesMatch.stats.away.redCards,1,'A second yellow must become a red card.');
+assert.equal(rulesAwayDefender.sentOff,true);
+assert(!rulesMatch.players.some(p=>p.id===rulesAwayDefender.id),'A red-carded player must leave the active pitch.');
+assert(rulesMatch.getSnapshot().matchEvents.some(event=>event.type==='redCard'));
+assert.equal(rulesMatch.getSnapshot().playerStats.find(p=>p.id===rulesAwayDefender.id).yellowCards,2);
+assert.equal(rulesMatch.getSnapshot().playerStats.find(p=>p.id===rulesAwayDefender.id).redCards,1);
+console.log('MATCH FEATURES TEST PASSED: half-time, goal replays, corners, throw-ins, free kicks, penalties, yellow/red cards and player match statistics.');

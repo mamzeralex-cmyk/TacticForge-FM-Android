@@ -2695,7 +2695,423 @@
 
   MatchEngine.prototype.aiVersion = "0.25.0-individual-dribble-skills";
 
-  global.TacticForgeMatchEngine = MatchEngine;
+
+  // Match rules layer: set pieces, fouls, discipline and event history.
+  function tfRulesOtherSide(side) {
+    return side === "home" ? "away" : "home";
+  }
+  function tfRulesEnsureSideStats(engine) {
+    ["home", "away"].forEach(function (side) {
+      if (!engine.stats[side]) return;
+      ["corners", "freeKicks", "throwIns", "penalties", "yellowCards", "redCards", "fouls"].forEach(function (key) {
+        if (!isFinite(Number(engine.stats[side][key]))) engine.stats[side][key] = 0;
+      });
+    });
+  }
+  function tfRulesEnsurePlayerStats(player) {
+    var stats = tfEnsurePlayerMatchStats(player);
+    if (!stats) return null;
+    ["yellowCards", "redCards", "foulsCommitted", "foulsSuffered"].forEach(function (key) {
+      if (!isFinite(Number(stats[key]))) stats[key] = 0;
+    });
+    return stats;
+  }
+  function tfRulesPushEvent(engine, type, side, player, text) {
+    if (!engine.matchEvents) engine.matchEvents = [];
+    var event = {
+      minute: engine.getMinute(),
+      type: String(type || "event"),
+      side: side === "home" || side === "away" ? side : null,
+      playerId: player && player.id ? player.id : null,
+      playerName: player && player.name ? String(player.name) : "",
+      number: player && player.number ? Number(player.number) : null,
+      text: String(text || "")
+    };
+    engine.matchEvents.push(event);
+    if (engine.matchEvents.length > 80) engine.matchEvents.shift();
+    return event;
+  }
+  function tfRulesLegacyEventType(text) {
+    var value = String(text || "");
+    if (value.indexOf("ГОЛ!") >= 0) return "goal";
+    if (value.indexOf("Удар по воротам:") >= 0) return "shot";
+    if (value.indexOf("Сейв вратаря:") >= 0) return "save";
+    if (value.indexOf("Перехват:") >= 0) return "interception";
+    if (value.indexOf("Отбор:") >= 0 || value.indexOf("Потеря после финта:") >= 0) return "tackle";
+    return "";
+  }
+
+  var tfRulesOriginalCreateTeams = MatchEngine.prototype.createTeams;
+  MatchEngine.prototype.createTeams = function (homePlayers, awayPlayers) {
+    tfRulesOriginalCreateTeams.call(this, homePlayers, awayPlayers);
+    tfRulesEnsureSideStats(this);
+    (this.matchPlayers || this.players || []).forEach(tfRulesEnsurePlayerStats);
+    this.matchEvents = [];
+    this._tfRestart = null;
+    this._tfLastFoulAt = -100000;
+  };
+
+  var tfRulesOriginalRecordEvent = MatchEngine.prototype.recordEvent;
+  MatchEngine.prototype.recordEvent = function (text) {
+    if (!this._tfWritingStructuredEvent && this.matchEvents) {
+      var type = tfRulesLegacyEventType(text);
+      if (type) {
+        var value = String(text || "");
+        var roster = this.matchPlayers || this.players || [];
+        var actor = roster.find(function (player) {
+          return player && player.name && value.indexOf(player.name) >= 0;
+        }) || null;
+        tfRulesPushEvent(this, type, actor ? actor.side : null, actor, value);
+      }
+    }
+    return tfRulesOriginalRecordEvent.call(this, text);
+  };
+  MatchEngine.prototype.recordMatchEvent = function (type, side, player, text) {
+    tfRulesPushEvent(this, type, side, player, text);
+    this._tfWritingStructuredEvent = true;
+    try {
+      return tfRulesOriginalRecordEvent.call(this, text);
+    } finally {
+      this._tfWritingStructuredEvent = false;
+    }
+  };
+
+  MatchEngine.prototype.awardRestart = function (type, side, spot, takerId) {
+    var statKeys = {
+      corner: "corners",
+      freeKick: "freeKicks",
+      throwIn: "throwIns",
+      penalty: "penalties"
+    };
+    var statKey = statKeys[type];
+    if (!statKey || (side !== "home" && side !== "away") || this.statusText !== "Матч идёт") return false;
+    tfRulesEnsureSideStats(this);
+    var candidates = this.players.filter(function (player) {
+      return player.side === side && player.role !== "GK" && !player.sentOff;
+    });
+    if (!candidates.length) return false;
+    var taker = candidates.find(function (player) { return player.id === takerId; }) || null;
+    if (!taker) {
+      candidates.sort(function (a, b) {
+        var scoreA = type === "penalty"
+          ? (Number(a.shooting) || 0) * 0.72 + (Number(a.composure) || 0) * 0.28
+          : (type === "freeKick"
+            ? (Number(a.longShots) || 0) * 0.36 + (Number(a.passing) || 0) * 0.34 + (Number(a.shooting) || 0) * 0.30
+            : (Number(a.passing) || 0) * 0.72 + (Number(a.vision) || 0) * 0.28);
+        var scoreB = type === "penalty"
+          ? (Number(b.shooting) || 0) * 0.72 + (Number(b.composure) || 0) * 0.28
+          : (type === "freeKick"
+            ? (Number(b.longShots) || 0) * 0.36 + (Number(b.passing) || 0) * 0.34 + (Number(b.shooting) || 0) * 0.30
+            : (Number(b.passing) || 0) * 0.72 + (Number(b.vision) || 0) * 0.28);
+        return scoreB - scoreA;
+      });
+      taker = candidates[0];
+    }
+    var top = this.padY, bottom = this.padY + this.pitchHeight;
+    var left = this.padX, right = this.padX + this.pitchWidth;
+    var midY = this.height / 2;
+    var point = spot || { x: this.width / 2, y: midY };
+    var restartSpot;
+    if (type === "corner") {
+      var attackingGoal = this.getGoalCenter(side);
+      restartSpot = {
+        x: side === "home" ? right - 8 : left + 8,
+        y: Number(point.y) < midY ? top + 8 : bottom - 8
+      };
+    } else if (type === "throwIn") {
+      restartSpot = {
+        x: clamp(Number(point.x) || this.width / 2, left + 16, right - 16),
+        y: Number(point.y) < midY ? top + 4 : bottom - 4
+      };
+    } else if (type === "penalty") {
+      var goal = this.getGoalCenter(side);
+      restartSpot = {
+        x: goal.x - (side === "home" ? 1 : -1) * this.pitchWidth * 0.115,
+        y: midY
+      };
+    } else {
+      restartSpot = {
+        x: clamp(Number(point.x) || this.width / 2, left + 20, right - 20),
+        y: clamp(Number(point.y) || midY, top + 18, bottom - 18)
+      };
+    }
+    this.stats[side][statKey] += 1;
+    taker.x = restartSpot.x;
+    taker.y = restartSpot.y;
+    taker.targetX = restartSpot.x;
+    taker.targetY = restartSpot.y;
+    this.ball.x = restartSpot.x;
+    this.ball.y = restartSpot.y;
+    this.ball.z = 0;
+    this.ball.ownerId = taker.id;
+    this.ball.passToId = null;
+    this.ball.inFlight = false;
+    this.ball.flightTime = 0;
+    this.ball.startX = restartSpot.x;
+    this.ball.startY = restartSpot.y;
+    this.ball.endX = restartSpot.x;
+    this.ball.endY = restartSpot.y;
+    this.pendingAction = null;
+    this.dribbleTimer = 0;
+    this.actionCooldown = 0;
+    this._tfRestart = {
+      type: type,
+      side: side,
+      takerId: taker.id,
+      spot: restartSpot,
+      waitRemaining: 0.28
+    };
+    var labels = {
+      corner: "Угловой",
+      freeKick: "Штрафной",
+      throwIn: "Аут",
+      penalty: "ПЕНАЛЬТИ"
+    };
+    this.recordMatchEvent(type, side, taker, this.getMinute() + "' " + labels[type] + ": " + taker.name);
+    return true;
+  };
+
+  MatchEngine.prototype.awardCard = function (player, cardType, reason) {
+    if (!player || player.sentOff || (cardType !== "yellow" && cardType !== "red")) return false;
+    tfRulesEnsureSideStats(this);
+    var playerStats = tfRulesEnsurePlayerStats(player);
+    var sideStats = this.stats[player.side];
+    var isSecondYellow = cardType === "yellow" && playerStats.yellowCards >= 1;
+    if (cardType === "yellow") {
+      playerStats.yellowCards += 1;
+      sideStats.yellowCards += 1;
+    }
+    if (cardType === "red" || isSecondYellow) {
+      playerStats.redCards += 1;
+      sideStats.redCards += 1;
+      player.sentOff = true;
+      player.sentOffMinute = this.getMinute();
+      this.players = this.players.filter(function (active) { return active.id !== player.id; });
+      var redText = isSecondYellow
+        ? this.getMinute() + "' Вторая жёлтая и красная карточка: " + player.name + " удалён с поля"
+        : this.getMinute() + "' КРАСНАЯ КАРТОЧКА: " + player.name + " удалён с поля";
+      this.recordMatchEvent("redCard", player.side, player, redText + (reason ? " · " + reason : ""));
+      return true;
+    }
+    var yellowText = this.getMinute() + "' ЖЁЛТАЯ КАРТОЧКА: " + player.name;
+    this.recordMatchEvent("yellowCard", player.side, player, yellowText + (reason ? " · " + reason : ""));
+    return true;
+  };
+
+  MatchEngine.prototype.awardFoul = function (offender, fouledPlayer, spot) {
+    if (!offender || !fouledPlayer || offender.side === fouledPlayer.side ||
+        this.statusText !== "Матч идёт") return false;
+    if (this.matchSeconds - (this._tfLastFoulAt || -100000) < 30) return false;
+    this._tfLastFoulAt = this.matchSeconds;
+    tfRulesEnsureSideStats(this);
+    var point = spot || { x: fouledPlayer.x, y: fouledPlayer.y };
+    var offenderStats = tfRulesEnsurePlayerStats(offender);
+    var victimStats = tfRulesEnsurePlayerStats(fouledPlayer);
+    this.stats[offender.side].fouls += 1;
+    offenderStats.foulsCommitted += 1;
+    victimStats.foulsSuffered += 1;
+    this.recordMatchEvent("foul", offender.side, offender,
+      this.getMinute() + "' Фол: " + offender.name + " нарушил правила на " + fouledPlayer.name);
+    var targetGoal = this.getGoalCenter(fouledPlayer.side);
+    var inPenaltyArea = Math.abs(point.x - targetGoal.x) <= this.pitchWidth * 0.16 &&
+      Math.abs(point.y - this.height / 2) <= this.pitchHeight * 0.25;
+    if (inPenaltyArea) {
+      this.awardRestart("penalty", fouledPlayer.side, point);
+    } else {
+      this.awardRestart("freeKick", fouledPlayer.side, point);
+    }
+    var cardRoll = Math.random();
+    if (cardRoll < 0.17) this.awardCard(offender, "yellow", "Фол");
+    else if (cardRoll < 0.18) this.awardCard(offender, "red", "Серьёзное нарушение");
+    return true;
+  };
+
+  var tfRulesOriginalSubstitute = MatchEngine.prototype.substitutePlayer;
+  MatchEngine.prototype.substitutePlayer = function (side, outgoingId, incoming) {
+    var result = tfRulesOriginalSubstitute.call(this, side, outgoingId, incoming);
+    if (result) (this.matchPlayers || this.players || []).forEach(tfRulesEnsurePlayerStats);
+    return result;
+  };
+
+  var tfRulesOriginalGetSnapshot = MatchEngine.prototype.getSnapshot;
+  MatchEngine.prototype.getSnapshot = function () {
+    var snapshot = tfRulesOriginalGetSnapshot.call(this);
+    tfRulesEnsureSideStats(this);
+    ["home", "away"].forEach(function (side) {
+      var target = snapshot.stats[side];
+      var source = this.stats[side];
+      ["corners", "freeKicks", "throwIns", "penalties", "yellowCards", "redCards", "fouls"].forEach(function (key) {
+        target[key] = Math.max(0, Number(source[key]) || 0);
+      });
+    }, this);
+    var roster = this.matchPlayers || this.players || [];
+    snapshot.playerStats = (snapshot.playerStats || []).map(function (row) {
+      var player = roster.find(function (candidate) { return candidate.id === row.id; });
+      if (!player) return row;
+      var stats = tfRulesEnsurePlayerStats(player);
+      row.yellowCards = stats.yellowCards;
+      row.redCards = stats.redCards;
+      row.foulsCommitted = stats.foulsCommitted;
+      row.foulsSuffered = stats.foulsSuffered;
+      row.sentOff = !!player.sentOff;
+      row.rating = Number(clamp(Number(row.rating) - stats.yellowCards * 0.22 -
+        stats.redCards * 1.35 - stats.foulsCommitted * 0.025, 4.0, 10).toFixed(1));
+      return row;
+    });
+    snapshot.matchEvents = (this.matchEvents || []).map(function (event) {
+      return Object.assign({}, event);
+    });
+    return snapshot;
+  };
+
+  var tfRulesOriginalAttemptDribble = MatchEngine.prototype.attemptDribbleMove;
+  MatchEngine.prototype.attemptDribbleMove = function (carrier, defender, pressureDistance) {
+    var result = tfRulesOriginalAttemptDribble.call(this, carrier, defender, pressureDistance);
+    if (result && carrier && defender && this.ball.ownerId === defender.id &&
+        this.statusText === "Матч идёт" && Math.random() < 0.20) {
+      this.awardFoul(defender, carrier, { x: carrier.x, y: carrier.y });
+    }
+    return result;
+  };
+
+  var tfRulesOriginalPerformPass = MatchEngine.prototype.performPass;
+  MatchEngine.prototype.performPass = function (passer) {
+    var result = tfRulesOriginalPerformPass.call(this, passer);
+    var action = this.pendingAction;
+    if (action && action.type === "pass" && action.target && passer && !action._tfThrowIn) {
+      var skill = (Number(passer.passing) || 70) * 0.72 + (Number(passer.vision) || 70) * 0.28;
+      var opponents = this.players.filter(function (player) {
+        return player.side !== passer.side && player.role !== "GK";
+      });
+      var pressure = opponents.reduce(function (nearest, player) {
+        return Math.min(nearest, dist(player, passer));
+      }, 999);
+      var nearTouchline = Math.min(action.target.y - this.padY,
+        this.padY + this.pitchHeight - action.target.y) < this.pitchHeight * 0.22;
+      var errorChance = clamp(0.012 + Math.max(0, 70 - skill) * 0.00035 +
+        (pressure < 38 ? 0.006 : 0) + (nearTouchline ? 0.004 : 0), 0.008, 0.035);
+      if (Math.random() < errorChance) {
+        var upperLine = action.target.y < this.height / 2;
+        var edgeY = upperLine ? this.padY - 7 : this.padY + this.pitchHeight + 7;
+        action._tfThrowIn = {
+          spot: {
+            x: clamp(action.target.x, this.padX + 16, this.padX + this.pitchWidth - 16),
+            y: upperLine ? this.padY + 4 : this.padY + this.pitchHeight - 4
+          }
+        };
+        action.to.y = edgeY;
+        this.ball.endY = edgeY;
+      }
+    }
+    return result;
+  };
+
+  var tfRulesOriginalResolveBallArrival = MatchEngine.prototype.resolveBallArrival;
+  MatchEngine.prototype.resolveBallArrival = function () {
+    var action = this.pendingAction;
+    if (action && action.type === "pass" && action._tfThrowIn) {
+      this.pendingAction = null;
+      this.ball.inFlight = false;
+      this.ball.z = 0;
+      this.ball.arcHeight = 0;
+      this.ball.passToId = null;
+      var throwInSide = action.passer ? tfRulesOtherSide(action.passer.side) : "home";
+      this.awardRestart("throwIn", throwInSide, action._tfThrowIn.spot);
+      return;
+    }
+    var savesBefore = this.stats.home.saves + this.stats.away.saves;
+    var penaltyKeeper = action && action._tfPenalty
+      ? (action.gk || this.players.find(function (player) {
+          return player.side === action.defendingSide && player.role === "GK";
+        }))
+      : null;
+    var oldKeeperSkill = penaltyKeeper ? penaltyKeeper.gkSkill : null;
+    var oldKeeperPositioning = penaltyKeeper ? penaltyKeeper.positioning : null;
+    if (penaltyKeeper) {
+      // A penalty remains dangerous: the keeper still has a save chance, but not a routine-shot rate.
+      penaltyKeeper.gkSkill = -35;
+      penaltyKeeper.positioning = -35;
+    }
+    var result;
+    try {
+      result = tfRulesOriginalResolveBallArrival.call(this);
+    } finally {
+      if (penaltyKeeper) {
+        penaltyKeeper.gkSkill = oldKeeperSkill;
+        penaltyKeeper.positioning = oldKeeperPositioning;
+      }
+    }
+    var savesAfter = this.stats.home.saves + this.stats.away.saves;
+    if (action && action.type === "shot" && action.shooter && savesAfter > savesBefore &&
+        Math.random() < 0.30 && this.statusText === "Матч идёт") {
+      var cornerSide = action.shooter.side;
+      this.awardRestart("corner", cornerSide, {
+        x: this.getGoalCenter(cornerSide).x,
+        y: Math.random() < 0.5 ? this.padY + 8 : this.padY + this.pitchHeight - 8
+      });
+    }
+    return result;
+  };
+
+  var tfRulesOriginalUpdate = MatchEngine.prototype.update;
+  MatchEngine.prototype.update = function (dt) {
+    var restart = this._tfRestart;
+    if (restart && this.statusText === "Матч идёт" && !this.replayActive) {
+      var safeDt = clamp(dt === undefined ? 1 / 60 : Number(dt), 0.001, 0.05);
+      restart.waitRemaining = Math.max(0, restart.waitRemaining - safeDt);
+      if (restart.waitRemaining > 0) return;
+      this._tfRestart = null;
+      var taker = this.getPlayerById(restart.takerId);
+      if (!taker) {
+        taker = this.players.find(function (player) {
+          return player.side === restart.side && player.role !== "GK";
+        }) || null;
+      }
+      if (!taker) return;
+      this.ball.ownerId = taker.id;
+      this.ball.x = restart.spot.x;
+      this.ball.y = restart.spot.y;
+      this.actionCooldown = 0;
+      this.dribbleTimer = 0;
+      if (restart.type === "penalty") {
+        var sideOnTargetBefore = this.stats[restart.side].onTarget;
+        this.performShot(taker);
+        var penaltyAction = this.pendingAction;
+        if (penaltyAction && penaltyAction.type === "shot") {
+          if (this.stats[restart.side].onTarget === sideOnTargetBefore) {
+            this.stats[restart.side].onTarget += 1;
+            tfRulesEnsurePlayerStats(taker).shotsOnTarget += 1;
+          }
+          var penaltyGoal = this.getGoalCenter(restart.side);
+          var penaltyOffset = (Math.random() - 0.5) * this.goalHalfHeight * 1.10;
+          var penaltyTarget = {
+            x: penaltyGoal.x,
+            y: clamp(this.height / 2 + penaltyOffset,
+              this.height / 2 - this.goalHalfHeight * 0.82,
+              this.height / 2 + this.goalHalfHeight * 0.82)
+          };
+          penaltyAction.to = penaltyTarget;
+          penaltyAction.onTarget = true;
+          penaltyAction.quality = 1;
+          penaltyAction._tfPenalty = true;
+          this.ball.endX = penaltyTarget.x;
+          this.ball.endY = penaltyTarget.y;
+        }
+        return;
+      }
+      if (restart.type === "freeKick" &&
+          dist(taker, this.getGoalCenter(restart.side)) < this.pitchWidth * 0.27 &&
+          Math.random() < 0.28) {
+        this.performShot(taker);
+        return;
+      }
+      this.performPass(taker);
+      return;
+    }
+    return tfRulesOriginalUpdate.call(this, dt);
+  };
+
+    global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;

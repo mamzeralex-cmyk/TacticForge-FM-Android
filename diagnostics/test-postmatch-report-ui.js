@@ -139,11 +139,13 @@ const snapshot = {
   stats: {
     home: {
       possession: 52, shots: 14, onTarget: 6, offTarget: 8, passes: 350,
-      saves: 4, dribblesAttempted: 10, dribblesCompleted: 6, dribblesLost: 4
+      saves: 4, dribblesAttempted: 10, dribblesCompleted: 6, dribblesLost: 4,
+      corners: 5, freeKicks: 8, throwIns: 9, penalties: 1, yellowCards: 2, redCards: 0, fouls: 7
     },
     away: {
       possession: 48, shots: 12, onTarget: 5, offTarget: 7, passes: 320,
-      saves: 4, dribblesAttempted: 8, dribblesCompleted: 5, dribblesLost: 3
+      saves: 4, dribblesAttempted: 8, dribblesCompleted: 5, dribblesLost: 3,
+      corners: 3, freeKicks: 6, throwIns: 8, penalties: 0, yellowCards: 1, redCards: 1, fouls: 5
     }
   },
   goalReplays: [
@@ -155,14 +157,20 @@ const snapshot = {
       side: "away", number: 9, name: "Brighton Striker", role: "ST", rating: 7.8,
       goals: 1, assists: 0, shots: 4, shotsOnTarget: 2, completedPasses: 18,
       passes: 24, tackles: 1, interceptions: 2, saves: 0,
-      dribblesCompleted: 2, dribblesAttempted: 3
+      dribblesCompleted: 2, dribblesAttempted: 3, yellowCards: 1, redCards: 0
     },
     {
       side: "home", number: 10, name: "Arsenal Forward", role: "ST", rating: 7.6,
       goals: 1, assists: 0, shots: 3, shotsOnTarget: 2, completedPasses: 21,
       passes: 27, tackles: 0, interceptions: 1, saves: 0,
-      dribblesCompleted: 3, dribblesAttempted: 4
+      dribblesCompleted: 3, dribblesAttempted: 4, yellowCards: 0, redCards: 0
     }
+  ],
+  matchEvents: [
+    { type: "corner", side: "home", minute: 12, text: "12' Угловой: Arsenal" },
+    { type: "freeKick", side: "away", minute: 34, text: "34' Штрафной: Brighton" },
+    { type: "yellowCard", side: "away", minute: 58, text: "58' ЖЁЛТАЯ КАРТОЧКА: Brighton Striker" },
+    { type: "redCard", side: "away", minute: 76, text: "76' КРАСНАЯ КАРТОЧКА: Brighton Striker" }
   ]
 };
 context.__renderReport(snapshot);
@@ -192,8 +200,20 @@ assert.ok(statsEl.innerHTML.includes('data-tf-postmatch-view="players"'),
 assert.ok(statsEl.innerHTML.includes('data-tf-postmatch-pane="match"') &&
   !statsEl.innerHTML.includes('data-tf-postmatch-pane="match" hidden'),
   "The team-match statistics pane must be visible by default.");
-assert.equal(count(statsEl.innerHTML, 'class="tf-postmatch-stat-row"'), 9,
-  "All nine team statistics must be rendered.");
+assert.equal(count(statsEl.innerHTML, 'class="tf-postmatch-stat-row"'), 16,
+  "All sixteen team statistics, including set pieces and discipline, must be rendered.");
+assert.ok(statsEl.innerHTML.includes("Угловые") && statsEl.innerHTML.includes("Штрафные") &&
+  statsEl.innerHTML.includes("Ауты") && statsEl.innerHTML.includes("Пенальти") &&
+  statsEl.innerHTML.includes("Жёлтые карточки") && statsEl.innerHTML.includes("Красные карточки"),
+  "The team report must include every requested set-piece and discipline metric.");
+assert.ok(statsEl.innerHTML.includes("tf-postmatch-timeline") &&
+  statsEl.innerHTML.includes("ХРОНОЛОГИЯ СОБЫТИЙ") &&
+  statsEl.innerHTML.includes("КРАСНАЯ КАРТОЧКА"),
+  "The match report must render its structured event timeline.");
+assert.equal(count(statsEl.innerHTML, 'class="tf-postmatch-stat-bars"'), 16,
+  "All match metrics must retain their team comparison bars.");
+assert.ok(statsEl.innerHTML.includes("ЖК / КК"),
+  "Individual player cards must show yellow and red card totals.");
 assert.ok(statsEl.innerHTML.includes("Brighton &amp; Hove Albion") &&
   statsEl.innerHTML.includes("Arsenal"),
   "The displayed home/away headings must follow the actual fixture order.");
