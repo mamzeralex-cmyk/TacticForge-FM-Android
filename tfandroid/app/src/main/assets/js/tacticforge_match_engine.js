@@ -1761,18 +1761,20 @@
       passType: passType, moveName: passLabel
     });
 
+    var targetAttackProgress = target.side === "home"
+      ? (to.x - this.padX) / this.pitchWidth
+      : (this.padX + this.pitchWidth - to.x) / this.pitchWidth;
+    var breaksIntoFinalThird = targetAttackProgress >= 0.66;
+    if (passType === "through" && breaksIntoFinalThird &&
+        option.openSpace > 35 && option.laneClear) {
+      passLabel = "Проникающая передача — пас вразрез";
+    }
     if (passLabel) {
       this.recordEvent(this.getMinute() + "' " + passLabel + ": " +
         passer.name + " → " + target.name);
-    } else {
-      var targetAttackProgress = target.side === "home"
-        ? (to.x - this.padX) / this.pitchWidth
-        : (this.padX + this.pitchWidth - to.x) / this.pitchWidth;
-      var breaksIntoFinalThird = targetAttackProgress >= 0.66;
-      if (option.forwardGain > Math.max(86, this.pitchWidth * 0.105) &&
-          option.openSpace > 35 && option.laneClear && breaksIntoFinalThird) {
-        this.recordEvent(this.getMinute() + "' Проникающая передача: " + passer.name);
-      }
+    } else if (option.forwardGain > Math.max(86, this.pitchWidth * 0.105) &&
+        option.openSpace > 35 && option.laneClear && breaksIntoFinalThird) {
+      this.recordEvent(this.getMinute() + "' Проникающая передача: " + passer.name);
     }
     return true;
   };
