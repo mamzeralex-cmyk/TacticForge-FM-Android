@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../../..");
-const workflow = fs.readFileSync(path.join(root, ".github/workflows/build-apk.yml"), "utf8");
+const workflow = fs.readFileSync(path.join(root, "scripts/ci/prepare-android-project.sh"), "utf8");
 const tacticsSource = fs.readFileSync(path.join(root, "diagnostics/recovered-2.5.1/assets/tf-tactics.js"), "utf8");
 
 function requireIndex(source, marker, fromIndex) {
