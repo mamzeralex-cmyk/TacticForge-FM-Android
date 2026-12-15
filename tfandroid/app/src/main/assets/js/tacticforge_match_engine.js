@@ -2882,6 +2882,7 @@
   MatchEngine.prototype.resumeSecondHalf=function(){
     if(!this.halftimeReached||this.secondHalf||this.statusText!=="Перерыв")return false;
     this.secondHalf=true;this.statusText="Матч идёт";
+    this.lastAssistCandidate=null;this._tfWallRun=null;this._tfAttackPattern=null;
     this.resetPositionsForKickoff("away");this.actionCooldown=.55;
     this.recordEvent("Начался второй тайм");return true;
   };
@@ -2927,9 +2928,13 @@
     var oldHomeSaves=this.stats.home.saves,oldAwaySaves=this.stats.away.saves;
     var replayBeforeGoal=this.captureReplayFrame(),oldEvent=this.lastEvent;
     tfOriginalResolveBallArrivalWithMatchStats.call(this);
-    if(action&&action.type==="pass"&&action.passer&&action.target&&this.ball.ownerId===action.target.id){
-      tfEnsurePlayerMatchStats(action.passer).completedPasses+=1;
-      this.lastAssistCandidate={side:action.passer.side,player:action.passer,matchSeconds:this.matchSeconds};
+    if(action&&action.type==="pass"&&action.passer&&action.target){
+      if(this.ball.ownerId===action.target.id){
+        tfEnsurePlayerMatchStats(action.passer).completedPasses+=1;
+        this.lastAssistCandidate={side:action.passer.side,player:action.passer,matchSeconds:this.matchSeconds};
+      }else if(this.lastAssistCandidate&&this.lastAssistCandidate.side===action.passer.side){
+        this.lastAssistCandidate=null;
+      }
     }
     var saveDelta=(this.stats.home.saves-oldHomeSaves)+(this.stats.away.saves-oldAwaySaves);
     if(saveDelta>0&&action&&action.type==="shot"){
@@ -2956,6 +2961,9 @@
       this.goalReplays=this.goalReplays||[];
       this.goalReplays.push({goal:Object.assign({},goalReplayInfo),frames:goalReplayFrames.slice()});
       if(this.goalReplays.length>12)this.goalReplays.shift();
+      this.lastAssistCandidate=null;
+    }else if(action&&action.type==="shot"){
+      // A saved or missed shot ends the previous assist opportunity.
       this.lastAssistCandidate=null;
     }
     if(this.lastEvent!==oldEvent&&this.ball.ownerId){
@@ -3139,6 +3147,9 @@
       };
     }
     this.stats[side][statKey] += 1;
+    this.lastAssistCandidate = null;
+    this._tfWallRun = null;
+    this._tfAttackPattern = null;
     taker.x = restartSpot.x;
     taker.y = restartSpot.y;
     taker.targetX = restartSpot.x;
@@ -3273,6 +3284,11 @@
     var result;
     result = tfRulesOriginalUpdateBallWithFoulDetection.call(this, dt);
     var currentOwner = this.getPlayerById(this.ball.ownerId);
+    if (previousOwner && currentOwner && previousOwner.side !== currentOwner.side) {
+      this.lastAssistCandidate = null;
+      this._tfWallRun = null;
+      this._tfAttackPattern = null;
+    }
     var eventText = String(this.lastEvent || "");
     var isTackle = eventText.indexOf("Отбор:") >= 0 ||
       eventText.indexOf("Потеря после финта:") >= 0;
@@ -3319,6 +3335,9 @@
   MatchEngine.prototype.resolveBallArrival = function () {
     var action = this.pendingAction;
     if (action && action.type === "pass" && action._tfThrowIn) {
+      this.lastAssistCandidate = null;
+      this._tfWallRun = null;
+      this._tfAttackPattern = null;
       this.pendingAction = null;
       this.ball.inFlight = false;
       this.ball.z = 0;

@@ -736,9 +736,14 @@ interceptor.x = 520; interceptor.y = 250;
 interceptionProbe.pendingAction = {
   type: 'pass', passer: interceptionPasser, target: interceptionTarget
 };
+interceptionProbe.lastAssistCandidate = {
+  side: 'home', player: interceptionPasser, matchSeconds: interceptionProbe.matchSeconds
+};
 interceptionProbe.resolveBallArrival();
 assert.equal(interceptionProbe.ball.ownerId, interceptor.id,
   'A defender positioned on the passing lane must be able to intercept a poor pass.');
+assert.equal(interceptionProbe.lastAssistCandidate, null,
+  'An intercepted pass must clear a previous assist candidate from the lost possession.');
 
 engine.performPass(passer);
 assert(engine.ball.inFlight, 'A selected pass should enter the ball-flight state.');
@@ -1054,6 +1059,9 @@ finishingProbe.ball.x = finishingShooter.x;
 finishingProbe.ball.y = finishingShooter.y;
 finishingKeeper.gkSkill = 90;
 finishingKeeper.positioning = 90;
+finishingProbe.lastAssistCandidate = {
+  side: 'home', player: finishingShooter, matchSeconds: finishingProbe.matchSeconds
+};
 finishingProbe.performShot(finishingShooter);
 const finishingAction = finishingProbe.pendingAction;
 assert(finishingAction && finishingAction.quality >= 0.08 && finishingAction.quality <= 1,
@@ -1066,6 +1074,8 @@ assert.equal(finishingProbe.stats.away.saves, 1,
   'A well-positioned high-quality goalkeeper must be able to save an on-target shot.');
 assert.equal(finishingProbe.score.home, 0,
   'A saved shot must not be recorded as a goal.');
+assert.equal(finishingProbe.lastAssistCandidate, null,
+  'A saved shot must clear the prior assist candidate before a new possession.');
 
 assert.equal(Engine.prototype.attackAIversion, '0.26.0-coordinated-attacks',
   'The coordinated-attacking AI version marker must be present.');
