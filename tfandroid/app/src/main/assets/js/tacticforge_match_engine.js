@@ -2974,13 +2974,23 @@
     }
   };
 
-  var tfRulesOriginalAttemptDribble = MatchEngine.prototype.attemptDribbleMove;
-  MatchEngine.prototype.attemptDribbleMove = function (carrier, defender, pressureDistance) {
-    var result = tfRulesOriginalAttemptDribble.call(this, carrier, defender, pressureDistance);
-    if (this._tfLiveDecisionActive && result && carrier && defender &&
-        this.ball.ownerId === defender.id && this.statusText === "Матч идёт" &&
-        Math.random() < 0.20) {
-      this.awardFoul(defender, carrier, { x: carrier.x, y: carrier.y });
+  var tfRulesOriginalUpdateBall = MatchEngine.prototype.updateBall;
+  MatchEngine.prototype.updateBall = function (dt) {
+    var previousOwner = this.getPlayerById(this.ball.ownerId);
+    this._tfLiveDecisionActive = true;
+    var result;
+    try {
+      result = tfRulesOriginalUpdateBall.call(this, dt);
+    } finally {
+      this._tfLiveDecisionActive = false;
+    }
+    var currentOwner = this.getPlayerById(this.ball.ownerId);
+    var eventText = String(this.lastEvent || "");
+    var isTackle = eventText.indexOf("Отбор:") >= 0 ||
+      eventText.indexOf("Потеря после финта:") >= 0;
+    if (previousOwner && currentOwner && previousOwner.side !== currentOwner.side &&
+        isTackle && this.statusText === "Матч идёт" && Math.random() < 0.30) {
+      this.awardFoul(currentOwner, previousOwner, { x: previousOwner.x, y: previousOwner.y });
     }
     return result;
   };
@@ -2999,8 +3009,8 @@
       }, 999);
       var nearTouchline = Math.min(action.target.y - this.padY,
         this.padY + this.pitchHeight - action.target.y) < this.pitchHeight * 0.22;
-      var errorChance = clamp(0.012 + Math.max(0, 70 - skill) * 0.00035 +
-        (pressure < 38 ? 0.006 : 0) + (nearTouchline ? 0.004 : 0), 0.008, 0.035);
+      var errorChance = clamp(0.022 + Math.max(0, 72 - skill) * 0.00040 +
+        (pressure < 38 ? 0.008 : 0) + (nearTouchline ? 0.006 : 0), 0.015, 0.052);
       if (Math.random() < errorChance) {
         var upperLine = action.target.y < this.height / 2;
         var edgeY = upperLine ? this.padY - 7 : this.padY + this.pitchHeight + 7;
