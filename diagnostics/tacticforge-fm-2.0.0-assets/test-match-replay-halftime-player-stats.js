@@ -210,6 +210,9 @@ assert(delayedStatsEl.innerHTML.includes('48% <i>—</i> 52%'),
  'The replacement halftime panel must receive the first-half statistics values.');
 assert.equal(delayedStatsEl.getAttribute('data-render-ready'),'true');
 halftimeNodes.tfHalftimePanel=currentHalftimePanel;
+halftimeNodes.tfHalftimeScore=currentScoreEl;
+halftimeNodes.tfHalftimeStats=currentStatsEl;
+halftimeNodes.tfHalftimePlanStatus=currentStatusEl;
 summaryContext.__showHalftimePanel();
 
 const originalHalftimeSnapshot=summaryContext.engine.getSnapshot;
