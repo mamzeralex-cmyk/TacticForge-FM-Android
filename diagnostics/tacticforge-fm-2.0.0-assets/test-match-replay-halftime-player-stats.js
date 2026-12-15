@@ -80,7 +80,7 @@ const summaryContext={
 };
 vm.createContext(summaryContext);
 vm.runInContext(workflow.slice(halfRenderStart,halfRenderEnd)+
- '\\nthis.__showHalftimePanel=showHalftimePanel;',summaryContext);
+ '\nthis.__showHalftimePanel=showHalftimePanel;',summaryContext);
 summaryContext.__showHalftimePanel();
 assert.equal(summaryContext.halftimeScoreEl.textContent,'Leeds United 0 : 1 Arsenal');
 assert(summaryContext.halftimeStatsEl.innerHTML.includes('Владение')&&
@@ -124,7 +124,7 @@ const tacticContext={
 };
 vm.createContext(tacticContext);
 vm.runInContext(workflow.slice(tacticStart,tacticEnd)+
- '\\nthis.__selectHalftimeMentality=selectHalftimeMentality;',tacticContext);
+ '\nthis.__selectHalftimeMentality=selectHalftimeMentality;',tacticContext);
 assert.equal(tacticContext.__selectHalftimeMentality('attacking'),true);
 assert.equal(tacticContext.liveMentalityEl.value,'attacking');
 assert.equal(applied.length,1);
