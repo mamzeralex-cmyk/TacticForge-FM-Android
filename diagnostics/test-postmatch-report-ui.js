@@ -221,7 +221,7 @@ assert.ok(statsEl.innerHTML.includes("Brighton Striker") &&
 assert.equal(goalList.children.length, 3,
   "The report must show the replay heading and both scored goals.");
 
-const reportCssStart = html.lastIndexOf("/* Keep the report readable on short landscape screens:");
+const reportCssStart = html.lastIndexOf("/* The report page owns scrolling;");
 assert.ok(reportCssStart >= 0, "The final non-collapsing post-match CSS override is missing.");
 const reportCssEnd = html.indexOf("</style>", reportCssStart);
 const reportCss = html.slice(reportCssStart, reportCssEnd);

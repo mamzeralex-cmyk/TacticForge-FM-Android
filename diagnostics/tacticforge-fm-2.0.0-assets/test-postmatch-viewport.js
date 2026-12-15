@@ -62,8 +62,9 @@ assert(layoutCss.includes('#tf-live-stage #tfLiveControlDrawer[open] {') &&
   layoutCss.includes('max-height:calc(100vh - 88px) !important;'),
   'The expanded live tactics drawer must be compact and scrollable on short landscape screens.');
 assert(layoutCss.includes('#tf-postmatch-stage:not(.hidden) {') &&
-  layoutCss.includes('overflow-y:auto !important;'),
-  'The post-match page must remain the single scroll container.');
+  layoutCss.includes('overflow-y:auto !important;') &&
+  layoutCss.includes('overscroll-behavior:contain !important;'),
+  'The post-match page must remain the single scroll container with contained touch scrolling.');
 assert(layoutCss.includes('#tf-postmatch-stage .tf-postmatch-stats-card {') &&
   layoutCss.includes('overflow:visible !important;'),
   'The statistics card must not clip its sticky tab strip.');

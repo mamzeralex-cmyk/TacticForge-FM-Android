@@ -7369,6 +7369,12 @@ if index_path.is_file():
 
     landscape_polish_css = r"""
   /* TacticForge landscape readability pass: compact tactics and a single report scroll root. */
+  #tf-postmatch-stage:not(.hidden) {
+    min-height:0 !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+  }
   #tf-live-stage #tfLiveControlDrawer[open] {
     position:absolute !important;
     top:0 !important;
