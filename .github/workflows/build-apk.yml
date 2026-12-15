@@ -286,6 +286,9 @@ jobs:
               teamNumberColors: { home: "#ffffff", away: "#ffffff" }
             },
             running: true,
+            replayPlaybackActive: false,
+            replayBtn: null,
+            postMatchReplayBtn: null,
             pushLog() {},
             fx: null
           };
