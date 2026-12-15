@@ -2463,9 +2463,9 @@
     tfOriginalCreateTeamsWithMatchStats.call(this,homePlayers,awayPlayers);
     this.players.forEach(tfEnsurePlayerMatchStats);
     this.matchPlayers=this.players.slice();
-    this.replayHistory=[];this.lastGoalReplay=[];this.lastGoal=null;
+    this.replayHistory=[];this.lastGoalReplay=[];this.lastGoal=null;this.goalReplays=[];
     this.replayCaptureAccumulator=0;this.replayFrameInterval=0.10;
-    this.replayActive=false;this.replayElapsed=0;this.replayFrameIndex=0;
+    this.replayActive=false;this.replayElapsed=0;this.replayFrameIndex=0;this.replayFramesActive=null;
     this.halftimeReached=false;this.secondHalf=false;this.lastAssistCandidate=null;
     this.recordReplayFrame();
   };
@@ -2499,6 +2499,9 @@
     });
     snapshot.hasGoalReplay=!!(this.lastGoalReplay&&this.lastGoalReplay.length>1);
     snapshot.lastGoal=this.lastGoal?Object.assign({},this.lastGoal):null;
+    snapshot.goalReplays=(this.goalReplays||[]).map(function(item,index){
+      return {index:index,minute:item.goal.minute,side:item.goal.side,scorer:item.goal.scorer,assist:item.goal.assist||""};
+    });
     snapshot.isSecondHalf=this.secondHalf===true;
     return snapshot;
   };
@@ -2598,8 +2601,13 @@
       }
       var frames=(this.replayHistory||[]).slice();frames.push(replayBeforeGoal);
       if(frames.length<2)frames.unshift(replayBeforeGoal);
-      this.lastGoalReplay=frames.slice(-36);
-      this.lastGoal={minute:this.getMinute(),side:scoredSide,scorer:action.shooter.name,assist:assistName};
+      var goalReplayFrames=frames.slice(-36);
+      var goalReplayInfo={minute:this.getMinute(),side:scoredSide,scorer:action.shooter.name,assist:assistName};
+      this.lastGoalReplay=goalReplayFrames;
+      this.lastGoal=goalReplayInfo;
+      this.goalReplays=this.goalReplays||[];
+      this.goalReplays.push({goal:Object.assign({},goalReplayInfo),frames:goalReplayFrames.slice()});
+      if(this.goalReplays.length>12)this.goalReplays.shift();
       this.lastAssistCandidate=null;
     }
     if(this.lastEvent!==oldEvent&&this.ball.ownerId){
@@ -2613,33 +2621,37 @@
     if(this.replayActive){
       var elapsed=clamp(Number(dt)||1/60,.001,.20);
       this.replayElapsed+=elapsed;
-      var frames=this.lastGoalReplay||[],duration=Math.max(.10,(frames.length-1)*this.replayFrameInterval);
+      var frames=this.replayFramesActive||this.lastGoalReplay||[],duration=Math.max(.10,(frames.length-1)*this.replayFrameInterval);
       this.replayFrameIndex=Math.min(Math.max(0,frames.length-1),
         Math.floor(this.replayElapsed/duration*Math.max(0,frames.length-1)));
-      if(this.replayElapsed>=duration){this.replayActive=false;this.replayFrameIndex=0;}
+      if(this.replayElapsed>=duration){this.replayActive=false;this.replayFrameIndex=0;this.replayFramesActive=null;}
       this.draw();return;
     }
     if(this.statusText==="Перерыв"){this.draw();return;}
     return tfOriginalStepWithReplay.call(this,dt);
   };
-  MatchEngine.prototype.playLastGoalReplay=function(){
-    if(!this.lastGoalReplay||this.lastGoalReplay.length<2||this.replayActive)return false;
+  MatchEngine.prototype.playLastGoalReplay=function(index){
+    var clip=typeof index==="number"&&this.goalReplays&&this.goalReplays[index]
+      ? this.goalReplays[index].frames : this.lastGoalReplay;
+    if(!clip||clip.length<2||this.replayActive)return false;
+    this.replayFramesActive=clip;
     this.replayElapsed=0;this.replayFrameIndex=0;this.replayActive=true;return true;
   };
   var tfOriginalDrawWithReplay=MatchEngine.prototype.draw;
   MatchEngine.prototype.draw=function(){
-    if(!this.replayActive||!this.lastGoalReplay||!this.lastGoalReplay.length)return tfOriginalDrawWithReplay.call(this);
-    var frame=this.lastGoalReplay[this.replayFrameIndex]||this.lastGoalReplay[this.lastGoalReplay.length-1];
+    var replayFrames=this.replayFramesActive||this.lastGoalReplay;
+    if(!this.replayActive||!replayFrames||!replayFrames.length)return tfOriginalDrawWithReplay.call(this);
+    var frame=replayFrames[this.replayFrameIndex]||replayFrames[replayFrames.length-1];
     var livePlayers=this.players,liveBall=this.ball;
     this.players=frame.players.map(function(p){return Object.assign({},p);});
     this.ball=Object.assign({},this.ball,frame.ball);
     try{return tfOriginalDrawWithReplay.call(this);}finally{this.players=livePlayers;this.ball=liveBall;}
   };
 
-  MatchEngine.prototype.aiVersion = "0.23.0-goal-replay-half-time-player-stats";
+  MatchEngine.prototype.aiVersion = "0.24.0-multi-goal-replay-player-stats";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.23.0-goal-replay-half-time-player-stats";
+  global.TacticForgeMatchEngine.version = "0.24.0-multi-goal-replay-player-stats";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;

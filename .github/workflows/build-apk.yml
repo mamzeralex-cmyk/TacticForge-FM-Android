@@ -44,7 +44,9 @@ jobs:
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q '0.23.0-goal-replay-half-time-player-stats' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q '0.24.0-multi-goal-replay-player-stats' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q 'data-tf-postmatch-view="players"' .github/workflows/build-apk.yml
+          grep -q 'tfPostMatchGoalList' .github/workflows/build-apk.yml
           grep -q 'function clampSideNormX(value, side, min, max)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var sideIndexes = { home: 0, away: 0 }' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'sideIndexes\[player.side\] = sideIndex + 1' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -4094,6 +4096,23 @@ jobs:
             .tf-postmatch-player-row strong { min-width:0 !important; color:#e5f0fa !important; font-size:9px !important; font-weight:900 !important; overflow-wrap:anywhere !important; }
             .tf-postmatch-player-row small { display:block !important; margin-top:2px !important; color:#7f9db8 !important; font-size:7px !important; font-weight:750 !important; }
             .tf-postmatch-player-row span { min-width:0 !important; color:#b6c8d8 !important; font-size:8px !important; line-height:1.35 !important; overflow-wrap:anywhere !important; }
+            .tf-postmatch-tabs { position:sticky !important; top:0 !important; z-index:3 !important; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:6px !important; margin:0 0 9px !important; padding:5px 0 !important; background:#0b1728 !important; }
+            .tf-postmatch-tabs button { min-height:34px !important; border:1px solid rgba(120,158,188,.34) !important; border-radius:7px !important; background:#142a3e !important; color:#a9bfd4 !important; font-size:9px !important; font-weight:900 !important; }
+            .tf-postmatch-tabs button[aria-selected="true"] { border-color:#4cae9a !important; background:linear-gradient(135deg,#16483f,#16354a) !important; color:#f0fff9 !important; }
+            #tf-postmatch-stage .tf-postmatch-pane[hidden] { display:none !important; }
+            .tf-postmatch-player-card { margin:0 0 7px !important; padding:8px !important; border:1px solid rgba(105,157,190,.22) !important; border-radius:8px !important; background:linear-gradient(110deg,rgba(17,41,59,.96),rgba(9,24,39,.96)) !important; }
+            .tf-postmatch-player-head { display:flex !important; justify-content:space-between !important; align-items:center !important; gap:8px !important; margin-bottom:7px !important; }
+            .tf-postmatch-player-name { min-width:0 !important; color:#e7f2fc !important; font-size:10px !important; font-weight:950 !important; overflow-wrap:anywhere !important; }
+            .tf-postmatch-player-role { display:block !important; margin-top:2px !important; color:#829fb8 !important; font-size:7px !important; font-weight:800 !important; }
+            .tf-postmatch-player-rating { flex:0 0 auto !important; min-width:34px !important; padding:4px 6px !important; border-radius:5px !important; background:#1b6658 !important; color:#e8fff8 !important; font-size:11px !important; font-weight:1000 !important; text-align:center !important; }
+            .tf-postmatch-player-metrics { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:5px !important; }
+            .tf-postmatch-player-metrics > div { min-width:0 !important; padding:5px 3px !important; border:1px solid rgba(125,165,190,.13) !important; border-radius:5px !important; background:rgba(5,17,29,.55) !important; text-align:center !important; }
+            .tf-postmatch-player-metrics small { display:block !important; color:#829cb3 !important; font-size:6.5px !important; font-weight:850 !important; letter-spacing:.03em !important; }
+            .tf-postmatch-player-metrics b { display:block !important; margin-top:2px !important; color:#edf5fc !important; font-size:10px !important; font-weight:950 !important; }
+            .tf-postmatch-goal-list { display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:5px !important; margin-top:9px !important; }
+            .tf-postmatch-goal-list[hidden] { display:none !important; }
+            .tf-postmatch-goal-list-title { flex:0 0 100% !important; color:#83d7c0 !important; font-size:8px !important; font-weight:950 !important; letter-spacing:.1em !important; }
+            .tf-postmatch-goal-replay { min-height:28px !important; padding:5px 8px !important; border:1px solid rgba(117,174,197,.36) !important; border-radius:6px !important; background:#17364c !important; color:#e6f4ff !important; font-size:8px !important; font-weight:850 !important; }
             @media (orientation:landscape) and (max-height:520px) {
               .tf-halftime-panel { inset:42px 10px 8px !important; gap:5px !important; padding:9px !important; }
               .tf-halftime-panel h2 { font-size:19px !important; }
@@ -4298,6 +4317,7 @@ jobs:
                     <strong id="tfPostMatchAwayName">Команда гостей</strong>
                   </div>
                   <div id="tfPostMatchResult" class="tf-postmatch-result">Финальный свисток</div>
+                <div id="tfPostMatchGoalList" class="tf-postmatch-goal-list" hidden></div>
                 </section>
                 <section class="tf-postmatch-stats-card">
                   <div class="tf-postmatch-kicker">ПОЛНЫЙ ОТЧЁТ</div>
@@ -5340,46 +5360,96 @@ jobs:
                 var fixtureDate = currentCareerFixture ? formatCareerFixtureDate(currentCareerFixture.date) : "";
                 resultNode.textContent = resultText + (fixtureDate ? " · " + fixtureDate : "") + " · Финальный свисток";
               }
+              var goalListNode = document.getElementById("tfPostMatchGoalList");
+              if (goalListNode) {
+                goalListNode.textContent = "";
+                var goalItems = Array.isArray(snapshot.goalReplays) ? snapshot.goalReplays : [];
+                goalListNode.hidden = goalItems.length === 0;
+                if (goalItems.length) {
+                  var goalListTitle = document.createElement("div");
+                  goalListTitle.className = "tf-postmatch-goal-list-title";
+                  goalListTitle.textContent = "ПОВТОРЫ ГОЛОВ";
+                  goalListNode.appendChild(goalListTitle);
+                  goalItems.forEach(function (goal, index) {
+                    var goalTeam = goal.side === matchOrder.homeSide ? homeName : awayName;
+                    var replayItem = document.createElement("button");
+                    replayItem.type = "button";
+                    replayItem.className = "tf-postmatch-goal-replay";
+                    replayItem.textContent = "▶ " + Math.max(0, Number(goal.minute) || 0) + "′ · " +
+                      String(goal.scorer || "Автор гола") + " · " + goalTeam;
+                    replayItem.addEventListener("click", function () { playGoalReplay(true, index); });
+                    goalListNode.appendChild(replayItem);
+                  });
+                }
+              }
               if (statsEl) {
-                statsEl.innerHTML =
-                  '<div class="tf-postmatch-stat-head"><span>ПОКАЗАТЕЛЬ</span><span>' +
-                    String(homeName).replace(/[&<>"]/g, function (ch) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]; }) +
-                    '</span><span>' +
-                    String(awayName).replace(/[&<>"]/g, function (ch) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]; }) +
-                    '</span></div>' +
-                  rows.map(function (row) {
-                    return '<div class="tf-postmatch-stat-row"><span>' + row[0] +
-                      '</span><strong class="home">' + row[1] +
-                      '</strong><strong class="away">' + row[2] + '</strong></div>';
-                  }).join("");
                 var playerRows = Array.isArray(snapshot.playerStats) ? snapshot.playerStats : [];
                 function escapePlayerText(value) {
                   return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
                     return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
                   });
                 }
+                var matchStatsHtml =
+                  '<div class="tf-postmatch-stat-head"><span>ПОКАЗАТЕЛЬ</span><span>' +
+                    escapePlayerText(homeName) + '</span><span>' +
+                    escapePlayerText(awayName) + '</span></div>' +
+                  rows.map(function (row) {
+                    return '<div class="tf-postmatch-stat-row"><span>' + row[0] +
+                      '</span><strong class="home">' + row[1] +
+                      '</strong><strong class="away">' + row[2] + '</strong></div>';
+                  }).join("");
+                function playerMetric(label, value) {
+                  return '<div><small>' + label + '</small><b>' + value + '</b></div>';
+                }
                 function renderPlayerSection(side, teamName) {
                   var players = playerRows.filter(function (player) { return player.side === side; });
                   if (!players.length) return "";
+                  players.sort(function (a, b) {
+                    return Number(b.rating || 0) - Number(a.rating || 0) ||
+                      Number(a.number || 0) - Number(b.number || 0);
+                  });
                   return '<section class="tf-postmatch-player-section"><div class="tf-postmatch-player-title">' +
                     escapePlayerText(teamName) + '</div>' +
                     players.map(function (player) {
                       var playerName = "#" + String(player.number || "—") + " " + escapePlayerText(player.name);
-                      var detail = "Оц. " + Number(player.rating || 6).toFixed(1) +
-                        " · Г " + Number(player.goals || 0) + " · А " + Number(player.assists || 0) +
-                        " · У " + Number(player.shots || 0) + "/" + Number(player.shotsOnTarget || 0) +
-                        " · П " + Number(player.completedPasses || 0) + "/" + Number(player.passes || 0) +
-                        " · Отб " + Number(player.tackles || 0) + " · Перехв. " + Number(player.interceptions || 0) +
-                        " · Сэйвы " + Number(player.saves || 0) +
-                        " · Обв. " + Number(player.dribblesCompleted || 0) + "/" + Number(player.dribblesAttempted || 0);
-                      return '<div class="tf-postmatch-player-row"><strong>' + playerName +
-                        '<small>' + escapePlayerText(player.role) + '</small></strong><span>' +
-                        escapePlayerText(detail) + '</span></div>';
+                      var rating = Number(player.rating || 6).toFixed(1);
+                      var metrics =
+                        playerMetric("ГОЛЫ", Number(player.goals || 0)) +
+                        playerMetric("АССИСТЫ", Number(player.assists || 0)) +
+                        playerMetric("УДАРЫ", Number(player.shots || 0) + "/" + Number(player.shotsOnTarget || 0)) +
+                        playerMetric("ПАСЫ", Number(player.completedPasses || 0) + "/" + Number(player.passes || 0)) +
+                        playerMetric("ОТБОРЫ", Number(player.tackles || 0)) +
+                        playerMetric("ПЕРЕХВАТЫ", Number(player.interceptions || 0)) +
+                        playerMetric("СЭЙВЫ", Number(player.saves || 0)) +
+                        playerMetric("ОБВОДКИ", Number(player.dribblesCompleted || 0) + "/" + Number(player.dribblesAttempted || 0));
+                      return '<article class="tf-postmatch-player-card"><div class="tf-postmatch-player-head">' +
+                        '<div><div class="tf-postmatch-player-name">' + playerName + '</div>' +
+                        '<small class="tf-postmatch-player-role">' + escapePlayerText(player.role) + '</small></div>' +
+                        '<strong class="tf-postmatch-player-rating">' + rating + '</strong></div>' +
+                        '<div class="tf-postmatch-player-metrics">' + metrics + '</div></article>';
                     }).join("") + '</section>';
                 }
-                statsEl.innerHTML += '<div class="tf-postmatch-player-title tf-postmatch-player-overview">СТАТИСТИКА ФУТБОЛИСТОВ</div>' +
+                var playerStatsHtml = '<div class="tf-postmatch-player-title tf-postmatch-player-overview">СТАТИСТИКА ФУТБОЛИСТОВ</div>' +
                   renderPlayerSection(matchOrder.homeSide, homeName) +
                   renderPlayerSection(matchOrder.awaySide, awayName);
+                statsEl.innerHTML =
+                  '<div class="tf-postmatch-tabs" role="tablist" aria-label="Разделы статистики матча">' +
+                    '<button type="button" role="tab" data-tf-postmatch-view="match" aria-selected="true">Матч</button>' +
+                    '<button type="button" role="tab" data-tf-postmatch-view="players" aria-selected="false">Футболисты</button>' +
+                  '</div>' +
+                  '<section class="tf-postmatch-pane" data-tf-postmatch-pane="match">' + matchStatsHtml + '</section>' +
+                  '<section class="tf-postmatch-pane" data-tf-postmatch-pane="players" hidden>' + playerStatsHtml + '</section>';
+                Array.prototype.forEach.call(statsEl.querySelectorAll("button[data-tf-postmatch-view]"), function (button) {
+                  button.addEventListener("click", function () {
+                    var selectedView = button.getAttribute("data-tf-postmatch-view");
+                    Array.prototype.forEach.call(statsEl.querySelectorAll("button[data-tf-postmatch-view]"), function (tab) {
+                      tab.setAttribute("aria-selected", tab === button ? "true" : "false");
+                    });
+                    Array.prototype.forEach.call(statsEl.querySelectorAll("[data-tf-postmatch-pane]"), function (pane) {
+                      pane.hidden = pane.getAttribute("data-tf-postmatch-pane") !== selectedView;
+                    });
+                  });
+                });
               }
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.add("hidden");
@@ -5472,8 +5542,8 @@ jobs:
               if (rafId === null) rafId = requestAnimationFrame(stepFrame);
               return true;
             }
-            function playGoalReplay(fromPostMatch) {
-              if (!engine || typeof engine.playLastGoalReplay !== "function" || !engine.playLastGoalReplay()) return false;
+            function playGoalReplay(fromPostMatch, replayIndex) {
+              if (!engine || typeof engine.playLastGoalReplay !== "function" || !engine.playLastGoalReplay(replayIndex)) return false;
               var wasRunning = running && engine.statusText === "Матч идёт";
               replayPlaybackActive = true; replayReturnToReport = !!fromPostMatch;
               replayResumeMatch = !fromPostMatch && wasRunning;
@@ -8708,7 +8778,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.23.0-goal-replay-half-time-player-stats' not in match_engine_js:
+          if '0.24.0-multi-goal-replay-player-stats' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',
