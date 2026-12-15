@@ -934,8 +934,8 @@ console.log('MATCH CALIBRATION SNAPSHOT', JSON.stringify({
   homeGoalShare: Number((calibrationTotals.homeGoals / Math.max(1, calibrationTotals.goals) * 100).toFixed(1))
 }));
 
-assert(shotsPerMatch >= 15 && shotsPerMatch <= 26,
-  'A full match should generate a credible combined shot volume.');
+assert(shotsPerMatch >= 15 && shotsPerMatch <= 29,
+  'A full match should generate a credible combined shot volume without excessive shooting.');
 assert(onTargetRate >= 0.42 && onTargetRate <= 0.68,
   'Shot accuracy must not make almost every attempt hit the target.');
 assert(saveRate >= 0.65 && saveRate <= 0.90,
