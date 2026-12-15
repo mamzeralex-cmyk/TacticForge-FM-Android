@@ -99,6 +99,25 @@
   let dirty = false;
   let lastReport = null;
   let ignoreMarkerClickUntil = 0;
+  let inMatchMode = false;
+  let matchOverlay = null;
+  let matchOriginParent = null;
+  let matchOriginNextSibling = null;
+  let matchOriginWasActive = false;
+  let lastAppliedSignature = null;
+
+  function matchPlanSignature() {
+    const snapshot = clone(ensureTactics());
+    delete snapshot.savedTactics;
+    return JSON.stringify(snapshot);
+  }
+  function markCurrentPlanApplied() {
+    lastAppliedSignature = matchPlanSignature();
+    return true;
+  }
+  function hasPendingMatchChanges() {
+    return lastAppliedSignature === null || matchPlanSignature() !== lastAppliedSignature;
+  }
 
   function club() {
     const world = game.getWorld();
@@ -787,14 +806,29 @@
   }
   function applyTactics() {
     const t = ensureTactics();
-    if (!Object.values(t.lineup).filter(Boolean).length) { showToast('Сначала назначь игроков в стартовый состав.'); return; }
+    if (!Object.values(t.lineup).filter(Boolean).length) {
+      showToast('Сначала назначь игроков в стартовый состав.');
+      return false;
+    }
     save();
-    window.dispatchEvent(new CustomEvent('tf:tactics-applied', { detail: {
-      formation: matchFormation(t.formation), tacticalFormation: t.formation, mentality: t.mentality,
-      roles: clone(t.roles), lineup: clone(t.lineup),
+    const event = new CustomEvent('tf:tactics-applied', { cancelable: true, detail: {
+      formation: matchFormation(t.formation),
+      tacticalFormation: t.formation,
+      mentality: t.mentality,
+      roles: clone(t.roles),
+      lineup: clone(t.lineup),
+      positions: clone(t.positions),
+      setPieces: clone(t.setPieces),
       instructions: clone({ shape: t.shape, defence: t.defence, attack: t.attack })
-    } }));
-    showToast('Тактика сохранена и передана в настройки 2D-матча.');
+    } });
+    const applied = window.dispatchEvent(event);
+    if (!applied) {
+      showToast('Не удалось применить тактику к текущему составу матча. Проверь игроков и удаления.');
+      return false;
+    }
+    markCurrentPlanApplied();
+    showToast('Тактика сохранена и применена ко второму тайму.');
+    return true;
   }
   function syncFromMatch(formation, mentality) {
     const t = ensureTactics();
@@ -811,7 +845,88 @@
     document.querySelectorAll('#tf-fm-rail .tf-fm-rail-btn').forEach((button) =>
       button.classList.toggle('active', button.id === 'tfNavTactics'));
   }
+  function closeInMatch() {
+    if (!inMatchMode) return false;
+    const roleDialog = document.getElementById('tft-role-dialog');
+    if (roleDialog) roleDialog.remove();
+    if (page && matchOriginParent) {
+      if (matchOriginNextSibling && matchOriginNextSibling.parentNode === matchOriginParent) {
+        matchOriginParent.insertBefore(page, matchOriginNextSibling);
+      } else {
+        matchOriginParent.appendChild(page);
+      }
+      page.classList.toggle('active', matchOriginWasActive);
+      page.classList.remove('tf-tactics-in-match');
+    }
+    if (matchOverlay) matchOverlay.remove();
+    matchOverlay = null;
+    matchOriginParent = null;
+    matchOriginNextSibling = null;
+    matchOriginWasActive = false;
+    inMatchMode = false;
+    document.body.classList.remove('tf-halftime-tactics-open');
+    return true;
+  }
+
+  function openInMatch() {
+    if (!page || !document.body) return false;
+    if (inMatchMode && matchOverlay) return true;
+    ensureTactics();
+    const originParent = page.parentNode;
+    if (!originParent) return false;
+    matchOriginParent = originParent;
+    matchOriginNextSibling = page.nextSibling;
+    matchOriginWasActive = page.classList.contains('active');
+
+    const overlay = document.createElement('section');
+    overlay.id = 'tfHalftimeTacticsHost';
+    overlay.className = 'tf-halftime-tactics-host';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Тактика команды во время перерыва');
+    overlay.innerHTML =
+      '<header class="tf-halftime-tactics-head">' +
+        '<div class="tf-halftime-tactics-title"><small>ПЕРЕРЫВ · TACTICAL CENTRE</small>' +
+          '<strong>Настройки команды</strong><span>Изменения применятся ко второму тайму</span></div>' +
+        '<div class="tf-halftime-tactics-actions">' +
+          '<button type="button" class="tf-halftime-tactics-apply">Применить и вернуться</button>' +
+          '<button type="button" class="tf-halftime-tactics-back">Назад к перерыву</button>' +
+        '</div>' +
+      '</header>' +
+      '<div id="tfHalftimeTacticsMount" class="tf-halftime-tactics-mount"></div>';
+    document.body.appendChild(overlay);
+    matchOverlay = overlay;
+    const mount = overlay.querySelector('#tfHalftimeTacticsMount');
+    if (!mount) {
+      overlay.remove();
+      matchOverlay = null;
+      matchOriginParent = null;
+      matchOriginNextSibling = null;
+      return false;
+    }
+    mount.appendChild(page);
+    page.classList.add('active', 'tf-tactics-in-match');
+    document.body.classList.add('tf-halftime-tactics-open');
+    inMatchMode = true;
+    activeTab = 'formation';
+    selectedSlot = null;
+    render();
+    mount.scrollTop = 0;
+    const applyButton = overlay.querySelector('.tf-halftime-tactics-apply');
+    const backButton = overlay.querySelector('.tf-halftime-tactics-back');
+    if (applyButton) applyButton.addEventListener('click', () => {
+      if (applyTactics()) closeInMatch();
+    });
+    if (backButton) backButton.addEventListener('click', () => closeInMatch());
+    overlay.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeInMatch();
+    });
+    window.dispatchEvent(new CustomEvent('tf:tactics-open'));
+    return true;
+  }
+
   function close() {
+    if (inMatchMode) return closeInMatch();
     const roleDialog = document.getElementById('tft-role-dialog');
     if (roleDialog) roleDialog.remove();
     if (page) page.classList.remove('active');
@@ -979,7 +1094,9 @@
       else if (name === 'close-saved') $('#tft-saved-panel', page).classList.remove('open');
       else if (name === 'report') reportTactic();
       else if (name === 'fix') applySuggestedFixes();
-      else if (name === 'apply') applyTactics();
+      else if (name === 'apply') {
+        if (applyTactics() && inMatchMode) closeInMatch();
+      }
       else if (name === 'auto-lineup') autoAssignStartingXI();
       else if (name === 'reset-positions') resetPositions();
     });
@@ -1080,8 +1197,11 @@
     createPage();
     installPrimaryRailOrder();
     window.TFTactics = {
-      open, close, save: saveTactic, report: reportTactic, apply: applyTactics,
+      open, close, openInMatch, closeInMatch,
+      save: saveTactic, report: reportTactic, apply: applyTactics,
       getCurrent: () => clone(ensureTactics()),
+      hasPendingMatchChanges,
+      markCurrentPlanApplied,
       autoAssignStartingXI,
       setStartingPlayer: (slot, playerId) => assignSubstitute(playerId, slot, true),
       syncFromMatch: matchTacticsFromEngine

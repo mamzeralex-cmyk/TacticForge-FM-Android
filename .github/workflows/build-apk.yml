@@ -27,6 +27,7 @@ jobs:
           test -s tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
+          node --check diagnostics/recovered-2.5.1/assets/tf-tactics.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-navigation-delegation.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-navigation-delegation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
@@ -35,7 +36,7 @@ jobs:
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js scripts/ci/prepare-android-project.sh
-          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-replay-halftime-player-stats.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-replay-halftime-player-stats.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js diagnostics/recovered-2.5.1/assets/tf-tactics.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
           grep -q "fx.setTickerText(displayEvent)" scripts/ci/prepare-android-project.sh
           grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" scripts/ci/add-tacticforge-start-screen.sh
@@ -163,8 +164,14 @@ jobs:
         run: bash scripts/ci/prepare-android-project.sh
       - name: Add TacticForge FM start screen
         run: bash scripts/ci/add-tacticforge-start-screen.sh
-      - name: Verify post-match report rendering
-        run: node diagnostics/test-postmatch-report-ui.js "$ASSETS_DIR/index.html"
+      - name: Verify post-match report rendering and halftime tactical overlay
+        run: |
+          set -euo pipefail
+          node diagnostics/test-postmatch-report-ui.js "$ASSETS_DIR/index.html"
+          test -s "$ASSETS_DIR/tf-tactics.js"
+          test -s "$ASSETS_DIR/tf-tactics.css"
+          grep -q 'tfHalftimeTacticsHost' "$ASSETS_DIR/tf-tactics.js"
+          grep -q '#tfHalftimeTacticsHost' "$ASSETS_DIR/tf-tactics.css"
       - name: Verify managed match participation protection
         run: |
           set -euo pipefail
@@ -515,6 +522,8 @@ jobs:
             "The visible live control must be a compact, clearly labelled tactics shortcut.");
           assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "Legacy live-bench styling must remain hidden.");
           assert.ok(!html.includes('id="tfLiveBench"'), "The live match markup must not contain a substitute bench.");
+          assert.ok(html.includes('id="tfOpenHalftimeTactics"'), "The halftime screen must expose the existing full tactics centre.");
+          assert.ok(html.includes('window.TFTactics.openInMatch()'), "The halftime tactics button must open the real tactical workspace.");
           const opponentTacticsStart = html.lastIndexOf("function buildOpponentMatchTactics(");
           const opponentTacticsEnd = html.indexOf("function start2DMatch()", opponentTacticsStart);
           assert.notEqual(opponentTacticsStart, -1, "The opponent tactical AI helper must be present.");

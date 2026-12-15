@@ -744,6 +744,7 @@ html = replace_match_ui_once(
         <h2>Командная установка</h2>
         <p id="tfHalftimeScore">0 : 0</p>
         <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
+        <button id="tfOpenHalftimeTactics" type="button" class="tf-halftime-open-tactics">Открыть полную тактику · состав и роли</button>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <div id="tfLiveScrollArea" class="tf-live-scroll-area">
@@ -756,6 +757,7 @@ html = replace_match_ui_once(
         <h2>Командная установка</h2>
         <p id="tfHalftimeScore">0 : 0</p>
         <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
+        <button id="tfOpenHalftimeTactics" type="button" class="tf-halftime-open-tactics">Открыть полную тактику · состав и роли</button>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <div id="tfLiveScrollArea" class="tf-live-scroll-area">
@@ -1424,7 +1426,8 @@ required_tactics_flow = (
     "page-tactics", "4-3-3", "4-2-3-1", "3-4-2-1", "4-4-2", "4-1-4-1",
     "tft-marker-role", "data-slot-role", "setPieces", "captainId",
     "tft-report-card", "savedTactics", "tf:tactics-applied", "TFTactics",
-    "tfNavTactics", "Применить тактику",
+    "function openInMatch()", "function closeInMatch()", "tfHalftimeTacticsHost",
+    "tf-halftime-tactics-apply", "tfNavTactics", "Применить тактику",
     "function installPrimaryRailOrder()", "installPrimaryRailOrder();",
     "nav.appendChild(button)", "paddingLeft = '12px'",
     "nav.querySelector('[data-page=\"manager\"]')",

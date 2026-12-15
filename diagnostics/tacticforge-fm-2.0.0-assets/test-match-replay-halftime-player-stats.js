@@ -3,15 +3,28 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const workflowPath=process.argv[2],enginePath=process.argv[3];
-if(!workflowPath||!enginePath)throw new Error('Expected match integration source and engine paths.');
-const workflow=fs.readFileSync(workflowPath,'utf8'),source=fs.readFileSync(enginePath,'utf8');
+const workflowPath=process.argv[2],enginePath=process.argv[3],tacticsPath=process.argv[4];
+if(!workflowPath||!enginePath||!tacticsPath)throw new Error('Expected match integration source, engine and full tactics module paths.');
+const workflow=fs.readFileSync(workflowPath,'utf8'),source=fs.readFileSync(enginePath,'utf8'),tacticsSource=fs.readFileSync(tacticsPath,'utf8');
 for(const id of ['tfCmReplay','tfPostMatchReplay','tfHalftimePanel','tfHalftimeStats',
- 'tfHalftimePlanStatus','tfResumeSecondHalf'])
+ 'tfHalftimePlanStatus','tfResumeSecondHalf','tfOpenHalftimeTactics'])
  assert(workflow.includes('id="'+id+'"'),'The Android match UI is missing '+id+'.');
 assert(workflow.includes('function showHalftimePanel()')&&workflow.includes('function resumeSecondHalf()')&&
  workflow.includes('resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf)'),
  'Half-time must stop the match and expose a second-half action.');
+assert(tacticsSource.includes('function openInMatch()')&&
+ tacticsSource.includes('function closeInMatch()')&&
+ tacticsSource.includes("overlay.id = 'tfHalftimeTacticsHost'")&&
+ tacticsSource.includes('data-tft-action="apply"'),
+ 'The existing full tactical centre must be reusable as a halftime overlay.');
+assert(workflow.includes('function applyTacticalPlanToLiveMatch(detail, formation, mentality)')&&
+ workflow.includes('engine.substitutePlayer("home", outgoing.id, planned)')&&
+ workflow.includes('Удалённый игрок остаётся вне поля'),
+ 'Applying halftime tactics must update live players through match-safe substitutions and keep sent-off players excluded.');
+assert(workflow.includes('window.TFTactics.openInMatch()')&&
+ workflow.includes('window.TFTactics.hasPendingMatchChanges()')&&
+ workflow.includes('window.TFTactics.markCurrentPlanApplied()'),
+ 'Opening halftime tactics, applying pending edits and marking the initial plan must be connected.');
 for(const mentality of ['balanced','attacking','defensive'])
  assert(workflow.includes('data-tf-halftime-mentality="'+mentality+'"'),
   'The half-time screen must offer the '+mentality+' tactical plan.');
@@ -191,7 +204,89 @@ assert.equal(match.lastGoal.side,'away','Selecting an older replay must not over
 for(let f=0;f<80&&match.replayActive;f++)match.step(.1);
 assert.equal(match.replayActive,false);
 
+
+const applyStart=workflow.indexOf('function applyTacticalPlanToLiveMatch(detail, formation, mentality) {');
+const applyEnd=workflow.indexOf('window.addEventListener("tf:tactics-applied"',applyStart);
+assert(applyStart>=0&&applyEnd>applyStart,'The live tactical-plan applier must have a complete function boundary.');
+const homeRoster=Array.from({length:11},(_,i)=>({
+ id:'home-'+(i+1),side:'home',playerId:'career-'+(i+1),number:i+1,name:'Starter '+(i+1),
+ role:'CM',slot:'S'+(i+1),tacticalRole:'Central Midfielder',matchStats:{goals:i===0?1:0}
+}));
+const awayRoster=Array.from({length:11},(_,i)=>({id:'away-'+(i+1),side:'away',playerId:'opponent-'+(i+1),number:i+1,name:'Away '+(i+1),role:'CM'}));
+const desiredPlan=Array.from({length:11},(_,i)=>({
+ playerId:'career-'+(i===10?12:i+1),number:i===10?12:i+1,name:i===10?'Halftime Substitute':'Starter '+(i+1),
+ slot:'S'+(i+1),tacticalRole:i===10?'Winger (Attack)':'Central Midfielder',role:i===10?'RW':'CM',
+ rating:75,pace:80,passing:76,shooting:72,vision:74,decisions:75,technique:75,dribbling:80,
+ tackling:70,positioning:72,offBall:72,firstTouch:75,composure:73,stamina:82,workRate:74,strength:70,longShots:68,
+ ...(i===0?{homeX:.15,homeY:.25}:{})
+}));
+const calls=[];
+const liveEngine={
+ players:homeRoster.concat(awayRoster),matchPlayers:homeRoster.slice(),
+ padX:10,padY:5,pitchWidth:100,pitchHeight:100,
+ substitutePlayer(side,outgoingId,incoming){
+  if(side!=='home')return false;
+  const index=this.players.findIndex(p=>p.side===side&&p.id===outgoingId);
+  if(index<0)return false;
+  const old=this.players[index];
+  const replacement=Object.assign({},incoming,{id:'home-sub-'+incoming.number,side:'home',
+    playerId:String(incoming.playerId),matchStats:{goals:0}});
+  this.players[index]=replacement;this.matchPlayers.push(replacement);
+  calls.push({type:'sub',outgoing:old.playerId,incoming:replacement.playerId});return true;
+ },
+ setTeamTactic(side,config){calls.push({type:'tactic',side,config});},
+ draw(){calls.push({type:'draw'});},
+ getSnapshot(){return {score:{home:1,away:0},stats:{home:{},away:{}}};}
+};
+const applyContext={
+ engine:liveEngine,engineMatchCounter:7,matchCounter:7,running:false,
+ buildTacticalMatchPlayers(){return desiredPlan;},
+ pushLog(value){calls.push({type:'log',value});},
+ syncHudSafely(){},populatePreMatchHub(){},renderHomeFormationPreview(){}
+};
+vm.createContext(applyContext);
+vm.runInContext(workflow.slice(applyStart,applyEnd)+'\nthis.__applyTacticsToLive=applyTacticalPlanToLiveMatch;',applyContext);
+assert.equal(applyContext.__applyTacticsToLive({lineup:{},instructions:{shape:{tempo:'high'}}},'4-3-3','attacking'),true);
+const activeHome=liveEngine.players.filter(p=>p.side==='home');
+assert.equal(activeHome.length,11,'Halftime tactical editing must preserve exactly eleven active players.');
+assert(activeHome.some(p=>String(p.playerId)==='career-12'),'A selected substitute must enter the live match.');
+assert(!activeHome.some(p=>String(p.playerId)==='career-11'),'The outgoing player must leave the live pitch.');
+const newWinger=activeHome.find(p=>String(p.playerId)==='career-12');
+assert.equal(newWinger.slot,'S11');assert.equal(newWinger.tacticalRole,'Winger (Attack)');assert.equal(newWinger.role,'RW');
+const movedPlayer=activeHome.find(p=>String(p.playerId)==='career-1');
+assert(Math.abs(movedPlayer.baseNormX-.15)<1e-9&&Math.abs(movedPlayer.baseNormY-.25)<1e-9,
+ 'Custom tactical-board positions must carry into the second half.');
+assert(calls.some(c=>c.type==='tactic'&&c.config.mentality==='attacking'),
+ 'The chosen formation and mentality must be applied to the live engine.');
+
+const redCarded=activeHome.find(p=>String(p.playerId)==='career-12');
+redCarded.sentOff=true;liveEngine.players=liveEngine.players.filter(p=>String(p.playerId)!=='career-12');
+desiredPlan[10].playerId='career-12';
+const playerCountBefore=liveEngine.players.filter(p=>p.side==='home').length;
+assert.equal(applyContext.__applyTacticsToLive({lineup:{},instructions:{}},'4-3-3','balanced'),true,
+ 'A red-carded player in the saved career lineup must be excluded while the remaining ten continue.');
+assert.equal(liveEngine.players.filter(p=>p.side==='home').length,playerCountBefore);
+assert(!liveEngine.players.some(p=>String(p.playerId)==='career-12'),
+ 'A sent-off player must never be returned to the pitch by halftime tactics.');
+assert(calls.some(c=>c.type==='log'&&String(c.value).includes('Удалённый игрок остаётся вне поля')),
+ 'The manager must be told that a sent-off player remains unavailable.');
+
 // Match rules: corner and throw-in restarts, foul decisions, penalties and discipline.
+const identityMatch=new Engine({width:1050,height:500,homePlayers:Array.from({length:11},(_,i)=>({
+ playerId:'identity-'+(i+1),slot:'I'+(i+1),tacticalRole:'Test Role',number:i+1,name:'Identity '+(i+1),role:'CM',rating:75
+}))});
+const identityStarter=identityMatch.players.find(p=>p.side==='home');
+assert.equal(identityStarter.playerId,'identity-1','The match engine must retain the career player ID from the starting XI.');
+identityStarter.matchStats.goals=1;
+assert.equal(identityMatch.substitutePlayer('home',identityStarter.id,{
+ playerId:'identity-bench',slot:'LW',tacticalRole:'Winger (Attack)',number:19,name:'Identity Bench',role:'RW',rating:78
+}),true);
+const identityReplacement=identityMatch.players.find(p=>p.side==='home'&&p.playerId==='identity-bench');
+assert(identityReplacement,'A halftime substitution must retain its career player ID.');
+assert.equal(identityReplacement.slot,'LW');assert.equal(identityReplacement.tacticalRole,'Winger (Attack)');
+assert(identityMatch.getSnapshot().playerStats.some(p=>p.name==='Identity 1'&&p.goals===1),
+ 'Substituting a player must not erase the outgoing player match record.');
+
 const rulesMatch=new Engine({width:1050,height:500});
 const rulesHomeForward=rulesMatch.players.find(p=>p.side==='home'&&p.role==='ST');
 const rulesAwayDefender=rulesMatch.players.find(p=>p.side==='away'&&p.role!=='GK');
@@ -236,4 +331,4 @@ assert(rulesMatch.pendingAction&&rulesMatch.pendingAction.type==='shot'&&rulesMa
 for(let f=0;f<20&&rulesMatch.score.home===0;f++)rulesMatch.update(.05);
 assert.equal(rulesMatch.score.home,1,'A high-quality penalty against a goalkeeper must be able to score.');
 assert(rulesMatch.getSnapshot().goalReplays.length>=1,'A scored penalty must be added to the goal-replay archive.');
-console.log('MATCH FEATURES TEST PASSED: half-time, goal replays, corners, throw-ins, free kicks, penalties, yellow/red cards and player match statistics.');
+console.log('MATCH FEATURES TEST PASSED: full halftime tactics, live substitutions, role/position changes, red-card protection, goal replays, set pieces and player stats.');

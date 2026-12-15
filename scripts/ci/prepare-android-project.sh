@@ -3938,6 +3938,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     background:linear-gradient(135deg,#16705f,#115245) !important; color:#f0fff9 !important;
     font-size:11px !important; font-weight:950 !important;
   }
+  .tf-halftime-panel .tf-halftime-open-tactics {
+    min-height:35px !important; margin:2px 0 0 !important; padding:7px 13px !important;
+    border-color:rgba(104,164,203,.55) !important;
+    background:linear-gradient(135deg,#1b3d58,#172b45) !important;
+    color:#e8f4ff !important; font-size:9px !important;
+  }
   .tf-postmatch-player-overview { margin-top:14px !important; padding:9px 5px !important; }
   .tf-postmatch-player-section { margin:0 0 9px !important; padding:8px !important; border:1px solid rgba(105,157,190,.18) !important; border-radius:8px !important; background:rgba(7,20,34,.55) !important; }
   .tf-postmatch-player-title { padding:5px 4px 7px !important; color:#83d7c0 !important; font-size:9px !important; font-weight:950 !important; letter-spacing:.08em !important; }
@@ -4258,6 +4264,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           </div>
           <small id="tfHalftimePlanStatus" class="tf-halftime-plan-status">Текущая установка: Баланс</small>
         </div>
+        <button id="tfOpenHalftimeTactics" type="button" class="tf-halftime-open-tactics">Открыть полную тактику · состав и роли</button>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <canvas id="tfCareerCanvas" width="1050" height="500" tabindex="0"
@@ -4393,6 +4400,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var halftimeStatsEl = document.getElementById("tfHalftimeStats");
   var halftimePlanStatusEl = document.getElementById("tfHalftimePlanStatus");
   var resumeSecondHalfBtn = document.getElementById("tfResumeSecondHalf");
+  var halftimeTacticsBtn = document.getElementById("tfOpenHalftimeTactics");
   var replayPlaybackActive = false;
   var replayReturnToReport = false;
   var replayResumeMatch = false;
@@ -5671,7 +5679,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (replayBtn) replayBtn.disabled = !engine || !engine.lastGoalReplay || engine.lastGoalReplay.length < 2;
   }
   function resumeSecondHalf() {
-    if (!engine || typeof engine.resumeSecondHalf !== "function" || !engine.resumeSecondHalf()) return false;
+    if (!engine || typeof engine.resumeSecondHalf !== "function") return false;
+    if (window.TFTactics && typeof window.TFTactics.hasPendingMatchChanges === "function" &&
+        window.TFTactics.hasPendingMatchChanges() && typeof window.TFTactics.apply === "function") {
+      if (window.TFTactics.apply() === false) return false;
+    }
+    if (!engine.resumeSecondHalf()) return false;
     if (halftimePanel) halftimePanel.classList.add("hidden");
     running = true;
     if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
@@ -6438,6 +6451,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
 
     engineMatchCounter = matchCounter;
+    if (window.TFTactics && typeof window.TFTactics.markCurrentPlanApplied === "function") {
+      window.TFTactics.markCurrentPlanApplied();
+    }
     if (liveFormationEl) liveFormationEl.value = selForm ? selForm.value : "4-3-3";
     if (liveMentalityEl) liveMentalityEl.value = selMent ? selMent.value : "balanced";
     liveFormationChoiceSync();
@@ -7232,6 +7248,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   if (replayBtn) replayBtn.addEventListener("click", function () { playGoalReplay(false); });
   if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });
   if (resumeSecondHalfBtn) resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf);
+  if (halftimeTacticsBtn) halftimeTacticsBtn.addEventListener("click", function () {
+    if (engine && engine.statusText === "Перерыв" &&
+        window.TFTactics && typeof window.TFTactics.openInMatch === "function") {
+      window.TFTactics.openInMatch();
+    }
+  });
   if (halftimePanel) {
     halftimePanel.addEventListener("click", function (event) {
       var button = event.target && event.target.closest
@@ -7318,25 +7340,135 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     });
   }
 
+  function applyTacticalPlanToLiveMatch(detail, formation, mentality) {
+    if (!engine || typeof engine.setTeamTactic !== "function") return false;
+    var plan = detail || {};
+    var selectedFormation = formation || plan.formation || "4-3-3";
+    var selectedMentality = mentality || plan.mentality || "balanced";
+    if (!plan.lineup || typeof buildTacticalMatchPlayers !== "function") {
+      engine.setTeamTactic("home", {
+        formation: selectedFormation, mentality: selectedMentality,
+        instructions: plan.instructions || undefined
+      });
+      if (!running && typeof engine.draw === "function") engine.draw();
+      return true;
+    }
+    var plannedPlayers = buildTacticalMatchPlayers(plan, selectedFormation);
+    if (!Array.isArray(plannedPlayers) || plannedPlayers.length !== 11 ||
+        plannedPlayers.some(function(player){return !player || player.playerId === undefined || player.playerId === null;})) {
+      pushLog("Тактика не применена: не удалось собрать корректный стартовый состав из 11 игроков.");
+      return false;
+    }
+    var allIds = plannedPlayers.map(function(player){return String(player.playerId);});
+    if (new Set(allIds).size !== 11) {
+      pushLog("Тактика не применена: один футболист назначен на несколько позиций.");
+      return false;
+    }
+    var matchRecords = Array.isArray(engine.matchPlayers) ? engine.matchPlayers : engine.players;
+    var sentOffIds = new Set((matchRecords || []).filter(function(player){
+      return player && player.side === "home" && player.sentOff && player.playerId !== undefined && player.playerId !== null;
+    }).map(function(player){return String(player.playerId);}));
+    var excluded = plannedPlayers.filter(function(player){return sentOffIds.has(String(player.playerId));});
+    var activePlan = plannedPlayers.filter(function(player){return !sentOffIds.has(String(player.playerId));});
+    var currentHome = engine.players.filter(function(player){return player.side === "home";});
+    if (excluded.length) {
+      pushLog("Удалённый игрок остаётся вне поля: " + excluded.map(function(player){return player.name;}).join(", ") + ".");
+    }
+    if (activePlan.length !== currentHome.length) {
+      pushLog("Тактика не применена: количество игроков в плане не совпадает с числом футболистов на поле. Удалённые игроки не могут вернуться.");
+      return false;
+    }
+    var activeIds = new Set(activePlan.map(function(player){return String(player.playerId);}));
+    var orderedHome = [];
+    var usedOutgoing = Object.create(null);
+    for (var i = 0; i < activePlan.length; i += 1) {
+      var planned = activePlan[i];
+      var playerId = String(planned.playerId);
+      var active = engine.players.find(function(player){
+        return player.side === "home" && player.playerId !== undefined && String(player.playerId) === playerId;
+      });
+      if (!active) {
+        var outgoing = engine.players.find(function(player){
+          return player.side === "home" && !activeIds.has(String(player.playerId)) && !usedOutgoing[player.id];
+        });
+        if (!outgoing || typeof engine.substitutePlayer !== "function") {
+          pushLog("Тактика не применена: не найден футболист для корректной замены.");
+          return false;
+        }
+        usedOutgoing[outgoing.id] = true;
+        if (!engine.substitutePlayer("home", outgoing.id, planned)) {
+          pushLog("Тактика не применена: движок отклонил одну из замен.");
+          return false;
+        }
+        active = engine.players.find(function(player){
+          return player.side === "home" && player.playerId !== undefined && String(player.playerId) === playerId;
+        });
+        if (!active) {
+          active = engine.players.find(function(player){
+            return player.side === "home" && player.id !== outgoing.id && Number(player.number) === Number(planned.number);
+          }) || null;
+          if (active) active.playerId = playerId;
+        }
+      }
+      if (!active) {
+        pushLog("Тактика не применена: новый футболист не появился на поле после замены.");
+        return false;
+      }
+      active.playerId = playerId;
+      active.slot = String(planned.slot || "");
+      active.tacticalRole = String(planned.tacticalRole || "");
+      active.role = String(planned.role || active.role || "CM");
+      orderedHome.push(active);
+    }
+    if (orderedHome.length !== currentHome.length) {
+      pushLog("Тактика не применена: не удалось сохранить полный состав на поле.");
+      return false;
+    }
+    var awayPlayers = engine.players.filter(function(player){return player.side !== "home";});
+    engine.players = orderedHome.concat(awayPlayers);
+    engine.setTeamTactic("home", {
+      formation: selectedFormation, mentality: selectedMentality,
+      instructions: plan.instructions || undefined
+    });
+    activePlan.forEach(function(planned, index){
+      var player = orderedHome[index];
+      if (!player) return;
+      player.playerId = String(planned.playerId);
+      player.slot = String(planned.slot || "");
+      player.tacticalRole = String(planned.tacticalRole || "");
+      player.role = String(planned.role || player.role || "CM");
+      if (typeof planned.homeX === "number" && typeof planned.homeY === "number") {
+        player.baseNormX = Math.max(0.06, Math.min(0.94, Number(planned.homeX)));
+        player.baseNormY = Math.max(0.05, Math.min(0.95, Number(planned.homeY)));
+        player.targetX = engine.padX + player.baseNormX * engine.pitchWidth;
+        player.targetY = engine.padY + player.baseNormY * engine.pitchHeight;
+      }
+    });
+    if (liveFormationEl) liveFormationEl.value = selectedFormation;
+    if (liveMentalityEl) liveMentalityEl.value = selectedMentality;
+    if (!running && typeof engine.draw === "function") engine.draw();
+    syncHudSafely(engine.getSnapshot());
+    populatePreMatchHub();
+    renderHomeFormationPreview();
+    return true;
+  }
+
   window.addEventListener("tf:tactics-applied", function (event) {
     var detail = event && event.detail ? event.detail : {};
     var formation = detail.formation || "4-3-3";
     var mentality = detail.mentality || "balanced";
+    var matchIsActive = !!(engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён");
+    if (matchIsActive && !applyTacticalPlanToLiveMatch(detail, formation, mentality)) {
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      return;
+    }
     if (selForm) selForm.value = formation;
     if (selMent) selMent.value = mentality;
     if (liveFormationEl) liveFormationEl.value = formation;
     if (liveMentalityEl) liveMentalityEl.value = mentality;
     liveFormationChoiceSync();
     liveMentalityChoiceSync();
-    if (engine && typeof engine.setTeamTactic === "function") {
-      engine.setTeamTactic("home", {
-        formation: formation,
-        mentality: mentality,
-        instructions: detail.instructions || undefined
-      });
-      if (!running && typeof engine.draw === "function") engine.draw();
-    }
-    populatePreMatchHub();
+    if (!matchIsActive) populatePreMatchHub();
     renderHomeFormationPreview();
   });
 

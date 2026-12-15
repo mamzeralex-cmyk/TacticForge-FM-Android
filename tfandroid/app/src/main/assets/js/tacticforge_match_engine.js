@@ -1355,6 +1355,8 @@
       player.workRate = tfSkill(template.workRate, 70);
       player.strength = tfSkill(template.strength, player.rating);
       player.longShots = tfSkill(template.longShots, player.shooting);
+      player.playerId = template.playerId === undefined || template.playerId === null
+        ? null : String(template.playerId);
       player.slot = String(template.slot || template.name || player.role || "CM");
       player.tacticalRole = String(template.tacticalRole || "");
       player.speed = player.role === "GK"
@@ -1376,8 +1378,10 @@
         player.number === Number(incoming.number || oldProfile.number);
     });
     if (!replacement) return result;
-    replacement.slot = oldProfile.slot;
-    replacement.tacticalRole = oldProfile.tacticalRole;
+    replacement.playerId = incoming.playerId === undefined || incoming.playerId === null
+      ? (oldProfile.playerId || null) : String(incoming.playerId);
+    replacement.slot = String(incoming.slot || oldProfile.slot || "");
+    replacement.tacticalRole = String(incoming.tacticalRole || oldProfile.tacticalRole || "");
     replacement.vision = tfSkill(incoming.vision, oldProfile.vision);
     replacement.decisions = tfSkill(incoming.decisions, oldProfile.decisions);
     replacement.technique = tfSkill(incoming.technique, oldProfile.technique);
@@ -2516,13 +2520,29 @@
   };
   var tfOriginalSubstituteForMatchStats=MatchEngine.prototype.substitutePlayer;
   MatchEngine.prototype.substitutePlayer=function(side,outgoingId,incoming){
+    var priorRecord = incoming && incoming.playerId !== undefined && incoming.playerId !== null
+      ? (this.matchPlayers || []).find(function(p){
+          return p.side===side && p.playerId !== undefined && String(p.playerId)===String(incoming.playerId);
+        }) : null;
     var changed=tfOriginalSubstituteForMatchStats.call(this,side,outgoingId,incoming);
     if(!changed)return changed;
-    var replacement=this.players.find(function(p){return p.side===side&&p.id!==outgoingId&&p.number===Number(incoming.number||p.number);});
+    var replacement=this.players.find(function(p){
+      return p.side===side && p.id!==outgoingId &&
+        (incoming && incoming.playerId !== undefined && incoming.playerId !== null
+          ? String(p.playerId)===String(incoming.playerId)
+          : p.number===Number(incoming.number||p.number));
+    });
     if(replacement){
+      if(priorRecord && priorRecord.matchStats) replacement.matchStats=priorRecord.matchStats;
       tfEnsurePlayerMatchStats(replacement);
       this.matchPlayers=this.matchPlayers||[];
-      if(this.matchPlayers.indexOf(replacement)<0)this.matchPlayers.push(replacement);
+      if(priorRecord){
+        var priorIndex=this.matchPlayers.indexOf(priorRecord);
+        if(priorIndex>=0)this.matchPlayers[priorIndex]=replacement;
+        else if(this.matchPlayers.indexOf(replacement)<0)this.matchPlayers.push(replacement);
+      }else if(this.matchPlayers.indexOf(replacement)<0){
+        this.matchPlayers.push(replacement);
+      }
     }
     return changed;
   };
