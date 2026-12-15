@@ -1798,7 +1798,7 @@
     // Skill, pressure and range all affect placement; shots should not automatically find the frame.
     var staminaPenalty = clamp((78 - (Number(shooter.stamina) || 75)) / 42, 0, 1) * 8;
     var inaccuracy = clamp((14 + (88 - shotSkill) * 0.42 +
-      pressure * 18 + distancePenalty + staminaPenalty) * 3.4, 28, 120);
+      pressure * 18 + distancePenalty + staminaPenalty) * 3.75, 28, 120);
     var keeperY = gk ? gk.y : this.height / 2;
     var aimSide = keeperY > goal.y ? -1 : 1;
     var targetOffset = this.goalHalfHeight * (0.45 + Math.random() * 0.85);
@@ -1982,7 +1982,7 @@
       var shotQuality = clamp(Number(action.quality) || 0.35, 0.08, 1);
       var keeperReach = clamp(this.goalHalfHeight * 1.55 + (keeperSkill - 70) * 0.16, 46, 68);
       var keeperSetBonus = clamp(1 - keeperDistance / keeperReach, 0, 1) * 0.075;
-      var saveChance = clamp(0.65 + (keeperSkill - shooter.shooting) * 0.0045 +
+      var saveChance = clamp(0.69 + (keeperSkill - shooter.shooting) * 0.0045 +
         (0.56 - shotQuality) * 0.20 + keeperSetBonus, 0.22, 0.90);
       var saved = keeper && keeperDistance < keeperReach && Math.random() < saveChance;
       if (saved) {
@@ -2234,7 +2234,7 @@
       // before the carrier releases the ball, without turning every possession into a shot.
       // Close-range chances receive a modest urgency boost; long shots remain skill-gated.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 4.3;
+        (0.45 + shotLaneQuality * 0.55) * 3.25;
       var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
         (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
