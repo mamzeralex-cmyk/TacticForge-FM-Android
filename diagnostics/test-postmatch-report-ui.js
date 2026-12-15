@@ -198,16 +198,20 @@ assert.ok(playerTab.listeners.click && playerTab.listeners.click.length === 1,
 playerTab.listeners.click[0]();
 assert.equal(postMatchStage.scrollTop, playerPane.offsetTop,
   "Switching to player statistics must align the first player card beneath the sticky tabs.");
-assert.deepEqual(playerPane.scrollOptions, { block: "start", behavior: "auto" },
-  "The player pane must scroll into view without creating a nested scroll area.");
+assert.equal(playerPane.scrollOptions && playerPane.scrollOptions.block, "start",
+  "The player pane must use block-start alignment.");
+assert.equal(playerPane.scrollOptions && playerPane.scrollOptions.behavior, "auto",
+  "The player pane must scroll without animation or a nested scroll area.");
 assert.equal(matchPane.hidden, true, "The match pane must hide after selecting player statistics.");
 assert.equal(playerPane.hidden, false, "The player pane must become visible after selection.");
 postMatchStage.scrollTop = 360;
 matchTab.listeners.click[0]();
 assert.equal(postMatchStage.scrollTop, matchPane.offsetTop,
   "Switching back to match statistics must align the selected pane beneath the sticky tabs.");
-assert.deepEqual(matchPane.scrollOptions, { block: "start", behavior: "auto" },
-  "The match statistics pane must use the same scroll-root navigation.");
+assert.equal(matchPane.scrollOptions && matchPane.scrollOptions.block, "start",
+  "The match pane must use block-start alignment.");
+assert.equal(matchPane.scrollOptions && matchPane.scrollOptions.behavior, "auto",
+  "The match pane must use the same non-animated scroll-root navigation.");
 
 assert.equal(statsEl.getAttribute("data-report-ready"), "true",
   "The statistics block must be explicitly marked as rendered.");
