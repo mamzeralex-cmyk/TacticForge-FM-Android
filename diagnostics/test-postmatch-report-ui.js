@@ -362,7 +362,7 @@ const continueContext = {
   window: { TFGame: { refreshHome() { stateFlags.refreshed += 1; } } }
 };
 vm.createContext(continueContext);
-vm.runInContext(continueSource + "\\nthis.__continueToCareerHome = continueToCareerHome;", continueContext);
+vm.runInContext(continueSource + String.fromCharCode(10) + 'this.__continueToCareerHome = continueToCareerHome;', continueContext);
 assert.equal(vm.runInContext("__continueToCareerHome()", continueContext), true,
   "Continue must complete the return to the career home page.");
 assert.equal(continueContext.running, false, "Continue must leave match simulation stopped.");
