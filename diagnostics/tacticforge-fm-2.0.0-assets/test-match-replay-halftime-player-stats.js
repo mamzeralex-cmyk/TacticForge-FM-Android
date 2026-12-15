@@ -37,7 +37,7 @@ assert(workflow.includes('function openMatchTactics()')&&
  workflow.includes('window.TFTactics.markCurrentPlanApplied()'),
  'The live Pause control, in-match tactics overlay and pending tactical plan must be connected.');
 const pauseClickStart=workflow.indexOf('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {');
-const pauseClickEnd=workflow.indexOf('\\n  if (start2DBtn)',pauseClickStart);
+const pauseClickEnd=workflow.indexOf(String.fromCharCode(10)+"  if (start2DBtn)",pauseClickStart);
 assert(pauseClickStart>=0&&pauseClickEnd>pauseClickStart,
  'The top-bar Pause click handler must be present.');
 const pauseClickHandler=workflow.slice(pauseClickStart,pauseClickEnd);
@@ -49,7 +49,7 @@ assert(tacticsSource.includes('Изменения применятся посл�
  'The in-match tactical workspace must use match-minute-neutral wording.');
 
 const pauseHelperStart=workflow.indexOf('function openMatchTactics() {');
-const pauseHelperEnd=workflow.indexOf('\\n  if (switchHubBtn)',pauseHelperStart);
+const pauseHelperEnd=workflow.indexOf(String.fromCharCode(10)+"  if (switchHubBtn)",pauseHelperStart);
 assert(pauseHelperStart>=0&&pauseHelperEnd>pauseHelperStart,
  'The match Pause action must have a dedicated tactics-entry helper.');
 const pauseHelperSource=workflow.slice(pauseHelperStart,pauseHelperEnd);
@@ -65,7 +65,7 @@ const livePauseContext={
  window:{TFTactics:{openInMatch(){liveOpenCalls+=1;return true;}}}
 };
 vm.createContext(livePauseContext);
-vm.runInContext(pauseHelperSource+'\\nthis.__openMatchTactics=openMatchTactics;',livePauseContext);
+vm.runInContext(pauseHelperSource+String.fromCharCode(10)+'this.__openMatchTactics=openMatchTactics;',halftimePauseContext);
 assert.equal(vm.runInContext('__openMatchTactics()',livePauseContext),true,
  'The Pause control must successfully open the tactical workspace during active play.');
 assert.equal(livePauseContext.running,false,
@@ -90,7 +90,7 @@ const halftimePauseContext={
  window:{TFTactics:{openInMatch(){halfOpenCalls+=1;return true;}}}
 };
 vm.createContext(halftimePauseContext);
-vm.runInContext(pauseHelperSource+'\\nthis.__openMatchTactics=openMatchTactics;',halftimePauseContext);
+vm.runInContext(pauseHelperSource+String.fromCharCode(10)+'this.__openMatchTactics=openMatchTactics;',halftimePauseContext);
 assert.equal(vm.runInContext('__openMatchTactics()',halftimePauseContext),true,
  'The same Pause control must open tactics during halftime.');
 assert.equal(halftimePauseContext.running,false,

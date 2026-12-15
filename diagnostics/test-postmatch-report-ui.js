@@ -28,10 +28,10 @@ assert.equal(count(html, 'switchHubBtn.textContent = "Пауза";'), 2,
   "Starting or resuming a live match must restore the Пауза label.");
 assert.ok(html.includes('function openMatchTactics() {') &&
   html.includes('window.TFTactics.openInMatch()') &&
-  html.includes('running = false;\\n    stopLoop();'),
+  html.includes('running = false;' + String.fromCharCode(10) + '    stopLoop();'),
   "The Пауза button must stop the match and open the full tactics workspace.");
 const pauseClickStart = html.indexOf('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {');
-const pauseClickEnd = html.indexOf('\\n  if (start2DBtn)', pauseClickStart);
+const pauseClickEnd = html.indexOf(String.fromCharCode(10) + "  if (start2DBtn)", pauseClickStart);
 assert.ok(pauseClickStart >= 0 && pauseClickEnd > pauseClickStart,
   "The top-bar Пауза action must be present.");
 const pauseClickHandler = html.slice(pauseClickStart, pauseClickEnd);

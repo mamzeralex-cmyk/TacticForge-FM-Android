@@ -528,7 +528,7 @@ jobs:
             html.includes('toggleBtn.textContent = isHalftime ? "Перерыв" : "Продолжить";'),
             "The top-bar Pause control must open the full tactics workspace and keep the match paused.");
           const pauseClickStart = html.indexOf('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {');
-          const pauseClickEnd = html.indexOf("\\n  if (start2DBtn)", pauseClickStart);
+          const pauseClickEnd = html.indexOf(String.fromCharCode(10) + "  if (start2DBtn)", pauseClickStart);
           assert.ok(pauseClickStart >= 0 && pauseClickEnd > pauseClickStart,
             "The top-bar Pause click handler must be present.");
           const pauseClickHandler = html.slice(pauseClickStart, pauseClickEnd);
