@@ -747,6 +747,18 @@ html = replace_match_ui_once(
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <div id="tfLiveScrollArea" class="tf-live-scroll-area">
+      <canvas id="tfCareerCanvas""",
+    """                  <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
+        <button id="tfCmReplay" type="button" disabled hidden>▶ Повтор гола</button>
+      </div>
+      <section id="tfHalftimePanel" class="tf-halftime-panel hidden" role="dialog" aria-label="Перерыв">
+        <div class="tf-halftime-kicker">45' · ПЕРЕРЫВ</div>
+        <h2>Командная установка</h2>
+        <p id="tfHalftimeScore">0 : 0</p>
+        <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
+        <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
+      </section>
+      <div id="tfLiveScrollArea" class="tf-live-scroll-area">
       <canvas id="tfCareerCanvas""" ,
     "live scroll area opening"
 )
@@ -1464,7 +1476,7 @@ for formation in ('"3-4-2-1": [', '"4-1-4-1": ['):
         raise SystemExit("2D match engine is missing formation " + formation)
 if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
     raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-if '0.24.0-multi-goal-replay-player-stats' not in match_engine_js:
+if '0.25.0-individual-dribble-skills' not in match_engine_js:
     raise SystemExit("2D match engine matchday viewport version is missing.")
 for viewport_marker in (
     '#tf-career-match-modal.open',
