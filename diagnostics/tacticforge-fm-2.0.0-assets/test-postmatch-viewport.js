@@ -45,4 +45,25 @@ assert.equal(modal.scrollTop, 0, 'The outer match modal must return to the top.'
 assert.equal(box.scrollTop, 0, 'The match content box must return to the top.');
 assert.equal(postMatchStage.scrollTop, 0, 'The post-match report must return to its score summary.');
 
-console.log('POST-MATCH VIEWPORT TEST PASSED: modal, content box and report scroll positions reset together.');
+
+const layoutStart = workflow.lastIndexOf('/* Post-match layout: keep scrolling inside the statistics card and reserve a real footer for actions. */');
+assert(layoutStart >= 0, 'The post-match report must define its dedicated scroll and footer layout.');
+const layoutEnd = workflow.indexOf('</style>', layoutStart);
+assert(layoutEnd > layoutStart, 'The post-match layout CSS must remain inside the application stylesheet.');
+const layoutCss = workflow.slice(layoutStart, layoutEnd);
+assert(layoutCss.includes('#tf-postmatch-stage:not(.hidden) {') &&
+  layoutCss.includes('overflow:hidden !important;'),
+  'The report shell must not scroll underneath the action footer.');
+assert(layoutCss.includes('.tf-postmatch-stats-card {') &&
+  layoutCss.includes('flex:1 1 auto !important;') &&
+  layoutCss.includes('overflow:hidden !important;'),
+  'The statistics card must own the flexible content area.');
+assert(layoutCss.includes('#tf-postmatch-stage #tfLiveStats {') &&
+  layoutCss.includes('overflow-y:auto !important;'),
+  'Only the statistics rows should scroll vertically.');
+assert(layoutCss.includes('.tf-postmatch-actions {') &&
+  layoutCss.includes('position:relative !important;') &&
+  layoutCss.includes('flex:0 0 auto !important;'),
+  'The action buttons must occupy their own non-overlay footer row.');
+
+console.log('POST-MATCH VIEWPORT TEST PASSED: report scroll resets; stats own the scroll area and actions stay in a reserved footer.');

@@ -16,7 +16,7 @@ vm.createContext(context);
 vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine.MatchEngine;
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.21.0-spacing-dribble-intelligence');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.22.0-postmatch-scroll-spacing');
 assert.equal(typeof Engine.prototype.attemptDribbleMove, 'function',
   'The engine must expose its attribute-based one-on-one resolution.');
 

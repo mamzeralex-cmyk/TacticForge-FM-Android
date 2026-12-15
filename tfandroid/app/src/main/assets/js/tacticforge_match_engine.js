@@ -2297,7 +2297,7 @@
           if(teammate.side!==side||teammate.id===player.id||teammate.role==="GK")continue;
           var awayX=player.x-teammate.x,awayY=player.y-teammate.y;
           var awayDistance=Math.hypot(awayX,awayY);
-          var safeDistance=clamp(self.pitchHeight*0.11,44,50);
+          var safeDistance=clamp(self.pitchHeight*0.125,50,58);
           if(awayDistance>=safeDistance)continue;
           if(awayDistance<0.5){
             var fallbackAngle=playerIndex<otherIndex?Math.PI/2:-Math.PI/2;
@@ -2308,7 +2308,7 @@
         }
         var repelLength=Math.hypot(repelX,repelY);
         if(repelLength>0.001){
-          var repelScale=Math.min(26,repelLength*24)/repelLength;
+          var repelScale=Math.min(30,repelLength*26)/repelLength;
           player.targetX=clamp(player.targetX+repelX*repelScale,self.padX+18,self.padX+self.pitchWidth-18);
           player.targetY=clamp(player.targetY+repelY*repelScale,self.padY+18,self.padY+self.pitchHeight-18);
         }
@@ -2434,10 +2434,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.21.0-spacing-dribble-intelligence";
+  MatchEngine.prototype.aiVersion = "0.22.0-postmatch-scroll-spacing";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.21.0-spacing-dribble-intelligence";
+  global.TacticForgeMatchEngine.version = "0.22.0-postmatch-scroll-spacing";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
