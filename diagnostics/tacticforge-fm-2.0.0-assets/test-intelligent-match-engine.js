@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.22.0-postmatch-scroll-spacing', 'Attribute-driven dribbling engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.23.0-goal-replay-half-time-player-stats', 'Match engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -791,7 +791,10 @@ const matchFlowProbe = new Engine({
   homePlayers: team('Match Flow Home', 78),
   awayPlayers: team('Match Flow Away', 74)
 });
-for (let frame = 0; frame < 1467; frame += 1) matchFlowProbe.update(0.05);
+for (let frame = 0; frame < 1467; frame += 1) {
+  if (matchFlowProbe.statusText === 'Перерыв') matchFlowProbe.resumeSecondHalf();
+  matchFlowProbe.update(0.05);
+}
 stableMath.random = savedMatchRandom;
 assert(matchFlowProbe.stats.home.shots >= 1,
   'The home team must generate shots during a 55-minute match simulation.');
@@ -872,7 +875,10 @@ for (let seed = 1; seed <= calibrationSamples; seed += 1) {
     homePlayers: team('Calibration Home', 78),
     awayPlayers: team('Calibration Away', 74)
   });
-  for (let frame = 0; frame < 2400; frame += 1) sample.update(0.05);
+  for (let frame = 0; frame < 2400; frame += 1) {
+    if (sample.statusText === 'Перерыв') sample.resumeSecondHalf();
+    sample.update(0.05);
+  }
   calibrationTotals.homeShots += sample.stats.home.shots;
   calibrationTotals.awayShots += sample.stats.away.shots;
   calibrationTotals.homeGoals += sample.score.home;
@@ -970,7 +976,10 @@ for (let seed = 1; seed <= paritySamples; seed += 1) {
     awayPlayers: team('Parity Away', 76)
   });
   parityProbe.assignInitialPossession(seed % 2 === 0 ? 'home' : 'away');
-  for (let frame = 0; frame < 2400; frame += 1) parityProbe.update(0.05);
+  for (let frame = 0; frame < 2400; frame += 1) {
+    if (parityProbe.statusText === 'Перерыв') parityProbe.resumeSecondHalf();
+    parityProbe.update(0.05);
+  }
   parityTotals.homeShots += parityProbe.stats.home.shots;
   parityTotals.awayShots += parityProbe.stats.away.shots;
   parityTotals.homeGoals += parityProbe.score.home;

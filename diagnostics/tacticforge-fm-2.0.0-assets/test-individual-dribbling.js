@@ -16,7 +16,7 @@ vm.createContext(context);
 vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine.MatchEngine;
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.22.0-postmatch-scroll-spacing');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.23.0-goal-replay-half-time-player-stats');
 assert.equal(typeof Engine.prototype.attemptDribbleMove, 'function',
   'The engine must expose its attribute-based one-on-one resolution.');
 

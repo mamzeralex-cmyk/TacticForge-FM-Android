@@ -575,7 +575,7 @@
       var safeStep = Math.min(0.05, remaining);
       this.update(safeStep);
       remaining = Math.max(0, remaining - safeStep);
-      if (this.statusText === "Матч завершён") break;
+      if (this.statusText === "Матч завершён" || this.statusText === "Перерыв") break;
     }
     this.draw();
   };
@@ -2434,10 +2434,212 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.22.0-postmatch-scroll-spacing";
+
+  // Match presentation features: individual match records, replay capture and half-time.
+  function tfBlankPlayerMatchStats() {
+    return {goals:0,assists:0,shots:0,shotsOnTarget:0,passes:0,completedPasses:0,
+      tackles:0,interceptions:0,saves:0,dribblesAttempted:0,dribblesCompleted:0,dribblesLost:0};
+  }
+  function tfEnsurePlayerMatchStats(player) {
+    if (!player) return null;
+    if (!player.matchStats) player.matchStats=tfBlankPlayerMatchStats();
+    return player.matchStats;
+  }
+  MatchEngine.prototype.captureReplayFrame=function(){
+    return {
+      players:this.players.map(function(p){return{id:p.id,side:p.side,number:p.number,name:p.name,role:p.role,x:p.x,y:p.y};}),
+      ball:{x:this.ball.x,y:this.ball.y,z:this.ball.z||0,ownerId:this.ball.ownerId,inFlight:!!this.ball.inFlight}
+    };
+  };
+  MatchEngine.prototype.recordReplayFrame=function(){
+    if(this.replayActive||this.statusText!=="Матч идёт")return false;
+    this.replayHistory=this.replayHistory||[];
+    this.replayHistory.push(this.captureReplayFrame());
+    if(this.replayHistory.length>36)this.replayHistory.shift();
+    return true;
+  };
+  var tfOriginalCreateTeamsWithMatchStats=MatchEngine.prototype.createTeams;
+  MatchEngine.prototype.createTeams=function(homePlayers,awayPlayers){
+    tfOriginalCreateTeamsWithMatchStats.call(this,homePlayers,awayPlayers);
+    this.players.forEach(tfEnsurePlayerMatchStats);
+    this.matchPlayers=this.players.slice();
+    this.replayHistory=[];this.lastGoalReplay=[];this.lastGoal=null;
+    this.replayCaptureAccumulator=0;this.replayFrameInterval=0.10;
+    this.replayActive=false;this.replayElapsed=0;this.replayFrameIndex=0;
+    this.halftimeReached=false;this.secondHalf=false;this.lastAssistCandidate=null;
+    this.recordReplayFrame();
+  };
+  var tfOriginalSubstituteForMatchStats=MatchEngine.prototype.substitutePlayer;
+  MatchEngine.prototype.substitutePlayer=function(side,outgoingId,incoming){
+    var changed=tfOriginalSubstituteForMatchStats.call(this,side,outgoingId,incoming);
+    if(!changed)return changed;
+    var replacement=this.players.find(function(p){return p.side===side&&p.id!==outgoingId&&p.number===Number(incoming.number||p.number);});
+    if(replacement){
+      tfEnsurePlayerMatchStats(replacement);
+      this.matchPlayers=this.matchPlayers||[];
+      if(this.matchPlayers.indexOf(replacement)<0)this.matchPlayers.push(replacement);
+    }
+    return changed;
+  };
+  var tfOriginalGetSnapshotWithPlayerStats=MatchEngine.prototype.getSnapshot;
+  MatchEngine.prototype.getSnapshot=function(){
+    var snapshot=tfOriginalGetSnapshotWithPlayerStats.call(this);
+    var roster=Array.isArray(this.matchPlayers)?this.matchPlayers:this.players;
+    snapshot.playerStats=roster.map(function(player){
+      var s=tfEnsurePlayerMatchStats(player);
+      var rating=clamp(6+s.goals*1.6+s.assists+s.shotsOnTarget*.08+s.completedPasses*.006+
+        s.tackles*.08+s.interceptions*.08+s.saves*.28+s.dribblesCompleted*.12-s.dribblesLost*.05,4.5,10);
+      return{id:player.id,side:player.side,number:player.number,name:player.name,
+        role:player.tacticalRole||player.role||player.slot||"—",
+        goals:s.goals,assists:s.assists,shots:s.shots,shotsOnTarget:s.shotsOnTarget,
+        passes:s.passes,completedPasses:s.completedPasses,tackles:s.tackles,
+        interceptions:s.interceptions,saves:s.saves,dribblesAttempted:s.dribblesAttempted,
+        dribblesCompleted:s.dribblesCompleted,dribblesLost:s.dribblesLost,
+        rating:Number(rating.toFixed(1))};
+    });
+    snapshot.hasGoalReplay=!!(this.lastGoalReplay&&this.lastGoalReplay.length>1);
+    snapshot.lastGoal=this.lastGoal?Object.assign({},this.lastGoal):null;
+    snapshot.isSecondHalf=this.secondHalf===true;
+    return snapshot;
+  };
+  var tfOriginalGetMinuteWithHalftime=MatchEngine.prototype.getMinute;
+  MatchEngine.prototype.getMinute=function(){
+    if(this.statusText==="Перерыв"||(this.halftimeReached&&!this.secondHalf))return 45;
+    return tfOriginalGetMinuteWithHalftime.call(this);
+  };
+  var tfOriginalUpdateWithHalftime=MatchEngine.prototype.update;
+  MatchEngine.prototype.update=function(dt){
+    if(this.statusText==="Перерыв"||this.statusText==="Матч завершён"||this.replayActive)return;
+    var safeDt=clamp(dt===undefined?1/60:Number(dt),.001,.05);
+    var halftimeAt=this.durationSeconds/2;
+    if(!this.secondHalf&&!this.halftimeReached&&this.matchSeconds<halftimeAt&&
+       this.matchSeconds+safeDt*this.timeScale>=halftimeAt){
+      var remaining=halftimeAt-this.matchSeconds;
+      tfOriginalUpdateWithHalftime.call(this,remaining/Math.max(1,this.timeScale));
+      this.matchSeconds=halftimeAt;this.halftimeReached=true;this.statusText="Перерыв";
+      this.actionCooldown=0;this.recordEvent("Свисток на перерыв");return;
+    }
+    tfOriginalUpdateWithHalftime.call(this,dt);
+    if(this.statusText==="Матч идёт"){
+      this.replayCaptureAccumulator=(this.replayCaptureAccumulator||0)+safeDt;
+      while(this.replayCaptureAccumulator>=this.replayFrameInterval){
+        this.replayCaptureAccumulator-=this.replayFrameInterval;
+        this.recordReplayFrame();
+      }
+    }
+  };
+  MatchEngine.prototype.resumeSecondHalf=function(){
+    if(!this.halftimeReached||this.secondHalf||this.statusText!=="Перерыв")return false;
+    this.secondHalf=true;this.statusText="Матч идёт";
+    this.resetPositionsForKickoff("away");this.actionCooldown=.55;
+    this.recordEvent("Начался второй тайм");return true;
+  };
+  var tfOriginalPerformPassWithPlayerStats=MatchEngine.prototype.performPass;
+  MatchEngine.prototype.performPass=function(passer){
+    var side=passer&&passer.side,before=side&&this.stats[side]?this.stats[side].passes:0;
+    var result=tfOriginalPerformPassWithPlayerStats.call(this,passer);
+    var after=side&&this.stats[side]?this.stats[side].passes:before;
+    if(passer&&after>before)tfEnsurePlayerMatchStats(passer).passes+=after-before;
+    return result;
+  };
+  var tfOriginalPerformShotWithPlayerStats=MatchEngine.prototype.performShot;
+  MatchEngine.prototype.performShot=function(shooter){
+    var side=shooter&&shooter.side;
+    var shots=side&&this.stats[side]?this.stats[side].shots:0;
+    var onTarget=side&&this.stats[side]?this.stats[side].onTarget:0;
+    var result=tfOriginalPerformShotWithPlayerStats.call(this,shooter);
+    if(shooter&&this.stats[side]){
+      var s=tfEnsurePlayerMatchStats(shooter);
+      s.shots+=Math.max(0,this.stats[side].shots-shots);
+      s.shotsOnTarget+=Math.max(0,this.stats[side].onTarget-onTarget);
+    }
+    return result;
+  };
+  var tfOriginalAttemptDribbleWithPlayerStats=MatchEngine.prototype.attemptDribbleMove;
+  MatchEngine.prototype.attemptDribbleMove=function(carrier,defender,pressureDistance){
+    var side=carrier&&carrier.side;
+    var a=side&&this.stats[side]?this.stats[side].dribblesAttempted:0;
+    var c=side&&this.stats[side]?this.stats[side].dribblesCompleted:0;
+    var l=side&&this.stats[side]?this.stats[side].dribblesLost:0;
+    var result=tfOriginalAttemptDribbleWithPlayerStats.call(this,carrier,defender,pressureDistance);
+    if(carrier&&this.stats[side]){
+      var s=tfEnsurePlayerMatchStats(carrier);
+      s.dribblesAttempted+=Math.max(0,this.stats[side].dribblesAttempted-a);
+      s.dribblesCompleted+=Math.max(0,this.stats[side].dribblesCompleted-c);
+      s.dribblesLost+=Math.max(0,this.stats[side].dribblesLost-l);
+    }
+    return result;
+  };
+  var tfOriginalResolveBallArrivalWithMatchStats=MatchEngine.prototype.resolveBallArrival;
+  MatchEngine.prototype.resolveBallArrival=function(){
+    var action=this.pendingAction,oldHomeGoals=this.score.home,oldAwayGoals=this.score.away;
+    var oldHomeSaves=this.stats.home.saves,oldAwaySaves=this.stats.away.saves;
+    var replayBeforeGoal=this.captureReplayFrame(),oldEvent=this.lastEvent;
+    tfOriginalResolveBallArrivalWithMatchStats.call(this);
+    if(action&&action.type==="pass"&&action.passer&&action.target&&this.ball.ownerId===action.target.id){
+      tfEnsurePlayerMatchStats(action.passer).completedPasses+=1;
+      this.lastAssistCandidate={side:action.passer.side,player:action.passer,matchSeconds:this.matchSeconds};
+    }
+    var saveDelta=(this.stats.home.saves-oldHomeSaves)+(this.stats.away.saves-oldAwaySaves);
+    if(saveDelta>0&&action&&action.type==="shot"){
+      var keeper=action.gk||this.players.find(function(p){return p.side!==action.shooter.side&&p.role==="GK";});
+      if(keeper)tfEnsurePlayerMatchStats(keeper).saves+=saveDelta;
+    }
+    var scoredSide=this.score.home>oldHomeGoals?"home":(this.score.away>oldAwayGoals?"away":null);
+    if(scoredSide&&action&&action.type==="shot"&&action.shooter){
+      tfEnsurePlayerMatchStats(action.shooter).goals+=1;
+      var assistName="";
+      if(this.lastAssistCandidate&&this.lastAssistCandidate.side===scoredSide&&
+         this.matchSeconds-this.lastAssistCandidate.matchSeconds<=12*60){
+        var assistPlayer=this.lastAssistCandidate.player;
+        if(assistPlayer&&assistPlayer.id!==action.shooter.id){
+          tfEnsurePlayerMatchStats(assistPlayer).assists+=1;assistName=assistPlayer.name;
+        }
+      }
+      var frames=(this.replayHistory||[]).slice();frames.push(replayBeforeGoal);
+      if(frames.length<2)frames.unshift(replayBeforeGoal);
+      this.lastGoalReplay=frames.slice(-36);
+      this.lastGoal={minute:this.getMinute(),side:scoredSide,scorer:action.shooter.name,assist:assistName};
+      this.lastAssistCandidate=null;
+    }
+    if(this.lastEvent!==oldEvent&&this.ball.ownerId){
+      var newOwner=this.getPlayerById(this.ball.ownerId);
+      if(newOwner&&this.lastEvent.indexOf("Перехват:")>=0)tfEnsurePlayerMatchStats(newOwner).interceptions+=1;
+      else if(newOwner&&this.lastEvent.indexOf("Отбор:")>=0)tfEnsurePlayerMatchStats(newOwner).tackles+=1;
+    }
+  };
+  var tfOriginalStepWithReplay=MatchEngine.prototype.step;
+  MatchEngine.prototype.step=function(dt){
+    if(this.replayActive){
+      var elapsed=clamp(Number(dt)||1/60,.001,.20);
+      this.replayElapsed+=elapsed;
+      var frames=this.lastGoalReplay||[],duration=Math.max(.10,(frames.length-1)*this.replayFrameInterval);
+      this.replayFrameIndex=Math.min(Math.max(0,frames.length-1),
+        Math.floor(this.replayElapsed/duration*Math.max(0,frames.length-1)));
+      if(this.replayElapsed>=duration){this.replayActive=false;this.replayFrameIndex=0;}
+      this.draw();return;
+    }
+    if(this.statusText==="Перерыв"){this.draw();return;}
+    return tfOriginalStepWithReplay.call(this,dt);
+  };
+  MatchEngine.prototype.playLastGoalReplay=function(){
+    if(!this.lastGoalReplay||this.lastGoalReplay.length<2||this.replayActive)return false;
+    this.replayElapsed=0;this.replayFrameIndex=0;this.replayActive=true;return true;
+  };
+  var tfOriginalDrawWithReplay=MatchEngine.prototype.draw;
+  MatchEngine.prototype.draw=function(){
+    if(!this.replayActive||!this.lastGoalReplay||!this.lastGoalReplay.length)return tfOriginalDrawWithReplay.call(this);
+    var frame=this.lastGoalReplay[this.replayFrameIndex]||this.lastGoalReplay[this.lastGoalReplay.length-1];
+    var livePlayers=this.players,liveBall=this.ball;
+    this.players=frame.players.map(function(p){return Object.assign({},p);});
+    this.ball=Object.assign({},this.ball,frame.ball);
+    try{return tfOriginalDrawWithReplay.call(this);}finally{this.players=livePlayers;this.ball=liveBall;}
+  };
+
+  MatchEngine.prototype.aiVersion = "0.23.0-goal-replay-half-time-player-stats";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.22.0-postmatch-scroll-spacing";
+  global.TacticForgeMatchEngine.version = "0.23.0-goal-replay-half-time-player-stats";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;

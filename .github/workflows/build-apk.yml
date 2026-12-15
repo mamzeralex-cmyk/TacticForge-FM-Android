@@ -35,6 +35,7 @@ jobs:
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js .github/workflows/build-apk.yml tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js .github/workflows/build-apk.yml
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-replay-halftime-player-stats.js .github/workflows/build-apk.yml tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
           grep -q "fx.setTickerText(displayEvent)" .github/workflows/build-apk.yml
           grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" .github/workflows/build-apk.yml
@@ -43,7 +44,7 @@ jobs:
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q '0.22.0-postmatch-scroll-spacing' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q '0.23.0-goal-replay-half-time-player-stats' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'function clampSideNormX(value, side, min, max)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var sideIndexes = { home: 0, away: 0 }' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'sideIndexes\[player.side\] = sideIndex + 1' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -4053,6 +4054,53 @@ jobs:
               padding:8px 4px max(8px,env(safe-area-inset-bottom)) !important;
               background:linear-gradient(180deg,#0b1728,#081525) !important;
             }
+            #tf-live-stage { position:relative !important; }
+            #tf-live-stage #tfCmReplay {
+              min-height:28px !important; margin:0 2px !important; padding:4px 8px !important;
+              border:1px solid #47718c !important; border-radius:7px !important;
+              background:#18364e !important; color:#e7f2ff !important;
+              font-size:8px !important; font-weight:900 !important; white-space:nowrap !important;
+            }
+            #tf-live-stage #tfCmReplay[hidden],
+            #tf-postmatch-stage #tfPostMatchReplay[hidden] { display:none !important; }
+            .tf-halftime-panel {
+              position:absolute !important; inset:52px 12px 12px !important; z-index:24 !important;
+              display:none !important; flex-direction:column !important; align-items:center !important;
+              justify-content:center !important; gap:9px !important; padding:18px !important;
+              border:1px solid rgba(125,181,211,.38) !important; border-radius:13px !important;
+              background:rgba(7,18,31,.96) !important; box-shadow:0 12px 40px rgba(0,0,0,.4) !important;
+              text-align:center !important; color:#edf5ff !important;
+            }
+            .tf-halftime-panel:not(.hidden) { display:flex !important; }
+            .tf-halftime-panel.hidden { display:none !important; }
+            .tf-halftime-kicker { color:#82d8c0 !important; font-size:10px !important; font-weight:950 !important; letter-spacing:.16em !important; }
+            .tf-halftime-panel h2 { margin:0 !important; font-size:clamp(20px,3vw,30px) !important; font-weight:950 !important; }
+            .tf-halftime-panel p { margin:0 !important; color:#fff !important; font-size:clamp(25px,4vw,36px) !important; font-weight:1000 !important; }
+            .tf-halftime-panel span { max-width:440px !important; color:#a9bfd4 !important; font-size:11px !important; line-height:1.45 !important; }
+            .tf-halftime-panel button {
+              min-height:42px !important; margin-top:7px !important; padding:9px 18px !important;
+              border:1px solid #279b83 !important; border-radius:8px !important;
+              background:linear-gradient(135deg,#16705f,#115245) !important; color:#f0fff9 !important;
+              font-size:11px !important; font-weight:950 !important;
+            }
+            .tf-postmatch-player-overview { margin-top:14px !important; padding:9px 5px !important; }
+            .tf-postmatch-player-section { margin:0 0 9px !important; padding:8px !important; border:1px solid rgba(105,157,190,.18) !important; border-radius:8px !important; background:rgba(7,20,34,.55) !important; }
+            .tf-postmatch-player-title { padding:5px 4px 7px !important; color:#83d7c0 !important; font-size:9px !important; font-weight:950 !important; letter-spacing:.08em !important; }
+            .tf-postmatch-player-row {
+              display:grid !important; grid-template-columns:minmax(112px,.75fr) minmax(0,1.5fr) !important;
+              gap:7px !important; align-items:center !important; min-width:0 !important;
+              padding:6px 4px !important; border-top:1px solid rgba(128,165,190,.12) !important;
+            }
+            .tf-postmatch-player-row strong { min-width:0 !important; color:#e5f0fa !important; font-size:9px !important; font-weight:900 !important; overflow-wrap:anywhere !important; }
+            .tf-postmatch-player-row small { display:block !important; margin-top:2px !important; color:#7f9db8 !important; font-size:7px !important; font-weight:750 !important; }
+            .tf-postmatch-player-row span { min-width:0 !important; color:#b6c8d8 !important; font-size:8px !important; line-height:1.35 !important; overflow-wrap:anywhere !important; }
+            @media (orientation:landscape) and (max-height:520px) {
+              .tf-halftime-panel { inset:42px 10px 8px !important; gap:5px !important; padding:9px !important; }
+              .tf-halftime-panel h2 { font-size:19px !important; }
+              .tf-halftime-panel p { font-size:24px !important; }
+              .tf-postmatch-player-section { padding:5px !important; }
+              .tf-postmatch-player-row { padding:4px !important; }
+            }
 
           </style>
 
@@ -4180,7 +4228,15 @@ jobs:
                     <span id="tfLiveAway" style="color:#38bdf8;">Chelsea</span>
                   </div>
                   <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
+                  <button id="tfCmReplay" type="button" disabled hidden>▶ Повтор гола</button>
                 </div>
+                <section id="tfHalftimePanel" class="tf-halftime-panel hidden" role="dialog" aria-label="Перерыв">
+                  <div class="tf-halftime-kicker">45' · ПЕРЕРЫВ</div>
+                  <h2>Командная установка</h2>
+                  <p id="tfHalftimeScore">0 : 0</p>
+                  <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
+                  <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
+                </section>
                 <canvas id="tfCareerCanvas" width="1050" height="500" tabindex="0"
                   aria-label="Игровое поле. Нажмите на футболиста, чтобы увидеть его имя и позицию."></canvas>
                 <div id="tfSelectedPlayerInfo" class="tf-selected-player-info" aria-live="polite">
@@ -4249,6 +4305,7 @@ jobs:
                   <div id="tfLiveStats" class="tf-cm-stats tf-postmatch-stats"></div>
                 </section>
                 <div class="tf-postmatch-actions">
+                  <button id="tfPostMatchReplay" type="button" disabled hidden>▶ Повтор гола</button>
                   <button id="tfPostMatchReturnPitch" type="button">Посмотреть поле</button>
                   <button id="tfPostMatchNextMatch" type="button" class="tf-postmatch-primary">Следующий матч</button>
                 </div>
@@ -4305,6 +4362,14 @@ jobs:
 
             var toggleBtn = document.getElementById("tfCmToggle");
             var speedBtn = document.getElementById("tfCmSpeed");
+            var replayBtn = document.getElementById("tfCmReplay");
+            var postMatchReplayBtn = document.getElementById("tfPostMatchReplay");
+            var halftimePanel = document.getElementById("tfHalftimePanel");
+            var halftimeScoreEl = document.getElementById("tfHalftimeScore");
+            var resumeSecondHalfBtn = document.getElementById("tfResumeSecondHalf");
+            var replayPlaybackActive = false;
+            var replayReturnToReport = false;
+            var replayResumeMatch = false;
             var selForm = document.getElementById("tfCmFormation");
             var selMent = document.getElementById("tfCmMentality");
             var homeEl = document.getElementById("tfLiveHome");
@@ -5174,8 +5239,13 @@ jobs:
               }
               if (statusEl) {
                 var matchHasEnded = snap.statusText === "Матч завершён";
-                statusEl.textContent = matchHasEnded ? snap.statusText : (running ? "Матч идёт" : "Пауза");
+                statusEl.textContent = snap.statusText === "Перерыв" ? "Перерыв" :
+                  (matchHasEnded ? snap.statusText : (replayPlaybackActive ? "Повтор гола" : (running ? "Матч идёт" : "Пауза")));
               }
+              var goalReplayAvailable = !!(snap.hasGoalReplay && engine &&
+                typeof engine.playLastGoalReplay === "function");
+              if (replayBtn) { replayBtn.disabled = !goalReplayAvailable || replayPlaybackActive; replayBtn.hidden = !goalReplayAvailable; }
+              if (postMatchReplayBtn) { postMatchReplayBtn.disabled = !goalReplayAvailable || replayPlaybackActive; postMatchReplayBtn.hidden = !goalReplayAvailable; }
               if (snap.lastEvent) {
                 var displayEvent = formatMatchEventForDisplay(snap.lastEvent, snap, matchOrder, currentCareerFixture);
                 pushLog(displayEvent);
@@ -5282,6 +5352,35 @@ jobs:
                       '</span><strong class="home">' + row[1] +
                       '</strong><strong class="away">' + row[2] + '</strong></div>';
                   }).join("");
+                var playerRows = Array.isArray(snapshot.playerStats) ? snapshot.playerStats : [];
+                function escapePlayerText(value) {
+                  return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+                    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+                  });
+                }
+                function renderPlayerSection(side, teamName) {
+                  var players = playerRows.filter(function (player) { return player.side === side; });
+                  if (!players.length) return "";
+                  return '<section class="tf-postmatch-player-section"><div class="tf-postmatch-player-title">' +
+                    escapePlayerText(teamName) + '</div>' +
+                    players.map(function (player) {
+                      var playerName = "#" + String(player.number || "—") + " " + escapePlayerText(player.name);
+                      var detail = "Оц. " + Number(player.rating || 6).toFixed(1) +
+                        " · Г " + Number(player.goals || 0) + " · А " + Number(player.assists || 0) +
+                        " · У " + Number(player.shots || 0) + "/" + Number(player.shotsOnTarget || 0) +
+                        " · П " + Number(player.completedPasses || 0) + "/" + Number(player.passes || 0) +
+                        " · Отб " + Number(player.tackles || 0) + " · Перехв. " + Number(player.interceptions || 0) +
+                        " · Сэйвы " + Number(player.saves || 0) +
+                        " · Обв. " + Number(player.dribblesCompleted || 0) + "/" + Number(player.dribblesAttempted || 0);
+                      return '<div class="tf-postmatch-player-row"><strong>' + playerName +
+                        '<small>' + escapePlayerText(player.role) + '</small></strong><span>' +
+                        escapePlayerText(detail) + '</span></div>';
+                    }).join("") + '</section>';
+                }
+                statsEl.innerHTML += '<div class="tf-postmatch-player-title tf-postmatch-player-overview">СТАТИСТИКА ФУТБОЛИСТОВ</div>' +
+                  renderPlayerSection(matchOrder.homeSide, homeName) +
+                  renderPlayerSection(matchOrder.awaySide, awayName);
+              }
               }
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.add("hidden");
@@ -5347,6 +5446,47 @@ jobs:
               return setMatchSpeed(speed === 1 ? 2 : (speed === 2 ? 4 : 1));
             }
 
+            function showHalftimePanel() {
+              if (halftimePanel) {
+                if (halftimeScoreEl && engine) {
+                  var order = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+                  var score = engine.getSnapshot().score;
+                  halftimeScoreEl.textContent = (order.homeName || currentClub) + " " + score[order.homeSide] +
+                    " : " + score[order.awaySide] + " " + (order.awayName || currentRival.name);
+                }
+                halftimePanel.classList.remove("hidden");
+              }
+              if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = "Перерыв"; }
+              if (speedBtn) speedBtn.disabled = true;
+              if (statusEl) statusEl.textContent = "Перерыв";
+              if (replayBtn) replayBtn.disabled = !engine || !engine.lastGoalReplay || engine.lastGoalReplay.length < 2;
+            }
+            function resumeSecondHalf() {
+              if (!engine || typeof engine.resumeSecondHalf !== "function" || !engine.resumeSecondHalf()) return false;
+              if (halftimePanel) halftimePanel.classList.add("hidden");
+              running = true;
+              if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
+              if (speedBtn) speedBtn.disabled = false;
+              if (statusEl) statusEl.textContent = "Матч идёт";
+              syncHudSafely(engine.getSnapshot());
+              lastTs = performance.now();
+              if (rafId === null) rafId = requestAnimationFrame(stepFrame);
+              return true;
+            }
+            function playGoalReplay(fromPostMatch) {
+              if (!engine || typeof engine.playLastGoalReplay !== "function" || !engine.playLastGoalReplay()) return false;
+              var wasRunning = running && engine.statusText === "Матч идёт";
+              replayPlaybackActive = true; replayReturnToReport = !!fromPostMatch;
+              replayResumeMatch = !fromPostMatch && wasRunning;
+              if (fromPostMatch) returnToPostMatchPitch();
+              stopLoop(); running = true;
+              if (halftimePanel) halftimePanel.classList.add("hidden");
+              if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = "Повтор"; }
+              if (speedBtn) speedBtn.disabled = true;
+              if (statusEl) statusEl.textContent = "Повтор гола";
+              lastTs = performance.now(); rafId = requestAnimationFrame(stepFrame);
+              return true;
+            }
             function stepFrame(now) {
               // Clear the id of the frame that has just fired before scheduling the next one.
               rafId = null;
@@ -5382,6 +5522,32 @@ jobs:
 
               // A presentation error must never silently kill the simulation loop.
               syncHudSafely(snapshot);
+              if (typeof replayPlaybackActive !== "undefined" && replayPlaybackActive && engine && engine.replayActive === false) {
+                replayPlaybackActive = false; stopLoop();
+                if (replayReturnToReport) {
+                  replayReturnToReport = false; replayResumeMatch = false;
+                  renderPostMatchReport(snapshot);
+                } else if (replayResumeMatch) {
+                  replayResumeMatch = false; running = true;
+                  if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
+                  if (speedBtn) speedBtn.disabled = false;
+                  if (statusEl) statusEl.textContent = "Матч идёт";
+                  lastTs = frameTime; rafId = requestAnimationFrame(stepFrame);
+                } else {
+                  running = false;
+                  if (toggleBtn) {
+                    toggleBtn.disabled = engine.statusText === "Перерыв" || engine.statusText === "Матч завершён";
+                    toggleBtn.textContent = engine.statusText === "Перерыв" ? "Перерыв" : "Продолжить";
+                  }
+                  if (speedBtn) speedBtn.disabled = engine.statusText !== "Матч идёт";
+                  if (engine.statusText === "Перерыв") showHalftimePanel();
+                  else if (statusEl) statusEl.textContent = engine.statusText === "Матч завершён" ? "Матч завершён" : "Пауза";
+                }
+                return;
+              }
+              if (engine.statusText === "Перерыв" || (snapshot && snapshot.statusText === "Перерыв")) {
+                running = false; stopLoop(); showHalftimePanel(); return;
+              }
               if (engine.statusText === "Матч завершён" || (snapshot && snapshot.statusText === "Матч завершён")) {
                 running = false;
                 stopLoop();
@@ -5891,12 +6057,17 @@ jobs:
                 if (start2DBtn) start2DBtn.style.display = "none";
                 if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Центр матча";
                 setActiveNav(navMatch);
-                running = true;
-                if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
-                if (speedBtn) speedBtn.disabled = false;
-                if (statusEl) statusEl.textContent = "Матч идёт";
-                lastTs = performance.now();
-                if (rafId === null) rafId = requestAnimationFrame(stepFrame);
+                if (halftimePanel) halftimePanel.classList.add("hidden");
+                if (engine.statusText === "Перерыв") {
+                  running = false; stopLoop(); showHalftimePanel();
+                } else {
+                  running = true;
+                  if (toggleBtn) { toggleBtn.disabled = false; toggleBtn.textContent = "Пауза"; }
+                  if (speedBtn) speedBtn.disabled = false;
+                  if (statusEl) statusEl.textContent = "Матч идёт";
+                  lastTs = performance.now();
+                  if (rafId === null) rafId = requestAnimationFrame(stepFrame);
+                }
                 if (engine && typeof engine.draw === "function") engine.draw();
                 syncHudSafely(engine.getSnapshot());
                 
@@ -5917,6 +6088,7 @@ jobs:
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.remove("hidden");
               if (postMatchStage) postMatchStage.classList.add("hidden");
+              if (halftimePanel) halftimePanel.classList.add("hidden");
               if (modal) {
                 modal.classList.remove("tf-postmatch-mode");
                 modal.classList.add("tf-live-mode");
@@ -6816,6 +6988,9 @@ jobs:
             if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);
             var postMatchReturnBtn = document.getElementById("tfPostMatchReturnPitch");
             if (postMatchReturnBtn) postMatchReturnBtn.addEventListener("click", returnToPostMatchPitch);
+            if (replayBtn) replayBtn.addEventListener("click", function () { playGoalReplay(false); });
+            if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });
+            if (resumeSecondHalfBtn) resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf);
             var postMatchNextBtn = document.getElementById("tfPostMatchNextMatch");
             if (postMatchNextBtn) postMatchNextBtn.addEventListener("click", function () {
               if (!openNextCareerMatch()) {
@@ -6826,6 +7001,7 @@ jobs:
 
             if (toggleBtn) {
               toggleBtn.addEventListener("click", function () {
+                if (engine && engine.statusText === "Перерыв") return;
                 running = !running;
                 toggleBtn.textContent = running ? "Пауза" : "Продолжить";
                 if (statusEl) statusEl.textContent = running ? "Матч идёт" : "Пауза";
@@ -7806,10 +7982,15 @@ jobs:
           html = replace_match_ui_once(
               html,
               """                  <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
+                  <button id="tfCmReplay" type="button" disabled hidden>▶ Повтор гола</button>
                 </div>
-                <canvas id="tfCareerCanvas""" ,
-              """                  <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
-                </div>
+                <section id="tfHalftimePanel" class="tf-halftime-panel hidden" role="dialog" aria-label="Перерыв">
+                  <div class="tf-halftime-kicker">45' · ПЕРЕРЫВ</div>
+                  <h2>Командная установка</h2>
+                  <p id="tfHalftimeScore">0 : 0</p>
+                  <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
+                  <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
+                </section>
                 <div id="tfLiveScrollArea" class="tf-live-scroll-area">
                 <canvas id="tfCareerCanvas""" ,
               "live scroll area opening"
@@ -8528,7 +8709,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.22.0-postmatch-scroll-spacing' not in match_engine_js:
+          if '0.23.0-goal-replay-half-time-player-stats' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',
