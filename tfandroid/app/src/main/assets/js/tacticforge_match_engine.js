@@ -1572,7 +1572,12 @@
     this.dribbleTimer = 0;
     this.actionCooldown = 0.30;
     this.emitFx({ type: "pass", from: from, to: to, player: passer, target: target });
-    if (option.forwardGain > 86 && option.openSpace > 35) {
+    var targetAttackProgress = target.side === "home"
+      ? (to.x - this.padX) / this.pitchWidth
+      : (this.padX + this.pitchWidth - to.x) / this.pitchWidth;
+    var breaksIntoFinalThird = targetAttackProgress >= 0.66;
+    if (option.forwardGain > Math.max(86, this.pitchWidth * 0.105) &&
+        option.openSpace > 35 && option.laneClear && breaksIntoFinalThird) {
       this.recordEvent(this.getMinute() + "' Проникающая передача: " + passer.name);
     }
     return true;
@@ -1912,14 +1917,28 @@
         this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
         this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
       // More frequent one-on-ones, still weighted by technique, flair, agility and role.
-      var dribbleRate = 0.0055 +
+      var dribbleRate = 0.0062 +
         (owner.dribbling - 50) * 0.00005 +
         (owner.flair - 50) * 0.000027 +
         (owner.agility - 50) * 0.000018;
-      if (owner.role === "LW" || owner.role === "RW" || owner.role === "LM" ||
-          owner.role === "RM" || owner.role === "CAM" || owner.role === "ST") {
-        dribbleRate += 0.0014;
+      var wideOneOnOne = owner.role === "LW" || owner.role === "RW" ||
+        owner.role === "LM" || owner.role === "RM";
+      if (wideOneOnOne || owner.role === "CAM" || owner.role === "ST") {
+        dribbleRate += wideOneOnOne ? 0.0019 : 0.0015;
       }
+      var nearbyDefenderCount = opponents.reduce(function (count, defender) {
+        return count + (dist(defender, owner) < 88 ? 1 : 0);
+      }, 0);
+      if (wideOneOnOne && pressureDistance > 32 && pressureDistance < 82 &&
+          nearbyDefenderCount <= 2) {
+        dribbleRate *= 1.15;
+      }
+      if (nearbyDefenderCount >= 3) dribbleRate *= 0.72;
+      else if (nearbyDefenderCount === 2) dribbleRate *= 0.88;
+      var ownerProgress = owner.side === "home"
+        ? (owner.x - this.padX) / this.pitchWidth
+        : (this.padX + this.pitchWidth - owner.x) / this.pitchWidth;
+      if (ownerProgress > 0.56 && nearbyDefenderCount <= 2) dribbleRate *= 1.06;
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
@@ -2152,8 +2171,8 @@
           } else if (isMidfielderRole(player.role)) {
             // Midfield support must arrive close enough to combine with the carrier,
             // while box-to-box and mezzala roles make measured forward runs.
-            var supportBlend = isBoxToBox ? 0.44 : (isMezzala ? 0.40 : 0.34);
-            var supportLead = isBoxToBox ? 0.035 : (isMezzala ? 0.02 : -0.005);
+            var supportBlend = isBoxToBox ? 0.38 : (isMezzala ? 0.34 : 0.27);
+            var supportLead = isBoxToBox ? 0.045 : (isMezzala ? 0.035 : -0.015);
             zoneNormX = clampSideNormX(zoneNormX * (1 - supportBlend) +
               (ballNormX + direction * supportLead) * supportBlend, side, 0.12, 0.88);
           }
@@ -2179,8 +2198,9 @@
           }
 
           if (player.role === "CAM" || player.role === "LAM" || player.role === "RAM") {
-            zoneNormX = clampSideNormX(ballNormX + direction * 0.045, side, 0.14, 0.88);
-            zoneNormY = zoneNormY * 0.45 + ballNormY * 0.55;
+            // Keep the attacking midfielder between the lines instead of collapsing onto the carrier.
+            zoneNormX = clampSideNormX(ballNormX + direction * 0.065, side, 0.14, 0.88);
+            zoneNormY = zoneNormY * 0.60 + ballNormY * 0.40;
           }
 
           if (player.role === "CDM") {
@@ -2193,7 +2213,7 @@
             zoneNormY=zoneNormY*0.42+halfSpace*0.58;
             zoneNormX=clampSideNormX(zoneNormX+direction*0.035,side,0.12,0.90);
           }
-          if (isBoxToBox) zoneNormX=clampSideNormX(zoneNormX*0.58+(ballNormX+direction*0.08)*0.42,side,0.12,0.90);
+          if (isBoxToBox) zoneNormX=clampSideNormX(zoneNormX*0.64+(ballNormX+direction*0.10)*0.36,side,0.12,0.90);
           if (isDeepPlaymaker||isAnchor) {
             var screenDistance=isAnchor?0.13:0.085;
             var supportX=ballNormX-direction*screenDistance;
@@ -2414,10 +2434,10 @@
     return player;
   };
 
-  MatchEngine.prototype.aiVersion = "0.20.2-shot-finishing-calibration";
+  MatchEngine.prototype.aiVersion = "0.21.0-spacing-dribble-intelligence";
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.20.2-shot-finishing-calibration";
+  global.TacticForgeMatchEngine.version = "0.21.0-spacing-dribble-intelligence";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;

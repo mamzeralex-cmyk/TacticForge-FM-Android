@@ -16,7 +16,7 @@ vm.createContext(context);
 vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine.MatchEngine;
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.20.2-shot-finishing-calibration');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.21.0-spacing-dribble-intelligence');
 assert.equal(typeof Engine.prototype.attemptDribbleMove, 'function',
   'The engine must expose its attribute-based one-on-one resolution.');
 

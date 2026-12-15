@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.20.2-shot-finishing-calibration', 'Attribute-driven dribbling engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.21.0-spacing-dribble-intelligence', 'Attribute-driven dribbling engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -514,6 +514,55 @@ assert.equal(previewWidePlayer.x, previewWidePlayer.targetX,
   'Pre-match formation changes must move the marker to its selected slot.');
 assert.notEqual(previewWidePlayer.x, oldPreviewX,
   'The pre-match pitch must visibly change when the selected formation changes.');
+
+// Midfield support should preserve a useful distance from the ball carrier rather than collapse onto them.
+const spacingProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Spacing Home', 78), awayPlayers: team('Spacing Away', 74)
+});
+const spacingCarrier = spacingProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const spacingMidfielder = spacingProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+spacingCarrier.x = spacingProbe.padX + spacingProbe.pitchWidth * 0.56;
+spacingCarrier.y = spacingProbe.padY + spacingProbe.pitchHeight * 0.50;
+spacingProbe.ball.ownerId = spacingCarrier.id;
+spacingProbe.ball.x = spacingCarrier.x;
+spacingProbe.ball.y = spacingCarrier.y;
+spacingProbe.updatePlayersMovement(0.05);
+const midfielderSupportProgress =
+  (spacingMidfielder.targetX - spacingProbe.padX) / spacingProbe.pitchWidth;
+assert(midfielderSupportProgress >= 0.655,
+  'Central midfield support must hold a distinct passing distance instead of crowding the carrier.');
+
+function makePassLabelProbe(targetProgress) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homePlayers: team('Pass Label Home', 78), awayPlayers: team('Pass Label Away', 74)
+  });
+  const passer = probe.players.find((player) => player.side === 'home' && player.role === 'CM');
+  const target = probe.players.find((player) => player.side === 'home' && player.role === 'ST');
+  passer.x = probe.padX + probe.pitchWidth * 0.42;
+  passer.y = probe.height / 2;
+  target.x = probe.padX + probe.pitchWidth * targetProgress;
+  target.y = probe.height / 2 - 20;
+  probe.ball.ownerId = passer.id;
+  probe.ball.x = passer.x;
+  probe.ball.y = passer.y;
+  probe.getBestPassOption = () => ({
+    mate: target, distance: 180, forwardGain: 110,
+    openSpace: 60, score: 140, laneClear: true
+  });
+  probe.performPass(passer);
+  return probe.lastEvent;
+}
+assert(!makePassLabelProbe(0.56).includes('Проникающая передача'),
+  'A long forward pass that only reaches the middle third must not be labelled as a penetrating final-third pass.');
+assert(makePassLabelProbe(0.72).includes('Проникающая передача'),
+  'A clear line-breaking pass into the final third should retain the penetrating-pass event.');
 
 // The AI should finish from a central, close-range chance and decline a narrow-angle shot.
 function makeShotProbe(xOffset, y, pressured) {

@@ -43,7 +43,7 @@ jobs:
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q '0.20.2-shot-finishing-calibration' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          grep -q '0.21.0-spacing-dribble-intelligence' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'function clampSideNormX(value, side, min, max)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var sideIndexes = { home: 0, away: 0 }' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'sideIndexes\[player.side\] = sideIndex + 1' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
@@ -3980,15 +3980,21 @@ jobs:
             .tf-postmatch-stat-row strong.home { color:#bfe7ff !important; }
             .tf-postmatch-stat-row strong.away { color:#ffe0b9 !important; }
             .tf-postmatch-actions {
+              position:sticky !important;
+              bottom:0 !important;
+              z-index:12 !important;
               display:flex !important;
+              flex:0 0 auto !important;
               flex-wrap:wrap !important;
               justify-content:center !important;
               gap:8px !important;
-              padding:2px 0 5px !important;
+              margin-top:auto !important;
+              padding:10px 4px max(8px,env(safe-area-inset-bottom)) !important;
+              background:linear-gradient(180deg,rgba(8,21,37,0),#081525 28%) !important;
             }
             .tf-postmatch-actions button {
-              min-height:34px !important;
-              padding:7px 12px !important;
+              min-height:42px !important;
+              padding:8px 14px !important;
               border:1px solid #365a77 !important;
               border-radius:7px !important;
               background:#142c43 !important;
@@ -4007,7 +4013,7 @@ jobs:
               .tf-postmatch-heading { margin:3px 0 6px !important; font-size:14px !important; }
               .tf-postmatch-score { padding:4px 10px !important; font-size:22px !important; }
               .tf-postmatch-stat-head,.tf-postmatch-stat-row { padding:4px 5px !important; }
-              .tf-postmatch-actions button { min-height:27px !important; padding:5px 9px !important; }
+              .tf-postmatch-actions button { min-height:36px !important; padding:6px 10px !important; }
             }
 
             /* Keep the report out of the way whenever the match or hub is active. */
@@ -8489,7 +8495,7 @@ jobs:
                   raise SystemExit("2D match engine is missing formation " + formation)
           if "homeInstructions" not in match_engine_js or "tactics.instructions" not in match_engine_js:
               raise SystemExit("2D match engine does not apply the tactical instruction profile.")
-          if '0.20.2-shot-finishing-calibration' not in match_engine_js:
+          if '0.21.0-spacing-dribble-intelligence' not in match_engine_js:
               raise SystemExit("2D match engine matchday viewport version is missing.")
           for viewport_marker in (
               '#tf-career-match-modal.open',
