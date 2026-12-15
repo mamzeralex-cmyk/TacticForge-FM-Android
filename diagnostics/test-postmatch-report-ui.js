@@ -29,8 +29,10 @@ assert.ok(!matchHeader.includes('tfCmClose') && !matchHeader.includes('В кар
   "The career-return button must not be shown in the match top bar.");
 assert.ok(matchHeader.includes('id="tfStart2DBtn"'),
   "The start/resume-match action must remain in the match top bar.");
-assert.equal(count(html, 'switchHubBtn.textContent = "Пауза";'), 2,
-  "Starting or resuming a live match must restore the Пауза label.");
+assert.equal(count(html, 'switchHubBtn.textContent = "Тактика";'), 2,
+  "Entering or returning to live play must restore the Тактика entry label.");
+assert.equal(count(html, 'toggleBtn.textContent = running ? "Пауза" : "Продолжить";'), 1,
+  "The separate clock control must remain responsible for pausing and resuming match time.");
 assert.ok(html.includes('function openMatchTactics() {') &&
   html.includes('window.TFTactics.openInMatch()') &&
   html.includes('running = false;' + String.fromCharCode(10) + '    stopLoop();'),
