@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const workflowPath = process.argv[2];
-if (!workflowPath) throw new Error('Expected the build workflow path.');
+if (!workflowPath) throw new Error('Expected the match integration source path.');
 const workflow = fs.readFileSync(workflowPath, 'utf8');
 
 const helperStart = workflow.lastIndexOf('function resetPostMatchViewport() {');

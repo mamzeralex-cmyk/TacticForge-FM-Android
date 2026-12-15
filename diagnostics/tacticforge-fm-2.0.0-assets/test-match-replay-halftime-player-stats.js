@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const workflowPath=process.argv[2],enginePath=process.argv[3];
-if(!workflowPath||!enginePath)throw new Error('Expected workflow and match-engine paths.');
+if(!workflowPath||!enginePath)throw new Error('Expected match integration source and engine paths.');
 const workflow=fs.readFileSync(workflowPath,'utf8'),source=fs.readFileSync(enginePath,'utf8');
 for(const id of ['tfCmReplay','tfPostMatchReplay','tfHalftimePanel','tfResumeSecondHalf'])
  assert(workflow.includes('id="'+id+'"'),'The Android match UI is missing '+id+'.');

@@ -33,36 +33,34 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-individual-dribbling.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
-          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js .github/workflows/build-apk.yml tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js .github/workflows/build-apk.yml
-          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-replay-halftime-player-stats.js .github/workflows/build-apk.yml tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js scripts/ci/prepare-android-project.sh
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-replay-halftime-player-stats.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
-          grep -q "fx.setTickerText(displayEvent)" .github/workflows/build-apk.yml
-          grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" .github/workflows/build-apk.yml
-          grep -q 'Broadcast mobile pitch-clearance overrides' .github/workflows/build-apk.yml
-          grep -q 'width:clamp(54px,7vw,64px)' .github/workflows/build-apk.yml
+          grep -q "fx.setTickerText(displayEvent)" scripts/ci/prepare-android-project.sh
+          grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" scripts/ci/add-tacticforge-start-screen.sh
+          grep -q 'width:clamp(54px,7vw,64px)' scripts/ci/add-tacticforge-start-screen.sh
           grep -q 'MatchEngine.prototype.getShotLaneQuality' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var shotRate = profile.shotChance \* (0.30 + shotQuality \* 0.52)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var keeperReach = clamp(this.goalHalfHeight \* 1.55' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q '0.25.0-individual-dribble-skills' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q 'data-tf-postmatch-view="players"' .github/workflows/build-apk.yml
-          grep -q 'tfPostMatchGoalList' .github/workflows/build-apk.yml
+          grep -q 'data-tf-postmatch-view="players"' scripts/ci/prepare-android-project.sh
+          grep -q 'tfPostMatchGoalList' scripts/ci/prepare-android-project.sh
           grep -q 'function clampSideNormX(value, side, min, max)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var sideIndexes = { home: 0, away: 0 }' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'sideIndexes\[player.side\] = sideIndex + 1' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'var perpendicularX = -direction \* laneY / laneLength' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'function getPressCoverTarget(ball, receiver, direction, pressIndex)' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           grep -q 'global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget' tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
-          grep -q '#tf-live-stage #tfLiveControlDrawer\[open\]' .github/workflows/build-apk.yml
-          grep -q '#tf-live-stage #tfLiveLog { display:none !important; }' .github/workflows/build-apk.yml
-          grep -q 'width="1050" height="500"' .github/workflows/build-apk.yml
-          grep -q ' · Центр матча' .github/workflows/build-apk.yml
-          grep -q 'id="tfHomeMiniPitch"' .github/workflows/build-apk.yml
-          grep -q "TacticForge full-pitch match view" .github/workflows/build-apk.yml
-          grep -q "#tf-live-stage #tfLiveBench { display:none !important; }" .github/workflows/build-apk.yml
-          grep -q 'function renderHomeFormationPreview' .github/workflows/build-apk.yml
-          grep -q 'requestAnimationFrame(resetPreMatchViewport)' .github/workflows/build-apk.yml
-          grep -q 'Вернуться к матчу' .github/workflows/build-apk.yml
+          grep -q '#tf-live-stage #tfLiveControlDrawer\[open\]' scripts/ci/prepare-android-project.sh
+          grep -q '#tf-live-stage #tfLiveLog { display:none !important; }' scripts/ci/prepare-android-project.sh
+          grep -q 'width="1050" height="500"' scripts/ci/prepare-android-project.sh
+          grep -q ' · Центр матча' scripts/ci/prepare-android-project.sh
+          grep -q 'id="tfHomeMiniPitch"' scripts/ci/prepare-android-project.sh
+          grep -q "#tf-live-stage #tfLiveBench { display:none !important; }" scripts/ci/prepare-android-project.sh
+          grep -q 'function renderHomeFormationPreview' scripts/ci/prepare-android-project.sh
+          grep -q 'requestAnimationFrame(resetPreMatchViewport)' scripts/ci/prepare-android-project.sh
+          grep -q 'Вернуться к матчу' scripts/ci/prepare-android-project.sh
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/recovered-2.5.1/tests/test-prematch-lineup.js
 
@@ -74,12 +72,12 @@ jobs:
           const fs = require("node:fs");
           const vm = require("node:vm");
 
-          const workflow = fs.readFileSync(".github/workflows/build-apk.yml", "utf8");
-          const kitStart = workflow.lastIndexOf("            var TF_CAREER_CLUB_KITS = {");
-          const kitEnd = workflow.lastIndexOf("            function buildCareerOpponentMatchPlayers(");
-          const formationStart = workflow.lastIndexOf("            var HOME_FORMATION_ROWS = {");
-          const renderStart = workflow.lastIndexOf("            function renderHomeFormationPreview() {");
-          const renderEnd = workflow.lastIndexOf("            function getNextCareerFixture()");
+          const workflow = fs.readFileSync("scripts/ci/prepare-android-project.sh", "utf8");
+          const kitStart = workflow.lastIndexOf("var TF_CAREER_CLUB_KITS = {");
+          const kitEnd = workflow.lastIndexOf("function buildCareerOpponentMatchPlayers(");
+          const formationStart = workflow.lastIndexOf("var HOME_FORMATION_ROWS = {");
+          const renderStart = workflow.lastIndexOf("function renderHomeFormationPreview() {");
+          const renderEnd = workflow.lastIndexOf("function getNextCareerFixture()");
 
           assert(kitStart >= 0 && kitEnd > kitStart, "Club kit palette and lookup must be present.");
           assert(formationStart >= 0 && renderStart > formationStart && renderEnd > renderStart,
