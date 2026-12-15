@@ -83,6 +83,7 @@ const currentHalftimePanel={
 const halftimeNodes={tfHalftimePanel:currentHalftimePanel};
 const halftimeRefreshQueue=[];
 const summaryContext={
+ halftimeRefreshGuard:false,
  halftimePanel:staleHalftimePanel,
  halftimeScoreEl:staleScoreEl,
  halftimeStatsEl:staleStatsEl,
@@ -193,7 +194,7 @@ assert(delayedStatsEl.innerHTML.includes('48% <i>—</i> 52%'),
  'The replacement halftime panel must receive the first-half statistics values.');
 assert.equal(delayedStatsEl.getAttribute('data-render-ready'),'true');
 halftimeNodes.tfHalftimePanel=currentHalftimePanel;
-summaryContext.__showHalftimePanel(true);
+summaryContext.__showHalftimePanel();
 
 const originalHalftimeSnapshot=summaryContext.engine.getSnapshot;
 summaryContext.engine.getSnapshot=()=>({
@@ -201,7 +202,7 @@ summaryContext.engine.getSnapshot=()=>({
  stats:null,
  tactics:{home:{mentality:'attacking'}}
 });
-summaryContext.__showHalftimePanel(true);
+summaryContext.__showHalftimePanel();
 assert.equal(currentStatsEl.innerHTML.split('class="tf-halftime-stat"').length-1,8,
  'The halftime statistics card must remain populated when individual stat data is unavailable.');
 assert(currentStatsEl.innerHTML.includes('— <i>—</i> —'),

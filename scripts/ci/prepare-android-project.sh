@@ -4401,6 +4401,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var halftimePlanStatusEl = document.getElementById("tfHalftimePlanStatus");
   var resumeSecondHalfBtn = document.getElementById("tfResumeSecondHalf");
   var halftimeTacticsBtn = document.getElementById("tfOpenHalftimeTactics");
+  var halftimeRefreshGuard = false;
   var replayPlaybackActive = false;
   var replayReturnToReport = false;
   var replayResumeMatch = false;
@@ -5638,7 +5639,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     return setMatchSpeed(speed === 1 ? 2 : (speed === 2 ? 4 : 1));
   }
 
-  function showHalftimePanel(skipDeferredRefresh) {
+  function showHalftimePanel() {
     // Android WebView may detach/recreate the live-stage subtree when switching
     // match views. Resolve the visible halftime nodes on every render.
     if (typeof document !== "undefined" && document &&
@@ -5717,11 +5718,18 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     // WebView may replace the live-stage subtree after the halftime state change
     // has already been painted. Rebind and render again after two layout frames
     // so the visible (new) panel receives the score and statistics, not a detached node.
-    if (!skipDeferredRefresh && typeof window !== "undefined" &&
+    if (!halftimeRefreshGuard && typeof window !== "undefined" &&
         typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(function () {
         window.requestAnimationFrame(function () {
-          if (engine && engine.statusText === "Перерыв") showHalftimePanel(true);
+          if (engine && engine.statusText === "Перерыв") {
+            halftimeRefreshGuard = true;
+            try {
+              showHalftimePanel();
+            } finally {
+              halftimeRefreshGuard = false;
+            }
+          }
         });
       });
     }
