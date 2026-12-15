@@ -338,6 +338,24 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     gap: 6px;
     align-items: center;
   }
+  .tf-cm-actions #tfPostMatchContinue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 112px;
+    min-height: 38px;
+    padding: 8px 14px;
+    border: 1px solid #278e7a;
+    border-radius: 7px;
+    background: linear-gradient(135deg,#16705f,#115245);
+    color: #ecfff9;
+    font-size: 12px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  .tf-cm-actions #tfPostMatchContinue[hidden] {
+    display: none !important;
+  }
   .tf-cm-bar {
     display: flex;
     flex-wrap: wrap;
@@ -4147,6 +4165,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       <div class="tf-cm-actions">
         <button id="tfSwitchHubBtn" type="button">Пауза</button>
         <button id="tfStart2DBtn" class="tf-go-btn" type="button">Начать матч</button>
+        <button id="tfPostMatchContinue" type="button" class="tf-postmatch-continue-top" hidden>Продолжить</button>
       </div>
     </div>
 
@@ -4337,7 +4356,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         <button id="tfPostMatchReplay" type="button" disabled hidden>▶ Повтор гола</button>
         <button id="tfPostMatchReturnPitch" type="button">Посмотреть поле</button>
         <button id="tfPostMatchNextMatch" type="button">Следующий матч</button>
-        <button id="tfPostMatchContinue" type="button" class="tf-postmatch-primary">Продолжить</button>
       </div>
     </div>
   </div>
@@ -4393,6 +4411,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var speedBtn = document.getElementById("tfCmSpeed");
   var replayBtn = document.getElementById("tfCmReplay");
   var postMatchReplayBtn = document.getElementById("tfPostMatchReplay");
+  var postMatchContinueBtn = document.getElementById("tfPostMatchContinue");
   var halftimePanel = document.getElementById("tfHalftimePanel");
   var halftimeScoreEl = document.getElementById("tfHalftimeScore");
   var halftimeStatsEl = document.getElementById("tfHalftimeStats");
@@ -5199,6 +5218,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
 
   function showPreMatchHub(advanceMatch, focusPlan) {
+    if (postMatchContinueBtn) postMatchContinueBtn.hidden = true;
     running = false;
     stopLoop();
     selectedPreMatchSlot = "";
@@ -5330,6 +5350,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   function renderPostMatchReport(snapshot) {
     if (!snapshot || !snapshot.score || !snapshot.stats || !postMatchStage) return;
+    // Keep Continue in the fixed match header, outside the scrolling report content.
+    postMatchContinueBtn = document.getElementById("tfPostMatchContinue") || postMatchContinueBtn;
+    if (postMatchContinueBtn) postMatchContinueBtn.hidden = false;
     // Re-resolve the report node at render time. WebView layout transitions can
     // detach/reparent the initial reference; never silently render an empty card.
     statsEl = (postMatchStage.querySelector && postMatchStage.querySelector("#tfLiveStats")) ||
@@ -5599,6 +5622,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   function returnToPostMatchPitch() {
     if (!postMatchStage || !liveStage) return;
+    if (postMatchContinueBtn) postMatchContinueBtn.hidden = true;
     postMatchStage.classList.add("hidden");
     liveStage.classList.remove("hidden");
     if (modal) {
@@ -6425,6 +6449,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
 
   function start2DMatch() {
+    if (postMatchContinueBtn) postMatchContinueBtn.hidden = true;
     if (engine && engineMatchCounter === matchCounter && engine.statusText !== "Матч завершён") {
       if (prematchStage) prematchStage.classList.add("hidden");
       if (liveStage) liveStage.classList.remove("hidden");
@@ -7396,7 +7421,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   if (start2DBtn) start2DBtn.addEventListener("click", start2DMatch);
   var postMatchReturnBtn = document.getElementById("tfPostMatchReturnPitch");
   if (postMatchReturnBtn) postMatchReturnBtn.addEventListener("click", returnToPostMatchPitch);
-  var postMatchContinueBtn = document.getElementById("tfPostMatchContinue");
   if (postMatchContinueBtn) postMatchContinueBtn.addEventListener("click", continueToCareerHome);
   if (replayBtn) replayBtn.addEventListener("click", function () { playGoalReplay(false); });
   if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });

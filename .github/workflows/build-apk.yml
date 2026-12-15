@@ -499,6 +499,16 @@ jobs:
             html.includes("function continueToCareerHome()") &&
             html.includes('postMatchContinueBtn.addEventListener("click", continueToCareerHome)'),
             "The full-time report must provide a working Continue action to the career Overview.");
+          const headerStart = html.indexOf('<div class="tf-cm-topbar">');
+          const headerEnd = html.indexOf('<div id="tf-prematch-stage">', headerStart);
+          assert.ok(headerStart >= 0 && headerEnd > headerStart &&
+            html.slice(headerStart, headerEnd).includes('id="tfPostMatchContinue"'),
+            "Continue must be placed in the fixed top-right match header.");
+          const footerStart = html.indexOf('<div class="tf-postmatch-actions">');
+          const footerEnd = html.indexOf('</div>', footerStart);
+          assert.ok(footerStart >= 0 && footerEnd > footerStart &&
+            !html.slice(footerStart, footerEnd).includes('tfPostMatchContinue'),
+            "Continue must not require scrolling to the bottom of the post-match report.");
           assert.ok(html.includes("window.TFGame.refreshHome()") &&
             html.includes("homeNavButton.click();"),
             "Continue must refresh the dashboard and use the native Overview navigation.");

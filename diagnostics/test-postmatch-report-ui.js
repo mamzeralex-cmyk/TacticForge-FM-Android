@@ -40,8 +40,27 @@ assert.ok(pauseClickHandler.includes('openMatchTactics();') &&
   "The top-bar Пауза action must open tactics directly.");
 assert.ok(!html.includes('id="tfOpenHalftimeTactics"'),
   "The separate halftime tactics button must not be present.");
-assert.ok(html.includes('<button id="tfPostMatchContinue" type="button" class="tf-postmatch-primary">Продолжить</button>'),
-  "The post-match report must provide a primary Continue action.");
+const topbarStart = html.indexOf('<div class="tf-cm-topbar">');
+const topbarEnd = html.indexOf('<div id="tf-prematch-stage">', topbarStart);
+assert.ok(topbarStart >= 0 && topbarEnd > topbarStart,
+  "The fixed match header must be present.");
+const topbarMarkup = html.slice(topbarStart, topbarEnd);
+const topbarActionsStart = topbarMarkup.indexOf('<div class="tf-cm-actions">');
+const topbarActionsEnd = topbarMarkup.indexOf('</div>', topbarActionsStart);
+assert.ok(topbarActionsStart >= 0 && topbarActionsEnd > topbarActionsStart &&
+  topbarMarkup.slice(topbarActionsStart, topbarActionsEnd).includes('id="tfPostMatchContinue"'),
+  "The Continue button must be placed in the top-right fixed match header.");
+const postMatchActionsStart = html.indexOf('<div class="tf-postmatch-actions">');
+const postMatchActionsEnd = html.indexOf('</div>', postMatchActionsStart);
+assert.ok(postMatchActionsStart >= 0 && postMatchActionsEnd > postMatchActionsStart &&
+  !html.slice(postMatchActionsStart, postMatchActionsEnd).includes('tfPostMatchContinue'),
+  "The Continue button must not remain in the scroll-to-bottom action row.");
+assert.ok(html.includes('.tf-cm-actions #tfPostMatchContinue[hidden]') &&
+  html.includes('min-width: 112px') && html.includes('white-space: nowrap'),
+  "The top-right Continue control must have a compact, stable layout.");
+assert.ok(html.includes('postMatchContinueBtn.hidden = false;') &&
+  html.includes('postMatchContinueBtn.hidden = true;'),
+  "The top-right Continue control must appear only for the full-time report.");
 assert.ok(html.includes('function continueToCareerHome() {') &&
   html.includes('window.TFGame.refreshHome()'),
   "Continue must close the match workspace and refresh the career Overview.");
@@ -133,7 +152,8 @@ const nodes = {
   tfPostMatchAwayName: makeElement("awayName"),
   tfPostMatchScore: makeElement("score"),
   tfPostMatchResult: makeElement("result"),
-  tfPostMatchNextMatch: makeElement("next")
+  tfPostMatchNextMatch: makeElement("next"),
+  tfPostMatchContinue: makeElement("continue")
 };
 const document = {
   getElementById(id) { return nodes[id] || null; },
@@ -151,6 +171,7 @@ const context = {
   hubHeaderClub: makeElement("clubHeader"),
   hubHeaderDate: makeElement("dateHeader"),
   postMatchNextBtn: nodes.tfPostMatchNextMatch,
+  postMatchContinueBtn: nodes.tfPostMatchContinue,
   navMatch: null,
   currentClub: "Arsenal",
   currentRival: { name: "Brighton & Hove Albion" },
@@ -225,6 +246,8 @@ const snapshot = {
   ]
 };
 context.__renderReport(snapshot);
+assert.equal(nodes.tfPostMatchContinue.hidden, false,
+  "Rendering the full-time report must reveal Continue in the fixed top header.");
 assert.ok(context.hubHeaderClub.textContent.includes("Brighton & Hove Albion 1–1 Arsenal"),
   "The compact match header must identify both teams and the final score.");
 
