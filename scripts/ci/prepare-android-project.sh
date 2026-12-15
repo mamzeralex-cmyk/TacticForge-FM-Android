@@ -5537,9 +5537,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           Array.prototype.forEach.call(statsEl.querySelectorAll("[data-tf-postmatch-pane]"), function (pane) {
             pane.hidden = pane.getAttribute("data-tf-postmatch-pane") !== selectedView;
           });
-          // Each report tab starts at its own first row. Keeping the previous
-          // inner scrollTop hid the new pane's heading behind the sticky tabs.
-          resetPostMatchViewport();
+          // Preserve the report scroll position so the selected tab stays visible.
+          // Only reset the statistics pane; do not jump back to the score summary.
+          if (statsEl) statsEl.scrollTop = 0;
         });
       });
     }
@@ -5556,7 +5556,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
     if (switchHubBtn) switchHubBtn.style.display = "none";
     if (start2DBtn) start2DBtn.style.display = "none";
-    if (hubHeaderClub) hubHeaderClub.textContent = currentClub + " · Итоги матча";
+    if (hubHeaderClub) hubHeaderClub.textContent =
+      matchOrder.homeName + " " + homeGoals + "–" + awayGoals + " " + matchOrder.awayName + " · Итоги матча";
     if (hubHeaderDate) hubHeaderDate.textContent = (currentCareerFixture
       ? formatCareerFixtureDate(currentCareerFixture.date) : "") + " · " + (currentCareerFixture ? currentCareerFixture.leagueName : "Матч завершён");
     var nextFixtureAvailable = !!getNextCareerFixture();
@@ -7369,6 +7370,84 @@ if index_path.is_file():
     else:
         html += "\n" + modules
 
+    landscape_polish_css = r"""
+  /* TacticForge landscape readability pass: compact tactics and a single report scroll root. */
+  #tf-live-stage #tfLiveControlDrawer[open] {
+    position:absolute !important;
+    top:0 !important;
+    right:0 !important;
+    width:min(190px,48vw) !important;
+    max-width:calc(100vw - 104px) !important;
+    max-height:calc(100vh - 48px) !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tools {
+    max-height:calc(100vh - 88px) !important;
+    gap:5px !important;
+    padding:5px !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tool-card {
+    padding:5px !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tool-grid {
+    gap:5px !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tool-grid label {
+    font-size:7.5px !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tool-grid select {
+    min-height:27px !important;
+    padding:3px 16px 3px 5px !important;
+    font-size:8px !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tool-actions {
+    gap:4px !important;
+    margin-top:4px !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tool-actions button {
+    min-height:26px !important;
+    padding:4px 6px !important;
+    font-size:7.5px !important;
+  }
+  #tf-postmatch-stage .tf-postmatch-stats-card {
+    overflow:visible !important;
+  }
+  #tf-postmatch-stage #tfLiveStats {
+    min-height:0 !important;
+    max-height:none !important;
+    overflow:visible !important;
+    padding-bottom:0 !important;
+  }
+  #tf-postmatch-stage .tf-postmatch-tabs {
+    position:sticky !important;
+    top:0 !important;
+    z-index:20 !important;
+    margin:0 0 8px !important;
+    padding:6px 7px !important;
+    background:#0b1728 !important;
+    border-bottom:1px solid rgba(120,158,188,.2) !important;
+  }
+  #tf-postmatch-stage .tf-postmatch-tabs button {
+    min-height:36px !important;
+  }
+  #tf-postmatch-stage .tf-postmatch-pane {
+    min-width:0 !important;
+  }
+  #tf-career-match-modal.tf-postmatch-mode .tf-cm-title-wrap {
+    flex:1 1 auto !important;
+    min-width:0 !important;
+  }
+  #tf-career-match-modal.tf-postmatch-mode .tf-cm-title {
+    display:block !important;
+    max-width:min(56vw,560px) !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+    white-space:nowrap !important;
+  }
+"""
+    if "/* TacticForge landscape readability pass:" not in html:
+        if "</style>" not in html:
+            raise SystemExit("Cannot apply landscape readability CSS: stylesheet end tag is missing.")
+        html = html.replace("</style>", landscape_polish_css + "\n</style>", 1)
     index_path.write_text(html, encoding="utf-8")
     print("Installed manager profile and inbox modules:", assets)
 PY

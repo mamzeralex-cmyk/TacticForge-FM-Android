@@ -22,6 +22,10 @@ assert(reportSource.includes('resetPostMatchViewport();'),
   'Opening the post-match report must reset its scroll position immediately.');
 assert(reportSource.includes('requestAnimationFrame(resetPostMatchViewport)'),
   'Opening the post-match report must reset scrolling again after the layout is committed.');
+assert(reportSource.includes('if (statsEl) statsEl.scrollTop = 0;'),
+  'Changing report tabs must reset only the statistics scroller.');
+assert(reportSource.includes('matchOrder.homeName + " " + homeGoals + "–" + awayGoals + " " + matchOrder.awayName'),
+  'The compact post-match header must identify both teams and the final score.');
 
 const box = { scrollTop: 91 };
 const postMatchStage = { scrollTop: 62 };
@@ -47,26 +51,30 @@ assert.equal(box.scrollTop, 0, 'The match content box must return to the top.');
 assert.equal(postMatchStage.scrollTop, 0, 'The post-match report must return to its score summary.');
 assert.equal(statsEl.scrollTop, 0, 'The statistics pane must reset to its first row.');
 
-
-const layoutStart = workflow.lastIndexOf('/* Keep the report readable on short landscape screens:');
-assert(layoutStart >= 0, 'The non-collapsing post-match report layout must be present.');
-const layoutEnd = workflow.indexOf('</style>', layoutStart);
-assert(layoutEnd > layoutStart, 'The post-match layout CSS must remain inside the application stylesheet.');
+const layoutStart = workflow.lastIndexOf('/* TacticForge landscape readability pass:');
+assert(layoutStart >= 0, 'The final landscape readability overrides must be present.');
+const layoutEnd = workflow.indexOf('"""', layoutStart);
+assert(layoutEnd > layoutStart, 'The landscape CSS block must be complete.');
 const layoutCss = workflow.slice(layoutStart, layoutEnd);
-assert(layoutCss.includes('#tf-postmatch-stage:not(.hidden) {') &&
-  layoutCss.includes('overflow-y:auto !important;'),
-  'The report page must scroll when the full report exceeds the viewport.');
-assert(layoutCss.includes('.tf-postmatch-stats-card {') &&
-  layoutCss.includes('min-height:190px !important;') &&
-  layoutCss.includes('flex:0 0 auto !important;'),
-  'The statistics card must retain a real minimum height.');
+assert(layoutCss.includes('#tf-live-stage #tfLiveControlDrawer[open] {') &&
+  layoutCss.includes('width:min(190px,48vw) !important;') &&
+  layoutCss.includes('max-height:calc(100vh - 88px) !important;'),
+  'The expanded live tactics drawer must be compact and scrollable on short landscape screens.');
+assert(layoutCss.includes('#tf-postmatch-stage .tf-postmatch-stats-card {') &&
+  layoutCss.includes('overflow:visible !important;'),
+  'The statistics card must not clip its sticky tab strip.');
 assert(layoutCss.includes('#tf-postmatch-stage #tfLiveStats {') &&
-  layoutCss.includes('min-height:150px !important;') &&
-  layoutCss.includes('overflow-y:auto !important;'),
-  'The statistics rows must have their own non-collapsing scroll area.');
-assert(layoutCss.includes('.tf-postmatch-actions {') &&
+  layoutCss.includes('max-height:none !important;') &&
+  layoutCss.includes('overflow:visible !important;'),
+  'The statistics must not create a nested scroll area.');
+assert(layoutCss.includes('#tf-postmatch-stage .tf-postmatch-tabs {') &&
   layoutCss.includes('position:sticky !important;') &&
-  layoutCss.includes('bottom:0 !important;'),
-  'The action buttons must remain reachable at the bottom of the report.');
+  layoutCss.includes('top:0 !important;') &&
+  layoutCss.includes('z-index:20 !important;'),
+  'The report tabs must stick to the page scroll root without covering the first row.');
+assert(workflow.includes('.tf-postmatch-actions {') &&
+  workflow.includes('position:sticky !important;') &&
+  workflow.includes('bottom:0 !important;'),
+  'The post-match action buttons must remain reachable at the bottom of the report.');
 
-console.log('POST-MATCH VIEWPORT TEST PASSED: page scroll, guaranteed statistics height and sticky actions.');
+console.log('POST-MATCH VIEWPORT TEST PASSED: compact live tactics, one report scroll root, visible tabs and sticky actions.');

@@ -174,6 +174,8 @@ const snapshot = {
   ]
 };
 context.__renderReport(snapshot);
+assert.ok(context.hubHeaderClub.textContent.includes("Brighton & Hove Albion 1–1 Arsenal"),
+  "The compact match header must identify both teams and the final score.");
 
 statsEl.scrollTop = 260;
 postMatchStage.scrollTop = 140;
@@ -182,14 +184,16 @@ assert.ok(playerTab.listeners.click && playerTab.listeners.click.length === 1,
 playerTab.listeners.click[0]();
 assert.equal(statsEl.scrollTop, 0,
   "Switching to player statistics must reveal the overview and first player row.");
-assert.equal(postMatchStage.scrollTop, 0,
-  "Switching report tabs must return to the top of the report.");
+assert.equal(postMatchStage.scrollTop, 140,
+  "Switching report tabs must preserve the current report position so the tab bar stays visible.");
 assert.equal(matchPane.hidden, true, "The match pane must hide after selecting player statistics.");
 assert.equal(playerPane.hidden, false, "The player pane must become visible after selection.");
 statsEl.scrollTop = 180;
 matchTab.listeners.click[0]();
 assert.equal(statsEl.scrollTop, 0,
   "Switching back to match statistics must return to the first match metric.");
+assert.equal(postMatchStage.scrollTop, 140,
+  "Switching back to match statistics must not jump the report to its score summary.");
 
 assert.equal(statsEl.getAttribute("data-report-ready"), "true",
   "The statistics block must be explicitly marked as rendered.");
@@ -238,5 +242,11 @@ assert.ok(reportCss.includes("min-height:150px !important") &&
 assert.ok(reportCss.includes("position:sticky !important") &&
   reportCss.includes("bottom:0 !important"),
   "The post-match action buttons must stay reachable.");
+assert.ok(reportCss.includes("max-height:none !important") &&
+  reportCss.includes("overflow:visible !important"),
+  "The statistics must use the report page as their only scroll container.");
+assert.ok(reportCss.includes("top:0 !important") &&
+  reportCss.includes("z-index:20 !important"),
+  "The report tabs must remain visible above statistics without clipping their first row.");
 
 console.log("POST-MATCH REPORT TEST PASSED: both tabs, nine team metrics, both teams' player cards, goal replays and a non-collapsing scroll area.");
