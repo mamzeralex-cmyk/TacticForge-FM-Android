@@ -22,6 +22,19 @@ assert(workflow.includes('engine.statusText === "Перерыв" ||\n          e
 assert(workflow.includes('function showHalftimePanel()')&&workflow.includes('function resumeSecondHalf()')&&
  workflow.includes('resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf)'),
  'Half-time must stop the match and expose a second-half action.');
+assert(workflow.includes('<button id="tfCmToggle" type="button">Пауза</button>') &&
+ workflow.includes('<button id="tfSwitchHubBtn" type="button" title="Открыть тактический центр">Тактика</button>'),
+ 'The clock pause and tactical workspace actions must have distinct Russian labels.');
+assert(workflow.includes('class="tf-cm-status tf-sr-only-status"') &&
+ workflow.includes('#tf-live-stage .tf-cm-status.tf-sr-only-status'),
+ 'The clipped live status must remain accessible without squeezing the match header.');
+assert(tacticsSource.includes('ТАКТИЧЕСКИЙ ЦЕНТР') &&
+ tacticsSource.includes('ТАКТИЧЕСКАЯ ДОСКА') &&
+ tacticsSource.includes('УПРАВЛЕНИЕ СОСТАВОМ') &&
+ !tacticsSource.includes('TACTICAL CENTRE') &&
+ !tacticsSource.includes('TACTICAL BOARD') &&
+ !tacticsSource.includes('SQUAD MANAGEMENT'),
+ 'The tactical workspace headings must be fully localized in Russian.');
 assert(tacticsSource.includes('function openInMatch()')&&
  tacticsSource.includes('function closeInMatch()')&&
  tacticsSource.includes("overlay.id = 'tfHalftimeTacticsHost'")&&

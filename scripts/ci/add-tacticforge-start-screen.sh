@@ -79,6 +79,10 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
     object-position:center;
     box-shadow:0 10px 28px rgba(0,0,0,.38),0 0 22px rgba(20,139,220,.12);
   }
+  #tf-start-menu .tf-menu-brand-splash.tf-menu-brand-fallback {
+    object-fit:contain;
+    padding:6px;
+  }
   #tf-start-menu .tf-menu-edition {
     margin: 8px 0 17px;
     color: #8da7bd;
@@ -280,7 +284,7 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
 </style>
 <section id="tf-start-menu" role="dialog" aria-modal="true" aria-label="Главное меню TacticForge FM">
   <div class="tf-menu-stage">
-    <img class="tf-menu-brand-splash" src="./branding/tf-splash.webp" alt="TacticForge FM — официальная эмблема на стадионе" width="640" height="360">
+    <img class="tf-menu-brand-splash" src="./branding/tf-splash.webp" alt="TacticForge FM — официальная эмблема на стадионе" onerror="this.onerror=null;this.classList.add('tf-menu-brand-fallback');this.src='./branding/tf-launcher.webp';" width="640" height="360">
     <div class="tf-menu-edition">FOOTBALL MANAGEMENT SIMULATION</div>
     <p class="tf-menu-tagline">Твоя команда. Твои решения. Твоя история.</p>
     <button type="button" class="tf-menu-save" id="tf-menu-continue">
@@ -1246,8 +1250,12 @@ required_ids = (
 missing = [item for item in required_ids if not re.search(r'id="' + re.escape(item) + r'"', html)]
 if "tfPlayerProfileScreen" not in html:
     missing.append("tfPlayerProfileScreen profile renderer")
-if '<button id="tfSwitchHubBtn" type="button">Пауза</button>' not in html:
-    missing.append("live match Пауза button")
+if '<button id="tfSwitchHubBtn" type="button" title="Открыть тактический центр">Тактика</button>' not in html:
+    missing.append("live match Тактика button")
+if '<button id="tfCmToggle" type="button">Пауза</button>' not in html:
+    missing.append("live match clock Пауза button")
+if 'id="tfLiveStatus" class="tf-cm-status tf-sr-only-status"' not in html:
+    missing.append("accessible non-clipping live match status")
 if 'id="tfCmClose"' in html:
     missing.append("obsolete tfCmClose career-return button")
 if missing:

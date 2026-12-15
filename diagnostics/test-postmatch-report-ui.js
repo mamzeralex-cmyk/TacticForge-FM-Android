@@ -18,8 +18,13 @@ const matchHeaderEnd = html.indexOf('</div>\n\n    <div id="tf-prematch-stage">'
 assert.ok(matchHeaderStart >= 0 && matchHeaderEnd > matchHeaderStart,
   "The match top bar must be present in the generated Android UI.");
 const matchHeader = html.slice(matchHeaderStart, matchHeaderEnd);
-assert.ok(matchHeader.includes('<button id="tfSwitchHubBtn" type="button">Пауза</button>'),
-  "The former Pre-Match Hub action must be labelled Пауза while a match is live.");
+assert.ok(matchHeader.includes('<button id="tfSwitchHubBtn" type="button" title="Открыть тактический центр">Тактика</button>'),
+  "The right-side action must be labelled Тактика because it opens the tactical workspace.");
+assert.ok(html.includes('<button id="tfCmToggle" type="button">Пауза</button>'),
+  "The left-side clock control must remain labelled Пауза.");
+assert.ok(html.includes('class="tf-cm-status tf-sr-only-status"') &&
+  html.includes('#tf-live-stage .tf-cm-status.tf-sr-only-status'),
+  "The live status must not render as a clipped single letter in the match header.");
 assert.ok(!matchHeader.includes('tfCmClose') && !matchHeader.includes('В карьеру'),
   "The career-return button must not be shown in the match top bar.");
 assert.ok(matchHeader.includes('id="tfStart2DBtn"'),

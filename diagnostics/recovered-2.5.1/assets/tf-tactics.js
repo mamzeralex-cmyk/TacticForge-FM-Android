@@ -458,7 +458,7 @@
     dialog.className = 'tft-role-backdrop';
     dialog.innerHTML =
       '<section class="tft-role-dialog" role="dialog" aria-modal="true" aria-label="Выбор роли футболиста">' +
-        '<div class="tft-role-dialog-top"><span>TACTICAL CENTRE · ' + esc(slot) + '</span>' +
+        '<div class="tft-role-dialog-top"><span>ТАКТИЧЕСКИЙ ЦЕНТР · ' + esc(slot) + '</span>' +
         '<button type="button" class="tft-role-close" aria-label="Закрыть">×</button></div>' +
         '<h3>Роль футболиста</h3>' +
         '<p><b>' + esc(playerName(player)) + '</b><span>' + esc(player ? (player.primaryPosition || player.group || '—') + ' · CA ' + Number(player.ca || 0) : slot) + '</span></p>' +
@@ -1037,12 +1037,12 @@
     }
     page.innerHTML =
       '<div class="tft-topbar"><div class="tft-club-identity"><div class="tft-crest" id="tft-club-crest">TF</div>' +
-      '<div><div class="tft-brandline">TACTICFORGE FM <span>· TACTICAL CENTRE</span></div><h1>Тактика команды</h1>' +
+      '<div><div class="tft-brandline">TACTICFORGE FM <span>· ТАКТИЧЕСКИЙ ЦЕНТР</span></div><h1>Тактика команды</h1>' +
       '<p id="tft-club-meta">Текущий клуб · Дата карьеры</p></div></div>' +
       '<div class="tft-top-status"><strong id="tft-club-name">Мой клуб</strong><span id="tft-formation-label">4-3-3</span>' +
       '<small id="tft-save-state">Сохранено в карьере</small></div></div>' +
       '<div class="tft-tabs" id="tft-tabs" role="tablist" aria-label="Разделы тактики"></div>' +
-      '<div class="tft-layout"><section class="tft-board-card"><div class="tft-board-head"><div><span>TACTICAL BOARD</span>' +
+      '<div class="tft-layout"><section class="tft-board-card"><div class="tft-board-head"><div><span>ТАКТИЧЕСКАЯ ДОСКА</span>' +
       '<h2 id="tft-board-title">4-3-3 · Тактическое поле</h2></div><div class="tft-team-count"><b id="tft-squad-count">11 / 11</b>' +
       '<small id="tft-roster-count">Состав</small></div></div>' +
       '<div class="tft-pitch"><div class="tft-pitch-lines"><div class="tft-halfway"></div><div class="tft-centre-circle"></div>' +
@@ -1052,7 +1052,7 @@
       '<button type="button" class="subtle" data-tft-action="auto-lineup" title="Заново подобрать XI по позициям и CA">Подобрать состав</button>' +
       '<button type="button" data-tft-action="reset-positions">Сброс позиций</button></div>' +
       '<div id="tft-controls" class="tft-controls"></div></section>' +
-      '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>SQUAD MANAGEMENT</span><h2>Состав команды</h2></div></div>' +
+      '<aside class="tft-squad-card"><div class="tft-squad-header"><div><span>УПРАВЛЕНИЕ СОСТАВОМ</span><h2>Состав команды</h2></div></div>' +
       '<div class="tft-squad-content">' +
       '<section class="tft-starters-panel"><div class="tft-squad-legend"><span>ПОЗ</span><span>СТАРТОВЫЙ СОСТАВ</span></div>' +
       '<div id="tft-squad-list" class="tft-squad-list"></div></section>' +

@@ -37,6 +37,8 @@ test -s branding/tf-launcher.webp
 test -s branding/tf-splash.webp
 cp branding/tf-launcher.webp "$BRANDING_DIR/"
 cp branding/tf-splash.webp "$BRANDING_DIR/"
+printf '%s  %s\n' '54b77620ca0024b05dad2a746534d88b29579319429b94cb09a9c6cd2577fa5d' "$BRANDING_DIR/tf-splash.webp" | sha256sum --check -
+test "$(wc -c < "$BRANDING_DIR/tf-splash.webp")" -eq 8770
 cp branding/tf-launcher.webp "$MAIN_DIR/res/drawable-nodpi/tf_launcher.webp"
 python3 - "$MANIFEST" <<'PY_MANIFEST'
 import sys
@@ -4179,7 +4181,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         <span id="tfHubHeaderDate" class="tf-cm-sub">01.07.2026 · Premier League</span>
       </div>
       <div class="tf-cm-actions">
-        <button id="tfSwitchHubBtn" type="button">Пауза</button>
+        <button id="tfSwitchHubBtn" type="button" title="Открыть тактический центр">Тактика</button>
         <button id="tfStart2DBtn" class="tf-go-btn" type="button">Начать матч</button>
         <button id="tfPostMatchContinue" type="button" class="tf-postmatch-continue-top" hidden>Продолжить</button>
       </div>
@@ -4273,7 +4275,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           <span id="tfLiveScore">0 : 0</span>
           <span id="tfLiveAway" style="color:#38bdf8;">Chelsea</span>
         </div>
-        <span id="tfLiveStatus" class="tf-cm-status">Матч идёт</span>
+        <span id="tfLiveStatus" class="tf-cm-status tf-sr-only-status" role="status" aria-live="polite">Матч идёт</span>
         <button id="tfCmReplay" type="button" disabled hidden>▶ Повтор гола</button>
       </div>
       <section id="tfHalftimePanel" class="tf-halftime-panel hidden" role="dialog" aria-label="Перерыв">
@@ -6477,7 +6479,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       if (modal) modal.scrollTop = 0;
       if (liveStage) liveStage.scrollTop = 0;
       if (switchHubBtn) {
-        switchHubBtn.textContent = "Пауза";
+        switchHubBtn.textContent = "Тактика";
         switchHubBtn.style.display = "inline-block";
       }
       if (start2DBtn) start2DBtn.style.display = "none";
@@ -6522,7 +6524,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       modal.classList.add("tf-live-mode");
     }
     if (switchHubBtn) {
-      switchHubBtn.textContent = "Пауза";
+      switchHubBtn.textContent = "Тактика";
       switchHubBtn.style.display = "inline-block";
     }
     if (start2DBtn) start2DBtn.style.display = "none";
@@ -7982,6 +7984,19 @@ if index_path.is_file():
     overflow:hidden !important;
     text-overflow:ellipsis !important;
     white-space:nowrap !important;
+  }
+  /* The pause button already communicates the clock state. Keep the live status
+     available to screen readers, but do not squeeze it to a stray letter beside the score. */
+  #tf-live-stage .tf-cm-status.tf-sr-only-status {
+    position:absolute !important;
+    width:1px !important;
+    height:1px !important;
+    padding:0 !important;
+    margin:-1px !important;
+    overflow:hidden !important;
+    clip:rect(0,0,0,0) !important;
+    white-space:nowrap !important;
+    border:0 !important;
   }
 """
     if "/* TacticForge landscape readability pass:" not in html:
