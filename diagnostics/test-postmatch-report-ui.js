@@ -12,6 +12,26 @@ const html = fs.readFileSync(htmlPath, "utf8");
 function count(source, value) {
   return source.split(value).length - 1;
 }
+
+const matchHeaderStart = html.indexOf('<div class="tf-cm-topbar">');
+const matchHeaderEnd = html.indexOf('</div>\n\n    <div id="tf-prematch-stage">', matchHeaderStart);
+assert.ok(matchHeaderStart >= 0 && matchHeaderEnd > matchHeaderStart,
+  "The match top bar must be present in the generated Android UI.");
+const matchHeader = html.slice(matchHeaderStart, matchHeaderEnd);
+assert.ok(matchHeader.includes('<button id="tfSwitchHubBtn" type="button">Пауза</button>'),
+  "The former Pre-Match Hub action must be labelled Пауза while a match is live.");
+assert.ok(!matchHeader.includes('tfCmClose') && !matchHeader.includes('В карьеру'),
+  "The career-return button must not be shown in the match top bar.");
+assert.ok(matchHeader.includes('id="tfStart2DBtn"'),
+  "The start/resume-match action must remain in the match top bar.");
+assert.equal(count(html, 'switchHubBtn.textContent = "Пауза";'), 2,
+  "Starting or resuming a live match must restore the Пауза label.");
+assert.ok(html.includes('if (switchHubBtn) switchHubBtn.addEventListener("click", function () {') &&
+  html.includes('showPreMatchHub(false, false);'),
+  "The Пауза button must continue opening the tactical hub and stopping the live match.");
+assert.ok(html.includes('function showPreMatchHub(advanceMatch, focusPlan) {\n    running = false;\n    stopLoop();'),
+  "Opening the tactical hub must pause the simulation loop.");
+
 assert.equal(count(html, 'id="tfLiveStats"'), 1,
   "The generated report must contain one unique statistics container.");
 

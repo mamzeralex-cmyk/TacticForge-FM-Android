@@ -4145,8 +4145,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         <span id="tfHubHeaderDate" class="tf-cm-sub">01.07.2026 · Premier League</span>
       </div>
       <div class="tf-cm-actions">
-        <button id="tfCmClose" type="button">В карьеру</button>
-        <button id="tfSwitchHubBtn" type="button">Pre-Match Hub</button>
+        <button id="tfSwitchHubBtn" type="button">Пауза</button>
         <button id="tfStart2DBtn" class="tf-go-btn" type="button">Начать матч</button>
       </div>
     </div>
@@ -4384,7 +4383,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var navMatch = document.getElementById("tfNavMatch");
   var planCard = document.getElementById("tfPlanCard");
 
-  var closeBtn = document.getElementById("tfCmClose");
   var switchHubBtn = document.getElementById("tfSwitchHubBtn");
   var start2DBtn = document.getElementById("tfStart2DBtn");
   var prematchStage = document.getElementById("tf-prematch-stage");
@@ -6394,7 +6392,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       if (modal) modal.scrollTop = 0;
       if (liveStage) liveStage.scrollTop = 0;
       if (switchHubBtn) {
-        switchHubBtn.textContent = "Pre-Match Hub";
+        switchHubBtn.textContent = "Пауза";
         switchHubBtn.style.display = "inline-block";
       }
       if (start2DBtn) start2DBtn.style.display = "none";
@@ -6439,7 +6437,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       modal.classList.add("tf-live-mode");
     }
     if (switchHubBtn) {
-      switchHubBtn.textContent = "Pre-Match Hub";
+      switchHubBtn.textContent = "Пауза";
       switchHubBtn.style.display = "inline-block";
     }
     if (start2DBtn) start2DBtn.style.display = "none";
@@ -6576,13 +6574,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     } else {
       pushLog("Ошибка загрузки движка матча");
     }
-  }
-
-  function closeModalToCareer() {
-    running = false;
-    stopLoop();
-    if (modal) modal.classList.remove("open");
-    if (movedButtons.length > 0) setActiveNav(movedButtons[0]);
   }
 
   function ensureManagerBrief(home, metrics) {
@@ -7325,7 +7316,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   });
   if (navMatch) navMatch.addEventListener("click", start2DMatch);
 
-  if (closeBtn) closeBtn.addEventListener("click", closeModalToCareer);
   if (switchHubBtn) switchHubBtn.addEventListener("click", function () {
     if (engine && engine.statusText === "Матч завершён" && typeof engine.getSnapshot === "function") {
       renderPostMatchReport(engine.getSnapshot());
