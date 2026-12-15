@@ -100,6 +100,7 @@ const summaryContext={
  halftimeScoreEl:staleScoreEl,
  halftimeStatsEl:staleStatsEl,
  halftimePlanStatusEl:staleStatusEl,
+ liveStage:{setAttribute(name,value){this[name]=value;}},
  document:{getElementById(id){return halftimeNodes[id]||null;}},
  window:{requestAnimationFrame(callback){halftimeRefreshQueue.push(callback);}},
  engine:{
@@ -250,7 +251,7 @@ const resumeContext={
 };
 vm.createContext(resumeContext);
 vm.runInContext(workflow.slice(resumeStart,resumeEnd)+
- '\\nthis.__resumeSecondHalf=resumeSecondHalf;',resumeContext);
+ '\nthis.__resumeSecondHalf=resumeSecondHalf;',resumeContext);
 assert.equal(resumeContext.__resumeSecondHalf(),true);
 assert.equal(activePanelHideCount,1,
  'Resuming the second half must hide the panel currently present in the document.');
