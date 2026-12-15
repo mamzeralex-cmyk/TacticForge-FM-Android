@@ -15,6 +15,14 @@ assert(workflow.includes('function playGoalReplay(fromPostMatch)')&&workflow.inc
  workflow.includes('postMatchReplayBtn.addEventListener("click"'),'Goal replay must be reachable in-match and post-match.');
 assert(workflow.includes('СТАТИСТИКА ФУТБОЛИСТОВ')&&workflow.includes('snapshot.playerStats'),
  'The final report must show individual player match statistics.');
+const reportStart=workflow.indexOf('function renderPostMatchReport(snapshot)');
+const reportEnd=workflow.indexOf('function returnToPostMatchPitch()',reportStart);
+assert(reportStart>=0&&reportEnd>reportStart,'The final report renderer must have valid function boundaries.');
+const reportSource=workflow.slice(reportStart,reportEnd);
+assert(reportSource.includes('renderPlayerSection(matchOrder.awaySide, awayName);'),
+ 'Both teams must be included in the player-statistics report.');
+assert(!reportSource.includes('\\n              }\\n              }\\n              if (prematchStage)'),
+ 'The post-match report must not contain a duplicate closing block.');
 const fakeWindow={},stableMath=Object.create(Math);stableMath.random=()=>.99;
 const context={window:fakeWindow,Math:stableMath,console,Number,String,Object,Array,RegExp,Date,isFinite};
 vm.createContext(context);vm.runInContext(source,context,{filename:enginePath});

@@ -5381,7 +5381,6 @@ jobs:
                   renderPlayerSection(matchOrder.homeSide, homeName) +
                   renderPlayerSection(matchOrder.awaySide, awayName);
               }
-              }
               if (prematchStage) prematchStage.classList.add("hidden");
               if (liveStage) liveStage.classList.add("hidden");
               postMatchStage.classList.remove("hidden");
