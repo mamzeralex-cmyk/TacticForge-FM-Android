@@ -55,6 +55,11 @@ function makeElement(id) {
       if (selector === "button[data-tf-postmatch-view]") return [matchTab, playerTab];
       if (selector === "[data-tf-postmatch-pane]") return [matchPane, playerPane];
       return [];
+    },
+    querySelector(selector) {
+      if (selector === '[data-tf-postmatch-pane="match"]') return matchPane;
+      if (selector === '[data-tf-postmatch-pane="players"]') return playerPane;
+      return null;
     }
   };
   return el;
@@ -74,6 +79,16 @@ const matchPane = makeElement("matchPane");
 matchPane.getAttribute = name => name === "data-tf-postmatch-pane" ? "match" : null;
 const playerPane = makeElement("playerPane");
 playerPane.getAttribute = name => name === "data-tf-postmatch-pane" ? "players" : null;
+matchPane.offsetTop = 96;
+playerPane.offsetTop = 142;
+matchPane.scrollIntoView = options => {
+  matchPane.scrollOptions = options;
+  postMatchStage.scrollTop = matchPane.offsetTop;
+};
+playerPane.scrollIntoView = options => {
+  playerPane.scrollOptions = options;
+  postMatchStage.scrollTop = playerPane.offsetTop;
+};
 
 const nodes = {
   tfLiveStats: statsEl,
@@ -181,13 +196,18 @@ postMatchStage.scrollTop = 140;
 assert.ok(playerTab.listeners.click && playerTab.listeners.click.length === 1,
   "The individual-player tab must have a working click handler.");
 playerTab.listeners.click[0]();
-assert.equal(postMatchStage.scrollTop, 140,
-  "Switching report tabs must preserve the current report position so the tab bar stays visible.");
+assert.equal(postMatchStage.scrollTop, playerPane.offsetTop,
+  "Switching to player statistics must align the first player card beneath the sticky tabs.");
+assert.deepEqual(playerPane.scrollOptions, { block: "start", behavior: "auto" },
+  "The player pane must scroll into view without creating a nested scroll area.");
 assert.equal(matchPane.hidden, true, "The match pane must hide after selecting player statistics.");
 assert.equal(playerPane.hidden, false, "The player pane must become visible after selection.");
+postMatchStage.scrollTop = 360;
 matchTab.listeners.click[0]();
-assert.equal(postMatchStage.scrollTop, 140,
-  "Switching back to match statistics must not jump the report to its score summary.");
+assert.equal(postMatchStage.scrollTop, matchPane.offsetTop,
+  "Switching back to match statistics must align the selected pane beneath the sticky tabs.");
+assert.deepEqual(matchPane.scrollOptions, { block: "start", behavior: "auto" },
+  "The match statistics pane must use the same scroll-root navigation.");
 
 assert.equal(statsEl.getAttribute("data-report-ready"), "true",
   "The statistics block must be explicitly marked as rendered.");
@@ -248,6 +268,8 @@ assert.ok(landscapeCss.includes("#tf-postmatch-stage #tfLiveStats {") &&
   "The statistics must use the report page as their only scroll container.");
 assert.ok(!renderer.includes("statsEl.scrollTop = 0;"),
   "Post-match tab handlers must not target an obsolete nested scroll container.");
+assert.ok(renderer.includes('activePane.scrollIntoView({ block: "start", behavior: "auto" })'),
+  "Changing report tabs must align the selected pane beneath the sticky tabs.");
 assert.ok(landscapeCss.includes("#tf-postmatch-stage .tf-postmatch-tabs {") &&
   landscapeCss.includes("top:0 !important") &&
   landscapeCss.includes("z-index:20 !important"),

@@ -28,8 +28,8 @@ assert(compactPanelMarker >= 0, 'The final compact tactics override must be pres
 const compactPanelEnd = workflow.indexOf('"""', compactPanelMarker);
 assert(compactPanelEnd > compactPanelMarker, 'The final compact tactics CSS must be complete.');
 const compactPanelCss = workflow.slice(compactPanelMarker, compactPanelEnd);
-assert(compactPanelCss.includes('width:min(190px,48vw) !important;') &&
-  compactPanelCss.includes('max-width:calc(100vw - 104px) !important;') &&
+assert(compactPanelCss.includes('width:min(148px,36vw) !important;') &&
+  compactPanelCss.includes('max-width:calc(100vw - 112px) !important;') &&
   compactPanelCss.includes('max-height:calc(100vh - 48px) !important;'),
   'The final expanded tactics drawer must stay compact and scrollable on a landscape phone.');
 

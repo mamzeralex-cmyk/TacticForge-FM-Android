@@ -4237,10 +4237,27 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         <button id="tfCmReplay" type="button" disabled hidden>▶ Повтор гола</button>
       </div>
       <section id="tfHalftimePanel" class="tf-halftime-panel hidden" role="dialog" aria-label="Перерыв">
-        <div class="tf-halftime-kicker">45' · ПЕРЕРЫВ</div>
-        <h2>Командная установка</h2>
-        <p id="tfHalftimeScore">0 : 0</p>
-        <span>Первый тайм завершён. Подготовьте команду ко второму тайму.</span>
+        <div class="tf-halftime-main">
+          <div class="tf-halftime-intro">
+            <div class="tf-halftime-kicker">45' · ПЕРЕРЫВ</div>
+            <h2>План на второй тайм</h2>
+            <p id="tfHalftimeScore">0 : 0</p>
+            <span>Оцени ход игры и выбери настрой команды.</span>
+          </div>
+          <div class="tf-halftime-stats-wrap">
+            <div class="tf-halftime-section-kicker">СТАТИСТИКА ПЕРВОГО ТАЙМА</div>
+            <div id="tfHalftimeStats" class="tf-halftime-stats" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="tf-halftime-plan-wrap">
+          <div class="tf-halftime-section-kicker">УСТАНОВКА НА ВТОРОЙ ТАЙМ</div>
+          <div class="tf-halftime-plan-options" role="group" aria-label="Выбор командной установки">
+            <button type="button" data-tf-halftime-mentality="balanced" aria-pressed="true">Баланс</button>
+            <button type="button" data-tf-halftime-mentality="attacking" aria-pressed="false">Атака</button>
+            <button type="button" data-tf-halftime-mentality="defensive" aria-pressed="false">Оборона</button>
+          </div>
+          <small id="tfHalftimePlanStatus" class="tf-halftime-plan-status">Текущая установка: Баланс</small>
+        </div>
         <button id="tfResumeSecondHalf" type="button">Начать второй тайм</button>
       </section>
       <canvas id="tfCareerCanvas" width="1050" height="500" tabindex="0"
@@ -4373,6 +4390,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var postMatchReplayBtn = document.getElementById("tfPostMatchReplay");
   var halftimePanel = document.getElementById("tfHalftimePanel");
   var halftimeScoreEl = document.getElementById("tfHalftimeScore");
+  var halftimeStatsEl = document.getElementById("tfHalftimeStats");
+  var halftimePlanStatusEl = document.getElementById("tfHalftimePlanStatus");
   var resumeSecondHalfBtn = document.getElementById("tfResumeSecondHalf");
   var replayPlaybackActive = false;
   var replayReturnToReport = false;
@@ -5535,8 +5554,14 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           Array.prototype.forEach.call(statsEl.querySelectorAll("[data-tf-postmatch-pane]"), function (pane) {
             pane.hidden = pane.getAttribute("data-tf-postmatch-pane") !== selectedView;
           });
-          // The report stage is the sole scroll container. Keep its position
-          // unchanged so the sticky tab strip remains visible after a tab switch.
+          // Keep the sticky tabs visible and align the selected pane beneath them.
+          var activePane = statsEl.querySelector
+            ? statsEl.querySelector('[data-tf-postmatch-pane="' + selectedView + '"]') : null;
+          if (activePane && typeof activePane.scrollIntoView === "function") {
+            activePane.scrollIntoView({ block: "start", behavior: "auto" });
+          } else if (postMatchStage) {
+            postMatchStage.scrollTop = 0;
+          }
         });
       });
     }
@@ -5607,12 +5632,33 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   function showHalftimePanel() {
     if (halftimePanel) {
-      if (halftimeScoreEl && engine) {
-        var order = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
-        var score = engine.getSnapshot().score;
+      var halftimeSnapshot = engine && typeof engine.getSnapshot === "function"
+        ? engine.getSnapshot() : null;
+      var order = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+      if (halftimeScoreEl && halftimeSnapshot && halftimeSnapshot.score) {
+        var score = halftimeSnapshot.score;
         halftimeScoreEl.textContent = (order.homeName || currentClub) + " " + score[order.homeSide] +
           " : " + score[order.awaySide] + " " + (order.awayName || currentRival.name);
       }
+      if (halftimeStatsEl && halftimeSnapshot && halftimeSnapshot.stats) {
+        var homeStats = halftimeSnapshot.stats[order.homeSide] || {};
+        var awayStats = halftimeSnapshot.stats[order.awaySide] || {};
+        var homePossession = Math.max(0, Math.min(100, Math.round(Number(homeStats.possession) || 0)));
+        var awayPossession = Math.max(0, Math.min(100, Math.round(Number(awayStats.possession) || 0)));
+        var halftimeMetrics = [
+          ["Владение", homePossession + "%", awayPossession + "%"],
+          ["Удары", Math.max(0, Math.round(Number(homeStats.shots) || 0)), Math.max(0, Math.round(Number(awayStats.shots) || 0))],
+          ["В створ", Math.max(0, Math.round(Number(homeStats.onTarget) || 0)), Math.max(0, Math.round(Number(awayStats.onTarget) || 0))],
+          ["Пасы", Math.max(0, Math.round(Number(homeStats.passes) || 0)), Math.max(0, Math.round(Number(awayStats.passes) || 0))]
+        ];
+        halftimeStatsEl.innerHTML = halftimeMetrics.map(function (metric) {
+          return '<div class="tf-halftime-stat"><span>' + metric[0] + '</span><strong>' +
+            metric[1] + ' <i>—</i> ' + metric[2] + '</strong></div>';
+        }).join("");
+      }
+      var currentMentality = halftimeSnapshot && halftimeSnapshot.tactics &&
+        halftimeSnapshot.tactics.home ? halftimeSnapshot.tactics.home.mentality : "balanced";
+      syncHalftimePlanButtons(currentMentality || "balanced");
       halftimePanel.classList.remove("hidden");
     }
     if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = "Перерыв"; }
@@ -5795,6 +5841,38 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (!running && typeof engine.draw === "function") engine.draw();
     syncHudSafely(engine.getSnapshot());
     populatePreMatchHub();
+  }
+
+  function syncHalftimePlanButtons(mentality) {
+    var labels = { balanced: "Баланс", attacking: "Атака", defensive: "Оборона" };
+    var selectedMentality = labels[mentality] ? mentality : "balanced";
+    if (halftimePanel && halftimePanel.querySelectorAll) {
+      Array.prototype.forEach.call(
+        halftimePanel.querySelectorAll("button[data-tf-halftime-mentality]"),
+        function (button) {
+          button.setAttribute("aria-pressed",
+            button.getAttribute("data-tf-halftime-mentality") === selectedMentality ? "true" : "false");
+        }
+      );
+    }
+    if (halftimePlanStatusEl) {
+      halftimePlanStatusEl.textContent = "Текущая установка: " + labels[selectedMentality];
+    }
+  }
+
+  function selectHalftimeMentality(mentality) {
+    var labels = { balanced: "Баланс", attacking: "Атака", defensive: "Оборона" };
+    if (!labels[mentality] || !engine || typeof engine.setTeamTactic !== "function" || !liveMentalityEl) {
+      return false;
+    }
+    liveMentalityEl.value = mentality;
+    liveMentalityChoiceSync();
+    applyLiveTactic();
+    syncHalftimePlanButtons(mentality);
+    if (halftimePlanStatusEl) {
+      halftimePlanStatusEl.textContent = "На второй тайм: " + labels[mentality];
+    }
+    return true;
   }
 
   var TF_MATCH_SLOT_ORDER = {
@@ -7150,6 +7228,14 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   if (replayBtn) replayBtn.addEventListener("click", function () { playGoalReplay(false); });
   if (postMatchReplayBtn) postMatchReplayBtn.addEventListener("click", function () { playGoalReplay(true); });
   if (resumeSecondHalfBtn) resumeSecondHalfBtn.addEventListener("click", resumeSecondHalf);
+  if (halftimePanel) {
+    halftimePanel.addEventListener("click", function (event) {
+      var button = event.target && event.target.closest
+        ? event.target.closest("button[data-tf-halftime-mentality]") : null;
+      if (!button || !halftimePanel.contains(button)) return;
+      selectHalftimeMentality(button.getAttribute("data-tf-halftime-mentality"));
+    });
+  }
   var postMatchNextBtn = document.getElementById("tfPostMatchNextMatch");
   if (postMatchNextBtn) postMatchNextBtn.addEventListener("click", function () {
     if (!openNextCareerMatch()) {
@@ -7368,7 +7454,7 @@ if index_path.is_file():
         html += "\n" + modules
 
     landscape_polish_css = r"""
-  /* TacticForge landscape readability pass: compact tactics and a single report scroll root. */
+  /* TacticForge landscape readability pass: compact tactics, useful half-time and a single report scroll root. */
   #tf-postmatch-stage:not(.hidden) {
     min-height:0 !important;
     overflow-x:hidden !important;
@@ -7379,8 +7465,8 @@ if index_path.is_file():
     position:absolute !important;
     top:0 !important;
     right:0 !important;
-    width:min(190px,48vw) !important;
-    max-width:calc(100vw - 104px) !important;
+    width:min(148px,36vw) !important;
+    max-width:calc(100vw - 112px) !important;
     max-height:calc(100vh - 48px) !important;
   }
   #tf-live-stage #tfLiveControlDrawer[open] .tf-live-tools {
@@ -7434,6 +7520,131 @@ if index_path.is_file():
   }
   #tf-postmatch-stage .tf-postmatch-pane {
     min-width:0 !important;
+    scroll-margin-top:48px !important;
+  }
+  #tf-live-stage .tf-halftime-panel {
+    inset:38px 8px 8px !important;
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-template-rows:auto auto auto !important;
+    align-content:center !important;
+    justify-items:stretch !important;
+    gap:5px !important;
+    padding:8px 10px !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+    text-align:left !important;
+  }
+  #tf-live-stage .tf-halftime-panel:not(.hidden) { display:grid !important; }
+  #tf-live-stage .tf-halftime-main {
+    display:grid !important;
+    grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr) !important;
+    align-items:center !important;
+    gap:8px !important;
+    min-width:0 !important;
+  }
+  #tf-live-stage .tf-halftime-intro { min-width:0 !important; text-align:left !important; }
+  #tf-live-stage .tf-halftime-intro .tf-halftime-kicker { font-size:8px !important; }
+  #tf-live-stage .tf-halftime-intro h2 {
+    margin:1px 0 3px !important;
+    font-size:clamp(15px,2.2vw,22px) !important;
+  }
+  #tf-live-stage #tfHalftimeScore {
+    margin:0 0 3px !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+    white-space:nowrap !important;
+    font-size:clamp(12px,1.8vw,17px) !important;
+    line-height:1.15 !important;
+  }
+  #tf-live-stage .tf-halftime-intro > span {
+    display:block !important;
+    max-width:none !important;
+    font-size:9px !important;
+    line-height:1.25 !important;
+  }
+  #tf-live-stage .tf-halftime-stats-wrap {
+    min-width:0 !important;
+    padding:5px !important;
+    border:1px solid rgba(112,164,194,.2) !important;
+    border-radius:8px !important;
+    background:rgba(13,34,52,.78) !important;
+  }
+  #tf-live-stage .tf-halftime-section-kicker {
+    margin-bottom:4px !important;
+    color:#86cdbb !important;
+    font-size:7px !important;
+    font-weight:950 !important;
+    letter-spacing:.09em !important;
+  }
+  #tf-live-stage .tf-halftime-stats {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:4px !important;
+    min-width:0 !important;
+  }
+  #tf-live-stage .tf-halftime-stat {
+    display:flex !important;
+    flex-direction:column !important;
+    gap:1px !important;
+    min-width:0 !important;
+    padding:3px 4px !important;
+    border-radius:5px !important;
+    background:rgba(4,16,29,.7) !important;
+  }
+  #tf-live-stage .tf-halftime-stat span {
+    color:#91a9bd !important;
+    font-size:7px !important;
+    line-height:1.1 !important;
+  }
+  #tf-live-stage .tf-halftime-stat strong {
+    color:#f1f7ff !important;
+    font-size:10px !important;
+    line-height:1.1 !important;
+    white-space:nowrap !important;
+  }
+  #tf-live-stage .tf-halftime-stat strong i { color:#8ca9c0 !important; font-style:normal !important; }
+  #tf-live-stage .tf-halftime-plan-wrap {
+    display:grid !important;
+    gap:3px !important;
+    min-width:0 !important;
+  }
+  #tf-live-stage .tf-halftime-plan-options {
+    display:grid !important;
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    gap:5px !important;
+    min-width:0 !important;
+  }
+  #tf-live-stage .tf-halftime-plan-options button {
+    min-width:0 !important;
+    min-height:27px !important;
+    margin:0 !important;
+    padding:4px 6px !important;
+    border:1px solid rgba(110,153,184,.35) !important;
+    border-radius:6px !important;
+    background:#152a40 !important;
+    color:#c8d8e8 !important;
+    font-size:9px !important;
+    font-weight:900 !important;
+  }
+  #tf-live-stage .tf-halftime-plan-options button[aria-pressed="true"] {
+    border-color:#4bc69f !important;
+    background:linear-gradient(135deg,#145b4e,#123e3e) !important;
+    color:#f1fff8 !important;
+    box-shadow:inset 0 0 0 1px rgba(112,238,190,.12) !important;
+  }
+  #tf-live-stage .tf-halftime-plan-status {
+    color:#9bb2c6 !important;
+    font-size:8px !important;
+    line-height:1.1 !important;
+  }
+  #tf-live-stage #tfResumeSecondHalf {
+    justify-self:center !important;
+    min-height:30px !important;
+    margin:0 !important;
+    padding:6px 16px !important;
+    font-size:10px !important;
   }
   #tf-career-match-modal.tf-postmatch-mode .tf-cm-title-wrap {
     flex:1 1 auto !important;

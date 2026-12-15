@@ -58,7 +58,7 @@ const layoutEnd = workflow.indexOf('"""', layoutStart);
 assert(layoutEnd > layoutStart, 'The landscape CSS block must be complete.');
 const layoutCss = workflow.slice(layoutStart, layoutEnd);
 assert(layoutCss.includes('#tf-live-stage #tfLiveControlDrawer[open] {') &&
-  layoutCss.includes('width:min(190px,48vw) !important;') &&
+  layoutCss.includes('width:min(148px,36vw) !important;') &&
   layoutCss.includes('max-height:calc(100vh - 88px) !important;'),
   'The expanded live tactics drawer must be compact and scrollable on short landscape screens.');
 assert(layoutCss.includes('#tf-postmatch-stage:not(.hidden) {') &&
@@ -75,8 +75,14 @@ assert(layoutCss.includes('#tf-postmatch-stage #tfLiveStats {') &&
 assert(layoutCss.includes('#tf-postmatch-stage .tf-postmatch-tabs {') &&
   layoutCss.includes('position:sticky !important;') &&
   layoutCss.includes('top:0 !important;') &&
-  layoutCss.includes('z-index:20 !important;'),
-  'The report tabs must stick to the page scroll root without covering the first row.');
+  layoutCss.includes('z-index:20 !important;') &&
+  layoutCss.includes('scroll-margin-top:48px !important;'),
+  'The report tabs and active pane must align without clipping the first player row.');
+assert(layoutCss.includes('#tf-live-stage .tf-halftime-panel:not(.hidden) {') &&
+  layoutCss.includes('display:grid !important;') &&
+  layoutCss.includes('#tf-live-stage .tf-halftime-plan-options {') &&
+  layoutCss.includes('grid-template-columns:repeat(3,minmax(0,1fr)) !important;'),
+  'The half-time screen must fit its summary and three tactical choices on a landscape phone.');
 assert(workflow.includes('.tf-postmatch-actions {') &&
   workflow.includes('position:sticky !important;') &&
   workflow.includes('bottom:0 !important;'),
