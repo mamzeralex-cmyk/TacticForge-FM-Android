@@ -5649,7 +5649,11 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           ["Владение", homePossession + "%", awayPossession + "%"],
           ["Удары", Math.max(0, Math.round(Number(homeStats.shots) || 0)), Math.max(0, Math.round(Number(awayStats.shots) || 0))],
           ["В створ", Math.max(0, Math.round(Number(homeStats.onTarget) || 0)), Math.max(0, Math.round(Number(awayStats.onTarget) || 0))],
-          ["Пасы", Math.max(0, Math.round(Number(homeStats.passes) || 0)), Math.max(0, Math.round(Number(awayStats.passes) || 0))]
+          ["Пасы", Math.max(0, Math.round(Number(homeStats.passes) || 0)), Math.max(0, Math.round(Number(awayStats.passes) || 0))],
+          ["Угловые", Math.max(0, Math.round(Number(homeStats.corners) || 0)), Math.max(0, Math.round(Number(awayStats.corners) || 0))],
+          ["Штрафные", Math.max(0, Math.round(Number(homeStats.freeKicks) || 0)), Math.max(0, Math.round(Number(awayStats.freeKicks) || 0))],
+          ["Фолы", Math.max(0, Math.round(Number(homeStats.fouls) || 0)), Math.max(0, Math.round(Number(awayStats.fouls) || 0))],
+          ["Жёлтые карточки", Math.max(0, Math.round(Number(homeStats.yellowCards) || 0)), Math.max(0, Math.round(Number(awayStats.yellowCards) || 0))]
         ];
         halftimeStatsEl.innerHTML = halftimeMetrics.map(function (metric) {
           return '<div class="tf-halftime-stat"><span>' + metric[0] + '</span><strong>' +

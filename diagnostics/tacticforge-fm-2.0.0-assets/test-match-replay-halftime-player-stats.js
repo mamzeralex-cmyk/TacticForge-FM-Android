@@ -58,8 +58,8 @@ const summaryContext={
   getSnapshot(){return {
    score:{home:0,away:1},
    stats:{
-    home:{possession:48,shots:5,onTarget:2,passes:120},
-    away:{possession:52,shots:7,onTarget:3,passes:150}
+    home:{possession:48,shots:5,onTarget:2,passes:120,corners:3,freeKicks:4,fouls:2,yellowCards:1},
+    away:{possession:52,shots:7,onTarget:3,passes:150,corners:5,freeKicks:6,fouls:3,yellowCards:2}
    },
    tactics:{home:{mentality:'attacking'}}
   };}
@@ -78,6 +78,9 @@ const summaryContext={
   this.halftimePlanStatusEl.textContent='Текущая установка: '+value;
  }
 };
+// showHalftimePanel is extracted from its closure in this unit test, so bind the
+// fixture callback to the same context it uses in the integrated WebView.
+summaryContext.syncHalftimePlanButtons = summaryContext.syncHalftimePlanButtons.bind(summaryContext);
 vm.createContext(summaryContext);
 vm.runInContext(workflow.slice(halfRenderStart,halfRenderEnd)+
  '\nthis.__showHalftimePanel=showHalftimePanel;',summaryContext);
@@ -87,8 +90,16 @@ assert(summaryContext.halftimeStatsEl.innerHTML.includes('Владение')&&
  summaryContext.halftimeStatsEl.innerHTML.includes('48% <i>—</i> 52%')&&
  summaryContext.halftimeStatsEl.innerHTML.includes('Удары')&&
  summaryContext.halftimeStatsEl.innerHTML.includes('В створ')&&
- summaryContext.halftimeStatsEl.innerHTML.includes('Пасы'),
- 'The half-time panel must show possession, attempts, shots on target and passes in fixture order.');
+ summaryContext.halftimeStatsEl.innerHTML.includes('Пасы')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('Угловые')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('3 <i>—</i> 5')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('Штрафные')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('4 <i>—</i> 6')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('Фолы')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('2 <i>—</i> 3')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('Жёлтые карточки')&&
+ summaryContext.halftimeStatsEl.innerHTML.includes('1 <i>—</i> 2'),
+ 'The half-time panel must show first-half possession, shots, passing and discipline/set-piece counts in fixture order.');
 assert.equal(previewButtons[1].getAttribute('aria-pressed'),'true',
  'The half-time panel must select the manager current mentality at the interval.');
 
