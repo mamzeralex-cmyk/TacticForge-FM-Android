@@ -8600,7 +8600,7 @@ assets.mkdir(parents=True, exist_ok=True)
 # maintained 2.0.0 asset snapshot as the canonical base, then apply the
 # manager/inbox/tactics and transfer-centre integrations below.
 base_assets_source = Path("diagnostics/tacticforge-fm-2.0.0-assets")
-for filename in ("index.html", "app.js"):
+for filename in ("index.html", "styles.css", "app.js"):
     source_file = base_assets_source / filename
     if not source_file.is_file():
         raise SystemExit("Required base game asset is missing: " + str(source_file))
