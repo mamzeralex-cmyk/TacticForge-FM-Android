@@ -141,17 +141,28 @@ vm.createContext(scheduleContext);
 vm.runInContext([extractFunction("leagueScheduleBreak"),extractFunction("makeSchedule"),extractFunction("ensureLeagueScheduleState")].join("\n")+"\nglobalThis.makeLeagueSchedule=makeSchedule;globalThis.isLeagueBreak=leagueScheduleBreak;globalThis.migrateLeagueSchedule=ensureLeagueScheduleState;",scheduleContext);
 const unplayedLegacySchedule={date:"2026-07-01",seasonYear:2026,schedule:Object.fromEntries(world.leagues.map(league=>[league.id,[{id:"old-"+league.id,played:false}]]))};
 assert.equal(scheduleContext.migrateLeagueSchedule(unplayedLegacySchedule),true);
-assert.equal(unplayedLegacySchedule.leagueScheduleVersion,2,"Legacy saves must be versioned after schedule migration.");
+assert.equal(unplayedLegacySchedule.leagueScheduleVersion,3,"Legacy saves must be versioned after schedule migration.");
+assert.equal(playedLegacySchedule.leagueScheduleVersion,3,"Played legacy schedules must also receive the new schema version without being reset.");
 world.leagues.forEach(league=>assert.equal(unplayedLegacySchedule.schedule[league.id].length,world.clubs.filter(club=>club.leagueId===league.id).length*(world.clubs.filter(club=>club.leagueId===league.id).length-1),"Unplayed legacy league schedules must be regenerated."));
 const playedLegacyFixture={id:"played-legacy",played:true,homeId:"eng-pl-02",awayId:"eng-pl-01",date:"2026-08-15"};
 const playedLegacySchedule={date:"2026-08-20",seasonYear:2026,schedule:{...Object.fromEntries(world.leagues.map(league=>[league.id,[]])),"eng-pl":[playedLegacyFixture]}};
 scheduleContext.migrateLeagueSchedule(playedLegacySchedule);
 assert.strictEqual(playedLegacySchedule.schedule["eng-pl"][0],playedLegacyFixture,"Played career schedules must never be reset during migration.");
+const expectedStart={
+ "eng-pl":"2026-08-22","eng-ch":"2026-08-15","esp-1":"2026-08-15",
+ "ger-1":"2026-08-29","ita-1":"2026-08-22","fra-1":"2026-08-22"
+};
+const expectedEnd={
+ "eng-pl":"2027-05-29","eng-ch":"2027-05-01","esp-1":"2027-05-22",
+ "ger-1":"2027-05-22","ita-1":"2027-05-29","fra-1":"2027-05-29"
+};
 for(const league of world.leagues){
  const fixtures=Array.from(scheduleContext.makeLeagueSchedule(league,"2026-07-01"));
  const teamIds=world.clubs.filter(club=>club.leagueId===league.id).map(club=>club.id);
  assert.equal(fixtures.length,teamIds.length*(teamIds.length-1),league.id+" must have a complete double round-robin season.");
- const pairings=new Set(),appearances={};
+ assert.equal(fixtures[0].date,expectedStart[league.id],league.id+" must begin on its 2026/27 country-specific opening weekend.");
+ assert.equal(fixtures[fixtures.length-1].date,expectedEnd[league.id],league.id+" must finish within the real 2026/27 closing window.");
+ const pairings=new Set(),pairDirections=new Map(),appearances={};
  fixtures.forEach(match=>{
   assert(teamIds.includes(match.homeId)&&teamIds.includes(match.awayId),"League fixture contains an outsider.");
   assert.notEqual(match.homeId,match.awayId,"A club cannot play itself.");
@@ -160,10 +171,13 @@ for(const league of world.leagues){
   assert([2,3,6,0].includes(day),league.id+" fixtures should use Tuesday/Wednesday midweek or weekend dates.");
   const key=[match.homeId,match.awayId].sort().join("|");
   pairings.add(key);
+  if(!pairDirections.has(key))pairDirections.set(key,[]);
+  pairDirections.get(key).push(match.homeId+"|"+match.awayId);
   appearances[match.homeId]=(appearances[match.homeId]||0)+1;
   appearances[match.awayId]=(appearances[match.awayId]||0)+1;
  });
  assert.equal(pairings.size,teamIds.length*(teamIds.length-1)/2,league.id+" must schedule every opponent pairing.");
+ assert(Array.from(pairDirections.values()).every(directions=>directions.length===2&&directions[0]===directions[1].split("|").reverse().join("|")),league.id+" must schedule every opponent twice with home and away reversed.");
  assert(Object.values(appearances).every(count=>count===2*(teamIds.length-1)),league.id+" clubs must all play the same number of fixtures.");
  const playedDates={};
  fixtures.forEach(match=>{for(const id of [match.homeId,match.awayId]){const key=id+"|"+match.date;assert(!playedDates[key],id+" has two league fixtures on "+match.date);playedDates[key]=true;}});
@@ -172,11 +186,19 @@ assert.match(source,/function calendarMatches\(filter\)[\s\S]*?Object\.values\(s
  "The calendar must collect fixtures from every competition, not only the managed club.");
 assert.match(source,/function renderDayEvents\(date\)[\s\S]*?calendarMatches\(filter\)\.filter\(match=>match\.date===date\)/,
  "Selecting a calendar day must show all fixtures scheduled that day.");
-assert.match(source,/groupDates=midseason\?[\s\S]*?\$\{cup\.seasonYear\}-09-15[\s\S]*?\$\{cup\.seasonYear\}-10-20[\s\S]*?\$\{cup\.seasonYear\}-11-24/,
- "Continental group matchdays must follow a September-November midweek pattern.");
-assert.match(source,/\$\{year\+1\}-02-16[\s\S]*?\$\{year\+1\}-04-13[\s\S]*?\$\{year\+1\}-06-02/,
- "Continental knockout rounds must be spaced across February, April and June.");
+assert.match(source,/function continentalGroupMatchdayDates\(cup,current\)[\s\S]*?\['09','08'\][\s\S]*?\['12','08'\]/,
+ "The highest continental tier must use UEFA-style September-to-December midweeks.");
+assert.match(source,/\['09','17'\][\s\S]*?\['12','10'\]/,
+ "The second continental tier must use Thursday European matchweeks.");
+assert.match(source,/\['10','15'\][\s\S]*?\['12','17'\]/,
+ "The third continental tier must use its October-to-December Thursday schedule.");
+assert.match(source,/for\(let matchdayIndex=0;matchdayIndex<6;matchdayIndex\+\+\)/,
+ "Every continental competition must schedule six group matchdays.");
+assert.match(source,/function continentalKnockoutDate\(cup,roundIndex,target\)[\s\S]*?'04-06'[\s\S]*?'04-27'[\s\S]*?'06-05'/,
+ "Continental knockout rounds must follow spring quarter-final, semi-final and final windows.");
+assert.match(source,/function nextContinentalCupDate\(target,teamIds,requestedDate\)[\s\S]*?dayDistance\(match\.date,date\)<3/,
+ "Continental scheduling must leave at least three days between a club's fixtures.");
 assert.match(markup,/id="calendarCompetitionFilter"/,"Calendar must include a competition filter.");
 assert.match(layoutStyles,/\.tf-calendar-fixture\s*\{/,"Daily fixtures must have dedicated readable styling.");
 
-console.log("UEFA and full-season calendar regression passed: 48 continental entrants, all-league round robins, international breaks, calendar filters and knockout dates.");
+console.log("UEFA and full-season calendar regression passed: 48 unique continental entrants, 6-game home-away groups, all-league double round robins, country-specific 2026/27 dates, international breaks and save migrations.");
