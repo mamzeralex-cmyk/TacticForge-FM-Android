@@ -5868,7 +5868,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
     // League fixtures update domestic standings. Cup fixtures live in their own
     // schedule and must never award or remove domestic league points.
-    if (!fixture.competitionId && fixture.competitionType !== "domestic-cup" &&
+    if (fixture.competitionType !== "domestic-cup" &&
         fixture.competitionType !== "continental-cup") {
       var leagueTable = state.standings[fixture.leagueId] || {};
       var homeStats = leagueTable[fixture.homeId];
