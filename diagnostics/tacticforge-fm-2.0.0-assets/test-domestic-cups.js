@@ -60,6 +60,7 @@ for(const cup of state.cups){
  assert.equal(used.size+round.byeIds.length,cup.teams.length,'Every entrant must have exactly one first-round path.');
 }
 assert.equal(state.cups.find(c=>c.id==='cup-eng').teams.length,44,'English cup includes both represented divisions.');
+const cupSummary=state.cups.map(c=>({id:c.id,teams:c.teams.length,firstRoundFixtures:state.schedule[c.id].length}));
 // Save migration adds competitions but leaves every existing league schedule intact.
 const oldLeagueFixture={id:'legacy-league-fixture',homeId:'eng-pl-02',awayId:'eng-pl-01',date:'2026-11-03',played:false};
 const legacyState={date:'2026-11-02',seasonYear:2026,schedule:{'eng-pl':[oldLeagueFixture]},trophyCabinet:null,cups:null,competitionSeason:0};
@@ -82,7 +83,7 @@ assert.equal(legacyState.trophyCabinet[0].trophy,'TacticForge Test Cup Trophy');
 assert(world.leagues.every(l=>!['Premier League','La Liga','Bundesliga','Serie A','Ligue 1','Championship'].includes(l.name)));
 assert(world.clubs.every(c=>world.leagues.some(l=>l.id===c.leagueId&&l.name===c.league)));
 console.log('DOMESTIC CUP TESTS PASSED',JSON.stringify({
- cups:legacyState.cups.map(c=>({id:c.id,teams:c.teams.length})),
+ cups:cupSummary,
  legacyMigration:'preserves existing league fixtures',
  knockoutDraw:'penalties + trophy awarded',
  worldLabels:'original descriptive names'
