@@ -28,12 +28,29 @@
 @media(max-width:850px){.tf-world-news-grid{grid-template-columns:minmax(0,1fr)}.tf-world-news-lead{min-height:120px}.tf-world-news-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.tf-world-news-panel{padding:10px}.tf-world-news-header{gap:7px}.tf-world-news-status{font-size:7px;padding:4px 6px}.tf-world-news-grid{gap:7px}.tf-world-news-list{grid-template-columns:minmax(0,1fr)}.tf-world-news-lead{min-height:105px;padding:10px}.tf-world-news-footer{flex-direction:column}}
 @media(orientation:landscape) and (max-height:520px){.tf-world-news-panel{padding:10px;margin:8px 0}.tf-world-news-header{margin-bottom:7px}.tf-world-news-lead{min-height:105px;padding:10px}.tf-world-news-item{padding:7px 8px}.tf-world-news-item p{font-size:7px}}
+<style id="tf-competition-styles">
+.tf-competition-page{display:grid;gap:14px;min-width:0}.tf-competition-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:4px 2px 12px;border-bottom:1px solid #29415d}
+.tf-competition-kicker,.tf-honours-header span{display:block;color:#62c8b0;font-size:8px;font-weight:950;letter-spacing:.16em}.tf-competition-heading h2{margin:5px 0;color:#f0f6ff;font-size:clamp(18px,2vw,25px)}.tf-competition-heading p{margin:0;color:#91a8c2;font-size:11px}
+.tf-competition-season{padding:7px 10px;border:1px solid #35516d;border-radius:20px;color:#c5d6e8;font-size:10px;white-space:nowrap}.tf-competition-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tf-competition-card{position:relative;overflow:hidden;min-width:0;padding:13px;border:1px solid #2b4866;border-radius:13px;background:radial-gradient(ellipse at 94% 0,rgba(63,132,161,.18),transparent 42%),linear-gradient(145deg,#13283f,#0c192a)}
+.tf-competition-card-top{display:flex;justify-content:space-between;align-items:center}.tf-competition-symbol{display:grid;place-items:center;width:25px;height:25px;border:1px solid rgba(232,199,122,.35);border-radius:8px;color:#e8c77a;background:rgba(232,199,122,.08);font-size:15px}
+.tf-competition-country{color:#8eabc5;font-size:9px;font-weight:800}.tf-competition-card h3{margin:9px 0 2px;color:#eff6ff;font-size:14px}.tf-competition-trophy{color:#e8c77a;font-size:9px;font-weight:800}
+.tf-competition-stage{margin-top:11px;color:#9eb5cc;font-size:10px;font-weight:850}.tf-competition-winner{margin-top:3px;color:#f2f6fc;font-size:12px;font-weight:900}.tf-competition-progress{height:5px;margin:10px 0 5px;border-radius:5px;background:#1a3047;overflow:hidden}
+.tf-competition-progress i{display:block;width:var(--progress,0%);height:100%;border-radius:5px;background:linear-gradient(90deg,#397d9f,#76cbb5)}.tf-competition-card small{display:block;margin-top:4px;color:#819ab4;font-size:9px}.tf-competition-card .tf-competition-managed{color:#8de0c2}
+.tf-competition-design{margin-top:9px;padding-top:8px;border-top:1px solid rgba(107,145,177,.18);color:#7894b0;font-size:8px;line-height:1.35}.tf-honours-panel{padding:14px;border:1px solid #2b4866;border-radius:13px;background:#0d1b2c}
+.tf-honours-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tf-honours-header h3{margin:4px 0 0;color:#eff6ff;font-size:15px}.tf-honours-header>b{color:#e8c77a;font-size:9px}
+.tf-honours-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tf-honour-item{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid rgba(83,119,151,.22);border-radius:9px;background:rgba(20,41,62,.7)}
+.tf-honour-mark{flex:0 0 25px;display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:rgba(232,199,122,.1);color:#e8c77a}.tf-honour-item div{min-width:0;flex:1}
+.tf-honour-item strong{display:block;overflow:hidden;color:#e6eff9;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.tf-honour-item small{display:block;margin-top:3px;color:#87a0ba;font-size:8px}.tf-honour-item>b{max-width:38%;color:#e8c77a;font-size:8px;text-align:right}
+.tf-competition-empty{grid-column:1/-1;padding:13px;color:#91a8c2;font-size:10px}
+@media(max-width:680px){.tf-competition-grid,.tf-honours-list{grid-template-columns:minmax(0,1fr)}.tf-competition-heading{align-items:flex-start;flex-direction:column}}
+@media(orientation:landscape) and (max-height:520px){.tf-competition-card{padding:9px}.tf-competition-grid{gap:7px}.tf-competition-page{gap:9px}.tf-honours-panel{padding:10px}}
 </style>
 </head>
 <body><div class="app">
 <header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span><button type="button" id="tfTopNextDay" aria-label="Следующий день">Следующий день ▶</button></div></header>
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
-<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">🏆 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
+<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">📊 Турнирная таблица</button><button data-page="competitions">🏆 Кубки и трофеи</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
 <section class="page active" id="page-home">
  <div class="hero">
@@ -97,6 +114,7 @@
 </section>
 <section class="page" id="page-calendar"><div class="panel"><div class="toolbar"><h2 style="margin:0;flex:1">Календарь карьеры</h2><button class="secondary" id="prevMonth">◀</button><b id="monthLabel"></b><button class="secondary" id="nextMonth">▶</button></div><div class="calendar-grid" id="calendarHead"></div><div class="calendar-grid" id="calendarGrid"></div><div class="notice">Матчи выбранной команды, тренировки и даты трансферных окон отмечаются в календаре.</div><div id="dayEvents"></div></div></section>
 <section class="page" id="page-table"><div class="panel"><h2>Турнирная таблица</h2><div class="toolbar"><select id="tableLeague"></select></div><div class="tablewrap"><table><thead><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th></tr></thead><tbody id="tableBody"></tbody></table></div></div></section>
+<section class="page" id="page-competitions"><div class="tf-competition-page"><header class="tf-competition-heading"><div><span class="tf-competition-kicker">TACTICFORGE · HONOURS</span><h2>Кубки и трофеи</h2><p>Национальные кубковые турниры, собственный дизайн наград и архив победителей.</p></div><span class="tf-competition-season" id="competitionSeasonLabel">Сезон</span></header><div class="tf-competition-grid" id="competitionGrid"></div><section class="tf-honours-panel"><div class="tf-honours-header"><div><span>CLUB HISTORY</span><h3>История трофеев</h3></div><b>Кабинет наград</b></div><div id="trophyCabinet" class="tf-honours-list"></div></section></div></section>
 <section class="page" id="page-transfers">
   <div class="tf-transfer-page">
     <div class="tf-transfer-heading">
