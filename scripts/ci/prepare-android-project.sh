@@ -4895,6 +4895,48 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
   /* End TF_PLAYER_PROFILE_COMPACT_DENSITY_4. */
 
+
+  /* TF_PLAYER_PROFILE_PINNED_TABS_1: one stable sticky rail below the global topbar in every viewport. */
+  #tfPlayerProfileScreen .tf-player-profile-tabs {
+    position:sticky !important;
+    top:48px !important;
+    z-index:180 !important;
+    align-self:stretch !important;
+    width:100% !important;
+    min-width:0 !important;
+    margin:4px 0 7px !important;
+    padding:4px 6px !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    border:1px solid #29445d !important;
+    border-radius:8px !important;
+    border-bottom-color:#3a5872 !important;
+    background:#091827 !important;
+    box-shadow:0 7px 14px rgba(0,0,0,.42) !important;
+    isolation:isolate !important;
+    scrollbar-width:none !important;
+    -webkit-overflow-scrolling:touch !important;
+    overscroll-behavior-x:contain !important;
+  }
+  #tfPlayerProfileScreen .tf-player-profile-tabs::-webkit-scrollbar { display:none !important; }
+  #tfPlayerProfileScreen .tf-player-profile-tab {
+    position:relative !important;
+    z-index:1 !important;
+    min-height:30px !important;
+    flex:0 0 auto !important;
+    padding:4px 9px !important;
+    white-space:nowrap !important;
+  }
+  #tfPlayerProfileScreen .tf-player-profile-hero,
+  #tfPlayerProfileScreen #tf-profile-attributes,
+  #tfPlayerProfileScreen #tf-profile-statistics,
+  #tfPlayerProfileScreen #tf-profile-contract,
+  #tfPlayerProfileScreen #tf-profile-development,
+  #tfPlayerProfileScreen #tf-profile-reports {
+    scroll-margin-top:100px !important;
+  }
+  /* End TF_PLAYER_PROFILE_PINNED_TABS_1. */
+
 </style>
 
 <aside id="tf-fm-rail" aria-label="Навигация FM">
