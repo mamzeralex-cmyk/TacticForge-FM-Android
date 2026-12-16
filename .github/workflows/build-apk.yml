@@ -167,6 +167,15 @@ jobs:
 
       - name: Prepare Android project and integrate FM sidebar + Pre-Match Hub + 2D match
         run: bash scripts/ci/prepare-android-project.sh
+      - name: Verify packaged original competition database
+        run: |
+          set -euo pipefail
+          test -s "$ASSETS_DIR/data/world.js"
+          test -s "$ASSETS_DIR/data/world.json"
+          node --check "$ASSETS_DIR/data/world.js"
+          grep -q 'TacticForge · Национальный кубок Англии' "$ASSETS_DIR/data/world.js"
+          grep -q 'id="page-competitions"' "$ASSETS_DIR/index.html"
+          grep -q 'function ensureNationalCupState' "$ASSETS_DIR/app.js"
       - name: Add TacticForge FM start screen
         run: bash scripts/ci/add-tacticforge-start-screen.sh
 
