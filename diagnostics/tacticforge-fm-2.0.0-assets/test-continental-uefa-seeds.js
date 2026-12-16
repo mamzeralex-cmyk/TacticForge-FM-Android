@@ -2,12 +2,14 @@
 "use strict";
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
+const path=require("node:path");
 const vm=require("node:vm");
 const appPath=process.argv[2],worldPath=process.argv[3],worldJsPath=process.argv[4],indexPath=process.argv[5];
 if(!appPath||!worldPath||!worldJsPath||!indexPath)throw new Error("Pass app.js, data/world.json, data/world.js and index.html.");
 const source=fs.readFileSync(appPath,"utf8");
 const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
 const markup=fs.readFileSync(indexPath,"utf8");
+const layoutStyles=fs.readFileSync(path.join(path.dirname(indexPath),"styles.css"),"utf8");
 const runtimeContext={window:{}};
 vm.runInNewContext(fs.readFileSync(worldJsPath,"utf8"),runtimeContext);
 const runtimeWorld=runtimeContext.window.TF_WORLD;
@@ -19,6 +21,14 @@ assert.match(markup, /#continentalCompetitionGrid\s*\{\s*grid-template-columns:\
  "Continental tournaments must use the full content width instead of leaving half the third row empty.");
 assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group table\s*\{[^}]*table-layout:\s*fixed/,
  "Continental group tables must use fixed table layout so columns stay inside their cards.");
+assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group table\s*\{[^}]*min-width:\s*0\s*!important[^}]*table-layout:\s*fixed/,
+ "Continental group tables must override the global 600px table minimum width.");
+assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group th\s*\{\s*position:\s*static\s*\}/,
+ "Continental group headers must not inherit the global sticky table-header positioning.");
+assert.match(layoutStyles, /\.calendar-grid\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/,
+ "The seven career-calendar weekday columns must have equal, shrinkable widths.");
+assert.match(layoutStyles, /\.cal-cell\s*\{[^}]*min-width:\s*0[^}]*overflow:\s*hidden/,
+ "Calendar day cells must be allowed to shrink without overflowing their columns.");
 assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group td:nth-child\(2\)\s*\{[^}]*max-width:\s*none/,
  "Club names must be allowed to use the available width in group tables.");
 assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group th:nth-child\(5\),#continentalCompetitionGrid \.tf-continental-group td:nth-child\(5\)\s*\{[^}]*width:\s*34px/,
