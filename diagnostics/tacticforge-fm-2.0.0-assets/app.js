@@ -166,7 +166,7 @@ function makeSchedule(league,seasonStart,notBefore){
   for(let i=0;i<count/2;i++){
    const a=arr[i],b=arr[count-1-i];
    if(a&&b){
-    const home=(r+i)%2===0?a:b,away=home===a?b:a,base=roundDates[r],baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2||baseDay===3,finalRound=r===roundCount-1&&['eng-ch','ger-1','fra-1'].includes(leagueId),sunday=!midweek&&i%5===4&&!finalRound,date=sunday?addDays(base,1):base;
+    const home=(r+i)%2===0?a:b,away=home===a?b:a,base=roundDates[r],baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2||baseDay===3,finalRound=r===roundCount-1&&['eng-ch','ger-1','fra-1'].includes(leagueId),sunday=!midweek&&i%5===4&&!finalRound&&!leagueScheduleBreak(addDays(base,1),countryCode,year),date=sunday?addDays(base,1):base;
     games.push({id:league.id+"-"+(r+1)+"-"+i,leagueId:league.id,competitionId:league.id,competitionType:"league",homeId:home.id,awayId:away.id,date,roundIndex:r,fixtureIndex:i,roundName:"Тур "+(r+1),kickoff:midweek?"20:00":(sunday?"16:30":(i%4===0?"17:30":"15:00")),played:false,homeGoals:null,awayGoals:null});
    }
   }
@@ -175,7 +175,7 @@ function makeSchedule(league,seasonStart,notBefore){
  }
  const first=rounds.flat(),second=[];
  rounds.forEach((games,r)=>games.forEach(match=>{
-  const secondRound=r+roundCount,base=roundDates[secondRound],gameIndex=Number(match.fixtureIndex)||0,baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2||baseDay===3,finalRound=secondRound===totalRounds-1&&['eng-ch','ger-1','fra-1'].includes(leagueId),sunday=!midweek&&gameIndex%5===4&&!finalRound,date=sunday?addDays(base,1):base;
+  const secondRound=r+roundCount,base=roundDates[secondRound],gameIndex=Number(match.fixtureIndex)||0,baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2||baseDay===3,finalRound=secondRound===totalRounds-1&&['eng-ch','ger-1','fra-1'].includes(leagueId),sunday=!midweek&&gameIndex%5===4&&!finalRound&&!leagueScheduleBreak(addDays(base,1),countryCode,year),date=sunday?addDays(base,1):base;
   second.push({...match,id:match.id+"-2",homeId:match.awayId,awayId:match.homeId,date,roundIndex:secondRound,roundName:"Тур "+(secondRound+1),kickoff:midweek?"20:00":(sunday?"16:30":match.kickoff),played:false,homeGoals:null,awayGoals:null});
  }));
  return first.concat(second).sort((a,b)=>a.date.localeCompare(b.date)||String(a.kickoff).localeCompare(String(b.kickoff)));
