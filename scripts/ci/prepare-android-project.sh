@@ -272,7 +272,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
   #tfCareerNavGroup button[data-page="calendar"]::before { content: "📋"; }
   #tfCareerNavGroup button[data-page="table"]::before { content: "📊"; }
-  #tfCareerNavGroup button[data-page="competitions"]::before { content: "🏆"; }
   #tfCareerNavGroup button[data-page="transfers"]::before { content: "⇄"; }
   #tfCareerNavGroup button[data-page="save"]::before { content: "💾"; }
 
@@ -2425,10 +2424,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   #tfCareerNavGroup button[data-page="table"]::before {
     -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V4M4 20h17M8 16v-4h3v4M14 16V7h3v9'/%3E%3C/svg%3E");
     mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V4M4 20h17M8 16v-4h3v4M14 16V7h3v9'/%3E%3C/svg%3E");
-  }
-  #tfCareerNavGroup button[data-page="competitions"]::before {
-    -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8l-1 6a3 3 0 0 1-6 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6'/%3E%3C/svg%3E");
-    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8l-1 6a3 3 0 0 1-6 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6'/%3E%3C/svg%3E");
   }
   #tfCareerNavGroup button[data-page="transfers"]::before {
     -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-4-4M17 17H4l4 4M20 7l-4-4M4 17l4 4'/%3E%3C/svg%3E");
@@ -5417,7 +5412,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       opponent: "Анализ соперника",
       calendar: "Расписание",
       table: "Турнирная таблица",
-      competitions: "Кубки и трофеи",
       transfers: "Трансферы",
       finance: "Финансы",
       save: "Сохранение",
@@ -5431,7 +5425,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       opponent: "Анализ",
       calendar: "Календарь",
       table: "Таблица",
-      competitions: "Кубки",
       transfers: "Трансферы",
       finance: "Финансы",
       save: "Сейв",
