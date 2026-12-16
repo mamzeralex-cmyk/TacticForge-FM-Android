@@ -174,7 +174,9 @@ jobs:
           test -s "$ASSETS_DIR/data/world.json"
           node --check "$ASSETS_DIR/data/world.js"
           grep -q 'TacticForge · Премьер-дивизион Англии' "$ASSETS_DIR/data/world.js"
-          grep -q 'id="page-competitions"' "$ASSETS_DIR/index.html"
+          grep -q 'data-table-view="cups"' "$ASSETS_DIR/index.html"
+          grep -q 'id="tableCupsPanel"' "$ASSETS_DIR/index.html"
+          node --check "$ASSETS_DIR/app.js"
           grep -q 'function ensureNationalCupState' "$ASSETS_DIR/app.js"
       - name: Add TacticForge FM start screen
         run: bash scripts/ci/add-tacticforge-start-screen.sh
