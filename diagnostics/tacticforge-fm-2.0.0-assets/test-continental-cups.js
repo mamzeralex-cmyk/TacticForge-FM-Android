@@ -27,7 +27,7 @@ const definitions=source.slice(start,end);
 const names=[
  "nationalCupRoundName","makeNationalCupRound","ensureNationalCupState",
  "buildContinentalPreviousRankings","continentalLeagueOrder","continentalCupEntrants","buildContinentalGroups",
- "nextContinentalCupDate","calendarShiftToWeekday","makeContinentalGroupStage","continentalGroupTable","continentalRoundName",
+ "nextContinentalCupDate","calendarShiftToWeekday","calendarFixtureDistance","calendarFixtureHasClubRestConflict","calendarFindAvailableFixtureDate","leagueKickoffTime","rescheduleWorldLeagueFixturesAroundCups","makeContinentalGroupStage","continentalGroupTable","continentalRoundName",
  "makeContinentalCupRound","ensureContinentalCupState","finalizeContinentalCupFixture",
  "awardTrophy","advanceNationalCupProgression","advanceContinentalCupProgression",
  "cupForFixture","leagueBrandName","fixtureCompetitionName"
@@ -42,7 +42,7 @@ const state={
  standings:Object.fromEntries(world.leagues.map(league=>[league.id,Object.fromEntries(clubs.filter(club=>club.leagueId===league.id).map(club=>[club.id,{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}]))])),
  trophyCabinet:[],cups:[],competitionSeason:0,continentalCups:[],continentalCompetitionSeason:0
 };
-const context={W:world,state,clubById,hash,addDays,worldNewsAdd:()=>true};
+const context={W:world,state,clubById,hash,addDays,DAY:86400000,worldNewsAdd:()=>true};
 vm.createContext(context);
 vm.runInContext(definitions+"\n"+declarations,context);
 assert.equal(vm.runInContext("ensureNationalCupState(state)",context),true);
