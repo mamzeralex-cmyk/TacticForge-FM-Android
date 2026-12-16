@@ -69,7 +69,8 @@ jobs:
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-competition.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-managed-match-competition.js diagnostics/tacticforge-fm-2.0.0-assets/app.js scripts/ci/prepare-android-project.sh
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-continental-uefa-seeds.js
-          node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-uefa-seeds.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/data/world.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-uefa-seeds.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json diagnostics/tacticforge-fm-2.0.0-assets/data/world.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js
@@ -187,6 +188,7 @@ jobs:
           grep -q 'id="tableCupsPanel"' "$ASSETS_DIR/index.html"
           grep -q 'id="tableContinentalPanel"' "$ASSETS_DIR/index.html"
           grep -q 'function ensureContinentalCupState' "$ASSETS_DIR/app.js"
+          grep -q '"id":"eu-por-benfica"' "$ASSETS_DIR/data/world.js"
           grep -q 'function handleTableTabKeydown(event)' "$ASSETS_DIR/app.js"
           node --check "$ASSETS_DIR/app.js"
           grep -q 'function ensureNationalCupState' "$ASSETS_DIR/app.js"
