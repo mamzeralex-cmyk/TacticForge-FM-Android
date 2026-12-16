@@ -235,7 +235,7 @@ function makeSchedule(league,seasonStart){
  const roundDates=leagueCalendarRoundDates(league,seasonStart,allRounds.length),fixtures=[];
  allRounds.forEach(function(games,roundIndex){
   const roundDate=roundDates[roundIndex],previousDate=roundIndex?roundDates[roundIndex-1]:null;
-  const offsets=leagueRoundFixtureOffsets(games,roundDate,previousDate),dateCounts={};
+  const offsets=roundIndex===allRounds.length-1?games.map(function(){return 0;}):leagueRoundFixtureOffsets(games,roundDate,previousDate),dateCounts={};
   games.forEach(function(game,index){
    const date=addDays(roundDate,offsets[index]),kickoffIndex=dateCounts[date]||0;
    dateCounts[date]=kickoffIndex+1;
