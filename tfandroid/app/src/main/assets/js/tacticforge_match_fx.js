@@ -399,6 +399,6 @@
   global.TacticForgeMatchFX = {
     MatchFX: MatchFX,
     attach: attach,
-    version: "1.2.0-goal-cinema"
+    version: "1.2.1-goal-sync"
   };
 })(typeof window !== "undefined" ? window : globalThis);
