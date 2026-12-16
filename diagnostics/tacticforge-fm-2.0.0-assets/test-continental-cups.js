@@ -45,8 +45,9 @@ const state={
 const context={W:world,state,clubById,hash,addDays,DAY:86400000,worldNewsAdd:()=>true};
 vm.createContext(context);
 vm.runInContext(definitions+"\n"+declarations,context);
-assert.equal(vm.runInContext("ensureNationalCupState(state)",context),true);
 assert.equal(vm.runInContext("ensureContinentalCupState(state)",context),true);
+assert.equal(vm.runInContext("ensureNationalCupState(state)",context),true);
+vm.runInContext("rescheduleWorldLeagueFixturesAroundCups(state)",context);
 assert.equal(state.continentalCups.length,3,"Exactly three continental competitions must be created.");
 assert.equal(Array.from(state.continentalCups,cup=>cup.name).join("|"),["Высшая континентальная лига","Континентальная лига","Лига претендентов"].join("|"),"All three fictional continental competition names must match.");
 const allTeams=[];
@@ -66,6 +67,9 @@ for(const cup of state.continentalCups){
   for(const id of participants){
    const sameDay=Object.values(state.schedule).flat().filter(match=>match.date===day.date&&(match.homeId===id||match.awayId===id));
    assert.equal(sameDay.length,1,"Continental fixtures must not clash with national fixtures for "+id);
+    const currentFixture=matches.find(match=>match.homeId===id||match.awayId===id);
+    const nearby=Object.values(state.schedule).flat().filter(match=>match.id!==currentFixture.id&&(match.homeId===id||match.awayId===id)&&Math.abs((new Date(match.date+"T12:00:00Z")-new Date(day.date+"T12:00:00Z"))/86400000)<3);
+    assert.equal(nearby.length,0,"Continental matchdays must leave at least three days between a participating club's fixtures for "+id);
   }
  }
  allTeams.push(...cup.teams);
