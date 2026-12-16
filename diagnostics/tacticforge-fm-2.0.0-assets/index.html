@@ -48,11 +48,29 @@
 @media(orientation:landscape) and (max-height:520px){.tf-competition-card{padding:9px}.tf-competition-grid{gap:7px}.tf-competition-page{gap:9px}.tf-honours-panel{padding:10px}}
 </style>
 <style id="tf-table-cup-tabs">
-.tf-table-tabs{display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin:12px 0;padding:4px;border:1px solid #263f5a;border-radius:10px;background:#0a1929}
-.tf-table-tab{min-width:76px;padding:8px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9eb4cc;font-size:10px;font-weight:850;cursor:pointer}
+.tf-table-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:fit-content;max-width:100%;margin:12px 0;padding:4px;border:1px solid #263f5a;border-radius:10px;background:#0a1929}
+.tf-table-tab{min-width:76px;padding:8px 12px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9eb4cc;font-size:10px;font-weight:850;cursor:pointer;white-space:nowrap}
 .tf-table-tab.active{border-color:rgba(98,200,176,.35);background:linear-gradient(135deg,#16465a,#14334a);color:#eaf9f4;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 [data-table-panel][hidden]{display:none!important}
-@media(orientation:landscape) and (max-height:520px){.tf-table-tabs{margin:8px 0;padding:3px}.tf-table-tab{padding:6px 12px}}
+.tf-continental-card{position:relative;overflow:hidden;min-width:0;padding:13px;border:1px solid #2b4866;border-radius:13px;background:radial-gradient(ellipse at 94% 0,rgba(63,132,161,.18),transparent 42%),linear-gradient(145deg,#13283f,#0c192a)}
+.tf-continental-card h3{margin:9px 0 2px;color:#eff6ff;font-size:14px}
+.tf-continental-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tf-continental-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.tf-continental-group{min-width:0;padding:8px;border:1px solid rgba(83,119,151,.22);border-radius:8px;background:rgba(8,21,35,.55)}
+.tf-continental-group h4{margin:0 0 5px;color:#9dd6cc;font-size:9px}
+.tf-continental-group table{width:100%;border-collapse:collapse;color:#b9c9d9;font-size:8px}
+.tf-continental-group th,.tf-continental-group td{padding:3px 2px;text-align:left;border-bottom:1px solid rgba(100,132,163,.12)}
+.tf-continental-group th{color:#718da8;font-weight:800}
+.tf-continental-group td:nth-child(2){overflow:hidden;max-width:95px;text-overflow:ellipsis;white-space:nowrap}
+.tf-continental-group td:last-child,.tf-continental-group th:last-child{text-align:right}
+.tf-continental-fixtures{display:grid;gap:5px;margin-top:9px}
+.tf-continental-fixture{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:5px;padding:6px 7px;border:1px solid rgba(83,119,151,.2);border-radius:7px;background:rgba(10,25,41,.65)}
+.tf-continental-fixture>span{color:#7998b6;font-size:8px}
+.tf-continental-fixture>b{overflow:hidden;color:#dbe8f5;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.tf-continental-fixture>strong{color:#e8c77a;font-size:9px}
+.tf-continental-fixture>small{grid-column:2/4;color:#7793ad;font-size:7px}
+@media(max-width:680px){.tf-continental-groups{grid-template-columns:minmax(0,1fr)}.tf-continental-card{padding:10px}.tf-table-tab{padding:7px 9px;font-size:9px}}
+@media(orientation:landscape) and (max-height:520px){.tf-table-tabs{margin:8px 0;padding:3px}.tf-table-tab{padding:6px 10px}.tf-continental-card{padding:9px}.tf-continental-groups{gap:5px}.tf-continental-fixture{padding:4px 6px}}
 </style>
 </head>
 <body><div class="app">
@@ -124,10 +142,12 @@
 <section class="page" id="page-table"><div class="panel"><h2>Турнирная таблица</h2>
 <div class="tf-table-tabs" role="tablist" aria-label="Раздел таблицы">
 <button type="button" class="tf-table-tab active" role="tab" id="tableLeaguesTab" data-table-view="leagues" aria-controls="tableLeaguesPanel" aria-selected="true" tabindex="0">Лиги</button>
-<button type="button" class="tf-table-tab" role="tab" id="tableCupsTab" data-table-view="cups" aria-controls="tableCupsPanel" aria-selected="false" tabindex="-1">Кубки</button>
+<button type="button" class="tf-table-tab" role="tab" id="tableCupsTab" data-table-view="cups" aria-controls="tableCupsPanel" aria-selected="false" tabindex="-1">Национальные кубки</button>
+<button type="button" class="tf-table-tab" role="tab" id="tableContinentalTab" data-table-view="continental" aria-controls="tableContinentalPanel" aria-selected="false" tabindex="-1">Континентальные кубки</button>
 </div>
 <section id="tableLeaguesPanel" data-table-panel="leagues" role="tabpanel" aria-labelledby="tableLeaguesTab"><div class="toolbar"><select id="tableLeague"></select></div><div class="tablewrap"><table><thead><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th></tr></thead><tbody id="tableBody"></tbody></table></div></section>
-<section id="tableCupsPanel" data-table-panel="cups" role="tabpanel" aria-labelledby="tableCupsTab" hidden><div class="tf-competition-page"><header class="tf-competition-heading"><div><span class="tf-competition-kicker">TACTICFORGE · HONOURS</span><h2>Кубки и трофеи</h2><p>Национальные кубковые турниры, собственный дизайн наград и архив победителей.</p></div><span class="tf-competition-season" id="competitionSeasonLabel">Сезон</span></header><div class="tf-competition-grid" id="competitionGrid"></div><section class="tf-honours-panel"><div class="tf-honours-header"><div><span>CLUB HISTORY</span><h3>История трофеев</h3></div><b>Кабинет наград</b></div><div id="trophyCabinet" class="tf-honours-list"></div></section></div></section>
+<section id="tableCupsPanel" data-table-panel="cups" role="tabpanel" aria-labelledby="tableCupsTab" hidden><div class="tf-competition-page"><header class="tf-competition-heading"><div><span class="tf-competition-kicker">TACTICFORGE · HONOURS</span><h2>Национальные кубки</h2><p>Национальные турниры, оригинальные награды и архив победителей.</p></div><span class="tf-competition-season" id="competitionSeasonLabel">Сезон</span></header><div class="tf-competition-grid" id="competitionGrid"></div><section class="tf-honours-panel"><div class="tf-honours-header"><div><span>CLUB HISTORY</span><h3>История трофеев</h3></div><b>Кабинет наград</b></div><div id="trophyCabinet" class="tf-honours-list"></div></section></div></section>
+<section id="tableContinentalPanel" data-table-panel="continental" role="tabpanel" aria-labelledby="tableContinentalTab" hidden><div class="tf-competition-page"><header class="tf-competition-heading"><div><span class="tf-competition-kicker">TACTICFORGE · CONTINENTAL</span><h2>Континентальные кубки</h2><p>Три уровня международных соревнований, групповой этап, плей-офф и история победителей.</p></div><span class="tf-competition-season" id="continentalCompetitionSeasonLabel">Сезон</span></header><div class="tf-competition-grid" id="continentalCompetitionGrid"></div><section class="tf-honours-panel"><div class="tf-honours-header"><div><span>CONTINENTAL HONOURS</span><h3>История континентальных трофеев</h3></div><b>Кабинет наград</b></div><div id="continentalTrophyCabinet" class="tf-honours-list"></div></section></div></section>
 </div></section>
 <section class="page" id="page-transfers">
   <div class="tf-transfer-page">
