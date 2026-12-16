@@ -13,9 +13,9 @@ function extractFunction(name){
  let depth=0,quote=null,escaped=false,line=false,block=false;
  for(let i=open;i<source.length;i++){
   const ch=source[i],next=source[i+1];
-  if(line){if(ch==='\\n')line=false;continue}
+  if(line){if(ch.charCodeAt(0)===10)line=false;continue}
   if(block){if(ch==='*'&&next==='/'){block=false;i++}continue}
-  if(quote){if(escaped){escaped=false;continue}if(ch==='\\\\'){escaped=true;continue}if(ch===quote)quote=null;continue}
+  if(quote){if(escaped){escaped=false;continue}if(ch.charCodeAt(0)===92){escaped=true;continue}if(ch===quote)quote=null;continue}
   if(ch==='/'&&next==='/'){line=true;i++;continue}
   if(ch==='/'&&next==='*'){block=true;i++;continue}
   if(ch==="'"||ch==='"'||ch==='`'){quote=ch;continue}
@@ -29,7 +29,7 @@ const definitionsEnd=source.indexOf('const rand=',definitionsStart);
 assert(definitionsStart>=0&&definitionsEnd>definitionsStart,'Competition definitions are missing or out of order.');
 const definitions=source.slice(definitionsStart,definitionsEnd);
 const declarations=['nationalCupRoundName','makeNationalCupRound','ensureNationalCupState','finalizeNationalCupFixture','awardTrophy','advanceNationalCupProgression']
- .map(extractFunction).join('\\n');
+ .map(extractFunction).join(String.fromCharCode(10));
 const clubs=world.clubs.map(c=>({...c}));
 const clubById=new Map(clubs.map(c=>[c.id,c]));
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0}
@@ -42,7 +42,7 @@ const state={
 };
 const context={W:world,state,clubById,hash,addDays,worldNewsAdd:()=>true,String,Number,Math,Date,Array,Object,Map,RegExp,JSON};
 vm.createContext(context);
-vm.runInContext(definitions+'\\n'+declarations,context);
+vm.runInContext(definitions+String.fromCharCode(10)+declarations,context);
 assert.equal(vm.runInContext('ensureNationalCupState(state)',context),true);
 assert.equal(state.cups.length,5,'All five represented national associations need one original cup.');
 for(const cup of state.cups){
