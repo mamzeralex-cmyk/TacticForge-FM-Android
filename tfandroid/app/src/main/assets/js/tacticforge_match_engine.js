@@ -2201,14 +2201,17 @@
     // A defender can be a viable take-on target before entering the tight 1v1 radius.
     var dribbleDefender = opponents.filter(function (player) {
       var forwardGap = directionX * (player.x - owner.x);
-      var forwardReach = boxEntryApproach ? 148 : 116;
-      var lateralReach = boxEntryApproach ? 0.44 : 0.38;
-      return forwardGap >= -12 && forwardGap <= forwardReach &&
+      var forwardReach = boxEntryApproach ? 176 : 124;
+      var lateralReach = boxEntryApproach ? 0.48 : 0.40;
+      return forwardGap >= -14 && forwardGap <= forwardReach &&
         Math.abs(player.y - owner.y) <= self.pitchHeight * lateralReach;
     }).sort(function (a, b) {
       return dist(a, owner) - dist(b, owner);
     })[0] || null;
     var dribblePressureDistance = dribbleDefender ? dist(dribbleDefender, owner) : 999;
+    var nearBoxTakeOnOpportunity = boxEntryApproach && dribbleDefender &&
+      dribblePressureDistance >= 18 && dribblePressureDistance <= 164 &&
+      !isDefenderRole(owner.role) && owner.dribbling >= 58;
 
     if (owner.role === "GK" && this.dribbleTimer > 0.22) {
       this.performPass(owner);
@@ -2217,22 +2220,29 @@
 
     var activeDribbleBurst = owner.dribbleBurstUntil > this.matchSeconds;
     var takeOnReach = boxEntryApproach ? 128 : 104;
+    var takeOnReach = boxEntryApproach ? 164 : 110;
     if (!activeDribbleBurst && dribbleDefender &&
         dribblePressureDistance >= 18 && dribblePressureDistance <= takeOnReach &&
         this.matchSeconds >= (owner.dribbleCooldownUntil || 0) &&
         this.dribbleTimer > 0.10 && this.actionCooldown <= 0) {
       // Skilled attackers take on an isolated marker; congested lanes favour a pass.
-      var dribbleRate = 0.0093 +
-        (owner.dribbling - 50) * 0.00007 +
-        (owner.flair - 50) * 0.00004 +
-        (owner.agility - 50) * 0.000025;
+      var dribbleRate = 0.0102 +
+        (owner.dribbling - 50) * 0.000075 +
+        (owner.flair - 50) * 0.000045 +
+        (owner.agility - 50) * 0.00003;
       var wideOneOnOne = owner.role === "LW" || owner.role === "RW" ||
         owner.role === "LM" || owner.role === "RM";
       if (wideOneOnOne || owner.role === "CAM" || owner.role === "ST") {
-        dribbleRate += wideOneOnOne ? 0.0032 : 0.0024;
+        dribbleRate += wideOneOnOne ? 0.0040 : 0.0030;
       }
+      // Count defenders who actually obstruct the forward take-on lane, not markers
+      // who happen to be close behind or wide of the carrier.
       var nearbyDefenderCount = opponents.reduce(function (count, defender) {
-        return count + (dist(defender, owner) < 92 ? 1 : 0);
+        var forwardGap = attackDirection * (defender.x - owner.x);
+        var lateralGap = Math.abs(defender.y - owner.y);
+        return count + (dist(defender, owner) < 104 &&
+          forwardGap >= -18 && forwardGap <= 138 &&
+          lateralGap <= self.pitchHeight * 0.31 ? 1 : 0);
       }, 0);
       if (wideOneOnOne && dribblePressureDistance > 34 &&
           dribblePressureDistance < 90 && nearbyDefenderCount <= 2) {
@@ -2245,8 +2255,8 @@
         : (this.padX + this.pitchWidth - owner.x) / this.pitchWidth;
       if (ownerProgress > 0.56 && nearbyDefenderCount <= 2) dribbleRate *= 1.08;
       // In the final approach, encourage a controlled take-on instead of an early recycle pass.
-      if (boxEntryApproach && nearbyDefenderCount <= 2) dribbleRate *= 1.38;
-      else if (insidePenaltyArea && nearbyDefenderCount <= 2) dribbleRate *= 1.16;
+      if (boxEntryApproach && nearbyDefenderCount <= 2) dribbleRate *= 1.65;
+      else if (insidePenaltyArea && nearbyDefenderCount <= 2) dribbleRate *= 1.25;
       if (isDefenderRole(owner.role)) dribbleRate *= 0.58;
       var dribbleInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
@@ -2254,7 +2264,7 @@
         : {};
       if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.25;
       else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
-      dribbleRate = clamp(dribbleRate, 0.0015, 0.028);
+      dribbleRate = clamp(dribbleRate, 0.0015, 0.032);
       var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
       if (Math.random() < dribbleAttemptChance) {
         this.attemptDribbleMove(owner, dribbleDefender, dribblePressureDistance);
@@ -2266,7 +2276,7 @@
       owner.technique * 0.16 + owner.balance * 0.10 + owner.pace * 0.10) / 100;
     var dribblePush = (isDefenderRole(owner.role) ? 54 : 94) *
       profile.forwardBias * (0.76 + ballControl * 0.38);
-    if (boxEntryApproach) dribblePush *= 1.16;
+    if (boxEntryApproach) dribblePush *= 1.20;
     else if (insidePenaltyArea) dribblePush *= 1.05;
     var lateralAvoid = Math.sin(this.matchSeconds * 0.5 + owner.number) * 18;
     if (closestOpponent && pressureDistance < 48) {
@@ -2306,7 +2316,9 @@
     var decisionLevel = (owner.vision + owner.decisions) / 200;
     var passDelay = profile.passInterval * clamp(1.16 - (decisionLevel - 0.50) * 0.36,
       0.84, 1.18);
-    if (boxEntryApproach) passDelay *= 1.12;
+    // When a dribbler has a real marker to attack near the box, allow the duel
+    // to develop before recycling an otherwise available forward pass.
+    if (nearBoxTakeOnOpportunity) passDelay *= 1.35;
     var distanceToGoal = dist(owner, goal);
     var inShootingZone = distanceToGoal < this.pitchWidth * 0.43;
     if (inShootingZone && !isDefenderRole(owner.role)) {
@@ -3707,7 +3719,7 @@
     return this._tfAttackPattern;
   };
 
-  MatchEngine.prototype.attackAIversion = "0.30.0-box-carry-engagement";
+  MatchEngine.prototype.attackAIversion = "0.31.0-box-takeon-window";
 
     global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";

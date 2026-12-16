@@ -1079,8 +1079,8 @@ assert.equal(finishingProbe.score.home, 0,
 assert.equal(finishingProbe.lastAssistCandidate, null,
   'A saved shot must clear the prior assist candidate before a new possession.');
 
-assert.equal(Engine.prototype.attackAIversion, '0.30.0-box-carry-engagement',
-  'The box-entry carry AI version marker must be present.');
+assert.equal(Engine.prototype.attackAIversion, '0.31.0-box-takeon-window',
+  'The near-box take-on window AI version marker must be present.');
 
 const oneOnOneProbe = new Engine({
   width: 1050, height: 500,
@@ -1247,6 +1247,54 @@ function verifyBoxEntryDribble(side) {
 }
 verifyBoxEntryDribble('home');
 verifyBoxEntryDribble('away');
+
+// A near-box winger with a marker in front should retain the ball long enough to attempt a take-on
+// instead of immediately choosing a high-value forward pass.
+const boxHoldProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Box Hold Home', 78), awayPlayers: team('Box Hold Away', 74)
+});
+const boxHoldCarrier = boxHoldProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+const boxHoldReceiver = boxHoldProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const boxHoldDefenders = boxHoldProbe.players.filter((player) =>
+  player.side === 'away' && player.role !== 'GK'
+);
+const boxHoldGoal = boxHoldProbe.getGoalCenter('home');
+boxHoldCarrier.x = boxHoldGoal.x - boxHoldProbe.pitchWidth * 0.36;
+boxHoldCarrier.y = boxHoldProbe.height / 2;
+boxHoldCarrier.dribbleCooldownUntil = 500;
+boxHoldProbe.ball.ownerId = boxHoldCarrier.id;
+boxHoldProbe.ball.x = boxHoldCarrier.x;
+boxHoldProbe.ball.y = boxHoldCarrier.y;
+boxHoldDefenders.forEach((player) => {
+  player.x = boxHoldProbe.padX + boxHoldProbe.pitchWidth * 0.96;
+  player.y = boxHoldProbe.padY + boxHoldProbe.pitchHeight * 0.82;
+});
+boxHoldDefenders[0].x = boxHoldCarrier.x + 124;
+boxHoldDefenders[0].y = boxHoldCarrier.y + 12;
+boxHoldProbe.matchSeconds = 120;
+boxHoldProbe.dribbleTimer = 0.50;
+boxHoldProbe.actionCooldown = 0;
+boxHoldProbe.getShotQuality = () => 0.20;
+boxHoldProbe.getShotAngleQuality = () => 0.20;
+boxHoldProbe.getShotLaneQuality = () => 0.20;
+boxHoldProbe.getBestPassOption = () => ({
+  mate: boxHoldReceiver, distance: 180, forwardGain: 60,
+  openSpace: 48, score: 142, laneClear: true
+});
+let earlyBoxPass = false;
+boxHoldProbe.performPass = () => { earlyBoxPass = true; return true; };
+const originalRandomForBoxHold = stableMath.random;
+stableMath.random = () => 0.999;
+boxHoldProbe.updateBall(0.05);
+stableMath.random = originalRandomForBoxHold;
+assert.equal(earlyBoxPass, false,
+  'A suitable near-box dribbler must not immediately recycle a clear forward pass before the take-on window.');
 
 // Coordinated attacking patterns must persist through a same-team pass and then rotate.
 const attackPatternProbe = new Engine({
