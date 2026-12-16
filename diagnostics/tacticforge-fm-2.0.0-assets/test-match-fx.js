@@ -219,7 +219,13 @@ const goalEngine = new Engine({
 const goalScorer = goalEngine.players.find((player) =>
   player.side === 'home' && player.role === 'ST'
 );
-assert(goalScorer, 'The home side must have a striker available for the celebration regression test.');
+const goalKeeper = goalEngine.players.find((player) =>
+  player.side === 'away' && player.role === 'GK'
+);
+assert(goalScorer && goalKeeper,
+  'Both the home striker and away goalkeeper must exist for the celebration regression test.');
+// Keep the keeper outside the save radius so this fixture always exercises a goal.
+goalKeeper.y = goalEngine.height / 2 + goalEngine.goalHalfHeight * 3;
 const matchTimeBeforeGoal = goalEngine.matchSeconds;
 goalEngine.pendingAction = {
   type: 'shot',
