@@ -302,7 +302,13 @@ assert(goalDrawContext.calls.textValues.includes('1 : 0'),
 assert(goalDrawContext.calls.textValues.includes(goalScorer.name),
   'The goal presentation must identify the scorer.');
 
-for (let frame = 0; frame < 96; frame += 1) goalEngine.update(0.05);
+let celebrationFrames = 0;
+while (goalEngine.goalCelebration && celebrationFrames < 100) {
+  goalEngine.update(0.05);
+  celebrationFrames += 1;
+}
+assert(celebrationFrames < 100,
+  'The goal celebration must finish within its configured duration.');
 assert.equal(goalEngine.goalCelebration, null,
   'The celebration phase must end automatically.');
 goalFx.update(0);
