@@ -109,29 +109,54 @@ function leagueScheduleBreak(date,countryCode,seasonYear){
  const year=Number(seasonYear)||Number(date.slice(0,4));
  const fixed=[[year+"-09-21",year+"-10-06"],[year+"-11-09",year+"-11-17"],[(year+1)+"-03-22",(year+1)+"-03-30"]];
  if(fixed.some(range=>date>=range[0]&&date<=range[1]))return true;
- if(countryCode==="GER"&&date>=year+"-12-24"&&date<=(year+1)+"-01-07")return true;
- if(["ESP","ITA","FRA"].includes(countryCode)&&date>=year+"-12-21"&&date<=(year+1)+"-01-03")return true;
+ if(countryCode==="GER"&&date>=year+"-12-21"&&date<=(year+1)+"-01-07")return true;
+ if(countryCode==="FRA"&&date>=year+"-12-14"&&date<=(year+1)+"-01-02")return true;
+ if(countryCode==="ESP"&&date>=year+"-12-20"&&date<=(year+1)+"-01-02")return true;
+ if(countryCode==="ITA"&&date>=year+"-12-26"&&date<=year+"-12-27")return true;
  return false;
 }
-function makeSchedule(league,seasonStart){
+function makeSchedule(league,seasonStart,notBefore){
  const teams=W.clubs.filter(c=>c.leagueId===league.id),arr=teams.slice(),n=arr.length,rounds=[];
  if(n<2)return [];
  if(n%2)arr.push(null);
- const count=arr.length,roundCount=count-1,totalRounds=roundCount*2,year=Number(String(seasonStart).slice(0,4)),countryCode=league.countryCode||"";
- const seasonStartDay=n>=22?8:n>=20?15:22;
- let firstDate=year+"-08-"+String(seasonStartDay).padStart(2,"0"),weekday=new Date(firstDate+"T12:00:00Z").getUTCDay();
+ const count=arr.length,roundCount=count-1,totalRounds=roundCount*2,year=Number(String(seasonStart).slice(0,4)),countryCode=league.countryCode||"",leagueId=league.id;
+ const starts={"eng-pl":"08-21","eng-ch":"08-14","esp-1":"08-14","ger-1":"08-28","ita-1":"08-22","fra-1":"08-22"};
+ let firstDate=year+"-"+(starts[leagueId]||"08-15"),weekday=new Date(firstDate+"T12:00:00Z").getUTCDay();
  if(weekday!==6)firstDate=addDays(firstDate,(6-weekday+7)%7);
- 
+ if(notBefore&&String(notBefore)>=firstDate){
+  const next=addDays(String(notBefore),1),nextDay=new Date(next+"T12:00:00Z").getUTCDay();
+  firstDate=addDays(next,(6-nextDay+7)%7);
+ }
+ const midweekRounds=new Set(),restWeekRounds=new Set(),fixedMidweekDates={};
+ if(leagueId==="eng-pl"){
+  [4,11,18,25,32].forEach(r=>midweekRounds.add(r));
+  [12,23,33].forEach(r=>restWeekRounds.add(r));
+ }else if(leagueId==="eng-ch"){
+  [3,5,7,10,13,16,19,22,25,28,31,35,39].forEach(r=>midweekRounds.add(r));
+ }else if(leagueId==="esp-1"){
+  [8,18,28].forEach(r=>midweekRounds.add(r));
+ }else if(leagueId==="ger-1"){
+  fixedMidweekDates[16]=(year+1)+"-01-19";
+  fixedMidweekDates[22]=(year+1)+"-03-03";
+ }else if(leagueId==="ita-1"){
+  fixedMidweekDates[8]=year+"-10-28";
+  fixedMidweekDates[17]=(year+1)+"-01-06";
+ }
  const roundDates=[];
- let cursor=firstDate,previousWeekday=6;
+ let cursor=firstDate;
  for(let r=0;r<totalRounds;r++){
   if(r>0){
-   const midweek=(n>=22&&r%5===4)||(n===20&&(countryCode==="ENG"?r===18:r%9===5))||(n===18&&(countryCode==="GER"?(r===7||r===22):r===15));
-   cursor=addDays(cursor,midweek?(previousWeekday===6?3:4):(previousWeekday===2?4:7));
+   const previousWeekday=new Date(cursor+"T12:00:00Z").getUTCDay(),fixedDate=fixedMidweekDates[r];
+   if(fixedDate&&fixedDate>cursor&&fixedDate>roundDates[r-1])cursor=fixedDate;
+   else if(midweekRounds.has(r))cursor=addDays(cursor,previousWeekday===6?3:4);
+   else if(previousWeekday===2)cursor=addDays(cursor,4);
+   else if(previousWeekday===3)cursor=addDays(cursor,3);
+   else cursor=addDays(cursor,7);
+   if(restWeekRounds.has(r))cursor=addDays(cursor,7);
   }
   let guard=0;
-  while(leagueScheduleBreak(cursor,countryCode,year)&&guard++<8)cursor=addDays(cursor,7);
-  previousWeekday=new Date(cursor+"T12:00:00Z").getUTCDay();
+  while(leagueScheduleBreak(cursor,countryCode,year)&&guard++<10)cursor=addDays(cursor,7);
+  if(roundDates.length&&cursor<=roundDates[roundDates.length-1])cursor=addDays(roundDates[roundDates.length-1],7);
   roundDates.push(cursor);
  }
  for(let r=0;r<roundCount;r++){
@@ -139,8 +164,8 @@ function makeSchedule(league,seasonStart){
   for(let i=0;i<count/2;i++){
    const a=arr[i],b=arr[count-1-i];
    if(a&&b){
-    const home=(r+i)%2===0?a:b,away=home===a?b:a,base=roundDates[r],baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2,sunday=!midweek&&i%5===4,date=sunday?addDays(base,1):base;
-    games.push({id:league.id+"-"+(r+1)+"-"+i,leagueId:league.id,competitionId:league.id,competitionType:'league',homeId:home.id,awayId:away.id,date,roundIndex:r,roundName:"Тур "+(r+1),kickoff:midweek?"20:00":(sunday?"16:30":(i%4===0?"17:30":"15:00")),played:false,homeGoals:null,awayGoals:null});
+    const home=(r+i)%2===0?a:b,away=home===a?b:a,base=roundDates[r],baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2||baseDay===3,sunday=!midweek&&i%5===4,date=sunday?addDays(base,1):base;
+    games.push({id:league.id+"-"+(r+1)+"-"+i,leagueId:league.id,competitionId:league.id,competitionType:"league",homeId:home.id,awayId:away.id,date,roundIndex:r,fixtureIndex:i,roundName:"Тур "+(r+1),kickoff:midweek?"20:00":(sunday?"16:30":(i%4===0?"17:30":"15:00")),played:false,homeGoals:null,awayGoals:null});
    }
   }
   rounds.push(games);
@@ -148,7 +173,7 @@ function makeSchedule(league,seasonStart){
  }
  const first=rounds.flat(),second=[];
  rounds.forEach((games,r)=>games.forEach(match=>{
-  const secondRound=r+roundCount,base=roundDates[secondRound],gameIndex=Number(match.id.split("-").slice(-1)[0]=== "2"?match.id.split("-").slice(-2,-1)[0]:match.id.split("-").pop()),baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2,sunday=!midweek&&gameIndex%5===4,date=sunday?addDays(base,1):base;
+  const secondRound=r+roundCount,base=roundDates[secondRound],gameIndex=Number(match.fixtureIndex)||0,baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2||baseDay===3,sunday=!midweek&&gameIndex%5===4,date=sunday?addDays(base,1):base;
   second.push({...match,id:match.id+"-2",homeId:match.awayId,awayId:match.homeId,date,roundIndex:secondRound,roundName:"Тур "+(secondRound+1),kickoff:midweek?"20:00":(sunday?"16:30":match.kickoff),played:false,homeGoals:null,awayGoals:null});
  }));
  return first.concat(second).sort((a,b)=>a.date.localeCompare(b.date)||String(a.kickoff).localeCompare(String(b.kickoff)));
@@ -156,21 +181,18 @@ function makeSchedule(league,seasonStart){
 function ensureLeagueScheduleState(target){
  if(!target||!target.schedule)return false;
  const version=Number(target.leagueScheduleVersion||0),year=Number(target.seasonYear)||2026;
- if(version>=2)return true;
+ if(version>=3)return true;
  const leagueIds=new Set(W.leagues.map(league=>league.id));
  const existing=Object.keys(target.schedule).flatMap(id=>leagueIds.has(id)?(target.schedule[id]||[]):[]);
  const hasPlayed=existing.some(match=>match&&match.played);
- const firstKickoff=year+"-08-22";
- if(!hasPlayed&&String(target.date||firstKickoff)<=firstKickoff){
-  W.leagues.forEach(league=>{target.schedule[league.id]=makeSchedule(league,year+"-07-01");});
- }
- target.leagueScheduleVersion=2;
+ if(!hasPlayed)W.leagues.forEach(league=>{target.schedule[league.id]=makeSchedule(league,year+"-07-01",target.date);});
+ target.leagueScheduleVersion=3;
  return true;
 }
 function blankStats(){return{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}}
 function makeStandings(){let o={};for(const l of W.leagues){o[l.id]={};for(const c of W.clubs.filter(x=>x.leagueId===l.id))o[l.id][c.id]=blankStats()}return o}
 function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i++)players.push(seededPlayer(c,i));for(const p of W.verifiedPlayers){let c=[...clubByName.values()].find(x=>x.name===p.clubName);if(!c)continue;let existing=players.findIndex(x=>x.clubId===c.id&&x.primaryPosition===p.primaryPosition);let attrs={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attrs[k]=clamp(Math.round(p.ca/10+((i*7)%5)-3),0,20));players[existing]={...players[existing],...p,clubId:c.id,clubName:c.name,group:p.primaryPosition==='ST'?'FW':'MF',attributes:attrs,weeklyWage:Math.round(p.ca*p.ca*8+200),marketValue:Math.round(p.ca*p.ca*1150),contractUntil:'2029-06-30',isReal:true,source:p.source,listed:false};}
-completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:2,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
+completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:3,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
 function ensureWorldClubData(target){
  if(!target||!Array.isArray(target.players))return false;
  target.clubs=W.clubs;
@@ -515,7 +537,7 @@ function renderWorldNews(){
   if(count)count.textContent=state.worldNews.length+' публикаций в архиве · показаны последние '+news.length;
 }
 
-function seasonReset(nextYear){archiveSeasonTrophies();state.continentalPreviousRankings=buildContinentalPreviousRankings(state);state.seasonYear=nextYear;state.schedule={};for(const l of W.leagues)state.schedule[l.id]=makeSchedule(l,`${nextYear}-07-01`);state.leagueScheduleVersion=2;state.standings=makeStandings();state.cups=[];state.competitionSeason=0;ensureNationalCupState(state);state.continentalCups=[];state.continentalCompetitionSeason=0;ensureContinentalCupState(state);state.history.push({season:`${nextYear}/${String(nextYear+1).slice(-2)}`,champions:Object.fromEntries(W.leagues.map(l=>[l.id,sortedTable(l.id)[0]?.clubId||null]))});
+function seasonReset(nextYear){archiveSeasonTrophies();state.continentalPreviousRankings=buildContinentalPreviousRankings(state);state.seasonYear=nextYear;state.schedule={};for(const l of W.leagues)state.schedule[l.id]=makeSchedule(l,`${nextYear}-07-01`);state.leagueScheduleVersion=3;state.standings=makeStandings();state.cups=[];state.competitionSeason=0;ensureNationalCupState(state);state.continentalCups=[];state.continentalCompetitionSeason=0;ensureContinentalCupState(state);state.history.push({season:`${nextYear}/${String(nextYear+1).slice(-2)}`,champions:Object.fromEntries(W.leagues.map(l=>[l.id,sortedTable(l.id)[0]?.clubId||null]))});
 worldNewsAdd({id:'season-'+nextYear,date:state.date,type:'season',category:'НОВЫЙ СЕЗОН',
   title:'Стартовал сезон '+nextYear+'/'+String(nextYear+1).slice(-2),
   summary:'Во всех '+W.leagues.length+' чемпионатах начинается новый сезон. Клубы обновляют составы и готовятся к борьбе за трофеи.'});
