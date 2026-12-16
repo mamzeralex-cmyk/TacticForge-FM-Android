@@ -48,7 +48,7 @@ vm.runInContext(definitions+"\n"+declarations,context);
 assert.equal(vm.runInContext("ensureNationalCupState(state)",context),true);
 assert.equal(vm.runInContext("ensureContinentalCupState(state)",context),true);
 assert.equal(state.continentalCups.length,3,"Exactly three continental competitions must be created.");
-assert.deepEqual(state.continentalCups.map(cup=>cup.name),["Высшая континентальная лига","Континентальная лига","Лига претендентов"]);
+assert.equal(Array.from(state.continentalCups,cup=>cup.name).join("|"),["Высшая континентальная лига","Континентальная лига","Лига претендентов"].join("|"),"All three fictional continental competition names must match.");
 const allTeams=[];
 for(const cup of state.continentalCups){
  assert.equal(cup.teams.length,16,cup.name+" must contain sixteen qualified clubs.");
