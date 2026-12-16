@@ -116,7 +116,7 @@ function leagueScheduleBreak(date,countryCode,seasonYear){
  return false;
 }
 function makeSchedule(league,seasonStart,notBefore){
- const teams=W.clubs.filter(c=>c.leagueId===league.id),arr=teams.slice(),n=arr.length,rounds=[];
+ const teams=W.clubs.filter(c=>c.leagueId===league.id);let arr=teams.slice();const n=arr.length,rounds=[];
  if(n<2)return [];
  if(n%2)arr.push(null);
  const count=arr.length,roundCount=count-1,totalRounds=roundCount*2,year=Number(String(seasonStart).slice(0,4)),countryCode=league.countryCode||"",leagueId=league.id;
