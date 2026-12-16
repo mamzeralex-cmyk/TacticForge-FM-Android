@@ -15,7 +15,9 @@ assert(prepare.includes('grid-template-columns:minmax(150px,.72fr) minmax(0,2.42
   'Position, wide attribute columns, and radar must use landscape space efficiently.');
 assert(prepare.includes('overflow-wrap:normal !important') && prepare.includes('hyphens:none !important'),
   'Attribute and role labels must not break inside words.');
-assert(prepare.includes('tf-player-avatar tf-player-portrait img'), 'Real portrait URLs must be rendered as images when available.');
+assert(prepare.includes('var portraitImageMarkup = portraitUrl'), 'A player-photo URL must be supported.');
+assert(prepare.includes("'<img src=\"' + tfEscapePlayerHtml(portraitUrl)"), 'The portrait URL must be placed into an escaped image source.');
+assert(prepare.includes('.tf-player-avatar.tf-player-portrait img'), 'The player-photo image must be cropped inside the portrait frame.');
 assert(prepare.includes('tf-player-role-item-head'), 'Role rows must show readable names with star ratings.');
 assert(prepare.includes('position:sticky') && prepare.includes('tf-player-profile-tabs'), 'Profile tabs must remain available while scrolling.');
 assert(prepare.includes('CF: [50, 28], ST: [50, 13]'), 'Central forward position markers must not overlap.');

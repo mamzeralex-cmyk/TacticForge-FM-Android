@@ -7500,7 +7500,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var starRating = isFinite(caNumber) ? Math.max(0,Math.min(5,Math.round((caNumber/20)*2)/2)) : 0;
     var fullStars = Math.floor(starRating);
     var halfStar = starRating - fullStars >= 0.5;
-    var starMarkup = "★".repeat(fullStars) + (halfStar ? "★" : "") + "☆".repeat(5-fullStars-(halfStar?1:0));
+    var starMarkup = "★".repeat(fullStars) + (halfStar ? "◐" : "") + "☆".repeat(5-fullStars-(halfStar?1:0));
 
     var potentialRatio = isFinite(caNumber) && isFinite(paNumber) && paNumber > 0
       ? Math.max(0, Math.min(100, Math.round(caNumber / paNumber * 100))) : 0;
