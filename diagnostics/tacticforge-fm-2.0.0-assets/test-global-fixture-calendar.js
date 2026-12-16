@@ -178,7 +178,7 @@ assert(app.includes("['2026-09-08','2026-10-13','2026-11-24']")&&
  "Continental group matchdays must use the planned European midweek windows.");
 assert(app.includes("'-03-09'")&&app.includes("'-04-13'")&&app.includes("'-05-19'"),
  "Continental knockout rounds must be spread across spring.");
-assert.match(styles,/#calendarGrid\s*\{[^}]*grid-template-columns:repeat\(7,minmax\(0,1fr\)/,
+assert.match(styles,/#calendarHead,#calendarGrid\s*\{[^}]*grid-template-columns:repeat\(7,minmax\(0,1fr\)/,
  "The match calendar must retain seven equal weekday columns.");
 assert.match(styles,/\.tf-calendar-fixture-list\s*\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)/,
  "The selected matchday must display fixtures in a compact two-column layout.");
