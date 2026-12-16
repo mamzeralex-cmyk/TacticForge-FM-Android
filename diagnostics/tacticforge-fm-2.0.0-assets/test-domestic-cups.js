@@ -50,7 +50,7 @@ for(const cup of state.cups){
  assert.equal(cup.rounds.length,1,'Each new competition starts with one round.');
  assert(state.schedule[cup.id].length>0,'Cup fixtures must share the unified game schedule.');
  assert(state.schedule[cup.id].every(m=>m.competitionType==='domestic-cup'&&m.competitionId===cup.id));
- const expectedFirstRound=nationalCupRoundDate(cup,0,'2026-07-01');
+ const expectedFirstRound=context.nationalCupRoundDate(cup,0,'2026-07-01');
  assert.equal(cup.rounds[0].date,expectedFirstRound,'Each national cup must use its country-specific first-round date.');
  const round=cup.rounds[0],entrants=new Set(round.entrants),used=new Set();
  for(const match of state.schedule[cup.id]){
