@@ -126,7 +126,7 @@ function makeSchedule(league,seasonStart){
  let cursor=firstDate,previousWeekday=6;
  for(let r=0;r<totalRounds;r++){
   if(r>0){
-   const midweek=(n>=22&&r%5===4)||(n===20&&(countryCode==="ENG"?r===18:r===9||r===28))||(n===18&&(r===7||r===22));
+   const midweek=(n>=22&&r%5===4)||(n===20&&(countryCode==="ENG"?r===18:r%9===5))||(n===18&&(countryCode==="GER"?(r===7||r===22):r===15));
    cursor=addDays(cursor,midweek?(previousWeekday===6?3:4):(previousWeekday===2?4:7));
   }
   let guard=0;
