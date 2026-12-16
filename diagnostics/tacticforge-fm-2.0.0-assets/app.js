@@ -918,6 +918,11 @@ function continentalWeekdayDate(year,monthDay,weekday){
  while(new Date(date+'T12:00:00Z').getUTCDay()!==weekday&&guard++<7)date=addDays(date,1);
  return date;
 }
+function continentalNextWeekday(date,weekday){
+ let value=String(date),guard=0;
+ while(new Date(value+'T12:00:00Z').getUTCDay()!==weekday&&guard++<7)value=addDays(value,1);
+ return value;
+}
 function nextContinentalCupDate(target,teamIds,requestedDate){
  let date=String(requestedDate||target.date||'2026-07-01'),matches=Object.values(target.schedule||{}).flat(),guard=0;
  const dayDistance=function(a,b){return Math.abs(Math.round((new Date(a+'T12:00:00Z').getTime()-new Date(b+'T12:00:00Z').getTime())/86400000));};
@@ -934,10 +939,9 @@ function continentalGroupMatchdayDates(cup,current){
   [['09','17'],['10','15'],['10','22'],['11','05'],['11','26'],['12','10']]:
   [['10','15'],['10','22'],['11','05'],['11','26'],['12','10'],['12','17']];
  if(String(current)<=year+'-08-01')return slots.map(slot=>continentalWeekdayDate(year,slot.join('-'),weekday));
- let next=continentalWeekdayDate(year,String(current).slice(5,7)+'-'+String(Number(String(current).slice(8,10))+7).padStart(2,'0'),weekday);
- if(next<=String(current))next=continentalWeekdayDate(year+((Number(String(current).slice(5,7))>=7)?0:1),'01-01',weekday);
+ let next=continentalNextWeekday(addDays(String(current),7),weekday);
  const dates=[];
- for(let index=0;index<6;index++){dates.push(next);next=continentalWeekdayDate(Number(next.slice(0,4)),String(Number(next.slice(5,7))).padStart(2,'0')+'-'+String(Number(next.slice(8,10))+14).padStart(2,'0'),weekday);}
+ for(let index=0;index<6;index++){dates.push(next);next=continentalNextWeekday(addDays(next,14),weekday);}
  return dates;
 }
 function makeContinentalGroupStage(target,cup,cupIndex){
