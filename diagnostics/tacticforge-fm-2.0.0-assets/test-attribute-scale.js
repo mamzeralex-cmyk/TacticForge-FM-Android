@@ -17,7 +17,9 @@ assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attr\[k\]=clamp\(Mat
 assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attrs\[k\]=clamp\(Math\.round\(p\.ca\/10\+\(\(i\*7\)%5\)-3\),0,20\)\)/,
   'Verified players must receive 0–20 attributes.');
 assert.match(app, /function completePlayerProfiles\(players\)/, 'The profile migration must exist.');
-assert.match(app, /completePlayerProfiles\(s\.players\);ensureNationalCupState\(s\);return s;/, 'Profile and competition migrations must run for saved careers.');
+assert.match(app, /completePlayerProfiles\(s\.players\);ensureNationalCupState\(s\);ensureContinentalCupState\(s\);return s;/, 'Profile, national cup, and continental cup migrations must run for saved careers.');
+assert.match(app, /ensureNationalCupState\(state\);ensureContinentalCupState\(state\);return state;/, 'New careers must initialise both domestic and continental competitions.');
+assert.match(app, /function ensureContinentalCupState\(target\)/, 'The continental competition migration must be available for saved careers.');
 assert.match(app, /function ensureNationalCupState\(target\)/, 'The save migration must initialize the original competitions.');
 assert.match(app, /current!==null&&current!==undefined&&current!==''&&Number\.isFinite\(Number\(current\)\)/,
   'Existing zero attributes must be preserved during migration.');
