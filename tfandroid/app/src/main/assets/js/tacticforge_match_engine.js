@@ -2202,11 +2202,17 @@
       }
       if (shooter.side === "home") this.score.home += 1;
       else this.score.away += 1;
-      this.emitFx({ type: "goal", x: target.x, y: target.y, player: shooter });
+      this.emitFx({
+        type: "goal",
+        x: target.x,
+        y: target.y,
+        player: shooter,
+        side: shooter.side,
+        celebrationDuration: 3.15
+      });
       this.recordEvent(this.getMinute() + "' ГОЛ! " + shooter.name + " (" +
         this.score.home + " : " + this.score.away + ")");
-      this.resetCooldown = 1.1;
-      this.resetPositionsForKickoff(defendingSide);
+      this.beginGoalCelebration(shooter, defendingSide, target);
       return;
     }
 
