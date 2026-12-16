@@ -4787,6 +4787,114 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
   }
 
+
+  /* TF_PLAYER_PROFILE_COMPACT_DENSITY_4: compact landscape dossier while preserving every field. */
+  @media (orientation:landscape) and (max-height:680px) and (min-width:720px) {
+    #tfPlayerProfileScreen { padding:5px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-toolbar { gap:5px !important; margin-bottom:4px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-toolbar button { min-height:28px !important; padding:4px 8px !important; font-size:9.5px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-kicker { font-size:7.5px !important; letter-spacing:.1em !important; }
+
+    #tfPlayerProfileScreen .tf-player-profile-hero {
+      grid-template-columns:minmax(0,1.58fr) minmax(225px,1fr) !important; gap:5px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-dossier { min-height:102px !important; padding:6px !important; }
+    #tfPlayerProfileScreen .tf-player-dossier-top { gap:7px !important; }
+    #tfPlayerProfileScreen .tf-player-avatar.tf-player-portrait {
+      flex-basis:72px !important; width:72px !important; min-width:72px !important;
+      height:84px !important; border-radius:8px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-name {
+      font-size:clamp(15px,1.65vw,20px) !important; line-height:1.08 !important; margin-bottom:3px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-header-positions { margin-bottom:3px !important; font-size:10px !important; line-height:1.15 !important; }
+    #tfPlayerProfileScreen .tf-player-subtitle { font-size:8px !important; line-height:1.2 !important; }
+    #tfPlayerProfileScreen .tf-player-source { margin-top:3px !important; padding:2px 5px !important; font-size:7px !important; }
+    #tfPlayerProfileScreen .tf-player-rating-line { gap:5px !important; margin-top:4px !important; font-size:8.5px !important; }
+    #tfPlayerProfileScreen .tf-player-stars { font-size:12px !important; letter-spacing:.5px !important; }
+    #tfPlayerProfileScreen .tf-player-rating-line b { font-size:8.5px !important; }
+    #tfPlayerProfileScreen .tf-player-ability-line { gap:4px !important; margin-top:4px !important; }
+    #tfPlayerProfileScreen .tf-player-ability-line span { gap:4px !important; padding:3px 5px !important; font-size:7.5px !important; }
+    #tfPlayerProfileScreen .tf-player-ability-line b { font-size:11px !important; }
+    #tfPlayerProfileScreen .tf-player-role { gap:5px !important; margin-top:5px !important; padding-top:4px !important; }
+    #tfPlayerProfileScreen .tf-player-primary-position { font-size:13px !important; }
+    #tfPlayerProfileScreen .tf-player-position-caption { font-size:7.5px !important; letter-spacing:.05em !important; }
+
+    #tfPlayerProfileScreen .tf-player-facts {
+      gap:3px !important; padding:4px !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    }
+    #tfPlayerProfileScreen .tf-player-club-header {
+      min-height:25px !important; gap:6px !important; padding:1px 2px 4px !important; font-size:12px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-club-crest {
+      flex-basis:26px !important; width:26px !important; height:26px !important; border-radius:6px !important; font-size:8px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-fact { min-height:30px !important; padding:3px 5px !important; border-radius:7px !important; }
+    #tfPlayerProfileScreen .tf-player-fact strong { font-size:10px !important; line-height:1.1 !important; }
+    #tfPlayerProfileScreen .tf-player-fact span { margin-top:2px !important; font-size:6.5px !important; line-height:1.1 !important; }
+    #tfPlayerProfileScreen .tf-player-fact small { margin-top:2px !important; font-size:6.5px !important; line-height:1.1 !important; }
+
+    #tfPlayerProfileScreen .tf-player-profile-tabs { gap:4px !important; margin:5px 0 6px !important; padding:3px 0 4px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-tab {
+      min-height:30px !important; padding:4px 9px !important; font-size:9.5px !important; border-radius:7px !important;
+    }
+
+    #tfPlayerProfileScreen .tf-player-main-grid {
+      grid-template-columns:minmax(145px,.72fr) minmax(0,2.4fr) minmax(165px,.86fr) !important; gap:5px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-position-card { padding:6px !important; }
+    #tfPlayerProfileScreen .tf-player-position-card .tf-player-pitch { min-height:100px !important; max-height:116px !important; }
+    #tfPlayerProfileScreen .tf-player-section-kicker,
+    #tfPlayerProfileScreen .tf-player-profile-section-title {
+      margin-bottom:4px !important; font-size:10px !important; line-height:1.15 !important;
+    }
+    #tfPlayerProfileScreen .tf-player-role-heading { margin-top:5px !important; }
+    #tfPlayerProfileScreen .tf-player-role-list { gap:3px !important; }
+    #tfPlayerProfileScreen .tf-player-role-item { min-height:28px !important; padding:3px 4px !important; gap:3px !important; }
+    #tfPlayerProfileScreen .tf-player-role-item b { font-size:8.8px !important; line-height:1.15 !important; }
+    #tfPlayerProfileScreen .tf-player-role-item small { font-size:7.5px !important; }
+    #tfPlayerProfileScreen .tf-player-role-stars { font-size:9px !important; }
+
+    #tfPlayerProfileScreen .tf-player-attribute-panel { padding:6px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-panel .tf-player-profile-section-title { margin:0 0 4px !important; font-size:10px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-groups { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:3px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-group { min-width:0 !important; padding:4px !important; border-radius:6px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-group h3 {
+      min-height:19px !important; margin:0 0 3px !important; font-size:8px !important; line-height:1.15 !important;
+    }
+    #tfPlayerProfileScreen .tf-player-attribute-grid { gap:2px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-head {
+      min-height:18px !important; gap:3px !important; padding:2px 3px !important; font-size:8px !important; line-height:1.1 !important;
+    }
+    #tfPlayerProfileScreen .tf-player-attribute-head span { font-size:8px !important; line-height:1.1 !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-head strong {
+      flex:0 0 18px !important; min-width:18px !important; width:18px !important;
+      height:17px !important; padding:1px 0 !important; font-size:8px !important; line-height:15px !important;
+    }
+
+    #tfPlayerProfileScreen .tf-player-radar-panel { padding:6px !important; gap:3px !important; }
+    #tfPlayerProfileScreen .tf-player-radar { max-height:136px !important; }
+    #tfPlayerProfileScreen .tf-player-radar-label { font-size:8px !important; }
+    #tfPlayerProfileScreen .tf-player-physical-facts { gap:4px !important; }
+    #tfPlayerProfileScreen .tf-player-physical-facts span,
+    #tfPlayerProfileScreen .tf-player-physical-facts b { font-size:8px !important; }
+
+    #tfPlayerProfileScreen .tf-player-bottom-grid {
+      grid-template-columns:minmax(0,.92fr) minmax(0,1.55fr) !important; gap:6px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-personal-panel,
+    #tfPlayerProfileScreen .tf-player-statistics-panel { padding:6px !important; }
+    #tfPlayerProfileScreen .tf-player-personal-row { padding:4px 0 !important; font-size:8.5px !important; }
+    #tfPlayerProfileScreen .tf-player-stat-table { font-size:8px !important; }
+    #tfPlayerProfileScreen .tf-player-stat-table th,
+    #tfPlayerProfileScreen .tf-player-stat-table td { padding:4px 3px !important; }
+    #tfPlayerProfileScreen .tf-player-empty-note { margin-top:4px !important; font-size:7.5px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-footer { gap:5px !important; margin-top:6px !important; padding-top:5px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-footer button { min-height:28px !important; padding:4px 8px !important; font-size:9px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-footer-note { font-size:8px !important; line-height:1.2 !important; }
+  }
+  /* End TF_PLAYER_PROFILE_COMPACT_DENSITY_4. */
+
 </style>
 
 <aside id="tf-fm-rail" aria-label="Навигация FM">
