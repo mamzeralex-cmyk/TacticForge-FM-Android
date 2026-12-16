@@ -73,8 +73,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 90,
-      "strength": 75
+      "reputation": 95,
+      "strength": 90
     },
     {
       "id": "eng-pl-03",
@@ -115,8 +115,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 84,
-      "strength": 75
+      "reputation": 86,
+      "strength": 83
     },
     {
       "id": "eng-pl-06",
@@ -157,8 +157,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 78,
-      "strength": 75
+      "reputation": 84,
+      "strength": 82
     },
     {
       "id": "eng-pl-09",
@@ -241,8 +241,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 66,
-      "strength": 75
+      "reputation": 94,
+      "strength": 91
     },
     {
       "id": "eng-pl-15",
@@ -255,8 +255,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 64,
-      "strength": 75
+      "reputation": 96,
+      "strength": 92
     },
     {
       "id": "eng-pl-16",
@@ -269,8 +269,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 62,
-      "strength": 75
+      "reputation": 93,
+      "strength": 86
     },
     {
       "id": "eng-pl-17",
@@ -311,8 +311,8 @@
       "leagueId": "eng-pl",
       "league": "TacticForge · Премьер-дивизион Англии",
       "tier": 1,
-      "reputation": 56,
-      "strength": 75
+      "reputation": 80,
+      "strength": 77
     },
     {
       "id": "eng-pl-20",
@@ -689,8 +689,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 90,
-      "strength": 75
+      "reputation": 92,
+      "strength": 89
     },
     {
       "id": "esp-1-03",
@@ -717,8 +717,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 86,
-      "strength": 75
+      "reputation": 80,
+      "strength": 79
     },
     {
       "id": "esp-1-05",
@@ -759,8 +759,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 80,
-      "strength": 75
+      "reputation": 96,
+      "strength": 92
     },
     {
       "id": "esp-1-08",
@@ -773,8 +773,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 78,
-      "strength": 75
+      "reputation": 82,
+      "strength": 79
     },
     {
       "id": "esp-1-09",
@@ -871,8 +871,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 64,
-      "strength": 75
+      "reputation": 86,
+      "strength": 81
     },
     {
       "id": "esp-1-16",
@@ -885,8 +885,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 62,
-      "strength": 75
+      "reputation": 99,
+      "strength": 95
     },
     {
       "id": "esp-1-17",
@@ -899,8 +899,8 @@
       "leagueId": "esp-1",
       "league": "TacticForge · Первый дивизион Испании",
       "tier": 1,
-      "reputation": 60,
-      "strength": 75
+      "reputation": 85,
+      "strength": 82
     },
     {
       "id": "esp-1-18",
@@ -955,8 +955,8 @@
       "leagueId": "ger-1",
       "league": "TacticForge · Первый дивизион Германии",
       "tier": 1,
-      "reputation": 92,
-      "strength": 75
+      "reputation": 99,
+      "strength": 95
     },
     {
       "id": "ger-1-02",
@@ -969,8 +969,8 @@
       "leagueId": "ger-1",
       "league": "TacticForge · Первый дивизион Германии",
       "tier": 1,
-      "reputation": 90,
-      "strength": 75
+      "reputation": 92,
+      "strength": 88
     },
     {
       "id": "ger-1-03",
@@ -983,8 +983,8 @@
       "leagueId": "ger-1",
       "league": "TacticForge · Первый дивизион Германии",
       "tier": 1,
-      "reputation": 88,
-      "strength": 75
+      "reputation": 87,
+      "strength": 85
     },
     {
       "id": "ger-1-04",
@@ -1012,7 +1012,7 @@
       "league": "TacticForge · Первый дивизион Германии",
       "tier": 1,
       "reputation": 84,
-      "strength": 75
+      "strength": 81
     },
     {
       "id": "ger-1-06",
@@ -1025,8 +1025,8 @@
       "leagueId": "ger-1",
       "league": "TacticForge · Первый дивизион Германии",
       "tier": 1,
-      "reputation": 82,
-      "strength": 75
+      "reputation": 95,
+      "strength": 92
     },
     {
       "id": "ger-1-07",
@@ -1039,8 +1039,8 @@
       "leagueId": "ger-1",
       "league": "TacticForge · Первый дивизион Германии",
       "tier": 1,
-      "reputation": 80,
-      "strength": 75
+      "reputation": 85,
+      "strength": 82
     },
     {
       "id": "ger-1-08",
@@ -1207,8 +1207,8 @@
       "leagueId": "ita-1",
       "league": "TacticForge · Первый дивизион Италии",
       "tier": 1,
-      "reputation": 92,
-      "strength": 75
+      "reputation": 90,
+      "strength": 88
     },
     {
       "id": "ita-1-02",
@@ -1305,8 +1305,8 @@
       "leagueId": "ita-1",
       "league": "TacticForge · Первый дивизион Италии",
       "tier": 1,
-      "reputation": 78,
-      "strength": 75
+      "reputation": 94,
+      "strength": 92
     },
     {
       "id": "ita-1-09",
@@ -1319,8 +1319,8 @@
       "leagueId": "ita-1",
       "league": "TacticForge · Первый дивизион Италии",
       "tier": 1,
-      "reputation": 76,
-      "strength": 75
+      "reputation": 94,
+      "strength": 89
     },
     {
       "id": "ita-1-10",
@@ -1361,8 +1361,8 @@
       "leagueId": "ita-1",
       "league": "TacticForge · Первый дивизион Италии",
       "tier": 1,
-      "reputation": 70,
-      "strength": 75
+      "reputation": 92,
+      "strength": 88
     },
     {
       "id": "ita-1-13",
@@ -1389,8 +1389,8 @@
       "leagueId": "ita-1",
       "league": "TacticForge · Первый дивизион Италии",
       "tier": 1,
-      "reputation": 66,
-      "strength": 75
+      "reputation": 91,
+      "strength": 87
     },
     {
       "id": "ita-1-15",
@@ -1417,8 +1417,8 @@
       "leagueId": "ita-1",
       "league": "TacticForge · Первый дивизион Италии",
       "tier": 1,
-      "reputation": 62,
-      "strength": 75
+      "reputation": 89,
+      "strength": 85
     },
     {
       "id": "ita-1-17",
@@ -1585,8 +1585,8 @@
       "leagueId": "fra-1",
       "league": "TacticForge · Первый дивизион Франции",
       "tier": 1,
-      "reputation": 78,
-      "strength": 75
+      "reputation": 86,
+      "strength": 82
     },
     {
       "id": "fra-1-09",
@@ -1599,8 +1599,8 @@
       "leagueId": "fra-1",
       "league": "TacticForge · Первый дивизион Франции",
       "tier": 1,
-      "reputation": 76,
-      "strength": 75
+      "reputation": 89,
+      "strength": 84
     },
     {
       "id": "fra-1-10",
@@ -1613,8 +1613,8 @@
       "leagueId": "fra-1",
       "league": "TacticForge · Первый дивизион Франции",
       "tier": 1,
-      "reputation": 74,
-      "strength": 75
+      "reputation": 91,
+      "strength": 86
     },
     {
       "id": "fra-1-11",
@@ -1627,8 +1627,8 @@
       "leagueId": "fra-1",
       "league": "TacticForge · Первый дивизион Франции",
       "tier": 1,
-      "reputation": 72,
-      "strength": 75
+      "reputation": 88,
+      "strength": 85
     },
     {
       "id": "fra-1-12",
@@ -1669,8 +1669,8 @@
       "leagueId": "fra-1",
       "league": "TacticForge · Первый дивизион Франции",
       "tier": 1,
-      "reputation": 66,
-      "strength": 75
+      "reputation": 98,
+      "strength": 94
     },
     {
       "id": "fra-1-15",
@@ -1727,6 +1727,261 @@
       "tier": 1,
       "reputation": 58,
       "strength": 75
+    },
+    {
+      "id": "eu-por-benfica",
+      "name": "SL Benfica",
+      "shortName": "Бенфика",
+      "city": "Lisbon",
+      "stadium": "Estádio da Luz",
+      "country": "Португалия",
+      "countryCode": "POR",
+      "reputation": 90,
+      "strength": 88,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-sco-celtic",
+      "name": "Celtic FC",
+      "shortName": "Селтик",
+      "city": "Glasgow",
+      "stadium": "Celtic Park",
+      "country": "Шотландия",
+      "countryCode": "SCO",
+      "reputation": 84,
+      "strength": 82,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-ned-az",
+      "name": "AZ Alkmaar",
+      "shortName": "АЗ Алкмар",
+      "city": "Alkmaar",
+      "stadium": "AFAS Stadion",
+      "country": "Нидерланды",
+      "countryCode": "NED",
+      "reputation": 82,
+      "strength": 79,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-aut-salzburg",
+      "name": "FC Red Bull Salzburg",
+      "shortName": "Зальцбург",
+      "city": "Salzburg",
+      "stadium": "Red Bull Arena",
+      "country": "Австрия",
+      "countryCode": "AUT",
+      "reputation": 86,
+      "strength": 84,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-bel-anderlecht",
+      "name": "RSC Anderlecht",
+      "shortName": "Андерлехт",
+      "city": "Brussels",
+      "stadium": "Lotto Park",
+      "country": "Бельгия",
+      "countryCode": "BEL",
+      "reputation": 82,
+      "strength": 79,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-gre-olympiacos",
+      "name": "Olympiacos FC",
+      "shortName": "Олимпиакос",
+      "city": "Piraeus",
+      "stadium": "Karaiskakis Stadium",
+      "country": "Греция",
+      "countryCode": "GRE",
+      "reputation": 85,
+      "strength": 83,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-ned-ajax",
+      "name": "AFC Ajax",
+      "shortName": "Аякс",
+      "city": "Amsterdam",
+      "stadium": "Johan Cruijff ArenA",
+      "country": "Нидерланды",
+      "countryCode": "NED",
+      "reputation": 89,
+      "strength": 86,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-ned-twente",
+      "name": "FC Twente",
+      "shortName": "Твенте",
+      "city": "Enschede",
+      "stadium": "De Grolsch Veste",
+      "country": "Нидерланды",
+      "countryCode": "NED",
+      "reputation": 80,
+      "strength": 79,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-por-braga",
+      "name": "SC Braga",
+      "shortName": "Брага",
+      "city": "Braga",
+      "stadium": "Estádio Municipal de Braga",
+      "country": "Португалия",
+      "countryCode": "POR",
+      "reputation": 83,
+      "strength": 83,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-bel-gent",
+      "name": "KAA Gent",
+      "shortName": "Гент",
+      "city": "Ghent",
+      "stadium": "Planet Group Arena",
+      "country": "Бельгия",
+      "countryCode": "BEL",
+      "reputation": 79,
+      "strength": 78,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-den-copenhagen",
+      "name": "FC København",
+      "shortName": "Копенгаген",
+      "city": "Copenhagen",
+      "stadium": "Parken Stadium",
+      "country": "Дания",
+      "countryCode": "DEN",
+      "reputation": 83,
+      "strength": 82,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-den-midtjylland",
+      "name": "FC Midtjylland",
+      "shortName": "Мидтьюлланд",
+      "city": "Herning",
+      "stadium": "MCH Arena",
+      "country": "Дания",
+      "countryCode": "DEN",
+      "reputation": 80,
+      "strength": 79,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-gre-panathinaikos",
+      "name": "Panathinaikos FC",
+      "shortName": "Панатинаикос",
+      "city": "Athens",
+      "stadium": "Athens Olympic Stadium",
+      "country": "Греция",
+      "countryCode": "GRE",
+      "reputation": 83,
+      "strength": 81,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-tur-trabzonspor",
+      "name": "Trabzonspor",
+      "shortName": "Трабзонспор",
+      "city": "Trabzon",
+      "stadium": "Papara Park",
+      "country": "Турция",
+      "countryCode": "TUR",
+      "reputation": 82,
+      "strength": 81,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-srb-crvena-zvezda",
+      "name": "Crvena Zvezda",
+      "shortName": "Црвена Звезда",
+      "city": "Belgrade",
+      "stadium": "Rajko Mitić Stadium",
+      "country": "Сербия",
+      "countryCode": "SRB",
+      "reputation": 84,
+      "strength": 83,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-sco-hearts",
+      "name": "Heart of Midlothian FC",
+      "shortName": "Хартс",
+      "city": "Edinburgh",
+      "stadium": "Tynecastle Park",
+      "country": "Шотландия",
+      "countryCode": "SCO",
+      "reputation": 78,
+      "strength": 77,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
+    },
+    {
+      "id": "eu-cro-hajduk",
+      "name": "Hajduk Split",
+      "shortName": "Хайдук",
+      "city": "Split",
+      "stadium": "Stadion Poljud",
+      "country": "Хорватия",
+      "countryCode": "CRO",
+      "reputation": 81,
+      "strength": 79,
+      "leagueId": "uefa-pool",
+      "league": "Континентальные турниры",
+      "tier": 1,
+      "continentalOnly": true
     }
   ],
   "verifiedPlayers": [
