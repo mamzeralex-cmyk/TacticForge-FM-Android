@@ -10,6 +10,7 @@ const source=fs.readFileSync(appPath,"utf8");
 const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
 const markup=fs.readFileSync(indexPath,"utf8");
 const layoutStyles=fs.readFileSync(path.join(path.dirname(indexPath),"styles.css"),"utf8");
+const androidPrepareScript=fs.readFileSync(path.resolve(path.dirname(indexPath),"../../scripts/ci/prepare-android-project.sh"),"utf8");
 const runtimeContext={window:{}};
 vm.runInNewContext(fs.readFileSync(worldJsPath,"utf8"),runtimeContext);
 const runtimeWorld=runtimeContext.window.TF_WORLD;
@@ -29,6 +30,8 @@ assert.match(layoutStyles, /\.calendar-grid\s*\{[^}]*grid-template-columns:\s*re
  "The seven career-calendar weekday columns must have equal, shrinkable widths.");
 assert.match(layoutStyles, /\.cal-cell\s*\{[^}]*min-width:\s*0[^}]*overflow:\s*hidden/,
  "Calendar day cells must be allowed to shrink without overflowing their columns.");
+assert.match(androidPrepareScript, /for filename in \\("index\\.html",\\s*"styles\\.css",\\s*"app\\.js"\\):/,
+ "Android preparation must package the canonical styles.css linked by index.html.");
 assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group td:nth-child\(2\)\s*\{[^}]*max-width:\s*none/,
  "Club names must be allowed to use the available width in group tables.");
 assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group th:nth-child\(5\),#continentalCompetitionGrid \.tf-continental-group td:nth-child\(5\)\s*\{[^}]*width:\s*34px/,
