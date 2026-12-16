@@ -71,6 +71,8 @@ jobs:
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-continental-uefa-seeds.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/data/world.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-uefa-seeds.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json diagnostics/tacticforge-fm-2.0.0-assets/data/world.js diagnostics/tacticforge-fm-2.0.0-assets/index.html
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-global-fixture-calendar.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-global-fixture-calendar.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json diagnostics/tacticforge-fm-2.0.0-assets/index.html diagnostics/tacticforge-fm-2.0.0-assets/styles.css
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js
