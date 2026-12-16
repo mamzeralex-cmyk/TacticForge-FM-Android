@@ -39,4 +39,17 @@ assert(readabilityCss.includes('white-space:normal !important') &&
   readabilityCss.includes('text-overflow:clip !important'),
   'Long player-role names must wrap instead of being clipped with ellipses.');
 
+
+assert(prepare.includes('.tf-pitch-box.is-top') && prepare.includes('.tf-pitch-box.is-bottom'),
+  'Pitch penalty-area boxes must use scoped modifier classes, not global top/bottom utility names.');
+assert(prepare.includes('.tf-pitch-small-box.is-top') && prepare.includes('.tf-pitch-small-box.is-bottom'),
+  'Pitch six-yard boxes must use scoped modifier classes.');
+assert(prepare.includes('class="tf-pitch-box is-top"') && prepare.includes('class="tf-pitch-box is-bottom"'),
+  'Penalty-area markup must match its scoped CSS modifiers.');
+assert(prepare.includes('class="tf-pitch-small-box is-top"') && prepare.includes('class="tf-pitch-small-box is-bottom"'),
+  'Six-yard-box markup must match its scoped CSS modifiers.');
+assert(!prepare.includes('tf-pitch-box top') && !prepare.includes('tf-pitch-box bottom') &&
+  !prepare.includes('tf-pitch-small-box top') && !prepare.includes('tf-pitch-small-box bottom'),
+  'Generic .top/.bottom CSS classes must not be used by the mini pitch.');
+
 console.log('PLAYER PROFILE REFINEMENT TEST PASSED: readable FM layout, 0–20 attributes, roles, portrait slot and player style.');
