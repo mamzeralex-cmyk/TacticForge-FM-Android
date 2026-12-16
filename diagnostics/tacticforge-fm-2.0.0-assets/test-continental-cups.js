@@ -93,7 +93,17 @@ for(const cup of state.continentalCups){
    if(round.name==="Финал"){match.homeGoals=1;match.awayGoals=1;lastFinal=match;}
    else{match.homeGoals=index%2?0:2;match.awayGoals=index%2?1:0;}
   });
-  vm.runInContext("advanceContinentalCupProgression(state)",context);guard++;
+  vm.runInContext("advanceContinentalCupProgression(state)",context);
+  if(round.name==="Четвертьфинал"){
+   const expectedSemiPairs=[[matches[0].winnerId,matches[2].winnerId],[matches[1].winnerId,matches[3].winnerId]];
+   const semi=cup.rounds[1];
+   assert(semi,"Semi-finals must be created after the quarter-finals.");
+   const semiMatches=state.schedule[cup.id].filter(match=>semi.matchIds.includes(match.id));
+   assert.equal(semiMatches.length,2);
+   assert.equal(semiMatches.map(match=>match.homeId+"|"+match.awayId).join(";"),expectedSemiPairs.map(pair=>pair.join("|")).join(";"),
+    "Semi-finals must preserve the quarter-final bracket.");
+  }
+  guard++;
  }
  assert(cup.championId,"Each continental competition must produce a winner.");
  assert.equal(cup.stage,"finished");

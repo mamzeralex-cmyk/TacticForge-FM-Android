@@ -5754,32 +5754,42 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var state = api && api.state;
     if (!state || !state.schedule || !state.managedClubId) return null;
     var candidates = [];
-    Object.keys(state.schedule).forEach(function (leagueId) {
-      var games = state.schedule[leagueId] || [];
+    Object.keys(state.schedule).forEach(function (scheduleId) {
+      var games = state.schedule[scheduleId] || [];
       games.forEach(function (match) {
         if (!match.played && (match.homeId === state.managedClubId || match.awayId === state.managedClubId) &&
             String(match.date) >= String(state.date)) {
-          candidates.push(match);
+          candidates.push({ match: match, scheduleId: scheduleId });
         }
       });
     });
     candidates.sort(function (a, b) {
-      return String(a.date).localeCompare(String(b.date));
+      return String(a.match.date).localeCompare(String(b.match.date));
     });
     if (!candidates.length) return null;
 
-    var match = candidates[0];
+    var selected = candidates[0];
+    var match = selected.match;
     var clubs = Array.isArray(state.clubs) ? state.clubs :
       (typeof api.getWorld === "function" && api.getWorld().clubs ? api.getWorld().clubs : []);
     var homeClub = clubs.find(function (club) { return club.id === match.homeId; });
     var awayClub = clubs.find(function (club) { return club.id === match.awayId; });
     var league = (state.leagues || []).find(function (item) { return item.id === match.leagueId; });
+    var cup = (state.cups || []).concat(state.continentalCups || []).find(function (item) {
+      return item.id === match.competitionId;
+    });
     if (!homeClub || !awayClub) return null;
     var managedIsHome = match.homeId === state.managedClubId;
+    var competitionName = typeof api.getFixtureCompetitionName === "function"
+      ? api.getFixtureCompetitionName(match)
+      : (cup ? cup.name : (league ? league.name : (homeClub.league || "Чемпионат")));
     return {
       id: match.id,
       leagueId: match.leagueId,
-      leagueName: league ? league.name : (homeClub.league || "Чемпионат"),
+      scheduleId: selected.scheduleId,
+      competitionId: match.competitionId || null,
+      competitionType: match.competitionType || "league",
+      leagueName: competitionName,
       date: String(match.date),
       homeId: match.homeId,
       awayId: match.awayId,
@@ -5826,7 +5836,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var api = window.TFGame;
     var state = api && api.state;
     if (!state || !state.schedule || !state.standings) return false;
-    var games = state.schedule[currentCareerFixture.leagueId] || [];
+    var scheduleId = currentCareerFixture.scheduleId || currentCareerFixture.leagueId;
+    var games = state.schedule[scheduleId] || [];
     var fixture = games.find(function (match) { return match.id === currentCareerFixture.id; });
     if (!fixture || fixture.played) {
       careerFixtureFinalized = true;
@@ -5844,7 +5855,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         }
       }
       state = api.state;
-      games = state.schedule[currentCareerFixture.leagueId] || [];
+      games = state.schedule[scheduleId] || [];
       fixture = games.find(function (match) { return match.id === currentCareerFixture.id; });
       if (!fixture || fixture.played || String(state.date) !== String(fixture.date)) return false;
     }
@@ -5855,29 +5866,34 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     fixture.awayGoals = currentCareerFixture.managedIsHome ? opponentGoals : managedGoals;
     fixture.played = true;
 
-    var leagueTable = state.standings[fixture.leagueId] || {};
-    var homeStats = leagueTable[fixture.homeId];
-    var awayStats = leagueTable[fixture.awayId];
-    if (homeStats && awayStats) {
-      homeStats.played += 1;
-      awayStats.played += 1;
-      homeStats.gf += fixture.homeGoals;
-      homeStats.ga += fixture.awayGoals;
-      awayStats.gf += fixture.awayGoals;
-      awayStats.ga += fixture.homeGoals;
-      if (fixture.homeGoals > fixture.awayGoals) {
-        homeStats.w += 1; homeStats.pts += 3; awayStats.l += 1;
-      } else if (fixture.homeGoals < fixture.awayGoals) {
-        awayStats.w += 1; awayStats.pts += 3; homeStats.l += 1;
-      } else {
-        homeStats.d += 1; awayStats.d += 1;
-        homeStats.pts += 1; awayStats.pts += 1;
+    // League fixtures update domestic standings. Cup fixtures live in their own
+    // schedule and must never award or remove domestic league points.
+    if (!fixture.competitionId && fixture.competitionType !== "domestic-cup" &&
+        fixture.competitionType !== "continental-cup") {
+      var leagueTable = state.standings[fixture.leagueId] || {};
+      var homeStats = leagueTable[fixture.homeId];
+      var awayStats = leagueTable[fixture.awayId];
+      if (homeStats && awayStats) {
+        homeStats.played += 1;
+        awayStats.played += 1;
+        homeStats.gf += fixture.homeGoals;
+        homeStats.ga += fixture.awayGoals;
+        awayStats.gf += fixture.awayGoals;
+        awayStats.ga += fixture.homeGoals;
+        if (fixture.homeGoals > fixture.awayGoals) {
+          homeStats.w += 1; homeStats.pts += 3; awayStats.l += 1;
+        } else if (fixture.homeGoals < fixture.awayGoals) {
+          awayStats.w += 1; awayStats.pts += 3; homeStats.l += 1;
+        } else {
+          homeStats.d += 1; awayStats.d += 1;
+          homeStats.pts += 1; awayStats.pts += 1;
+        }
       }
     }
 
     careerFixtureFinalized = true;
     if (typeof api.save === "function") api.save();
-    // Advance beyond the match date; already-played fixture is skipped by the day simulator.
+    // Processing the match date runs cup progression and then moves to the next day.
     if (typeof api.advanceDay === "function") api.advanceDay();
     pushLog("Матч в календаре сохранён: " + fixture.homeGoals + " : " + fixture.awayGoals);
     return true;
