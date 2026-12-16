@@ -105,7 +105,169 @@ function completePlayerProfiles(players){
 
 function seededPlayer(club,index,seasonYear=2026){let seed=club.id.split('').reduce((s,c)=>s+c.charCodeAt(0),0)*991+index*71+seasonYear*13;let age=16+Math.floor(rand(seed)*19),pos=posSets[Math.floor(rand(seed+1)*posSets.length)],base=club.strength-10+rand(seed+2)*22,ca=clamp(Math.round(base+(rand(seed+3)-.5)*16),52,club.tier===1?174:150),pa=clamp(ca+Math.round(rand(seed+4)*48),ca,195);let attr={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attr[k]=clamp(Math.round(ca/10+rand(seed+i+8)*5-4),0,20));let primary=pos[0];return{id:`gen-${club.id}-${seasonYear}-${index}`,name:firstNames[Math.floor(rand(seed+5)*firstNames.length)]+' '+surnames[Math.floor(rand(seed+6)*surnames.length)],clubId:club.id,clubName:club.name,age,nationality:(nations[club.countryCode]||['Иностранный игрок'])[Math.floor(rand(seed+7)*(nations[club.countryCode]||['Иностранный игрок']).length)],positions:pos,primaryPosition:primary,group:primary==='GK'?'GK':(['CB','RB','LB','RWB','LWB'].includes(primary)?'DF':(['ST','CF','LW','RW'].includes(primary)?'FW':'MF')),ca,pa,attributes:attr,weeklyWage:Math.round(ca*ca*8+200),marketValue:Math.round(ca*ca*1150),contractUntil:`${seasonYear+1+Math.floor(rand(seed+9)*4)}-06-30`,trainingXP:0,source:'generated',isReal:false,listed:rand(seed+10)>.88};}
 const clubById=new Map(W.clubs.map(c=>[c.id,c]));const clubByName=new Map(W.clubs.map(c=>[c.name,c]));
-function makeSchedule(league,seasonStart){let teams=W.clubs.filter(c=>c.leagueId===league.id),arr=teams.slice(),n=arr.length,rounds=[];if(n%2)arr.push(null);let count=arr.length;for(let r=0;r<count-1;r++){let games=[];for(let i=0;i<count/2;i++){let a=arr[i],b=arr[count-1-i];if(a&&b){let home=(r+i)%2===0?a:b,away=home===a?b:a;games.push({id:`${league.id}-${r+1}-${i}`,leagueId:league.id,homeId:home.id,awayId:away.id,date:addDays(seasonStart,39+Math.round(r*(286/(2*n-3)))),played:false,homeGoals:null,awayGoals:null})}}rounds.push(games);arr=[arr[0],arr[count-1],...arr.slice(1,count-1-0)];}let all=rounds.flat();let second=all.map((m,i)=>({...m,id:m.id+'-2',homeId:m.awayId,awayId:m.homeId,date:addDays(m.date,Math.round((count-1)*(286/(2*n-3)))),played:false,homeGoals:null,awayGoals:null}));return all.concat(second).sort((a,b)=>a.date.localeCompare(b.date));}
+const WORLD_FIXTURE_CALENDAR_VERSION=2;
+const LEAGUE_CALENDAR_PROFILES={
+ 'eng-pl':{startMonth:8,startDay:22,endMonth:5,endDay:30,weekendDay:6,weekendRounds:33,midweekRounds:5},
+ 'eng-ch':{startMonth:8,startDay:8,endMonth:5,endDay:15,weekendDay:6,weekendRounds:34,midweekRounds:12},
+ 'esp-1':{startMonth:8,startDay:15,endMonth:5,endDay:23,weekendDay:6,weekendRounds:35,midweekRounds:3,skipWeekends:['12-26','01-02']},
+ 'ger-1':{startMonth:8,startDay:29,endMonth:5,endDay:22,weekendDay:6,weekendRounds:32,midweekRounds:2,skipWeekends:['12-26','01-02']},
+ 'ita-1':{startMonth:8,startDay:22,endMonth:5,endDay:30,weekendDay:6,weekendRounds:36,midweekRounds:2,skipWeekends:['09-26','10-03','11-14','12-26','03-27'],midweekDates:['10-28','01-06']},
+ 'fra-1':{startMonth:8,startDay:23,endMonth:5,endDay:29,weekendDay:0,weekendRounds:34,midweekRounds:0,skipWeekends:['12-20','12-27']}
+};
+function calendarShiftToWeekday(date,weekday){
+ const current=new Date(date+'T12:00:00Z').getUTCDay();
+ return addDays(date,(weekday-current+7)%7);
+}
+function calendarPickEvenly(values,count){
+ if(count<=0)return[];
+ if(count>=values.length)return values.slice();
+ if(count===1)return[values[Math.floor((values.length-1)/2)]];
+ const selected=[];
+ for(let index=0;index<count;index++){
+  const position=Math.round(index*(values.length-1)/(count-1));
+  selected.push(values[position]);
+ }
+ return Array.from(new Set(selected));
+}
+function leagueCalendarRoundDates(league,seasonStart,totalRounds){
+ const year=Number(String(seasonStart||'').slice(0,4))||2026;
+ const profile=LEAGUE_CALENDAR_PROFILES[league.id]||{
+  startMonth:8,startDay:15,endMonth:5,endDay:29,weekendDay:6,
+  weekendRounds:Math.min(totalRounds,Math.round(totalRounds*.88)),
+  midweekRounds:Math.max(0,totalRounds-Math.round(totalRounds*.88))
+ };
+ const seasonEndYear=year+1;
+ const startRaw=year+'-'+String(profile.startMonth).padStart(2,'0')+'-'+String(profile.startDay).padStart(2,'0');
+ const start=calendarShiftToWeekday(startRaw,profile.weekendDay);
+ const end=seasonEndYear+'-'+String(profile.endMonth).padStart(2,'0')+'-'+String(profile.endDay).padStart(2,'0');
+ const skipWeekends=new Set(profile.skipWeekends||[]);
+ const weekendCandidates=[];
+ for(let date=start;date<=end;date=addDays(date,7)){
+  if(!skipWeekends.has(date.slice(5)))weekendCandidates.push(date);
+ }
+ const finalDate=end;
+ const finalWeekday=new Date(finalDate+'T12:00:00Z').getUTCDay();
+ if((finalWeekday===0||finalWeekday===6)&&finalDate>=start&&!skipWeekends.has(finalDate.slice(5))&&!weekendCandidates.includes(finalDate))weekendCandidates.push(finalDate);
+ weekendCandidates.sort();
+ const weekendCount=Math.min(totalRounds,Number(profile.weekendRounds)||totalRounds);
+ const midweekCount=Math.max(0,totalRounds-weekendCount);
+ let selectedMidweeks=[];
+ if(midweekCount&&Array.isArray(profile.midweekDates)&&year===2026){
+  selectedMidweeks=profile.midweekDates.map(function(value){
+   const parts=value.split('-').map(Number),raw=seasonEndYear+'-'+String(parts[0]).padStart(2,'0')+'-'+String(parts[1]).padStart(2,'0');
+   return calendarShiftToWeekday(raw,3);
+  }).filter(function(date){return date>=start&&date<=end;});
+ }
+ if(selectedMidweeks.length<midweekCount){
+  const skipMidweeks=new Set(['12-23','12-30','01-06']);
+  const candidates=[];
+  let date=start;
+  while(new Date(date+'T12:00:00Z').getUTCDay()!==3)date=addDays(date,1);
+  for(;date<=end;date=addDays(date,7)){
+   if(!skipMidweeks.has(date.slice(5))&&!selectedMidweeks.includes(date))candidates.push(date);
+  }
+  selectedMidweeks=selectedMidweeks.concat(calendarPickEvenly(candidates,midweekCount-selectedMidweeks.length));
+ }
+ selectedMidweeks=Array.from(new Set(selectedMidweeks)).sort();
+ const selectedWeekends=calendarPickEvenly(weekendCandidates,weekendCount);
+ let dates=Array.from(new Set(selectedWeekends.concat(selectedMidweeks))).sort();
+ if(dates.length<totalRounds){
+  const fallback=[];
+  for(let date=start;date<=end;date=addDays(date,7)){
+   if(!dates.includes(date))fallback.push(date);
+  }
+  dates=dates.concat(calendarPickEvenly(fallback,totalRounds-dates.length)).sort();
+ }
+ if(dates.length<totalRounds)throw new Error('Unable to build '+totalRounds+' fixture rounds for '+league.id);
+ return dates.slice(0,totalRounds);
+}
+function leagueRoundFixtureOffsets(games,roundDate,previousRoundDate){
+ const weekday=new Date(roundDate+'T12:00:00Z').getUTCDay();
+ if(weekday===3)return games.map(()=>0);
+ const previousWasMidweek=!!previousRoundDate&&new Date(previousRoundDate+'T12:00:00Z').getUTCDay()===3;
+ return games.map(function(game,index){
+  if(weekday===6){
+   if(previousWasMidweek)return index>=Math.ceil(games.length*.72)?1:0;
+   if(index===0)return -1;
+   if(index>=games.length-2)return 1;
+   return 0;
+  }
+  if(weekday===0){
+   if(previousWasMidweek)return index>=Math.ceil(games.length*.72)?0:-1;
+   if(index===0)return -2;
+   if(index<3)return -1;
+   return 0;
+  }
+  return 0;
+ });
+}
+function leagueKickoffTime(date,index){
+ const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+ const slots=weekday===5?['20:00']:weekday===6?['12:30','15:00','15:00','15:00','17:30','20:00']:weekday===0?['14:00','16:30','16:30','19:00']:weekday===3?['18:45','20:00']:['19:00'];
+ return slots[index%slots.length];
+}
+function makeSchedule(league,seasonStart){
+ const teams=W.clubs.filter(function(club){return club.leagueId===league.id;});
+ const arr=teams.slice(),teamCount=arr.length,rounds=[];
+ if(teamCount<2)return[];
+ if(arr.length%2)arr.push(null);
+ const count=arr.length;
+ for(let round=0;round<count-1;round++){
+  const games=[];
+  for(let index=0;index<count/2;index++){
+   const first=arr[index],second=arr[count-1-index];
+   if(first&&second){
+    const home=(round+index)%2===0?first:second,away=home===first?second:first;
+    games.push({id:league.id+'-'+(round+1)+'-'+index,homeId:home.id,awayId:away.id});
+   }
+  }
+  rounds.push(games);
+  arr.splice(1,0,arr.pop());
+ }
+ const allRounds=rounds.concat(rounds.map(function(games){
+  return games.map(function(match){
+   return{id:match.id+'-2',homeId:match.awayId,awayId:match.homeId};
+  });
+ }));
+ const roundDates=leagueCalendarRoundDates(league,seasonStart,allRounds.length),fixtures=[];
+ allRounds.forEach(function(games,roundIndex){
+  const roundDate=roundDates[roundIndex],previousDate=roundIndex?roundDates[roundIndex-1]:null;
+  const offsets=leagueRoundFixtureOffsets(games,roundDate,previousDate),dateCounts={};
+  games.forEach(function(game,index){
+   const date=addDays(roundDate,offsets[index]),kickoffIndex=dateCounts[date]||0;
+   dateCounts[date]=kickoffIndex+1;
+   fixtures.push({
+    id:game.id,leagueId:league.id,competitionType:'league',
+    homeId:game.homeId,awayId:game.awayId,date,roundDate,
+    roundNumber:roundIndex+1,roundName:'Тур '+(roundIndex+1),
+    roundLeg:roundIndex<rounds.length?'first':'return',
+    kickoffTime:leagueKickoffTime(date,kickoffIndex),
+    played:false,homeGoals:null,awayGoals:null
+   });
+  });
+ });
+ return fixtures.sort(function(a,b){return a.date.localeCompare(b.date)||String(a.kickoffTime).localeCompare(String(b.kickoffTime))||a.id.localeCompare(b.id);});
+}
+function ensureWorldFixtureCalendar(target){
+ if(!target||!target.schedule)return false;
+ if(Number(target.fixtureCalendarVersion||0)>=WORLD_FIXTURE_CALENDAR_VERSION)return false;
+ const hasPlayedMatch=Object.keys(target.schedule).some(function(scheduleId){
+  return(Array.isArray(target.schedule[scheduleId])?target.schedule[scheduleId]:[]).some(function(match){return match&&match.played===true;});
+ });
+ if(!hasPlayedMatch){
+  const year=Number(target.seasonYear)||2026;
+  W.leagues.forEach(function(league){target.schedule[league.id]=makeSchedule(league,String(year)+'-07-01');});
+  target.cups=[];
+  target.competitionSeason=0;
+  target.continentalCups=[];
+  target.continentalCompetitionSeason=0;
+  target.continentalSeedVersion=CONTINENTAL_SEED_VERSION;
+  NATIONAL_CUP_CATALOG.forEach(function(cup){target.schedule[cup.id]=[];});
+  CONTINENTAL_CUP_CATALOG.forEach(function(cup){target.schedule[cup.id]=[];});
+ }
+ target.fixtureCalendarVersion=WORLD_FIXTURE_CALENDAR_VERSION;
+ return true;
+}
 function blankStats(){return{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}}
 function makeStandings(){let o={};for(const l of W.leagues){o[l.id]={};for(const c of W.clubs.filter(x=>x.leagueId===l.id))o[l.id][c.id]=blankStats()}return o}
 function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i++)players.push(seededPlayer(c,i));for(const p of W.verifiedPlayers){let c=[...clubByName.values()].find(x=>x.name===p.clubName);if(!c)continue;let existing=players.findIndex(x=>x.clubId===c.id&&x.primaryPosition===p.primaryPosition);let attrs={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attrs[k]=clamp(Math.round(p.ca/10+((i*7)%5)-3),0,20));players[existing]={...players[existing],...p,clubId:c.id,clubName:c.name,group:p.primaryPosition==='ST'?'FW':'MF',attributes:attrs,weeklyWage:Math.round(p.ca*p.ca*8+200),marketValue:Math.round(p.ca*p.ca*1150),contractUntil:'2029-06-30',isReal:true,source:p.source,listed:false};}
