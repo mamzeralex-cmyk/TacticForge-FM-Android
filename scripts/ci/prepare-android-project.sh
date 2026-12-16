@@ -8597,6 +8597,17 @@ for filename in ("index.html", "app.js"):
         raise SystemExit("Required base game asset is missing: " + str(source_file))
     shutil.copy2(source_file, assets / filename)
 
+# Runtime data is loaded by index.html as ./data/world.js. Copy it from the
+# same canonical snapshot instead of retaining a stale copy from the Android archive.
+data_source = base_assets_source / "data"
+data_target = assets / "data"
+data_target.mkdir(parents=True, exist_ok=True)
+for filename in ("world.js", "world.json"):
+    source_file = data_source / filename
+    if not source_file.is_file():
+        raise SystemExit("Required competition database asset is missing: " + str(source_file))
+    shutil.copy2(source_file, data_target / filename)
+
 index_path = assets / "index.html"
 career_match_block = Path("/tmp/tf_career_match_block.html").read_text(encoding="utf-8")
 
