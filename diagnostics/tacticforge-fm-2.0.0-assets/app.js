@@ -105,8 +105,8 @@ function completePlayerProfiles(players){
 
 function seededPlayer(club,index,seasonYear=2026){let seed=club.id.split('').reduce((s,c)=>s+c.charCodeAt(0),0)*991+index*71+seasonYear*13;let age=16+Math.floor(rand(seed)*19),pos=posSets[Math.floor(rand(seed+1)*posSets.length)],base=club.strength-10+rand(seed+2)*22,ca=clamp(Math.round(base+(rand(seed+3)-.5)*16),52,club.tier===1?174:150),pa=clamp(ca+Math.round(rand(seed+4)*48),ca,195);let attr={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attr[k]=clamp(Math.round(ca/10+rand(seed+i+8)*5-4),0,20));let primary=pos[0];return{id:`gen-${club.id}-${seasonYear}-${index}`,name:firstNames[Math.floor(rand(seed+5)*firstNames.length)]+' '+surnames[Math.floor(rand(seed+6)*surnames.length)],clubId:club.id,clubName:club.name,age,nationality:(nations[club.countryCode]||['Иностранный игрок'])[Math.floor(rand(seed+7)*(nations[club.countryCode]||['Иностранный игрок']).length)],positions:pos,primaryPosition:primary,group:primary==='GK'?'GK':(['CB','RB','LB','RWB','LWB'].includes(primary)?'DF':(['ST','CF','LW','RW'].includes(primary)?'FW':'MF')),ca,pa,attributes:attr,weeklyWage:Math.round(ca*ca*8+200),marketValue:Math.round(ca*ca*1150),contractUntil:`${seasonYear+1+Math.floor(rand(seed+9)*4)}-06-30`,trainingXP:0,source:'generated',isReal:false,listed:rand(seed+10)>.88};}
 const clubById=new Map(W.clubs.map(c=>[c.id,c]));const clubByName=new Map(W.clubs.map(c=>[c.name,c]));
-function leagueScheduleBreak(date,countryCode){
- const year=Number(date.slice(0,4));
+function leagueScheduleBreak(date,countryCode,seasonYear){
+ const year=Number(seasonYear)||Number(date.slice(0,4));
  const fixed=[[year+"-09-21",year+"-10-06"],[year+"-11-09",year+"-11-17"],[(year+1)+"-03-22",(year+1)+"-03-30"]];
  if(fixed.some(range=>date>=range[0]&&date<=range[1]))return true;
  if(countryCode==="GER"&&date>=year+"-12-20"&&date<=(year+1)+"-01-15")return true;
@@ -129,7 +129,7 @@ function makeSchedule(league,seasonStart){
    cursor=addDays(cursor,midweek?(previousWeekday===6?3:4):(previousWeekday===2?4:7));
   }
   let guard=0;
-  while(leagueScheduleBreak(cursor,countryCode)&&guard++<8)cursor=addDays(cursor,7);
+  while(leagueScheduleBreak(cursor,countryCode,year)&&guard++<8)cursor=addDays(cursor,7);
   previousWeekday=new Date(cursor+"T12:00:00Z").getUTCDay();
   roundDates.push(cursor);
  }
