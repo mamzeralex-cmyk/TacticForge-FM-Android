@@ -3,10 +3,11 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const appPath=process.argv[2],worldPath=process.argv[3],worldJsPath=process.argv[4];
-if(!appPath||!worldPath||!worldJsPath)throw new Error("Pass app.js, data/world.json and data/world.js.");
+const appPath=process.argv[2],worldPath=process.argv[3],worldJsPath=process.argv[4],indexPath=process.argv[5];
+if(!appPath||!worldPath||!worldJsPath||!indexPath)throw new Error("Pass app.js, data/world.json, data/world.js and index.html.");
 const source=fs.readFileSync(appPath,"utf8");
 const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
+const markup=fs.readFileSync(indexPath,"utf8");
 const runtimeContext={window:{}};
 vm.runInNewContext(fs.readFileSync(worldJsPath,"utf8"),runtimeContext);
 const runtimeWorld=runtimeContext.window.TF_WORLD;
@@ -14,6 +15,15 @@ assert(runtimeWorld,"The runtime database must assign window.TF_WORLD.");
 assert.equal(runtimeWorld.clubs.length,world.clubs.length,"world.js and world.json must have the same club count.");
 assert.deepEqual(Array.from(runtimeWorld.clubs,club=>club.id),world.clubs.map(club=>club.id),"The runtime world.js must match the canonical world.json club order.");
 assert.equal(runtimeWorld.clubs.filter(club=>club.continentalOnly===true).length,17,"The runtime world must include all 17 added European-only clubs.");
+assert.match(markup, /#continentalCompetitionGrid\s*\{\s*grid-template-columns:\s*minmax\(0,1fr\)\s*\}/,
+ "Continental tournaments must use the full content width instead of leaving half the third row empty.");
+assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group table\s*\{[^}]*table-layout:\s*fixed/,
+ "Continental group tables must use fixed table layout so columns stay inside their cards.");
+assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group td:nth-child\(2\)\s*\{[^}]*max-width:\s*none/,
+ "Club names must be allowed to use the available width in group tables.");
+assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group th:nth-child\(5\),#continentalCompetitionGrid \.tf-continental-group td:nth-child\(5\)\s*\{[^}]*width:\s*34px/,
+ "The points column must remain visible and keep a fixed width.");
+
 assert.equal(world.clubs.length,137,"European entrants must be included in the world database.");
 const europe=world.clubs.filter(club=>club.continentalOnly===true);
 assert.equal(europe.length,17,"Seventeen additional European clubs must be available.");
@@ -111,4 +121,4 @@ assert.strictEqual(legacySave.leagues,world.leagues);
 assert.equal(legacySave.players.length,legacyPlayerCount+17*25,"Existing saves must receive 25 generated players for every new club.");
 europe.forEach(club=>assert.equal(legacySave.players.filter(player=>player.clubId===club.id).length,25,
  "Legacy save roster missing for "+club.name));
-console.log("UEFA 2026/27 club seeds passed: 16 clubs per competition, 48 unique entrants, 17 added clubs and legacy-save squad migration.");
+console.log("UEFA 2026/27 regression passed: 48 unique entrants, 17 added clubs, legacy-save migration, runtime database parity and readable full-width group tables.");
