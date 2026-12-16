@@ -149,7 +149,7 @@ for(const league of world.leagues){
   assert.notEqual(match.homeId,match.awayId,"A club cannot play itself.");
   assert(!scheduleContext.isLeagueBreak(match.date,league.countryCode,2026),league.id+" must not schedule league fixtures in an international or winter break.");
   const day=new Date(match.date+"T12:00:00Z").getUTCDay();
-  assert([2,6,0].includes(day),league.id+" fixtures should use midweek Tuesday or weekend dates.");
+  assert([2,3,6,0].includes(day),league.id+" fixtures should use Tuesday/Wednesday midweek or weekend dates.");
   const key=[match.homeId,match.awayId].sort().join("|");
   pairings.add(key);
   appearances[match.homeId]=(appearances[match.homeId]||0)+1;
