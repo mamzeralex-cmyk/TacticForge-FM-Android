@@ -292,7 +292,7 @@ function runDate(date){
   Object.keys(resultsByLeague).forEach(function(leagueId){
     worldNewsAdd(worldNewsBuildMatchday(date,leagueId,resultsByLeague[leagueId]));
   });
-  advanceNationalCupProgression();
+  if(typeof advanceNationalCupProgression==='function')advanceNationalCupProgression();
 }
 
 function worldNewsAdd(item){
