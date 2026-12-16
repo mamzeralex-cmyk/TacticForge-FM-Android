@@ -4651,7 +4651,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   /* End TF_PLAYER_PROFILE_FINAL_LAYOUT. */
 
-  /* TF_PLAYER_PROFILE_TOUCH_READABILITY_3: touch-friendly typography and safe section-anchor clearance. */
+  /* TF_PLAYER_PROFILE_TOUCH_READABILITY_3: touch-friendly typography and long-label readability. */
   #tfPlayerProfileScreen .tf-player-role-item b {
     font-size:9.5px !important;
     line-height:1.2 !important;
