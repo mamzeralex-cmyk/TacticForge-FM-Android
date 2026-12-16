@@ -217,6 +217,7 @@
     this.actionCooldown = 0;
     this.dribbleTimer = 0;
     this.resetCooldown = 0;
+    this.goalCelebration = null;
     this.statusText = "Матч идёт";
     this.lastEvent = "Стартовый свисток";
     this.pendingAction = null;
@@ -499,6 +500,112 @@
     this.assignInitialPossession(kickoffSide || "home");
   };
 
+  MatchEngine.prototype.beginGoalCelebration = function (scorer, kickoffSide, goalPoint) {
+    if (!scorer) return;
+
+    var self = this;
+    var direction = scorer.side === "home" ? 1 : -1;
+    var duration = 3.15;
+    var centerX = clamp(
+      scorer.x - direction * 18,
+      this.padX + 24,
+      this.padX + this.pitchWidth - 24
+    );
+    var centerY = clamp(scorer.y, this.padY + 24, this.padY + this.pitchHeight - 24);
+    var teammates = this.players.filter(function (player) {
+      return player.side === scorer.side && player.id !== scorer.id && player.role !== "GK";
+    });
+    teammates.sort(function (a, b) { return dist(a, scorer) - dist(b, scorer); });
+
+    var participants = [scorer];
+    var offsets = [
+      { x: 30, y: -25 },
+      { x: 30, y: 25 },
+      { x: 58, y: 0 }
+    ];
+
+    scorer.targetX = centerX;
+    scorer.targetY = centerY;
+    teammates.slice(0, 3).forEach(function (player, index) {
+      var offset = offsets[index];
+      player.targetX = clamp(
+        centerX - direction * offset.x,
+        self.padX + 20,
+        self.padX + self.pitchWidth - 20
+      );
+      player.targetY = clamp(
+        centerY + offset.y,
+        self.padY + 20,
+        self.padY + self.pitchHeight - 20
+      );
+      participants.push(player);
+    });
+
+    this.players.forEach(function (player) {
+      if (participants.indexOf(player) < 0) {
+        player.targetX = player.x;
+        player.targetY = player.y;
+      }
+    });
+
+    this.goalCelebration = {
+      scorerId: scorer.id,
+      scorerName: scorer.name,
+      side: scorer.side,
+      kickoffSide: kickoffSide || (scorer.side === "home" ? "away" : "home"),
+      elapsed: 0,
+      duration: duration,
+      centerX: centerX,
+      centerY: centerY,
+      participantIds: participants.map(function (player) { return player.id; }),
+      goalX: goalPoint && typeof goalPoint.x === "number" ? goalPoint.x : centerX,
+      goalY: goalPoint && typeof goalPoint.y === "number" ? goalPoint.y : centerY
+    };
+
+    this.resetCooldown = 0;
+    this.actionCooldown = 0;
+    this.dribbleTimer = 0;
+    this.pendingAction = null;
+    this.ball.x = this.goalCelebration.goalX;
+    this.ball.y = this.goalCelebration.goalY;
+    this.ball.z = 0;
+    this.ball.vx = 0;
+    this.ball.vy = 0;
+    this.ball.vz = 0;
+    this.ball.inFlight = false;
+    this.ball.flightTime = 0;
+    this.ball.flightDuration = 0;
+    this.ball.passToId = null;
+    this.ball.ownerId = null;
+    this._tfAttackPattern = null;
+    this._tfWallRun = null;
+  };
+
+  MatchEngine.prototype.updateGoalCelebration = function (dt) {
+    var celebration = this.goalCelebration;
+    if (!celebration) return;
+
+    celebration.elapsed = Math.min(celebration.duration, celebration.elapsed + dt);
+    this.players.forEach(function (player) {
+      var dx = player.targetX - player.x;
+      var dy = player.targetY - player.y;
+      var distance = Math.hypot(dx, dy);
+      if (distance > 0.8) {
+        var speed = Math.max(80, Number(player.speed) || 140) * 1.18;
+        var stepDistance = Math.min(distance, speed * dt);
+        player.x += dx / distance * stepDistance;
+        player.y += dy / distance * stepDistance;
+      }
+    });
+
+    if (celebration.elapsed >= celebration.duration) {
+      var kickoffSide = celebration.kickoffSide;
+      this.goalCelebration = null;
+      this.resetPositionsForKickoff(kickoffSide);
+      this.resetCooldown = 0.45;
+    }
+  };
+
   MatchEngine.prototype.assignInitialPossession = function (side) {
     var candidates = this.players.filter(function (p) { return p.side === side && p.role !== "GK"; });
     var kicker = null;
@@ -629,6 +736,12 @@
 
   MatchEngine.prototype.update = function (dt) {
     var safeDt = clamp(dt === undefined ? 1 / 60 : dt, 0.001, 0.05);
+
+    if (this.goalCelebration) {
+      this.updateGoalCelebration(safeDt);
+      if (this.onStateChange) this.onStateChange(this.getSnapshot());
+      return;
+    }
 
     if (this.resetCooldown > 0) {
       this.resetCooldown = Math.max(0, this.resetCooldown - safeDt);
@@ -937,12 +1050,18 @@
       if (shooter.side === "home") this.score.home += 1;
       else this.score.away += 1;
 
-      this.emitFx({ type: "goal", x: to.x, y: to.y, player: shooter });
+      this.emitFx({
+        type: "goal",
+        x: to.x,
+        y: to.y,
+        player: shooter,
+        side: shooter.side,
+        celebrationDuration: 3.15
+      });
       this.recordEvent(
         this.getMinute() + "' ГОЛ! " + shooter.name + " (" + this.score.home + " : " + this.score.away + ")"
       );
-      this.resetCooldown = 1.1;
-      this.resetPositionsForKickoff(defendingSide);
+      this.beginGoalCelebration(shooter, defendingSide, to);
       return;
     }
 
@@ -2083,11 +2202,17 @@
       }
       if (shooter.side === "home") this.score.home += 1;
       else this.score.away += 1;
-      this.emitFx({ type: "goal", x: target.x, y: target.y, player: shooter });
+      this.emitFx({
+        type: "goal",
+        x: target.x,
+        y: target.y,
+        player: shooter,
+        side: shooter.side,
+        celebrationDuration: 3.15
+      });
       this.recordEvent(this.getMinute() + "' ГОЛ! " + shooter.name + " (" +
         this.score.home + " : " + this.score.away + ")");
-      this.resetCooldown = 1.1;
-      this.resetPositionsForKickoff(defendingSide);
+      this.beginGoalCelebration(shooter, defendingSide, target);
       return;
     }
 

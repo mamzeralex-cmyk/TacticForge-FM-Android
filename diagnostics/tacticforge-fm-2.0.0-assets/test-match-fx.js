@@ -130,7 +130,7 @@ const canvas = {
 const engine = new Engine({ canvas, width: canvas.width, height: canvas.height });
 assert.equal(typeof fakeWindow.TacticForgeMatchFX.attach, 'function',
   'FX module must expose the attach() API expected by the match screen.');
-assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.0.0-broadcast');
+assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.1.0-circle-celebration');
 const beforeScore = JSON.stringify(engine.score);
 const beforeOwner = engine.ball.ownerId;
 const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
@@ -197,8 +197,94 @@ assert.equal(JSON.stringify(engine.score), beforeScore,
   'Presentation effects must never modify the match score.');
 assert.equal(engine.ball.ownerId, beforeOwner,
   'Presentation effects must never replace or steal ball possession.');
+
 fx.clear();
 assert.equal(fx.effects.length, 0);
+
+// A scored goal must create a real on-pitch huddle of circular player markers,
+// freeze match time during the celebration, then resume with the conceding side.
+const goalFxEvents = [];
+const goalDrawContext = makeContext();
+const goalCanvas = {
+  width: 1050,
+  height: 500,
+  getContext() { return goalDrawContext; }
+};
+const goalEngine = new Engine({
+  canvas: goalCanvas,
+  width: goalCanvas.width,
+  height: goalCanvas.height,
+  onFx(payload) { goalFxEvents.push(payload); }
+});
+const goalScorer = goalEngine.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const goalKeeper = goalEngine.players.find((player) =>
+  player.side === 'away' && player.role === 'GK'
+);
+assert(goalScorer && goalKeeper,
+  'Both the home striker and away goalkeeper must exist for the celebration regression test.');
+// Keep the keeper outside the save radius so this fixture always exercises a goal.
+goalKeeper.y = goalEngine.height / 2 + goalEngine.goalHalfHeight * 3;
+const matchTimeBeforeGoal = goalEngine.matchSeconds;
+goalEngine.pendingAction = {
+  type: 'shot',
+  shooter: goalScorer,
+  defendingSide: 'away',
+  gk: null,
+  to: { x: goalEngine.padX + goalEngine.pitchWidth, y: goalEngine.height / 2 },
+  onTarget: true
+};
+goalEngine.resolveBallArrival();
+
+assert.equal(goalEngine.score.home, 1, 'The goal must still update the score exactly once.');
+assert(goalEngine.goalCelebration, 'A goal must start the celebration phase.');
+assert.equal(goalEngine.goalCelebration.side, 'home');
+assert.equal(goalEngine.goalCelebration.kickoffSide, 'away');
+assert.equal(goalEngine.goalCelebration.participantIds.length, 4,
+  'The scorer and three closest outfield teammates must join the huddle.');
+assert.equal(goalEngine.ball.ownerId, null,
+  'The ball must not be assigned to either side during the celebration.');
+const goalPayload = goalFxEvents.find((payload) => payload.type === 'goal');
+assert(goalPayload, 'The goal must emit a presentation event.');
+assert.equal(goalPayload.side, 'home');
+assert.equal(goalPayload.celebrationDuration, 3.15);
+
+const joiningPlayer = goalEngine.getPlayerById(goalEngine.goalCelebration.participantIds[1]);
+const joinDistanceBefore = Math.hypot(
+  joiningPlayer.targetX - joiningPlayer.x,
+  joiningPlayer.targetY - joiningPlayer.y
+);
+goalEngine.update(0.05);
+const joinDistanceAfter = Math.hypot(
+  joiningPlayer.targetX - joiningPlayer.x,
+  joiningPlayer.targetY - joiningPlayer.y
+);
+assert(joinDistanceAfter < joinDistanceBefore,
+  'Teammate markers must visibly move toward the scorer during the celebration.');
+assert.equal(goalEngine.matchSeconds, matchTimeBeforeGoal,
+  'The match clock must remain frozen while the goal celebration is active.');
+
+const goalFx = fakeWindow.TacticForgeMatchFX.attach(goalEngine, { showTicker: false });
+goalFx.pushFx(goalPayload);
+goalFx.draw();
+assert(goalDrawContext.calls.stroke > 0,
+  'The celebration must draw halo rings around the joining player markers.');
+assert(goalDrawContext.calls.fillRect > 0,
+  'The celebration must draw its restrained confetti particles and goal banner.');
+assert(goalDrawContext.calls.fillText > 0,
+  'The celebration banner must show the scorer and goal message.');
+assert.equal(goalFx.effects[0].ttl, 3.15,
+  'The goal presentation duration must match the on-pitch celebration.');
+
+for (let frame = 0; frame < 80; frame += 1) goalEngine.update(0.05);
+assert.equal(goalEngine.goalCelebration, null,
+  'The celebration phase must end automatically.');
+assert.equal(goalEngine.score.home, 1,
+  'Finishing the celebration must not change the score again.');
+const kickoffPlayer = goalEngine.getPlayerById(goalEngine.ball.ownerId);
+assert(kickoffPlayer && kickoffPlayer.side === 'away',
+  'After the celebration, the side that conceded must restart from the centre.');
 
 // The live HUD requests 0.20 seconds at 4x speed. Physics must still run in
 // <=50 ms slices, while all requested simulation time is consumed in one frame.
