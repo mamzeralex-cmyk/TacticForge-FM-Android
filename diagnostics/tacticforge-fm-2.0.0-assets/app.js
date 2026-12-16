@@ -111,7 +111,7 @@ const LEAGUE_CALENDAR_PROFILES={
  'eng-ch':{startMonth:8,startDay:8,endMonth:5,endDay:15,weekendDay:6,weekendRounds:34,midweekRounds:12},
  'esp-1':{startMonth:8,startDay:15,endMonth:5,endDay:23,weekendDay:6,weekendRounds:35,midweekRounds:3,skipWeekends:['12-26','01-02']},
  'ger-1':{startMonth:8,startDay:29,endMonth:5,endDay:22,weekendDay:6,weekendRounds:32,midweekRounds:2,skipWeekends:['12-26','01-02']},
- 'ita-1':{startMonth:8,startDay:22,endMonth:5,endDay:30,weekendDay:6,weekendRounds:36,midweekRounds:2,skipWeekends:['09-26','10-03','11-14','12-26','03-27'],midweekDates:['10-28','01-06']},
+ 'ita-1':{startMonth:8,startDay:23,endMonth:5,endDay:30,weekendDay:0,weekendRounds:36,midweekRounds:2,skipWeekends:['09-27','10-04','11-15','12-27','03-28'],midweekDates:['10-28','01-06']},
  'fra-1':{startMonth:8,startDay:23,endMonth:5,endDay:29,weekendDay:0,weekendRounds:34,midweekRounds:0,skipWeekends:['12-20','12-27']}
 };
 function calendarShiftToWeekday(date,weekday){
