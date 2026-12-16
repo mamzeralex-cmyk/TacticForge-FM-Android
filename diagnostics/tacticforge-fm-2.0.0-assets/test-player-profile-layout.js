@@ -30,6 +30,12 @@ assert(!prepare.includes('tf-player-profile-tabs') &&
   assert(prepare.includes('id="' + sectionId + '"'),
     'Player profile section must remain available after tab removal: ' + sectionId);
 });
+assert(prepare.includes('if (tfPlayerListPanel) tfPlayerListPanel.classList.add("tf-player-list-hidden");') &&
+  prepare.includes('screen.classList.add("open");'),
+  'Opening a player profile must still hide the squad list and display the profile screen.');
+assert(prepare.includes('id="tfPlayerProfileBack"') &&
+  prepare.includes('id="tfPlayerProfileBackBottom"'),
+  'Both profile return controls must remain available after tab removal.');
 assert(prepare.includes('CF: [50, 28], ST: [50, 13]'), 'Central forward position markers must not overlap.');
 assert(app.includes("player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA:0,averageRating:null}"),
   'Player season statistics must remain truthful when no matches have been played.');
