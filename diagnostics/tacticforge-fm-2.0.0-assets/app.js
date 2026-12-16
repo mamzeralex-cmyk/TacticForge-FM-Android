@@ -912,18 +912,42 @@ function buildContinentalGroups(cup){
  });
  return groups;
 }
+function continentalWeekdayDate(year,monthDay,weekday){
+ const parts=monthDay.split('-').map(Number);
+ let date=String(year)+'-'+String(parts[0]).padStart(2,'0')+'-'+String(parts[1]).padStart(2,'0'),guard=0;
+ while(new Date(date+'T12:00:00Z').getUTCDay()!==weekday&&guard++<7)date=addDays(date,1);
+ return date;
+}
 function nextContinentalCupDate(target,teamIds,requestedDate){
  let date=String(requestedDate||target.date||'2026-07-01'),matches=Object.values(target.schedule||{}).flat(),guard=0;
- while(guard<60&&matches.some(match=>match&&match.date===date&&(teamIds.includes(match.homeId)||teamIds.includes(match.awayId)))){date=addDays(date,1);guard++;}
+ const dayDistance=function(a,b){return Math.abs(Math.round((new Date(a+'T12:00:00Z').getTime()-new Date(b+'T12:00:00Z').getTime())/86400000));};
+ while(guard<60&&matches.some(match=>match&&teamIds.some(id=>id===match.homeId||id===match.awayId)&&dayDistance(match.date,date)<3)){
+  date=addDays(date,1);guard++;
+ }
  return date;
+}
+function continentalGroupMatchdayDates(cup,current){
+ const year=Number(cup.seasonYear)||2026,weekday=Number(cup.level)===1?2:4;
+ const slots=Number(cup.level)===1?
+  [['09','08'],['10','13'],['10','20'],['11','03'],['11','24'],['12','08']]:
+  Number(cup.level)===2?
+  [['09','17'],['10','15'],['10','22'],['11','05'],['11','26'],['12','10']]:
+  [['10','15'],['10','22'],['11','05'],['11','26'],['12','10'],['12','17']];
+ if(String(current)<=year+'-08-01')return slots.map(slot=>continentalWeekdayDate(year,slot.join('-'),weekday));
+ let next=continentalWeekdayDate(year,String(current).slice(5,7)+'-'+String(Number(String(current).slice(8,10))+7).padStart(2,'0'),weekday);
+ if(next<=String(current))next=continentalWeekdayDate(year+((Number(String(current).slice(5,7))>=7)?0:1),'01-01',weekday);
+ const dates=[];
+ for(let index=0;index<6;index++){dates.push(next);next=continentalWeekdayDate(Number(next.slice(0,4)),String(Number(next.slice(5,7))).padStart(2,'0')+'-'+String(Number(next.slice(8,10))+14).padStart(2,'0'),weekday);}
+ return dates;
 }
 function makeContinentalGroupStage(target,cup,cupIndex){
  cup.groups=buildContinentalGroups(cup);cup.groupMatchdays=[];
- const seasonStart=String(cup.seasonYear)+'-07-01',current=String(target.date||seasonStart),midseason=current>seasonStart;
- const anchor=midseason?current:seasonStart;
- const groupDates=midseason?[addDays(anchor,7+cupIndex*2),addDays(anchor,42+cupIndex*2),addDays(anchor,77+cupIndex*2)]:[addDays(`${cup.seasonYear}-09-15`,cupIndex),addDays(`${cup.seasonYear}-10-20`,cupIndex),addDays(`${cup.seasonYear}-11-24`,cupIndex)];
- const pairings=[[[0,3],[1,2]],[[0,2],[3,1]],[[0,1],[2,3]]];
- for(let matchdayIndex=0;matchdayIndex<3;matchdayIndex++){
+ const current=String(target.date||String(cup.seasonYear)+'-07-01'),groupDates=continentalGroupMatchdayDates(cup,current);
+ const pairings=[
+  [[0,3],[1,2]],[[0,2],[3,1]],[[0,1],[2,3]],
+  [[3,0],[2,1]],[[2,0],[1,3]],[[1,0],[3,2]]
+ ];
+ for(let matchdayIndex=0;matchdayIndex<6;matchdayIndex++){
   const desired=groupDates[matchdayIndex],date=nextContinentalCupDate(target,cup.teams,desired),matchIds=[];
   cup.groups.forEach(group=>{const teams=group.teams;pairings[matchdayIndex].forEach((pair,pairIndex)=>{
    const homeId=teams[pair[0]],awayId=teams[pair[1]],home=clubById.get(homeId);if(!home||!clubById.has(awayId))return;
@@ -943,6 +967,20 @@ function continentalGroupTable(target,cup,group){
  rows.forEach(row=>row.gd=row.gf-row.ga);
  return rows.sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||hash(cup.id+':'+a.clubId)-hash(cup.id+':'+b.clubId));
 }
+function continentalKnockoutDate(cup,roundIndex,target){
+ const year=Number(cup.seasonYear)||2026,plans={
+  'continental-high':['04-06','04-27','06-05'],
+  'continental-league':['04-08','04-29','05-26'],
+  'continental-challengers':['04-08','04-29','06-02']
+ },raw=(plans[cup.id]||plans['continental-high'])[Math.min(roundIndex,2)].split('-').map(Number);
+ let date=String(year+1)+'-'+String(raw[0]).padStart(2,'0')+'-'+String(raw[1]).padStart(2,'0');
+ const minimum=addDays(String(target&&target.date||cup.groupMatchdays&&cup.groupMatchdays[cup.groupMatchdays.length-1]&&cup.groupMatchdays[cup.groupMatchdays.length-1].date||year+'-12-01'),7);
+ if(date<minimum){
+  date=minimum;const weekday=Number(cup.level)===1?2:4;let guard=0;
+  while(new Date(date+'T12:00:00Z').getUTCDay()!==weekday&&guard++<7)date=addDays(date,1);
+ }
+ return date;
+}
 function continentalRoundName(index){return index===0?'Четвертьфинал':index===1?'Полуфинал':'Финал'}
 function makeContinentalCupRound(target,cup,pairs,roundIndex,requestedDate){
  const validPairs=(pairs||[]).filter(pair=>Array.isArray(pair)&&pair.length===2&&clubById.has(pair[0])&&clubById.has(pair[1]));if(!validPairs.length)return false;
@@ -957,17 +995,17 @@ function ensureContinentalCupState(target){
  if(!target||!target.schedule)return false;if(!Array.isArray(target.trophyCabinet))target.trophyCabinet=[];
  const year=Number(target.seasonYear)||2026,hasCurrentSeason=Array.isArray(target.continentalCups)&&Number(target.continentalCompetitionSeason)===year;
  const hasPlayedContinentalMatch=CONTINENTAL_CUP_CATALOG.some(function(definition){return (target.schedule[definition.id]||[]).some(function(match){return match&&match.played;});});
- if(hasCurrentSeason&&((year===2026&&Number(target.continentalSeedVersion||0)<CONTINENTAL_SEED_VERSION)||Number(target.continentalScheduleVersion||0)<2)&&!hasPlayedContinentalMatch){target.continentalCups=[];target.continentalCompetitionSeason=0;CONTINENTAL_CUP_CATALOG.forEach(function(definition){target.schedule[definition.id]=[];});}
+ if(hasCurrentSeason&&((year===2026&&Number(target.continentalSeedVersion||0)<CONTINENTAL_SEED_VERSION)||Number(target.continentalScheduleVersion||0)<3)&&!hasPlayedContinentalMatch){target.continentalCups=[];target.continentalCompetitionSeason=0;CONTINENTAL_CUP_CATALOG.forEach(function(definition){target.schedule[definition.id]=[];});}
  if(!Array.isArray(target.continentalCups)||Number(target.continentalCompetitionSeason)!==Number(target.seasonYear)){
   target.continentalCups=[];const year=Number(target.seasonYear)||2026,seasonEnd=String(year+1)+'-06-30',current=String(target.date||String(year)+'-07-01');
   const remaining=Math.floor((new Date(seasonEnd+'T12:00:00Z').getTime()-new Date(current+'T12:00:00Z').getTime())/86400000);
-  if(current>String(year)+'-07-01'&&remaining<120){target.continentalCompetitionSeason=year;return true;}
+  if(current>String(year)+'-07-01'&&remaining<160){target.continentalCompetitionSeason=year;return true;}
   CONTINENTAL_CUP_CATALOG.forEach((definition,index)=>{
    const teams=continentalCupEntrants(target,definition),cup={id:definition.id,name:definition.name,level:definition.level,continent:'Европа',trophy:definition.trophy,trophyDesign:definition.design,seasonYear:year,teams,groups:[],groupMatchdays:[],rounds:[],roundIndex:0,stage:'groups',championId:null,championshipAwarded:false};
    target.continentalCups.push(cup);target.schedule[cup.id]=[];makeContinentalGroupStage(target,cup,index);
-  });target.continentalCompetitionSeason=year;target.continentalSeedVersion=CONTINENTAL_SEED_VERSION;target.continentalScheduleVersion=2;
+  });target.continentalCompetitionSeason=year;target.continentalSeedVersion=CONTINENTAL_SEED_VERSION;target.continentalScheduleVersion=3;
  }
- if(Number(target.continentalSeedVersion||0)<CONTINENTAL_SEED_VERSION)target.continentalSeedVersion=CONTINENTAL_SEED_VERSION;target.continentalScheduleVersion=2;
+ if(Number(target.continentalSeedVersion||0)<CONTINENTAL_SEED_VERSION)target.continentalSeedVersion=CONTINENTAL_SEED_VERSION;target.continentalScheduleVersion=3;
  target.continentalCups.forEach(cup=>{if(!Array.isArray(cup.groups))cup.groups=[];if(!Array.isArray(cup.groupMatchdays))cup.groupMatchdays=[];if(!Array.isArray(cup.rounds))cup.rounds=[];if(!Array.isArray(target.schedule[cup.id]))target.schedule[cup.id]=[];});
  return true;
 }
@@ -988,7 +1026,7 @@ function advanceContinentalCupProgression(target){
    const qualifiedGroups=cup.groups.map(group=>{group.table=continentalGroupTable(target,cup,group);group.qualified=group.table.slice(0,2).map(row=>row.clubId);return group.qualified;});
    if(qualifiedGroups.some(group=>group.length!==2))return;
    const pairs=[[qualifiedGroups[0][0],qualifiedGroups[1][1]],[qualifiedGroups[1][0],qualifiedGroups[0][1]],[qualifiedGroups[2][0],qualifiedGroups[3][1]],[qualifiedGroups[3][0],qualifiedGroups[2][1]]];
-   cup.stage='knockout';cup.rounds=[];const year=Number(cup.seasonYear)||2026;makeContinentalCupRound(target,cup,pairs,0,`${year+1}-02-16`);
+   cup.stage='knockout';cup.rounds=[];makeContinentalCupRound(target,cup,pairs,0,continentalKnockoutDate(cup,0,target));
   }
   if(cup.stage==='knockout'){
    const round=cup.rounds[cup.roundIndex];if(!round||round.completed)return;
@@ -1012,7 +1050,7 @@ function advanceContinentalCupProgression(target){
      const ordered=winners.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+b));
      for(let i=0;i<ordered.length;i+=2)if(ordered[i+1])pairs.push([ordered[i],ordered[i+1]]);
     }
-    const year=Number(cup.seasonYear)||2026,nextDate=round.index===0?`${year+1}-04-13`:`${year+1}-06-02`;makeContinentalCupRound(target,cup,pairs,round.index+1,nextDate);
+    makeContinentalCupRound(target,cup,pairs,round.index+1,continentalKnockoutDate(cup,round.index+1,target));
    }
   }
  });
