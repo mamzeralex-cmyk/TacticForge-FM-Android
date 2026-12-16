@@ -52,4 +52,20 @@ assert(!prepare.includes('tf-pitch-box top') && !prepare.includes('tf-pitch-box 
   !prepare.includes('tf-pitch-small-box top') && !prepare.includes('tf-pitch-small-box bottom'),
   'Generic .top/.bottom CSS classes must not be used by the mini pitch.');
 
+
+assert(prepare.includes('TF_PLAYER_PROFILE_PINNED_TABS_1'),
+  'The final pinned player-profile tab layout must be installed.');
+const pinnedTabsAt = prepare.lastIndexOf('TF_PLAYER_PROFILE_PINNED_TABS_1');
+assert(pinnedTabsAt > readabilityAt,
+  'The pinned tabs layout must override all earlier responsive tab offsets.');
+const pinnedTabsCss = prepare.slice(pinnedTabsAt, prepare.indexOf('</style>', pinnedTabsAt));
+assert(pinnedTabsCss.includes('position:sticky !important;') &&
+  pinnedTabsCss.includes('top:48px !important;'),
+  'Player profile tabs must stay sticky directly below the global topbar.');
+assert(pinnedTabsCss.includes('background:#091827 !important;') &&
+  pinnedTabsCss.includes('z-index:180 !important;'),
+  'The pinned tab rail must have an opaque surface and remain above scrolling cards.');
+assert(pinnedTabsCss.includes('scroll-margin-top:100px !important;'),
+  'Profile section anchors must clear the pinned tabs and topbar.');
+
 console.log('PLAYER PROFILE REFINEMENT TEST PASSED: readable FM layout, 0–20 attributes, roles, portrait slot and player style.');
