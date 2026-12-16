@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 function makeContext() {
-  const calls = { fillRect: 0, strokeRect: 0, stroke: 0, fillText: 0 };
+  const calls = { fillRect: 0, strokeRect: 0, stroke: 0, fillText: 0, textValues: [] };
   return {
     calls,
     clearRect() {},
@@ -22,7 +22,8 @@ function makeContext() {
     clip() {},
     setLineDash() {},
     createLinearGradient() { return { addColorStop() {} }; },
-    fillText() { calls.fillText += 1; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    fillText(value) { calls.fillText += 1; calls.textValues.push(String(value)); },
     set fillStyle(value) {},
     set strokeStyle(value) {},
     set lineWidth(value) {},
@@ -130,7 +131,7 @@ const canvas = {
 const engine = new Engine({ canvas, width: canvas.width, height: canvas.height });
 assert.equal(typeof fakeWindow.TacticForgeMatchFX.attach, 'function',
   'FX module must expose the attach() API expected by the match screen.');
-assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.1.0-circle-celebration');
+assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.2.0-goal-cinema');
 const beforeScore = JSON.stringify(engine.score);
 const beforeOwner = engine.ball.ownerId;
 const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
@@ -241,8 +242,10 @@ assert.equal(goalEngine.score.home, 1, 'The goal must still update the score exa
 assert(goalEngine.goalCelebration, 'A goal must start the celebration phase.');
 assert.equal(goalEngine.goalCelebration.side, 'home');
 assert.equal(goalEngine.goalCelebration.kickoffSide, 'away');
-assert.equal(goalEngine.goalCelebration.participantIds.length, 4,
-  'The scorer and three closest outfield teammates must join the huddle.');
+assert.equal(goalEngine.goalCelebration.participantIds.length, 6,
+  'The scorer and five closest outfield teammates must join the huddle.');
+assert.equal(goalEngine.goalCelebration.duration, 4.8,
+  'The goal huddle must remain long enough to read as a celebration.');
 assert.equal(goalEngine.ball.ownerId, null,
   'The ball must not be assigned to either side during the celebration.');
 const goalPayload = goalFxEvents.find((payload) => payload.type === 'goal');
@@ -274,10 +277,16 @@ assert(goalDrawContext.calls.fillRect > 0,
   'The celebration must draw its restrained confetti particles and goal banner.');
 assert(goalDrawContext.calls.fillText > 0,
   'The celebration banner must show the scorer and goal message.');
-assert.equal(goalFx.effects[0].ttl, 3.15,
-  'The goal presentation duration must match the on-pitch celebration.');
+assert.equal(goalFx.effects[0].ttl, 4.8,
+  'The cinematic goal presentation duration must match the on-pitch celebration.');
+assert(goalDrawContext.calls.textValues.includes('ГОЛ!'),
+  'The goal presentation must render a large headline.');
+assert(goalDrawContext.calls.textValues.includes('1 : 0'),
+  'The goal presentation must render the updated score.');
+assert(goalDrawContext.calls.textValues.includes(goalScorer.name),
+  'The goal presentation must identify the scorer.');
 
-for (let frame = 0; frame < 80; frame += 1) goalEngine.update(0.05);
+for (let frame = 0; frame < 100; frame += 1) goalEngine.update(0.05);
 assert.equal(goalEngine.goalCelebration, null,
   'The celebration phase must end automatically.');
 assert.equal(goalEngine.score.home, 1,
