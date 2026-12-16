@@ -129,8 +129,7 @@ function makeSchedule(league,seasonStart,notBefore){
  }
  const midweekRounds=new Set(),restWeekRounds=new Set(),fixedMidweekDates={};
  if(leagueId==="eng-pl"){
-  [4,11,18,25,32].forEach(r=>midweekRounds.add(r));
-  [12,23,33].forEach(r=>restWeekRounds.add(r));
+  [3,8,13,18,23,28,33,38,43].forEach(r=>midweekRounds.add(r));
  }else if(leagueId==="eng-ch"){
   [3,5,7,10,13,16,19,22,25,28,31,35,39].forEach(r=>midweekRounds.add(r));
  }else if(leagueId==="esp-1"){
@@ -139,8 +138,11 @@ function makeSchedule(league,seasonStart,notBefore){
   fixedMidweekDates[16]=(year+1)+"-01-19";
   fixedMidweekDates[22]=(year+1)+"-03-03";
  }else if(leagueId==="ita-1"){
+  [2,11,20,29].forEach(r=>midweekRounds.add(r));
   fixedMidweekDates[8]=year+"-10-28";
   fixedMidweekDates[17]=(year+1)+"-01-06";
+ }else if(leagueId==="fra-1"){
+  restWeekRounds.add(30);
  }
  const roundDates=[];
  let cursor=firstDate;
