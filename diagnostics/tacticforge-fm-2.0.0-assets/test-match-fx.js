@@ -251,7 +251,7 @@ assert.equal(goalEngine.ball.ownerId, null,
 const goalPayload = goalFxEvents.find((payload) => payload.type === 'goal');
 assert(goalPayload, 'The goal must emit a presentation event.');
 assert.equal(goalPayload.side, 'home');
-assert.equal(goalPayload.celebrationDuration, 3.15);
+assert.equal(goalPayload.celebrationDuration, 4.8);
 
 const joiningPlayer = goalEngine.getPlayerById(goalEngine.goalCelebration.participantIds[1]);
 const joinDistanceBefore = Math.hypot(
