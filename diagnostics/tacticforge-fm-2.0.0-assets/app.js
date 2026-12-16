@@ -273,6 +273,26 @@ function calendarFindAvailableFixtureDate(target,fixture,preferredDate,seasonSta
  }
  return preferredDate;
 }
+function rescheduleWorldLeagueFixturesAroundCups(target){
+ if(!target||!target.schedule)return 0;
+ const year=Number(target.seasonYear)||2026,seasonStart=String(year)+'-07-01',seasonEnd=String(year+1)+'-06-30';
+ let moved=0;
+ W.leagues.forEach(function(league){
+  (Array.isArray(target.schedule[league.id])?target.schedule[league.id]:[]).forEach(function(fixture){
+   if(!fixture||fixture.played)return;
+   const available=calendarFindAvailableFixtureDate(target,fixture,fixture.date,seasonStart,seasonEnd);
+   if(available!==fixture.date){
+    fixture.date=available;
+    fixture.roundDate=available;
+    fixture.kickoffTime=leagueKickoffTime(available,0);
+    fixture.calendarAdjustedForCup=true;
+    moved++;
+   }
+  });
+ });
+ target.cupRestCalendarVersion=1;
+ return moved;
+}
 function ensureWorldFixtureCalendar(target){
  if(!target||!target.schedule)return false;
  if(Number(target.fixtureCalendarVersion||0)>=WORLD_FIXTURE_CALENDAR_VERSION)return false;
@@ -910,7 +930,11 @@ function makeNationalCupRound(target,cup,entrants,roundIndex,requestedDate){
  const ordered=valid.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+roundIndex+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+roundIndex+':'+b));
  const byes=[];if(ordered.length%2)byes.push(ordered.pop());
  let date=String(requestedDate||addDays(String(cup.seasonYear)+'-07-01',70+roundIndex*21)),guard=0;
- while(guard<14&&Object.values(target.schedule||{}).flat().some(m=>m.date===date&&(valid.includes(m.homeId)||valid.includes(m.awayId)))){date=addDays(date,1);guard++}
+ while(guard<60&&Object.values(target.schedule||{}).flat().some(function(match){
+  if(!match||!match.date||(valid.indexOf(match.homeId)<0&&valid.indexOf(match.awayId)<0))return false;
+  const gap=Math.abs(Math.round((new Date(match.date+'T12:00:00Z').getTime()-new Date(date+'T12:00:00Z').getTime())/86400000));
+  return gap<3;
+ })){date=addDays(date,1);guard++}
  const matchIds=[];
  for(let i=0;i<ordered.length;i+=2){const homeId=ordered[i],awayId=ordered[i+1],home=clubById.get(homeId),id=cup.id+'-'+cup.seasonYear+'-r'+(roundIndex+1)+'-'+(i/2+1);
   target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'domestic-cup',roundIndex,roundName:nationalCupRoundName(valid.length,roundIndex),homeId,awayId,date,played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id)}
@@ -957,7 +981,7 @@ function advanceNationalCupProgression(){
   if(winners.length===1){cup.championId=winners[0];if(!cup.championshipAwarded){const club=clubById.get(cup.championId);
    awardTrophy({competitionId:cup.id,competitionName:cup.name,season:String(cup.seasonYear)+'/'+String(cup.seasonYear+1).slice(-2),clubId:cup.championId,trophy:cup.trophy,date:state.date});
    cup.championshipAwarded=true;if(typeof worldNewsAdd==='function')worldNewsAdd({id:'cup-winner-'+cup.id+'-'+cup.seasonYear,date:state.date,type:'season',category:'КУБОК',title:cup.name+': '+(club?club.name:'Победитель')+' — обладатель трофея',summary:(club?club.name:'Клуб')+' выиграл национальный кубок. Трофей внесён в историю карьеры.'})}
-  }else if(winners.length>=2)makeNationalCupRound(state,cup,winners,cup.roundIndex+1,addDays(round.date,21));
+  }else if(winners.length>=2){makeNationalCupRound(state,cup,winners,cup.roundIndex+1,addDays(round.date,21));rescheduleWorldLeagueFixturesAroundCups(state);}
  });
 }
 
@@ -1007,7 +1031,11 @@ function buildContinentalGroups(cup){
 }
 function nextContinentalCupDate(target,teamIds,requestedDate){
  let date=String(requestedDate||target.date||'2026-07-01'),matches=Object.values(target.schedule||{}).flat(),guard=0;
- while(guard<60&&matches.some(match=>match&&match.date===date&&(teamIds.includes(match.homeId)||teamIds.includes(match.awayId)))){date=addDays(date,1);guard++;}
+ while(guard<60&&matches.some(function(match){
+  if(!match||!match.date||match.competitionType==='league'||(!teamIds.includes(match.homeId)&&!teamIds.includes(match.awayId)))return false;
+  const gap=Math.abs(Math.round((new Date(match.date+'T12:00:00Z').getTime()-new Date(date+'T12:00:00Z').getTime())/86400000));
+  return gap<3;
+ })){date=addDays(date,1);guard++;}
  return date;
 }
 function makeContinentalGroupStage(target,cup,cupIndex){
@@ -1089,7 +1117,7 @@ function advanceContinentalCupProgression(target){
    const qualifiedGroups=cup.groups.map(group=>{group.table=continentalGroupTable(target,cup,group);group.qualified=group.table.slice(0,2).map(row=>row.clubId);return group.qualified;});
    if(qualifiedGroups.some(group=>group.length!==2))return;
    const pairs=[[qualifiedGroups[0][0],qualifiedGroups[1][1]],[qualifiedGroups[1][0],qualifiedGroups[0][1]],[qualifiedGroups[2][0],qualifiedGroups[3][1]],[qualifiedGroups[3][0],qualifiedGroups[2][1]]];
-   cup.stage='knockout';cup.rounds=[];const quarterFinalDate=calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-04-06',2);makeContinentalCupRound(target,cup,pairs,0,quarterFinalDate);
+   cup.stage='knockout';cup.rounds=[];const quarterFinalDate=calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-04-06',2);makeContinentalCupRound(target,cup,pairs,0,quarterFinalDate);rescheduleWorldLeagueFixturesAroundCups(target);
   }
   if(cup.stage==='knockout'){
    const round=cup.rounds[cup.roundIndex];if(!round||round.completed)return;
@@ -1113,7 +1141,7 @@ function advanceContinentalCupProgression(target){
      const ordered=winners.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+b));
      for(let i=0;i<ordered.length;i+=2)if(ordered[i+1])pairs.push([ordered[i],ordered[i+1]]);
     }
-    const nextRoundDate=round.index===0?calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-04-27',2):calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-05-19',3);makeContinentalCupRound(target,cup,pairs,round.index+1,nextRoundDate);
+    const nextRoundDate=round.index===0?calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-04-27',2):calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-05-19',3);makeContinentalCupRound(target,cup,pairs,round.index+1,nextRoundDate);rescheduleWorldLeagueFixturesAroundCups(target);
    }
   }
  });
