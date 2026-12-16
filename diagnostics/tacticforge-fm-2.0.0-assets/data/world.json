@@ -6,42 +6,42 @@
   "leagues": [
     {
       "id": "eng-pl",
-      "name": "Premier League",
+      "name": "English Premier Division",
       "country": "Англия",
       "countryCode": "ENG",
       "tier": 1
     },
     {
       "id": "eng-ch",
-      "name": "Championship",
+      "name": "English Second Division",
       "country": "Англия",
       "countryCode": "ENG",
       "tier": 2
     },
     {
       "id": "esp-1",
-      "name": "La Liga",
+      "name": "Spanish First Division",
       "country": "Испания",
       "countryCode": "ESP",
       "tier": 1
     },
     {
       "id": "ger-1",
-      "name": "Bundesliga",
+      "name": "German First Division",
       "country": "Германия",
       "countryCode": "GER",
       "tier": 1
     },
     {
       "id": "ita-1",
-      "name": "Serie A",
+      "name": "Italian First Division",
       "country": "Италия",
       "countryCode": "ITA",
       "tier": 1
     },
     {
       "id": "fra-1",
-      "name": "Ligue 1",
+      "name": "French First Division",
       "country": "Франция",
       "countryCode": "FRA",
       "tier": 1
@@ -57,7 +57,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 92,
       "strength": 75
@@ -71,7 +71,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 90,
       "strength": 75
@@ -85,7 +85,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 88,
       "strength": 75
@@ -99,7 +99,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 86,
       "strength": 75
@@ -113,7 +113,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 84,
       "strength": 75
@@ -127,7 +127,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 82,
       "strength": 75
@@ -141,7 +141,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 80,
       "strength": 75
@@ -155,7 +155,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 78,
       "strength": 75
@@ -169,7 +169,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 76,
       "strength": 75
@@ -183,7 +183,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 74,
       "strength": 75
@@ -197,7 +197,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 72,
       "strength": 75
@@ -211,7 +211,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 70,
       "strength": 75
@@ -225,7 +225,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 68,
       "strength": 75
@@ -239,7 +239,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 66,
       "strength": 75
@@ -253,7 +253,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 64,
       "strength": 75
@@ -267,7 +267,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 62,
       "strength": 75
@@ -281,7 +281,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 60,
       "strength": 75
@@ -295,7 +295,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 58,
       "strength": 75
@@ -309,7 +309,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 56,
       "strength": 75
@@ -323,7 +323,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-pl",
-      "league": "Premier League",
+      "league": "English Premier Division",
       "tier": 1,
       "reputation": 54,
       "strength": 75
@@ -337,7 +337,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 74,
       "strength": 67
@@ -351,7 +351,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 73,
       "strength": 67
@@ -365,7 +365,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 72,
       "strength": 67
@@ -379,7 +379,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 71,
       "strength": 67
@@ -393,7 +393,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 70,
       "strength": 67
@@ -407,7 +407,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 69,
       "strength": 67
@@ -421,7 +421,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 68,
       "strength": 67
@@ -435,7 +435,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 67,
       "strength": 67
@@ -449,7 +449,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 66,
       "strength": 67
@@ -463,7 +463,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 65,
       "strength": 67
@@ -477,7 +477,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 64,
       "strength": 67
@@ -491,7 +491,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 63,
       "strength": 67
@@ -505,7 +505,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 62,
       "strength": 67
@@ -519,7 +519,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 61,
       "strength": 67
@@ -533,7 +533,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 60,
       "strength": 67
@@ -547,7 +547,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 59,
       "strength": 67
@@ -561,7 +561,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 58,
       "strength": 67
@@ -575,7 +575,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 57,
       "strength": 67
@@ -589,7 +589,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 56,
       "strength": 67
@@ -603,7 +603,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 55,
       "strength": 67
@@ -617,7 +617,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 54,
       "strength": 67
@@ -631,7 +631,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 53,
       "strength": 67
@@ -645,7 +645,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 52,
       "strength": 67
@@ -659,7 +659,7 @@
       "country": "Англия",
       "countryCode": "ENG",
       "leagueId": "eng-ch",
-      "league": "Championship",
+      "league": "English Second Division",
       "tier": 2,
       "reputation": 51,
       "strength": 67
@@ -673,7 +673,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 92,
       "strength": 75
@@ -687,7 +687,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 90,
       "strength": 75
@@ -701,7 +701,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 88,
       "strength": 75
@@ -715,7 +715,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 86,
       "strength": 75
@@ -729,7 +729,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 84,
       "strength": 75
@@ -743,7 +743,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 82,
       "strength": 75
@@ -757,7 +757,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 80,
       "strength": 75
@@ -771,7 +771,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 78,
       "strength": 75
@@ -785,7 +785,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 76,
       "strength": 75
@@ -799,7 +799,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 74,
       "strength": 75
@@ -813,7 +813,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 72,
       "strength": 75
@@ -827,7 +827,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 70,
       "strength": 75
@@ -841,7 +841,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 68,
       "strength": 75
@@ -855,7 +855,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 66,
       "strength": 75
@@ -869,7 +869,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 64,
       "strength": 75
@@ -883,7 +883,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 62,
       "strength": 75
@@ -897,7 +897,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 60,
       "strength": 75
@@ -911,7 +911,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 58,
       "strength": 75
@@ -925,7 +925,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 56,
       "strength": 75
@@ -939,7 +939,7 @@
       "country": "Испания",
       "countryCode": "ESP",
       "leagueId": "esp-1",
-      "league": "La Liga",
+      "league": "Spanish First Division",
       "tier": 1,
       "reputation": 54,
       "strength": 75
@@ -953,7 +953,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 92,
       "strength": 75
@@ -967,7 +967,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 90,
       "strength": 75
@@ -981,7 +981,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 88,
       "strength": 75
@@ -995,7 +995,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 86,
       "strength": 75
@@ -1009,7 +1009,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 84,
       "strength": 75
@@ -1023,7 +1023,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 82,
       "strength": 75
@@ -1037,7 +1037,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 80,
       "strength": 75
@@ -1051,7 +1051,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 78,
       "strength": 75
@@ -1065,7 +1065,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 76,
       "strength": 75
@@ -1079,7 +1079,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 74,
       "strength": 75
@@ -1093,7 +1093,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 72,
       "strength": 75
@@ -1107,7 +1107,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 70,
       "strength": 75
@@ -1121,7 +1121,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 68,
       "strength": 75
@@ -1135,7 +1135,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 66,
       "strength": 75
@@ -1149,7 +1149,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 64,
       "strength": 75
@@ -1163,7 +1163,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 62,
       "strength": 75
@@ -1177,7 +1177,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 60,
       "strength": 75
@@ -1191,7 +1191,7 @@
       "country": "Германия",
       "countryCode": "GER",
       "leagueId": "ger-1",
-      "league": "Bundesliga",
+      "league": "German First Division",
       "tier": 1,
       "reputation": 58,
       "strength": 75
@@ -1205,7 +1205,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 92,
       "strength": 75
@@ -1219,7 +1219,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 90,
       "strength": 75
@@ -1233,7 +1233,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 88,
       "strength": 75
@@ -1247,7 +1247,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 86,
       "strength": 75
@@ -1261,7 +1261,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 84,
       "strength": 75
@@ -1275,7 +1275,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 82,
       "strength": 75
@@ -1289,7 +1289,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 80,
       "strength": 75
@@ -1303,7 +1303,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 78,
       "strength": 75
@@ -1317,7 +1317,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 76,
       "strength": 75
@@ -1331,7 +1331,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 74,
       "strength": 75
@@ -1345,7 +1345,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 72,
       "strength": 75
@@ -1359,7 +1359,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 70,
       "strength": 75
@@ -1373,7 +1373,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 68,
       "strength": 75
@@ -1387,7 +1387,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 66,
       "strength": 75
@@ -1401,7 +1401,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 64,
       "strength": 75
@@ -1415,7 +1415,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 62,
       "strength": 75
@@ -1429,7 +1429,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 60,
       "strength": 75
@@ -1443,7 +1443,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 58,
       "strength": 75
@@ -1457,7 +1457,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 56,
       "strength": 75
@@ -1471,7 +1471,7 @@
       "country": "Италия",
       "countryCode": "ITA",
       "leagueId": "ita-1",
-      "league": "Serie A",
+      "league": "Italian First Division",
       "tier": 1,
       "reputation": 54,
       "strength": 75
@@ -1485,7 +1485,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 92,
       "strength": 75
@@ -1499,7 +1499,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 90,
       "strength": 75
@@ -1513,7 +1513,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 88,
       "strength": 75
@@ -1527,7 +1527,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 86,
       "strength": 75
@@ -1541,7 +1541,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 84,
       "strength": 75
@@ -1555,7 +1555,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 82,
       "strength": 75
@@ -1569,7 +1569,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 80,
       "strength": 75
@@ -1583,7 +1583,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 78,
       "strength": 75
@@ -1597,7 +1597,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 76,
       "strength": 75
@@ -1611,7 +1611,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 74,
       "strength": 75
@@ -1625,7 +1625,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 72,
       "strength": 75
@@ -1639,7 +1639,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 70,
       "strength": 75
@@ -1653,7 +1653,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 68,
       "strength": 75
@@ -1667,7 +1667,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 66,
       "strength": 75
@@ -1681,7 +1681,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 64,
       "strength": 75
@@ -1695,7 +1695,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 62,
       "strength": 75
@@ -1709,7 +1709,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 60,
       "strength": 75
@@ -1723,7 +1723,7 @@
       "country": "Франция",
       "countryCode": "FRA",
       "leagueId": "fra-1",
-      "league": "Ligue 1",
+      "league": "French First Division",
       "tier": 1,
       "reputation": 58,
       "strength": 75
