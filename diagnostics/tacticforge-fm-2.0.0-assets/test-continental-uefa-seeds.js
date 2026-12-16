@@ -30,7 +30,7 @@ assert.match(layoutStyles, /\.calendar-grid\s*\{[^}]*grid-template-columns:\s*re
  "The seven career-calendar weekday columns must have equal, shrinkable widths.");
 assert.match(layoutStyles, /\.cal-cell\s*\{[^}]*min-width:\s*0[^}]*overflow:\s*hidden/,
  "Calendar day cells must be allowed to shrink without overflowing their columns.");
-assert.match(androidPrepareScript, /for filename in \\("index\\.html",\\s*"styles\\.css",\\s*"app\\.js"\\):/,
+assert.ok(androidPrepareScript.includes('for filename in ("index.html", "styles.css", "app.js"):'),
  "Android preparation must package the canonical styles.css linked by index.html.");
 assert.match(markup, /#continentalCompetitionGrid \.tf-continental-group td:nth-child\(2\)\s*\{[^}]*max-width:\s*none/,
  "Club names must be allowed to use the available width in group tables.");
