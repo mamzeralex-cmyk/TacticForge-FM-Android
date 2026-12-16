@@ -244,7 +244,7 @@ function makeSchedule(league,seasonStart){
     homeId:game.homeId,awayId:game.awayId,date,roundDate,
     roundNumber:roundIndex+1,roundName:'Тур '+(roundIndex+1),
     roundLeg:roundIndex<rounds.length?'first':'return',
-    kickoffTime:leagueKickoffTime(date,kickoffIndex),
+    kickoffTime:roundIndex===allRounds.length-1?'16:00':leagueKickoffTime(date,kickoffIndex),
     played:false,homeGoals:null,awayGoals:null
    });
   });
