@@ -47,12 +47,28 @@ function completePlayerProfiles(players){
     else player.weightKg=Math.round(currentWeight);
     if(!player.personality&&!player.character)player.personality=personalities[Math.floor(rand(seed+1204)*personalities.length)];
     if(player.reputation===null||player.reputation===undefined||player.reputation==='')player.reputation=clamp(Math.round((Number.isFinite(ca)?ca:100)/38),1,5);
-    if(!Array.isArray(player.traits)){
-      player.traits=[];
-      if(attrs.dribbling>=15)player.traits.push('Любит обыгрывать');
-      if(attrs.longShots>=16)player.traits.push('Бьёт с дальней дистанции');
-      if(attrs.crossing>=16)player.traits.push('Часто навешивает');
-      if(attrs.offTheBall>=16)player.traits.push('Открывается за спину защиты');
+    if(!Array.isArray(player.traits))player.traits=[];
+    if(player.traits.length===0){
+      const styleCandidates=[];
+      if(attrs.dribbling>=9)styleCandidates.push({score:attrs.dribbling,label:'Любит обыгрывать'});
+      if(attrs.longShots>=9)styleCandidates.push({score:attrs.longShots,label:'Бьёт издали'});
+      if(attrs.crossing>=9)styleCandidates.push({score:attrs.crossing,label:'Часто навешивает'});
+      if(attrs.offTheBall>=10)styleCandidates.push({score:attrs.offTheBall,label:'Открывается за спину'});
+      if(attrs.passing>=10)styleCandidates.push({score:attrs.passing,label:'Играет в пас'});
+      if(attrs.acceleration>=10)styleCandidates.push({score:attrs.acceleration,label:'Резко ускоряется'});
+      if(attrs.heading>=10)styleCandidates.push({score:attrs.heading,label:'Играет головой'});
+      if(!styleCandidates.length){
+        const fallbacks={
+          GK:['Играет на линии','Контролирует штрафную'],
+          DF:['Сохраняет позицию','Играет просто и надёжно'],
+          MF:['Помогает в центре поля','Участвует в розыгрыше мяча'],
+          FW:['Ищет свободное пространство','Играет на острие атаки']
+        };
+        const options=fallbacks[player.group]||fallbacks.MF;
+        styleCandidates.push({score:2,label:options[Math.floor(rand(seed+1301)*options.length)]});
+      }
+      styleCandidates.sort(function(a,b){return b.score-a.score;});
+      player.traits=styleCandidates.slice(0,3).map(function(item){return item.label;});
     }
     if(!player.seasonStats||typeof player.seasonStats!=='object')player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA:0,averageRating:null};
   });

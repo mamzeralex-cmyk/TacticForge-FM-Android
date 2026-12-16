@@ -5,23 +5,22 @@ const [appPath, preparePath] = process.argv.slice(2);
 if (!appPath || !preparePath) throw new Error('Expected canonical app.js and prepare-android-project.sh.');
 const app = fs.readFileSync(appPath, 'utf8');
 const prepare = fs.readFileSync(preparePath, 'utf8');
-
-assert(prepare.includes('TF_PLAYER_PROFILE_FINAL_LAYOUT'),
-  'Final FM player profile CSS override must be present.');
+assert(prepare.includes('TF_PLAYER_PROFILE_FINAL_LAYOUT'), 'Final FM player profile CSS override must be present.');
+assert(prepare.includes('TF_PLAYER_PROFILE_REFINEMENT_2'), 'Second player profile refinement must be present.');
 const finalLayoutAt = prepare.lastIndexOf('TF_PLAYER_PROFILE_FINAL_LAYOUT');
-const legacyLandscapeAt = prepare.lastIndexOf(
-  'grid-template-columns: minmax(128px,.72fr) minmax(0,1.35fr) minmax(168px,.92fr)'
-);
-assert(finalLayoutAt > legacyLandscapeAt,
-  'Final profile layout must come after legacy landscape overrides.');
-assert(prepare.includes('grid-template-columns:minmax(0,1.55fr) minmax(245px,1fr) !important'),
-  'Player identity and club facts must share a usable two-column header.');
-assert(prepare.includes('grid-template-columns:minmax(160px,.76fr) minmax(0,2.15fr) minmax(175px,.9fr) !important'),
-  'Positions, attributes and radar must be in one landscape row.');
-assert(prepare.includes('overflow-wrap:normal !important'),
-  'Player names must not wrap vertically one character at a time.');
-assert(prepare.includes('tf-player-avatar tf-player-portrait'),
-  'Player profile must render a portrait rather than initials.');
+const legacyLandscapeAt = prepare.lastIndexOf('grid-template-columns: minmax(128px,.72fr) minmax(0,1.35fr) minmax(168px,.92fr)');
+assert(finalLayoutAt > legacyLandscapeAt, 'Final profile layout must come after legacy landscape overrides.');
+assert(prepare.includes('grid-template-columns:minmax(0,1.55fr) minmax(245px,1fr) !important'), 'Two-column profile header is required.');
+assert(prepare.includes('grid-template-columns:minmax(150px,.72fr) minmax(0,2.42fr) minmax(170px,.86fr) !important'),
+  'Position, wide attribute columns, and radar must use landscape space efficiently.');
+assert(prepare.includes('overflow-wrap:normal !important') && prepare.includes('hyphens:none !important'),
+  'Attribute and role labels must not break inside words.');
+assert(prepare.includes('tf-player-avatar tf-player-portrait img'), 'Real portrait URLs must be rendered as images when available.');
+assert(prepare.includes('tf-player-role-item-head'), 'Role rows must show readable names with star ratings.');
+assert(prepare.includes('position:sticky') && prepare.includes('tf-player-profile-tabs'), 'Profile tabs must remain available while scrolling.');
+assert(prepare.includes('CF: [50, 28], ST: [50, 13]'), 'Central forward position markers must not overlap.');
 assert(app.includes("player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA:0,averageRating:null}"),
-  'Players must have a truthful empty season-stat line.');
-console.log('PLAYER PROFILE LAYOUT TEST PASSED: portrait, stable header, attribute columns and radar.');
+  'Player season statistics must remain truthful when no matches have been played.');
+assert(app.includes("player.traits=styleCandidates.slice(0,3).map(function(item){return item.label;});"),
+  'Empty player trait lists must be upgraded from the player attributes.');
+console.log('PLAYER PROFILE REFINEMENT TEST PASSED: readable FM layout, 0–20 attributes, roles, portrait slot and player style.');
