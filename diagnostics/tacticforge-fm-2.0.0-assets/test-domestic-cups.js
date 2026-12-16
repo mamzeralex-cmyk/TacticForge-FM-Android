@@ -28,7 +28,7 @@ const definitionsStart=source.indexOf('const NATIONAL_CUP_CATALOG=');
 const definitionsEnd=source.indexOf('const rand=',definitionsStart);
 assert(definitionsStart>=0&&definitionsEnd>definitionsStart,'Competition definitions are missing or out of order.');
 const definitions=source.slice(definitionsStart,definitionsEnd);
-const declarations=['nationalCupRoundName','makeNationalCupRound','ensureNationalCupState','finalizeNationalCupFixture','awardTrophy','advanceNationalCupProgression']
+const declarations=['nationalCupRoundName','nationalCupRoundDate','makeNationalCupRound','ensureNationalCupState','finalizeNationalCupFixture','awardTrophy','advanceNationalCupProgression']
  .map(extractFunction).join(String.fromCharCode(10));
 const clubs=world.clubs.map(c=>({...c}));
 const clubById=new Map(clubs.map(c=>[c.id,c]));
@@ -50,6 +50,8 @@ for(const cup of state.cups){
  assert.equal(cup.rounds.length,1,'Each new competition starts with one round.');
  assert(state.schedule[cup.id].length>0,'Cup fixtures must share the unified game schedule.');
  assert(state.schedule[cup.id].every(m=>m.competitionType==='domestic-cup'&&m.competitionId===cup.id));
+ const expectedFirstRound=nationalCupRoundDate(cup,0,'2026-07-01');
+ assert.equal(cup.rounds[0].date,expectedFirstRound,'Each national cup must use its country-specific first-round date.');
  const round=cup.rounds[0],entrants=new Set(round.entrants),used=new Set();
  for(const match of state.schedule[cup.id]){
   assert(entrants.has(match.homeId)&&entrants.has(match.awayId));
