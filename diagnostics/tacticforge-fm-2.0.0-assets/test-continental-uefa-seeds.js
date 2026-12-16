@@ -186,6 +186,39 @@ assert.match(source,/function calendarMatches\(filter\)[\s\S]*?Object\.values\(s
  "The calendar must collect fixtures from every competition, not only the managed club.");
 assert.match(source,/function renderDayEvents\(date\)[\s\S]*?calendarMatches\(filter\)\.filter\(match=>match\.date===date\)/,
  "Selecting a calendar day must show all fixtures scheduled that day.");
+assert.match(source,/function processTraining\(date\)[\s\S]*?hasManagedFixtureOnDate\(date\)/,
+ "A played managed fixture must never trigger a regular training session on the same day.");
+assert.match(source,/function renderCalendar\(\)[\s\S]*?calendarSelectedDate=calendarSelectionForMonth\(events,calendarMonth,state\.date,calendarSelectedDate\)/,
+ "Changing calendar months must select a visible matchday before rendering the grid.");
+assert.match(source,/function renderDayEvents\(date\)[\s\S]*?matchday=hasManagedFixtureOnDate\(date\)/,
+ "Calendar day details must distinguish the manager's matchday from a training day.");
+const calendarContext={};
+vm.createContext(calendarContext);
+vm.runInContext(extractFunction("calendarSelectionForMonth"),calendarContext);
+const augustFixtures=[{date:"2026-08-22"},{date:"2026-08-29"}];
+assert.equal(calendarContext.calendarSelectionForMonth(augustFixtures,"2026-08","2026-07-02","2026-07-02"),"2026-08-22",
+ "A newly opened month must select its first upcoming fixture date.");
+assert.equal(calendarContext.calendarSelectionForMonth(augustFixtures,"2026-08","2026-08-27","2026-07-02"),"2026-08-29",
+ "A month with earlier fixtures passed must select its next upcoming fixture date.");
+assert.equal(calendarContext.calendarSelectionForMonth(augustFixtures,"2026-08","2026-09-10","2026-09-10"),"2026-08-22",
+ "Browsing a past month must still select its first fixture date.");
+assert.equal(calendarContext.calendarSelectionForMonth([],"2026-09","2026-09-10",""),"2026-09-10",
+ "An empty current month must fall back to the current date.");
+assert.equal(calendarContext.calendarSelectionForMonth(augustFixtures,"2026-08","2026-07-02","2026-08-23"),"2026-08-23",
+ "A selected date inside the active month must be preserved.");
+const matchdayContext={state:{managedClubId:"manager",schedule:{
+ "eng-pl":[{date:"2026-09-08",homeId:"manager",awayId:"opponent",played:true}],
+ "cup-eng":[{date:"2026-09-17",homeId:"opponent",awayId:"manager",played:false}],
+ "esp-1":[{date:"2026-09-08",homeId:"other",awayId:"other-2",played:false}]
+}}};
+vm.createContext(matchdayContext);
+vm.runInContext(extractFunction("hasManagedFixtureOnDate"),matchdayContext);
+assert.equal(matchdayContext.hasManagedFixtureOnDate("2026-09-08"),true,
+ "A completed manager match remains a matchday and must suppress training.");
+assert.equal(matchdayContext.hasManagedFixtureOnDate("2026-09-17"),true,
+ "Cup fixtures must also suppress training on the managed club's matchday.");
+assert.equal(matchdayContext.hasManagedFixtureOnDate("2026-09-09"),false,
+ "A day without a managed fixture must remain eligible for training.");
 assert.match(source,/function continentalGroupMatchdayDates\(cup,current\)[\s\S]*?\['09','08'\][\s\S]*?\['12','08'\]/,
  "The highest continental tier must use UEFA-style September-to-December midweeks.");
 assert.match(source,/\['09','17'\][\s\S]*?\['12','10'\]/,

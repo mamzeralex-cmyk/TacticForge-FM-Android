@@ -164,6 +164,8 @@
 .tf-calendar-training span{color:#91a8c2}
 .tf-calendar-training strong{color:#57e39b}
 .tf-calendar-training small{color:#91a8c2}
+.tf-calendar-matchday{background:#162b38;border-color:#44627a}
+.tf-calendar-matchday strong{color:#8ed6ff}
 @media(max-width:650px){
  .tf-calendar-filter-row{align-items:stretch;flex-direction:column;gap:5px}
  .tf-calendar-toolbar #monthLabel{min-width:0;font-size:12px}
