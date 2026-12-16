@@ -1250,7 +1250,7 @@ function ensureCalendarFilters(){
  }).join('')+'</optgroup>';
  if((state.cups||[]).length){
   options+='<optgroup label="Национальные кубки">'+state.cups.map(function(cup){
-   return'<option value="'+esc(cup.id)+'">'+esc(cup.country+' · '+cup.name.replace('TacticForge · Национальный кубок ','') )+'</option>';
+   return'<option value="'+esc(cup.id)+'">'+esc(cup.country+' · Национальный кубок')+'</option>';
   }).join('')+'</optgroup>';
  }
  if((state.continentalCups||[]).length){
