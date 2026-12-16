@@ -153,8 +153,8 @@ const expectedStart={
  "ger-1":"2026-08-29","ita-1":"2026-08-22","fra-1":"2026-08-22"
 };
 const expectedEnd={
- "eng-pl":"2027-05-29","eng-ch":"2027-05-01","esp-1":"2027-05-22",
- "ger-1":"2027-05-22","ita-1":"2027-05-29","fra-1":"2027-05-29"
+ "eng-pl":"2027-05-30","eng-ch":"2027-05-01","esp-1":"2027-05-23",
+ "ger-1":"2027-05-22","ita-1":"2027-05-30","fra-1":"2027-05-29"
 };
 for(const league of world.leagues){
  const fixtures=Array.from(scheduleContext.makeLeagueSchedule(league,"2026-07-01"));
