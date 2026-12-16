@@ -61,6 +61,27 @@ for(const cup of state.cups){
 }
 assert.equal(state.cups.find(c=>c.id==='cup-eng').teams.length,44,'English cup includes both represented divisions.');
 const cupSummary=state.cups.map(c=>({id:c.id,teams:c.teams.length,firstRoundFixtures:state.schedule[c.id].length}));
+ // Drive every generated cup through to its final and verify progression, winners and honours.
+ for(const cup of state.cups){
+  let guard=0;
+  while(!cup.championId&&guard<10){
+   guard++;
+   const round=cup.rounds[cup.roundIndex];
+   assert(round,'Cup must always have a current round until its final.');
+   const matches=state.schedule[cup.id].filter(match=>round.matchIds.includes(match.id));
+   assert(matches.length>0,'Every round must contain a fixture.');
+   matches.forEach(function(match,index){
+    match.played=true;
+    if(round.name==='Финал'){match.homeGoals=1;match.awayGoals=1;}
+    else{match.homeGoals=index%2?0:2;match.awayGoals=index%2?1:0;}
+   });
+   vm.runInContext('advanceNationalCupProgression()',context);
+  }
+  assert(cup.championId,'Every national cup must produce a champion.');
+ }
+ assert.equal(state.trophyCabinet.length,5,'All five cup winners must be written to the honours archive.');
+ assert(state.cups.every(cup=>cup.rounds[cup.roundIndex].completed),'Every final round must be marked complete.');
+
 // Save migration adds competitions but leaves every existing league schedule intact.
 const oldLeagueFixture={id:'legacy-league-fixture',homeId:'eng-pl-02',awayId:'eng-pl-01',date:'2026-11-03',played:false};
 const legacyState={date:'2026-11-02',seasonYear:2026,schedule:{'eng-pl':[oldLeagueFixture]},trophyCabinet:null,cups:null,competitionSeason:0};
