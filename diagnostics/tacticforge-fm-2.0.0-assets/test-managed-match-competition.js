@@ -35,13 +35,13 @@ assert.match(getNextSource,/scheduleId: selected\.scheduleId/,
  "Pre-Match must retain the actual schedule key where the fixture lives.");
 assert.match(finalizeSource,/currentCareerFixture\.scheduleId \|\| currentCareerFixture\.leagueId/,
  "Match finalization must use the competition schedule key, with legacy fallback.");
-assert.match(finalizeSource,/if \(!fixture\.competitionId && fixture\.competitionType !== "domestic-cup"/,
+assert.match(finalizeSource,/if \(fixture\.competitionType !== "domestic-cup" &&\s*fixture\.competitionType !== "continental-cup"\)/,
  "Cup fixtures must not update domestic league standings.");
 function runScenario(type){
  const manager="club-managed",opponent="club-opponent",date="2026-10-12";
  const isLeague=type==="league";
  const scheduleId=isLeague?"eng-pl":type==="domestic-cup"?"cup-eng":"continental-high";
- const competitionId=isLeague?null:scheduleId;
+ const competitionId=scheduleId;
  const competitionName=isLeague?"Премьер-дивизион Англии":type==="domestic-cup"?"Национальный кубок Англии":"Высшая континентальная лига";
  const fixture={
   id:"managed-"+type,leagueId:"eng-pl",competitionId,competitionType:isLeague?"league":type,
