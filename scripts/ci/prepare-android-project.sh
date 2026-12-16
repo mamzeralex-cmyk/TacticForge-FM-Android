@@ -8009,7 +8009,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       '<div class="tf-player-profile-footer"><span class="tf-player-profile-footer-note">Атрибуты: шкала от 0 до 20 · CA и PA остаются отдельными показателями способности.</span>' +
         '<button type="button" id="tfPlayerProfileBackBottom">← Вернуться к составу</button></div>';
 
-
+    if (tfPlayerListPanel) tfPlayerListPanel.classList.add("tf-player-list-hidden");
     screen.classList.add("open");
     tfSquadScrollY = window.scrollY || 0;
     window.scrollTo(0, 0);
