@@ -148,7 +148,7 @@ function makeSchedule(league,seasonStart){
  }
  const first=rounds.flat(),second=[];
  rounds.forEach((games,r)=>games.forEach(match=>{
-  const secondRound=r+roundCount,base=roundDates[secondRound],gameIndex=Number(match.id.split("-").pop()),baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2,sunday=!midweek&&gameIndex%5===4,date=sunday?addDays(base,1):base;
+  const secondRound=r+roundCount,base=roundDates[secondRound],gameIndex=Number(match.id.split("-").slice(-1)[0]=== "2"?match.id.split("-").slice(-2,-1)[0]:match.id.split("-").pop()),baseDay=new Date(base+"T12:00:00Z").getUTCDay(),midweek=baseDay===2,sunday=!midweek&&gameIndex%5===4,date=sunday?addDays(base,1):base;
   second.push({...match,id:match.id+"-2",homeId:match.awayId,awayId:match.homeId,date,roundIndex:secondRound,roundName:"Тур "+(secondRound+1),kickoff:midweek?"20:00":(sunday?"16:30":match.kickoff),played:false,homeGoals:null,awayGoals:null});
  }));
  return first.concat(second).sort((a,b)=>a.date.localeCompare(b.date)||String(a.kickoff).localeCompare(String(b.kickoff)));
