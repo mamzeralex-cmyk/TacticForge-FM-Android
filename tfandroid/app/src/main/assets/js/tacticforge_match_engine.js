@@ -1056,7 +1056,7 @@
         y: to.y,
         player: shooter,
         side: shooter.side,
-        celebrationDuration: 3.15
+        celebrationDuration: 4.8
       });
       this.recordEvent(
         this.getMinute() + "' ГОЛ! " + shooter.name + " (" + this.score.home + " : " + this.score.away + ")"
@@ -2208,7 +2208,7 @@
         y: target.y,
         player: shooter,
         side: shooter.side,
-        celebrationDuration: 3.15
+        celebrationDuration: 4.8
       });
       this.recordEvent(this.getMinute() + "' ГОЛ! " + shooter.name + " (" +
         this.score.home + " : " + this.score.away + ")");
@@ -3845,7 +3845,119 @@
 
   MatchEngine.prototype.attackAIversion = "0.31.0-box-takeon-window";
 
-    global.TacticForgeMatchEngine = MatchEngine;
+  
+  // Goal presentation v2: a larger, faster-moving team huddle around the scorer.
+  // Kept at the end of the engine so it overrides legacy goal-presentation hooks.
+  MatchEngine.prototype.beginGoalCelebration = function (scorer, kickoffSide, goalPoint) {
+    if (!scorer) return;
+
+    var self = this;
+    var direction = scorer.side === "home" ? 1 : -1;
+    var duration = 4.8;
+    var centerX = clamp(
+      scorer.x - direction * 22,
+      this.padX + 28,
+      this.padX + this.pitchWidth - 28
+    );
+    var centerY = clamp(scorer.y, this.padY + 28, this.padY + this.pitchHeight - 28);
+    var teammates = this.players.filter(function (player) {
+      return player.side === scorer.side && player.id !== scorer.id && player.role !== "GK";
+    });
+    teammates.sort(function (a, b) { return dist(a, scorer) - dist(b, scorer); });
+
+    var participants = [scorer];
+    var offsets = [
+      { x: 28, y: -24 },
+      { x: 28, y: 24 },
+      { x: 52, y: -42 },
+      { x: 52, y: 42 },
+      { x: 76, y: 0 }
+    ];
+
+    scorer.targetX = centerX;
+    scorer.targetY = centerY;
+    teammates.slice(0, 5).forEach(function (player, index) {
+      var offset = offsets[index];
+      player.targetX = clamp(
+        centerX - direction * offset.x,
+        self.padX + 22,
+        self.padX + self.pitchWidth - 22
+      );
+      player.targetY = clamp(
+        centerY + offset.y,
+        self.padY + 22,
+        self.padY + self.pitchHeight - 22
+      );
+      participants.push(player);
+    });
+
+    this.players.forEach(function (player) {
+      if (participants.indexOf(player) < 0) {
+        player.targetX = player.x;
+        player.targetY = player.y;
+      }
+    });
+
+    this.goalCelebration = {
+      scorerId: scorer.id,
+      scorerName: scorer.name,
+      side: scorer.side,
+      kickoffSide: kickoffSide || (scorer.side === "home" ? "away" : "home"),
+      elapsed: 0,
+      duration: duration,
+      centerX: centerX,
+      centerY: centerY,
+      participantIds: participants.map(function (player) { return player.id; }),
+      goalX: goalPoint && typeof goalPoint.x === "number" ? goalPoint.x : centerX,
+      goalY: goalPoint && typeof goalPoint.y === "number" ? goalPoint.y : centerY
+    };
+
+    this.resetCooldown = 0;
+    this.actionCooldown = 0;
+    this.dribbleTimer = 0;
+    this.pendingAction = null;
+    this.ball.x = this.goalCelebration.goalX;
+    this.ball.y = this.goalCelebration.goalY;
+    this.ball.z = 0;
+    this.ball.vx = 0;
+    this.ball.vy = 0;
+    this.ball.vz = 0;
+    this.ball.inFlight = false;
+    this.ball.flightTime = 0;
+    this.ball.flightDuration = 0;
+    this.ball.passToId = null;
+    this.ball.ownerId = null;
+    this._tfAttackPattern = null;
+    this._tfWallRun = null;
+  };
+
+  MatchEngine.prototype.updateGoalCelebration = function (dt) {
+    var celebration = this.goalCelebration;
+    if (!celebration) return;
+
+    celebration.elapsed = Math.min(celebration.duration, celebration.elapsed + dt);
+    this.players.forEach(function (player) {
+      var dx = player.targetX - player.x;
+      var dy = player.targetY - player.y;
+      var distance = Math.hypot(dx, dy);
+      if (distance > 0.8) {
+        // Faster approach makes the huddle read clearly before the presentation ends.
+        var speed = Math.max(130, Number(player.speed) || 160) * 1.6;
+        var stepDistance = Math.min(distance, speed * dt);
+        player.x += dx / distance * stepDistance;
+        player.y += dy / distance * stepDistance;
+      }
+    });
+
+    if (celebration.elapsed >= celebration.duration) {
+      var kickoffSide = celebration.kickoffSide;
+      this.goalCelebration = null;
+      this.resetPositionsForKickoff(kickoffSide);
+      this.resetCooldown = 0.45;
+    }
+  };
+
+  global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
