@@ -4896,46 +4896,71 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   /* End TF_PLAYER_PROFILE_COMPACT_DENSITY_4. */
 
 
-  /* TF_PLAYER_PROFILE_PINNED_TABS_1: one stable sticky rail below the global topbar in every viewport. */
+  /* TF_PLAYER_PROFILE_PINNED_TABS_2: fixed portal dock; the in-flow tabs remain a measured placeholder. */
   #tfPlayerProfileScreen .tf-player-profile-tabs {
-    position:sticky !important;
-    top:48px !important;
-    z-index:180 !important;
+    position:relative !important;
+    top:auto !important;
+    z-index:1 !important;
     align-self:stretch !important;
     width:100% !important;
     min-width:0 !important;
     margin:4px 0 7px !important;
     padding:4px 6px !important;
-    overflow-x:auto !important;
-    overflow-y:hidden !important;
     border:1px solid #29445d !important;
     border-radius:8px !important;
     border-bottom-color:#3a5872 !important;
     background:#091827 !important;
-    box-shadow:0 7px 14px rgba(0,0,0,.42) !important;
-    isolation:isolate !important;
-    scrollbar-width:none !important;
-    -webkit-overflow-scrolling:touch !important;
-    overscroll-behavior-x:contain !important;
+    box-shadow:0 7px 14px rgba(0,0,0,.22) !important;
   }
   #tfPlayerProfileScreen .tf-player-profile-tabs::-webkit-scrollbar { display:none !important; }
   #tfPlayerProfileScreen .tf-player-profile-tab {
-    position:relative !important;
-    z-index:1 !important;
     min-height:30px !important;
     flex:0 0 auto !important;
     padding:4px 9px !important;
     white-space:nowrap !important;
   }
-  #tfPlayerProfileScreen .tf-player-profile-hero,
-  #tfPlayerProfileScreen #tf-profile-attributes,
-  #tfPlayerProfileScreen #tf-profile-statistics,
-  #tfPlayerProfileScreen #tf-profile-contract,
-  #tfPlayerProfileScreen #tf-profile-development,
-  #tfPlayerProfileScreen #tf-profile-reports {
-    scroll-margin-top:100px !important;
+  .tf-player-profile-tabs.tf-player-profile-tabs-fixed {
+    display:none;
+    position:fixed !important;
+    z-index:99997 !important;
+    box-sizing:border-box !important;
+    flex-wrap:nowrap !important;
+    gap:4px !important;
+    margin:0 !important;
+    padding:4px 6px !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    border:1px solid #29445d !important;
+    border-radius:8px !important;
+    background:#091827 !important;
+    box-shadow:0 7px 14px rgba(0,0,0,.48) !important;
+    isolation:isolate !important;
+    scrollbar-width:none !important;
+    -webkit-overflow-scrolling:touch !important;
+    overscroll-behavior-x:contain !important;
+    pointer-events:auto !important;
   }
-  /* End TF_PLAYER_PROFILE_PINNED_TABS_1. */
+  .tf-player-profile-tabs-fixed::-webkit-scrollbar { display:none !important; }
+  .tf-player-profile-tabs-fixed .tf-player-profile-tab {
+    position:relative !important;
+    z-index:1 !important;
+    min-height:30px !important;
+    flex:0 0 auto !important;
+    padding:4px 9px !important;
+    border:1px solid #283f58 !important;
+    border-radius:7px !important;
+    background:#15243a !important;
+    color:#d5e0ed !important;
+    font-size:9.5px !important;
+    font-weight:850 !important;
+    white-space:nowrap !important;
+  }
+  .tf-player-profile-tabs-fixed .tf-player-profile-tab.is-active {
+    border-color:#8f56e8 !important;
+    background:linear-gradient(120deg,#7137c6,#492187) !important;
+    color:#fff !important;
+  }
+  /* End TF_PLAYER_PROFILE_PINNED_TABS_2. */
 
 </style>
 
@@ -7707,6 +7732,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var player = api.getPlayer(playerId);
     var screen = tfEnsurePlayerProfileScreen();
     if (!player || !screen) return;
+    if (screen._tfPinnedTabsCleanup) screen._tfPinnedTabsCleanup();
 
     function displayNumber(value) {
       var number = Number(value);
@@ -8117,8 +8143,139 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         button.classList.add("is-active");
       });
     });
+
+    (function installProfilePinnedTabDock() {
+      var sourceTabs = screen.querySelector(".tf-player-profile-tabs");
+      if (!sourceTabs || !document.body) return;
+
+      var dock = sourceTabs.cloneNode(true);
+      dock.classList.add("tf-player-profile-tabs-fixed");
+      dock.setAttribute("aria-label", "Закреплённые разделы профиля");
+      dock.setAttribute("aria-hidden", "true");
+      document.body.appendChild(dock);
+
+      var sourceButtons = Array.prototype.slice.call(sourceTabs.querySelectorAll(".tf-player-profile-tab"));
+      var dockButtons = Array.prototype.slice.call(dock.querySelectorAll(".tf-player-profile-tab"));
+      var updateFrame = 0;
+      var visibilityObserver = null;
+      var squadPage = document.getElementById("page-squad");
+
+      function syncDockActiveTab() {
+        sourceButtons.forEach(function(sourceButton, index) {
+          if (dockButtons[index]) {
+            dockButtons[index].classList.toggle("is-active", sourceButton.classList.contains("is-active"));
+          }
+        });
+      }
+
+      dockButtons.forEach(function(dockButton, index) {
+        dockButton.addEventListener("click", function(event) {
+          event.preventDefault();
+          var sourceButton = sourceButtons[index];
+          if (sourceButton) sourceButton.click();
+          syncDockActiveTab();
+          refreshProfilePinnedTabs();
+        });
+      });
+
+      function getProfilePinnedTabsTop() {
+        var nextDayButton = document.getElementById("tfTopNextDay");
+        if (nextDayButton) {
+          var nextDayRect = nextDayButton.getBoundingClientRect();
+          if (nextDayRect.width > 0 && nextDayRect.height > 0 && nextDayRect.bottom > 0) {
+            return Math.ceil(nextDayRect.bottom + 8);
+          }
+        }
+        var topHeader = document.querySelector(".top .topmeta") ||
+          document.querySelector(".top") || document.querySelector("header");
+        if (topHeader) {
+          var headerRect = topHeader.getBoundingClientRect();
+          if (headerRect.height > 0 && headerRect.bottom > 0) return Math.ceil(headerRect.bottom + 8);
+        }
+        return 56;
+      }
+
+      function updateProfilePinnedTabs() {
+        updateFrame = 0;
+        var sourceRect = sourceTabs.getBoundingClientRect();
+        var profileRect = screen.getBoundingClientRect();
+        var visible = screen.classList.contains("open") &&
+          screen.getClientRects().length > 0 &&
+          window.getComputedStyle(screen).display !== "none";
+        var top = getProfilePinnedTabsTop();
+        var dockHeight = sourceRect.height || 40;
+        var shouldPin = visible && sourceRect.width > 0 &&
+          sourceRect.top <= top &&
+          profileRect.bottom > top + dockHeight + 4;
+
+        if (!shouldPin) {
+          sourceTabs.style.visibility = "";
+          dock.style.display = "none";
+          dock.setAttribute("aria-hidden", "true");
+          return;
+        }
+
+        var left = Math.max(0, sourceRect.left);
+        var availableWidth = Math.max(0, window.innerWidth - left - 4);
+        dock.style.left = left + "px";
+        dock.style.top = top + "px";
+        dock.style.width = Math.min(sourceRect.width, availableWidth) + "px";
+        dock.style.display = "flex";
+        dock.setAttribute("aria-hidden", "false");
+        sourceTabs.style.visibility = "hidden";
+
+        var anchorOffset = Math.ceil(top + dockHeight + 10);
+        screen.querySelectorAll(
+          ".tf-player-profile-hero, #tf-profile-attributes, #tf-profile-statistics, " +
+          "#tf-profile-contract, #tf-profile-development, #tf-profile-reports"
+        ).forEach(function(target) {
+          target.style.scrollMarginTop = anchorOffset + "px";
+        });
+        syncDockActiveTab();
+      }
+
+      function refreshProfilePinnedTabs() {
+        if (updateFrame) return;
+        if (typeof window.requestAnimationFrame === "function") {
+          updateFrame = window.requestAnimationFrame(updateProfilePinnedTabs);
+        } else {
+          updateProfilePinnedTabs();
+        }
+      }
+
+      document.addEventListener("scroll", refreshProfilePinnedTabs, true);
+      window.addEventListener("scroll", refreshProfilePinnedTabs, {passive:true});
+      window.addEventListener("resize", refreshProfilePinnedTabs, {passive:true});
+
+      if (typeof MutationObserver === "function") {
+        visibilityObserver = new MutationObserver(refreshProfilePinnedTabs);
+        visibilityObserver.observe(screen, {attributes:true, attributeFilter:["class"]});
+        if (squadPage) {
+          visibilityObserver.observe(squadPage, {attributes:true, attributeFilter:["class"]});
+        }
+      }
+
+      screen._tfPinnedTabsCleanup = function() {
+        if (updateFrame && typeof window.cancelAnimationFrame === "function") {
+          window.cancelAnimationFrame(updateFrame);
+        }
+        updateFrame = 0;
+        document.removeEventListener("scroll", refreshProfilePinnedTabs, true);
+        window.removeEventListener("scroll", refreshProfilePinnedTabs);
+        window.removeEventListener("resize", refreshProfilePinnedTabs);
+        if (visibilityObserver) visibilityObserver.disconnect();
+        if (dock.parentNode) dock.parentNode.removeChild(dock);
+        sourceTabs.style.visibility = "";
+        screen._tfPinnedTabsCleanup = null;
+        screen._tfPinnedTabsRefresh = null;
+      };
+      screen._tfPinnedTabsRefresh = refreshProfilePinnedTabs;
+      refreshProfilePinnedTabs();
+    })();
+
     if (tfPlayerListPanel) tfPlayerListPanel.classList.add("tf-player-list-hidden");
     screen.classList.add("open");
+    if (screen._tfPinnedTabsRefresh) screen._tfPinnedTabsRefresh();
     tfSquadScrollY = window.scrollY || 0;
     window.scrollTo(0, 0);
     var back = document.getElementById("tfPlayerProfileBack");
@@ -8128,6 +8285,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
 
   function tfClosePlayerProfile() {
+    if (tfPlayerProfileScreen && tfPlayerProfileScreen._tfPinnedTabsCleanup) {
+      tfPlayerProfileScreen._tfPinnedTabsCleanup();
+    }
     if (tfPlayerProfileScreen) tfPlayerProfileScreen.classList.remove("open");
     if (tfPlayerListPanel) tfPlayerListPanel.classList.remove("tf-player-list-hidden");
     window.scrollTo(0, tfSquadScrollY);
