@@ -114,8 +114,8 @@
       ? Number(fallback) : Number(value);
     if (!isFinite(parsed)) parsed = Number(fallback);
     if (!isFinite(parsed)) parsed = 70;
-    if (parsed > 0 && parsed <= 20) parsed *= 5;
-    return clamp(parsed, 1, 100);
+    if (parsed >= 0 && parsed <= 20) parsed *= 5;
+    return clamp(parsed, 25, 100);
   }
 
   function clampSideNormX(value, side, min, max) {
@@ -1301,12 +1301,11 @@
   // Kept as prototype overrides so older callers retain the same public API.
   // ---------------------------------------------------------------------------
   function tfSkill(value, fallback) {
-    if (value === null || value === undefined || value === "") {
-      return clamp(Math.round(Number(fallback) || 70), 25, 100);
-    }
-    var score = Number(value);
-    if (!isFinite(score)) score = Number(fallback) || 70;
-    if (score > 0 && score <= 20) score *= 5;
+    var hasValue = value !== null && value !== undefined && value !== "";
+    var score = hasValue ? Number(value) : Number(fallback);
+    if (!isFinite(score)) score = Number(fallback);
+    if (!isFinite(score)) score = 70;
+    if (score >= 0 && score <= 20) score *= 5;
     return clamp(Math.round(score), 25, 100);
   }
 
@@ -1328,10 +1327,10 @@
         ? (sideList[sideIndex] || {})
         : (fallbackFormation[sideIndex] || {});
       player.rating = tfSkill(player.rating, 76);
-      player.pace = tfSkill(template.pace || template.speed, player.pace || player.rating);
-      player.passing = tfSkill(template.passing || template.pass, player.passing || player.rating);
-      player.shooting = tfSkill(template.shooting || template.shot, player.shooting || player.rating);
-      player.gkSkill = tfSkill(template.gk || template.reflexes, player.gkSkill || player.rating);
+      player.pace = tfSkill(template.pace !== undefined && template.pace !== null ? template.pace : template.speed, player.pace !== undefined && player.pace !== null ? player.pace : player.rating);
+      player.passing = tfSkill(template.passing !== undefined && template.passing !== null ? template.passing : template.pass, player.passing !== undefined && player.passing !== null ? player.passing : player.rating);
+      player.shooting = tfSkill(template.shooting !== undefined && template.shooting !== null ? template.shooting : template.shot, player.shooting !== undefined && player.shooting !== null ? player.shooting : player.rating);
+      player.gkSkill = tfSkill(template.gk !== undefined && template.gk !== null ? template.gk : template.reflexes, player.gkSkill !== undefined && player.gkSkill !== null ? player.gkSkill : player.rating);
       player.vision = tfSkill(template.vision, player.passing);
       player.decisions = tfSkill(template.decisions, player.rating);
       player.technique = tfSkill(template.technique, player.rating);

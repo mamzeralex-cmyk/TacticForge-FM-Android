@@ -12,7 +12,8 @@
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[char]));
-  const number = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+  const number = (value) => value === null || value === undefined || value === ''
+    ? null : Number.isFinite(Number(value)) ? Number(value) : null;
   const initials = (name) => String(name || 'TF').trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
   const positionNames = {
     GK: 'Вратарь', RB: 'Правый защитник', RWB: 'Правый латераль', CB: 'Центральный защитник',

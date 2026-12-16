@@ -67,6 +67,43 @@ const engine = new Engine({
   }
 });
 
+// Zero is a valid 0–20 rating and must not be replaced by a truthy alias or fallback.
+const zeroAttributeHome = team('Zero', 78);
+zeroAttributeHome[8].pace = 0;
+zeroAttributeHome[8].speed = 18;
+zeroAttributeHome[8].passing = 0;
+zeroAttributeHome[8].pass = 17;
+zeroAttributeHome[8].shooting = 0;
+zeroAttributeHome[8].shot = 18;
+zeroAttributeHome[8].vision = 0;
+zeroAttributeHome[8].dribbling = 0;
+zeroAttributeHome[0].gk = 0;
+zeroAttributeHome[0].reflexes = 19;
+const zeroAttributeEngine = new Engine({
+  width: 1050,
+  height: 500,
+  homePlayers: zeroAttributeHome,
+  awayPlayers: team('Baseline', 74)
+});
+const zeroWinger = zeroAttributeEngine.players.find((player) => player.name === 'Zero LW 8');
+const zeroKeeper = zeroAttributeEngine.players.find((player) => player.name === 'Zero GK 0');
+assert(zeroWinger && zeroKeeper, 'Zero-rating regression fixtures must be present in both tested positions.');
+for (const key of ['pace', 'passing', 'shooting', 'vision', 'dribbling']) {
+  assert.equal(zeroWinger[key], 25, 'A genuine zero for ' + key + ' must map to the engine minimum, not a fallback attribute.');
+}
+assert.equal(zeroKeeper.gkSkill, 25, 'A genuine zero goalkeeper attribute must not be replaced by reflexes.');
+const eliteAttributeHome = team('Elite', 78);
+eliteAttributeHome[8].dribbling = 20;
+const eliteAttributeEngine = new Engine({
+  width: 1050,
+  height: 500,
+  homePlayers: eliteAttributeHome,
+  awayPlayers: team('Baseline', 74)
+});
+assert.equal(eliteAttributeEngine.players.find((player) => player.name === 'Elite LW 8').dribbling, 100,
+  'The maximum 20 rating must map to the full runtime skill value.');
+
+
 assert.equal(engine.players.length, 22, 'Both teams must still contain eleven players.');
 assert.equal(engine.height, 500, 'The match pitch must use the compact landscape canvas height.');
 assert(Math.abs(engine.goalHalfHeight - engine.pitchHeight * 0.08) < 1e-9,
