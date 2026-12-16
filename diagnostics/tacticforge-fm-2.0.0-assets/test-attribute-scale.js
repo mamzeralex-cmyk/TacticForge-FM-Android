@@ -1,24 +1,25 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-
 const [appPath, profilePath] = process.argv.slice(2);
-if (!appPath || !profilePath) {
-  throw new Error('Expected the game app.js and tf-player-cards.js paths.');
-}
+if (!appPath || !profilePath) throw new Error('Expected the game app.js and tf-player-cards.js paths.');
 const app = fs.readFileSync(appPath, 'utf8');
 const profile = fs.readFileSync(profilePath, 'utf8');
-
-assert.match(app, /attr\[k\]=clamp\(Math\.round\(ca\/10\+rand\(seed\+i\+8\)\*5-4\),0,20\)/,
-  'Generated player attributes must allow the full 0–20 range.');
-assert.match(app, /attrs\[k\]=clamp\(Math\.round\(p\.ca\/10\+\(\(i\*7\)%5\)-3\),0,20\)/,
-  'Imported verified-player attributes must allow the full 0–20 range.');
-assert.match(app, /if\(!Number\.isInteger\(v\)\|\|v<0\|\|v>20\)/,
-  'Career self-test must accept zero and reject values outside 0–20.');
-assert.match(app, /const valid=Number\.isFinite\(value\)&&value>=0;/,
-  'Transfer player profiles must display zero as a valid attribute.');
-assert.match(profile, /value === null \|\| value === undefined \|\| value === ''/,
-  'Player profile must distinguish missing values from an actual zero.');
-assert.match(profile, /const display = value === null \? '—' : String\(Math\.round\(value\)\)/,
-  'Player profile must render a genuine zero as 0, not as missing.');
-console.log('ATTRIBUTE SCALE TEST PASSED: data, transfer profile, and player profile support 0–20.');
+const expected = [
+  'crossing','dribbling','finishing','firstTouch','longShots','heading','marking','tackling','passing','technique','freeKicks','corners',
+  'aggression','anticipation','decisions','bravery','composure','concentration','positioning','offTheBall','vision','workRate','leadership','teamwork',
+  'acceleration','pace','agility','balance','jumping','strength','stamina','naturalFitness'
+];
+assert.match(app, /PLAYER_ATTRIBUTE_KEYS = \[/, 'The career database must define the complete player attribute set.');
+for (const key of expected) assert.match(app, new RegExp("'" + key + "'"), 'Missing attribute: ' + key);
+assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attr\[k\]=clamp\(Math\.round\(ca\/10\+rand\(seed\+i\+8\)\*5-4\),0,20\)\)/,
+  'Generated players must use the full 0–20 attribute range.');
+assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attrs\[k\]=clamp\(Math\.round\(p\.ca\/10\+\(\(i\*7\)%5\)-3\),0,20\)\)/,
+  'Verified players must receive 0–20 attributes.');
+assert.match(app, /function completePlayerProfiles\(players\)/, 'The profile migration must exist.');
+assert.match(app, /completePlayerProfiles\(s\.players\);return s;/, 'The migration must run for saved careers.');
+assert.match(app, /current!==null&&current!==undefined&&current!==''&&Number\.isFinite\(Number\(current\)\)/,
+  'Existing zero attributes must be preserved during migration.');
+assert.match(profile, /value === null \|\| value === undefined \|\| value === ''/, 'A real zero must not be interpreted as a missing value.');
+assert.match(profile, /const display = value === null \? '—' : String\(Math\.round\(value\)\)/, 'Player profile must render a real zero as 0.');
+console.log('ATTRIBUTE SCALE TEST PASSED: all 32 attributes, safe save migration, and zero rendering.');

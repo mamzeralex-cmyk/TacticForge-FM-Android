@@ -4458,6 +4458,122 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   .tf-event-penalty > b,.tf-event-goal > b { color:#85d5f5 !important; }
   .tf-postmatch-no-events { margin-top:10px !important; padding:8px !important; color:#819bb0 !important; font-size:8px !important; text-align:center !important; }
   .tf-postmatch-player-metrics { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+
+  /* TF_PLAYER_PROFILE_FINAL_LAYOUT: final override after every legacy profile/media rule. */
+  #tfPlayerProfileScreen .tf-player-profile-hero {
+    display:grid !important;
+    grid-template-columns:minmax(0,1.55fr) minmax(245px,1fr) !important;
+    align-items:stretch !important; gap:9px !important;
+  }
+  #tfPlayerProfileScreen .tf-player-dossier {
+    display:flex !important; flex-direction:column !important; justify-content:center !important;
+    min-width:0 !important; min-height:140px !important; padding:9px !important;
+  }
+  #tfPlayerProfileScreen .tf-player-dossier-top {
+    display:flex !important; flex-direction:row !important; align-items:center !important;
+    gap:10px !important; width:100% !important; min-width:0 !important;
+  }
+  #tfPlayerProfileScreen .tf-player-avatar.tf-player-portrait {
+    display:block !important; flex:0 0 100px !important; width:100px !important;
+    height:120px !important; min-width:100px !important; overflow:hidden !important;
+    padding:0 !important; border-radius:9px !important;
+  }
+  #tfPlayerProfileScreen .tf-player-avatar.tf-player-portrait svg { display:block !important; width:100% !important; height:100% !important; }
+  #tfPlayerProfileScreen .tf-player-identity { flex:1 1 0% !important; width:auto !important; min-width:0 !important; }
+  #tfPlayerProfileScreen .tf-player-name {
+    display:block !important; max-width:100% !important; white-space:normal !important;
+    word-break:normal !important; overflow-wrap:normal !important;
+    font-size:clamp(17px,2vw,25px) !important; line-height:1.12 !important;
+  }
+  #tfPlayerProfileScreen .tf-player-header-positions,
+  #tfPlayerProfileScreen .tf-player-subtitle {
+    max-width:100% !important; white-space:normal !important; word-break:normal !important;
+    overflow-wrap:anywhere !important; line-height:1.35 !important;
+  }
+  #tfPlayerProfileScreen .tf-player-role {
+    display:flex !important; flex-direction:row !important; align-items:center !important;
+    justify-content:space-between !important; width:100% !important; min-width:0 !important;
+  }
+  #tfPlayerProfileScreen .tf-player-facts {
+    display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    align-content:center !important; min-width:0 !important;
+  }
+  #tfPlayerProfileScreen .tf-player-main-grid {
+    display:grid !important;
+    grid-template-columns:minmax(170px,.78fr) minmax(0,2.1fr) minmax(185px,.92fr) !important;
+    align-items:start !important; gap:8px !important; min-width:0 !important;
+  }
+  #tfPlayerProfileScreen .tf-player-position-card,
+  #tfPlayerProfileScreen .tf-player-attribute-panel,
+  #tfPlayerProfileScreen .tf-player-radar-panel { grid-column:auto !important; min-width:0 !important; }
+  #tfPlayerProfileScreen .tf-player-attribute-groups {
+    display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:6px !important;
+  }
+  #tfPlayerProfileScreen .tf-player-attribute-group { min-width:0 !important; padding:7px !important; }
+  #tfPlayerProfileScreen .tf-player-attribute-head {
+    display:flex !important; flex-direction:row !important; align-items:center !important;
+    justify-content:space-between !important; gap:5px !important; min-width:0 !important;
+    white-space:normal !important; overflow-wrap:anywhere !important;
+  }
+  #tfPlayerProfileScreen .tf-player-attribute-head span {
+    min-width:0 !important; word-break:normal !important; overflow-wrap:anywhere !important;
+  }
+  #tfPlayerProfileScreen .tf-player-role-item { grid-template-columns:58px minmax(0,1fr) 20px !important; min-width:0 !important; }
+  #tfPlayerProfileScreen .tf-player-role-item b { min-width:0 !important; overflow-wrap:anywhere !important; }
+  #tfPlayerProfileScreen .tf-player-bottom-grid {
+    display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) !important; gap:8px !important;
+  }
+  #tfPlayerProfileScreen .tf-player-profile-tabs { width:100% !important; min-width:0 !important; }
+  @media (orientation:landscape) and (max-height:680px) and (min-width:720px) {
+    #tfPlayerProfileScreen { padding:7px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-toolbar { margin-bottom:6px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-toolbar button { min-height:28px !important; padding:4px 8px !important; }
+    #tfPlayerProfileScreen .tf-player-profile-hero {
+      grid-template-columns:minmax(0,1.55fr) minmax(245px,1fr) !important; gap:7px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-dossier { min-height:122px !important; padding:7px !important; }
+    #tfPlayerProfileScreen .tf-player-avatar.tf-player-portrait {
+      flex-basis:82px !important; width:82px !important; min-width:82px !important; height:98px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-name { font-size:clamp(15px,1.7vw,21px) !important; }
+    #tfPlayerProfileScreen .tf-player-subtitle { font-size:8px !important; }
+    #tfPlayerProfileScreen .tf-player-source { margin-top:4px !important; padding:3px 5px !important; font-size:7px !important; }
+    #tfPlayerProfileScreen .tf-player-role { margin-top:6px !important; padding-top:5px !important; }
+    #tfPlayerProfileScreen .tf-player-facts { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:4px !important; padding:5px !important; }
+    #tfPlayerProfileScreen .tf-player-fact { min-height:36px !important; padding:4px 6px !important; }
+    #tfPlayerProfileScreen .tf-player-fact strong { font-size:11px !important; }
+    #tfPlayerProfileScreen .tf-player-fact span { font-size:7px !important; }
+    #tfPlayerProfileScreen .tf-player-potential { padding:4px 6px !important; }
+    #tfPlayerProfileScreen .tf-player-main-grid {
+      grid-template-columns:minmax(160px,.76fr) minmax(0,2.15fr) minmax(175px,.9fr) !important; gap:6px !important;
+    }
+    #tfPlayerProfileScreen .tf-player-position-card { padding:7px !important; }
+    #tfPlayerProfileScreen .tf-player-position-card .tf-player-pitch { min-height:118px !important; max-height:142px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-panel { padding:7px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-panel .tf-player-profile-section-title { margin-bottom:5px !important; font-size:11px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-groups { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:4px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-group { padding:5px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-group h3 { margin-bottom:4px !important; font-size:7px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-grid { gap:2px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-head { min-height:19px !important; padding:2px 3px !important; font-size:7px !important; }
+    #tfPlayerProfileScreen .tf-player-attribute-head strong { min-width:18px !important; padding:2px 3px !important; font-size:8px !important; }
+    #tfPlayerProfileScreen .tf-player-radar-panel { padding:7px !important; }
+    #tfPlayerProfileScreen .tf-player-radar { max-height:150px !important; }
+    #tfPlayerProfileScreen .tf-player-bottom-grid { grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) !important; }
+  }
+  @media (max-width:719px) {
+    #tfPlayerProfileScreen .tf-player-profile-hero,
+    #tfPlayerProfileScreen .tf-player-main-grid,
+    #tfPlayerProfileScreen .tf-player-attribute-groups,
+    #tfPlayerProfileScreen .tf-player-bottom-grid { grid-template-columns:minmax(0,1fr) !important; }
+    #tfPlayerProfileScreen .tf-player-position-card,
+    #tfPlayerProfileScreen .tf-player-radar-panel { grid-column:auto !important; }
+    #tfPlayerProfileScreen .tf-player-avatar.tf-player-portrait {
+      flex-basis:84px !important; width:84px !important; min-width:84px !important; height:100px !important;
+    }
+  }
+  /* End TF_PLAYER_PROFILE_FINAL_LAYOUT. */
+
 </style>
 
 <aside id="tf-fm-rail" aria-label="Навигация FM">
@@ -7280,7 +7396,29 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var initials = String(player.name || "?").trim().split(/\s+/).slice(0, 2).map(function (part) {
       return part.charAt(0);
     }).join("").toUpperCase();
-    var attrs = player.attributes || {};
+    var portraitMarkup = '<svg viewBox="0 0 116 144" role="img" aria-label="Иллюстрация футболиста" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="tfPortraitBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#285b78"/><stop offset="1" stop-color="#0d2038"/></linearGradient>' +
+      '<linearGradient id="tfPortraitJersey" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4f8ac3"/><stop offset="1" stop-color="#173d68"/></linearGradient>' +
+      '<radialGradient id="tfPortraitSkin" cx=".35" cy=".2" r=".8"><stop stop-color="#f6cfaa"/><stop offset="1" stop-color="#bd805e"/></radialGradient>' +
+      '<linearGradient id="tfPortraitHair" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#594238"/><stop offset="1" stop-color="#211c20"/></linearGradient></defs>' +
+      '<rect width="116" height="144" rx="10" fill="url(#tfPortraitBg)"/>' +
+      '<circle cx="18" cy="24" r="20" fill="#83d2d5" opacity=".12"/><circle cx="99" cy="38" r="26" fill="#d4e7ff" opacity=".08"/>' +
+      '<path d="M7 144Q11 106 39 100L58 108 77 100Q105 106 109 144Z" fill="url(#tfPortraitJersey)"/>' +
+      '<path d="M43 98Q58 108 73 98L80 108 69 121H47L36 108Z" fill="#e5edf5"/>' +
+      '<path d="M46 83H70V108Q58 117 46 108Z" fill="url(#tfPortraitSkin)"/>' +
+      '<ellipse cx="35" cy="61" rx="7" ry="12" fill="#bd805e"/><ellipse cx="81" cy="61" rx="7" ry="12" fill="#bd805e"/>' +
+      '<path d="M33 39Q34 17 58 16Q83 17 84 41L80 77Q75 91 58 93Q41 91 36 77Z" fill="url(#tfPortraitSkin)"/>' +
+      '<path d="M31 49Q26 24 48 13Q71 5 84 24Q92 37 84 54L78 43Q71 37 63 36Q48 40 37 51L34 68Z" fill="url(#tfPortraitHair)"/>' +
+      '<path d="M38 43Q45 33 55 31Q68 28 79 39" fill="none" stroke="#75513c" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M42 57Q48 53 53 57M64 57Q70 53 75 57" fill="none" stroke="#44302a" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<ellipse cx="48" cy="62" rx="2.5" ry="2" fill="#273849"/><ellipse cx="69" cy="62" rx="2.5" ry="2" fill="#273849"/>' +
+      '<path d="M58 62L55 72Q58 75 62 72" fill="none" stroke="#99664f" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M50 81Q58 85 67 81" fill="none" stroke="#874e48" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M39 87Q58 100 77 87" fill="none" stroke="#a97058" stroke-width="2" opacity=".7"/>' +
+      '<path d="M13 144Q20 118 42 110L58 126 75 110Q97 118 103 144" fill="none" stroke="#8eb8dd" stroke-width="2" opacity=".65"/>' +
+      '<path d="M53 109L58 116 63 109" fill="none" stroke="#eff5fb" stroke-width="2"/>' +
+      '</svg>';
+        var attrs = player.attributes || {};
     var attributeGroups = [
       { title: "Технические", items: [
         ["crossing", "Навесы"], ["dribbling", "Дриблинг"], ["finishing", "Завершение"],
@@ -7515,7 +7653,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       '<section class="tf-player-profile-hero" id="tf-profile-overview">' +
         '<div class="tf-player-dossier">' +
           '<div class="tf-player-dossier-top">' +
-            '<div class="tf-player-avatar" aria-hidden="true">' + tfEscapePlayerHtml(initials) + '</div>' +
+            '<div class="tf-player-avatar tf-player-portrait" aria-hidden="true">' + portraitMarkup + '</div>' +
             '<div class="tf-player-identity"><h2 class="tf-player-name">' + name + '</h2>' +
               '<div class="tf-player-header-positions">' + tfEscapePlayerHtml(positions.join(", ")) + '</div>' +
               '<div class="tf-player-subtitle">' + flag + ' ' + nationality + ' <span>·</span> ' + age + ' лет</div>' +
