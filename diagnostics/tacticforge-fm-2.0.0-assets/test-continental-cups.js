@@ -25,9 +25,9 @@ const end=source.indexOf("const rand=",start);
 assert(start>=0&&end>start,"Competition catalogue definitions are missing.");
 const definitions=source.slice(start,end);
 const names=[
- "nationalCupRoundName","makeNationalCupRound","ensureNationalCupState",
+ "nationalCupRoundName","nationalCupRoundDate","makeNationalCupRound","ensureNationalCupState",
  "buildContinentalPreviousRankings","continentalLeagueOrder","continentalCupEntrants","buildContinentalGroups",
- "nextContinentalCupDate","makeContinentalGroupStage","continentalGroupTable","continentalRoundName",
+ "continentalWeekdayDate","continentalNextWeekday","nextContinentalCupDate","continentalGroupMatchdayDates","makeContinentalGroupStage","continentalGroupTable","continentalKnockoutDate","continentalRoundName",
  "makeContinentalCupRound","ensureContinentalCupState","finalizeContinentalCupFixture",
  "awardTrophy","advanceNationalCupProgression","advanceContinentalCupProgression",
  "cupForFixture","leagueBrandName","fixtureCompetitionName"
@@ -55,8 +55,8 @@ for(const cup of state.continentalCups){
  assert.equal(cup.groups.length,4,cup.name+" must have four groups.");
  assert(cup.groups.every(group=>group.teams.length===4),"Each group must contain four clubs.");
  assert(cup.groups.every(group=>new Set(group.teams.map(id=>clubById.get(id).countryCode)).size===4),"Each group must spread the participating associations.");
- assert.equal(cup.groupMatchdays.length,3,"Each competition must schedule three group matchdays.");
- assert.equal(state.schedule[cup.id].length,24,"Each group stage must schedule 24 fixtures.");
+ assert.equal(cup.groupMatchdays.length,6,"Each competition must schedule six home-away group matchdays.");
+ assert.equal(state.schedule[cup.id].length,48,"Each group stage must schedule 48 fixtures (six per club).");
  assert(state.schedule[cup.id].every(match=>match.competitionType==="continental-cup"&&match.competitionId===cup.id));
  for(const day of cup.groupMatchdays){
   const matches=state.schedule[cup.id].filter(match=>day.matchIds.includes(match.id));
@@ -66,6 +66,10 @@ for(const cup of state.continentalCups){
   for(const id of participants){
    const sameDay=Object.values(state.schedule).flat().filter(match=>match.date===day.date&&(match.homeId===id||match.awayId===id));
    assert.equal(sameDay.length,1,"Continental fixtures must not clash with national fixtures for "+id);
+  }
+  for(const id of participants){
+   const nearby=Object.values(state.schedule).flat().filter(match=>match!==undefined&&(match.homeId===id||match.awayId===id)&&Math.abs(Math.round((new Date(match.date+"T12:00:00Z")-new Date(day.date+"T12:00:00Z"))/86400000))<3);
+   assert.equal(nearby.length,1,"A club must have at least three days between continental and domestic fixtures: "+id);
   }
  }
  allTeams.push(...cup.teams);
@@ -77,8 +81,9 @@ for(const cup of state.continentalCups){
  for(let dayIndex=0;dayIndex<cup.groupMatchdays.length;dayIndex++){
   const day=cup.groupMatchdays[dayIndex],matches=state.schedule[cup.id].filter(match=>day.matchIds.includes(match.id));
   matches.forEach((match,index)=>{match.played=true;match.homeGoals=(index+dayIndex)%4;match.awayGoals=(index+2*dayIndex+1)%3;});
+  assert(matches.every(match=>match.date===day.date),"A group matchday must be played on one date.");
   vm.runInContext("advanceContinentalCupProgression(state)",context);
-  if(dayIndex<2)assert.equal(cup.stage,"groups","A competition must wait for all three group matchdays.");
+  if(dayIndex<5)assert.equal(cup.stage,"groups","A competition must wait for all six group matchdays.");
  }
  assert.equal(cup.stage,"knockout","Eight group qualifiers must advance to the quarter-finals.");
  assert.equal(cup.rounds[0].name,"Четвертьфинал");
