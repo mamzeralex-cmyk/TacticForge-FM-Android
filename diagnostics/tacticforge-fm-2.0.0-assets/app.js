@@ -141,8 +141,6 @@ function makeSchedule(league,seasonStart,notBefore){
   [2,11,20,29].forEach(r=>midweekRounds.add(r));
   fixedMidweekDates[8]=year+"-10-28";
   fixedMidweekDates[17]=(year+1)+"-01-06";
- }else if(leagueId==="fra-1"){
-  restWeekRounds.add(30);
  }
  const roundDates=[];
  let cursor=firstDate;
