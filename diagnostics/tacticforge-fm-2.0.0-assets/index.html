@@ -73,7 +73,8 @@
 @media(orientation:landscape) and (max-height:520px){.tf-table-tabs{margin:8px 0;padding:3px}.tf-table-tab{padding:6px 10px}.tf-continental-card{padding:9px}.tf-continental-groups{gap:5px}.tf-continental-fixture{padding:4px 6px}}
 /* Continental cups use the full content width so every group table keeps all statistic columns visible. */
 #continentalCompetitionGrid{grid-template-columns:minmax(0,1fr)}
-#continentalCompetitionGrid .tf-continental-group table{width:100%;table-layout:fixed}
+#continentalCompetitionGrid .tf-continental-group table{width:100%;min-width:0 !important;table-layout:fixed}
+#continentalCompetitionGrid .tf-continental-group th{position:static}
 #continentalCompetitionGrid .tf-continental-group th:first-child,#continentalCompetitionGrid .tf-continental-group td:first-child{width:24px}
 #continentalCompetitionGrid .tf-continental-group th:nth-child(3),#continentalCompetitionGrid .tf-continental-group td:nth-child(3){width:30px;text-align:right}
 #continentalCompetitionGrid .tf-continental-group th:nth-child(4),#continentalCompetitionGrid .tf-continental-group td:nth-child(4){width:38px;text-align:right}
