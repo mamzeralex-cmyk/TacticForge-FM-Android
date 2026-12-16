@@ -1187,7 +1187,7 @@ function renderHome(){
 function renderClubs(){let f=$('leagueFilter').value||'all',q=$('clubSearch').value.toLowerCase();$('clubsGrid').innerHTML=W.clubs.filter(c=>(f==='all'||c.leagueId===f)&&[c.name,c.shortName,c.city,c.stadium,c.country].join(' ').toLowerCase().includes(q)).map(c=>`<article class="club"><strong>${esc(c.name)}</strong><small>${esc(c.city)}, ${esc(c.country)}</small><small>🏟 ${esc(c.stadium)}</small><span class="pill">${esc(c.league)}</span><span class="pill">Сила ${c.strength}</span>${c.continentalOnly?'<button class="secondary" disabled style="width:100%;margin-top:8px">Только еврокубки</button>':`<button class="secondary" data-take="${c.id}" style="width:100%;margin-top:8px">Выбрать клуб</button>`}</article>`).join('')||'<div class="empty">Клубы не найдены.</div>';document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{state.managedClubId=b.dataset.take;save();renderAll();showPage('home')})}
 function renderPlayers(){let filter=$('playerClubFilter').value,q=$('playerSearch').value.toLowerCase(),club=state.managedClubId;let arr=state.players.filter(p=>(filter==='all'||p.clubId===club)&&[p.name,p.nationality,p.primaryPosition,p.clubName].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.ca-a.ca);$('playerCount').textContent=`Показано ${arr.length.toLocaleString('ru-RU')} из ${state.players.length.toLocaleString('ru-RU')} записей.`;$('playersGrid').innerHTML=arr.slice(0,180).map(p=>`<article class="playercard"><strong>${p.isReal?'✓ ':''}${esc(p.name)}</strong><small class="muted">${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</small><div class="stats"><div class="stat"><b>${p.ca}</b><small>CA</small></div><div class="stat"><b>${p.pa}</b><small>PA</small></div><div class="stat"><b>${esc(p.primaryPosition)}</b><small>Позиция</small></div><div class="stat"><b>${(p.marketValue/1000000).toFixed(1)}м</b><small>€</small></div><div class="stat"><b>${fmtDate(p.contractUntil)}</b><small>Контракт</small></div></div>${p.isReal?`<small class="good">Проверенная запись · ${esc(p.source)}</small>`:'<small class="muted">Сгенерированный игрок мира</small>'}<button class="secondary" data-player="${p.id}" style="width:100%;margin-top:8px">Профиль</button></article>`).join('')||'<div class="empty">Футболисты не найдены.</div>';document.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>playerProfile(b.dataset.player));}
 function playerProfile(id){let p=state.players.find(x=>x.id===id);if(!p)return;modal(`<h3>${p.isReal?'✓ ':''}${esc(p.name)}</h3><p>${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</p><p>Позиции: ${p.positions.join(' / ')}</p><p>CA ${p.ca} · PA ${p.pa} · Стоимость €${Math.round(p.marketValue).toLocaleString('ru-RU')}</p><p>Контракт до ${fmtDate(p.contractUntil)}</p><p class="muted">Источник: ${esc(p.source||'Генератор игрового мира')}</p>`)}
-let calendarMonth='2026-07',calendarSelectedDate='';
+let calendarMonth=(/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||''))?String(state.date).slice(0,7):'2026-07'),calendarSelectedDate='';
 function calendarFilterValue(){const select=$('calendarCompetitionFilter');return select?select.value:'all';}
 function calendarFilterOptions(){
  const select=$('calendarCompetitionFilter');if(!select)return;
@@ -1226,14 +1226,13 @@ function renderCalendar(){
  let cells='';
  for(let i=0;i<offset;i++)cells+='<div class="cal-cell cal-empty"></div>';
  for(let d=1;d<=days;d++){
-  const date=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),matches=byDate[date]||[],today=state.date===date,wd=new Date(date+'T12:00:00Z').getUTCDay(),matchday=hasManagedFixtureOnDate(date),training=wd>=1&&wd<=5&&!matchday,focus=training?state.training.weekPlan[wd-1]:'';
+  const date=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),matches=byDate[date]||[],today=state.date===date;
   const leagueCount=matches.filter(match=>match.competitionType!=='domestic-cup'&&match.competitionType!=='continental-cup').length,cupCount=matches.length-leagueCount,managed=matches.some(match=>match.homeId===state.managedClubId||match.awayId===state.managedClubId);
   cells+='<button type="button" class="cal-cell cal-day '+(today?'today ':'')+(calendarSelectedDate===date?'selected ':'')+(matches.length?'has-matches':'')+'" data-date="'+date+'">'+
    '<span class="n">'+d+'</span>'+
    (matches.length?'<span class="cal-match-count">⚽ '+matches.length+' матч.</span>':'')+
    (cupCount?'<span class="cal-cup-count">🏆 '+cupCount+' куб.</span>':'')+
    (managed?'<span class="cal-my-match">★ Мой клуб</span>':'')+
-   (training?'<span class="cal-training">🏃 '+esc(trainingFocusLabel(focus))+'</span>':'')+
    '</button>';
  }
  $('calendarGrid').innerHTML=cells;
@@ -1243,7 +1242,7 @@ function renderCalendar(){
 function renderDayEvents(date){
  calendarSelectedDate=date;
  const filter=calendarFilterValue(),found=calendarMatches(filter).filter(match=>match.date===date).sort((a,b)=>String(a.kickoff||'15:00').localeCompare(String(b.kickoff||'15:00'))||String(a.competitionId||a.leagueId).localeCompare(String(b.competitionId||b.leagueId)));
- const note=state.calendarNotes.filter(item=>item.date===date),wd=new Date(date+'T12:00:00Z').getUTCDay(),matchday=hasManagedFixtureOnDate(date),training=wd>=1&&wd<=5&&!matchday;
+ 
  const fixtureRows=found.map(match=>{
   const home=clubById.get(match.homeId),away=clubById.get(match.awayId),isManaged=match.homeId===state.managedClubId||match.awayId===state.managedClubId;
   const type=match.competitionType==='continental-cup'?'Еврокубок':match.competitionType==='domestic-cup'?'Национальный кубок':'Чемпионат';
@@ -1253,10 +1252,8 @@ function renderDayEvents(date){
    '<div class="tf-calendar-fixture-result">'+(match.played?esc(match.homeGoals+':'+match.awayGoals):'Предстоящий матч')+'</div>'+
    '<div class="tf-calendar-fixture-competition">'+esc(fixtureCompetitionName(match))+(match.roundName?' · '+esc(match.roundName):'')+'</div></div>';
  }).join('');
- const trainingRow=training?'<div class="tf-calendar-training"><span>🏃 Тренировка</span><strong>'+esc(trainingFocusLabel(state.training.weekPlan[wd-1]))+'</strong><small>Нагрузка: '+esc(({light:'лёгкая',normal:'обычная',high:'высокая'}[state.training.intensity]||'обычная'))+'</small></div>':matchday?'<div class="tf-calendar-training tf-calendar-matchday"><span>⚽ Игровой день</span><strong>Обычная тренировка не проводится</strong></div>':'';
  $('dayEvents').innerHTML='<div class="tf-calendar-day-head"><h3>'+esc(fmtDate(date))+'</h3><span>'+found.length+' матч(ей)</span></div>'+
-  (fixtureRows||'<div class="empty">На эту дату матчей по выбранному фильтру нет.</div>')+trainingRow+
-  note.map(item=>'<div class="notice">'+esc(item.text)+'</div>').join('');
+  (fixtureRows||'<div class="empty">На эту дату матчей по выбранному фильтру нет.</div>');
 }
 let tableViewMode='leagues';
 function setTableView(mode){
