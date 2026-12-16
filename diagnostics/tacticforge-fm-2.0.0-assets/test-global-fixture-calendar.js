@@ -179,7 +179,7 @@ assert(app.includes("ensureWorldFixtureCalendar(s)")&&app.includes("ensureWorldF
 assert(app.includes("['2026-09-08','2026-10-13','2026-11-24']")&&
  app.includes("['2026-09-17','2026-10-22','2026-11-26']"),
  "Continental group matchdays must use the planned European midweek windows.");
-assert(app.includes("'-03-09'")&&app.includes("'-04-13'")&&app.includes("'-05-19'"),
+assert(app.includes("'-04-06'")&&app.includes("'-04-27'")&&app.includes("'-05-19'"),
  "Continental knockout rounds must be spread across spring.");
 assert.match(styles,/#calendarHead,#calendarGrid\s*\{[^}]*grid-template-columns:repeat\(7,minmax\(0,1fr\)/,
  "The match calendar must retain seven equal weekday columns.");
@@ -191,5 +191,5 @@ console.log("GLOBAL FIXTURE CALENDAR TESTS PASSED",JSON.stringify({
  domesticMatches:totalMatches,homeAway:"balanced",minimumRestDays:3,
  migration:"played league and cup results retained",filters:"all competitions and all clubs",
  continentalMatchdayWindows:["2026-09-08","2026-10-13","2026-11-24","2026-09-17","2026-10-22","2026-11-26"],
- knockoutWindows:["2027-03-09","2027-04-13","2027-05-19"]
+ knockoutWindows:["2027-04-06","2027-04-27","2027-05-19"]
 }));
