@@ -11,6 +11,7 @@ const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
 const markup=fs.readFileSync(indexPath,"utf8");
 const layoutStyles=fs.readFileSync(path.join(path.dirname(indexPath),"styles.css"),"utf8");
 const androidPrepareScript=fs.readFileSync(path.resolve(path.dirname(indexPath),"../../scripts/ci/prepare-android-project.sh"),"utf8");
+const stylesPath=path.join(path.dirname(indexPath),"styles.css");
 const runtimeContext={window:{}};
 vm.runInNewContext(fs.readFileSync(worldJsPath,"utf8"),runtimeContext);
 const runtimeWorld=runtimeContext.window.TF_WORLD;
@@ -134,4 +135,40 @@ assert.strictEqual(legacySave.leagues,world.leagues);
 assert.equal(legacySave.players.length,legacyPlayerCount+17*25,"Existing saves must receive 25 generated players for every new club.");
 europe.forEach(club=>assert.equal(legacySave.players.filter(player=>player.clubId===club.id).length,25,
  "Legacy save roster missing for "+club.name));
-console.log("UEFA 2026/27 regression passed: 48 unique entrants, 17 added clubs, legacy-save migration, runtime database parity and readable full-width group tables.");
+
+const scheduleContext={W:world,addDays:(date,days)=>{const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);}};
+vm.createContext(scheduleContext);
+vm.runInContext([extractFunction("leagueScheduleBreak"),extractFunction("makeSchedule")].join("\n")+"\nglobalThis.makeLeagueSchedule=makeSchedule;globalThis.isLeagueBreak=leagueScheduleBreak;",scheduleContext);
+for(const league of world.leagues){
+ const fixtures=Array.from(scheduleContext.makeLeagueSchedule(league,"2026-07-01"));
+ const teamIds=world.clubs.filter(club=>club.leagueId===league.id).map(club=>club.id);
+ assert.equal(fixtures.length,teamIds.length*(teamIds.length-1),league.id+" must have a complete double round-robin season.");
+ const pairings=new Set(),appearances={};
+ fixtures.forEach(match=>{
+  assert(teamIds.includes(match.homeId)&&teamIds.includes(match.awayId),"League fixture contains an outsider.");
+  assert.notEqual(match.homeId,match.awayId,"A club cannot play itself.");
+  assert(!scheduleContext.isLeagueBreak(match.date,league.countryCode,2026),league.id+" must not schedule league fixtures in an international or winter break.");
+  const day=new Date(match.date+"T12:00:00Z").getUTCDay();
+  assert([2,6,0].includes(day),league.id+" fixtures should use midweek Tuesday or weekend dates.");
+  const key=[match.homeId,match.awayId].sort().join("|");
+  pairings.add(key);
+  appearances[match.homeId]=(appearances[match.homeId]||0)+1;
+  appearances[match.awayId]=(appearances[match.awayId]||0)+1;
+ });
+ assert.equal(pairings.size,teamIds.length*(teamIds.length-1)/2,league.id+" must schedule every opponent pairing.");
+ assert(Object.values(appearances).every(count=>count===2*(teamIds.length-1)),league.id+" clubs must all play the same number of fixtures.");
+ const playedDates={};
+ fixtures.forEach(match=>{for(const id of [match.homeId,match.awayId]){const key=id+"|"+match.date;assert(!playedDates[key],id+" has two league fixtures on "+match.date);playedDates[key]=true;}});
+}
+assert.match(source,/function calendarMatches\(filter\)[\s\S]*?Object\.values\(state\.schedule\|\|\{\}\)\.flat\(\)/,
+ "The calendar must collect fixtures from every competition, not only the managed club.");
+assert.match(source,/function renderDayEvents\(date\)[\s\S]*?calendarMatches\(filter\)\.filter\(match=>match\.date===date\)/,
+ "Selecting a calendar day must show all fixtures scheduled that day.");
+assert.match(source,/groupDates=midseason\?[\s\S]*?\$\{cup\.seasonYear\}-09-15[\s\S]*?\$\{cup\.seasonYear\}-10-20[\s\S]*?\$\{cup\.seasonYear\}-11-24/,
+ "Continental group matchdays must follow a September-November midweek pattern.");
+assert.match(source,/\$\{year\+1\}-02-16[\s\S]*?\$\{year\+1\}-04-13[\s\S]*?\$\{year\+1\}-06-02/,
+ "Continental knockout rounds must be spaced across February, April and June.");
+assert.match(markup,/id="calendarCompetitionFilter"/,"Calendar must include a competition filter.");
+assert.match(layoutStyles,/\.tf-calendar-fixture\s*\{/,"Daily fixtures must have dedicated readable styling.");
+
+console.log("UEFA and full-season calendar regression passed: 48 continental entrants, all-league round robins, international breaks, calendar filters and knockout dates.");
