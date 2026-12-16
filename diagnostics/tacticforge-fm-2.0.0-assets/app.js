@@ -753,7 +753,7 @@ function makeNationalCupRound(target,cup,entrants,roundIndex,requestedDate){
  while(guard<14&&Object.values(target.schedule||{}).flat().some(m=>m.date===date&&(valid.includes(m.homeId)||valid.includes(m.awayId)))){date=addDays(date,1);guard++}
  const matchIds=[];
  for(let i=0;i<ordered.length;i+=2){const homeId=ordered[i],awayId=ordered[i+1],home=clubById.get(homeId),id=cup.id+'-'+cup.seasonYear+'-r'+(roundIndex+1)+'-'+(i/2+1);
-  target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'domestic-cup',roundIndex,roundName:nationalCupRoundName(valid.length,roundIndex),homeId,awayId,date,played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id)}
+  target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'domestic-cup',roundIndex,roundName:nationalCupRoundName(valid.length,roundIndex),homeId,awayId,date,kickoff:'19:45',played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id)}
  cup.rounds.push({index:roundIndex,name:nationalCupRoundName(valid.length,roundIndex),date,entrants:valid.slice(),byeIds:byes,matchIds,completed:false});cup.roundIndex=roundIndex;return true;
 }
 function ensureNationalCupState(target){
@@ -861,7 +861,7 @@ function makeContinentalGroupStage(target,cup,cupIndex){
   cup.groups.forEach(group=>{const teams=group.teams;pairings[matchdayIndex].forEach((pair,pairIndex)=>{
    const homeId=teams[pair[0]],awayId=teams[pair[1]],home=clubById.get(homeId);if(!home||!clubById.has(awayId))return;
    const id=cup.id+'-'+cup.seasonYear+'-g'+group.id+'-m'+(matchdayIndex+1)+'-'+(pairIndex+1);
-   target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'continental-cup',stage:'group',groupId:group.id,matchdayIndex,roundName:'Групповой этап · Тур '+(matchdayIndex+1),homeId,awayId,date,played:false,homeGoals:null,awayGoals:null,winnerId:null});matchIds.push(id);
+   target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'continental-cup',stage:'group',groupId:group.id,matchdayIndex,roundName:'Групповой этап · Тур '+(matchdayIndex+1),homeId,awayId,date,kickoff:'20:00',played:false,homeGoals:null,awayGoals:null,winnerId:null});matchIds.push(id);
   });});
   cup.groupMatchdays.push({index:matchdayIndex,name:'Тур '+(matchdayIndex+1),date,matchIds,completed:false});
  }
