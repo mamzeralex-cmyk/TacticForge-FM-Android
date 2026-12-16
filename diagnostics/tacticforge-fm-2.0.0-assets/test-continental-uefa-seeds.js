@@ -142,11 +142,11 @@ vm.runInContext([extractFunction("leagueScheduleBreak"),extractFunction("makeSch
 const unplayedLegacySchedule={date:"2026-07-01",seasonYear:2026,schedule:Object.fromEntries(world.leagues.map(league=>[league.id,[{id:"old-"+league.id,played:false}]]))};
 assert.equal(scheduleContext.migrateLeagueSchedule(unplayedLegacySchedule),true);
 assert.equal(unplayedLegacySchedule.leagueScheduleVersion,3,"Legacy saves must be versioned after schedule migration.");
-assert.equal(playedLegacySchedule.leagueScheduleVersion,3,"Played legacy schedules must also receive the new schema version without being reset.");
 world.leagues.forEach(league=>assert.equal(unplayedLegacySchedule.schedule[league.id].length,world.clubs.filter(club=>club.leagueId===league.id).length*(world.clubs.filter(club=>club.leagueId===league.id).length-1),"Unplayed legacy league schedules must be regenerated."));
 const playedLegacyFixture={id:"played-legacy",played:true,homeId:"eng-pl-02",awayId:"eng-pl-01",date:"2026-08-15"};
 const playedLegacySchedule={date:"2026-08-20",seasonYear:2026,schedule:{...Object.fromEntries(world.leagues.map(league=>[league.id,[]])),"eng-pl":[playedLegacyFixture]}};
 scheduleContext.migrateLeagueSchedule(playedLegacySchedule);
+assert.equal(playedLegacySchedule.leagueScheduleVersion,3,"Played legacy schedules must also receive the new schema version without being reset.");
 assert.strictEqual(playedLegacySchedule.schedule["eng-pl"][0],playedLegacyFixture,"Played career schedules must never be reset during migration.");
 const expectedStart={
  "eng-pl":"2026-08-22","eng-ch":"2026-08-15","esp-1":"2026-08-15",
