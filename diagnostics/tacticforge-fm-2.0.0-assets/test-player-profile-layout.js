@@ -53,22 +53,40 @@ assert(!prepare.includes('tf-pitch-box top') && !prepare.includes('tf-pitch-box 
   'Generic .top/.bottom CSS classes must not be used by the mini pitch.');
 
 
-assert(prepare.includes('TF_PLAYER_PROFILE_PINNED_TABS_1'),
-  'The final pinned player-profile tab layout must be installed.');
-const pinnedTabsStartMarker = '/* TF_PLAYER_PROFILE_PINNED_TABS_1:';
-const pinnedTabsEndMarker = '/* End TF_PLAYER_PROFILE_PINNED_TABS_1. */';
+assert(prepare.includes('TF_PLAYER_PROFILE_PINNED_TABS_2'),
+  'The fixed player-profile tab dock must be installed.');
+const pinnedTabsStartMarker = '/* TF_PLAYER_PROFILE_PINNED_TABS_2:';
+const pinnedTabsEndMarker = '/* End TF_PLAYER_PROFILE_PINNED_TABS_2. */';
 const pinnedTabsAt = prepare.indexOf(pinnedTabsStartMarker);
 const pinnedTabsEnd = prepare.indexOf(pinnedTabsEndMarker, pinnedTabsAt);
 assert(pinnedTabsAt > readabilityAt && pinnedTabsEnd > pinnedTabsAt,
-  'The pinned tabs layout must override all earlier responsive tab offsets and have a complete CSS boundary.');
+  'The fixed tab dock must override earlier responsive styles and have a complete CSS boundary.');
 const pinnedTabsCss = prepare.slice(pinnedTabsAt, pinnedTabsEnd);
-assert(pinnedTabsCss.includes('position:sticky !important;') &&
-  pinnedTabsCss.includes('top:48px !important;'),
-  'Player profile tabs must stay sticky directly below the global topbar.');
+assert(pinnedTabsCss.includes('position:relative !important;') &&
+  pinnedTabsCss.includes('top:auto !important;'),
+  'The original tab strip must stay in normal document flow as a stable placeholder.');
+assert(pinnedTabsCss.includes('.tf-player-profile-tabs.tf-player-profile-tabs-fixed') &&
+  pinnedTabsCss.includes('position:fixed !important;') &&
+  pinnedTabsCss.includes('z-index:99997 !important;'),
+  'The portal tab dock must use fixed viewport positioning above profile content.');
 assert(pinnedTabsCss.includes('background:#091827 !important;') &&
-  pinnedTabsCss.includes('z-index:180 !important;'),
-  'The pinned tab rail must have an opaque surface and remain above scrolling cards.');
-assert(pinnedTabsCss.includes('scroll-margin-top:100px !important;'),
-  'Profile section anchors must clear the pinned tabs and topbar.');
+  pinnedTabsCss.includes('box-shadow:0 7px 14px rgba(0,0,0,.48) !important;'),
+  'The fixed tab dock must have an opaque surface and clear visual separation.');
+assert(prepare.includes('var dock = sourceTabs.cloneNode(true);') &&
+  prepare.includes('document.body.appendChild(dock);'),
+  'The fixed tab dock must be mounted outside the scrolling profile container.');
+assert(prepare.includes('document.addEventListener("scroll", refreshProfilePinnedTabs, true)') &&
+  prepare.includes('window.addEventListener("resize", refreshProfilePinnedTabs'),
+  'The fixed dock must follow scrolling and viewport changes.');
+assert(prepare.includes('nextDayRect.bottom + 8') &&
+  prepare.includes('dock.style.top = top + "px";') &&
+  prepare.includes('dock.style.left = left + "px";'),
+  'The fixed dock must align below the live global header and with the profile content column.');
+assert(prepare.includes('sourceTabs.style.visibility = "hidden";') &&
+  prepare.includes('target.style.scrollMarginTop = anchorOffset + "px";'),
+  'The in-flow placeholder must preserve layout and section links must clear the dock.');
+assert(prepare.includes('screen._tfPinnedTabsCleanup') &&
+  prepare.includes('screen._tfPinnedTabsCleanup();'),
+  'The fixed dock and scroll listeners must be disposed when the profile is rerendered or closed.');
 
 console.log('PLAYER PROFILE REFINEMENT TEST PASSED: readable FM layout, 0–20 attributes, roles, portrait slot and player style.');
