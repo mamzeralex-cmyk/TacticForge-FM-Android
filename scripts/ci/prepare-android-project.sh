@@ -1262,8 +1262,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     height: 17%;
     border: 1px solid rgba(225,245,233,.5);
   }
-  #tfPlayerProfileScreen .tf-pitch-box.top { top: 6px; border-top: 0; }
-  #tfPlayerProfileScreen .tf-pitch-box.bottom { bottom: 6px; border-bottom: 0; }
+  #tfPlayerProfileScreen .tf-pitch-box.is-top { top: 6px; border-top: 0; }
+  #tfPlayerProfileScreen .tf-pitch-box.is-bottom { bottom: 6px; border-bottom: 0; }
   #tfPlayerProfileScreen .tf-pitch-small-box {
     position: absolute;
     left: 39%;
@@ -1271,8 +1271,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     height: 8%;
     border: 1px solid rgba(225,245,233,.5);
   }
-  #tfPlayerProfileScreen .tf-pitch-small-box.top { top: 6px; border-top: 0; }
-  #tfPlayerProfileScreen .tf-pitch-small-box.bottom { bottom: 6px; border-bottom: 0; }
+  #tfPlayerProfileScreen .tf-pitch-small-box.is-top { top: 6px; border-top: 0; }
+  #tfPlayerProfileScreen .tf-pitch-small-box.is-bottom { bottom: 6px; border-bottom: 0; }
   #tfPlayerProfileScreen .tf-player-position-marker {
     position: absolute;
     z-index: 2;
@@ -8024,8 +8024,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         '<section class="tf-player-position-card" id="tf-profile-positions"><h3 class="tf-player-section-kicker">Позиции</h3>' +
           '<div class="tf-player-pitch" role="img" aria-label="Игровые позиции футболиста">' +
             '<div class="tf-pitch-halfway"></div><div class="tf-pitch-center"></div>' +
-            '<div class="tf-pitch-box top"></div><div class="tf-pitch-box bottom"></div>' +
-            '<div class="tf-pitch-small-box top"></div><div class="tf-pitch-small-box bottom"></div>' +
+            '<div class="tf-pitch-box is-top"></div><div class="tf-pitch-box is-bottom"></div>' +
+            '<div class="tf-pitch-small-box is-top"></div><div class="tf-pitch-small-box is-bottom"></div>' +
             positionMarkers +
           '</div><div class="tf-player-position-legend">' + positionLegend + '</div>' +
           '<div class="tf-player-profile-section-title tf-player-role-heading">Роли игрока</div>' +
