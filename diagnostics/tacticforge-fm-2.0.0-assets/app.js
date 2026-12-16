@@ -846,8 +846,16 @@ function advanceContinentalCupProgression(target){
      if(typeof worldNewsAdd==='function')worldNewsAdd({id:'continental-winner-'+cup.id+'-'+cup.seasonYear,date:target.date,type:'season',category:'КОНТИНЕНТАЛЬНЫЙ ТУРНИР',title:cup.name+': '+(club?club.name:'Победитель')+' — обладатель трофея',summary:(club?club.name:'Клуб')+' выиграл континентальный турнир TacticForge.'});
     }
    }else if(winners.length>=2){
-    const ordered=winners.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+b)),pairs=[];
-    for(let i=0;i<ordered.length;i+=2)if(ordered[i+1])pairs.push([ordered[i],ordered[i+1]]);
+    let pairs=[];
+    if(round.index===0&&winners.length===4){
+     // Preserve the quarter-final bracket: QF1 vs QF3, QF2 vs QF4.
+     pairs=[[winners[0],winners[2]],[winners[1],winners[3]]];
+    }else if(round.index===1&&winners.length===2){
+     pairs=[[winners[0],winners[1]]];
+    }else{
+     const ordered=winners.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+b));
+     for(let i=0;i<ordered.length;i+=2)if(ordered[i+1])pairs.push([ordered[i],ordered[i+1]]);
+    }
     makeContinentalCupRound(target,cup,pairs,round.index+1,addDays(round.date,28));
    }
   }
