@@ -957,10 +957,19 @@ function nextContinentalCupDate(target,teamIds,requestedDate){
 function makeContinentalGroupStage(target,cup,cupIndex){
  cup.groups=buildContinentalGroups(cup);cup.groupMatchdays=[];
  const seasonStart=String(cup.seasonYear)+'-07-01',current=String(target.date||seasonStart),midseason=current>seasonStart;
- const anchor=midseason?current:seasonStart,firstOffset=midseason?7+cupIndex*2:35+cupIndex*3,spacing=midseason?14:21;
+ const anchor=midseason?current:seasonStart,firstOffset=midseason?7+cupIndex*2:68,spacing=midseason?14:28;
+ const europeanDates=[
+  ['2026-09-08','2026-10-13','2026-11-24'],
+  ['2026-09-17','2026-10-22','2026-11-26'],
+  ['2026-09-17','2026-10-22','2026-11-26']
+ ][cupIndex]||null;
+ const europeanWeekday=cupIndex===0?2:4;
  const pairings=[[[0,3],[1,2]],[[0,2],[3,1]],[[0,1],[2,3]]];
  for(let matchdayIndex=0;matchdayIndex<3;matchdayIndex++){
-  const desired=addDays(anchor,firstOffset+matchdayIndex*spacing),date=nextContinentalCupDate(target,cup.teams,desired),matchIds=[];
+  const desired=!midseason&&Number(cup.seasonYear)===2026&&europeanDates
+   ?europeanDates[matchdayIndex]
+   :calendarShiftToWeekday(addDays(anchor,firstOffset+matchdayIndex*spacing),europeanWeekday);
+  const date=nextContinentalCupDate(target,cup.teams,desired),matchIds=[];
   cup.groups.forEach(group=>{const teams=group.teams;pairings[matchdayIndex].forEach((pair,pairIndex)=>{
    const homeId=teams[pair[0]],awayId=teams[pair[1]],home=clubById.get(homeId);if(!home||!clubById.has(awayId))return;
    const id=cup.id+'-'+cup.seasonYear+'-g'+group.id+'-m'+(matchdayIndex+1)+'-'+(pairIndex+1);
@@ -1024,7 +1033,7 @@ function advanceContinentalCupProgression(target){
    const qualifiedGroups=cup.groups.map(group=>{group.table=continentalGroupTable(target,cup,group);group.qualified=group.table.slice(0,2).map(row=>row.clubId);return group.qualified;});
    if(qualifiedGroups.some(group=>group.length!==2))return;
    const pairs=[[qualifiedGroups[0][0],qualifiedGroups[1][1]],[qualifiedGroups[1][0],qualifiedGroups[0][1]],[qualifiedGroups[2][0],qualifiedGroups[3][1]],[qualifiedGroups[3][0],qualifiedGroups[2][1]]];
-   cup.stage='knockout';cup.rounds=[];const lastDate=cup.groupMatchdays[cup.groupMatchdays.length-1].date;makeContinentalCupRound(target,cup,pairs,0,addDays(lastDate,21));
+   cup.stage='knockout';cup.rounds=[];const quarterFinalDate=calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-03-09',2);makeContinentalCupRound(target,cup,pairs,0,quarterFinalDate);
   }
   if(cup.stage==='knockout'){
    const round=cup.rounds[cup.roundIndex];if(!round||round.completed)return;
@@ -1048,7 +1057,7 @@ function advanceContinentalCupProgression(target){
      const ordered=winners.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+round.index+':'+b));
      for(let i=0;i<ordered.length;i+=2)if(ordered[i+1])pairs.push([ordered[i],ordered[i+1]]);
     }
-    makeContinentalCupRound(target,cup,pairs,round.index+1,addDays(round.date,28));
+    const nextRoundDate=round.index===0?calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-04-13',2):calendarShiftToWeekday(String(Number(cup.seasonYear)+1)+'-05-19',3);makeContinentalCupRound(target,cup,pairs,round.index+1,nextRoundDate);
    }
   }
  });
