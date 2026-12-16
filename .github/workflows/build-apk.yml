@@ -66,6 +66,8 @@ jobs:
           node diagnostics/recovered-2.5.1/tests/test-prematch-lineup.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/app.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-domestic-cups.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/index.html
           node --check diagnostics/recovered-2.5.1/assets/tf-player-cards.js
@@ -179,6 +181,8 @@ jobs:
           grep -q 'data-table-view="leagues"' "$ASSETS_DIR/index.html"
           grep -q 'data-table-view="cups"' "$ASSETS_DIR/index.html"
           grep -q 'id="tableCupsPanel"' "$ASSETS_DIR/index.html"
+          grep -q 'id="tableContinentalPanel"' "$ASSETS_DIR/index.html"
+          grep -q 'function ensureContinentalCupState' "$ASSETS_DIR/app.js"
           grep -q 'function handleTableTabKeydown(event)' "$ASSETS_DIR/app.js"
           node --check "$ASSETS_DIR/app.js"
           grep -q 'function ensureNationalCupState' "$ASSETS_DIR/app.js"
