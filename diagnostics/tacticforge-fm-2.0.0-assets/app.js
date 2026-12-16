@@ -129,7 +129,7 @@ function makeSchedule(league,seasonStart,notBefore){
  }
  const midweekRounds=new Set(),restWeekRounds=new Set(),fixedMidweekDates={};
  if(leagueId==="eng-pl"){
-  [3,8,13,18,23,28,33,38,43].forEach(r=>midweekRounds.add(r));
+  [3].forEach(r=>midweekRounds.add(r));
  }else if(leagueId==="eng-ch"){
   [3,5,7,10,13,16,19,22,25,28,31,35,39].forEach(r=>midweekRounds.add(r));
  }else if(leagueId==="esp-1"){
