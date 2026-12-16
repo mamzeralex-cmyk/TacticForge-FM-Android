@@ -112,7 +112,7 @@ function leagueScheduleBreak(date,countryCode,seasonYear){
  if(countryCode==="GER"&&date>=year+"-12-21"&&date<=(year+1)+"-01-07")return true;
  if(countryCode==="FRA"&&date>=year+"-12-14"&&date<=(year+1)+"-01-02")return true;
  if(countryCode==="ESP"&&date>=year+"-12-20"&&date<=(year+1)+"-01-02")return true;
- if(countryCode==="ITA"&&date>=year+"-12-26"&&date<=year+"-12-27")return true;
+ if(countryCode==="ITA"&&date>=year+"-12-24"&&date<=(year+1)+"-01-03")return true;
  return false;
 }
 function makeSchedule(league,seasonStart,notBefore){
