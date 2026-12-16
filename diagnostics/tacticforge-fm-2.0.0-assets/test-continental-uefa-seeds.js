@@ -120,7 +120,7 @@ for(const id of keys){
 }
 assert.equal(all.size,48,"The three competitions must have 48 unique clubs in total.");
 assert(source.includes("target.continentalSeedVersion=CONTINENTAL_SEED_VERSION"),"The seed version must be persisted.");
-assert(source.includes("if(hasCurrentSeason&&year===2026")&&source.includes("!hasPlayedContinentalMatch"),
+assert(source.includes("if(hasCurrentSeason&&((year===2026")&&source.includes("!hasPlayedContinentalMatch"),
  "Unplayed legacy 2026/27 saves must be migrated to the curated entrants.");
 assert(source.includes("european.value='uefa-pool'"),"The clubs screen must expose the European club pool.");
 assert(source.includes("Только еврокубки"),"European-only teams must not be selectable as domestic career clubs.");
