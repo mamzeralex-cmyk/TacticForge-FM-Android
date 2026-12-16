@@ -109,7 +109,7 @@ function leagueScheduleBreak(date,countryCode,seasonYear){
  const year=Number(seasonYear)||Number(date.slice(0,4));
  const fixed=[[year+"-09-21",year+"-10-06"],[year+"-11-09",year+"-11-17"],[(year+1)+"-03-22",(year+1)+"-03-30"]];
  if(fixed.some(range=>date>=range[0]&&date<=range[1]))return true;
- if(countryCode==="GER"&&date>=year+"-12-20"&&date<=(year+1)+"-01-15")return true;
+ if(countryCode==="GER"&&date>=year+"-12-24"&&date<=(year+1)+"-01-07")return true;
  if(["ESP","ITA","FRA"].includes(countryCode)&&date>=year+"-12-21"&&date<=(year+1)+"-01-03")return true;
  return false;
 }
@@ -118,14 +118,15 @@ function makeSchedule(league,seasonStart){
  if(n<2)return [];
  if(n%2)arr.push(null);
  const count=arr.length,roundCount=count-1,totalRounds=roundCount*2,year=Number(String(seasonStart).slice(0,4)),countryCode=league.countryCode||"";
- let firstDate=year+"-08-01",weekday=new Date(firstDate+"T12:00:00Z").getUTCDay();
+ const seasonStartDay=n>=22?8:n>=20?15:22;
+ let firstDate=year+"-08-"+String(seasonStartDay).padStart(2,"0"),weekday=new Date(firstDate+"T12:00:00Z").getUTCDay();
  if(weekday!==6)firstDate=addDays(firstDate,(6-weekday+7)%7);
- if(firstDate<year+"-08-07")firstDate=addDays(firstDate,7);
+ 
  const roundDates=[];
  let cursor=firstDate,previousWeekday=6;
  for(let r=0;r<totalRounds;r++){
   if(r>0){
-   const midweek=n>=22&&r%10===5;
+   const midweek=(n>=22&&r%5===4)||(n===20&&(countryCode==="ENG"?r===18:r===9||r===28))||(n===18&&(r===7||r===22));
    cursor=addDays(cursor,midweek?(previousWeekday===6?3:4):(previousWeekday===2?4:7));
   }
   let guard=0;
