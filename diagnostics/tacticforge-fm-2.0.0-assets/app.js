@@ -582,10 +582,19 @@ function trainingWeekStart(date){
   const day=new Date(date+'T12:00:00Z').getUTCDay();
   return addDays(date,-((day+6)%7));
 }
+function hasManagedFixtureOnDate(date){
+  const managedId=state.managedClubId;
+  if(!managedId)return false;
+  return Object.values(state.schedule||{}).some(function(fixtures){
+    return Array.isArray(fixtures)&&fixtures.some(function(match){
+      return match&&match.date===date&&(match.homeId===managedId||match.awayId===managedId);
+    });
+  });
+}
 function processTraining(date){
   ensureTrainingState();
   const day=new Date(date+'T12:00:00Z').getUTCDay();
-  if(day===0||day===6||state.training.lastSessionDate===date)return 0;
+  if(day===0||day===6||state.training.lastSessionDate===date||hasManagedFixtureOnDate(date))return 0;
   const dayIndex=day-1;
   const teamFocus=state.training.weekPlan[dayIndex]||TRAINING_DEFAULT_PLAN[dayIndex];
   const intensity=state.training.intensity||'normal';
@@ -1199,17 +1208,25 @@ function calendarMatches(filter){
   return false;
  });
 }
+function calendarSelectionForMonth(events,month,currentDate,selectedDate){
+ if(selectedDate&&String(selectedDate).startsWith(month))return String(selectedDate);
+ const dates=(events||[]).map(match=>String(match&&match.date||'')).filter(date=>date.startsWith(month)).sort();
+ const current=String(currentDate||'');
+ return dates.find(date=>!current||date>=current)||dates[0]||(current.startsWith(month)?current:month+'-01');
+}
 function renderCalendar(){
  calendarFilterOptions();
  const [y,m]=calendarMonth.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),offset=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate(),filter=calendarFilterValue();
  $('monthLabel').textContent=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
  $('calendarHead').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<div class="cal-head">'+x+'</div>').join('');
- const events=calendarMatches(filter).filter(match=>String(match.date).startsWith(calendarMonth)),byDate={};
+ const events=calendarMatches(filter).filter(match=>String(match.date).startsWith(calendarMonth));
+ calendarSelectedDate=calendarSelectionForMonth(events,calendarMonth,state.date,calendarSelectedDate);
+ const byDate={};
  events.forEach(match=>{(byDate[match.date]||(byDate[match.date]=[])).push(match);});
  let cells='';
  for(let i=0;i<offset;i++)cells+='<div class="cal-cell cal-empty"></div>';
  for(let d=1;d<=days;d++){
-  const date=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),matches=byDate[date]||[],today=state.date===date,wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5,focus=training?state.training.weekPlan[wd-1]:'';
+  const date=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),matches=byDate[date]||[],today=state.date===date,wd=new Date(date+'T12:00:00Z').getUTCDay(),matchday=hasManagedFixtureOnDate(date),training=wd>=1&&wd<=5&&!matchday,focus=training?state.training.weekPlan[wd-1]:'';
   const leagueCount=matches.filter(match=>match.competitionType!=='domestic-cup'&&match.competitionType!=='continental-cup').length,cupCount=matches.length-leagueCount,managed=matches.some(match=>match.homeId===state.managedClubId||match.awayId===state.managedClubId);
   cells+='<button type="button" class="cal-cell cal-day '+(today?'today ':'')+(calendarSelectedDate===date?'selected ':'')+(matches.length?'has-matches':'')+'" data-date="'+date+'">'+
    '<span class="n">'+d+'</span>'+
@@ -1221,13 +1238,12 @@ function renderCalendar(){
  }
  $('calendarGrid').innerHTML=cells;
  document.querySelectorAll('#calendarGrid [data-date]').forEach(el=>el.onclick=()=>{calendarSelectedDate=el.dataset.date;renderCalendar();renderDayEvents(calendarSelectedDate);});
- if(!calendarSelectedDate||!calendarSelectedDate.startsWith(calendarMonth))calendarSelectedDate=state.date.startsWith(calendarMonth)?state.date:y+'-'+String(m).padStart(2,'0')+'-01';
  renderDayEvents(calendarSelectedDate);
 }
 function renderDayEvents(date){
  calendarSelectedDate=date;
  const filter=calendarFilterValue(),found=calendarMatches(filter).filter(match=>match.date===date).sort((a,b)=>String(a.kickoff||'15:00').localeCompare(String(b.kickoff||'15:00'))||String(a.competitionId||a.leagueId).localeCompare(String(b.competitionId||b.leagueId)));
- const note=state.calendarNotes.filter(item=>item.date===date),wd=new Date(date+'T12:00:00Z').getUTCDay(),training=wd>=1&&wd<=5;
+ const note=state.calendarNotes.filter(item=>item.date===date),wd=new Date(date+'T12:00:00Z').getUTCDay(),matchday=hasManagedFixtureOnDate(date),training=wd>=1&&wd<=5&&!matchday;
  const fixtureRows=found.map(match=>{
   const home=clubById.get(match.homeId),away=clubById.get(match.awayId),isManaged=match.homeId===state.managedClubId||match.awayId===state.managedClubId;
   const type=match.competitionType==='continental-cup'?'Еврокубок':match.competitionType==='domestic-cup'?'Национальный кубок':'Чемпионат';
@@ -1237,7 +1253,7 @@ function renderDayEvents(date){
    '<div class="tf-calendar-fixture-result">'+(match.played?esc(match.homeGoals+':'+match.awayGoals):'Предстоящий матч')+'</div>'+
    '<div class="tf-calendar-fixture-competition">'+esc(fixtureCompetitionName(match))+(match.roundName?' · '+esc(match.roundName):'')+'</div></div>';
  }).join('');
- const trainingRow=training?'<div class="tf-calendar-training"><span>🏃 Тренировка</span><strong>'+esc(trainingFocusLabel(state.training.weekPlan[wd-1]))+'</strong><small>Нагрузка: '+esc(({light:'лёгкая',normal:'обычная',high:'высокая'}[state.training.intensity]||'обычная'))+'</small></div>':'';
+ const trainingRow=training?'<div class="tf-calendar-training"><span>🏃 Тренировка</span><strong>'+esc(trainingFocusLabel(state.training.weekPlan[wd-1]))+'</strong><small>Нагрузка: '+esc(({light:'лёгкая',normal:'обычная',high:'высокая'}[state.training.intensity]||'обычная'))+'</small></div>':matchday?'<div class="tf-calendar-training tf-calendar-matchday"><span>⚽ Игровой день</span><strong>Обычная тренировка не проводится</strong></div>':'';
  $('dayEvents').innerHTML='<div class="tf-calendar-day-head"><h3>'+esc(fmtDate(date))+'</h3><span>'+found.length+' матч(ей)</span></div>'+
   (fixtureRows||'<div class="empty">На эту дату матчей по выбранному фильтру нет.</div>')+trainingRow+
   note.map(item=>'<div class="notice">'+esc(item.text)+'</div>').join('');
