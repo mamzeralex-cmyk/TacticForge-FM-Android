@@ -253,21 +253,6 @@ assert(goalPayload, 'The goal must emit a presentation event.');
 assert.equal(goalPayload.side, 'home');
 assert.equal(goalPayload.celebrationDuration, 4.8);
 
-const joiningPlayer = goalEngine.getPlayerById(goalEngine.goalCelebration.participantIds[1]);
-const joinDistanceBefore = Math.hypot(
-  joiningPlayer.targetX - joiningPlayer.x,
-  joiningPlayer.targetY - joiningPlayer.y
-);
-goalEngine.update(0.05);
-const joinDistanceAfter = Math.hypot(
-  joiningPlayer.targetX - joiningPlayer.x,
-  joiningPlayer.targetY - joiningPlayer.y
-);
-assert(joinDistanceAfter < joinDistanceBefore,
-  'Teammate markers must visibly move toward the scorer during the celebration.');
-assert.equal(goalEngine.matchSeconds, matchTimeBeforeGoal,
-  'The match clock must remain frozen while the goal celebration is active.');
-
 const goalFx = fakeWindow.TacticForgeMatchFX.attach(goalEngine, { showTicker: false });
 goalFx.pushFx(goalPayload);
 goalFx.draw();
@@ -282,11 +267,29 @@ assert.equal(goalFx.effects[0].ttl, 4.8,
 assert.equal(goalFx.effects[0].age, 0,
   'The goal overlay must start at the beginning of the on-pitch celebration.');
 
-// Simulate four 50 ms physics slices: equivalent to one 200 ms frame at 4x.
+const joiningPlayer = goalEngine.getPlayerById(goalEngine.goalCelebration.participantIds[1]);
+const joinDistanceBefore = Math.hypot(
+  joiningPlayer.targetX - joiningPlayer.x,
+  joiningPlayer.targetY - joiningPlayer.y
+);
+goalEngine.update(0.05);
+goalFx.update(0);
+const joinDistanceAfter = Math.hypot(
+  joiningPlayer.targetX - joiningPlayer.x,
+  joiningPlayer.targetY - joiningPlayer.y
+);
+assert(joinDistanceAfter < joinDistanceBefore,
+  'Teammate markers must visibly move toward the scorer during the celebration.');
+assert.equal(goalEngine.matchSeconds, matchTimeBeforeGoal,
+  'The match clock must remain frozen while the goal celebration is active.');
+assert.equal(goalFx.effects[0].age, 0.05,
+  'Goal presentation must advance by the first simulated 50 ms step.');
+
+// Simulate four additional 50 ms physics slices: equivalent to one 200 ms frame at 4x.
 // Presentation age must follow simulation time, not the wall-clock delta.
 for (let frame = 0; frame < 4; frame += 1) goalEngine.update(0.05);
 goalFx.update(0);
-assert(Math.abs(goalFx.effects[0].age - 0.20) < 0.000001,
+assert(Math.abs(goalFx.effects[0].age - 0.25) < 0.000001,
   'Goal effects must advance by simulated time when match speed is 4x.');
 
 // A pause can still trigger a redraw/update, but must not advance the goal scene.
