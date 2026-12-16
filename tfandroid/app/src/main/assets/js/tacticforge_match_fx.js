@@ -26,7 +26,7 @@
     this.ctx = this.canvas.getContext("2d");
     this.options = Object.assign({
       duration: 0.72,
-      goalDuration: 3.15,
+      goalDuration: 4.8,
       showTicker: true,
       tickerId: "tfLiveTicker"
     }, options || {});
@@ -113,8 +113,10 @@
     if (!payload || !payload.type) return;
     var requestedGoalDuration = Number(payload.celebrationDuration);
     var ttl = payload.type === "goal"
-      ? clamp(isFinite(requestedGoalDuration) && requestedGoalDuration > 0
-          ? requestedGoalDuration : this.options.goalDuration, 2.8, 4.0)
+      ? clamp(Math.max(
+          isFinite(requestedGoalDuration) && requestedGoalDuration > 0 ? requestedGoalDuration : 0,
+          this.options.goalDuration
+        ), 4.8, 5.8)
       : this.options.duration;
     this.effects.push({
       type: String(payload.type),
@@ -217,57 +219,147 @@
           if (!player) return;
           var playerX = engine.flipHorizontal ? width - player.x : player.x;
           ctx.beginPath();
-          ctx.arc(playerX, player.y, 18 + pulse * 4 + (index === 0 ? 3 : 0), 0, Math.PI * 2);
+          ctx.arc(playerX, player.y, 22 + pulse * 8 + (index === 0 ? 5 : 0), 0, Math.PI * 2);
           ctx.strokeStyle = index === 0
-            ? "rgba(255,222,128," + (alpha * 0.92) + ")"
-            : "rgba(255,255,255," + (alpha * 0.62) + ")";
-          ctx.lineWidth = index === 0 ? 2.8 : 1.7;
+            ? "rgba(255,222,128," + (alpha * 1.0) + ")"
+            : "rgba(255,255,255," + (alpha * 0.88) + ")";
+          ctx.lineWidth = index === 0 ? 4.2 : 2.8;
           ctx.stroke();
         });
 
-        var burstAlpha = clamp(1 - effect.age / 1.35, 0, 1);
+        var teamColor = engine.teamColors && engine.teamColors[effect.side]
+          ? engine.teamColors[effect.side] : "#e8bd62";
+        var flashAlpha = clamp(1 - effect.age / 0.42, 0, 1) * 0.20;
+        if (flashAlpha > 0 && typeof ctx.fillRect === "function") {
+          ctx.save();
+          ctx.globalAlpha = flashAlpha;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
+
+        // A broad light bloom and stadium fascia pulse make the goal readable
+        // even on a small phone display.
+        var bloomAlpha = clamp(1 - effect.age / 1.65, 0, 1) * 0.36;
+        if (bloomAlpha > 0 && typeof ctx.createRadialGradient === "function") {
+          ctx.save();
+          var bloom = ctx.createRadialGradient(effect.x, effect.y, 10, effect.x, effect.y, Math.max(width, height) * 0.46);
+          bloom.addColorStop(0, "rgba(255,231,151,.62)");
+          bloom.addColorStop(0.34, "rgba(255,196,86,.18)");
+          bloom.addColorStop(1, "rgba(255,196,86,0)");
+          ctx.globalAlpha = bloomAlpha;
+          ctx.fillStyle = bloom;
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
+        var fasciaAlpha = clamp(1 - effect.age / 1.8, 0, 1) * 0.9;
+        if (fasciaAlpha > 0) {
+          ctx.save();
+          ctx.globalAlpha = fasciaAlpha;
+          ctx.fillStyle = teamColor;
+          ctx.fillRect(0, 0, width, 5);
+          ctx.fillRect(0, height - 5, width, 5);
+          ctx.restore();
+        }
+
+        var burstAlpha = clamp(1 - effect.age / 1.9, 0, 1);
         if (burstAlpha > 0 && typeof ctx.fillRect === "function") {
           ctx.save();
           ctx.globalAlpha = burstAlpha;
-          for (var spark = 0; spark < 14; spark++) {
-            var angle = spark * (Math.PI * 2 / 14) + effect.age * 1.7;
-            var distance = 20 + Math.min(effect.age, 0.9) * (48 + (spark % 3) * 7);
+          for (var spark = 0; spark < 38; spark++) {
+            var angle = spark * 2.399963 + effect.age * 1.1;
+            var spread = clamp(effect.age / 1.25, 0, 1);
+            var distance = 14 + spread * (46 + (spark % 7) * 13);
             var sparkX = effect.x + Math.cos(angle) * distance;
-            var sparkY = effect.y + Math.sin(angle) * distance * 0.62;
-            ctx.fillStyle = spark % 3 === 0 ? "#fff0b0" : "#e8bd62";
-            ctx.fillRect(sparkX - 2, sparkY - 2, 4, 4);
+            var sparkY = effect.y + Math.sin(angle) * distance * 0.68 + spread * spread * 18;
+            var sparkSize = 2 + (spark % 3);
+            ctx.fillStyle = spark % 4 === 0 ? teamColor : (spark % 3 === 0 ? "#fff0b0" : "#e8bd62");
+            ctx.fillRect(sparkX - sparkSize / 2, sparkY - sparkSize / 2, sparkSize, sparkSize);
           }
           ctx.restore();
         }
       }
     });
 
-    var goal = this.effects.length ? this.effects[this.effects.length - 1] : null;
-    if (goal && goal.type === "goal") {
-      var fade = clamp(1 - goal.age / goal.ttl, 0, 1);
-      var boxWidth = Math.min(280, width * 0.42);
-      var boxHeight = goal.playerName ? 64 : 44;
-      var x = (width - boxWidth) / 2;
-      var y = height * 0.16;
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = "rgba(8,18,29,.88)";
-      ctx.fillRect(x, y, boxWidth, boxHeight);
-      ctx.strokeStyle = "#f4c85a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, boxWidth, boxHeight);
-      ctx.fillStyle = "#ffdf83";
-      ctx.font = "950 23px Arial";
+    var goal = null;
+    for (var goalIndex = 0; goalIndex < this.effects.length; goalIndex += 1) {
+      if (this.effects[goalIndex].type === "goal") goal = this.effects[goalIndex];
+    }
+    if (goal && typeof goal.x === "number" && typeof goal.y === "number") {
+      var goalFade = clamp(Math.min(
+        1,
+        (goal.ttl - goal.age) / 0.72
+      ), 0, 1);
+      var intro = clamp(goal.age / 0.30, 0, 1);
+      var teamAccent = engine.teamColors && engine.teamColors[goal.side]
+        ? engine.teamColors[goal.side] : "#e8bd62";
+      var boxWidth = Math.min(560, width * 0.70);
+      var boxHeight = Math.min(116, height * 0.29);
+      var boxX = (width - boxWidth) / 2;
+      var boxY = Math.max(12, height * 0.085 - (1 - intro) * 28);
+      var scoreText = engine.score
+        ? String(engine.score.home) + " : " + String(engine.score.away)
+        : "";
+      var minuteText = typeof engine.getMinute === "function"
+        ? String(engine.getMinute()) + "' МИН"
+        : "МАТЧ";
+      ctx.save();
+      ctx.globalAlpha = goalFade;
+
+      // Shadow + cinematic dark glass panel.
+      ctx.fillStyle = "rgba(0,0,0,.42)";
+      ctx.fillRect(boxX - 5, boxY + 7, boxWidth + 10, boxHeight + 4);
+      var panelGradient = typeof ctx.createLinearGradient === "function"
+        ? ctx.createLinearGradient(boxX, boxY, boxX + boxWidth, boxY + boxHeight)
+        : null;
+      if (panelGradient) {
+        panelGradient.addColorStop(0, "rgba(5,16,30,.97)");
+        panelGradient.addColorStop(0.52, "rgba(13,25,42,.96)");
+        panelGradient.addColorStop(1, "rgba(5,16,30,.97)");
+        ctx.fillStyle = panelGradient;
+      } else {
+        ctx.fillStyle = "rgba(5,16,30,.97)";
+      }
+      ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+      ctx.strokeStyle = teamAccent;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+      ctx.fillStyle = teamAccent;
+      ctx.fillRect(boxX, boxY, 8, boxHeight);
+      ctx.fillRect(boxX + boxWidth - 8, boxY, 8, boxHeight);
+
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("ГОЛ!", width / 2, y + 19);
-      if (goal.playerName) {
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 11px Arial";
-        ctx.fillText(goal.playerName, width / 2, y + 37);
-        ctx.fillStyle = "rgba(255,237,192,.88)";
-        ctx.font = "bold 8px Arial";
-        ctx.fillText("КОМАНДНОЕ ПРАЗДНОВАНИЕ", width / 2, y + 53);
-      }
+      ctx.fillStyle = "rgba(255,226,145,.96)";
+      ctx.font = "bold 11px Arial";
+      ctx.fillText("ГОЛ  •  " + minuteText, boxX + boxWidth * 0.50, boxY + 17);
+
+      ctx.fillStyle = "#fff2c4";
+      ctx.font = "900 38px Arial";
+      ctx.fillText("ГОЛ!", boxX + boxWidth * 0.25, boxY + 53);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px Arial";
+      ctx.fillText(goal.playerName || "Автор гола", boxX + boxWidth * 0.25, boxY + 84);
+
+      ctx.fillStyle = "rgba(255,255,255,.72)";
+      ctx.font = "bold 9px Arial";
+      ctx.fillText(goal.side === "home" ? "ХОЗЯЕВА" : "ГОСТИ", boxX + boxWidth * 0.25, boxY + 103);
+
+      ctx.strokeStyle = "rgba(255,255,255,.24)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(boxX + boxWidth * 0.52, boxY + 25);
+      ctx.lineTo(boxX + boxWidth * 0.52, boxY + boxHeight - 18);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255,226,145,.9)";
+      ctx.font = "bold 10px Arial";
+      ctx.fillText("НОВЫЙ СЧЁТ", boxX + boxWidth * 0.76, boxY + 34);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 34px Arial";
+      ctx.fillText(scoreText, boxX + boxWidth * 0.76, boxY + 69);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -293,6 +385,6 @@
   global.TacticForgeMatchFX = {
     MatchFX: MatchFX,
     attach: attach,
-    version: "1.1.0-circle-celebration"
+    version: "1.2.0-goal-cinema"
   };
 })(typeof window !== "undefined" ? window : globalThis);
