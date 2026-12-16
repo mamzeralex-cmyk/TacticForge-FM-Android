@@ -27,7 +27,7 @@ const definitions=source.slice(start,end);
 const names=[
  "nationalCupRoundName","makeNationalCupRound","ensureNationalCupState",
  "buildContinentalPreviousRankings","continentalLeagueOrder","continentalCupEntrants","buildContinentalGroups",
- "nextContinentalCupDate","makeContinentalGroupStage","continentalGroupTable","continentalRoundName",
+ "nextContinentalCupDate","calendarShiftToWeekday","makeContinentalGroupStage","continentalGroupTable","continentalRoundName",
  "makeContinentalCupRound","ensureContinentalCupState","finalizeContinentalCupFixture",
  "awardTrophy","advanceNationalCupProgression","advanceContinentalCupProgression",
  "cupForFixture","leagueBrandName","fixtureCompetitionName"
