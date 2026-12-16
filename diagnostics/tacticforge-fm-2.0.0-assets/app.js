@@ -8,19 +8,19 @@ const nations={ENG:['Англия','Шотландия','Уэльс','Ирлан
 const posSets=[['GK'],['RB','CB','LB'],['CB','DM'],['LB','LM'],['RB','RM'],['DM','CM'],['CM','AM'],['CM','DM'],['AM','LW','RW'],['RW','ST'],['LW','ST'],['ST','CF']];
 
 const NATIONAL_CUP_CATALOG=[
-{id:'cup-eng',name:'English National Cup',countryCode:'ENG',country:'Англия',trophy:'TacticForge English National Cup Trophy',design:'Серебряная чаша с тёмно-синим основанием и геометрической гравировкой'},
-{id:'cup-esp',name:'Spanish National Cup',countryCode:'ESP',country:'Испания',trophy:'TacticForge Spanish National Cup Trophy',design:'Узкий серебряный кубок с сапфировыми вставками'},
-{id:'cup-ger',name:'German National Cup',countryCode:'GER',country:'Германия',trophy:'TacticForge German National Cup Trophy',design:'Стальная чаша с рельефным восьмиугольным орнаментом'},
-{id:'cup-ita',name:'Italian National Cup',countryCode:'ITA',country:'Италия',trophy:'TacticForge Italian National Cup Trophy',design:'Высокий полированный кубок с гранёной ножкой'},
-{id:'cup-fra',name:'French National Cup',countryCode:'FRA',country:'Франция',trophy:'TacticForge French National Cup Trophy',design:'Серебряный кубок с лаконичной золотой окантовкой'}
+{id:'cup-eng',name:'TacticForge · Национальный кубок Англии',countryCode:'ENG',country:'Англия',trophy:'Оригинальный трофей TacticForge · Англия',design:'Серебряная чаша с тёмно-синим основанием и геометрической гравировкой'},
+{id:'cup-esp',name:'TacticForge · Национальный кубок Испании',countryCode:'ESP',country:'Испания',trophy:'Оригинальный трофей TacticForge · Испания',design:'Узкий серебряный кубок с сапфировыми вставками'},
+{id:'cup-ger',name:'TacticForge · Национальный кубок Германии',countryCode:'GER',country:'Германия',trophy:'Оригинальный трофей TacticForge · Германия',design:'Стальная чаша с рельефным восьмиугольным орнаментом'},
+{id:'cup-ita',name:'TacticForge · Национальный кубок Италии',countryCode:'ITA',country:'Италия',trophy:'Оригинальный трофей TacticForge · Италия',design:'Высокий полированный кубок с гранёной ножкой'},
+{id:'cup-fra',name:'TacticForge · Национальный кубок Франции',countryCode:'FRA',country:'Франция',trophy:'Оригинальный трофей TacticForge · Франция',design:'Серебряный кубок с лаконичной золотой окантовкой'}
 ];
 const LEAGUE_BRANDING={
-'eng-pl':{name:'English Premier Division',trophy:'TacticForge English Premier Division Trophy'},
-'eng-ch':{name:'English Second Division',trophy:'TacticForge English Second Division Trophy'},
-'esp-1':{name:'Spanish First Division',trophy:'TacticForge Spanish First Division Trophy'},
-'ger-1':{name:'German First Division',trophy:'TacticForge German First Division Trophy'},
-'ita-1':{name:'Italian First Division',trophy:'TacticForge Italian First Division Trophy'},
-'fra-1':{name:'French First Division',trophy:'TacticForge French First Division Trophy'}
+'eng-pl':{name:'Премьер-дивизион Англии',trophy:'Трофей TacticForge · Премьер-дивизион Англии'},
+'eng-ch':{name:'Второй дивизион Англии',trophy:'Трофей TacticForge · Второй дивизион Англии'},
+'esp-1':{name:'Первый дивизион Испании',trophy:'Трофей TacticForge · Испания'},
+'ger-1':{name:'Первый дивизион Германии',trophy:'Трофей TacticForge · Германия'},
+'ita-1':{name:'Первый дивизион Италии',trophy:'Трофей TacticForge · Италия'},
+'fra-1':{name:'Первый дивизион Франции',trophy:'Трофей TacticForge · Франция'}
 };
 
 const rand=(seed)=>{let x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)};
@@ -655,7 +655,7 @@ function nextMatch(){
 }
 function sortedTable(leagueId){return Object.entries(state.standings[leagueId]||{}).map(([id,s])=>({clubId:id,...s,gd:s.gf-s.ga})).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf)}
 
-function nationalCupRoundName(n){if(n===2)return 'Финал';if(n<=4)return 'Полуфинал';if(n<=8)return 'Четвертьфинал';if(n>=32)return 'Первый раунд';return 'Раунд '+Math.max(1,Math.ceil(Math.log2(n/2)))}
+function nationalCupRoundName(n,index){if(n<=2)return 'Финал';if(n<=4)return 'Полуфинал';if(n<=8)return 'Четвертьфинал';if(n<=16)return 'Раунд 1/8 финала';if(index===0)return 'Первый раунд';return 'Раунд '+(Number(index)+1)}
 function makeNationalCupRound(target,cup,entrants,roundIndex,requestedDate){
  const valid=(entrants||[]).filter(id=>clubById.has(id));if(valid.length<2)return false;
  const ordered=valid.slice().sort((a,b)=>hash(cup.id+':'+cup.seasonYear+':'+roundIndex+':'+a)-hash(cup.id+':'+cup.seasonYear+':'+roundIndex+':'+b));
@@ -664,8 +664,8 @@ function makeNationalCupRound(target,cup,entrants,roundIndex,requestedDate){
  while(guard<14&&Object.values(target.schedule||{}).flat().some(m=>m.date===date&&(valid.includes(m.homeId)||valid.includes(m.awayId)))){date=addDays(date,1);guard++}
  const matchIds=[];
  for(let i=0;i<ordered.length;i+=2){const homeId=ordered[i],awayId=ordered[i+1],home=clubById.get(homeId),id=cup.id+'-'+cup.seasonYear+'-r'+(roundIndex+1)+'-'+(i/2+1);
-  target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'domestic-cup',roundIndex,roundName:nationalCupRoundName(valid.length),homeId,awayId,date,played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id)}
- cup.rounds.push({index:roundIndex,name:nationalCupRoundName(valid.length),date,entrants:valid.slice(),byeIds:byes,matchIds,completed:false});cup.roundIndex=roundIndex;return true;
+  target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'domestic-cup',roundIndex,roundName:nationalCupRoundName(valid.length,roundIndex),homeId,awayId,date,played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id)}
+ cup.rounds.push({index:roundIndex,name:nationalCupRoundName(valid.length,roundIndex),date,entrants:valid.slice(),byeIds:byes,matchIds,completed:false});cup.roundIndex=roundIndex;return true;
 }
 function ensureNationalCupState(target){
  if(!target||!target.schedule)return false;if(!Array.isArray(target.trophyCabinet))target.trophyCabinet=[];
