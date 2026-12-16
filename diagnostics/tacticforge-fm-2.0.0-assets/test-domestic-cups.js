@@ -102,7 +102,7 @@ assert.equal(finalCup.championId,final.winnerId,'Final winner must be advanced a
 assert.equal(legacyState.trophyCabinet.length,1,'The champion must be added to the trophy cabinet.');
 assert.equal(legacyState.trophyCabinet[0].trophy,'TacticForge Test Cup Trophy');
 assert(world.leagues.every(l=>!['Premier League','La Liga','Bundesliga','Serie A','Ligue 1','Championship'].includes(l.name)));
-assert(world.clubs.every(c=>world.leagues.some(l=>l.id===c.leagueId&&l.name===c.league)));
+assert(world.clubs.every(c=>c.continentalOnly===true?(c.leagueId==='uefa-pool'&&c.league==='Континентальные турниры'):world.leagues.some(l=>l.id===c.leagueId&&l.name===c.league)));
 console.log('DOMESTIC CUP TESTS PASSED',JSON.stringify({
  cups:cupSummary,
  legacyMigration:'preserves existing league fixtures',
