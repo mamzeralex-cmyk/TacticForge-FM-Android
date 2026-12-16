@@ -110,6 +110,15 @@ vm.runInContext("ensureContinentalCupState(state)",context);
 assert.equal(legacyState.schedule["eng-pl"][0],existingFixture,"Migration must preserve all existing league fixtures.");
 assert.equal(legacyState.continentalCups.length,3,"Existing saves must receive the three continental competitions.");
 assert.equal(legacyState.continentalCompetitionSeason,2026);
+assert(legacyState.continentalCups.every(cup=>(legacyState.schedule[cup.id]||[]).every(match=>match.date>=legacyState.date)),
+ "A migrated career must never receive continental fixtures dated in the past.");
+const lateState={date:"2027-06-01",seasonYear:2026,clubs,standings:state.standings,schedule:{"eng-pl":[]},trophyCabinet:[],continentalCups:null,continentalCompetitionSeason:0};
+context.state=lateState;
+vm.runInContext("ensureContinentalCupState(state)",context);
+assert.equal(lateState.continentalCups.length,0,"Do not start a new continental tournament too late to finish before season rollover.");
+lateState.date="2027-06-30";lateState.seasonYear=2027;lateState.continentalCups=[];lateState.continentalCompetitionSeason=0;
+vm.runInContext("ensureContinentalCupState(state)",context);
+assert.equal(lateState.continentalCups.length,3,"The competitions must initialise normally at the next season rollover.");
 const snapshot=vm.runInContext("buildContinentalPreviousRankings(state)",context);
 assert(world.leagues.every(league=>Array.isArray(snapshot[league.id])),"Previous domestic placements must be retained for next-season qualification.");
 console.log("CONTINENTAL CUP TESTS PASSED",JSON.stringify({

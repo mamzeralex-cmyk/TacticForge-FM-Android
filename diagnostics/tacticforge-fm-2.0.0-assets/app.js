@@ -768,9 +768,11 @@ function nextContinentalCupDate(target,teamIds,requestedDate){
 }
 function makeContinentalGroupStage(target,cup,cupIndex){
  cup.groups=buildContinentalGroups(cup);cup.groupMatchdays=[];
+ const seasonStart=String(cup.seasonYear)+'-07-01',current=String(target.date||seasonStart),midseason=current>seasonStart;
+ const anchor=midseason?current:seasonStart,firstOffset=midseason?7+cupIndex*2:35+cupIndex*3,spacing=midseason?14:21;
  const pairings=[[[0,3],[1,2]],[[0,2],[3,1]],[[0,1],[2,3]]];
  for(let matchdayIndex=0;matchdayIndex<3;matchdayIndex++){
-  const desired=addDays(String(cup.seasonYear)+'-07-01',35+cupIndex*3+matchdayIndex*21),date=nextContinentalCupDate(target,cup.teams,desired),matchIds=[];
+  const desired=addDays(anchor,firstOffset+matchdayIndex*spacing),date=nextContinentalCupDate(target,cup.teams,desired),matchIds=[];
   cup.groups.forEach(group=>{const teams=group.teams;pairings[matchdayIndex].forEach((pair,pairIndex)=>{
    const homeId=teams[pair[0]],awayId=teams[pair[1]],home=clubById.get(homeId);if(!home||!clubById.has(awayId))return;
    const id=cup.id+'-'+cup.seasonYear+'-g'+group.id+'-m'+(matchdayIndex+1)+'-'+(pairIndex+1);
@@ -802,7 +804,9 @@ function makeContinentalCupRound(target,cup,pairs,roundIndex,requestedDate){
 function ensureContinentalCupState(target){
  if(!target||!target.schedule)return false;if(!Array.isArray(target.trophyCabinet))target.trophyCabinet=[];
  if(!Array.isArray(target.continentalCups)||Number(target.continentalCompetitionSeason)!==Number(target.seasonYear)){
-  target.continentalCups=[];const year=Number(target.seasonYear)||2026;
+  target.continentalCups=[];const year=Number(target.seasonYear)||2026,seasonEnd=String(year+1)+'-06-30',current=String(target.date||String(year)+'-07-01');
+  const remaining=Math.floor((new Date(seasonEnd+'T12:00:00Z').getTime()-new Date(current+'T12:00:00Z').getTime())/86400000);
+  if(current>String(year)+'-07-01'&&remaining<120){target.continentalCompetitionSeason=year;return true;}
   CONTINENTAL_CUP_CATALOG.forEach((definition,index)=>{
    const teams=continentalCupEntrants(target,definition),cup={id:definition.id,name:definition.name,level:definition.level,continent:'Европа',trophy:definition.trophy,trophyDesign:definition.design,seasonYear:year,teams,groups:[],groupMatchdays:[],rounds:[],roundIndex:0,stage:'groups',championId:null,championshipAwarded:false};
    target.continentalCups.push(cup);target.schedule[cup.id]=[];makeContinentalGroupStage(target,cup,index);
