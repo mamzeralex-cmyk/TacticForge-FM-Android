@@ -131,7 +131,7 @@ const canvas = {
 const engine = new Engine({ canvas, width: canvas.width, height: canvas.height });
 assert.equal(typeof fakeWindow.TacticForgeMatchFX.attach, 'function',
   'FX module must expose the attach() API expected by the match screen.');
-assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.2.0-goal-cinema');
+assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.2.1-goal-sync');
 const beforeScore = JSON.stringify(engine.score);
 const beforeOwner = engine.ball.ownerId;
 const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
@@ -279,6 +279,22 @@ assert(goalDrawContext.calls.fillText > 0,
   'The celebration banner must show the scorer and goal message.');
 assert.equal(goalFx.effects[0].ttl, 4.8,
   'The cinematic goal presentation duration must match the on-pitch celebration.');
+assert.equal(goalFx.effects[0].age, 0,
+  'The goal overlay must start at the beginning of the on-pitch celebration.');
+
+// Simulate four 50 ms physics slices: equivalent to one 200 ms frame at 4x.
+// Presentation age must follow simulation time, not the wall-clock delta.
+for (let frame = 0; frame < 4; frame += 1) goalEngine.update(0.05);
+goalFx.update(0);
+assert(Math.abs(goalFx.effects[0].age - 0.20) < 0.000001,
+  'Goal effects must advance by simulated time when match speed is 4x.');
+
+// A pause can still trigger a redraw/update, but must not advance the goal scene.
+const pausedGoalAge = goalFx.effects[0].age;
+goalFx.update(0.10);
+assert.equal(goalFx.effects[0].age, pausedGoalAge,
+  'Goal presentation must freeze while the match simulation is paused.');
+
 assert(goalDrawContext.calls.textValues.includes('ГОЛ!'),
   'The goal presentation must render a large headline.');
 assert(goalDrawContext.calls.textValues.includes('1 : 0'),
@@ -286,9 +302,18 @@ assert(goalDrawContext.calls.textValues.includes('1 : 0'),
 assert(goalDrawContext.calls.textValues.includes(goalScorer.name),
   'The goal presentation must identify the scorer.');
 
-for (let frame = 0; frame < 100; frame += 1) goalEngine.update(0.05);
+let celebrationFrames = 0;
+while (goalEngine.goalCelebration && celebrationFrames < 100) {
+  goalEngine.update(0.05);
+  celebrationFrames += 1;
+}
+assert(celebrationFrames < 100,
+  'The goal celebration must finish within its configured duration.');
 assert.equal(goalEngine.goalCelebration, null,
   'The celebration phase must end automatically.');
+goalFx.update(0);
+assert.equal(goalFx.effects.some((effect) => effect.type === 'goal'), false,
+  'The goal overlay must disappear when kickoff resumes, not linger over live play.');
 assert.equal(goalEngine.score.home, 1,
   'Finishing the celebration must not change the score again.');
 const kickoffPlayer = goalEngine.getPlayerById(goalEngine.ball.ownerId);

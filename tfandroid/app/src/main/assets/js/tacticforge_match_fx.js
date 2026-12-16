@@ -137,8 +137,22 @@
 
   MatchFX.prototype.update = function (dt) {
     var delta = clamp(Number(dt) || 0, 0, 0.1);
-    if (!delta) return;
+    var celebration = this.engine.goalCelebration;
     this.effects = this.effects.filter(function (effect) {
+      // Goal presentation follows the actual match simulation, not wall-clock
+      // time. This keeps the banner, flash and particles aligned at 1x–4x speed
+      // and freezes them when the match is paused during a goal sequence.
+      if (effect.type === "goal" && celebration &&
+          (!effect.playerId || celebration.scorerId === effect.playerId)) {
+        effect.syncedToCelebration = true;
+        effect.age = clamp(Number(celebration.elapsed) || 0, 0, effect.ttl);
+        return true;
+      }
+      // A synchronized goal effect ends on the same frame as the on-pitch
+      // celebration, so it cannot cover live play after the kickoff restarts.
+      if (effect.type === "goal" && effect.syncedToCelebration && !celebration) {
+        return false;
+      }
       effect.age += delta;
       return effect.age < effect.ttl;
     });
@@ -385,6 +399,6 @@
   global.TacticForgeMatchFX = {
     MatchFX: MatchFX,
     attach: attach,
-    version: "1.2.0-goal-cinema"
+    version: "1.2.1-goal-sync"
   };
 })(typeof window !== "undefined" ? window : globalThis);
