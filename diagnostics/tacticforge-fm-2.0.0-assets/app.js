@@ -882,7 +882,7 @@ function makeContinentalCupRound(target,cup,pairs,roundIndex,requestedDate){
  const teamIds=validPairs.flat(),date=nextContinentalCupDate(target,teamIds,requestedDate),matchIds=[];
  validPairs.forEach((pair,index)=>{
   const homeId=pair[0],awayId=pair[1],home=clubById.get(homeId),id=cup.id+'-'+cup.seasonYear+'-k'+(roundIndex+1)+'-'+(index+1);
-  target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'continental-cup',stage:'knockout',roundIndex,roundName:continentalRoundName(roundIndex),homeId,awayId,date,played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id);
+  target.schedule[cup.id].push({id,leagueId:home.leagueId,competitionId:cup.id,competitionType:'continental-cup',stage:'knockout',roundIndex,roundName:continentalRoundName(roundIndex),homeId,awayId,date,kickoff:'20:00',played:false,homeGoals:null,awayGoals:null,winnerId:null,penalties:null});matchIds.push(id);
  });
  cup.rounds.push({index:roundIndex,name:continentalRoundName(roundIndex),date,entrants:teamIds.slice(),matchIds,completed:false});cup.roundIndex=roundIndex;return true;
 }
