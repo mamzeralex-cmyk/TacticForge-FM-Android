@@ -89,6 +89,7 @@ for(const league of world.leagues){
   for(let index=1;index<dates.length;index++){
    assert(dayDifference(dates[index],dates[index-1])>=3,clubId+" must have at least three days between league fixtures.");
   }
+ });
 }
 assert.equal(totalMatches,2304,"All six national leagues must schedule 2,304 home-and-away fixtures.");
 
