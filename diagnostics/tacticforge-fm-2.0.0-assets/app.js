@@ -160,7 +160,7 @@ function ensureLeagueScheduleState(target){
  const leagueIds=new Set(W.leagues.map(league=>league.id));
  const existing=Object.keys(target.schedule).flatMap(id=>leagueIds.has(id)?(target.schedule[id]||[]):[]);
  const hasPlayed=existing.some(match=>match&&match.played);
- const firstKickoff=year+"-08-08";
+ const firstKickoff=year+"-08-22";
  if(!hasPlayed&&String(target.date||firstKickoff)<=firstKickoff){
   W.leagues.forEach(league=>{target.schedule[league.id]=makeSchedule(league,year+"-07-01");});
  }
