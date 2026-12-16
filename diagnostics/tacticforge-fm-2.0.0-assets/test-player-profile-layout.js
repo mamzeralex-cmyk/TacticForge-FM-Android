@@ -83,8 +83,8 @@ assert(prepare.includes('nextDayRect.bottom + 8') &&
   prepare.includes('dock.style.left = left + "px";'),
   'The fixed dock must align below the live global header and with the profile content column.');
 assert(prepare.includes('sourceTabs.style.visibility = "hidden";') &&
-  prepare.includes('target.style.scrollMarginTop = anchorOffset + "px";'),
-  'The in-flow placeholder must preserve layout and section links must clear the dock.');
+  prepare.includes('target.style.setProperty("scroll-margin-top", anchorOffset + "px", "important");'),
+  'The in-flow placeholder must preserve layout and section links must clear the dock even over earlier important CSS.');
 assert(prepare.includes('screen._tfPinnedTabsCleanup') &&
   prepare.includes('screen._tfPinnedTabsCleanup();'),
   'The fixed dock and scroll listeners must be disposed when the profile is rerendered or closed.');
