@@ -138,7 +138,15 @@ europe.forEach(club=>assert.equal(legacySave.players.filter(player=>player.clubI
 
 const scheduleContext={W:world,addDays:(date,days)=>{const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);}};
 vm.createContext(scheduleContext);
-vm.runInContext([extractFunction("leagueScheduleBreak"),extractFunction("makeSchedule")].join("\n")+"\nglobalThis.makeLeagueSchedule=makeSchedule;globalThis.isLeagueBreak=leagueScheduleBreak;",scheduleContext);
+vm.runInContext([extractFunction("leagueScheduleBreak"),extractFunction("makeSchedule"),extractFunction("ensureLeagueScheduleState")].join("\n")+"\nglobalThis.makeLeagueSchedule=makeSchedule;globalThis.isLeagueBreak=leagueScheduleBreak;globalThis.migrateLeagueSchedule=ensureLeagueScheduleState;",scheduleContext);
+const unplayedLegacySchedule={date:"2026-07-01",seasonYear:2026,schedule:Object.fromEntries(world.leagues.map(league=>[league.id,[{id:"old-"+league.id,played:false}]]))};
+assert.equal(scheduleContext.migrateLeagueSchedule(unplayedLegacySchedule),true);
+assert.equal(unplayedLegacySchedule.leagueScheduleVersion,2,"Legacy saves must be versioned after schedule migration.");
+world.leagues.forEach(league=>assert.equal(unplayedLegacySchedule.schedule[league.id].length,world.clubs.filter(club=>club.leagueId===league.id).length*(world.clubs.filter(club=>club.leagueId===league.id).length-1),"Unplayed legacy league schedules must be regenerated."));
+const playedLegacyFixture={id:"played-legacy",played:true,homeId:"eng-pl-02",awayId:"eng-pl-01",date:"2026-08-15"};
+const playedLegacySchedule={date:"2026-08-20",seasonYear:2026,schedule:{...Object.fromEntries(world.leagues.map(league=>[league.id,[]])),"eng-pl":[playedLegacyFixture]}};
+scheduleContext.migrateLeagueSchedule(playedLegacySchedule);
+assert.strictEqual(playedLegacySchedule.schedule["eng-pl"][0],playedLegacyFixture,"Played career schedules must never be reset during migration.");
 for(const league of world.leagues){
  const fixtures=Array.from(scheduleContext.makeLeagueSchedule(league,"2026-07-01"));
  const teamIds=world.clubs.filter(club=>club.leagueId===league.id).map(club=>club.id);
