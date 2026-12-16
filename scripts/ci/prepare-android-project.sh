@@ -271,7 +271,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     line-height: 1 !important;
   }
   #tfCareerNavGroup button[data-page="calendar"]::before { content: "📋"; }
-  #tfCareerNavGroup button[data-page="table"]::before { content: "🏆"; }
+  #tfCareerNavGroup button[data-page="table"]::before { content: "📊"; }
+  #tfCareerNavGroup button[data-page="competitions"]::before { content: "🏆"; }
   #tfCareerNavGroup button[data-page="transfers"]::before { content: "⇄"; }
   #tfCareerNavGroup button[data-page="save"]::before { content: "💾"; }
 
@@ -5412,6 +5413,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       opponent: "Анализ соперника",
       calendar: "Расписание",
       table: "Турнирная таблица",
+      competitions: "Кубки и трофеи",
       transfers: "Трансферы",
       finance: "Финансы",
       save: "Сохранение",
@@ -5425,6 +5427,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       opponent: "Анализ",
       calendar: "Календарь",
       table: "Таблица",
+      competitions: "Кубки",
       transfers: "Трансферы",
       finance: "Финансы",
       save: "Сейв",
