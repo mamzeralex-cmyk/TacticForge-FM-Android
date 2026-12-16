@@ -717,6 +717,7 @@ function archiveSeasonTrophies(){
  (state.cups||[]).forEach(cup=>{if(cup.championId&&!cup.championshipAwarded){awardTrophy({competitionId:cup.id,competitionName:cup.name,season,clubId:cup.championId,trophy:cup.trophy,date:state.date});cup.championshipAwarded=true}});
 }
 function renderCompetitions(){
+ $('competitionSeasonLabel').textContent=seasonLabel();
  ensureNationalCupState(state);const grid=$('competitionGrid'),cabinet=$('trophyCabinet');if(!grid||!cabinet)return;
  grid.innerHTML=state.cups.map(cup=>{
   const round=cup.rounds[cup.roundIndex],matches=state.schedule[cup.id]||[],played=matches.filter(m=>m.played).length;
