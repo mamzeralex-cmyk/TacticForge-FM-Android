@@ -65,6 +65,7 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-intelligent-match-engine.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/recovered-2.5.1/tests/test-prematch-lineup.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/app.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-domestic-cups.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
           node --check diagnostics/recovered-2.5.1/assets/tf-player-cards.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-attribute-scale.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/recovered-2.5.1/assets/tf-player-cards.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-player-profile-layout.js diagnostics/tacticforge-fm-2.0.0-assets/app.js scripts/ci/prepare-android-project.sh
@@ -166,6 +167,15 @@ jobs:
 
       - name: Prepare Android project and integrate FM sidebar + Pre-Match Hub + 2D match
         run: bash scripts/ci/prepare-android-project.sh
+      - name: Verify packaged original competition database
+        run: |
+          set -euo pipefail
+          test -s "$ASSETS_DIR/data/world.js"
+          test -s "$ASSETS_DIR/data/world.json"
+          node --check "$ASSETS_DIR/data/world.js"
+          grep -q 'TacticForge · Премьер-дивизион Англии' "$ASSETS_DIR/data/world.js"
+          grep -q 'id="page-competitions"' "$ASSETS_DIR/index.html"
+          grep -q 'function ensureNationalCupState' "$ASSETS_DIR/app.js"
       - name: Add TacticForge FM start screen
         run: bash scripts/ci/add-tacticforge-start-screen.sh
 

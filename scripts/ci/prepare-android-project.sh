@@ -271,7 +271,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     line-height: 1 !important;
   }
   #tfCareerNavGroup button[data-page="calendar"]::before { content: "📋"; }
-  #tfCareerNavGroup button[data-page="table"]::before { content: "🏆"; }
+  #tfCareerNavGroup button[data-page="table"]::before { content: "📊"; }
+  #tfCareerNavGroup button[data-page="competitions"]::before { content: "🏆"; }
   #tfCareerNavGroup button[data-page="transfers"]::before { content: "⇄"; }
   #tfCareerNavGroup button[data-page="save"]::before { content: "💾"; }
 
@@ -2422,6 +2423,10 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01'/%3E%3C/svg%3E");
   }
   #tfCareerNavGroup button[data-page="table"]::before {
+    -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V4M4 20h17M8 16v-4h3v4M14 16V7h3v9'/%3E%3C/svg%3E");
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V4M4 20h17M8 16v-4h3v4M14 16V7h3v9'/%3E%3C/svg%3E");
+  }
+  #tfCareerNavGroup button[data-page="competitions"]::before {
     -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8l-1 6a3 3 0 0 1-6 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6'/%3E%3C/svg%3E");
     mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8l-1 6a3 3 0 0 1-6 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6'/%3E%3C/svg%3E");
   }
@@ -5412,6 +5417,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       opponent: "Анализ соперника",
       calendar: "Расписание",
       table: "Турнирная таблица",
+      competitions: "Кубки и трофеи",
       transfers: "Трансферы",
       finance: "Финансы",
       save: "Сохранение",
@@ -5425,6 +5431,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       opponent: "Анализ",
       calendar: "Календарь",
       table: "Таблица",
+      competitions: "Кубки",
       transfers: "Трансферы",
       finance: "Финансы",
       save: "Сейв",
@@ -8589,6 +8596,17 @@ for filename in ("index.html", "app.js"):
     if not source_file.is_file():
         raise SystemExit("Required base game asset is missing: " + str(source_file))
     shutil.copy2(source_file, assets / filename)
+
+# Runtime data is loaded by index.html as ./data/world.js. Copy it from the
+# same canonical snapshot instead of retaining a stale copy from the Android archive.
+data_source = base_assets_source / "data"
+data_target = assets / "data"
+data_target.mkdir(parents=True, exist_ok=True)
+for filename in ("world.js", "world.json"):
+    source_file = data_source / filename
+    if not source_file.is_file():
+        raise SystemExit("Required competition database asset is missing: " + str(source_file))
+    shutil.copy2(source_file, data_target / filename)
 
 index_path = assets / "index.html"
 career_match_block = Path("/tmp/tf_career_match_block.html").read_text(encoding="utf-8")
