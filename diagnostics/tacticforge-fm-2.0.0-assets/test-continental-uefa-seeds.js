@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const appPath=process.argv[2],worldPath=process.argv[3];
+if(!appPath||!worldPath)throw new Error("Pass app.js and data/world.json.");
+const source=fs.readFileSync(appPath,"utf8");
+const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
+assert.equal(world.clubs.length,137,"European entrants must be included in the world database.");
+const europe=world.clubs.filter(club=>club.continentalOnly===true);
+assert.equal(europe.length,17,"Seventeen additional European clubs must be available.");
+assert(europe.every(club=>club.leagueId==="uefa-pool"&&club.league==="Континентальные турниры"&&club.country&&club.countryCode&&club.city&&club.stadium),
+ "European-only clubs must have stable IDs, country, city, stadium and a dedicated pool.");
+const expected={
+ "continental-high":[
+  "eng-pl-02","eng-pl-14","eng-pl-15","eng-pl-16","esp-1-02","esp-1-07","esp-1-15","esp-1-16",
+  "ger-1-01","ger-1-02","ger-1-03","ita-1-08","ita-1-14","ita-1-16","fra-1-14","fra-1-08"
+ ],
+ "continental-league":[
+  "ita-1-09","ita-1-12","esp-1-17","esp-1-04","ger-1-06","ger-1-05","fra-1-10","fra-1-09",
+  "eng-pl-08","eng-pl-19","eu-por-benfica","eu-sco-celtic","eu-ned-az","eu-aut-salzburg","eu-bel-anderlecht","eu-gre-olympiacos"
+ ],
+ "continental-challengers":[
+  "ita-1-01","eng-pl-05","esp-1-08","ger-1-07","fra-1-11","eu-ned-ajax","eu-ned-twente","eu-por-braga",
+  "eu-bel-gent","eu-den-copenhagen","eu-den-midtjylland","eu-gre-panathinaikos","eu-tur-trabzonspor",
+  "eu-srb-crvena-zvezda","eu-sco-hearts","eu-cro-hajduk"
+ ]
+};
+function extractFunction(name){
+ const hit=new RegExp("\\bfunction\\s+"+name+"\\s*\\(").exec(source);
+ assert(hit,"Missing "+name);
+ const open=source.indexOf("{",hit.index+hit[0].length);
+ let depth=0,quote=null,escaped=false,line=false,block=false;
+ for(let i=open;i<source.length;i++){
+  const ch=source[i],next=source[i+1];
+  if(line){if(ch.charCodeAt(0)===10)line=false;continue;}
+  if(block){if(ch==="*"&&next==="/"){block=false;i++;}continue;}
+  if(quote){if(escaped){escaped=false;continue;}if(ch.charCodeAt(0)===92){escaped=true;continue;}if(ch===quote)quote=null;continue;}
+  if(ch==="/"&&next==="/"){line=true;i++;continue;}
+  if(ch==="/"&&next==="*"){block=true;i++;continue;}
+  if(ch==="'"||ch==='"'||ch==="\x60"){quote=ch;continue;}
+  if(ch==="{")depth++;
+  if(ch==="}"&&--depth===0)return source.slice(hit.index,i+1);
+ }
+ throw new Error("Unclosed "+name);
+}
+const seedStart=source.indexOf("const CONTINENTAL_SEEDS_2026=");
+const seedEnd=source.indexOf("const CONTINENTAL_SEED_VERSION",seedStart);
+assert(seedStart>=0&&seedEnd>seedStart,"2026/27 continental seed catalog is missing.");
+const seedSource=source.slice(seedStart,seedEnd);
+const clubById=new Map(world.clubs.map(club=>[club.id,club]));
+function hash(value){let h=2166136261;const text=String(value);for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return h>>>0;}
+const context={W:world,clubById,hash};
+vm.createContext(context);
+const declarations=[
+ extractFunction("continentalCupEntrants"),
+ extractFunction("buildContinentalGroups"),
+ extractFunction("ensureWorldClubData")
+].join("\n");
+vm.runInContext(seedSource+"\n"+declarations+"\nglobalThis.seeds=CONTINENTAL_SEEDS_2026;globalThis.entrants=continentalCupEntrants;globalThis.groups=buildContinentalGroups;globalThis.migrateWorld=ensureWorldClubData;",context);
+const keys=Object.keys(expected);
+assert.equal(keys.length,3);
+const all=new Set();
+for(const id of keys){
+ const wanted=expected[id];
+ const actual=Array.from(context.entrants({seasonYear:2026},{id}));
+ assert.deepEqual(actual,wanted,id+" must use the curated 2026/27 entrants.");
+ assert.equal(actual.length,16);
+ assert.equal(new Set(actual).size,16,id+" must not contain duplicate clubs.");
+ actual.forEach(clubId=>{
+  assert(clubById.has(clubId),"Unknown club "+clubId);
+  assert(!all.has(clubId),"A club must not enter two continental competitions: "+clubId);
+  all.add(clubId);
+ });
+ const countryCounts={};
+ actual.forEach(clubId=>{
+  const code=clubById.get(clubId).countryCode;
+  countryCounts[code]=(countryCounts[code]||0)+1;
+ });
+ assert(Object.values(countryCounts).every(count=>count<=4),id+" must have no more than four clubs from one association.");
+ const groups=Array.from(context.groups({id,teams:actual}));
+ assert.equal(groups.length,4,id+" must preserve four groups.");
+ groups.forEach(group=>{
+  assert.equal(group.teams.length,4,id+" groups must contain four clubs.");
+  assert.equal(new Set(group.teams.map(teamId=>clubById.get(teamId).countryCode)).size,4,
+   id+" must avoid same-association group clashes.");
+ });
+}
+assert.equal(all.size,48,"The three competitions must have 48 unique clubs in total.");
+assert(source.includes("target.continentalSeedVersion=CONTINENTAL_SEED_VERSION"),"The seed version must be persisted.");
+assert(source.includes("if(hasCurrentSeason&&year===2026")&&source.includes("!hasPlayedContinentalMatch"),
+ "Unplayed legacy 2026/27 saves must be migrated to the curated entrants.");
+assert(source.includes("european.value='uefa-pool'"),"The clubs screen must expose the European club pool.");
+assert(source.includes("Только еврокубки"),"European-only teams must not be selectable as domestic career clubs.");
+const legacyPlayers=world.clubs.filter(club=>!club.continentalOnly).map(club=>({id:"legacy-"+club.id,clubId:club.id}));
+context.seededPlayer=(club,index,year)=>({id:"gen-"+club.id+"-"+year+"-"+index,clubId:club.id,clubName:club.name,age:20});
+context.completePlayerProfiles=()=>{};
+const legacyPlayerCount=legacyPlayers.length;
+const legacySave={players:legacyPlayers,seasonYear:2026};
+assert.equal(context.migrateWorld(legacySave),true);
+assert.strictEqual(legacySave.clubs,world.clubs);
+assert.strictEqual(legacySave.leagues,world.leagues);
+assert.equal(legacySave.players.length,legacyPlayerCount+17*25,"Existing saves must receive 25 generated players for every new club.");
+europe.forEach(club=>assert.equal(legacySave.players.filter(player=>player.clubId===club.id).length,25,
+ "Legacy save roster missing for "+club.name));
+console.log("UEFA 2026/27 club seeds passed: 16 clubs per competition, 48 unique entrants, 17 added clubs and legacy-save squad migration.");

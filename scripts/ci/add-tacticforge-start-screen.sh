@@ -408,7 +408,7 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
   });
   byId("tf-menu-about").addEventListener("click", function () {
     var world = window.TFGame && typeof window.TFGame.getWorld === "function" ? window.TFGame.getWorld() : null;
-    var clubs = world && world.clubs ? world.clubs.length : 120;
+    var clubs = world && world.clubs ? world.clubs.length : 137;
     var leagues = world && world.leagues ? world.leagues.length : 6;
     var players = window.TFGame && window.TFGame.state ? window.TFGame.state.players.length : 3000;
     openDialog("О TacticForge FM", "<p>Футбольный менеджер с локальной карьерой и симуляцией игрового мира.</p><p><b>" + clubs + "</b> клубов · <b>" + leagues + "</b> чемпионатов · <b>" + players.toLocaleString("ru-RU") + "</b> футболистов в базе.</p><p>Сохранения хранятся на устройстве. Экспортируйте резервную копию перед переносом игры.</p>");
