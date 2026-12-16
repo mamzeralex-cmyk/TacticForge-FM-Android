@@ -8229,7 +8229,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           ".tf-player-profile-hero, #tf-profile-attributes, #tf-profile-statistics, " +
           "#tf-profile-contract, #tf-profile-development, #tf-profile-reports"
         ).forEach(function(target) {
-          target.style.scrollMarginTop = anchorOffset + "px";
+          target.style.setProperty("scroll-margin-top", anchorOffset + "px", "important");
         });
         syncDockActiveTab();
       }
