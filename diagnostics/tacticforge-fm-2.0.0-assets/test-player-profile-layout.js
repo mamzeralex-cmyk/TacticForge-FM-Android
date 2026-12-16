@@ -55,10 +55,13 @@ assert(!prepare.includes('tf-pitch-box top') && !prepare.includes('tf-pitch-box 
 
 assert(prepare.includes('TF_PLAYER_PROFILE_PINNED_TABS_1'),
   'The final pinned player-profile tab layout must be installed.');
-const pinnedTabsAt = prepare.lastIndexOf('TF_PLAYER_PROFILE_PINNED_TABS_1');
-assert(pinnedTabsAt > readabilityAt,
-  'The pinned tabs layout must override all earlier responsive tab offsets.');
-const pinnedTabsCss = prepare.slice(pinnedTabsAt, prepare.indexOf('</style>', pinnedTabsAt));
+const pinnedTabsStartMarker = '/* TF_PLAYER_PROFILE_PINNED_TABS_1:';
+const pinnedTabsEndMarker = '/* End TF_PLAYER_PROFILE_PINNED_TABS_1. */';
+const pinnedTabsAt = prepare.indexOf(pinnedTabsStartMarker);
+const pinnedTabsEnd = prepare.indexOf(pinnedTabsEndMarker, pinnedTabsAt);
+assert(pinnedTabsAt > readabilityAt && pinnedTabsEnd > pinnedTabsAt,
+  'The pinned tabs layout must override all earlier responsive tab offsets and have a complete CSS boundary.');
+const pinnedTabsCss = prepare.slice(pinnedTabsAt, pinnedTabsEnd);
 assert(pinnedTabsCss.includes('position:sticky !important;') &&
   pinnedTabsCss.includes('top:48px !important;'),
   'Player profile tabs must stay sticky directly below the global topbar.');
