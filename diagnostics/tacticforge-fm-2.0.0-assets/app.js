@@ -1381,7 +1381,9 @@ function renderDayEvents(date){
  $('dayEvents').innerHTML=html;
 }
 function jumpToNextCalendarFixtures(){
- const next=calendarVisibleFixtures().find(function(match){return String(match.date)>=String(state.date);})||calendarVisibleFixtures()[0];
+ const fixtures=calendarVisibleFixtures();
+ const next=fixtures.find(function(match){return!match.played&&String(match.date)>=String(state.date);})||
+  fixtures.find(function(match){return String(match.date)>=String(state.date);})||fixtures[0];
  if(!next){$('dayEvents').innerHTML='<div class="tf-calendar-empty">Для выбранных фильтров матчей в расписании нет.</div>';return;}
  calendarMonth=String(next.date).slice(0,7);calendarSelectedDate=String(next.date);renderCalendar();
 }
