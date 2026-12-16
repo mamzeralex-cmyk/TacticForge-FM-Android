@@ -59,6 +59,7 @@ for(const league of world.leagues){
   assert(match.id&&match.homeId&&match.awayId&&match.date&&match.roundDate,"Every fixture must have stable IDs and dates.");
   assert.equal(match.leagueId,league.id);
   assert.equal(match.competitionType,"league");
+  assert(match.date<="2027-06-30",league.id+" fixtures must finish before the season boundary.");
   assert(Number.isInteger(match.roundNumber)&&match.roundNumber>=1&&match.roundNumber<=2*(clubs.length-1));
   assert.equal(match.roundName,"Тур "+match.roundNumber);
   assert.match(match.kickoffTime,/^\d{2}:\d{2}$/,"Every fixture must have a kickoff time.");
@@ -80,6 +81,8 @@ for(const league of world.leagues){
   const participants=fixtures.flatMap(function(match){return[match.homeId,match.awayId];});
   assert.equal(new Set(participants).size,clubs.length,"A club cannot play twice in one round.");
  }
+ const finalRound=rounds.get(2*(clubs.length-1))||[];
+ assert.equal(new Set(finalRound.map(function(match){return match.date;})).size,1,league.id+" final-round fixtures must share one season-end matchday.");
  Object.keys(table).forEach(function(clubId){
   const record=table[clubId];
   assert.equal(record.home,clubs.length-1,clubId+" must have one home match against every opponent.");
