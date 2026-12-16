@@ -1277,7 +1277,10 @@ function calendarFixtureVisible(match){
  if(competition==='national-cups'&&!isNationalCup)return false;
  if(competition==='continental-cups'&&!isContinentalCup)return false;
  if(competition!=='all'&&competition!=='all-leagues'&&competition!=='national-cups'&&competition!=='continental-cups'){
-  if(match.leagueId!==competition&&match.competitionId!==competition)return false;
+  const leagueMatch=W.leagues.some(function(league){return league.id===competition;});
+  if(leagueMatch){
+   if(match.leagueId!==competition||match.competitionId)return false;
+  }else if(match.competitionId!==competition)return false;
  }
  if(selectedClub!=='all'&&match.homeId!==selectedClub&&match.awayId!==selectedClub)return false;
  return true;
@@ -1359,7 +1362,7 @@ function renderDayEvents(date){
  if(matches.length){
   html+='<div class="tf-calendar-fixture-list">'+matches.map(function(match){
    const competition=fixtureCompetitionName(match),round=match.roundName||(match.stage==='group'?'Групповой этап':match.stage==='knockout'?'Плей-офф':'Турнир');
-   const score=match.played?String(match.homeGoals)+':'+String(match.awayGoals):(match.kickoffTime||'Время не назначено');
+   const score=match.played?String(match.homeGoals)+':'+String(match.awayGoals):(match.kickoffTime||'19:00');
    return'<article class="tf-calendar-fixture '+(match.played?'played':'scheduled')+'">'+
     '<div class="tf-calendar-fixture-meta"><span>'+esc(competition)+'</span><small>'+esc(round)+'</small></div>'+
     '<div class="tf-calendar-fixture-main"><strong>'+esc(calendarClubName(match.homeId))+'</strong><b>'+(match.played?esc(score):'<span>'+esc(score)+'</span>')+'</b><strong>'+esc(calendarClubName(match.awayId))+'</strong></div>'+
