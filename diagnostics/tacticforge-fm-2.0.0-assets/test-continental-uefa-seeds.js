@@ -190,8 +190,9 @@ assert.match(source,/function processTraining\(date\)[\s\S]*?hasManagedFixtureOn
  "A played managed fixture must never trigger a regular training session on the same day.");
 assert.match(source,/function renderCalendar\(\)[\s\S]*?calendarSelectedDate=calendarSelectionForMonth\(events,calendarMonth,state\.date,calendarSelectedDate\)/,
  "Changing calendar months must select a visible matchday before rendering the grid.");
-assert.match(source,/function renderDayEvents\(date\)[\s\S]*?matchday=hasManagedFixtureOnDate\(date\)/,
- "Calendar day details must distinguish the manager's matchday from a training day.");
+const dayRenderer=extractFunction("renderDayEvents");
+assert.doesNotMatch(dayRenderer,/training|трениров|calendarNotes|state\.training|hasManagedFixtureOnDate/i,
+ "Calendar day details must display scheduled matches only, without training entries.");
 const calendarContext={};
 vm.createContext(calendarContext);
 vm.runInContext(extractFunction("calendarSelectionForMonth"),calendarContext);
