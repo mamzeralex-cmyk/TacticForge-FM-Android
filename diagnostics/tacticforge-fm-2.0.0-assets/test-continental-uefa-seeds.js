@@ -96,11 +96,12 @@ assert(source.includes("Только еврокубки"),"European-only teams m
 const legacyPlayers=world.clubs.filter(club=>!club.continentalOnly).map(club=>({id:"legacy-"+club.id,clubId:club.id}));
 context.seededPlayer=(club,index,year)=>({id:"gen-"+club.id+"-"+year+"-"+index,clubId:club.id,clubName:club.name,age:20});
 context.completePlayerProfiles=()=>{};
+const legacyPlayerCount=legacyPlayers.length;
 const legacySave={players:legacyPlayers,seasonYear:2026};
 assert.equal(context.migrateWorld(legacySave),true);
 assert.strictEqual(legacySave.clubs,world.clubs);
 assert.strictEqual(legacySave.leagues,world.leagues);
-assert.equal(legacySave.players.length,legacyPlayers.length+17*25,"Existing saves must receive 25 generated players for every new club.");
+assert.equal(legacySave.players.length,legacyPlayerCount+17*25,"Existing saves must receive 25 generated players for every new club.");
 europe.forEach(club=>assert.equal(legacySave.players.filter(player=>player.clubId===club.id).length,25,
  "Legacy save roster missing for "+club.name));
 console.log("UEFA 2026/27 club seeds passed: 16 clubs per competition, 48 unique entrants, 17 added clubs and legacy-save squad migration.");
