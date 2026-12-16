@@ -251,15 +251,71 @@ function makeSchedule(league,seasonStart){
  });
  return fixtures.sort(function(a,b){return a.date.localeCompare(b.date)||String(a.kickoffTime).localeCompare(String(b.kickoffTime))||a.id.localeCompare(b.id);});
 }
+function calendarFixtureDistance(firstDate,secondDate){
+ return Math.round((new Date(String(firstDate)+'T12:00:00Z').getTime()-new Date(String(secondDate)+'T12:00:00Z').getTime())/DAY);
+}
+function calendarFixtureHasClubRestConflict(target,fixture,candidateDate){
+ const teams=[fixture.homeId,fixture.awayId];
+ return Object.keys(target.schedule||{}).some(function(scheduleId){
+  return(Array.isArray(target.schedule[scheduleId])?target.schedule[scheduleId]:[]).some(function(other){
+   if(!other||other===fixture||other.id===fixture.id||!other.date)return false;
+   if(teams.indexOf(other.homeId)<0&&teams.indexOf(other.awayId)<0)return false;
+   return Math.abs(calendarFixtureDistance(other.date,candidateDate))<3;
+  });
+ });
+}
+function calendarFindAvailableFixtureDate(target,fixture,preferredDate,seasonStart,seasonEnd){
+ const offsets=[0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8,9,-9,10,-10,11,-11,12,-12,13,-13,14,-14];
+ for(const offset of offsets){
+  const candidate=addDays(preferredDate,offset);
+  if(candidate<seasonStart||candidate>seasonEnd)continue;
+  if(!calendarFixtureHasClubRestConflict(target,fixture,candidate))return candidate;
+ }
+ return preferredDate;
+}
 function ensureWorldFixtureCalendar(target){
  if(!target||!target.schedule)return false;
  if(Number(target.fixtureCalendarVersion||0)>=WORLD_FIXTURE_CALENDAR_VERSION)return false;
- const hasPlayedMatch=Object.keys(target.schedule).some(function(scheduleId){
-  return(Array.isArray(target.schedule[scheduleId])?target.schedule[scheduleId]:[]).some(function(match){return match&&match.played===true;});
+ const year=Number(target.seasonYear)||2026,seasonStart=String(year)+'-07-01',seasonEnd=String(year+1)+'-06-30';
+ const leagueIds=new Set(W.leagues.map(function(league){return league.id;}));
+ const cupScheduleIds=Object.keys(target.schedule||{}).filter(function(scheduleId){return!leagueIds.has(scheduleId);});
+ const hasPlayedCupMatch=cupScheduleIds.some(function(scheduleId){
+  return(Array.isArray(target.schedule[scheduleId])?target.schedule[scheduleId]:[]).some(function(match){
+   return match&&match.played===true;
+  });
  });
- if(!hasPlayedMatch){
-  const year=Number(target.seasonYear)||2026;
-  W.leagues.forEach(function(league){target.schedule[league.id]=makeSchedule(league,String(year)+'-07-01');});
+ W.leagues.forEach(function(league){
+  const oldMatches=Array.isArray(target.schedule[league.id])?target.schedule[league.id]:[];
+  const playedById=new Map(oldMatches.filter(function(match){return match&&match.played===true;}).map(function(match){return[match.id,match];}));
+  const regenerated=makeSchedule(league,seasonStart);
+  target.schedule[league.id]=regenerated.map(function(fixture){
+   const previous=playedById.get(fixture.id);
+   if(!previous)return fixture;
+   return Object.assign({},fixture,previous,{
+    id:fixture.id,leagueId:league.id,competitionType:'league',
+    homeId:fixture.homeId,awayId:fixture.awayId,
+    date:previous.date||fixture.date,
+    roundDate:previous.roundDate||previous.date||fixture.roundDate,
+    roundNumber:fixture.roundNumber,roundName:fixture.roundName,
+    roundLeg:fixture.roundLeg,kickoffTime:previous.kickoffTime||fixture.kickoffTime,
+    played:true
+   });
+  });
+ });
+ if(hasPlayedCupMatch){
+  W.leagues.forEach(function(league){
+   (target.schedule[league.id]||[]).forEach(function(fixture){
+    if(fixture.played)return;
+    const available=calendarFindAvailableFixtureDate(target,fixture,fixture.date,seasonStart,seasonEnd);
+    if(available!==fixture.date){
+     fixture.date=available;
+     fixture.roundDate=available;
+     fixture.kickoffTime=leagueKickoffTime(available,0);
+     fixture.calendarAdjustedForCup=true;
+    }
+   });
+  });
+ }else{
   target.cups=[];
   target.competitionSeason=0;
   target.continentalCups=[];
