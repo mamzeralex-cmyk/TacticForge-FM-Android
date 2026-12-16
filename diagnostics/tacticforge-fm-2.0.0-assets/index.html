@@ -147,7 +147,27 @@
   </section>
  </div>
 </section>
-<section class="page" id="page-calendar"><div class="panel"><div class="toolbar"><h2 style="margin:0;flex:1">Календарь карьеры</h2><button class="secondary" id="prevMonth">◀</button><b id="monthLabel"></b><button class="secondary" id="nextMonth">▶</button></div><div class="calendar-grid" id="calendarHead"></div><div class="calendar-grid" id="calendarGrid"></div><div class="notice">Матчи выбранной команды, тренировки и даты трансферных окон отмечаются в календаре.</div><div id="dayEvents"></div></div></section>
+<section class="page" id="page-calendar">
+ <div class="panel tf-calendar-panel">
+  <header class="tf-calendar-heading">
+   <div><span class="tf-calendar-kicker">WORLD FOOTBALL · FIXTURES</span><h2>Календарь матчей</h2><p id="calendarSeasonLabel">Сезон 2026/27 · все национальные и континентальные соревнования</p></div>
+   <div class="tf-calendar-summary"><strong id="calendarMatchCount">— матчей</strong><small id="calendarMonthMatchCount">Загрузка расписания</small></div>
+  </header>
+  <div class="tf-calendar-filters">
+   <label><span>Соревнование</span><select id="calendarCompetitionFilter"><option value="all">Все турниры</option></select></label>
+   <label><span>Клуб</span><select id="calendarClubFilter"><option value="all">Все клубы</option></select></label>
+   <button type="button" class="secondary tf-calendar-next" id="calendarNextFixtures">Ближайшие матчи</button>
+  </div>
+  <div class="tf-calendar-monthbar">
+   <button type="button" class="secondary" id="prevMonth" aria-label="Предыдущий месяц">◀</button>
+   <b id="monthLabel">Июль 2026</b>
+   <button type="button" class="secondary" id="nextMonth" aria-label="Следующий месяц">▶</button>
+  </div>
+  <div class="calendar-grid tf-calendar-head" id="calendarHead"></div>
+  <div class="calendar-grid tf-calendar-days" id="calendarGrid"></div>
+  <section id="dayEvents" class="tf-calendar-day-events" aria-live="polite"></section>
+ </div>
+</section>
 <section class="page" id="page-table"><div class="panel"><h2>Турнирная таблица</h2>
 <div class="tf-table-tabs" role="tablist" aria-label="Раздел таблицы">
 <button type="button" class="tf-table-tab active" role="tab" id="tableLeaguesTab" data-table-view="leagues" aria-controls="tableLeaguesPanel" aria-selected="true" tabindex="0">Лиги</button>
