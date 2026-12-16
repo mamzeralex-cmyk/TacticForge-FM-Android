@@ -25,4 +25,18 @@ assert(app.includes("player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA
   'Player season statistics must remain truthful when no matches have been played.');
 assert(app.includes("player.traits=styleCandidates.slice(0,3).map(function(item){return item.label;});"),
   'Empty player trait lists must be upgraded from the player attributes.');
+assert(prepare.includes('TF_PLAYER_PROFILE_TOUCH_READABILITY_3'),
+  'Touch-friendly player profile readability overrides must be present.');
+const readabilityAt = prepare.lastIndexOf('TF_PLAYER_PROFILE_TOUCH_READABILITY_3');
+assert(readabilityAt > finalLayoutAt,
+  'Touch-friendly profile overrides must be applied after all legacy and final layout rules.');
+const readabilityCss = prepare.slice(readabilityAt);
+assert(readabilityCss.includes('scroll-margin-top:124px !important;'),
+  'Player profile tab targets must clear the fixed header and sticky tab strip.');
+assert(readabilityCss.includes('font-size:9.5px !important;'),
+  'Landscape player attributes and roles must remain readable on a short phone display.');
+assert(readabilityCss.includes('white-space:normal !important') &&
+  readabilityCss.includes('text-overflow:clip !important'),
+  'Long player-role names must wrap instead of being clipped with ellipses.');
+
 console.log('PLAYER PROFILE REFINEMENT TEST PASSED: readable FM layout, 0–20 attributes, roles, portrait slot and player style.');
