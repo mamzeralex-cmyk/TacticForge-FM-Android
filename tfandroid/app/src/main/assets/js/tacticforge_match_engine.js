@@ -2375,7 +2375,7 @@
       // Finish decisively when the lane is genuinely good, but let marginal openings develop into combinations.
       // Keep finishing selective after adding more ball-carrying entries into the area.
       var shotRate = profile.shotChance * (0.30 + shotQuality * 0.52) *
-        (0.45 + shotLaneQuality * 0.55) * 2.75;
+        (0.45 + shotLaneQuality * 0.55) * 2.20;
       var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
         (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
       var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
