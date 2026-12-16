@@ -125,3 +125,8 @@
   #page-home .tf-world-news-sidebar { min-height:360px !important; }
   #page-home .hero > div:first-child { padding:8px 4px !important; }
 }
+
+/* Keep every career-calendar weekday column equal and prevent long labels from widening tracks. */
+.calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr));min-width:0}
+.calendar-grid>*{min-width:0}
+.cal-cell{min-width:0;overflow:hidden}
