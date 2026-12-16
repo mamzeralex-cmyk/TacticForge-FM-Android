@@ -173,7 +173,7 @@ jobs:
           test -s "$ASSETS_DIR/data/world.js"
           test -s "$ASSETS_DIR/data/world.json"
           node --check "$ASSETS_DIR/data/world.js"
-          grep -q 'TacticForge · Национальный кубок Англии' "$ASSETS_DIR/data/world.js"
+          grep -q 'TacticForge · Премьер-дивизион Англии' "$ASSETS_DIR/data/world.js"
           grep -q 'id="page-competitions"' "$ASSETS_DIR/index.html"
           grep -q 'function ensureNationalCupState' "$ASSETS_DIR/app.js"
       - name: Add TacticForge FM start screen
