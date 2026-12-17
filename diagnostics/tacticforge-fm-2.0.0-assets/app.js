@@ -2103,9 +2103,9 @@ function tfTransferCompleteLoan(player,fee,months,share,offer){
   const log={date:state.date,player:player.name,playerId:player.id,from:oldName,to:destination.name,fee:loanFee,type:'Аренда',loanUntil:loanUntil,wageShare:salaryShare};
   state.transferLog.push(log);state.transferLog=state.transferLog.slice(-200);
   if(!Array.isArray(player.transferHistory))player.transferHistory=[];
-  player.transferHistory.push({date:state.date,from:oldName,to:destination.name,fee:fee,type:'Аренда'});
+  player.transferHistory.push({date:state.date,from:oldName,to:destination.name,fee:loanFee,type:'Аренда'});
   player.transferHistory=player.transferHistory.slice(-12);
-  if(offer){offer.status='accepted';offer.acceptedFee=fee;offer.loanUntil=loanUntil;offer.resolvedDate=state.date;}
+  if(offer){offer.status='accepted';offer.acceptedFee=loanFee;offer.loanUntil=loanUntil;offer.resolvedDate=state.date;}
   worldNewsAdd({id:'loan-'+player.id+'-'+state.date,date:state.date,type:'transfer',category:'АРЕНДЫ',
     title:'Оформлена аренда: '+player.name,summary:oldName+' → '+destination.name+' · до '+fmtDate(loanUntil)+'.'});
   save();return true;
