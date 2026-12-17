@@ -1001,7 +1001,7 @@ calendar_renderers = app_js[calendar_start:day_end]
 for marker in ("training", "трениров", "calendarNotes", "state.training", "hasManagedFixtureOnDate"):
     if marker.lower() in calendar_renderers.lower():
         raise SystemExit("The calendar must show match fixtures only, without training entries.")
-if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in app_js:
+if "if(day===0||day===6||state.training.lastSessionDate===date||hasManagedFixtureOnDate(date))return 0" not in app_js:
     raise SystemExit("Training simulation must run once on weekdays and skip weekends.")
 print("Calendar shows matches only; the separate training engine retains its weekday schedule.")
 
@@ -1716,7 +1716,7 @@ calendar_renderers = final_app_js[calendar_start:day_end]
 for marker in ("training", "трениров", "calendarNotes", "state.training", "hasManagedFixtureOnDate"):
     if marker.lower() in calendar_renderers.lower():
         raise SystemExit("The packaged calendar must contain only match fixtures, not training entries.")
-if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in final_app_js:
+if "if(day===0||day===6||state.training.lastSessionDate===date||hasManagedFixtureOnDate(date))return 0" not in final_app_js:
     raise SystemExit("Training simulation is not limited to one session per weekday.")
 if "advanceToDate:advanceToDate" not in final_app_js:
     raise SystemExit("Batched calendar advancement API is missing from the game.")
