@@ -81,3 +81,24 @@
 .tf-ranking-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#7893aa;font-size:8px}
 .tf-ranking-profile-footer button{min-height:34px;padding:7px 12px;border:1px solid #365c77;border-radius:7px;background:#15354e;color:#eaf3fc;font-size:9px;font-weight:900;cursor:pointer}
 @media(max-width:650px){.tf-ranking-profile-backdrop{padding:8px}.tf-ranking-manager-profile{padding:13px;border-radius:13px}.tf-ranking-profile-head{grid-template-columns:58px minmax(0,1fr) auto;gap:9px;padding-right:28px}.tf-ranking-manager-avatar{width:58px;height:68px;font-size:20px}.tf-ranking-manager-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tf-ranking-manager-facts article{padding:9px}.tf-ranking-manager-facts article b{font-size:11px}.tf-ranking-profile-grade b{font-size:22px}.tf-ranking-profile-footer{align-items:flex-start;flex-direction:column}}
+
+/* Compact density for short landscape WebView screens. */
+@media(max-height:680px) and (min-width:701px){
+.tf-rankings-page{padding-bottom:8px}
+.tf-rankings-heading{margin-bottom:7px;padding-bottom:7px}
+.tf-rankings-heading h2{margin:3px 0 2px;font-size:20px}
+.tf-rankings-heading p{font-size:9px}
+.tf-rankings-tabs{margin-bottom:7px;padding:3px}
+.tf-rankings-tabs button{min-height:30px;padding:5px 10px}
+.tf-rankings-filters{gap:7px;margin-bottom:7px}
+.tf-rank-search,.tf-rank-select{gap:3px}
+.tf-rank-search input,.tf-rank-select select{min-height:30px;padding:5px 8px}
+.tf-ranking-summary{margin-bottom:5px}
+.tf-ranking-podium{gap:6px;margin-bottom:7px}
+.tf-ranking-podium-card{min-height:66px;padding:7px}
+.tf-ranking-podium-card strong{margin:3px 0 1px;font-size:10px}
+.tf-ranking-podium-card>b{margin-top:3px;font-size:15px}
+.tf-ranking-open-hint{margin-top:2px;font-size:6px}
+.tf-ranking-table th{padding:7px}
+.tf-ranking-table td{padding:6px 7px}
+}

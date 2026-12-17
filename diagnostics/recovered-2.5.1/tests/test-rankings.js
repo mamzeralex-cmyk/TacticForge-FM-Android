@@ -1,6 +1,7 @@
 "use strict";
-const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),pathUtil=require("node:path");
 const path=process.argv[2]||"diagnostics/recovered-2.5.1/assets/tf-rankings.js",src=fs.readFileSync(path,"utf8"),preparePath=process.argv[3]||"scripts/ci/prepare-android-project.sh",prepare=fs.readFileSync(preparePath,"utf8");
+const css=fs.readFileSync(pathUtil.join(pathUtil.dirname(path),"tf-rankings.css"),"utf8");
 const clubs=[{id:"a",name:"North",leagueId:"L"},{id:"b",name:"South",leagueId:"L"},{id:"c",name:"East",leagueId:"L"}];
 const state={clubs,leagues:[{id:"L",name:"Premier"}],managedClubId:"c",managers:{
 a:{name:"Top",ability:91,experience:25,styleName:"Press"},b:{name:"Mid",ability:72,experience:12},c:{name:"AI",ability:60,experience:4}},
@@ -35,4 +36,9 @@ assert.equal(secondPage.items[34],235,"The last ranked player must be reachable.
 assert.equal(secondPage.pageCount,3,"A 235-player ranking must create three pages.");
 assert.equal(api.pageSlice([1,2],99,100).page,0,"Page index must be clamped for short filtered results.");
 assert(src.includes("function formatRating(v)")&&src.includes("formatRating(x.rating)"),"Fractional player ratings must be shown to two decimals in the podium and table.");
+assert(src.includes('if(t){var nextKind=t.getAttribute("data-tf-rank-tab")==="players"?"players":"managers";if(nextKind!==kind){kind=nextKind;pageIndex=0;render();scrollRankingsToTop()}}'),"Switching the manager/player tab must reset the ranking page to its heading.");
+assert(css.includes("@media(max-height:680px) and (min-width:701px)")&&css.includes(".tf-ranking-podium-card{min-height:66px")&&css.includes(".tf-ranking-table td{padding:6px 7px"),"Short landscape screens must use the compact ranking layout.");
+function makeScrollContext(page,scrollingElement,activeScroller){const localDocument={querySelector:()=>null,getElementById:id=>id==="page-rankings"?page:null,scrollingElement};const localWindow={TFGame:{state},getComputedStyle:node=>({overflowY:node===activeScroller?"auto":"visible"}),scrollTo:()=>{localWindow.wasWindowScrolled=true}};const localContext={window:localWindow,document:localDocument,Map,Math,Number,String,Array,Object,isFinite};vm.createContext(localContext);vm.runInContext(src,localContext);return localWindow.TFRankings}
+const nestedScroller={scrollTop:540,scrollHeight:1600,clientHeight:620,parentElement:null};const nestedPage={parentElement:nestedScroller,scrollHeight:900,clientHeight:900};const nestedApi=makeScrollContext(nestedPage,null,nestedScroller);assert.equal(nestedApi.scrollRankingsToTop(),true);assert.equal(nestedScroller.scrollTop,0,"The nearest scrollable app container must return to the top.");
+const documentScroller={scrollTop:390};const documentPage={parentElement:null};const documentApi=makeScrollContext(documentPage,documentScroller,null);assert.equal(documentApi.scrollRankingsToTop(),true);assert.equal(documentScroller.scrollTop,0,"The document viewport must return to the top when no nested scroller exists.");
 console.log("WORLD RANKINGS TEST PASSED: CA/performance weighting, tie-breaking, and missing-data fallback.");
