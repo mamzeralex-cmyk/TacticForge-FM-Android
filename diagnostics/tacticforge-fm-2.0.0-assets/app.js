@@ -1424,7 +1424,7 @@ function renderContinentalCompetitions(){
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function modal(html){$('modalContent').innerHTML=html;$('modal').classList.add('open')}
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo(0,0);var mainScroll=document.querySelector('.layout main');if(mainScroll)mainScroll.scrollTop=0;if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='training')renderTraining();if(name==='calendar'){if(!calendarMonthManuallyChanged&&/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);renderCalendar();}if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='save')save()}
+function showPage(name){if(typeof window.TFClosePlayerProfile==='function')window.TFClosePlayerProfile(false);document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo(0,0);var mainScroll=document.querySelector('.layout main');if(mainScroll)mainScroll.scrollTop=0;if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='training')renderTraining();if(name==='calendar'){if(!calendarMonthManuallyChanged&&/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);renderCalendar();}if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='save')save()}
 function initSelects(){for(const l of W.leagues){let opt=document.createElement('option');opt.value=l.id;opt.textContent=l.name+' · '+l.country;$('leagueFilter').append(opt.cloneNode(true));$('tableLeague').append(opt.cloneNode(true));}let european=document.createElement('option');european.value='uefa-pool';european.textContent='Континентальные участники';$('leagueFilter').append(european);$('tableLeague').value='eng-pl'}
 function renderHome(){
   const club=myClub();
@@ -1496,6 +1496,7 @@ function renderClubs(){
 function renderPlayers(){let filter=$('playerClubFilter').value,q=$('playerSearch').value.toLowerCase(),club=state.managedClubId;let arr=state.players.filter(p=>(filter==='all'||p.clubId===club)&&[p.name,p.nationality,p.primaryPosition,p.clubName].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.ca-a.ca);$('playerCount').textContent=`Показано ${arr.length.toLocaleString('ru-RU')} из ${state.players.length.toLocaleString('ru-RU')} записей.`;$('playersGrid').innerHTML=arr.slice(0,180).map(p=>`<article class="playercard"><strong>${p.isScoutedStar?'✦ ':p.isReal?'✓ ':''}${esc(p.name)}</strong><small class="muted">${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</small><div class="stats"><div class="stat"><b>${p.ca}</b><small>CA</small></div><div class="stat"><b>${p.pa}</b><small>PA</small></div><div class="stat"><b>${esc(p.primaryPosition)}</b><small>Позиция</small></div><div class="stat"><b>${(p.marketValue/1000000).toFixed(1)}м</b><small>€</small></div><div class="stat"><b>${p.freeAgent?'Свободный агент':fmtDate(p.contractUntil)}</b><small>Контракт</small></div></div>${p.isScoutedStar?'<small class="good">Скаутский профиль · открытые данные 2026/27</small>':p.isReal?`<small class="good">Проверенная запись · ${esc(p.source)}</small>`:'<small class="muted">Сгенерированный игрок мира</small>'}<button class="secondary" data-player="${p.id}" style="width:100%;margin-top:8px">Профиль</button></article>`).join('')||'<div class="empty">Футболисты не найдены.</div>';document.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>playerProfile(b.dataset.player));}
 function playerProfile(id){
  let p=state.players.find(x=>x.id===id);if(!p)return;
+ if(typeof window!=='undefined'&&typeof window.TFOpenPlayerProfileFromPage==='function'&&window.TFOpenPlayerProfileFromPage(id))return;
  const history=Array.isArray(p.transferHistory)?p.transferHistory.slice(-8).reverse():[];
  const historyHtml=history.length
   ?'<section class="tf-transfer-player-history"><h4>ИСТОРИЯ ТРАНСФЕРОВ · '+history.length+' записей</h4>'+
@@ -1771,7 +1772,7 @@ function tfTransferCard(player,watchView){
   const value=tfTransferMarketValue(player),asking=tfTransferAskPrice(player);
   const clubLabel=free?'Свободный агент':(player.clubName||'Клуб не указан');
   return '<article class="tf-transfer-card">'+
-    '<div class="tf-transfer-card-head"><div style="min-width:0"><strong class="tf-transfer-player-name">'+esc(player.name)+'</strong>'+
+    '<div class="tf-transfer-card-head"><div style="min-width:0"><button type="button" class="tf-transfer-player-name" data-tf-profile="'+esc(player.id)+'">'+esc(player.name)+'</button>'+
     '<small class="tf-transfer-player-club">'+esc(clubLabel)+' · '+esc(player.nationality||'Страна не указана')+'</small></div>'+tfTransferBadge(player)+'</div>'+
     '<div class="tf-transfer-meta"><span>'+esc(position)+'</span><span>'+Number(player.age||0)+' лет</span>'+
     '<span>'+esc(tfTransferGroupLabel(player.group))+'</span><span>Потенциал +'+potential+'</span></div>'+
@@ -1799,6 +1800,7 @@ function tfTransferPlayerProfile(id){
   ensureTransferState();
   const player=state.players.find(function(item){return item.id===id;});
   if(!player)return;
+  if(typeof window!=='undefined'&&typeof window.TFOpenPlayerProfileFromPage==='function'&&window.TFOpenPlayerProfileFromPage(id,'transfers'))return;
   const attributes=player.attributes||{};
   const watched=state.transferShortlist.includes(player.id);
   const currentClub=clubById.get(player.clubId);
@@ -2352,9 +2354,12 @@ function tfTransferRenderMySquad(){
     const status=player.loanParentClubId?'Аренда до '+fmtDate(player.loanUntil):player.listed?'Выставлен на трансфер':'В составе';
     const renew= !player.loanParentClubId&&!tfTransferIsFreeAgent(player)&&tfTransferDaysLeft(player)<=730
       ?'<button type="button" class="renew" data-tf-renew-contract="'+esc(player.id)+'">Продлить контракт</button>':'';
-    return'<article class="tf-transfer-squad-row"><div><strong>'+esc(player.name)+'</strong><small>'+esc((player.positions||[]).join(' / '))+' · '+Number(player.age||0)+' лет · CA '+Number(player.ca||0)+'</small><small>'+esc(status)+'</small></div>'+
+    return'<article class="tf-transfer-squad-row"><div><button type="button" class="tf-transfer-squad-player-name" data-tf-profile="'+esc(player.id)+'">'+esc(player.name)+'</button><small>'+esc((player.positions||[]).join(' / '))+' · '+Number(player.age||0)+' лет · CA '+Number(player.ca||0)+'</small><small>'+esc(status)+'</small></div>'+
       '<div><b>'+tfTransferMoney(tfTransferMarketValue(player))+'</b>'+renew+'<button type="button" data-tf-list-player="'+esc(player.id)+'" '+(player.loanParentClubId?'disabled':'')+'>'+(player.listed?'Снять с рынка':'Выставить')+'</button></div></article>';
   }).join('')||'<div class="tf-transfer-empty">В составе пока нет футболистов.</div>';
+  $('transferGrid').querySelectorAll('[data-tf-profile]').forEach(function(button){
+    button.onclick=function(){tfTransferPlayerProfile(button.dataset.tfProfile)};
+  });
   $('transferGrid').querySelectorAll('[data-tf-list-player]').forEach(function(button){
     button.onclick=function(){tfTransferSetListing(button.dataset.tfListPlayer)};
   });
