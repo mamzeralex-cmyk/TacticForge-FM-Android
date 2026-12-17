@@ -24,6 +24,8 @@ assert.match(app, /function ensureContinentalCupState\(target\)/, 'The continent
 assert.match(app, /function ensureNationalCupState\(target\)/, 'The save migration must initialize the original competitions.');
 assert.match(app, /current!==null&&current!==undefined&&current!==''&&Number\.isFinite\(Number\(current\)\)/,
   'Existing zero attributes must be preserved during migration.');
-assert.match(profile, /value === null \|\| value === undefined \|\| value === ''/, 'A real zero must not be interpreted as a missing value.');
-assert.match(profile, /const display = value === null \? '—' : String\(Math\.round\(value\)\)/, 'Player profile must render a real zero as 0.');
+assert.match(profile, /function attributeGroupMarkup\(group, estimates\)/, 'Player profile must consume scout estimates rather than hidden raw values.');
+assert.match(profile, /const range = estimates && estimates\[key\]/, 'Player profile must render an observed attribute range.');
+assert.match(profile, /const display = midpoint === null \? '—' : low \+ '–' \+ high/, 'Player profile must display a range, not an exact hidden attribute.');
+assert.match(profile, /Подробные характеристики скрыты/, 'Unscouted player profiles must keep detailed skills hidden.');
 console.log('ATTRIBUTE SCALE TEST PASSED: all 32 attributes, scouted-profile attribute preservation, safe save migration, and zero rendering.');

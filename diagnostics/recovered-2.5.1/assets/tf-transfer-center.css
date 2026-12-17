@@ -232,3 +232,12 @@
 .tf-transfer-actions button.scout{border-color:rgba(95,205,172,.36);background:rgba(27,104,89,.3);color:#a6f0d7}
 @media(max-width:850px){.tf-scout-staff-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.tf-scout-staff-grid{grid-template-columns:1fr}.tf-scouting-heading{align-items:flex-start;flex-direction:column}.tf-transfer-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.tf-scouting-network{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid rgba(89,157,179,.2);border-radius:9px;background:linear-gradient(110deg,rgba(17,54,71,.52),rgba(14,32,51,.88))}
+.tf-scouting-network>div:first-child{display:grid;gap:4px;min-width:0}
+.tf-scouting-network strong{color:#d9eef7;font-size:9px}
+.tf-scouting-network small{color:#8da8bd;font-size:8px;line-height:1.45}
+.tf-scout-network-metrics{display:flex;gap:12px;flex:0 0 auto}
+.tf-scout-network-metrics span{display:grid;gap:2px;color:#8da8bd;font-size:7px;text-align:center}
+.tf-scout-network-metrics b{color:#8fe0c5;font-size:13px}
+@media(max-width:600px){.tf-scouting-network{align-items:flex-start;flex-direction:column}.tf-scout-network-metrics{width:100%;justify-content:space-around}}

@@ -76,7 +76,7 @@ const context=vm.createContext({
  tfTransferMoney:value=>'€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU'),
  esc:value=>String(value),$:(id)=>uiValues[id]||(id==='modal'?modalNode:{classList:{remove:()=>{},contains:()=>false},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
 });
-const names=['ensureTransferState','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
+const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferGetClubScoutReport','tfTransferAdvanceScouting','tfTransferScheduleAIScouting','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
 'tfTransferCanNegotiate','tfTransferMarketValue','tfTransferSquadDepth','tfTransferAskPrice','tfTransferSellerResponse',
 'tfTransferRoleScore','tfTransferRoleLabel','tfTransferExpectedRole','tfTransferRequiredWage','tfTransferMaximumWeeklyWage',
 'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferSubmitPlayerTerms','tfTransferAcceptPlayerCounter','tfTransferApplyRenewal','tfTransferSubmitRenewal','tfTransferAcceptRenewalCounter','tfTransferCompleteLoan','tfTransferReturnLoans',
@@ -214,6 +214,15 @@ assert.equal(context.state.cash,freeCash,'Free transfer must not deduct a transf
 target.listed=false;
 const sellerAICandidate=context.state.players.find(p=>p.id==='seller-ai-target');sellerAICandidate.listed=false;
 const aiPlayer=makePlayer('ai-transfer-target','seller','MF',74,{age:29,listed:true});context.state.players.push(aiPlayer);
+context.ensureTransferState();
+context.state.scouting.clubReports.buyer=context.state.scouting.clubReports.buyer||{};
+context.state.scouting.clubReports.third=context.state.scouting.clubReports.third||{};
+for(const clubId of ['buyer','third']){
+  context.state.scouting.clubReports[clubId][aiPlayer.id]={
+    playerId:aiPlayer.id,clubId:clubId,stage:'final',scoutName:'Test scout',
+    currentAbility:{min:70,max:78},potential:{min:92,max:108},recommendation:'Есть перспектива',reportDate:'2026-07-05'
+  };
+}
 const aiBefore=aiPlayer.clubId,aiMoved=context.tfTransferProcessAI('2026-07-06');
 assert(aiMoved>=1&&aiMoved<=3,'AI must produce a bounded number of weekly market events during an open window.');
 assert.notEqual(aiPlayer.clubId,aiBefore,'An available AI player should be able to move to a club that needs his position.');
