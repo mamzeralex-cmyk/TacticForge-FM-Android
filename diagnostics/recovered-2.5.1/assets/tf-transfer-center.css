@@ -241,3 +241,20 @@
 .tf-scout-network-metrics span{display:grid;gap:2px;color:#8da8bd;font-size:7px;text-align:center}
 .tf-scout-network-metrics b{color:#8fe0c5;font-size:13px}
 @media(max-width:600px){.tf-scouting-network{align-items:flex-start;flex-direction:column}.tf-scout-network-metrics{width:100%;justify-content:space-around}}
+
+
+/* Outgoing transfer proposals and confirmed departures */
+.tf-transfer-toolbar[hidden]{display:none!important}
+.tf-transfer-management-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 10px;border-bottom:1px solid rgba(123,158,198,.18)}
+.tf-transfer-management-head h3{margin:0;color:#eaf3ff;font-size:12px;font-weight:950}
+.tf-transfer-management-head p{margin:4px 0 0;color:#829bb7;font-size:8px;line-height:1.45}
+.tf-transfer-management-head>b{display:grid;place-items:center;min-width:28px;height:26px;padding:0 7px;border:1px solid rgba(87,183,226,.28);border-radius:8px;background:rgba(39,94,128,.18);color:#a8ddf5;font-size:10px}
+.tf-transfer-outgoing-card{align-items:flex-start}
+.tf-transfer-outgoing-main{min-width:0;flex:1}
+.tf-transfer-outgoing-status{display:inline-flex;margin-top:5px;padding:3px 7px;border:1px solid rgba(103,155,190,.22);border-radius:20px;background:rgba(59,90,121,.15);color:#b6cce2;font-size:7px;font-weight:900}
+.tf-transfer-outgoing-status.success{border-color:rgba(83,190,144,.28);background:rgba(36,117,84,.14);color:#8ad9b7}
+.tf-transfer-outgoing-status.negative{border-color:rgba(205,119,119,.24);background:rgba(122,57,57,.13);color:#e4a0a0}
+.tf-transfer-outgoing-status.counter{border-color:rgba(218,175,97,.28);background:rgba(139,103,43,.13);color:#edcc86}
+.tf-transfer-outgoing-status.pending{border-color:rgba(87,183,226,.25);background:rgba(39,94,128,.14);color:#a8ddf5}
+.tf-transfer-departure-card .state{white-space:nowrap}
+@media(max-width:600px){.tf-transfer-outgoing-card{flex-direction:column}.tf-transfer-outgoing-card .tf-transfer-activity-actions{width:100%;flex-wrap:wrap}}

@@ -176,7 +176,7 @@
       <div class="tf-transfer-metric"><span>Список наблюдения</span><b id="transferShortlistCount">—</b><small>Сохранено в карьере</small></div>
       <div class="tf-transfer-metric"><span>Активные переговоры</span><b id="transferNegotiationCount">—</b><small>Ожидают решения</small></div>
     </div>
-    <div class="tf-transfer-toolbar">
+    <div class="tf-transfer-toolbar" id="transferToolbar">
       <label class="tf-transfer-search"><span>Поиск футболиста</span><input id="transferSearch" type="search" placeholder="Имя, клуб, страна или позиция"></label>
       <label><span>Позиция</span><select id="transferPosition">
         <option value="all">Все позиции</option><option value="GK">Вратарь</option><option value="DF">Защитник</option>
@@ -196,7 +196,9 @@
       <button type="button" class="active" data-transfer-view="market">Рынок <span id="transferMarketTabCount">0</span></button>
       <button type="button" data-transfer-view="shortlist">Наблюдение <span id="transferShortlistTabCount">0</span></button>
       <button type="button" data-transfer-view="squad">Мой состав</button>
-      <button type="button" data-transfer-view="activity">Предложения и история</button>
+      <button type="button" data-transfer-view="offers">Мои предложения <span id="transferMyOffersTabCount">0</span></button>
+      <button type="button" data-transfer-view="departures">Уходы <span id="transferDeparturesTabCount">0</span></button>
+      <button type="button" data-transfer-view="activity">Входящие и история <span id="transferIncomingTabCount">0</span></button>
       <button type="button" data-transfer-view="scouts">Скауты</button>
     </div>
     <div class="tf-transfer-results"><b id="transferResultCount">Игроки</b><span id="transferResultHint">Выбирай кандидатов и отправляй предложения их клубам.</span></div>
