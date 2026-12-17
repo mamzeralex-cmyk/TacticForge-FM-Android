@@ -23,7 +23,8 @@ const context=vm.createContext({
  clamp:(n,min,max)=>Math.max(min,Math.min(max,n)),
  hash:value=>{let h=2166136261;for(const ch of String(value))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;},
  rand:seed=>{const x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x);},DAY:86400000,
- PLAYER_ATTRIBUTE_KEYS:['crossing','dribbling','finishing','firstTouch','longShots','heading','marking','tackling','passing','technique','freeKicks','corners','aggression','anticipation','decisions','bravery','composure','concentration','positioning','offTheBall','vision','workRate','leadership','teamwork','acceleration','pace','agility','balance','jumping','strength','stamina','naturalFitness']
+ PLAYER_ATTRIBUTE_KEYS:['crossing','dribbling','finishing','firstTouch','longShots','heading','marking','tackling','passing','technique','freeKicks','corners','aggression','anticipation','decisions','bravery','composure','concentration','positioning','offTheBall','vision','workRate','leadership','teamwork','acceleration','pace','agility','balance','jumping','strength','stamina','naturalFitness'],
+ refreshPlayerMarketValue:player=>{player.marketValue=Math.round((Number(player.ca)||0)*1000);return player.marketValue;}
 });
 function install(name){vm.runInContext(extractFunction(app,name)+'\nthis.'+name+'='+name+';',context,{timeout:1000});}
 install('ensurePlayerDynamics');install('recoverPlayerDynamics');install('applyPlayerMatchProgress');install('recordMatchPerformance');install('processTraining');install('processPlayerRecovery');
@@ -96,6 +97,9 @@ assert.equal(context.processPlayerRecovery('2026-07-08'),0,'Recovery must not be
 const cap={id:'cap',age:19,primaryPosition:'ST',group:'FW',ca:99,pa:100,matchXP:.99,attributes:{finishing:19,composure:19,offTheBall:19,decisions:19}};
 context.ensurePlayerDynamics(cap);context.applyPlayerMatchProgress(cap,{minutesPlayed:90,rating:9.2,goals:2,shotsOnTarget:4},1,'2026-07-04','fixture-cap');
 assert.ok(cap.ca<=cap.pa,'CA cannot exceed PA');
+assert.ok(cap.marketValue>0,'Player market value must refresh when match development raises CA.');
+assert.ok(app.includes('function refreshPlayerMarketValue(player)'),'Central market value refresh helper must exist.');
+assert.ok(app.includes('refreshPlayerMarketValue(p)'),'World development must refresh player market value.');
 const managed={id:'managed-player',age:21,clubId:'managed',primaryPosition:'CM',group:'MF',ca:80,pa:100,attributes:{passing:14,vision:13,firstTouch:12,decisions:12}};
 context.state={date:'2026-07-04',managedClubId:'managed',players:[managed],dynamics:{}};
 const snap={score:{home:2,away:1},playerStats:[{playerId:'managed-player',side:'home',minutesPlayed:25,rating:7.8,assists:1,completedPasses:18}]};
