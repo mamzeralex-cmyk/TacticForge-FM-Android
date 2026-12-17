@@ -2340,11 +2340,16 @@ function tfTransferRenderMySquad(){
     .slice().sort(function(a,b){return Number(b.ca||0)-Number(a.ca||0);});
   $('transferGrid').innerHTML=players.map(function(player){
     const status=player.loanParentClubId?'Аренда до '+fmtDate(player.loanUntil):player.listed?'Выставлен на трансфер':'В составе';
+    const renew= !player.loanParentClubId&&!tfTransferIsFreeAgent(player)&&tfTransferDaysLeft(player)<=730
+      ?'<button type="button" class="renew" data-tf-renew-contract="'+esc(player.id)+'">Продлить контракт</button>':'';
     return'<article class="tf-transfer-squad-row"><div><strong>'+esc(player.name)+'</strong><small>'+esc((player.positions||[]).join(' / '))+' · '+Number(player.age||0)+' лет · CA '+Number(player.ca||0)+'</small><small>'+esc(status)+'</small></div>'+
-      '<div><b>'+tfTransferMoney(tfTransferMarketValue(player))+'</b><button type="button" data-tf-list-player="'+esc(player.id)+'" '+(player.loanParentClubId?'disabled':'')+'>'+(player.listed?'Снять с рынка':'Выставить')+'</button></div></article>';
+      '<div><b>'+tfTransferMoney(tfTransferMarketValue(player))+'</b>'+renew+'<button type="button" data-tf-list-player="'+esc(player.id)+'" '+(player.loanParentClubId?'disabled':'')+'>'+(player.listed?'Снять с рынка':'Выставить')+'</button></div></article>';
   }).join('')||'<div class="tf-transfer-empty">В составе пока нет футболистов.</div>';
   $('transferGrid').querySelectorAll('[data-tf-list-player]').forEach(function(button){
     button.onclick=function(){tfTransferSetListing(button.dataset.tfListPlayer)};
+  });
+  $('transferGrid').querySelectorAll('[data-tf-renew-contract]').forEach(function(button){
+    button.onclick=function(){tfTransferOpenRenewal(button.dataset.tfRenewContract)};
   });
 }
 function tfTransferAcceptIncoming(id){
@@ -2489,7 +2494,7 @@ function tfTransferRenderActivity(){
   ensureTransferState();
   const incoming=state.transferOffers.filter(function(item){return item.status==='incoming';}).slice().reverse();
   const pendingContracts=state.transferOffers.filter(function(item){return item.status==='player-negotiation';}).slice().reverse();
-  const counters=state.transferOffers.filter(function(item){return item.status==='counter'||item.status==='player-counter';}).slice().reverse();
+  const counters=state.transferOffers.filter(function(item){return item.status==='counter'||item.status==='player-counter'||item.status==='renewal-counter';}).slice().reverse();
   const recentOffers=state.transferOffers.filter(function(item){return ['accepted','rejected','player-rejected'].includes(item.status);}).slice(-10).reverse();
   const completed=state.transferLog.slice(-10).reverse();
   let html='';
@@ -2507,12 +2512,13 @@ function tfTransferRenderActivity(){
   html+='<h3>Встречные предложения · '+counters.length+'</h3>';
   html+=counters.length?counters.map(function(offer){
     const playerCounter=offer.status==='player-counter';
-    const canAccept=playerCounter
+    const renewalCounter=offer.status==='renewal-counter';
+    const canAccept=renewalCounter?true:playerCounter
       ?Number(offer.acceptedFee)<=Number(state.cash)
       :tfTransferCanNegotiate(state.players.find(function(p){return p.id===offer.playerId;}))&&Number(state.cash)>=Number(offer.counterFee);
     return'<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong>'+
       '<small>'+esc(offer.fromClub)+' · наше предложение '+tfTransferMoney(offer.fee)+'</small>'+
-      '<p>'+(playerCounter?'Агент просит '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):'Клуб запрашивает '+tfTransferMoney(offer.counterFee))+'.</p></div>'+
+      '<p>'+(renewalCounter?'Футболист просит продление на '+(offer.playerCounterYears||3)+' г. · '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):playerCounter?'Агент просит '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):'Клуб запрашивает '+tfTransferMoney(offer.counterFee))+'.</p></div>'+
       '<div class="tf-transfer-activity-actions"><button type="button" data-tf-counter-accept="'+esc(offer.id)+'" '+(canAccept?'':'disabled')+'>Принять</button>'+
       '<button type="button" class="reject" data-tf-counter-reject="'+esc(offer.id)+'">Отклонить</button></div></article>';
   }).join(''):'<div class="tf-transfer-empty">Нет встречных предложений.</div>';
@@ -2537,7 +2543,8 @@ function tfTransferRenderActivity(){
   $('transferActivity').querySelectorAll('[data-tf-counter-accept]').forEach(function(button){
     button.onclick=function(){
       const offer=state.transferOffers.find(function(item){return item.id===button.dataset.tfCounterAccept;});
-      if(offer&&offer.status==='player-counter')tfTransferAcceptPlayerCounter(offer.id);
+      if(offer&&offer.status==='renewal-counter')tfTransferAcceptRenewalCounter(offer.id);
+      else if(offer&&offer.status==='player-counter')tfTransferAcceptPlayerCounter(offer.id);
       else tfTransferAcceptCounter(button.dataset.tfCounterAccept);
     };
   });
@@ -2560,7 +2567,7 @@ function renderTransfers(){
   const marketable=function(player){return player&&player.clubId!==state.managedClubId&&(player.listed||tfTransferIsFreeAgent(player)||tfTransferDaysLeft(player)<=365);};
   const listedCount=state.players.filter(marketable).length;
   const shortlistPlayers=state.players.filter(function(player){return state.transferShortlist.includes(player.id)&&marketable(player);});
-  const activeCounters=state.transferOffers.filter(function(offer){return ['counter','player-counter','player-negotiation','incoming'].includes(offer.status);}).length;
+  const activeCounters=state.transferOffers.filter(function(offer){return ['counter','player-counter','player-negotiation','renewal-counter','incoming'].includes(offer.status);}).length;
   const season=$('transferSeason'),windowTag=$('transferWindowTag');
   if(season)season.textContent=seasonLabel();
   if(windowTag){windowTag.textContent=isWindowOpen()?'ОКНО ОТКРЫТО':'ОКНО ЗАКРЫТО';windowTag.classList.toggle('closed',!isWindowOpen());}
