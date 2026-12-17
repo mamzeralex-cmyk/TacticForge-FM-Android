@@ -110,6 +110,7 @@ const context = {
   // This VM test isolates match protection; weekly player development is tested separately.
   processWorldDevelopment: () => {},
   processPlayerRecovery: () => {},
+  processTransferMarket: () => {},
   financeSettleMonth: () => {},
   seasonReset: () => {},
   save: () => { saves += 1; },
