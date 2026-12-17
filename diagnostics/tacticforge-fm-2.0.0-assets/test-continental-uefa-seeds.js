@@ -139,14 +139,19 @@ europe.forEach(club=>assert.equal(legacySave.players.filter(player=>player.clubI
 const scheduleContext={W:world,addDays:(date,days)=>{const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);}};
 vm.createContext(scheduleContext);
 vm.runInContext([extractFunction("leagueScheduleBreak"),extractFunction("makeSchedule"),extractFunction("ensureLeagueScheduleState")].join("\n")+"\nglobalThis.makeLeagueSchedule=makeSchedule;globalThis.isLeagueBreak=leagueScheduleBreak;globalThis.migrateLeagueSchedule=ensureLeagueScheduleState;",scheduleContext);
-const unplayedLegacySchedule={date:"2026-07-01",seasonYear:2026,schedule:Object.fromEntries(world.leagues.map(league=>[league.id,[{id:"old-"+league.id,played:false}]]))};
+const unplayedLegacySchedule={date:"2026-07-01",seasonYear:2026,leagueScheduleVersion:3,schedule:Object.fromEntries(world.leagues.map(league=>[league.id,[{id:"old-"+league.id,date:"2026-07-05",played:false}]]))};
 assert.equal(scheduleContext.migrateLeagueSchedule(unplayedLegacySchedule),true);
-assert.equal(unplayedLegacySchedule.leagueScheduleVersion,3,"Legacy saves must be versioned after schedule migration.");
-world.leagues.forEach(league=>assert.equal(unplayedLegacySchedule.schedule[league.id].length,world.clubs.filter(club=>club.leagueId===league.id).length*(world.clubs.filter(club=>club.leagueId===league.id).length-1),"Unplayed legacy league schedules must be regenerated."));
+assert.equal(unplayedLegacySchedule.leagueScheduleVersion,4,"Unplayed v3 career saves must migrate to the current league schedule version.");
+world.leagues.forEach(league=>{
+ const regenerated=unplayedLegacySchedule.schedule[league.id];
+ assert.equal(regenerated.length,world.clubs.filter(club=>club.leagueId===league.id).length*(world.clubs.filter(club=>club.leagueId===league.id).length-1),"Unplayed legacy league schedules must be regenerated.");
+ assert(regenerated.every(match=>!String(match.id).startsWith("old-")),"Stale July fixtures must be removed from unplayed v3 saves.");
+ assert(regenerated.every(match=>String(match.date)>="2026-08-01"),"Domestic league fixtures must not remain in the July pre-season.");
+});
 const playedLegacyFixture={id:"played-legacy",played:true,homeId:"eng-pl-02",awayId:"eng-pl-01",date:"2026-08-15"};
-const playedLegacySchedule={date:"2026-08-20",seasonYear:2026,schedule:{...Object.fromEntries(world.leagues.map(league=>[league.id,[]])),"eng-pl":[playedLegacyFixture]}};
+const playedLegacySchedule={date:"2026-08-20",seasonYear:2026,leagueScheduleVersion:3,schedule:{...Object.fromEntries(world.leagues.map(league=>[league.id,[]])),"eng-pl":[playedLegacyFixture]}};
 scheduleContext.migrateLeagueSchedule(playedLegacySchedule);
-assert.equal(playedLegacySchedule.leagueScheduleVersion,3,"Played legacy schedules must also receive the new schema version without being reset.");
+assert.equal(playedLegacySchedule.leagueScheduleVersion,4,"Played legacy schedules must be versioned without being reset.");
 assert.strictEqual(playedLegacySchedule.schedule["eng-pl"][0],playedLegacyFixture,"Played career schedules must never be reset during migration.");
 const expectedStart={
  "eng-pl":"2026-08-22","eng-ch":"2026-08-15","esp-1":"2026-08-15",
@@ -179,8 +184,13 @@ for(const league of world.leagues){
  assert.equal(pairings.size,teamIds.length*(teamIds.length-1)/2,league.id+" must schedule every opponent pairing.");
  assert(Array.from(pairDirections.values()).every(directions=>directions.length===2&&directions[0]===directions[1].split("|").reverse().join("|")),league.id+" must schedule every opponent twice with home and away reversed.");
  assert(Object.values(appearances).every(count=>count===2*(teamIds.length-1)),league.id+" clubs must all play the same number of fixtures.");
- const playedDates={};
- fixtures.forEach(match=>{for(const id of [match.homeId,match.awayId]){const key=id+"|"+match.date;assert(!playedDates[key],id+" has two league fixtures on "+match.date);playedDates[key]=true;}});
+ const playedDates={},clubRounds=new Set();
+ fixtures.forEach(match=>{
+  for(const id of [match.homeId,match.awayId]){
+   const key=id+"|"+match.date;assert(!playedDates[key],id+" has two league fixtures on "+match.date);playedDates[key]=true;
+   const roundKey=match.roundIndex+"|"+id;assert(!clubRounds.has(roundKey),id+" must not be scheduled twice in league round "+match.roundIndex+".");clubRounds.add(roundKey);
+  }
+ });
 }
 assert.match(source,/function calendarMatches\(filter\)[\s\S]*?Object\.values\(state\.schedule\|\|\{\}\)\.flat\(\)/,
  "The calendar must collect fixtures from every competition, not only the managed club.");

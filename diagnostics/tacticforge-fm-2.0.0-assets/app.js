@@ -181,18 +181,18 @@ function makeSchedule(league,seasonStart,notBefore){
 function ensureLeagueScheduleState(target){
  if(!target||!target.schedule)return false;
  const version=Number(target.leagueScheduleVersion||0),year=Number(target.seasonYear)||2026;
- if(version>=3)return true;
+ if(version>=4)return true;
  const leagueIds=new Set(W.leagues.map(league=>league.id));
  const existing=Object.keys(target.schedule).flatMap(id=>leagueIds.has(id)?(target.schedule[id]||[]):[]);
  const hasPlayed=existing.some(match=>match&&match.played);
  if(!hasPlayed)W.leagues.forEach(league=>{target.schedule[league.id]=makeSchedule(league,year+"-07-01",target.date);});
- target.leagueScheduleVersion=3;
+ target.leagueScheduleVersion=4;
  return true;
 }
 function blankStats(){return{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}}
 function makeStandings(){let o={};for(const l of W.leagues){o[l.id]={};for(const c of W.clubs.filter(x=>x.leagueId===l.id))o[l.id][c.id]=blankStats()}return o}
 function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i++)players.push(seededPlayer(c,i));for(const p of W.verifiedPlayers){let c=[...clubByName.values()].find(x=>x.name===p.clubName);if(!c)continue;let existing=players.findIndex(x=>x.clubId===c.id&&x.primaryPosition===p.primaryPosition);let attrs={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attrs[k]=clamp(Math.round(p.ca/10+((i*7)%5)-3),0,20));players[existing]={...players[existing],...p,clubId:c.id,clubName:c.name,group:p.primaryPosition==='ST'?'FW':'MF',attributes:attrs,weeklyWage:Math.round(p.ca*p.ca*8+200),marketValue:Math.round(p.ca*p.ca*1150),contractUntil:'2029-06-30',isReal:true,source:p.source,listed:false};}
-completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:3,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
+completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
 function ensureWorldClubData(target){
  if(!target||!Array.isArray(target.players))return false;
  target.clubs=W.clubs;
@@ -537,7 +537,7 @@ function renderWorldNews(){
   if(count)count.textContent=state.worldNews.length+' публикаций в архиве · показаны последние '+news.length;
 }
 
-function seasonReset(nextYear){archiveSeasonTrophies();state.continentalPreviousRankings=buildContinentalPreviousRankings(state);state.seasonYear=nextYear;state.schedule={};for(const l of W.leagues)state.schedule[l.id]=makeSchedule(l,`${nextYear}-07-01`);state.leagueScheduleVersion=3;state.standings=makeStandings();state.cups=[];state.competitionSeason=0;state.cupScheduleVersion=2;ensureNationalCupState(state);state.continentalCups=[];state.continentalCompetitionSeason=0;ensureContinentalCupState(state);state.history.push({season:`${nextYear}/${String(nextYear+1).slice(-2)}`,champions:Object.fromEntries(W.leagues.map(l=>[l.id,sortedTable(l.id)[0]?.clubId||null]))});
+function seasonReset(nextYear){archiveSeasonTrophies();state.continentalPreviousRankings=buildContinentalPreviousRankings(state);state.seasonYear=nextYear;state.schedule={};for(const l of W.leagues)state.schedule[l.id]=makeSchedule(l,`${nextYear}-07-01`);state.leagueScheduleVersion=4;state.standings=makeStandings();state.cups=[];state.competitionSeason=0;state.cupScheduleVersion=2;ensureNationalCupState(state);state.continentalCups=[];state.continentalCompetitionSeason=0;ensureContinentalCupState(state);state.history.push({season:`${nextYear}/${String(nextYear+1).slice(-2)}`,champions:Object.fromEntries(W.leagues.map(l=>[l.id,sortedTable(l.id)[0]?.clubId||null]))});
 worldNewsAdd({id:'season-'+nextYear,date:state.date,type:'season',category:'НОВЫЙ СЕЗОН',
   title:'Стартовал сезон '+nextYear+'/'+String(nextYear+1).slice(-2),
   summary:'Во всех '+W.leagues.length+' чемпионатах начинается новый сезон. Клубы обновляют составы и готовятся к борьбе за трофеи.'});
