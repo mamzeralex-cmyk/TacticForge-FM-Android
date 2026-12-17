@@ -1,9 +1,9 @@
 "use strict";
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
-const [worldPath,worldJsPath,appPath,playerProfilePath,playerCssPath,rankingsPath]=process.argv.slice(2);
-if(!worldPath||!worldJsPath||!appPath||!playerProfilePath||!playerCssPath||!rankingsPath){
-  throw new Error("Expected world.json/world.js, app.js, player profile JS/CSS and rankings JS paths.");
+const [worldPath,worldJsPath,appPath,playerProfilePath,playerCssPath,rankingsPath,preparePath]=process.argv.slice(2);
+if(!worldPath||!worldJsPath||!appPath||!playerProfilePath||!playerCssPath||!rankingsPath||!preparePath){
+  throw new Error("Expected world.json/world.js, app.js, player profile JS/CSS, rankings JS and Android prepare script paths.");
 }
 const vm=require("node:vm");
 const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
@@ -20,6 +20,7 @@ const app=fs.readFileSync(appPath,"utf8");
 const playerProfile=fs.readFileSync(playerProfilePath,"utf8");
 const playerCss=fs.readFileSync(playerCssPath,"utf8");
 const rankings=fs.readFileSync(rankingsPath,"utf8");
+const prepare=fs.readFileSync(preparePath,"utf8");
 const clubs=new Map(world.clubs.map(club=>[club.id,club]));
 const scouted=world.scoutedPlayers;
 assert.equal(world.clubs.length,137,"The world must retain all 137 clubs.");
@@ -77,4 +78,6 @@ assert(rankings.includes("worldRank:n(raw.worldRank,0)")&&rankings.includes("coa
   "Manager profiles must retain coach world rank and CWR rating.");
 assert(rankings.includes("Мировое место тренера")&&rankings.includes("Рейтинг тренера (CWR)"),
   "Manager dossiers must display sourced coach ranking facts.");
+assert(prepare.includes("var sourceLabel = player.isScoutedStar")&&prepare.includes("var scoutSnapshot = player.scoutSnapshot")&&prepare.includes("СКАУТСКАЯ ВЫБОРКА · ПОСЛЕДНИЕ 12 МЕСЯЦЕВ"),
+  "The main Android player dossier must display the fictional scouting label and sourced performance snapshot.");
 console.log("WORLD SCOUTING TEST PASSED: "+scouted.length+" fictionalised players, "+world.scoutedManagers.length+" anonymised managers, "+world.clubs.length+" clubs; no real-name player entries remain.");
