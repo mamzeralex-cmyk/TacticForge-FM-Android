@@ -315,6 +315,8 @@ jobs:
           vm.createContext(opponentContext);
           opponentContext.tfMatchRole = vm.runInContext("(" + extractFunction(html, "tfMatchRole") + ")", opponentContext);
           opponentContext.tfMatchAttribute = vm.runInContext("(" + extractFunction(html, "tfMatchAttribute") + ")", opponentContext);
+          opponentContext.tfCareerMatchReadiness = vm.runInContext("(" + extractFunction(html, "tfCareerMatchReadiness") + ")", opponentContext);
+          opponentContext.tfCareerMatchAttribute = vm.runInContext("(" + extractFunction(html, "tfCareerMatchAttribute") + ")", opponentContext);
           const buildOpponentXI = vm.runInContext("(" + extractFunction(html, "buildCareerOpponentMatchPlayers") + ")", opponentContext);
           const formationSlots = {
             "4-3-3": "GK,LB,LCB,RCB,RB,LCM,DM,RCM,LW,ST,RW",
