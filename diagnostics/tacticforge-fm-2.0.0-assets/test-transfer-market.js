@@ -117,7 +117,7 @@ uiValues.tfTransferContractWage={value:String(Math.round(renewalWage*1.02))};
 uiValues.tfTransferContractYears={value:'3'};
 uiValues.tfTransferContractRole={value:renewalRole};
 assert.equal(context.tfTransferSubmitRenewal(renewalPlayer.id),undefined,'Renewal submission should complete through the negotiated terms.');
-assert.equal(renewalPlayer.clubId,renewalOldClub,'Renewal must retain the player's club.');
+assert.equal(renewalPlayer.clubId,renewalOldClub,"Renewal must retain the player club.");
 assert.equal(renewalPlayer.contractUntil,'2029-07-01','A three-year renewal must update the contract end date.');
 assert.equal(renewalPlayer.weeklyWage,Math.round(renewalWage*1.02),'A direct renewal must apply the negotiated weekly wage.');
 assert.equal(context.state.cash,renewalOldCash,'A contract renewal must not charge a transfer fee.');
