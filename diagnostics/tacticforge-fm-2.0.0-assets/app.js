@@ -610,7 +610,7 @@ function tfClubFinanceEnsureWorld(){
       state.transferAI.clubBudgets[id]=account.transferBudget;
     }else{
       const budget=Math.max(0,Number(state.transferAI.clubBudgets[id])||Number(account.transferBudget)||0);
-      account.transferBudget=Math.min(budget,Math.max(0,Number(account.cashBalance)||0)*.65,Number(account.annualTransferAllowance)||budget);
+      account.transferBudget=Math.max(0,Math.round(Math.min(budget,Math.max(0,Number(account.cashBalance)||0)*.65,Number(account.annualTransferAllowance)||budget)));
       state.transferAI.clubBudgets[id]=Math.round(account.transferBudget);
     }
     account.financialHealth=tfClubFinanceHealthLabel(
