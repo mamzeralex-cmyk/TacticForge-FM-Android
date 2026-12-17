@@ -1498,9 +1498,9 @@ function playerProfile(id){
  let p=state.players.find(x=>x.id===id);if(!p)return;
  const history=Array.isArray(p.transferHistory)?p.transferHistory.slice(-8).reverse():[];
  const historyHtml=history.length
-  ?'<section class="tf-player-transfer-history"><div class="tf-player-transfer-history-head"><strong>ИСТОРИЯ ТРАНСФЕРОВ</strong><span>'+history.length+' записей</span></div>'+
+  ?'<section class="tf-transfer-player-history"><h4>ИСТОРИЯ ТРАНСФЕРОВ · '+history.length+' записей</h4>'+
    history.map(function(item){
-    return '<article class="tf-player-transfer-history-row"><div><strong>'+esc(item.from||'—')+' → '+esc(item.to||'—')+'</strong><small>'+esc(item.date||'—')+' · '+esc(item.type||'Переход')+'</small></div><b>'+tfTransferMoney(item.fee||0)+'</b></article>';
+    return '<div><span>'+esc(item.date||'—')+' · '+esc(item.from||'—')+' → '+esc(item.to||'—')+' · '+esc(item.type||'Переход')+'</span><b>'+tfTransferMoney(item.fee||0)+'</b></div>';
    }).join('')+'</section>'
   :'';
  modal('<h3>'+(p.isScoutedStar?'✦ ':p.isReal?'✓ ':'')+esc(p.name)+'</h3>'+
