@@ -48,3 +48,36 @@
 #tfCareerNavGroup button[data-page="rankings"] .tf-rankings-nav-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:700px){.tf-rankings-heading{align-items:flex-start;flex-direction:column;gap:6px}.tf-ranking-podium-card{min-height:80px;padding:8px}.tf-rankings-filters{flex-wrap:wrap}.tf-rank-search{flex-basis:100%}.tf-rank-select{flex:1 1 130px}}
 @media(max-width:420px){.tf-ranking-podium{gap:4px}.tf-ranking-podium-card{padding:7px}.tf-ranking-podium-card strong{font-size:9px}.tf-ranking-podium-card>span:nth-of-type(2){font-size:6px}.tf-ranking-podium-card>b{font-size:15px}.tf-ranking-summary{font-size:7px}}
+
+/* Clickable ranking entries open full player/manager dossiers. */
+.tf-ranking-open-row{cursor:pointer;transition:background .12s ease}
+.tf-ranking-open-row:hover,.tf-ranking-open-row:focus{outline:none;background:rgba(49,105,139,.28)!important}
+.tf-ranking-open-row:focus-visible,.tf-ranking-podium-card:focus-visible{outline:2px solid #6ccdb6;outline-offset:-2px}
+.tf-ranking-podium-card[role="button"]{cursor:pointer;transition:transform .14s ease,border-color .14s ease}
+.tf-ranking-podium-card[role="button"]:hover{transform:translateY(-2px);border-color:#5b9ab2}
+.tf-ranking-open-hint{margin-top:5px;color:#75cdb7;font-size:7px;font-weight:850}
+.tf-ranking-profile-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:rgba(2,8,15,.82);backdrop-filter:blur(7px)}
+.tf-ranking-manager-profile{position:relative;width:min(900px,100%);max-height:92vh;overflow:auto;padding:20px;border:1px solid #355a76;border-radius:17px;background:radial-gradient(ellipse at 10% 0%,rgba(54,130,151,.18),transparent 38%),linear-gradient(145deg,#132b42,#091827 78%);color:#eaf3fc;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.tf-ranking-profile-close{position:absolute;top:11px;right:11px;z-index:2;width:34px;height:34px;border:1px solid #385b76;border-radius:8px;background:#1a344b;color:#eaf3fc;font-size:22px;line-height:1;cursor:pointer}
+.tf-ranking-profile-head{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:14px;align-items:center;padding:4px 38px 16px 0;border-bottom:1px solid rgba(117,157,187,.2)}
+.tf-ranking-manager-avatar{display:grid;place-items:center;width:78px;height:88px;border:1px solid #54849a;border-radius:12px;background:linear-gradient(145deg,#285f78,#15344d);color:#f3fbff;font-size:25px;font-weight:950;letter-spacing:-.04em}
+.tf-ranking-profile-identity{min-width:0}
+.tf-ranking-profile-identity>span{color:#7dcab9;font-size:8px;font-weight:950;letter-spacing:.16em}
+.tf-ranking-profile-identity h2{margin:5px 0 4px;color:#f2f7ff;font-size:clamp(20px,3vw,30px);font-weight:950;line-height:1.12}
+.tf-ranking-profile-identity p{margin:0;color:#9eb5c9;font-size:10px}
+.tf-ranking-profile-identity>small{display:inline-block;margin-top:8px;padding:4px 7px;border-radius:5px;background:rgba(77,186,157,.14);color:#8de0c5;font-size:7px;font-weight:900}
+.tf-ranking-profile-grade{text-align:center}
+.tf-ranking-profile-grade b{display:block;color:#a8e0d1;font-size:27px;font-weight:950;line-height:1}
+.tf-ranking-profile-grade span{color:#7896ac;font-size:8px}
+.tf-ranking-profile-grade small{display:block;margin-top:5px;color:#7896ac;font-size:7px;font-weight:950;letter-spacing:.12em}
+.tf-ranking-manager-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.tf-ranking-manager-facts article{min-width:0;padding:11px;border:1px solid rgba(100,145,176,.2);border-radius:9px;background:rgba(8,24,39,.48)}
+.tf-ranking-manager-facts article span{display:block;color:#83a1b9;font-size:8px;font-weight:850}
+.tf-ranking-manager-facts article b{display:block;margin-top:5px;color:#edf5fd;font-size:13px;font-weight:950;overflow-wrap:anywhere}
+.tf-ranking-manager-tactics{display:flex;flex-direction:column;gap:5px;padding:14px;border:1px solid #2d506b;border-radius:11px;background:linear-gradient(100deg,rgba(34,80,104,.42),rgba(12,32,49,.62))}
+.tf-ranking-manager-tactics>span{color:#79cbb8;font-size:8px;font-weight:950;letter-spacing:.13em}
+.tf-ranking-manager-tactics strong{color:#eff7ff;font-size:15px}
+.tf-ranking-manager-tactics small{color:#94aec3;font-size:9px}
+.tf-ranking-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#7893aa;font-size:8px}
+.tf-ranking-profile-footer button{min-height:34px;padding:7px 12px;border:1px solid #365c77;border-radius:7px;background:#15354e;color:#eaf3fc;font-size:9px;font-weight:900;cursor:pointer}
+@media(max-width:650px){.tf-ranking-profile-backdrop{padding:8px}.tf-ranking-manager-profile{padding:13px;border-radius:13px}.tf-ranking-profile-head{grid-template-columns:58px minmax(0,1fr) auto;gap:9px;padding-right:28px}.tf-ranking-manager-avatar{width:58px;height:68px;font-size:20px}.tf-ranking-manager-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tf-ranking-manager-facts article{padding:9px}.tf-ranking-manager-facts article b{font-size:11px}.tf-ranking-profile-grade b{font-size:22px}.tf-ranking-profile-footer{align-items:flex-start;flex-direction:column}}
