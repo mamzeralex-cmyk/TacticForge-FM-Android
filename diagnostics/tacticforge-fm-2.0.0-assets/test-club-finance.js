@@ -51,6 +51,13 @@ const context={
  financePost:()=>{}
 };
 vm.createContext(context);
+['TF_CLUB_REVENUE_BENCHMARKS_2024_25','TF_CLUB_REVENUE_BASES','TF_CLUB_COUNTRY_REVENUE_BASES'].forEach(name=>{
+ const start=app.indexOf('const '+name+'=');
+ assert(start>=0,'Missing finance constant '+name);
+ const end=app.indexOf('};',start);
+ assert(end>start,'Malformed finance constant '+name);
+ vm.runInContext(app.slice(start,end+2),context,{timeout:1000});
+});
 [
  'tfClubFinanceBaseRevenue','tfClubFinanceRosterMetrics','tfClubFinanceHealthLabel','tfClubFinanceBuildProfile',
  'tfClubFinanceEnsureWorld','tfClubFinanceEnsureManagedAccount','tfClubFinanceSnapshot','tfClubFinanceCanBuy',
@@ -83,9 +90,10 @@ const city=world.clubs.find(c=>c.id==='eng-pl-15');
 const cityAccount=state.transferAI.clubFinances[city.id];
 assert(cityAccount.annualPlayerWages>=4160000,'Current player wage commitments must be included in annual payroll.');
 assert(cityAccount.cashBalance>0&&cityAccount.debtBalance>0,'AI club accounts need separate liquidity and debt.');
-assert(state.transferAI.clubBudgets[city.id]<18000000,'Legacy fixed budget must migrate to the new annual allowance model.');
+assert.equal(state.transferAI.clubBudgets[city.id],cityAccount.annualTransferAllowance,'Legacy budgets must migrate into the club-specific annual transfer allowance.');
 const modeledClub=world.clubs.find(c=>c.id==='eng-pl-01');
 assert.equal(context.tfClubFinanceBaseRevenue(modeledClub).confidence,'estimated','Clubs without audited benchmark data must be marked as estimated.');
+cityAccount.annualWageBudget=9000000;
 const affordable={id:'affordable-target',age:22,ca:60,pa:100};
 assert.equal(context.tfClubFinanceCanBuy(city,affordable,100000),true,'An affordable transfer within wage room should pass.');
 const unaffordable={id:'unaffordable-target',age:22,ca:200,pa:200};

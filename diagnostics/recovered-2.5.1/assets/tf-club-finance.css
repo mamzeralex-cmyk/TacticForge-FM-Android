@@ -90,7 +90,7 @@
 .tf-finance-world{min-width:0}
 .tf-finance-world-tools{display:grid;grid-template-columns:minmax(160px,1fr) minmax(130px,.42fr) minmax(145px,.55fr);gap:7px;margin:0 0 9px}
 .tf-finance-world-tools input,.tf-finance-world-tools select{min-width:0;min-height:31px;padding:6px 9px;border:1px solid rgba(119,153,190,.22);border-radius:7px;background:#0b1c2e;color:#dcecff;font-size:8px}
-.tf-finance-world-head,.tf-finance-world-row{display:grid;grid-template-columns:minmax(145px,1.7fr) repeat(4,minmax(95px,.9fr)) minmax(105px,.9fr);gap:8px;align-items:center}
+.tf-finance-world-head,.tf-finance-world-row{display:grid;grid-template-columns:minmax(145px,1.7fr) repeat(5,minmax(85px,.85fr)) minmax(105px,.9fr);gap:8px;align-items:center}
 .tf-finance-world-head{padding:7px 9px;border-radius:6px;background:rgba(35,63,89,.55);color:#89a5c4;font-size:7px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
 .tf-finance-world-board{display:flex;flex-direction:column;gap:4px;max-height:430px;overflow:auto;overscroll-behavior:contain}
 .tf-finance-world-row{padding:8px 9px;border:1px solid rgba(119,153,190,.12);border-radius:7px;background:rgba(9,24,39,.7)}
@@ -107,7 +107,7 @@
 @media(max-width:700px){
  .tf-finance-world-tools{grid-template-columns:1fr 1fr}
  .tf-finance-world-tools input{grid-column:1/-1}
- .tf-finance-world-head,.tf-finance-world-row{min-width:730px}
+ .tf-finance-world-head,.tf-finance-world-row{min-width:820px}
  .tf-finance-world{overflow:hidden}
  .tf-finance-world-board{overflow-x:auto}
 }
