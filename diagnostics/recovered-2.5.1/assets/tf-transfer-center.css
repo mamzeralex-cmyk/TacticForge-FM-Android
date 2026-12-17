@@ -150,3 +150,28 @@
 .tf-transfer-tabs{overflow-x:auto;scrollbar-width:thin}
 .tf-transfer-tabs button{flex:0 0 auto}
 @media(max-width:600px){.tf-transfer-squad-row{align-items:flex-start}.tf-transfer-squad-row>div:last-child{align-items:flex-end;flex-direction:column;gap:5px}.tf-transfer-profile-actions{grid-template-columns:1fr}}
+
+/* Player names are direct, keyboard-accessible entry points to the full career dossier. */
+.tf-transfer-card-head .tf-transfer-player-name{
+  width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;
+  background:transparent;color:#f0f7ff;font:inherit;font-size:12px;font-weight:900;
+  line-height:1.25;text-align:left;text-overflow:ellipsis;cursor:pointer;
+  appearance:none;-webkit-appearance:none;
+}
+.tf-transfer-card-head .tf-transfer-player-name:hover{color:#8edbc9;text-decoration:underline}
+.tf-transfer-card-head .tf-transfer-player-name:focus-visible,
+.tf-transfer-squad-row>div:first-child .tf-transfer-squad-player-name:focus-visible{
+  outline:2px solid #65d8bc;outline-offset:3px;border-radius:4px
+}
+.tf-transfer-squad-row>div:first-child .tf-transfer-squad-player-name{
+  display:block;width:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;
+  border-radius:0;background:transparent;color:#eaf3ff;font-size:10px;font-weight:900;
+  line-height:1.25;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none
+}
+.tf-transfer-squad-row>div:first-child .tf-transfer-squad-player-name:hover{
+  color:#8edbc9;text-decoration:underline
+}
+@media(max-width:600px){
+  .tf-transfer-card-head .tf-transfer-player-name{font-size:11px}
+  .tf-transfer-squad-row>div:first-child .tf-transfer-squad-player-name{font-size:10px}
+}
