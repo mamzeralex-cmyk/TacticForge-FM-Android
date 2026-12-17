@@ -109,6 +109,20 @@
       '<div><small>МАТЧИ</small><b>'+(Number(season.appearances)||0)+'</b></div></div></section>';
   }
 
+  function transferHistoryMarkup(player) {
+    const history=Array.isArray(player&&player.transferHistory)?player.transferHistory.slice(-8).reverse():[];
+    if(!history.length)return '';
+    const rows=history.map(function(item){
+      const date=esc(item&&item.date||'—');
+      const from=esc(item&&item.from||'—');
+      const to=esc(item&&item.to||'—');
+      const type=esc(item&&item.type||'Переход');
+      const fee=money(item&&item.fee||0);
+      return '<article class="tf-player-transfer-history-row"><div><strong>'+from+' → '+to+'</strong><small>'+date+' · '+type+'</small></div><b>'+fee+'</b></article>';
+    }).join('');
+    return '<section class="tf-player-transfer-history"><div class="tf-player-transfer-history-head"><strong>ИСТОРИЯ ТРАНСФЕРОВ</strong><span>'+history.length+' записей</span></div>'+rows+'</section>';
+  }
+
   function profileMarkup(player) {
     const positions = Array.isArray(player.positions) && player.positions.length
       ? player.positions.filter((position) => typeof position === 'string') : [];
@@ -172,6 +186,7 @@
       ${playerDynamicsMarkup(player)}
       <div class="tf-player-attributes">${attrs}</div>
       ${scoutNumbers}
+      ${transferHistoryMarkup(player)}
       <div class="tf-player-profile-foot"><span class="tf-player-source ${sourceClass}">${dataSource}</span><span>Данные карьеры · профиль игрока</span></div>
     </div>`;
   }
