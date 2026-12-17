@@ -17,7 +17,8 @@ assert.equal(managerCard.clubName,"North","Manager profile must identify the man
 assert.equal(managerCard.rank,1,"Manager profile must show its global ranking position.");
 assert.equal(managerCard.ability,91,"Manager profile must show source managerial ability.");
 assert.equal(api.managerProfileData(state,"missing"),null,"Unknown manager IDs must not open another manager's profile.");
-assert(src.includes('data-tf-rank-open="'+"manager"+'"') && src.includes('data-tf-rank-open="'+"player"+'"'),
+assert(src.includes('var profileKind=kind==="managers"?"manager":"player"') &&
+  src.includes('data-tf-rank-open="'+"'+profileKind+'"'),
   "Both manager and player ranking rows must be clickable profile entry points.");
 assert(src.includes("function openManagerProfile(id)") && src.includes("function openPlayerProfileFromRanking(id)"),
   "The ranking page must provide manager and player profile openers.");
