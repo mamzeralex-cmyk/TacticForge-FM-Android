@@ -1,292 +1,139 @@
 set -euo pipefail
 cat <<'EOF' > /tmp/tf_start_menu_block.html
 <style id="tf-start-menu-style">
-  body.tf-start-menu-open { overflow: hidden !important; }
+  body.tf-start-menu-open { overflow:hidden !important; }
   #tf-start-menu {
-    position: fixed;
-    inset: 0;
-    z-index: 100100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: auto;
-    padding: clamp(12px,3vh,30px);
-    background:
-      radial-gradient(ellipse at 50% 12%,rgba(93,143,169,.34),transparent 42%),
-      linear-gradient(180deg,#111d2a 0%,#1a2631 23%,#29343a 54%,#14232c 100%);
-    color: #f3f5f4;
-    font-family: Arial,system-ui,sans-serif;
-    isolation: isolate;
+    position:fixed; inset:0; z-index:100100; display:flex; align-items:center;
+    justify-content:center; overflow:auto; padding:clamp(10px,2.4vh,24px);
+    background:radial-gradient(ellipse at 50% 4%,rgba(53,128,157,.24),transparent 42%),linear-gradient(145deg,#050c17 0%,#091727 48%,#07111d 100%);
+    color:#f2f7fc; font-family:Arial,system-ui,sans-serif; isolation:isolate;
   }
-  #tf-start-menu[hidden] { display: none !important; }
-  #tf-start-menu::before {
-    content: "";
-    position: absolute;
-    z-index: -2;
-    inset: 0;
-    background:
-      linear-gradient(180deg,transparent 0 12%,rgba(8,15,23,.18) 12.5% 13%,transparent 13.5% 26%,rgba(7,14,22,.38) 27% 28%,transparent 29%),
-      repeating-linear-gradient(90deg,transparent 0 7.5%,rgba(218,231,231,.045) 7.7% 7.9%,transparent 8.1% 15%);
-    opacity: .9;
-  }
-  #tf-start-menu::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    left: -8%;
-    right: -8%;
-    bottom: -16%;
-    height: 48%;
-    transform: perspective(420px) rotateX(17deg);
-    transform-origin: bottom;
-    background:
-      repeating-linear-gradient(90deg,transparent 0 18%,rgba(214,231,219,.07) 18.2% 18.4%,transparent 18.6% 36%),
-      linear-gradient(180deg,rgba(32,95,78,.18),rgba(8,37,35,.75));
-    border-top: 2px solid rgba(208,222,210,.16);
-  }
+  #tf-start-menu[hidden] { display:none !important; }
   #tf-start-menu .tf-menu-stage {
-    position: relative;
-    width: min(100%,560px);
-    max-height: 100%;
-    overflow: auto;
-    padding: clamp(17px,3vw,27px);
-    border: 1px solid rgba(166,197,210,.28);
-    border-radius: 17px;
-    background:
-      radial-gradient(circle at 50% 0,rgba(63,104,135,.22),transparent 36%),
-      linear-gradient(155deg,rgba(10,18,32,.97),rgba(20,25,48,.97) 60%,rgba(12,31,43,.98));
-    box-shadow: 0 28px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.07);
-    backdrop-filter: blur(14px);
+    position:relative; isolation:isolate; display:grid;
+    grid-template-columns:minmax(0,1.08fr) minmax(280px,.82fr);
+    grid-template-areas:"edition save" "headline save" "tagline actions" "divider divider" "utilities utilities" "online online" "footer footer";
+    column-gap:clamp(24px,4.2vw,58px); row-gap:0; align-content:center;
+    width:min(100%,1080px); min-height:min(690px,calc(100vh - 32px)); max-height:calc(100vh - 20px);
+    overflow:auto; padding:clamp(24px,4.4vw,54px);
+    border:1px solid rgba(133,183,208,.26); border-radius:24px;
+    background:linear-gradient(90deg,rgba(4,12,23,.82) 0%,rgba(5,14,26,.76) 42%,rgba(7,17,31,.96) 100%);
+    box-shadow:0 34px 100px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.07);
+    animation:tf-menu-enter .48s cubic-bezier(.2,.8,.2,1) both;
+  }
+  #tf-start-menu .tf-menu-stage::before {
+    content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
+    background:linear-gradient(180deg,rgba(3,10,19,.14),rgba(3,10,19,.12) 48%,rgba(3,10,19,.86)),linear-gradient(90deg,transparent 0%,rgba(4,12,22,.20) 48%,rgba(4,12,22,.72) 100%),repeating-linear-gradient(90deg,transparent 0 11.8%,rgba(204,230,240,.035) 12% 12.15%,transparent 12.3% 24%);
   }
   #tf-start-menu .tf-menu-stage::after {
-    content: "";
-    display: block;
-    height: 7px;
-    margin: 18px -27px -27px;
-    background: repeating-linear-gradient(115deg,#22b6c1 0 9%,#146f8c 9% 15%,transparent 15% 23%);
-    opacity: .95;
+    content:""; position:absolute; left:0; right:0; bottom:0; height:5px;
+    background:linear-gradient(90deg,#35c3b0 0%,#237d9c 48%,#d1a85d 100%); opacity:.95; pointer-events:none;
   }
   #tf-start-menu .tf-menu-brand-splash {
-    display:block;
-    width:100%;
-    max-height:190px;
-    aspect-ratio:16 / 9;
-    margin:0 auto 8px;
-    border:1px solid rgba(90,169,220,.38);
-    border-radius:12px;
-    background:#071321;
-    object-fit:cover;
-    object-position:center;
-    box-shadow:0 10px 28px rgba(0,0,0,.38),0 0 22px rgba(20,139,220,.12);
+    position:absolute; z-index:-2; inset:0; display:block; width:100%; height:100%;
+    max-height:none; margin:0; border:0; border-radius:inherit; background:#071321;
+    object-fit:cover; object-position:center 38%; opacity:.78; filter:saturate(.76) contrast(1.08);
   }
-  #tf-start-menu .tf-menu-brand-splash.tf-menu-brand-fallback {
-    object-fit:contain;
-    padding:6px;
-  }
+  #tf-start-menu .tf-menu-brand-splash.tf-menu-brand-fallback { object-fit:contain; padding:8%; }
   #tf-start-menu .tf-menu-edition {
-    margin: 8px 0 17px;
-    color: #8da7bd;
-    font-size: 9px;
-    font-weight: 900;
-    letter-spacing: .24em;
-    text-align: center;
+    grid-area:edition; align-self:end; margin:0 0 13px; color:#82d8c8;
+    font-size:9px; font-weight:950; letter-spacing:.24em; text-transform:uppercase;
   }
-  #tf-start-menu .tf-menu-tagline {
-    margin: 0 0 14px;
-    color: #c3d0db;
-    font-size: 11px;
-    text-align: center;
+  #tf-start-menu .tf-menu-headline { grid-area:headline; align-self:center; min-width:0; }
+  #tf-start-menu .tf-menu-headline h1 {
+    margin:0; color:#f7fbff; font-size:clamp(42px,6.1vw,76px); font-weight:950;
+    letter-spacing:-.075em; line-height:.92; text-shadow:0 8px 34px rgba(0,0,0,.42);
   }
+  #tf-start-menu .tf-menu-headline h1 span { display:inline-block; margin-left:5px; color:#69d0bc; font-size:.72em; letter-spacing:-.055em; }
+  #tf-start-menu .tf-menu-headline p { margin:15px 0 0; color:#d5e0eb; font-size:clamp(12px,1.25vw,15px); font-weight:650; letter-spacing:.015em; }
+  #tf-start-menu .tf-menu-tagline { grid-area:tagline; align-self:start; margin:14px 0 0; color:#91a9bf; font-size:9px; font-weight:850; letter-spacing:.16em; }
   #tf-start-menu .tf-menu-save {
-    display: grid;
-    grid-template-columns: 54px minmax(0,1fr) auto;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 70px;
-    margin: 0 0 13px;
-    padding: 10px 13px;
-    border: 1px solid #34516d;
-    border-radius: 11px;
-    background: linear-gradient(105deg,#164a70,#23304a 42%,#34344d);
-    color: #f4f7fb;
-    text-align: left;
-    cursor: pointer;
+    grid-area:save; align-self:center; display:grid; grid-template-columns:54px minmax(0,1fr) auto;
+    align-items:center; gap:13px; width:100%; min-height:92px; margin:0 0 15px; padding:16px;
+    border:1px solid rgba(118,203,197,.48); border-radius:15px;
+    background:linear-gradient(120deg,rgba(15,83,99,.96),rgba(17,48,72,.97) 58%,rgba(35,47,72,.98));
+    color:#f4f9ff; text-align:left; cursor:pointer;
+    box-shadow:0 14px 38px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.12);
+    transition:transform .18s ease,border-color .18s ease,filter .18s ease;
   }
+  #tf-start-menu .tf-menu-save:hover { transform:translateY(-2px); border-color:#8ae3d2; filter:brightness(1.08); }
   #tf-start-menu .tf-menu-save-icon {
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border: 1px solid rgba(205,235,243,.45);
-    border-radius: 50%;
-    background: linear-gradient(145deg,#1685a2,#143e72);
-    color: #e8f7ff;
-    font-size: 23px;
+    display:grid; place-items:center; width:48px; height:48px; border:1px solid rgba(210,242,242,.5);
+    border-radius:14px; background:linear-gradient(145deg,#20a59d,#15507b); color:#f0fffc;
+    font-size:24px; box-shadow:0 5px 16px rgba(0,0,0,.2);
   }
-  #tf-start-menu .tf-menu-save-copy { min-width: 0; }
-  #tf-start-menu .tf-menu-save-copy b {
-    display: block;
-    margin-bottom: 4px;
-    font-size: 12px;
-    letter-spacing: .06em;
-  }
-  #tf-start-menu .tf-menu-save-copy small {
-    display: block;
-    overflow: hidden;
-    color: #bdc9d6;
-    font-size: 10px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  #tf-start-menu .tf-menu-save-arrow { color: #a7d8df; font-size: 21px; }
-  #tf-start-menu .tf-menu-actions { display: grid; gap: 8px; }
+  #tf-start-menu .tf-menu-save-copy { min-width:0; }
+  #tf-start-menu .tf-menu-save-copy b { display:block; margin-bottom:6px; color:#f4fffc; font-size:12px; font-weight:950; letter-spacing:.075em; }
+  #tf-start-menu .tf-menu-save-copy small { display:block; overflow:hidden; color:#c0d5df; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+  #tf-start-menu .tf-menu-save-arrow { color:#b5eee2; font-size:25px; }
+  #tf-start-menu .tf-menu-actions { grid-area:actions; display:grid; align-self:start; gap:9px; }
   #tf-start-menu .tf-menu-action {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
-    min-height: 43px;
-    padding: 11px 14px;
-    border: 1px solid rgba(160,179,201,.16);
-    border-radius: 9px;
-    background: linear-gradient(100deg,#34374e,#4a4b60);
-    color: #f5f5f7;
-    font-size: 12px;
-    font-weight: 900;
-    letter-spacing: .025em;
-    text-align: left;
-    cursor: pointer;
-    transition: background .15s ease,border-color .15s ease,transform .15s ease;
+    display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:45px;
+    padding:12px 15px; border:1px solid rgba(166,190,211,.2); border-radius:10px;
+    background:rgba(22,39,59,.88); color:#e7f0f8; font-size:10px; font-weight:950;
+    letter-spacing:.055em; text-align:left; cursor:pointer; backdrop-filter:blur(8px);
+    transition:background .16s ease,border-color .16s ease,transform .16s ease;
   }
-  #tf-start-menu .tf-menu-action:hover,
-  #tf-start-menu .tf-menu-action:focus-visible {
-    border-color: #54cbb7;
-    background: linear-gradient(100deg,#254c60,#3c5367);
-    outline: none;
-  }
-  #tf-start-menu .tf-menu-action:active { transform: translateY(1px); }
-  #tf-start-menu .tf-menu-action.primary {
-    border-color: #398b85;
-    background: linear-gradient(100deg,#137f82,#1d9a83);
-  }
-  #tf-start-menu .tf-menu-action.primary:hover { background: linear-gradient(100deg,#15959a,#27ad91); }
-  #tf-start-menu .tf-menu-action .tf-menu-action-mark { color: #9dc8d1; font-size: 16px; }
-  #tf-start-menu .tf-menu-divider { height: 1px; margin: 15px 0 11px; background: linear-gradient(90deg,transparent,#526076,transparent); }
-  #tf-start-menu .tf-menu-utilities {
-    display: grid;
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: 7px;
-  }
+  #tf-start-menu .tf-menu-action:hover,#tf-start-menu .tf-menu-action:focus-visible { border-color:#68cbb8; background:rgba(27,65,78,.96); outline:none; }
+  #tf-start-menu .tf-menu-action:active { transform:translateY(1px); }
+  #tf-start-menu .tf-menu-action.primary { border-color:rgba(83,204,175,.5); background:linear-gradient(100deg,rgba(21,119,111,.96),rgba(26,144,126,.94)); color:#f2fffb; }
+  #tf-start-menu .tf-menu-action.primary:hover { background:linear-gradient(100deg,#168d84,#25a98f); }
+  #tf-start-menu .tf-menu-action .tf-menu-action-mark { color:#a5e8d9; font-size:16px; }
+  #tf-start-menu .tf-menu-divider { grid-area:divider; height:1px; margin:24px 0 13px; background:linear-gradient(90deg,rgba(105,201,187,.42),rgba(120,151,179,.17),transparent); }
+  #tf-start-menu .tf-menu-utilities { grid-area:utilities; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
   #tf-start-menu .tf-menu-utility {
-    min-height: 36px;
-    padding: 8px 6px;
-    border: 1px solid rgba(151,170,193,.15);
-    border-radius: 8px;
-    background: #30384d;
-    color: #dce5ef;
-    font-size: 10px;
-    font-weight: 800;
-    cursor: pointer;
+    min-height:38px; padding:9px 10px; border:1px solid rgba(151,180,202,.16); border-radius:9px;
+    background:rgba(11,28,47,.78); color:#cbd9e6; font-size:9px; font-weight:850; cursor:pointer;
+    transition:border-color .16s ease,background .16s ease;
   }
-  #tf-start-menu .tf-menu-utility:hover { border-color: #58bcae; background: #354c5b; }
-  #tf-start-menu .tf-menu-online-note {
-    margin: 11px 0 0;
-    padding: 8px 10px;
-    border: 1px solid rgba(92,137,156,.22);
-    border-radius: 8px;
-    background: rgba(15,35,52,.65);
-    color: #90a8ba;
-    font-size: 9px;
-    text-align: center;
+  #tf-start-menu .tf-menu-utility:hover { border-color:#5bb7ad; background:rgba(28,57,69,.92); }
+  #tf-start-menu .tf-menu-online-note { grid-area:online; margin:12px 0 0; padding:8px 10px; border:1px solid rgba(100,147,169,.18); border-radius:8px; background:rgba(6,19,33,.56); color:#89a4b9; font-size:8px; font-weight:850; letter-spacing:.08em; text-align:center; }
+  #tf-start-menu .tf-menu-footer { grid-area:footer; display:flex; justify-content:space-between; gap:10px; margin-top:12px; color:#748da5; font-size:8px; font-weight:800; letter-spacing:.12em; }
+  #tf-start-menu .tf-menu-dialog { position:absolute; inset:0; z-index:3; display:flex; align-items:center; justify-content:center; padding:12px; border-radius:inherit; background:rgba(3,8,17,.82); backdrop-filter:blur(9px); }
+  #tf-start-menu .tf-menu-dialog[hidden] { display:none !important; }
+  #tf-start-menu .tf-menu-dialog-card { width:min(100%,410px); max-height:100%; overflow:auto; padding:19px; border:1px solid #42667d; border-radius:14px; background:linear-gradient(145deg,#15283e,#101c30); box-shadow:0 18px 50px rgba(0,0,0,.5); }
+  #tf-start-menu .tf-menu-dialog-card h2 { margin:0 0 10px; color:#f2f7fb; font-size:18px; }
+  #tf-start-menu .tf-menu-dialog-card p,#tf-start-menu .tf-menu-dialog-card li { color:#afc1d1; font-size:11px; line-height:1.55; }
+  #tf-start-menu .tf-menu-dialog-card ul { padding-left:18px; }
+  #tf-start-menu .tf-menu-dialog-card .tf-menu-dialog-close { width:100%; margin-top:10px; padding:10px; border:1px solid #42627b; border-radius:8px; background:#29445d; color:#f1f7fc; font-weight:900; }
+  @keyframes tf-menu-enter { from { opacity:0; transform:translateY(12px) scale(.992); } to { opacity:1; transform:translateY(0) scale(1); } }
+  @media (max-width:720px) {
+    #tf-start-menu { padding:8px; }
+    #tf-start-menu .tf-menu-stage {
+      width:min(100%,560px); min-height:0; max-height:calc(100vh - 16px);
+      grid-template-columns:minmax(0,1fr);
+      grid-template-areas:"edition" "headline" "tagline" "save" "actions" "divider" "utilities" "online" "footer";
+      padding:clamp(18px,5vw,28px); border-radius:18px;
+    }
+    #tf-start-menu .tf-menu-edition { margin-bottom:10px; font-size:8px; }
+    #tf-start-menu .tf-menu-headline h1 { font-size:clamp(34px,10vw,52px); }
+    #tf-start-menu .tf-menu-headline p { margin-top:9px; font-size:12px; }
+    #tf-start-menu .tf-menu-tagline { margin-top:8px; font-size:8px; }
+    #tf-start-menu .tf-menu-save { min-height:68px; margin:16px 0 10px; padding:10px; }
+    #tf-start-menu .tf-menu-save-icon { width:42px; height:42px; }
+    #tf-start-menu .tf-menu-action { min-height:40px; padding:10px 12px; }
+    #tf-start-menu .tf-menu-divider { margin:16px 0 10px; }
+    #tf-start-menu .tf-menu-stage::after { height:4px; }
   }
-  #tf-start-menu .tf-menu-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 12px;
-    color: #8297aa;
-    font-size: 9px;
+  @media (orientation:landscape) and (max-height:620px) and (min-width:721px) {
+    #tf-start-menu { padding:7px; }
+    #tf-start-menu .tf-menu-stage { width:min(100%,1000px); min-height:0; max-height:calc(100vh - 14px); padding:16px 28px; border-radius:16px; }
+    #tf-start-menu .tf-menu-headline h1 { font-size:clamp(34px,5vw,52px); }
+    #tf-start-menu .tf-menu-headline p { margin-top:8px; }
+    #tf-start-menu .tf-menu-divider { margin:13px 0 8px; }
+    #tf-start-menu .tf-menu-utility { min-height:32px; padding:6px; }
+    #tf-start-menu .tf-menu-online-note { margin-top:7px; padding:5px; }
+    #tf-start-menu .tf-menu-footer { margin-top:7px; }
   }
-  #tf-start-menu .tf-menu-dialog {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-    border-radius: inherit;
-    background: rgba(3,8,17,.78);
-    backdrop-filter: blur(7px);
-  }
-  #tf-start-menu .tf-menu-dialog[hidden] { display: none !important; }
-  #tf-start-menu .tf-menu-dialog-card {
-    width: min(100%,410px);
-    max-height: 100%;
-    overflow: auto;
-    padding: 18px;
-    border: 1px solid #385b72;
-    border-radius: 13px;
-    background: linear-gradient(145deg,#15283e,#101c30);
-    box-shadow: 0 18px 50px rgba(0,0,0,.5);
-  }
-  #tf-start-menu .tf-menu-dialog-card h2 { margin: 0 0 10px; color: #f2f7fb; font-size: 18px; }
-  #tf-start-menu .tf-menu-dialog-card p,
-  #tf-start-menu .tf-menu-dialog-card li { color: #afc1d1; font-size: 11px; line-height: 1.55; }
-  #tf-start-menu .tf-menu-dialog-card ul { padding-left: 18px; }
-  #tf-start-menu .tf-menu-dialog-card .tf-menu-dialog-close {
-    width: 100%;
-    margin-top: 10px;
-    padding: 10px;
-    border: 1px solid #42627b;
-    border-radius: 8px;
-    background: #29445d;
-    color: #f1f7fc;
-    font-weight: 900;
-  }
-  @media (max-width:700px) {
-    #tf-start-menu { padding: 9px; }
-    #tf-start-menu .tf-menu-stage { width: min(100%,500px); padding: 15px; }
-    #tf-start-menu .tf-menu-brand-splash { max-height:155px; margin-bottom:6px; }
-    #tf-start-menu .tf-menu-edition { margin-bottom: 10px; }
-    #tf-start-menu .tf-menu-save { min-height: 61px; }
-    #tf-start-menu .tf-menu-action { min-height: 39px; padding: 9px 12px; }
-    #tf-start-menu .tf-menu-divider { margin: 11px 0 9px; }
-    #tf-start-menu .tf-menu-stage::after { margin: 14px -15px -15px; }
-  }
-  @media (orientation:landscape) and (max-height:620px) {
-    #tf-start-menu { align-items: flex-start; }
-    #tf-start-menu .tf-menu-stage { width: min(100%,650px); padding: 11px 17px; }
-    #tf-start-menu .tf-menu-brand-splash { max-height:112px; margin-bottom:4px; }
-    #tf-start-menu .tf-menu-edition { margin: 4px 0 8px; }
-    #tf-start-menu .tf-menu-tagline { margin-bottom: 8px; }
-    #tf-start-menu .tf-menu-save { min-height: 52px; margin-bottom: 8px; }
-    #tf-start-menu .tf-menu-save-icon { width: 38px; height: 38px; }
-    #tf-start-menu .tf-menu-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    #tf-start-menu .tf-menu-action:first-child { grid-column: 1 / -1; }
-    #tf-start-menu .tf-menu-action { min-height: 34px; padding: 7px 10px; font-size: 10px; }
-    #tf-start-menu .tf-menu-divider { margin: 8px 0 7px; }
-    #tf-start-menu .tf-menu-utility { min-height: 30px; padding: 5px; }
-    #tf-start-menu .tf-menu-online-note { margin-top: 7px; padding: 5px; }
-    #tf-start-menu .tf-menu-footer { margin-top: 7px; }
-    #tf-start-menu .tf-menu-stage::after { margin: 9px -17px -11px; }
-  }
-  html.tf-reduced-motion *,html.tf-reduced-motion *::before,html.tf-reduced-motion *::after {
-    transition:none !important;
-    animation:none !important;
-    scroll-behavior:auto !important;
-  }
-  @media (prefers-reduced-motion:reduce) {
-    #tf-start-menu *,#tf-start-menu *::before,#tf-start-menu *::after { transition:none !important; animation:none !important; }
-  }
+  html.tf-reduced-motion *,html.tf-reduced-motion *::before,html.tf-reduced-motion *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+  @media (prefers-reduced-motion:reduce) { #tf-start-menu *,#tf-start-menu *::before,#tf-start-menu *::after { transition:none !important; animation:none !important; } }
 </style>
 <section id="tf-start-menu" role="dialog" aria-modal="true" aria-label="Главное меню TacticForge FM">
   <div class="tf-menu-stage">
     <img class="tf-menu-brand-splash" src="./branding/tf-splash.webp" alt="TacticForge FM — официальная эмблема на стадионе" onerror="this.onerror=null;this.classList.add('tf-menu-brand-fallback');this.src='./branding/tf-launcher.webp';" width="640" height="360">
-    <div class="tf-menu-edition">FOOTBALL MANAGEMENT SIMULATION</div>
-    <p class="tf-menu-tagline">Твоя команда. Твои решения. Твоя история.</p>
+    <div class="tf-menu-edition">FOOTBALL MANAGEMENT SIMULATION · 2026</div>
+    <div class="tf-menu-headline"><h1>TACTICFORGE <span>FM</span></h1><p>Создай клуб. Построй династию.</p></div>
+    <p class="tf-menu-tagline">ТВОЯ КОМАНДА · ТВОИ РЕШЕНИЯ · ТВОЯ ИСТОРИЯ</p>
     <button type="button" class="tf-menu-save" id="tf-menu-continue">
       <span class="tf-menu-save-icon" aria-hidden="true">◉</span>
       <span class="tf-menu-save-copy"><b id="tf-menu-save-title">ПОСЛЕДНЯЯ КАРЬЕРА</b><small id="tf-menu-save-detail">Продолжить сохранённую игру</small></span>
@@ -319,6 +166,8 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
   var menu = document.getElementById("tf-start-menu");
   if (!menu || menu.dataset.ready === "1") return;
   menu.dataset.ready = "1";
+  // Reveal the application only after the start menu is mounted over it.
+  document.documentElement.classList.add("tf-startup-menu-mounted");
   document.body.classList.add("tf-start-menu-open");
   var byId = function (id) { return document.getElementById(id); };
   var dialog = byId("tf-menu-dialog");
@@ -465,6 +314,26 @@ if not app_path.is_file():
     raise SystemExit("Cannot find the game app.js: " + str(app_path))
 
 html = index_path.read_text(encoding="utf-8")
+startup_guard = """<style id="tf-startup-paint-guard">
+html:not(.tf-startup-menu-mounted) body > :not(#tf-start-menu):not(script):not(style) {
+  visibility: hidden !important;
+}
+</style>"""
+guard_id = 'id="tf-startup-paint-guard"'
+if html.count(guard_id) > 1:
+    raise SystemExit("Expected at most one startup paint guard.")
+if guard_id not in html:
+    head_start = html.lower().find("<head")
+    head_end = html.find(">", head_start)
+    if head_start < 0 or head_end < 0:
+        raise SystemExit("Cannot install startup paint guard: HTML head is missing.")
+    html = html[:head_end + 1] + chr(10) + startup_guard + html[head_end + 1:]
+else:
+    guard_start = html.find("<style", html.find(guard_id) - 24)
+    guard_end = html.find("</style>", guard_start)
+    if guard_start < 0 or guard_end < 0:
+        raise SystemExit("Startup paint guard is malformed.")
+    html = html[:guard_start] + startup_guard + html[guard_end + len("</style>"):]
 if 'id="tf-career-match-script"' not in html:
     if "</body>" in html:
         html = html.replace("</body>", career_block + "\n</body>", 1)
@@ -1274,6 +1143,16 @@ branding_markers = (
 missing_branding = [marker for marker in branding_markers if marker not in html]
 if missing_branding:
     raise SystemExit("Official TacticForge branding is missing from the start screen: " + ", ".join(missing_branding))
+for startup_marker in (
+    'id="tf-startup-paint-guard"',
+    'html:not(.tf-startup-menu-mounted) body >',
+    'document.documentElement.classList.add("tf-startup-menu-mounted")',
+    'class="tf-menu-headline"',
+    'grid-template-areas:',
+    '@keyframes tf-menu-enter'
+):
+    if startup_marker not in html:
+        raise SystemExit("Start screen launch polish is incomplete: " + startup_marker)
 for script_id in ("tf-start-menu-script", "tf-career-match-script"):
     matches = re.findall(r'<script\b[^>]*id="' + re.escape(script_id) + r'"', html)
     if len(matches) != 1:
