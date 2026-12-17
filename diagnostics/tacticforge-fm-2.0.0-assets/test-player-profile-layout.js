@@ -212,7 +212,7 @@ navButtons.forEach(button=>button.classList.toggle('active',button.page==='ranki
 mainScroll.scrollTop=91;windowMock.scrollY=22;
 assert(windowMock.TFOpenPlayerProfileFromRankings('fixture-player'),
   'Ranking profile links must use the shared dossier screen.');
-assert.equal(backTop.textContent,'← Назад к рейтингу',
+assert.equal(backTop.textContent,'← Вернуться к рейтингу',
   'The ranking dossier must show a context-aware back label.');
 windowMock.TFClosePlayerProfile(true);
 assert(pages.find(page=>page.id==='page-rankings').classList.contains('active') &&
