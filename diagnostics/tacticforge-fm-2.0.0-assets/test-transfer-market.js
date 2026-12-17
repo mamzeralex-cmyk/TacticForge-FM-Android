@@ -79,7 +79,7 @@ const context=vm.createContext({
 const names=['ensureTransferState','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
 'tfTransferCanNegotiate','tfTransferMarketValue','tfTransferSquadDepth','tfTransferAskPrice','tfTransferSellerResponse',
 'tfTransferRoleScore','tfTransferRoleLabel','tfTransferExpectedRole','tfTransferRequiredWage','tfTransferMaximumWeeklyWage',
-'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferSubmitPlayerTerms','tfTransferAcceptPlayerCounter','tfTransferCompleteLoan','tfTransferReturnLoans',
+'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferSubmitPlayerTerms','tfTransferAcceptPlayerCounter','tfTransferApplyRenewal','tfTransferSubmitRenewal','tfTransferAcceptRenewalCounter','tfTransferCompleteLoan','tfTransferReturnLoans',
 'tfTransferProcessAI','tfTransferProcessContractExpiries','processTransferMarket','tfTransferAcceptIncoming','tfTransferRejectIncoming'];
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name+';',context,{timeout:1000});
 context.transferViewMode='market';
@@ -98,7 +98,7 @@ const expected=context.tfTransferExpectedRole(target,'managed');
 assert.equal(expected.role,'key','A strong recruit should be offered an important role.');
 const required=context.tfTransferRequiredWage(target,'managed');
 assert(required>=target.weeklyWage,'Salary expectations must respect existing wages.');
-const fee=Math.round(asking*1.35),cashBefore=context.state.cash;
+const fee=Math.round(asking*1.35),cashBefore=context.state.cash,sellerBudgetBefore=context.state.transferAI.clubBudgets.seller;
 assert.equal(context.tfTransferComplete(target,fee,{id:'transfer-accepted',fromClubId:'seller'},
 {weeklyWage:Math.round(required*1.08),years:3,role:expected.role}),true,'A valid fee and contract must complete the transfer.');
 assert.equal(target.clubId,'managed','Permanent transfer must update ownership.');
@@ -106,7 +106,37 @@ assert.equal(target.weeklyWage,Math.round(required*1.08),'Negotiated salary must
 assert.equal(target.contractUntil,'2029-07-01','A three-year contract must end on the matching calendar date.');
 assert.equal(target.marketValue,context.estimatePlayerFinancials(target.ca,target.pa,target.age,clubs[0]).marketValue,'Market value must refresh after joining the new club.');
 assert.equal(context.state.cash,cashBefore-fee,'Transfer fee must be deducted exactly once.');
+assert.equal(context.state.transferAI.clubBudgets.seller,sellerBudgetBefore+fee,'The selling club must receive the transfer fee in its AI budget.');
 assert.equal(context.state.transferLog.at(-1).type,'Покупка','Permanent transfer must be recorded.');
+
+const renewalPlayer=context.state.players.find(p=>p.id==='managed-fw-2');
+const renewalWage=context.tfTransferRequiredWage(renewalPlayer,'managed');
+const renewalRole=context.tfTransferExpectedRole(renewalPlayer,'managed').role;
+const renewalOldCash=context.state.cash,renewalOldClub=renewalPlayer.clubId;
+uiValues.tfTransferContractWage={value:String(Math.round(renewalWage*1.02))};
+uiValues.tfTransferContractYears={value:'3'};
+uiValues.tfTransferContractRole={value:renewalRole};
+assert.equal(context.tfTransferSubmitRenewal(renewalPlayer.id),undefined,'Renewal submission should complete through the negotiated terms.');
+assert.equal(renewalPlayer.clubId,renewalOldClub,'Renewal must retain the player's club.');
+assert.equal(renewalPlayer.contractUntil,'2029-07-01','A three-year renewal must update the contract end date.');
+assert.equal(renewalPlayer.weeklyWage,Math.round(renewalWage*1.02),'A direct renewal must apply the negotiated weekly wage.');
+assert.equal(context.state.cash,renewalOldCash,'A contract renewal must not charge a transfer fee.');
+assert.equal(renewalPlayer.transferHistory.at(-1).type,'Продление контракта','A renewal must be recorded in player history.');
+
+const counterRenewalPlayer=context.state.players.find(p=>p.id==='managed-df-1');
+const counterRenewalWage=context.tfTransferRequiredWage(counterRenewalPlayer,'managed');
+const counterRenewalRole=context.tfTransferExpectedRole(counterRenewalPlayer,'managed').role;
+uiValues.tfTransferContractWage={value:String(Math.round(counterRenewalWage*.90))};
+uiValues.tfTransferContractYears={value:'3'};
+uiValues.tfTransferContractRole={value:counterRenewalRole};
+context.tfTransferSubmitRenewal(counterRenewalPlayer.id);
+const renewalCounter=context.state.transferOffers.find(item=>item.status==='renewal-counter');
+assert(renewalCounter,'A credible but insufficient renewal offer must receive a player counter.');
+assert(renewalCounter.playerCounterWage>=counterRenewalWage,'The renewal counter must reflect the requested salary.');
+context.tfTransferAcceptRenewalCounter(renewalCounter.id);
+assert.equal(renewalCounter.status,'accepted','The manager must be able to accept a renewal counter.');
+assert.equal(counterRenewalPlayer.contractUntil,'2029-07-01','Accepting the renewal counter must extend the contract.');
+assert.equal(counterRenewalPlayer.weeklyWage,renewalCounter.playerCounterWage,'The countered renewal salary must be applied.');
 
 const agreedPlayer=makePlayer('agreed-player','seller','FW',82,{age:23,pa:145,weeklyWage:26000});
 context.state.players.push(agreedPlayer);
@@ -157,7 +187,7 @@ const stale=makePlayer('stale-offer','buyer','MF',68);context.state.players.push
 assert.equal(context.tfTransferComplete(stale,100000,{fromClubId:'seller'},{weeklyWage:10000,years:2,role:'rotation'}),false,
 'A stale offer must not transfer a player after his club changes.');
 const loan=makePlayer('loan-target','seller','DF',70,{weeklyWage:30000});context.state.players.push(loan);
-const loanCash=context.state.cash;
+const loanCash=context.state.cash,loanSellerBudget=context.state.transferAI.clubBudgets.seller;
 const loanOffer={id:'loan-regression',fromClubId:'seller'};
 assert.equal(context.tfTransferCompleteLoan(loan,50000,6,60,loanOffer),true,'A valid loan must be registered.');
 assert.equal(loanOffer.acceptedFee,50000,'The normalized loan fee must be recorded on the offer.');
@@ -166,6 +196,7 @@ assert.equal(loan.clubId,'managed','Loaned player must join the borrowing club t
 assert.equal(loan.weeklyWage,18000,'Agreed wage share must be reflected in payroll.');
 assert.equal(loan.loanUntil,'2027-01-01','Six-month loan expiry must be calculated correctly.');
 assert.equal(context.state.cash,loanCash-50000,'Loan fee must be deducted exactly once.');
+assert.equal(context.state.transferAI.clubBudgets.seller,loanSellerBudget+50000,'The parent club must receive the loan fee.');
 assert.equal(context.tfTransferReturnLoans('2026-12-31'),0,'Loan must not return before expiry.');
 assert.equal(context.tfTransferReturnLoans('2027-01-01'),1,'Player must return on the expiry date.');
 assert.equal(loan.clubId,'seller','Parent club must regain player ownership.');
