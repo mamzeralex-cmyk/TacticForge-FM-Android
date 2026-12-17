@@ -98,7 +98,7 @@ const expected=context.tfTransferExpectedRole(target,'managed');
 assert.equal(expected.role,'key','A strong recruit should be offered an important role.');
 const required=context.tfTransferRequiredWage(target,'managed');
 assert(required>=target.weeklyWage,'Salary expectations must respect existing wages.');
-const fee=Math.round(asking*1.35),cashBefore=context.state.cash,sellerBudgetBefore=context.state.transferAI.clubBudgets.seller;
+const fee=Math.round(asking*1.35),cashBefore=context.state.cash,sellerBudgetBefore=Number(context.state.transferAI.clubBudgets.seller)||0;
 assert.equal(context.tfTransferComplete(target,fee,{id:'transfer-accepted',fromClubId:'seller'},
 {weeklyWage:Math.round(required*1.08),years:3,role:expected.role}),true,'A valid fee and contract must complete the transfer.');
 assert.equal(target.clubId,'managed','Permanent transfer must update ownership.');
