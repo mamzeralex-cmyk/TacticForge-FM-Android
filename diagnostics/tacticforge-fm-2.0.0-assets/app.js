@@ -103,7 +103,25 @@ function completePlayerProfiles(players){
   });
 }
 
-function seededPlayer(club,index,seasonYear=2026){let seed=club.id.split('').reduce((s,c)=>s+c.charCodeAt(0),0)*991+index*71+seasonYear*13;let age=16+Math.floor(rand(seed)*19),pos=posSets[Math.floor(rand(seed+1)*posSets.length)],base=club.strength-10+rand(seed+2)*22,ca=clamp(Math.round(base+(rand(seed+3)-.5)*16),52,club.tier===1?174:150),pa=clamp(ca+Math.round(rand(seed+4)*48),ca,195);let attr={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attr[k]=clamp(Math.round(ca/10+rand(seed+i+8)*5-4),0,20));let primary=pos[0];return{id:`gen-${club.id}-${seasonYear}-${index}`,name:firstNames[Math.floor(rand(seed+5)*firstNames.length)]+' '+surnames[Math.floor(rand(seed+6)*surnames.length)],clubId:club.id,clubName:club.name,age,nationality:(nations[club.countryCode]||['Иностранный игрок'])[Math.floor(rand(seed+7)*(nations[club.countryCode]||['Иностранный игрок']).length)],positions:pos,primaryPosition:primary,group:primary==='GK'?'GK':(['CB','RB','LB','RWB','LWB'].includes(primary)?'DF':(['ST','CF','LW','RW'].includes(primary)?'FW':'MF')),ca,pa,attributes:attr,weeklyWage:Math.round(ca*ca*8+200),marketValue:Math.round(ca*ca*1150),contractUntil:`${seasonYear+1+Math.floor(rand(seed+9)*4)}-06-30`,trainingXP:0,source:'generated',isReal:false,listed:rand(seed+10)>.88};}
+function estimatePlayerFinancials(caValue,paValue,ageValue,club){
+ const ca=clamp(Number(caValue)||0,1,200);
+ const pa=clamp(Number(paValue)||ca,ca,200);
+ const age=clamp(Number(ageValue)||25,16,45);
+ const reputation=clamp(Number(club&&club.reputation)||Number(club&&club.strength)||70,40,100);
+ const potentialGap=Math.min(25,Math.max(0,pa-ca));
+ const marketAgeFactor=age<=20?1.28:age<=23?1.18:age<=26?1.12:age<=29?1.02:age<=32?0.90:0.75;
+ const marketPotentialFactor=1+potentialGap*0.012;
+ const clubValueFactor=0.86+reputation/350;
+ const wageAgeFactor=age<=20?0.72:age<=23?0.84:age<=26?0.98:age<=30?1:age<=33?0.94:0.82;
+ const wagePotentialFactor=0.96+Math.min(20,potentialGap)*0.004;
+ const clubWageFactor=0.90+reputation/650;
+ return {
+  marketValue:Math.max(10000,Math.round(ca*ca*1150*marketAgeFactor*marketPotentialFactor*clubValueFactor)),
+  weeklyWage:Math.max(100,Math.round((ca*ca*8+200)*wageAgeFactor*wagePotentialFactor*clubWageFactor))
+ };
+}
+
+function seededPlayer(club,index,seasonYear=2026){let seed=club.id.split('').reduce((s,c)=>s+c.charCodeAt(0),0)*991+index*71+seasonYear*13;let age=16+Math.floor(rand(seed)*19),pos=posSets[Math.floor(rand(seed+1)*posSets.length)],base=club.strength-10+rand(seed+2)*22,ca=clamp(Math.round(base+(rand(seed+3)-.5)*16),52,club.tier===1?174:150),pa=clamp(ca+Math.round(rand(seed+4)*48),ca,195);let attr={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attr[k]=clamp(Math.round(ca/10+rand(seed+i+8)*5-4),0,20));let primary=pos[0],financials=estimatePlayerFinancials(ca,pa,age,club);return{id:`gen-${club.id}-${seasonYear}-${index}`,name:firstNames[Math.floor(rand(seed+5)*firstNames.length)]+' '+surnames[Math.floor(rand(seed+6)*surnames.length)],clubId:club.id,clubName:club.name,age,nationality:(nations[club.countryCode]||['Иностранный игрок'])[Math.floor(rand(seed+7)*(nations[club.countryCode]||['Иностранный игрок']).length)],positions:pos,primaryPosition:primary,group:primary==='GK'?'GK':(['CB','RB','LB','RWB','LWB'].includes(primary)?'DF':(['ST','CF','LW','RW'].includes(primary)?'FW':'MF')),ca,pa,attributes:attr,weeklyWage:financials.weeklyWage,marketValue:financials.marketValue,contractUntil:`${seasonYear+1+Math.floor(rand(seed+9)*4)}-06-30`,trainingXP:0,source:'generated',isReal:false,listed:rand(seed+10)>.88};}
 const clubById=new Map(W.clubs.map(c=>[c.id,c]));const clubByName=new Map(W.clubs.map(c=>[c.name,c]));
 function leagueScheduleBreak(date,countryCode,seasonYear){
  const year=Number(seasonYear)||Number(date.slice(0,4));
@@ -268,13 +286,14 @@ function applyScoutedPlayerProfiles(players){
    return item&&item.clubId===club.id&&item.isScoutedStar!==true&&item.source==="generated";
   });
   const base=slot>=0?players[slot]:{};
+  const financials=estimatePlayerFinancials(profile.ca,profile.pa,profile.age,club);
   const group=profile.primaryPosition==="GK"?"GK":(["CB","RB","LB","RWB","LWB"].includes(profile.primaryPosition)?"DF":(["ST","CF","LW","RW"].includes(profile.primaryPosition)?"FW":"MF"));
   const upgraded=Object.assign({},base,profile,{
    id:String(profile.id),clubId:club.id,clubName:club.name,group:profile.group||group,
    isReal:false,isScoutedStar:true,listed:false,
    source:String(profile.source||"Скаутская оценка по открытым данным 2026/27"),
-   weeklyWage:Math.round(Number(profile.weeklyWage)||Number(profile.ca)*Number(profile.ca)*8+200),
-   marketValue:Math.round(Number(profile.marketValue)||Number(profile.ca)*Number(profile.ca)*1150),
+   weeklyWage:Number(profile.weeklyWage)>0?Math.round(Number(profile.weeklyWage)):financials.weeklyWage,
+   marketValue:Number(profile.marketValue)>0?Math.round(Number(profile.marketValue)):financials.marketValue,
    contractUntil:profile.contractUntil||base.contractUntil||"2029-06-30"
   });
   if(slot>=0)players[slot]=upgraded;else players.push(upgraded);

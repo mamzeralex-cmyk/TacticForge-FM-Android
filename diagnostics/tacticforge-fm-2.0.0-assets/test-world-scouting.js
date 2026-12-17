@@ -66,6 +66,25 @@ for(const manager of world.scoutedManagers){
     "A public real manager name must not be exposed in the game database.");
 }
 assert(app.includes("function applyScoutedPlayerProfiles(players)"),"Existing saves must have a player anonymisation migration.");
+assert(app.includes("function estimatePlayerFinancials(caValue,paValue,ageValue,club)"),"Player finance must use the shared age/potential/club valuation model.");
+assert(app.includes("marketValue:financials.marketValue")&&app.includes("weeklyWage:financials.weeklyWage"),"New generated players must use individualized financial estimates.");
+assert(app.includes("estimatePlayerFinancials(profile.ca,profile.pa,profile.age,club)"),"Scouted player upgrades must recalculate missing financial values on existing saves.");
+const financeStart=app.indexOf("function estimatePlayerFinancials(caValue,paValue,ageValue,club)");
+const financeEnd=app.indexOf("\n}",financeStart);
+assert(financeStart>=0&&financeEnd>financeStart,"Player finance helper must be available for deterministic tests.");
+const financeSource=app.slice(financeStart,financeEnd+2);
+const financeContext={clamp:function(value,min,max){return Math.max(min,Math.min(max,value));}};
+vm.runInNewContext(financeSource+"\nthis.estimatePlayerFinancials=estimatePlayerFinancials;",financeContext);
+const estimate=financeContext.estimatePlayerFinancials;
+const aurel=scouted.find(player=>player.name==="Aurel Kessler"),enzo=scouted.find(player=>player.name==="Enzo Llorente"),aldric=scouted.find(player=>player.name==="Aldric Voss");
+assert(aurel&&enzo&&aldric,"The finance regression fixtures must exist in the fictionalised world.");
+assert.equal(aurel.ca,enzo.ca,"The comparison must hold current ability constant.");
+const aurelFinance=estimate(aurel.ca,aurel.pa,aurel.age,clubs.get(aurel.clubId));
+const enzoFinance=estimate(enzo.ca,enzo.pa,enzo.age,clubs.get(enzo.clubId));
+const aldricFinance=estimate(aldric.ca,aldric.pa,aldric.age,clubs.get(aldric.clubId));
+assert(aurelFinance.marketValue!==enzoFinance.marketValue,"Same-CA footballers of different ages/potentials/clubs must not share the same valuation.");
+assert(aurelFinance.weeklyWage!==enzoFinance.weeklyWage,"Same-CA footballers of different ages/potentials/clubs must not share the same wage.");
+assert(aurelFinance.marketValue!==aldricFinance.marketValue&&aurelFinance.weeklyWage!==aldricFinance.weeklyWage,"A 24-year-old high-potential player must be valued differently from a 33-year-old veteran.");
 assert(app.includes("players[i].isReal===true||/^real-/i.test")&&app.includes("players.splice(i,1)"),"Existing real-name player rows and legacy real IDs must be removed when loading a save.");
 assert(app.includes("W.scoutedPlayers"),"New and existing saves must use the fictional scouting database.");
 assert(app.includes("scoutedManager:true")&&app.includes("ensureClubManagerData(x);ensureWorldClubData(x)"),"Existing and imported manager records must be upgraded with scouted aliases.");

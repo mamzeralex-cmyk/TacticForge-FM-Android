@@ -8,6 +8,11 @@ on:
       - master
   workflow_dispatch:
 
+# Keep a single APK run active per branch; newer commits replace an in-progress run.
+concurrency:
+  group: tacticforge-fm-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
