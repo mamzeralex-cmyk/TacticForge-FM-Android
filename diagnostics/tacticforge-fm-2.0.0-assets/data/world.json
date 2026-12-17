@@ -2054,7 +2054,8 @@
         "minutes": null,
         "goals": null,
         "assists": null
-      }
+      },
+      "clubId": "ita-1-16"
     },
     {
       "id": "scout-player-002",
@@ -2113,7 +2114,8 @@
         "minutes": null,
         "goals": null,
         "assists": null
-      }
+      },
+      "clubId": "ita-1-08"
     },
     {
       "id": "scout-player-003",
@@ -2171,7 +2173,8 @@
         "minutes": null,
         "goals": null,
         "assists": null
-      }
+      },
+      "clubId": "ita-1-01"
     },
     {
       "id": "scout-player-004",
@@ -2230,7 +2233,8 @@
         "minutes": null,
         "goals": null,
         "assists": null
-      }
+      },
+      "clubId": "ita-1-13"
     },
     {
       "id": "scout-player-005",
@@ -2288,7 +2292,8 @@
         "minutes": null,
         "goals": null,
         "assists": null
-      }
+      },
+      "clubId": "ita-1-06"
     },
     {
       "id": "scout-player-006",
@@ -2347,7 +2352,8 @@
         "minutes": 3268,
         "goals": 42,
         "assists": 13
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-007",
@@ -2406,7 +2412,8 @@
         "minutes": 3217,
         "goals": 25,
         "assists": 21
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-008",
@@ -2465,7 +2472,8 @@
         "minutes": 3400,
         "goals": 27,
         "assists": 19
-      }
+      },
+      "clubId": "esp-1-07"
     },
     {
       "id": "scout-player-009",
@@ -2524,7 +2532,8 @@
         "minutes": 2236,
         "goals": 34,
         "assists": 5
-      }
+      },
+      "clubId": "esp-1-07"
     },
     {
       "id": "scout-player-010",
@@ -2583,7 +2592,8 @@
         "minutes": 2131,
         "goals": 21,
         "assists": 13
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-011",
@@ -2642,7 +2652,8 @@
         "minutes": 2606,
         "goals": 9,
         "assists": 16
-      }
+      },
+      "clubId": "eng-pl-16"
     },
     {
       "id": "scout-player-012",
@@ -2701,7 +2712,8 @@
         "minutes": 2503,
         "goals": 17,
         "assists": 11
-      }
+      },
+      "clubId": "eu-tur-trabzonspor"
     },
     {
       "id": "scout-player-013",
@@ -2760,7 +2772,8 @@
         "minutes": 2855,
         "goals": 29,
         "assists": 3
-      }
+      },
+      "clubId": "esp-1-16"
     },
     {
       "id": "scout-player-014",
@@ -2819,7 +2832,8 @@
         "minutes": 3157,
         "goals": 19,
         "assists": 13
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-015",
@@ -2879,7 +2893,8 @@
         "minutes": 3128,
         "goals": 1,
         "assists": 10
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-016",
@@ -2938,7 +2953,8 @@
         "minutes": 3046,
         "goals": 13,
         "assists": 11
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-017",
@@ -2997,7 +3013,8 @@
         "minutes": 2962,
         "goals": 5,
         "assists": 2
-      }
+      },
+      "clubId": "ger-1-04"
     },
     {
       "id": "scout-player-018",
@@ -3056,7 +3073,8 @@
         "minutes": 2936,
         "goals": 12,
         "assists": 20
-      }
+      },
+      "clubId": "esp-1-07"
     },
     {
       "id": "scout-player-019",
@@ -3114,7 +3132,8 @@
         "minutes": 2753,
         "goals": 4,
         "assists": 3
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-020",
@@ -3173,7 +3192,8 @@
         "minutes": 3812,
         "goals": 4,
         "assists": 8
-      }
+      },
+      "clubId": "eng-pl-02"
     },
     {
       "id": "scout-player-021",
@@ -3231,7 +3251,8 @@
         "minutes": 2597,
         "goals": 5,
         "assists": 0
-      }
+      },
+      "clubId": "ger-1-02"
     },
     {
       "id": "scout-player-022",
@@ -3290,7 +3311,8 @@
         "minutes": 2474,
         "goals": 6,
         "assists": 11
-      }
+      },
+      "clubId": "esp-1-16"
     },
     {
       "id": "scout-player-023",
@@ -3349,7 +3371,8 @@
         "minutes": 2515,
         "goals": 15,
         "assists": 16
-      }
+      },
+      "clubId": "fra-1-06"
     },
     {
       "id": "scout-player-024",
@@ -3407,7 +3430,8 @@
         "minutes": 3363,
         "goals": 28,
         "assists": 6
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-025",
@@ -3466,7 +3490,8 @@
         "minutes": 2864,
         "goals": 14,
         "assists": 11
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-026",
@@ -3526,7 +3551,8 @@
         "minutes": 3289,
         "goals": 11,
         "assists": 11
-      }
+      },
+      "clubId": "esp-1-16"
     },
     {
       "id": "scout-player-027",
@@ -3585,7 +3611,8 @@
         "minutes": 2840,
         "goals": 14,
         "assists": 9
-      }
+      },
+      "clubId": "ita-1-04"
     },
     {
       "id": "scout-player-028",
@@ -3644,7 +3671,8 @@
         "minutes": 1966,
         "goals": 6,
         "assists": 8
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-029",
@@ -3703,7 +3731,8 @@
         "minutes": 1665,
         "goals": 4,
         "assists": 8
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-030",
@@ -3762,7 +3791,8 @@
         "minutes": 2220,
         "goals": 2,
         "assists": 3
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-031",
@@ -3822,7 +3852,8 @@
         "minutes": 2961,
         "goals": 6,
         "assists": 13
-      }
+      },
+      "clubId": "ita-1-08"
     },
     {
       "id": "scout-player-032",
@@ -3881,7 +3912,8 @@
         "minutes": 1627,
         "goals": 14,
         "assists": 2
-      }
+      },
+      "clubId": "eng-pl-03"
     },
     {
       "id": "scout-player-033",
@@ -3940,7 +3972,8 @@
         "minutes": 3295,
         "goals": 11,
         "assists": 7
-      }
+      },
+      "clubId": "eng-pl-14"
     },
     {
       "id": "scout-player-034",
@@ -3999,7 +4032,8 @@
         "minutes": 3282,
         "goals": 18,
         "assists": 5
-      }
+      },
+      "clubId": "esp-1-16"
     },
     {
       "id": "scout-player-035",
@@ -4058,7 +4092,8 @@
         "minutes": 2250,
         "goals": 4,
         "assists": 6
-      }
+      },
+      "clubId": "esp-1-07"
     },
     {
       "id": "scout-player-036",
@@ -4116,7 +4151,8 @@
         "minutes": 3810,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "eng-pl-02"
     },
     {
       "id": "scout-player-037",
@@ -4174,7 +4210,8 @@
         "minutes": 3914,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "esp-1-07"
     },
     {
       "id": "scout-player-038",
@@ -4232,7 +4269,8 @@
         "minutes": 3237,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "eng-pl-05"
     },
     {
       "id": "scout-player-039",
@@ -4290,7 +4328,8 @@
         "minutes": 3105,
         "goals": 0,
         "assists": 1
-      }
+      },
+      "clubId": "esp-1-16"
     },
     {
       "id": "scout-player-040",
@@ -4348,7 +4387,8 @@
         "minutes": 3420,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-041",
@@ -4406,7 +4446,8 @@
         "minutes": 1920,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "ger-1-01"
     },
     {
       "id": "scout-player-042",
@@ -4464,7 +4505,8 @@
         "minutes": 3267,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "ita-1-12"
     },
     {
       "id": "scout-player-043",
@@ -4522,7 +4564,8 @@
         "minutes": 3411,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "ger-1-02"
     },
     {
       "id": "scout-player-044",
@@ -4583,7 +4626,8 @@
         "assists": null,
         "formScore": 7.63,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-06"
     },
     {
       "id": "scout-player-045",
@@ -4644,7 +4688,8 @@
         "assists": null,
         "formScore": 8.63,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "ita-1-16"
     },
     {
       "id": "scout-player-046",
@@ -4704,7 +4749,8 @@
         "assists": null,
         "formScore": 8.6,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "ger-1-07"
     },
     {
       "id": "scout-player-047",
@@ -4765,7 +4811,8 @@
         "assists": null,
         "formScore": 8,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-02"
     },
     {
       "id": "scout-player-048",
@@ -4826,7 +4873,8 @@
         "assists": null,
         "formScore": 7.63,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-19"
     },
     {
       "id": "scout-player-049",
@@ -4887,7 +4935,8 @@
         "assists": 8,
         "formScore": 7.55,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-050",
@@ -4948,7 +4997,8 @@
         "assists": null,
         "formScore": 7.43,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-04"
     },
     {
       "id": "scout-player-051",
@@ -5008,7 +5058,8 @@
         "assists": null,
         "formScore": 7.7,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-05"
     },
     {
       "id": "scout-player-052",
@@ -5068,7 +5119,8 @@
         "assists": null,
         "formScore": 7.6,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-053",
@@ -5128,7 +5180,8 @@
         "assists": null,
         "formScore": 7.58,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-20"
     },
     {
       "id": "scout-player-054",
@@ -5189,7 +5242,8 @@
         "assists": null,
         "formScore": 7.77,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-17"
     },
     {
       "id": "scout-player-055",
@@ -5250,7 +5304,8 @@
         "assists": null,
         "formScore": 7.4,
         "formPeriod": "2026/27"
-      }
+      },
+      "clubId": "eng-pl-16"
     },
     {
       "id": "scout-player-056",
@@ -5310,7 +5365,8 @@
         "goals": null,
         "assists": null,
         "iffhsPoints": 44
-      }
+      },
+      "clubId": "eng-pl-15"
     },
     {
       "id": "scout-player-057",
@@ -5370,7 +5426,8 @@
         "goals": null,
         "assists": null,
         "iffhsPoints": 5
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-058",
@@ -5430,7 +5487,8 @@
         "goals": null,
         "assists": null,
         "iffhsPoints": 3
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-059",
@@ -5490,7 +5548,8 @@
         "goals": null,
         "assists": null,
         "iffhsPoints": 11
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-060",
@@ -5550,7 +5609,8 @@
         "goals": null,
         "assists": null,
         "iffhsPoints": 18
-      }
+      },
+      "clubId": "fra-1-14"
     },
     {
       "id": "scout-player-061",
@@ -5608,7 +5668,8 @@
         "minutes": 3411,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "ger-1-02"
     },
     {
       "id": "scout-player-062",
@@ -5666,7 +5727,8 @@
         "minutes": 3990,
         "goals": 0,
         "assists": 0
-      }
+      },
+      "clubId": "ita-1-01"
     }
   ],
   "scoutedManagers": [
