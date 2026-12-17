@@ -51,7 +51,7 @@ assert(prepare.includes('mainScroll.scrollTop = tfPlayerProfileReturnMainY') &&
   prepare.includes('window.scrollTo(0, tfPlayerProfileReturnWindowY)'),
   'Returning from the dossier must restore both main-panel and window scroll positions.');
 assert(prepare.includes('window.TFClosePlayerProfile = function (restoreOrigin)') &&
-  prepare.includes('window.TFClosePlayerProfile(false)'),
+  app.includes('window.TFClosePlayerProfile(false)'),
   'Primary navigation must close the dossier cleanly without restoring the previous page over the new destination.');
 assert(prepare.includes('position:sticky !important;') &&
   prepare.includes('top:0 !important;') &&
