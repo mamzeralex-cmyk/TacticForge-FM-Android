@@ -82,7 +82,7 @@ for(const [id,revenue] of realCases){
  const profile=context.tfClubFinanceBaseRevenue(club);
  assert.equal(profile.reportedRevenue,revenue,'Incorrect reported benchmark for '+id);
  assert.equal(profile.confidence,'reported','Reported club must carry reported source confidence.');
- assert(profile.annualRevenue>0,'Projected revenue must be positive.');
+ assert.equal(profile.annualRevenue,Math.round(revenue*(Number(club.tier)>=2?.58:1)),'Displayed annual revenue must match the published figure (or second-tier adjustment) for '+id);
 }
 const westHam=world.clubs.find(c=>c.id==='eng-ch-22');
 assert(context.tfClubFinanceBaseRevenue(westHam).annualRevenue<276000000,'Second-tier revenue must be adjusted from its previous top-flight disclosure.');

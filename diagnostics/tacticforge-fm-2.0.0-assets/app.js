@@ -471,12 +471,12 @@ function tfClubFinanceBaseRevenue(club){
   if(reported>0){
     const divisionFactor=Number(club.tier)>=2?.58:1;
     return{
-      annualRevenue:Math.round(reported*1.04*divisionFactor),
+      annualRevenue:Math.round(reported*divisionFactor),
       reportedRevenue:reported,
       source:'Deloitte Football Money League 2026',
       sourceSeason:'2024/25',
       confidence:'reported',
-      projectionNote:divisionFactor<1?'Снижено с учётом второго дивизиона':'Прогнозная поправка к последней отчётности'
+      projectionNote:divisionFactor<1?'Оценка дохода с учётом второго дивизиона':'Доход по опубликованной отчётности 2024/25'
     };
   }
   const base=Number(TF_CLUB_REVENUE_BASES[club.leagueId])||Number(TF_CLUB_COUNTRY_REVENUE_BASES[club.country])||18000000;
