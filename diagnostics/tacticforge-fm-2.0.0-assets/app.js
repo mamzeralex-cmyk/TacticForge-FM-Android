@@ -1626,7 +1626,7 @@ function tfTransferMoney(value){
 }
 function tfTransferDaysLeft(player,date){
   const value=String(player&&player.contractUntil||'');
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return 3650;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return 3650;
   const now=Date.parse(String(date||state.date)+'T12:00:00Z');
   const end=Date.parse(value+'T12:00:00Z');
   const days=Math.ceil((end-now)/DAY);
@@ -2168,13 +2168,13 @@ function tfTransferReturnLoans(date){
 function tfTransferProcessContractExpiries(date){
   ensureTransferState();
   const value=String(date||state.date);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)||state.transferAI.lastContractCheckDate===value)return 0;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||state.transferAI.lastContractCheckDate===value)return 0;
   state.transferAI.lastContractCheckDate=value;
   let expired=0;
   for(const player of state.players){
     if(!player||player.retired||!player.clubId||player.freeAgent||player.loanParentClubId)continue;
     const contractUntil=String(player.contractUntil||'');
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(contractUntil)||value<=contractUntil)continue;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(contractUntil)||value<=contractUntil)continue;
     const formerClub=clubById.get(player.clubId),formerClubName=formerClub?formerClub.name:(player.clubName||'Клуб');
     player.clubId=null;player.clubName='Свободный агент';player.freeAgent=true;
     player.freeAgentSince=value;player.contractExpiredDate=value;player.listed=false;player.weeklyWage=0;
