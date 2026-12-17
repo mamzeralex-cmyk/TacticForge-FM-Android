@@ -65,3 +65,17 @@
 #modal{position:fixed!important;inset:0!important;z-index:1000!important}
 #modal .modalbox.tf-player-modal{width:min(1080px,calc(100vw - 82px))!important;max-width:1080px!important}
 @media(max-width:600px){#modal .modalbox.tf-player-modal{width:calc(100vw - 58px)!important;max-width:none!important}}
+
+/* Fictionalised scouting profiles: sourced performance facts are separated from in-game season statistics. */
+.tf-player-source.scouted:before{background:#68cbb5;box-shadow:0 0 10px rgba(104,203,181,.35)}
+.tf-player-scout-snapshot{margin-top:11px;padding:12px;border:1px solid rgba(104,203,181,.23);border-radius:12px;background:linear-gradient(110deg,rgba(23,65,66,.3),rgba(9,24,38,.68));color:#eaf3ff}
+.tf-player-scout-snapshot>div:first-child{display:flex;flex-direction:column;gap:4px}
+.tf-player-scout-snapshot>div:first-child span{color:#79cdb8;font-size:8px;font-weight:950;letter-spacing:.13em}
+.tf-player-scout-snapshot>div:first-child b{color:#dce9f5;font-size:11px;font-weight:850}
+.tf-player-scout-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0}
+.tf-player-scout-metrics article{min-width:0;padding:8px;border:1px solid rgba(133,166,190,.13);border-radius:8px;background:rgba(5,15,28,.32)}
+.tf-player-scout-metrics small{display:block;color:#86a1b5;font-size:8px;font-weight:800}
+.tf-player-scout-metrics strong{display:block;margin-top:3px;color:#f1f7ff;font-size:14px;font-weight:950}
+.tf-player-scout-snapshot>small{display:block;color:#88a1b5;font-size:8px;line-height:1.45}
+.tf-player-scout-form{margin:10px 0;color:#a6e2d3;font-size:25px;font-weight:950}
+@media(max-width:600px){.tf-player-scout-snapshot{padding:9px;margin-top:8px}.tf-player-scout-metrics{gap:4px}.tf-player-scout-metrics article{padding:6px}.tf-player-scout-metrics strong{font-size:12px}}
