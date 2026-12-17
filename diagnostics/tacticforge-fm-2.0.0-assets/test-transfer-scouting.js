@@ -60,7 +60,7 @@ const assigned=context.tfTransferStartScouting(candidates[0].id,homeScout.id);
 assert.equal(assigned.ok,true,'The managed club must be able to send its own scout.');
 assert.equal(assigned.assignment.clubId,'home','A user assignment must be attached to the user club.');
 const rivalScout=context.state.scouting.staff.find(s=>s.clubId==='buyer');
-assert.equal(context.tfTransferStartScouting(candidates[1].id,rivalScout.id).ok,false,'The user cannot dispatch another club\\'s scout.');
+assert.equal(context.tfTransferStartScouting(candidates[1].id,rivalScout.id).ok,false,"The user cannot dispatch another club scout.");
 const scheduled=context.tfTransferScheduleAIScouting('2026-07-06');
 assert.equal(scheduled,clubs.length-1,'Every AI club with an available scout and budget must start scouting.');
 for(const club of clubs.filter(c=>c.id!=='home')){
