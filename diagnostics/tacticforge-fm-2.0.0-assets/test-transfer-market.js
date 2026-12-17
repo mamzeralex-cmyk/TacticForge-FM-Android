@@ -101,6 +101,7 @@ assert.equal(context.tfTransferComplete(target,fee,{id:'transfer-accepted',fromC
 assert.equal(target.clubId,'managed','Permanent transfer must update ownership.');
 assert.equal(target.weeklyWage,Math.round(required*1.08),'Negotiated salary must be applied.');
 assert.equal(target.contractUntil,'2029-07-01','A three-year contract must end on the matching calendar date.');
+assert.equal(target.marketValue,context.estimatePlayerFinancials(target.ca,target.pa,target.age,clubs[0]).marketValue,'Market value must refresh after joining the new club.');
 assert.equal(context.state.cash,cashBefore-fee,'Transfer fee must be deducted exactly once.');
 assert.equal(context.state.transferLog.at(-1).type,'Покупка','Permanent transfer must be recorded.');
 assert.equal(target.transferHistory.at(-1).to,'TacticForge United','Player history must identify the destination club.');
@@ -110,7 +111,10 @@ assert.equal(context.tfTransferComplete(stale,100000,{fromClubId:'seller'},{week
 'A stale offer must not transfer a player after his club changes.');
 const loan=makePlayer('loan-target','seller','DF',70,{weeklyWage:30000});context.state.players.push(loan);
 const loanCash=context.state.cash;
-assert.equal(context.tfTransferCompleteLoan(loan,50000,6,60,{fromClubId:'seller'}),true,'A valid loan must be registered.');
+const loanOffer={id:'loan-regression',fromClubId:'seller'};
+assert.equal(context.tfTransferCompleteLoan(loan,50000,6,60,loanOffer),true,'A valid loan must be registered.');
+assert.equal(loanOffer.acceptedFee,50000,'The normalized loan fee must be recorded on the offer.');
+assert.equal(loan.transferHistory.at(-1).fee,50000,'The normalized loan fee must be recorded in player history.');
 assert.equal(loan.clubId,'managed','Loaned player must join the borrowing club temporarily.');
 assert.equal(loan.weeklyWage,18000,'Agreed wage share must be reflected in payroll.');
 assert.equal(loan.loanUntil,'2027-01-01','Six-month loan expiry must be calculated correctly.');
@@ -155,6 +159,7 @@ assert.equal(saleCandidate.clubId,'buyer','A valid incoming bid must move the pl
 assert.equal(incoming.status,'accepted','The incoming offer must be resolved after completion.');
 assert.equal(context.state.cash,cashBeforeWindow+250000,'Sale proceeds must be credited to club cash.');
 assert.equal(context.state.transferAI.clubBudgets.buyer,budgetBeforeWindow-250000,'Sale proceeds must be deducted from the AI budget.');
+assert.equal(saleCandidate.marketValue,context.estimatePlayerFinancials(saleCandidate.ca,saleCandidate.pa,saleCandidate.age,clubs.find(c=>c.id==='buyer')).marketValue,'Player market value must refresh after an AI purchase.');
 
 context.state.transferAI.clubBudgets.buyer=1000;
 context.state.date='2027-07-01';
