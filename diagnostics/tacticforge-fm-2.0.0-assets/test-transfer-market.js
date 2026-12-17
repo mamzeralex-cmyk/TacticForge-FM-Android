@@ -128,6 +128,8 @@ assert.equal(loan.loanParentClubId,undefined,'Loan metadata must be cleared afte
 const free=makePlayer('free-agent',null,'FW',66,{freeAgent:true,clubName:'Свободный агент',contractUntil:'2026-01-01'});
 context.state.players.push(free);const freeCash=context.state.cash;
 assert.equal(context.tfTransferIsFreeAgent(free),true,'Free-agent status must be recognised.');
+assert(context.tfTransferMarketValue(free)>0,'A free agent must retain an ability-based market valuation.');
+assert.equal(context.tfTransferAskPrice(free),0,'A free agent must not require a transfer fee.');
 assert.equal(context.tfTransferComplete(free,0,{fromClubId:null},{weeklyWage:12000,years:2,role:'rotation'}),true,
 'Free agent must be signed without a transfer fee.');
 assert.equal(free.clubId,'managed','Signed free agent must join the managed club.');
@@ -143,6 +145,12 @@ assert.equal(context.tfTransferProcessAI('2026-07-06'),0,'Same week must not pro
 assert.equal(context.state.transferLog.length,logCount,'Repeated AI processing must not duplicate transfers.');
 
 const saleCandidate=context.state.players.find(p=>p.id==='managed-fw-2');
+saleCandidate.listed=true;
+context.state.transferAI.lastProcessedDate='2026-07-06';
+context.state.transferAI.clubBudgets=Object.fromEntries(context.W.clubs.map(club=>[club.id,1]));
+context.tfTransferProcessAI('2026-07-27');
+assert.equal(context.state.transferOffers.filter(item=>item.status==='incoming').length,0,'AI must not send an incoming bid that its club cannot afford.');
+context.state.transferAI.clubBudgets.buyer=10000000;
 context.state.transferAI.clubBudgets.buyer=10000000;
 const incoming={id:'incoming-window-test',date:context.state.date,playerId:saleCandidate.id,playerName:saleCandidate.name,
   fromClubId:'buyer',fromClub:'Northbridge FC',toClubId:'managed',fee:250000,status:'incoming',dealType:'sale'};
