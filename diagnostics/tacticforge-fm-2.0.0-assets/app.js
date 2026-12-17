@@ -227,12 +227,74 @@ function ensureClubManagerData(target){
    experience:4+(hash(String(club.id)+":manager-experience")%24)
   };
  });
+ // Apply data-backed fictional manager identities to new careers and existing saves.
+ (Array.isArray(W.verifiedManagers)?W.verifiedManagers:[]).forEach(function(profile){
+  if(!profile||!profile.clubId||!target.managers[profile.clubId])return;
+  const current=target.managers[profile.clubId];
+  const style=CLUB_MANAGER_STYLES.find(function(item){return item.id===profile.styleId;})||CLUB_MANAGER_STYLES[0];
+  target.managers[profile.clubId]=Object.assign({},current,{
+   id:"manager-"+profile.clubId,name:String(profile.name||current.name),clubId:profile.clubId,
+   styleId:style.id,styleName:style.name,philosophy:style.philosophy,
+   formation:String(profile.formation||style.formation),mentality:style.mentality,
+   instructions:JSON.parse(JSON.stringify(style.instructions)),
+   ability:Math.max(55,Math.min(96,Number(profile.ability)||current.ability)),
+   coachRating:Number(profile.coachRating)||0,
+   worldRank:Number(profile.worldRank)||0,
+   matchesAtClub:Number(profile.matchesAtClub)||0,
+   experienceText:String(profile.experienceText||current.experience+" лет опыта"),
+   scoutedManager:true,source:String(profile.source||"Scouting profile 2026/27")
+  });
+ });
  return true;
 }
 function blankStats(){return{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}}
 function makeStandings(){let o={};for(const l of W.leagues){o[l.id]={};for(const c of W.clubs.filter(x=>x.leagueId===l.id))o[l.id][c.id]=blankStats()}return o}
-function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i++)players.push(seededPlayer(c,i));for(const p of W.verifiedPlayers){let c=[...clubByName.values()].find(x=>x.name===p.clubName);if(!c)continue;let existing=players.findIndex(x=>x.clubId===c.id&&x.primaryPosition===p.primaryPosition);let attrs={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attrs[k]=clamp(Math.round(p.ca/10+((i*7)%5)-3),0,20));players[existing]={...players[existing],...p,clubId:c.id,clubName:c.name,group:p.primaryPosition==='ST'?'FW':'MF',attributes:attrs,weeklyWage:Math.round(p.ca*p.ca*8+200),marketValue:Math.round(p.ca*p.ca*1150),contractUntil:'2029-06-30',isReal:true,source:p.source,listed:false};}
-completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30',managers:{}};ensureClubManagerData(state);ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
+function applyScoutedPlayerProfiles(players){
+ if(!Array.isArray(players))return false;
+ // Remove legacy named entries from existing career saves before assigning the anonymised profiles.
+ for(let i=players.length-1;i>=0;i--){
+  if(players[i]&&players[i].isReal===true)players.splice(i,1);
+ }
+ (Array.isArray(W.verifiedPlayers)?W.verifiedPlayers:[]).forEach(function(profile){
+  if(!profile||!profile.id||!profile.clubName)return;
+  const club=clubByName.get(profile.clubName);
+  if(!club)return;
+  let slot=players.findIndex(function(item){return item&&String(item.id)===String(profile.id);});
+  if(slot<0)slot=players.findIndex(function(item){
+   return item&&item.clubId===club.id&&item.primaryPosition===profile.primaryPosition&&
+    item.isScoutedStar!==true&&item.source==="generated";
+  });
+  if(slot<0)slot=players.findIndex(function(item){
+   return item&&item.clubId===club.id&&item.isScoutedStar!==true&&item.source==="generated";
+  });
+  const base=slot>=0?players[slot]:{};
+  const group=profile.primaryPosition==="GK"?"GK":(["CB","RB","LB","RWB","LWB"].includes(profile.primaryPosition)?"DF":(["ST","CF","LW","RW"].includes(profile.primaryPosition)?"FW":"MF"));
+  const upgraded=Object.assign({},base,profile,{
+   id:String(profile.id),clubId:club.id,clubName:club.name,group:profile.group||group,
+   isReal:false,isScoutedStar:true,listed:false,
+   source:String(profile.source||"Скаутская оценка по открытым данным 2026/27"),
+   weeklyWage:Math.round(Number(profile.weeklyWage)||Number(profile.ca)*Number(profile.ca)*8+200),
+   marketValue:Math.round(Number(profile.marketValue)||Number(profile.ca)*Number(profile.ca)*1150),
+   contractUntil:profile.contractUntil||base.contractUntil||"2029-06-30"
+  });
+  if(slot>=0)players[slot]=upgraded;else players.push(upgraded);
+ });
+ return true;
+}
+function makeInitial(){
+ let players=[];
+ for(const club of W.clubs)for(let index=0;index<25;index++)players.push(seededPlayer(club,index));
+ applyScoutedPlayerProfiles(players);
+ completePlayerProfiles(players);
+ let leagueSchedules={};
+ for(const league of W.leagues)leagueSchedules[league.id]=makeSchedule(league,'2026-07-01');
+ let startClub=clubByName.get('Arsenal')||W.clubs[0];
+ let state={schema:2,version:'2.1.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30',managers:{}};
+ ensureClubManagerData(state);
+ ensureNationalCupState(state);
+ ensureContinentalCupState(state);
+ return state;
+}
 function ensureWorldClubData(target){
  if(!target||!Array.isArray(target.players))return false;
  target.clubs=W.clubs;
@@ -246,7 +308,9 @@ function ensureWorldClubData(target){
   }
   present.add(club.id);
  });
+ applyScoutedPlayerProfiles(target.players);
  completePlayerProfiles(target.players);
+ target.scoutingVersion=2;
  return true;
 }
 let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
