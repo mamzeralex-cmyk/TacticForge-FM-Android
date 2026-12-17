@@ -98,7 +98,7 @@ assert.ok(prepare.includes('api.recordMatchPerformance(snapshot'));assert.ok(pre
 assert.ok(engine.includes('playerId: tpl.playerId || null'));assert.ok(engine.includes('minutesPlayed:minutesPlayed'));
 assert.ok(engine.includes('tfGetElapsedMatchMinute(this)'),'Substitution and snapshot minutes must use elapsed match time.');
 const minuteContext=vm.createContext({clamp:(n,min,max)=>Math.max(min,Math.min(max,n))});
-vm.runInContext(extractFunction(engine,'tfGetElapsedMatchMinute')+'\nthis.tfGetElapsedMatchMinute=tfGetElapsedMatchMinute;',minuteContext);
+minuteContext.tfGetElapsedMatchMinute=vm.runInContext('('+extractFunction(engine,'tfGetElapsedMatchMinute')+')',minuteContext);
 assert.equal(minuteContext.tfGetElapsedMatchMinute({matchSeconds:0,getMinute:()=>1}),0,'Kickoff is zero elapsed minutes.');
 assert.equal(minuteContext.tfGetElapsedMatchMinute({matchSeconds:3600,getMinute:()=>61}),60,'Displayed 61st minute is 60 minutes played.');
 assert.equal(minuteContext.tfGetElapsedMatchMinute({matchSeconds:2700,getMinute:()=>45}),45,'Halftime is exactly 45 minutes.');
