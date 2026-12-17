@@ -1595,12 +1595,21 @@ function ensureTransferState(){
   if(!Array.isArray(state.transferLog))state.transferLog=[];
   if(!state.transferAI||typeof state.transferAI!=='object')state.transferAI={lastProcessedDate:'',clubBudgets:{}};
   if(!state.transferAI.clubBudgets||typeof state.transferAI.clubBudgets!=='object')state.transferAI.clubBudgets={};
+  const date=String(state.date||'2026-07-01'),year=Number(date.slice(0,4))||2026,month=Number(date.slice(5,7))||7;
+  const budgetSeason=String(month>=7?year:year-1);
+  const initialBudget=function(club){
+    const reputation=clamp(Number(club.reputation)||Number(club.strength)||55,35,100);
+    const base=Number(club.tier)===1?18000000:Number(club.tier)===2?7500000:2800000;
+    return Math.round(base*(.55+reputation/150));
+  };
+  if(!state.transferAI.budgetSeason)state.transferAI.budgetSeason=budgetSeason;
+  else if(state.transferAI.budgetSeason!==budgetSeason){
+    state.transferAI.budgetSeason=budgetSeason;
+    W.clubs.forEach(function(club){state.transferAI.clubBudgets[club.id]=initialBudget(club);});
+  }
   W.clubs.forEach(function(club){
-    if(!Number.isFinite(Number(state.transferAI.clubBudgets[club.id]))){
-      const reputation=clamp(Number(club.reputation)||Number(club.strength)||55,35,100);
-      const base=Number(club.tier)===1?18000000:Number(club.tier)===2?7500000:2800000;
-      state.transferAI.clubBudgets[club.id]=Math.round(base*(.55+reputation/150));
-    }
+    if(!Number.isFinite(Number(state.transferAI.clubBudgets[club.id])))
+      state.transferAI.clubBudgets[club.id]=initialBudget(club);
   });
 }
 function tfTransferMoney(value){
