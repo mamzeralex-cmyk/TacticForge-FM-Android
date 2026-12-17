@@ -291,7 +291,12 @@ jobs:
                 }
               }
             },
-            TF_MATCH_SLOT_ORDER: { "4-4-2": ["GK", "LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "ST1", "ST2"] },
+            TF_MATCH_SLOT_ORDER: {
+              "4-3-3": ["GK", "LB", "LCB", "RCB", "RB", "LCM", "DM", "RCM", "LW", "ST", "RW"],
+              "4-2-3-1": ["GK", "LB", "LCB", "RCB", "RB", "DM1", "DM2", "LW", "AM", "RW", "ST"],
+              "3-4-2-1": ["GK", "LCB", "CB", "RCB", "LWB", "LCM", "RCM", "RWB", "LAM", "RAM", "ST"],
+              "4-1-4-1": ["GK", "LB", "LCB", "RCB", "RB", "DM", "LM", "LCM", "RCM", "RM", "ST"]
+            },
             Math, Number, String, Array, Object, isFinite
           };
           vm.createContext(opponentContext);
