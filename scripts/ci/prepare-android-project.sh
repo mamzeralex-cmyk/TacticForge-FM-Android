@@ -8187,7 +8187,18 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   };
 
   window.TFOpenPlayerProfileFromRankings = function (playerId) {
-    return window.TFOpenPlayerProfileFromPage(playerId, "rankings");
+    var opened = window.TFOpenPlayerProfileFromPage(playerId, "rankings");
+    var rankingPage = document.getElementById("page-rankings");
+    if (opened && rankingPage) {
+      ["tfPlayerProfileBack", "tfPlayerProfileBackBottom"].forEach(function (id) {
+        var backButton = document.getElementById(id);
+        if (backButton) {
+          backButton.textContent = "← Вернуться к рейтингу";
+          backButton.setAttribute("aria-label", "← Вернуться к рейтингу");
+        }
+      });
+    }
+    return opened;
   };
 
   function tfClosePlayerProfile(restoreOrigin) {
