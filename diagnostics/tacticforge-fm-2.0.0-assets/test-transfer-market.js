@@ -126,6 +126,8 @@ assert.equal(context.tfTransferComplete(free,0,{fromClubId:null},{weeklyWage:120
 'Free agent must be signed without a transfer fee.');
 assert.equal(free.clubId,'managed','Signed free agent must join the managed club.');
 assert.equal(context.state.cash,freeCash,'Free transfer must not deduct a transfer fee.');
+target.listed=false;
+const sellerAICandidate=context.state.players.find(p=>p.id==='seller-ai-target');sellerAICandidate.listed=false;
 const aiPlayer=makePlayer('ai-transfer-target','seller','MF',74,{age:29,listed:true});context.state.players.push(aiPlayer);
 const aiBefore=aiPlayer.clubId,aiMoved=context.tfTransferProcessAI('2026-07-06');
 assert(aiMoved>=1&&aiMoved<=3,'AI must produce a bounded number of weekly market events during an open window.');
