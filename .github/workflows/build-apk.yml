@@ -80,7 +80,7 @@ jobs:
           node --check diagnostics/recovered-2.5.1/tests/test-rankings.js
           node diagnostics/recovered-2.5.1/tests/test-rankings.js diagnostics/recovered-2.5.1/assets/tf-rankings.js scripts/ci/prepare-android-project.sh
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-world-scouting.js
-          node diagnostics/tacticforge-fm-2.0.0-assets/test-world-scouting.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json diagnostics/tacticforge-fm-2.0.0-assets/data/world.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/recovered-2.5.1/assets/tf-player-cards.js diagnostics/recovered-2.5.1/assets/tf-player-cards.css diagnostics/recovered-2.5.1/assets/tf-rankings.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-world-scouting.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json diagnostics/tacticforge-fm-2.0.0-assets/data/world.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/recovered-2.5.1/assets/tf-player-cards.js diagnostics/recovered-2.5.1/assets/tf-player-cards.css diagnostics/recovered-2.5.1/assets/tf-rankings.js scripts/ci/prepare-android-project.sh
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/index.html
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-calendar-matches-only.js
