@@ -18,9 +18,10 @@ function extractFunction(source,name){
 }
 ['market','shortlist','squad','offers','departures','activity','scouts'].forEach(view=>assert(html.includes('data-transfer-view="'+view+'"'),'Missing transfer tab: '+view));
 ['transferMyOffersTabCount','transferDeparturesTabCount','transferIncomingTabCount','transferToolbar'].forEach(id=>assert(html.includes('id="'+id+'"'),'Missing transfer-centre control: '+id));
+assert(html.includes('Входящие и история'),'Incoming activity tab label is missing.');
 [
  'function tfTransferGetMyOutgoingOffers()','function tfTransferGetMyDepartures()','function tfTransferRenderMyOffers()','function tfTransferRenderDepartures()',
- "transferViewMode==='offers'","transferViewMode==='departures'","fromClubId:state.managedClubId,toClubId:buyer.id","fromClubId:formerClubId","Входящие и история"
+ "transferViewMode==='offers'","transferViewMode==='departures'","fromClubId:state.managedClubId,toClubId:buyer.id","fromClubId:formerClubId"
 ].forEach(marker=>assert(app.includes(marker),'Missing outgoing/departure feature: '+marker));
 ['.tf-transfer-management-head{','.tf-transfer-outgoing-status.success','.tf-transfer-outgoing-status.counter','.tf-transfer-departure-card'].forEach(marker=>assert(css.includes(marker),'Missing transfer UI styling: '+marker));
 const state={managedClubId:'managed',cash:1000000,transferOffers:[
