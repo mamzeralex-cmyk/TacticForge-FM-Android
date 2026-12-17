@@ -1427,7 +1427,7 @@ rankings_css = rankings_css_path.read_text(encoding="utf-8")
 for marker in ("page-rankings", "buildManagerRanking", "buildPlayerRanking", "managerProfile", "managerPerformance", "playerCurrentAbility"):
     if marker not in rankings_js:
         raise SystemExit("World rankings module is incomplete: " + marker)
-for marker in (".tf-rankings-page", ".tf-ranking-podium", ".tf-ranking-table", 'button[data-page="rankings"]'):
+for marker in (".tf-rankings-page", ".tf-ranking-podium", ".tf-ranking-table", 'button[data-page="rankings"]', 'mask-image:url("data:image/svg+xml'):
     if marker not in rankings_css:
         raise SystemExit("World rankings stylesheet is incomplete: " + marker)
 profile_js_path = assets / "tf-manager-profile.js"
@@ -1614,6 +1614,7 @@ for nav_marker in (
     '#tfCareerNavGroup button[data-page="finance"]::before',
     '#tfCareerNavGroup button[data-page="training"]::before',
     'training: "Тренировки"',
+    'rankings: "Рейтинг"',
     'page-training',
     'finance: "Финансы"'
 ):

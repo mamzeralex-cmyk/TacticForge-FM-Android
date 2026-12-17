@@ -5416,7 +5416,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       finance: "Финансы",
       save: "Сохранение",
       manager: "Мой менеджер",
-      inbox: "Входящие"
+      inbox: "Входящие",
+      rankings: "Рейтинг"
     };
     var navShortLabels = {
       home: "Обзор",
@@ -5430,7 +5431,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       save: "Сейв",
       manager: "Менеджер",
       inbox: "Входящие",
-      tactics: "Тактика"
+      tactics: "Тактика",
+      rankings: "Рейтинг"
     };
 
     if (navHub) {

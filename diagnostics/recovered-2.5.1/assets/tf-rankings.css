@@ -41,7 +41,7 @@
 .tf-ranking-player-rating>small{color:#7793ad;font-size:7px}
 .tf-ranking-empty,.tf-ranking-empty-panel{padding:18px!important;color:#839db6!important;text-align:center;font-size:9px}
 .tf-ranking-footnote{margin:8px 1px 0;color:#6e89a3;font-size:7px;line-height:1.5}
-#tfCareerNavGroup button[data-page="rankings"]::before{content:none!important;display:none!important}
+#tfCareerNavGroup button[data-page="rankings"]::before{content:""!important;display:block!important;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27black%27%3E%3Cpath d=%27M12 2 15.1 8.3 22 9.3 17 14.2 18.2 21.1 12 17.8 5.8 21.1 7 14.2 2 9.3 8.9 8.3Z%27/%3E%3C/svg%3E")!important;mask-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27black%27%3E%3Cpath d=%27M12 2 15.1 8.3 22 9.3 17 14.2 18.2 21.1 12 17.8 5.8 21.1 7 14.2 2 9.3 8.9 8.3Z%27/%3E%3C/svg%3E")!important}
 #tfCareerNavGroup button[data-page="rankings"] .tf-rankings-nav-icon{display:grid;place-items:center;width:24px;height:24px;color:currentColor}
 #tfCareerNavGroup button[data-page="rankings"] .tf-rankings-nav-icon svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #tfCareerNavGroup button[data-page="rankings"] .tf-rankings-nav-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
