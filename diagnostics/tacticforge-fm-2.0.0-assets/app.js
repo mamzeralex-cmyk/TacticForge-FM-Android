@@ -2080,7 +2080,7 @@ function tfTransferAcceptPlayerCounter(id){
 }
 function tfTransferRejectCounter(id){
   ensureTransferState();
-  const offer=state.transferOffers.find(function(item){return item.id===id&&(item.status==='counter'||item.status==='player-counter'||item.status==='loan-counter');});
+  const offer=state.transferOffers.find(function(item){return item.id===id&&(item.status==='counter'||item.status==='player-counter'||item.status==='loan-counter'||item.status==='renewal-counter');});
   if(!offer)return;
   offer.status='rejected';offer.resolvedDate=state.date;
   save();renderTransfers();tfTransferFeedback('Встречное предложение отклонено.');
