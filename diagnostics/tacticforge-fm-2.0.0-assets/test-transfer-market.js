@@ -155,4 +155,10 @@ assert.equal(saleCandidate.clubId,'buyer','A valid incoming bid must move the pl
 assert.equal(incoming.status,'accepted','The incoming offer must be resolved after completion.');
 assert.equal(context.state.cash,cashBeforeWindow+250000,'Sale proceeds must be credited to club cash.');
 assert.equal(context.state.transferAI.clubBudgets.buyer,budgetBeforeWindow-250000,'Sale proceeds must be deducted from the AI budget.');
-console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading and window enforcement.');
+
+context.state.transferAI.clubBudgets.buyer=1000;
+context.state.date='2027-07-01';
+context.ensureTransferState();
+assert.equal(context.state.transferAI.budgetSeason,'2027','AI budgets must advance to the new season.');
+assert(context.state.transferAI.clubBudgets.buyer>1000,'AI club budgets must refresh at the new season.');
+console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement and annual AI budgets.');
