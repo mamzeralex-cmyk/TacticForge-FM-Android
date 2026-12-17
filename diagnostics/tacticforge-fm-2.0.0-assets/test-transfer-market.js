@@ -68,6 +68,7 @@ const context=vm.createContext({
   weeklyWage:Math.max(100,Math.round((ca*ca*8+200)*wageAge*(.96+Math.min(20,gap)*.004)*(.90+rep/650)))};
  },
  myClub:()=>clubs.find(c=>c.id===state.managedClubId),financePayroll:()=>({weekly:340000,monthly:1473333}),
+ refreshPlayerMarketValue:player=>{const club=clubs.find(c=>c.id===player.clubId)||null;player.marketValue=estimatePlayerFinancials(player.ca,player.pa,player.age,club).marketValue;return player.marketValue;},
  financePost:(date,category,description,amount)=>finance.push({date,category,description,amount}),
  worldNewsAdd:item=>news.push(item),save:()=>true,renderTransfers:()=>{},tfTransferFeedback:()=>{},
  fmtDate:value=>String(value),seasonLabel:()=> '2026/27',isWindowOpen:()=>true,
@@ -78,7 +79,7 @@ const names=['ensureTransferState','tfTransferDaysLeft','tfTransferIsFreeAgent',
 'tfTransferCanNegotiate','tfTransferMarketValue','tfTransferSquadDepth','tfTransferAskPrice','tfTransferSellerResponse',
 'tfTransferRoleScore','tfTransferRoleLabel','tfTransferExpectedRole','tfTransferRequiredWage','tfTransferMaximumWeeklyWage',
 'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferCompleteLoan','tfTransferReturnLoans',
-'tfTransferProcessAI','processTransferMarket','tfTransferAcceptIncoming','tfTransferRejectIncoming'];
+'tfTransferProcessAI','tfTransferProcessContractExpiries','processTransferMarket','tfTransferAcceptIncoming','tfTransferRejectIncoming'];
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name+';',context,{timeout:1000});
 context.ensureTransferState();
 const target=context.state.players.find(p=>p.id==='seller-target');
@@ -166,4 +167,14 @@ context.state.date='2027-07-01';
 context.ensureTransferState();
 assert.equal(context.state.transferAI.budgetSeason,'2027','AI budgets must advance to the new season.');
 assert(context.state.transferAI.clubBudgets.buyer>1000,'AI club budgets must refresh at the new season.');
-console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement and annual AI budgets.');
+
+const expiring=makePlayer('contract-expiry','seller','MF',68,{contractUntil:'2027-06-30',weeklyWage:18000});
+context.state.players.push(expiring);
+assert.equal(context.tfTransferProcessContractExpiries('2027-06-30'),0,'A player remains contracted through the stated expiry date.');
+assert.equal(context.tfTransferProcessContractExpiries('2027-07-01'),1,'An expired player must leave the former club on the following day.');
+assert.equal(expiring.clubId,null,'The expired player must no longer belong to the former club.');
+assert.equal(expiring.freeAgent,true,'An expired player must become a free agent.');
+assert.equal(expiring.weeklyWage,0,'The former club must stop paying the expired player's wage.');
+assert.equal(expiring.transferHistory.at(-1).type,'Истечение контракта','Contract expiry must be visible in the player's career history.');
+assert.equal(context.tfTransferProcessContractExpiries('2027-07-01'),0,'The same expired contract must not be processed twice.');
+console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement, annual budgets and contract expiries.');
