@@ -453,6 +453,9 @@
     const club = game.state.clubs.find((item) => item.id === game.state.managedClubId);
     const clubName = club ? club.name : 'Клуб не выбран';
     const avatar = validAvatar(profile.avatarDataUrl);
+    const managerAttributes=profile.attributes&&typeof profile.attributes==='object'?profile.attributes:{};
+    const managerSkills=[['Тактические знания','tacticalKnowledge'],['Развитие игроков','playerDevelopment'],['Мотивация','motivation'],['Управление составом','manManagement'],['Адаптивность','adaptability'],['Подбор игроков','recruitment']];
+    const managerOverall=Number(profile.overallAbility)||Math.round(managerSkills.reduce((sum,item)=>sum+(Number(managerAttributes[item[1]])||50),0)/managerSkills.length);
     const portrait = avatar
       ? `<img src="${avatar}" alt="Фото менеджера">`
       : `<span>${esc(initials(profile))}</span>`;
@@ -482,6 +485,7 @@
         <article class="tfm-detail-card"><span>СТАЖ</span><b>${esc(profile.experience)}</b><small>Опыт в футболе</small></article>
         <article class="tfm-detail-card"><span>СИЛЬНАЯ СТОРОНА</span><b>${esc(profile.specialty)}</b><small>Главный профессиональный фокус</small></article>
       </section>
+      <section class="tfm-details-grid tfm-manager-skills"><article class="tfm-detail-card"><span>ОБЩИЙ УРОВЕНЬ</span><b>${managerOverall.toFixed(1)} / 100</b><small>Меняется от результатов сезона</small></article>${managerSkills.map(([label,key])=>`<article class="tfm-detail-card"><span>${label.toUpperCase()}</span><b>${(Number(managerAttributes[key])||50).toFixed(1)} / 100</b><small>${profile.developmentUpdated?'Обновлено '+esc(profile.developmentUpdated):'Стартовая оценка'}</small></article>`).join('')}</section>
       <div class="tfm-save-note">Профиль хранится вместе с карьерой. При экспорте сохранения он попадёт в резервную копию.</div>
       ${managerCareerOverviewMarkup(profile)}
       ${managerControlsMarkup(profile)}

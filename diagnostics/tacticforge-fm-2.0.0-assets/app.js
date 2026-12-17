@@ -715,6 +715,64 @@ function hasManagedFixtureOnDate(date){
     });
   });
 }
+function processWorldDevelopment(date){
+  const day=new Date(date+'T12:00:00Z').getUTCDay();
+  if(day!==1)return {improved:0,declined:0};
+  let improved=0,declined=0;
+  const clubs=new Map(W.clubs.map(function(c){return[c.id,c]}));
+  for(const p of state.players){
+    if(!p||p.retired)continue;
+    const age=Number(p.age)||0,ca=Number(p.ca)||0,pa=Number(p.pa)||ca;
+    const club=clubs.get(p.clubId),reputation=Number(club&&club.reputation)||Number(club&&club.strength)||60;
+    const seed=hash(String(p.id)+':world-development:'+date);
+    if(age>=16&&age<=28&&ca<pa&&rand(seed)<(age<=21?.20:age<=25?.12:.055)){
+      const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])<20});
+      if(keys.length){
+        const position=String(p.primaryPosition||'');
+        const preferred=keys.filter(function(k){return position==='GK'?['handling','reflexes','oneOnOnes','aerialReach','commandOfArea','communication','kicking','throwing'].includes(k):['finishing','passing','dribbling','technique','decisions','anticipation','stamina','strength','pace','acceleration','positioning','vision'].includes(k)});
+        const pool=preferred.length?preferred:keys;
+        const key=pool[Math.floor(rand(seed+17)*pool.length)];
+        p.attributes[key]=Math.min(20,Number(p.attributes[key])+1);
+        p.ca=Math.min(pa,ca+1);
+        p.worldDevelopmentXP=Number(p.worldDevelopmentXP)||0;
+        improved++;
+      }
+    }else if(age>=32&&ca>Math.max(1,pa-4)&&rand(seed+31)<(age>=36?.14:age>=34?.07:.025)){
+      const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])>1&&['pace','acceleration','agility','stamina','naturalFitness','balance','jumping'].includes(k)});
+      if(keys.length){const key=keys[Math.floor(rand(seed+43)*keys.length)];p.attributes[key]=Math.max(1,Number(p.attributes[key])-1);p.ca=Math.max(1,ca-1);declined++;}
+    }
+  }
+  for(const club of W.clubs){
+    const manager=state.managers&&state.managers[club.id];if(!manager)continue;
+    const standing=state.standings&&state.standings[club.leagueId]&&state.standings[club.leagueId][club.id];
+    const played=Number(standing&&standing.played)||0;
+    if(played<3)continue;
+    const points=Number(standing&&standing.pts)||0;
+    const rate=points/(played*3);
+    const target=clamp(Math.round(52+rate*38+(Number(club.reputation)||60)*.08),45,98);
+    const current=clamp(Number(manager.ability)||60,35,100);
+    const delta=target>current?.18:target<current?-.10:0;
+    manager.ability=Math.round(clamp(current+delta,35,100)*100)/100;
+    manager.developmentUpdated=date;
+  }
+  const profile=state.managerProfile;
+  if(profile&&typeof profile==='object'){
+    const club=clubs.get(state.managedClubId),standing=club&&state.standings&&state.standings[club.leagueId]&&state.standings[club.leagueId][club.id];
+    const played=Number(standing&&standing.played)||0,rate=played?Number(standing.pts||0)/(played*3):.5;
+    const attributes=profile.attributes&&typeof profile.attributes==='object'?profile.attributes:(profile.attributes={});
+    const names=['tacticalKnowledge','playerDevelopment','motivation','manManagement','adaptability','recruitment'];
+    const specialty=String(profile.specialty||'').toLowerCase();
+    const focus=specialty.includes('молод')?'playerDevelopment':specialty.includes('мотива')?'motivation':specialty.includes('трансфер')?'recruitment':specialty.includes('оборон')?'tacticalKnowledge':specialty.includes('атак')?'adaptability':'tacticalKnowledge';
+    names.forEach(function(k,i){if(!Number.isFinite(Number(attributes[k])))attributes[k]=clamp(35+(Number(profile.age)||35)*.35+(i===0?Number(profile.qualification==='Pro License')*25:0),30,85);});
+    const current=Number(attributes[focus])||50;
+    if(rate>.62)attributes[focus]=Math.min(100,Math.round((current+.12)*100)/100);
+    else if(rate<.32&&played>5)attributes[focus]=Math.max(25,Math.round((current-.08)*100)/100);
+    profile.attributes=attributes;
+    profile.overallAbility=Math.round(names.reduce(function(sum,k){return sum+Number(attributes[k]||0)},0)/names.length*100)/100;
+    profile.developmentUpdated=date;
+  }
+  return {improved:improved,declined:declined};
+}
 function processTraining(date){
   ensureTrainingState();
   const day=new Date(date+'T12:00:00Z').getUTCDay();
@@ -867,6 +925,7 @@ function advanceToDate(targetDate){
     const old=state.date;
     runDate(old);
     processTraining(old);
+    processWorldDevelopment(old);
     state.date=addDays(state.date,1);
     if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
     state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
@@ -883,6 +942,7 @@ function processDay(){
   const old=state.date;
   runDate(old);
   processTraining(old);
+  processWorldDevelopment(old);
   state.date=addDays(state.date,1);
   if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
   state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
@@ -1247,7 +1307,7 @@ function renderContinentalCompetitions(){
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function modal(html){$('modalContent').innerHTML=html;$('modal').classList.add('open')}
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='training')renderTraining();if(name==='calendar'){if(!calendarMonthManuallyChanged&&/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);renderCalendar();}if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='save')save()}
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo(0,0);var mainScroll=document.querySelector('.layout main');if(mainScroll)mainScroll.scrollTop=0;if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='training')renderTraining();if(name==='calendar'){if(!calendarMonthManuallyChanged&&/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);renderCalendar();}if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='save')save()}
 function initSelects(){for(const l of W.leagues){let opt=document.createElement('option');opt.value=l.id;opt.textContent=l.name+' · '+l.country;$('leagueFilter').append(opt.cloneNode(true));$('tableLeague').append(opt.cloneNode(true));}let european=document.createElement('option');european.value='uefa-pool';european.textContent='Континентальные участники';$('leagueFilter').append(european);$('tableLeague').value='eng-pl'}
 function renderHome(){
   const club=myClub();
