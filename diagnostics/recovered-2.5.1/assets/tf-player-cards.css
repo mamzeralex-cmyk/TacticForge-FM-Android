@@ -79,3 +79,25 @@
 .tf-player-scout-snapshot>small{display:block;color:#88a1b5;font-size:8px;line-height:1.45}
 .tf-player-scout-form{margin:10px 0;color:#a6e2d3;font-size:25px;font-weight:950}
 @media(max-width:600px){.tf-player-scout-snapshot{padding:9px;margin-top:8px}.tf-player-scout-metrics{gap:4px}.tf-player-scout-metrics article{padding:6px}.tf-player-scout-metrics strong{font-size:12px}}
+
+/* Dynamic form, fitness and morale shown in the player career profile. */
+.tf-player-dynamics{margin-top:12px;padding:12px;border:1px solid rgba(104,203,181,.24);border-radius:13px;background:linear-gradient(115deg,rgba(18,55,57,.48),rgba(12,24,39,.92));color:#eaf3ff}
+.tf-player-dynamics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tf-player-dynamics-head strong{color:#8edbc9;font-size:9px;font-weight:950;letter-spacing:.13em}
+.tf-player-dynamics-head span{color:#8199b2;font-size:9px}
+.tf-player-dynamics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tf-player-dynamic{min-width:0;padding:9px;border:1px solid rgba(142,169,186,.14);border-radius:9px;background:rgba(4,14,26,.42)}
+.tf-player-dynamic>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.tf-player-dynamic>div:first-child span{color:#a7bacb;font-size:10px;font-weight:800}
+.tf-player-dynamic>div:first-child b{color:#e9f8f2;font-size:13px;font-weight:950}
+.tf-player-dynamic small{display:block;min-height:22px;margin-top:3px;color:#7f9bab;font-size:8px;line-height:1.3}
+.tf-player-dynamic-track,.tf-player-form-track{height:5px;overflow:hidden;border-radius:6px;background:rgba(131,156,177,.18)}
+.tf-player-dynamic-track i,.tf-player-form-track i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2c8a83,#8bd9b7)}
+.tf-player-dynamic-track i.is-fatigue{background:linear-gradient(90deg,#d6a64c,#d46b55)}
+.tf-player-dynamics-foot{display:grid;grid-template-columns:1.15fr 1fr 1fr .7fr;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid rgba(145,170,191,.13)}
+.tf-player-dynamics-foot>div{min-width:0;padding:3px 4px}
+.tf-player-dynamics-foot small{display:block;color:#8199ad;font-size:8px;font-weight:900;letter-spacing:.08em}
+.tf-player-dynamics-foot b{display:block;margin:4px 0;color:#e8f4f2;font-size:13px;font-weight:950}
+.tf-player-form-track{margin-top:5px;background:linear-gradient(90deg,rgba(213,110,85,.2) 0 50%,rgba(131,156,177,.18) 50% 100%)}
+.tf-player-form-track i{background:linear-gradient(90deg,#d6a64c,#60c7aa)}
+@media(max-width:600px){.tf-player-dynamics{padding:9px;margin-top:8px}.tf-player-dynamics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tf-player-dynamic{padding:7px}.tf-player-dynamics-foot{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.tf-player-dynamics-head strong{font-size:8px}}

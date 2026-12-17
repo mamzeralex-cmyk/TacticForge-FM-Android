@@ -91,6 +91,24 @@
     return `<section class="tf-player-attribute-group"><div class="tf-player-attribute-heading">${group.title}<span>${group.note}</span></div>${rows}</section>`;
   }
 
+  function playerDynamicsMarkup(player) {
+    const metrics=[['Готовность','condition','Физическое состояние'],['Игровой тонус','sharpness','Готовность к игровым нагрузкам'],['Мораль','morale','Психологическое состояние'],['Усталость','fatigue','Накопленная нагрузка']];
+    const bars=metrics.map(([label,key,note])=>{
+      const raw=number(player&&player[key]),value=raw===null?0:Math.max(0,Math.min(100,Math.round(raw)));
+      const display=raw===null?'—':value+'%',tired=key==='fatigue',fill=value;
+      return '<article class="tf-player-dynamic"><div><span>'+label+'</span><b>'+display+'</b></div><small>'+note+'</small><div class="tf-player-dynamic-track"><i class="'+(tired?'is-fatigue':'')+'" style="width:'+fill+'%"></i></div></article>';
+    }).join('');
+    const formRaw=number(player&&player.form),form=formRaw===null?0:Math.max(-5,Math.min(5,Math.round(formRaw)));
+    const formLabel=form>0?'+'+form:String(form),formWidth=(form+5)*10,latestRating=number(player&&player.lastMatchRating);
+    const season=player&&player.seasonStats&&typeof player.seasonStats==='object'?player.seasonStats:{};
+    return '<section class="tf-player-dynamics"><div class="tf-player-dynamics-head"><strong>ФОРМА И ФИЗИЧЕСКОЕ СОСТОЯНИЕ</strong><span>Динамика карьеры</span></div>'+
+      '<div class="tf-player-dynamics-grid">'+bars+'</div><div class="tf-player-dynamics-foot">'+
+      '<div><small>ТЕКУЩАЯ ФОРМА</small><b>'+formLabel+' / 5</b><div class="tf-player-form-track"><i style="width:'+formWidth+'%"></i></div></div>'+
+      '<div><small>ПОСЛЕДНЯЯ ОЦЕНКА</small><b>'+(latestRating===null?'—':latestRating.toFixed(1)+' / 10')+'</b></div>'+
+      '<div><small>МИНУТЫ В СЕЗОНЕ</small><b>'+(Number(season.minutesPlayed)||0).toLocaleString('ru-RU')+'</b></div>'+
+      '<div><small>МАТЧИ</small><b>'+(Number(season.appearances)||0)+'</b></div></div></section>';
+  }
+
   function profileMarkup(player) {
     const positions = Array.isArray(player.positions) && player.positions.length
       ? player.positions.filter((position) => typeof position === 'string') : [];
@@ -151,6 +169,7 @@
           <div class="tf-player-pitch-note">Подсвечены все доступные позиции игрока</div>
         </section>
       </div>
+      ${playerDynamicsMarkup(player)}
       <div class="tf-player-attributes">${attrs}</div>
       ${scoutNumbers}
       <div class="tf-player-profile-foot"><span class="tf-player-source ${sourceClass}">${dataSource}</span><span>Данные карьеры · профиль игрока</span></div>

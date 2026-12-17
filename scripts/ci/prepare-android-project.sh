@@ -5867,6 +5867,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     fixture.homeGoals = currentCareerFixture.managedIsHome ? managedGoals : opponentGoals;
     fixture.awayGoals = currentCareerFixture.managedIsHome ? opponentGoals : managedGoals;
     fixture.played = true;
+    if (typeof api.recordMatchPerformance === "function") {
+      api.recordMatchPerformance(snapshot, {
+        fixtureId: String(fixture.id), date: String(fixture.date),
+        managedGoals: managedGoals, opponentGoals: opponentGoals
+      });
+    }
 
     // League fixtures update domestic standings. Cup fixtures live in their own
     // schedule and must never award or remove domestic league points.
@@ -6820,6 +6826,17 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var score = Number(value);
     return isFinite(score) ? Math.max(35, Math.min(100, Math.round(score * 5))) : fallback;
   }
+  function tfCareerMatchReadiness(player) {
+    var condition = Math.max(0, Math.min(100, Number(player && player.condition) || 90));
+    var sharpness = Math.max(0, Math.min(100, Number(player && player.sharpness) || 70));
+    var morale = Math.max(0, Math.min(100, Number(player && player.morale) || 70));
+    var form = Math.max(-5, Math.min(5, Number(player && player.form) || 0));
+    var fatigue = Math.max(0, Math.min(100, Number(player && player.fatigue) || 0));
+    return Math.max(0.76, Math.min(1.06, 0.855 + condition * 0.0011 + sharpness * 0.00035 + morale * 0.0003 + form * 0.007 - fatigue * 0.0008));
+  }
+  function tfCareerMatchAttribute(player, value, fallback) {
+    return Math.max(30, Math.min(100, Math.round(tfMatchAttribute(value, fallback) * tfCareerMatchReadiness(player))));
+  }
 
   function buildTacticalMatchPlayers(tacticalPlan, formation) {
     var game = window.TFGame;
@@ -6837,6 +6854,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       var attributes = player.attributes || {};
       var ca = Number(player.ca || 0);
       var rating = Math.max(50, Math.min(95, Math.round(55 + ca * 0.22)));
+      var readiness = tfCareerMatchReadiness(player);
+      rating = Math.max(35, Math.min(100, Math.round(rating * readiness)));
       var matchPlayer = {
         playerId: player.id,
         number: Number(player.shirtNumber || player.squadNumber || player.number || index + 1),
@@ -6845,23 +6864,23 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         tacticalRole: String(tacticalPlan.roles && tacticalPlan.roles[slot] || ""),
         role: tfMatchRole(slot, tacticalPlan.roles && tacticalPlan.roles[slot]),
         rating: rating,
-        pace: tfMatchAttribute(attributes.pace, rating),
-        passing: tfMatchAttribute(attributes.passing, rating),
-        shooting: tfMatchAttribute(attributes.finishing, rating),
-        vision: tfMatchAttribute(attributes.vision, rating),
-        decisions: tfMatchAttribute(attributes.decisions, rating),
-        technique: tfMatchAttribute(attributes.technique, rating),
-        dribbling: tfMatchAttribute(attributes.dribbling, rating),
-        tackling: tfMatchAttribute(attributes.tackling, rating),
-        positioning: tfMatchAttribute(attributes.positioning, rating),
-        offBall: tfMatchAttribute(attributes.positioning, rating),
-        firstTouch: tfMatchAttribute(attributes.firstTouch, rating),
-        composure: tfMatchAttribute(attributes.composure, rating),
-        stamina: tfMatchAttribute(attributes.stamina, rating),
-        workRate: tfMatchAttribute(attributes.workRate, rating),
-        strength: tfMatchAttribute(attributes.strength, rating),
-        longShots: tfMatchAttribute(attributes.longShots, rating),
-        gk: slot === "GK" ? Math.max(rating, tfMatchAttribute(attributes.reflexes, rating)) : 52
+        pace: tfCareerMatchAttribute(player, attributes.pace, rating),
+        passing: tfCareerMatchAttribute(player, attributes.passing, rating),
+        shooting: tfCareerMatchAttribute(player, attributes.finishing, rating),
+        vision: tfCareerMatchAttribute(player, attributes.vision, rating),
+        decisions: tfCareerMatchAttribute(player, attributes.decisions, rating),
+        technique: tfCareerMatchAttribute(player, attributes.technique, rating),
+        dribbling: tfCareerMatchAttribute(player, attributes.dribbling, rating),
+        tackling: tfCareerMatchAttribute(player, attributes.tackling, rating),
+        positioning: tfCareerMatchAttribute(player, attributes.positioning, rating),
+        offBall: tfCareerMatchAttribute(player, attributes.positioning, rating),
+        firstTouch: tfCareerMatchAttribute(player, attributes.firstTouch, rating),
+        composure: tfCareerMatchAttribute(player, attributes.composure, rating),
+        stamina: tfCareerMatchAttribute(player, attributes.stamina, rating),
+        workRate: tfCareerMatchAttribute(player, attributes.workRate, rating),
+        strength: tfCareerMatchAttribute(player, attributes.strength, rating),
+        longShots: tfCareerMatchAttribute(player, attributes.longShots, rating),
+        gk: slot === "GK" ? Math.max(rating, tfCareerMatchAttribute(player, attributes.reflexes, rating)) : 52
       };
       var savedPosition = tacticalPlan.positions && tacticalPlan.positions[slot];
       if (savedPosition && isFinite(Number(savedPosition.x)) && isFinite(Number(savedPosition.y))) {
@@ -7044,6 +7063,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       var attributes = player.attributes || {};
       var ca = Number(player.ca || 0);
       var rating = Math.max(50, Math.min(95, Math.round(55 + ca * 0.22)));
+      var readiness = tfCareerMatchReadiness(player);
+      rating = Math.max(35, Math.min(100, Math.round(rating * readiness)));
       var sourceNumber = player.shirtNumber || player.squadNumber || player.number;
       var shirtNumber = Number(sourceNumber);
       return {
@@ -7054,23 +7075,23 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         tacticalRole: "",
         role: tfMatchRole(slot, ""),
         rating: rating,
-        pace: tfMatchAttribute(attributes.pace, rating),
-        passing: tfMatchAttribute(attributes.passing, rating),
-        shooting: tfMatchAttribute(attributes.finishing, rating),
-        vision: tfMatchAttribute(attributes.vision, rating),
-        decisions: tfMatchAttribute(attributes.decisions, rating),
-        technique: tfMatchAttribute(attributes.technique, rating),
-        dribbling: tfMatchAttribute(attributes.dribbling, rating),
-        tackling: tfMatchAttribute(attributes.tackling, rating),
-        positioning: tfMatchAttribute(attributes.positioning, rating),
-        offBall: tfMatchAttribute(attributes.positioning, rating),
-        firstTouch: tfMatchAttribute(attributes.firstTouch, rating),
-        composure: tfMatchAttribute(attributes.composure, rating),
-        stamina: tfMatchAttribute(attributes.stamina, rating),
-        workRate: tfMatchAttribute(attributes.workRate, rating),
-        strength: tfMatchAttribute(attributes.strength, rating),
-        longShots: tfMatchAttribute(attributes.longShots, rating),
-        gk: slot === "GK" ? Math.max(rating, tfMatchAttribute(attributes.reflexes, rating)) : 52
+        pace: tfCareerMatchAttribute(player, attributes.pace, rating),
+        passing: tfCareerMatchAttribute(player, attributes.passing, rating),
+        shooting: tfCareerMatchAttribute(player, attributes.finishing, rating),
+        vision: tfCareerMatchAttribute(player, attributes.vision, rating),
+        decisions: tfCareerMatchAttribute(player, attributes.decisions, rating),
+        technique: tfCareerMatchAttribute(player, attributes.technique, rating),
+        dribbling: tfCareerMatchAttribute(player, attributes.dribbling, rating),
+        tackling: tfCareerMatchAttribute(player, attributes.tackling, rating),
+        positioning: tfCareerMatchAttribute(player, attributes.positioning, rating),
+        offBall: tfCareerMatchAttribute(player, attributes.positioning, rating),
+        firstTouch: tfCareerMatchAttribute(player, attributes.firstTouch, rating),
+        composure: tfCareerMatchAttribute(player, attributes.composure, rating),
+        stamina: tfCareerMatchAttribute(player, attributes.stamina, rating),
+        workRate: tfCareerMatchAttribute(player, attributes.workRate, rating),
+        strength: tfCareerMatchAttribute(player, attributes.strength, rating),
+        longShots: tfCareerMatchAttribute(player, attributes.longShots, rating),
+        gk: slot === "GK" ? Math.max(rating, tfCareerMatchAttribute(player, attributes.reflexes, rating)) : 52
       };
     });
     return players.length === 11 && players.every(Boolean) ? players : null;

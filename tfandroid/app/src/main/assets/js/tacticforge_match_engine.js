@@ -432,6 +432,7 @@
 
         self.players.push({
           id: side + "-" + (idx + 1),
+          playerId: tpl.playerId || null,
           side: side,
           number: tpl.number || idx + 1,
           name: tpl.name || ((isHome ? "Хоз." : "Гост.") + " #" + (idx + 1)),
@@ -3106,7 +3107,7 @@
   var tfOriginalCreateTeamsWithMatchStats=MatchEngine.prototype.createTeams;
   MatchEngine.prototype.createTeams=function(homePlayers,awayPlayers){
     tfOriginalCreateTeamsWithMatchStats.call(this,homePlayers,awayPlayers);
-    this.players.forEach(tfEnsurePlayerMatchStats);
+    this.players.forEach(function(player){tfEnsurePlayerMatchStats(player);player.matchEntryMinute=0;player.matchExitMinute=null;});
     this.matchPlayers=this.players.slice();
     this.replayHistory=[];this.lastGoalReplay=[];this.lastGoal=null;this.goalReplays=[];
     this.replayCaptureAccumulator=0;this.replayFrameInterval=0.10;
@@ -3120,8 +3121,11 @@
       ? (this.matchPlayers || []).find(function(p){
           return p.side===side && p.playerId !== undefined && String(p.playerId)===String(incoming.playerId);
         }) : null;
+    var outgoingRecord=(this.matchPlayers||[]).find(function(p){return p.side===side&&p.id===outgoingId;});
+    var substitutionMinute=typeof this.getMinute==="function"?Number(this.getMinute())||0:0;
     var changed=tfOriginalSubstituteForMatchStats.call(this,side,outgoingId,incoming);
     if(!changed)return changed;
+    if(outgoingRecord&&outgoingRecord.matchExitMinute===null)outgoingRecord.matchExitMinute=substitutionMinute;
     var replacement=this.players.find(function(p){
       return p.side===side && p.id!==outgoingId &&
         (incoming && incoming.playerId !== undefined && incoming.playerId !== null
@@ -3136,9 +3140,9 @@
         var priorIndex=this.matchPlayers.indexOf(priorRecord);
         if(priorIndex>=0)this.matchPlayers[priorIndex]=replacement;
         else if(this.matchPlayers.indexOf(replacement)<0)this.matchPlayers.push(replacement);
-      }else if(this.matchPlayers.indexOf(replacement)<0){
-        this.matchPlayers.push(replacement);
-      }
+      }else if(this.matchPlayers.indexOf(replacement)<0){this.matchPlayers.push(replacement);}
+      if(!priorRecord)replacement.matchEntryMinute=substitutionMinute;
+      replacement.matchExitMinute=null;
     }
     return changed;
   };
@@ -3146,12 +3150,16 @@
   MatchEngine.prototype.getSnapshot=function(){
     var snapshot=tfOriginalGetSnapshotWithPlayerStats.call(this);
     var roster=Array.isArray(this.matchPlayers)?this.matchPlayers:this.players;
+    var currentMatchMinute=typeof this.getMinute==="function"?Number(this.getMinute())||0:Math.round((Number(this.matchSeconds)||0)/Math.max(1,Number(this.durationSeconds)||90)*90);
     snapshot.playerStats=roster.map(function(player){
       var s=tfEnsurePlayerMatchStats(player);
       var rating=clamp(6+s.goals*1.6+s.assists+s.shotsOnTarget*.08+s.completedPasses*.006+
         s.tackles*.08+s.interceptions*.08+s.saves*.28+s.dribblesCompleted*.12-s.dribblesLost*.05,4.5,10);
-      return{id:player.id,side:player.side,number:player.number,name:player.name,
-        role:player.tacticalRole||player.role||player.slot||"—",
+      var entryMinute=Math.max(0,Number(player.matchEntryMinute)||0);
+      var exitMinute=player.matchExitMinute===null||player.matchExitMinute===undefined?currentMatchMinute:Number(player.matchExitMinute);
+      var minutesPlayed=Math.max(0,Math.min(120,Math.round(exitMinute-entryMinute)));
+      return{id:player.id,playerId:player.playerId||null,side:player.side,number:player.number,name:player.name,
+        minutesPlayed:minutesPlayed,role:player.tacticalRole||player.role||player.slot||"—",
         goals:s.goals,assists:s.assists,shots:s.shots,shotsOnTarget:s.shotsOnTarget,
         passes:s.passes,completedPasses:s.completedPasses,tackles:s.tackles,
         interceptions:s.interceptions,saves:s.saves,dribblesAttempted:s.dribblesAttempted,
