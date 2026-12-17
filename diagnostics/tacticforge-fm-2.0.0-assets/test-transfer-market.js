@@ -54,7 +54,8 @@ const state={schema:2,date:'2026-07-01',managedClubId:'managed',cash:50000000,
  players:managedPlayers.concat(sellerPlayers,buyerPlayers),transferShortlist:[],transferOffers:[],
  transferLog:[],calendarNotes:[],finance:{transactions:[],monthlyStatements:[],lastSettledMonth:'2026-06'},
  transferAI:{lastProcessedDate:'',clubBudgets:{}}};
-const news=[],finance=[];
+const news=[],finance=[],uiValues=Object.create(null);
+const modalNode={classList:{remove:()=>{}}};
 const context=vm.createContext({
  state,W:{clubs},clubById:new Map(clubs.map(c=>[c.id,c])),DAY:86400000,
  clamp:(n,min,max)=>Math.max(min,Math.min(max,n)),
@@ -73,14 +74,15 @@ const context=vm.createContext({
  worldNewsAdd:item=>news.push(item),save:()=>true,renderTransfers:()=>{},tfTransferFeedback:()=>{},
  fmtDate:value=>String(value),seasonLabel:()=> '2026/27',isWindowOpen:()=>true,
  tfTransferMoney:value=>'€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU'),
- esc:value=>String(value),$:(id)=>({classList:{remove:()=>{},contains:()=>false},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
+ esc:value=>String(value),$:(id)=>uiValues[id]||(id==='modal'?modalNode:{classList:{remove:()=>{},contains:()=>false},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
 });
 const names=['ensureTransferState','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
 'tfTransferCanNegotiate','tfTransferMarketValue','tfTransferSquadDepth','tfTransferAskPrice','tfTransferSellerResponse',
 'tfTransferRoleScore','tfTransferRoleLabel','tfTransferExpectedRole','tfTransferRequiredWage','tfTransferMaximumWeeklyWage',
-'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferCompleteLoan','tfTransferReturnLoans',
+'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferSubmitPlayerTerms','tfTransferAcceptPlayerCounter','tfTransferCompleteLoan','tfTransferReturnLoans',
 'tfTransferProcessAI','tfTransferProcessContractExpiries','processTransferMarket','tfTransferAcceptIncoming','tfTransferRejectIncoming'];
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name+';',context,{timeout:1000});
+context.transferViewMode='market';
 context.ensureTransferState();
 const target=context.state.players.find(p=>p.id==='seller-target');
 const fair=context.tfTransferMarketValue(target),asking=context.tfTransferAskPrice(target);
@@ -105,6 +107,50 @@ assert.equal(target.contractUntil,'2029-07-01','A three-year contract must end o
 assert.equal(target.marketValue,context.estimatePlayerFinancials(target.ca,target.pa,target.age,clubs[0]).marketValue,'Market value must refresh after joining the new club.');
 assert.equal(context.state.cash,cashBefore-fee,'Transfer fee must be deducted exactly once.');
 assert.equal(context.state.transferLog.at(-1).type,'Покупка','Permanent transfer must be recorded.');
+
+const agreedPlayer=makePlayer('agreed-player','seller','FW',82,{age:23,pa:145,weeklyWage:26000});
+context.state.players.push(agreedPlayer);
+const agreedOffer={id:'player-terms-agreed',playerId:agreedPlayer.id,fromClubId:'seller',fee:200000,acceptedFee:200000,status:'player-negotiation'};
+context.state.transferOffers.push(agreedOffer);
+const agreedWage=context.tfTransferRequiredWage(agreedPlayer,'managed');
+const agreedRole=context.tfTransferExpectedRole(agreedPlayer,'managed').role;
+uiValues.tfTransferContractWage={value:String(Math.round(agreedWage*1.02))};
+uiValues.tfTransferContractYears={value:'3'};
+uiValues.tfTransferContractRole={value:agreedRole};
+context.tfTransferSubmitPlayerTerms(agreedOffer.id);
+assert.equal(agreedOffer.status,'accepted','The player must accept fair salary and a suitable squad role.');
+assert.equal(agreedPlayer.clubId,'managed','An agreed personal contract must complete the transfer.');
+assert.equal(agreedPlayer.weeklyWage,Math.round(agreedWage*1.02),'The agreed salary must be applied.');
+
+const counterPlayer=makePlayer('counter-player','seller','FW',78,{age:24,pa:125,weeklyWage:25000});
+context.state.players.push(counterPlayer);
+const playerCounter={id:'player-terms-counter',playerId:counterPlayer.id,fromClubId:'seller',fee:180000,acceptedFee:180000,status:'player-negotiation'};
+context.state.transferOffers.push(playerCounter);
+const counterWage=context.tfTransferRequiredWage(counterPlayer,'managed');
+const counterRole=context.tfTransferExpectedRole(counterPlayer,'managed').role;
+uiValues.tfTransferContractWage={value:String(Math.round(counterWage*.90))};
+uiValues.tfTransferContractYears={value:'3'};
+uiValues.tfTransferContractRole={value:counterRole};
+context.tfTransferSubmitPlayerTerms(playerCounter.id);
+assert.equal(playerCounter.status,'player-counter','A credible but insufficient personal offer must trigger an agent counter.');
+assert(playerCounter.playerCounterWage>=counterWage,'The counter-offer must reflect the agent wage demand.');
+context.tfTransferAcceptPlayerCounter(playerCounter.id);
+assert.equal(playerCounter.status,'accepted','The manager must be able to accept the agent counter.');
+assert.equal(counterPlayer.clubId,'managed','Accepting the agent counter must complete the transfer.');
+assert.equal(counterPlayer.weeklyWage,playerCounter.playerCounterWage,'The countered salary must be applied exactly.');
+
+const refusingPlayer=makePlayer('refusing-player','seller','FW',74,{age:25,pa:110,weeklyWage:24000});
+context.state.players.push(refusingPlayer);
+const refusingOffer={id:'player-terms-refused',playerId:refusingPlayer.id,fromClubId:'seller',fee:150000,acceptedFee:150000,status:'player-negotiation'};
+context.state.transferOffers.push(refusingOffer);
+const refusingWage=context.tfTransferRequiredWage(refusingPlayer,'managed');
+const refusingRole=context.tfTransferExpectedRole(refusingPlayer,'managed').role;
+uiValues.tfTransferContractWage={value:String(Math.round(refusingWage*.70))};
+uiValues.tfTransferContractYears={value:'3'};
+uiValues.tfTransferContractRole={value:refusingRole};
+context.tfTransferSubmitPlayerTerms(refusingOffer.id);
+assert.equal(refusingOffer.status,'player-rejected','A clearly insufficient contract must be rejected by the player.');
+assert.equal(refusingPlayer.clubId,'seller','A refused personal contract must not transfer the player.');
 assert.equal(target.transferHistory.at(-1).to,'TacticForge United','Player history must identify the destination club.');
 assert(finance.some(item=>item.amount===-fee),'Finance ledger must record the transfer fee.');
 const stale=makePlayer('stale-offer','buyer','MF',68);context.state.players.push(stale);
