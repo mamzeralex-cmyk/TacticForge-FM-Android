@@ -105,10 +105,21 @@
     const contract = contractDate(player.contractUntil);
     const club = player.clubName || 'Без клуба';
     const role = positionNames[primary] || primary;
-    const dataSource = player.isReal
-      ? `Проверенная запись${player.source ? ` · ${esc(player.source)}` : ''}`
-      : 'Сгенерированный игрок игрового мира';
-    const sourceClass = player.isReal ? 'verified' : 'generated';
+    const dataSource = player.isScoutedStar
+      ? 'Скаутский профиль · открытые данные 2026/27'
+      : player.isReal
+        ? `Проверенная запись${player.source ? ` · ${esc(player.source)}` : ''}`
+        : 'Сгенерированный игрок игрового мира';
+    const sourceClass = player.isScoutedStar ? 'scouted' : player.isReal ? 'verified' : 'generated';
+    const snapshot = player.scoutSnapshot && typeof player.scoutSnapshot === 'object' ? player.scoutSnapshot : null;
+    const scoutNumbers = snapshot && Number.isFinite(Number(snapshot.minutes))
+      ? '<section class="tf-player-scout-snapshot"><div><span>СКАУТСКАЯ ВЫБОРКА · ПОСЛЕДНИЕ 12 МЕСЯЦЕВ</span><b>Данные по игровому времени и результативности</b></div><div class="tf-player-scout-metrics">' +
+        [['Минуты', snapshot.minutes], ['Голы', snapshot.goals], ['Ассисты', snapshot.assists], ['Индекс', snapshot.rankingScore]].map(function(item) {
+          return '<article><small>' + item[0] + '</small><strong>' + (item[1] == null ? '—' : Number(item[1]).toLocaleString('ru-RU')) + '</strong></article>';
+        }).join('') + '</div><small>Публичная статистическая выборка до 16.12.2026 · не статистика текущего игрового сезона</small></section>'
+      : snapshot && Number.isFinite(Number(snapshot.formScore))
+        ? '<section class="tf-player-scout-snapshot"><div><span>ФОРМА СЕЗОНА 2026/27</span><b>Средняя оценка выступлений</b></div><div class="tf-player-scout-form">' + Number(snapshot.formScore).toFixed(2).replace('.', ',') + ' / 10</div><small>Внешняя оценка формы · не статистика текущего игрового сохранения</small></section>'
+        : '';
     const tags = positions.map((position) => `<span class="tf-player-tag">${esc(position)} · ${esc(positionNames[position] || position)}</span>`).join('');
     const attrs = attributeGroups.map((group) => attributeGroupMarkup(group, player.attributes)).join('');
     const shirt = `<svg viewBox="0 0 100 112" aria-hidden="true"><path d="M29 12 39 5h22l10 7 22 12-10 23-13-7v65H30V40l-13 7L7 24Z" fill="#253d70" stroke="rgba(255,255,255,.78)" stroke-width="2.5"/><path d="M39 5q11 13 22 0" fill="none" stroke="#d7e4ff" stroke-width="3"/><path d="M32 46h36M32 55h36" stroke="rgba(255,255,255,.15)" stroke-width="2"/><text x="50" y="78" fill="#fff" font-size="25" font-weight="900" text-anchor="middle">${esc(initials(player.name))}</text></svg>`;
@@ -141,6 +152,7 @@
         </section>
       </div>
       <div class="tf-player-attributes">${attrs}</div>
+      ${scoutNumbers}
       <div class="tf-player-profile-foot"><span class="tf-player-source ${sourceClass}">${dataSource}</span><span>Данные карьеры · профиль игрока</span></div>
     </div>`;
   }
