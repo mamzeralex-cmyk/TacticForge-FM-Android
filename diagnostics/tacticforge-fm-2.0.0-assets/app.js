@@ -2292,14 +2292,15 @@ function tfTransferProcessAI(date){
   const activeIncoming=state.transferOffers.some(function(offer){return offer.status==='incoming';});
   if(ownListed.length&&!activeIncoming&&(hash(value+':managed-incoming')%3===0)){
     const player=ownListed.slice().sort(function(a,b){return Number(a.ca||0)-Number(b.ca||0);})[0];
-    const buyers=W.clubs.filter(function(club){
+    const askingFee=player?Math.round(tfTransferMarketValue(player)*(.86+(hash(player.id+value)%9)/100)):0;
+    const buyers=player?W.clubs.filter(function(club){
       if(club.id===state.managedClubId)return false;
       const roster=state.players.filter(function(item){return item.clubId===club.id&&!item.retired;}).length;
-      return roster<28&&(Number(state.transferAI.clubBudgets[club.id])||0)>tfTransferMarketValue(player)*.65;
-    }).sort(function(a,b){return Number(b.reputation||0)-Number(a.reputation||0);});
+      return roster<28&&(Number(state.transferAI.clubBudgets[club.id])||0)>=askingFee;
+    }).sort(function(a,b){return Number(b.reputation||0)-Number(a.reputation||0);}):[];
     if(player&&buyers.length){
       const buyer=buyers[hash(value+player.id)%buyers.length];
-      const fee=Math.round(tfTransferMarketValue(player)*(.86+(hash(player.id+value)%9)/100));
+      const fee=askingFee;
       state.transferOffers.push({id:'incoming-'+player.id+'-'+value,date:value,playerId:player.id,playerName:player.name,
         fromClubId:buyer.id,fromClub:buyer.name,toClubId:state.managedClubId,fee:fee,status:'incoming',dealType:'sale'});
       changed++;
