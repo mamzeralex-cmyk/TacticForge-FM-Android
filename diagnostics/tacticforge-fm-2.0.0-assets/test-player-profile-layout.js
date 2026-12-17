@@ -65,9 +65,11 @@ assert(prepare.includes('window.TFOpenPlayerProfileFromRankings = function (play
   'Ranking profile links must use the same return-navigation system.');
 assert(app.includes("window.TFOpenPlayerProfileFromPage(id,'transfers')"),
   'Transfer dossiers must open the full player profile with Transfers as their return target.');
-assert(app.includes('data-tf-profile=\'"+esc(player.id)+"\''),
+assert(app.includes('class="tf-transfer-player-name" data-tf-profile='),
   'Transfer-list player names must be actionable profile links.');
-assert(app.includes('window.TFClosePlayerProfile(false)'),
+assert(app.includes('class="tf-transfer-squad-player-name" data-tf-profile='),
+  'The managed-squad roster must also expose clickable player profiles.');
+assert(app.includes("if(typeof window.TFClosePlayerProfile==='function')window.TFClosePlayerProfile(false);"),
   'Changing the main navigation must dismiss an open profile instead of leaving a stale hidden dossier.');
 assert(prepare.includes('CF: [50, 28], ST: [50, 13]'), 'Central forward position markers must not overlap.');
 assert(app.includes("player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA:0,averageRating:null}"),
