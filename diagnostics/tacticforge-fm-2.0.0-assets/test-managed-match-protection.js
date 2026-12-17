@@ -107,6 +107,8 @@ const context = {
   rand: (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); },
   addDays: (date, n) => new Date(new Date(date + 'T12:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10),
   processTraining: (date) => trainingDates.push(date),
+  // This VM test isolates match protection; weekly player development is tested separately.
+  processWorldDevelopment: () => {},
   financeSettleMonth: () => {},
   seasonReset: () => {},
   save: () => { saves += 1; },
