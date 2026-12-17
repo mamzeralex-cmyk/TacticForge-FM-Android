@@ -2246,7 +2246,8 @@ function tfTransferScheduleAIScouting(date){
     const cost=duration*(280+(Number(scout.judgingAbility||10)+Number(scout.judgingPotential||10))*22);
     const budget=Number(state.transferAI.clubBudgets[club.id])||0;
     const finance=state.transferAI.clubFinances&&state.transferAI.clubFinances[club.id];
-    if(budget<cost||!finance||Number(finance.cashBalance)<cost)return;
+    const financeEnabled=typeof tfClubFinanceEnsureWorld==='function';
+    if(budget<cost||(financeEnabled&&(!finance||Number(finance.cashBalance)<cost)))return;
     if(typeof tfClubFinanceRecordScoutingCost==='function')tfClubFinanceRecordScoutingCost(club.id,cost);
     else state.transferAI.clubBudgets[club.id]=budget-cost;
     state.scouting.assignments.push({
