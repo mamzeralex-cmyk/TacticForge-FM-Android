@@ -53,7 +53,7 @@ const buyerPlayers=[
 const state={schema:2,date:'2026-07-01',managedClubId:'managed',cash:50000000,
  players:managedPlayers.concat(sellerPlayers,buyerPlayers),transferShortlist:[],transferOffers:[],
  transferLog:[],calendarNotes:[],finance:{transactions:[],monthlyStatements:[],lastSettledMonth:'2026-06'},
- transferAI:{lastProcessedDate:'',clubBudgets:{}}};
+ transferAI:{lastProcessedDate:'',budgetSeason:'2026',clubBudgets:{managed:15000000,seller:8000000,buyer:10000000,third:4000000}}};
 const news=[],finance=[],uiValues=Object.create(null);
 const modalNode={classList:{remove:()=>{}}};
 const context=vm.createContext({
@@ -256,11 +256,6 @@ assert.equal(context.state.cash,cashBeforeWindow+250000,'Sale proceeds must be c
 assert.equal(context.state.transferAI.clubBudgets.buyer,budgetBeforeWindow-250000,'Sale proceeds must be deducted from the AI budget.');
 assert.equal(saleCandidate.marketValue,context.estimatePlayerFinancials(saleCandidate.ca,saleCandidate.pa,saleCandidate.age,clubs.find(c=>c.id==='buyer')).marketValue,'Player market value must refresh after an AI purchase.');
 
-context.state.transferAI.clubBudgets.buyer=1000;
-context.state.date='2027-07-01';
-context.ensureTransferState();
-assert.equal(context.state.transferAI.budgetSeason,'2027','AI budgets must advance to the new season.');
-assert(context.state.transferAI.clubBudgets.buyer>1000,'AI club budgets must refresh at the new season.');
 
 const expiring=makePlayer('contract-expiry','seller','MF',68,{contractUntil:'2027-06-30',weeklyWage:18000});
 context.state.players.push(expiring);
@@ -271,4 +266,4 @@ assert.equal(expiring.freeAgent,true,'An expired player must become a free agent
 assert.equal(expiring.weeklyWage,0,"The former club must stop paying the expired player wage.");
 assert.equal(expiring.transferHistory.at(-1).type,'Истечение контракта',"Contract expiry must be visible in the player career history.");
 assert.equal(context.tfTransferProcessContractExpiries('2027-07-01'),0,'The same expired contract must not be processed twice.');
-console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement, annual budgets and contract expiries.');
+console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement, transfer budgets and contract expiries.');

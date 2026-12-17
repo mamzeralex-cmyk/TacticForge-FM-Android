@@ -34,7 +34,7 @@ clubs.forEach(club=>{for(let i=0;i<20;i++)addPlayer(club.id+'-squad-'+i,club.id,
 const candidates=[];
 for(let i=0;i<12;i++)candidates.push(addPlayer('market-'+i,i%2?'seller':'home',['FW','MF','DF','GK'][i%4],18+i%8,65+i%12,true));
 const state={date:'2026-07-06',managedClubId:'home',cash:5000000,players,transferShortlist:[],transferOffers:[],transferLog:[],
- transferAI:{lastProcessedDate:'',budgetSeason:'2025',clubBudgets:{}},scouting:null};
+ transferAI:{lastProcessedDate:'',budgetSeason:'2026',clubBudgets:{home:1000000,seller:1000000,buyer:1000000,third:1000000}},scouting:null};
 const finance=[];
 const context={state,W:{clubs},clubById:new Map(clubs.map(c=>[c.id,c])),DAY:86400000,
  clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),

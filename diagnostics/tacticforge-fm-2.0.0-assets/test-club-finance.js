@@ -108,4 +108,11 @@ assert.equal(settled,world.clubs.length-1,'All AI clubs must complete their mont
 assert.equal(context.tfClubFinanceSettleWorldMonth('2026-07'),0,'A club must not be settled twice for the same month.');
 assert(state.transferAI.clubFinances[city.id].lastMonthlyStatement,'AI club monthly statements must persist.');
 assert(context.tfClubFinanceSnapshot(city).transferBudget>=0,'Transfer funds cannot become negative.');
+const previousAllowance=Number(cityAccount.annualTransferAllowance)||0;
+state.transferAI.clubBudgets[city.id]=1000;cityAccount.transferBudget=1000;
+state.date='2027-07-01';context.tfClubFinanceEnsureWorld();
+assert.equal(state.transferAI.budgetSeason,'2027','The finance model must advance club budgets to the new season.');
+assert(state.transferAI.clubBudgets[city.id]>1000&&state.transferAI.clubBudgets[city.id]<=previousAllowance,'The next season must replenish the AI transfer budget within its allowance.');
+assert.equal(cityAccount.annualTransferSpend,0,'Season rollover must reset transfer spending.');
+assert.equal(cityAccount.annualTransferIncome,0,'Season rollover must reset transfer income.');
 console.log('WORLD CLUB FINANCE TEST PASSED: reported revenue anchors, estimated club accounts, debt, liquidity, payroll, transfer constraints and monthly AI settlements.');
