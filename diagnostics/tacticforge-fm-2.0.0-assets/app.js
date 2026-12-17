@@ -1958,6 +1958,7 @@ function tfTransferSubmitOffer(id){
   tfTransferFeedback(message,kind);
 }
 function tfTransferComplete(player,fee,offer,terms){
+  ensureTransferState();
   if(!player||player.clubId===state.managedClubId||player.retired)return false;
   const free=tfTransferIsFreeAgent(player);
   if(offer&&offer.fromClubId&&!free&&String(player.clubId)!==String(offer.fromClubId))return false;
@@ -1983,6 +1984,7 @@ function tfTransferComplete(player,fee,offer,terms){
   player.marketValue=estimatePlayerFinancials(player.ca,player.pa,player.age,newClub).marketValue;
   if(amount>0){
     state.cash-=amount;
+    if(currentClub)state.transferAI.clubBudgets[currentClub.id]=(Number(state.transferAI.clubBudgets[currentClub.id])||0)+amount;
     financePost(state.date,'Трансферы','Покупка игрока: '+player.name,-amount);
   }
   if(!Array.isArray(player.transferHistory))player.transferHistory=[];
@@ -2108,6 +2110,7 @@ function tfTransferOpenLoan(id){
   $('tfTransferLoanSend').onclick=function(){tfTransferSubmitLoan(player.id)};
 }
 function tfTransferCompleteLoan(player,fee,months,share,offer){
+  ensureTransferState();
   if(!player||player.clubId===state.managedClubId||player.retired||player.loanParentClubId)return false;
   if(offer&&offer.fromClubId&&String(player.clubId)!==String(offer.fromClubId))return false;
   const loanFee=Number(fee),salaryShare=Math.round(Number(share));
@@ -2124,7 +2127,11 @@ function tfTransferCompleteLoan(player,fee,months,share,offer){
   player.loanSalaryShare=salaryShare;player.loanUntil=loanUntil;
   player.clubId=state.managedClubId;player.clubName=destination.name;
   player.weeklyWage=Math.round(originalWage*salaryShare/100);player.listed=false;
-  if(loanFee>0){state.cash-=loanFee;financePost(state.date,'Трансферы','Аренда игрока: '+player.name,-loanFee);}
+  if(loanFee>0){
+    state.cash-=loanFee;
+    if(parent)state.transferAI.clubBudgets[parent.id]=(Number(state.transferAI.clubBudgets[parent.id])||0)+loanFee;
+    financePost(state.date,'Трансферы','Аренда игрока: '+player.name,-loanFee);
+  }
   const log={date:state.date,player:player.name,playerId:player.id,from:oldName,to:destination.name,fee:loanFee,type:'Аренда',loanUntil:loanUntil,wageShare:salaryShare};
   state.transferLog.push(log);state.transferLog=state.transferLog.slice(-200);
   if(!Array.isArray(player.transferHistory))player.transferHistory=[];
