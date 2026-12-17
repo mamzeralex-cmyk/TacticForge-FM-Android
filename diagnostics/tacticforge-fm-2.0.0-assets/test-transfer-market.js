@@ -118,7 +118,7 @@ uiValues.tfTransferContractYears={value:'3'};
 uiValues.tfTransferContractRole={value:renewalRole};
 assert.equal(context.tfTransferSubmitRenewal(renewalPlayer.id),undefined,'Renewal submission should complete through the negotiated terms.');
 assert.equal(renewalPlayer.clubId,renewalOldClub,"Renewal must retain the player club.");
-assert.equal(renewalPlayer.contractUntil,'2029-07-01','A three-year renewal must update the contract end date.');
+assert.equal(renewalPlayer.contractUntil,'2031-06-30','A three-year renewal must extend the existing contract end date.');
 assert.equal(renewalPlayer.weeklyWage,Math.round(renewalWage*1.02),'A direct renewal must apply the negotiated weekly wage.');
 assert.equal(context.state.cash,renewalOldCash,'A contract renewal must not charge a transfer fee.');
 assert.equal(renewalPlayer.transferHistory.at(-1).type,'Продление контракта','A renewal must be recorded in player history.');
@@ -135,7 +135,7 @@ assert(renewalCounter,'A credible but insufficient renewal offer must receive a 
 assert(renewalCounter.playerCounterWage>=counterRenewalWage,'The renewal counter must reflect the requested salary.');
 context.tfTransferAcceptRenewalCounter(renewalCounter.id);
 assert.equal(renewalCounter.status,'accepted','The manager must be able to accept a renewal counter.');
-assert.equal(counterRenewalPlayer.contractUntil,'2029-07-01','Accepting the renewal counter must extend the contract.');
+assert.equal(counterRenewalPlayer.contractUntil,'2031-06-30','Accepting the renewal counter must extend the existing contract.');
 assert.equal(counterRenewalPlayer.weeklyWage,renewalCounter.playerCounterWage,'The countered renewal salary must be applied.');
 
 const agreedPlayer=makePlayer('agreed-player','seller','FW',82,{age:23,pa:145,weeklyWage:26000});
