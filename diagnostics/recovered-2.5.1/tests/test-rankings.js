@@ -11,4 +11,10 @@ const ctx={window:{TFGame:{state}},document:{querySelector:()=>null,getElementBy
 vm.createContext(ctx);vm.runInContext(src,ctx);const api=ctx.window.TFRankings;assert(api);
 const mr=api.buildManagerRanking(state);assert.equal(mr.length,3);assert.equal(mr[0].clubId,"a");assert(mr[0].rating>mr[1].rating);assert.equal(mr.find(x=>x.isUser).name,"Alex Manager");
 const pr=api.buildPlayerRanking(state);assert.equal(pr.length,2);assert.equal(pr[0].id,"best");assert.equal(pr[0].rating,85);assert.equal(pr[1].rating,50);assert.equal(api.playerCurrentAbility({ca:100,pa:200}),100);
+const secondPage=api.pageSlice(Array.from({length:235},(_,i)=>i+1),2,100);
+assert.equal(secondPage.items.length,35,"The final ranking page must include all remaining players.");
+assert.equal(secondPage.items[0],201,"Page two must continue after the first 100 entries.");
+assert.equal(secondPage.items[34],235,"The last ranked player must be reachable.");
+assert.equal(secondPage.pageCount,3,"A 235-player ranking must create three pages.");
+assert.equal(api.pageSlice([1,2],99,100).page,0,"Page index must be clamped for short filtered results.");
 console.log("WORLD RANKINGS TEST PASSED");
