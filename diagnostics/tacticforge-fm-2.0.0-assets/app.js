@@ -249,7 +249,7 @@ function ensureWorldClubData(target){
  completePlayerProfiles(target.players);
  return true;
 }
-let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureClubManagerData(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
+let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
 state=safeLoad();
 function financePreviousMonth(month){
   const parts=String(month||state.date).slice(0,7).split('-').map(Number);
