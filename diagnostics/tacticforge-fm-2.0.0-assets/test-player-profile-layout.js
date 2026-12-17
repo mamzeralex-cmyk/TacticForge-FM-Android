@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 const [appPath, preparePath] = process.argv.slice(2);
 if (!appPath || !preparePath) throw new Error('Expected canonical app.js and prepare-android-project.sh.');
 const app = fs.readFileSync(appPath, 'utf8');
@@ -110,5 +111,129 @@ assert(prepare.includes('TF_PLAYER_PROFILE_TABS_REMOVED_1') &&
   'The old sticky and fixed tab implementations must be removed from the profile source.');
 assert(!prepare.includes('scroll-margin-top:124px !important;'),
   'The continuous-scroll profile must not retain tab-specific anchor spacing.');
+
+
+const navigationStart = prepare.indexOf('var tfPlayerProfileReturnPage = "squad";');
+const navigationEnd = prepare.indexOf('document.addEventListener("keydown", function (event)', navigationStart);
+assert(navigationStart >= 0 && navigationEnd > navigationStart,
+  'The shared profile navigation controller must be extractable for behavioural testing.');
+const navigationSource = prepare.slice(navigationStart, navigationEnd);
+
+function fakeClassList(initial) {
+  const values = new Set(initial || []);
+  return {
+    add(name) { values.add(name); },
+    remove(name) { values.delete(name); },
+    contains(name) { return values.has(name); },
+    toggle(name, force) {
+      if (force === undefined) force = !values.has(name);
+      if (force) values.add(name); else values.delete(name);
+      return force;
+    }
+  };
+}
+function fakePage(name, active) {
+  return {id:'page-'+name,classList:fakeClassList(active?['active']:[])};
+}
+function fakeNav(name, active) {
+  return {page:name,classList:fakeClassList(active?['active']:[]),getAttribute(key){return key==='data-page'?name:null;}};
+}
+const pages=['home','squad','transfers','rankings'].map(name=>fakePage(name,name==='transfers'));
+const navButtons=['home','squad','transfers','rankings'].map(name=>fakeNav(name,name==='transfers'));
+const mainScroll={scrollTop:246};
+const backTop={textContent:'',attributes:{},setAttribute(name,value){this.attributes[name]=value;}};
+const backBottom={textContent:'',attributes:{},setAttribute(name,value){this.attributes[name]=value;}};
+const profileScreen={classList:fakeClassList()};
+const playerListPanel={classList:fakeClassList()};
+let rankingRenderCount=0,renderedPlayerId='';
+const windowMock={
+  scrollY:63,
+  scrollTo(x,y){this.scrollY=y;},
+  TFGame:{getPlayer(id){return id==='fixture-player'?{id:id}:null;}},
+  TFRankings:{render(){rankingRenderCount++;}}
+};
+const documentMock={
+  querySelectorAll(selector){
+    if(selector==='.page')return pages;
+    if(selector==='.nav button[data-page]')return navButtons;
+    return [];
+  },
+  querySelector(selector){return selector==='.layout main'?mainScroll:null;},
+  getElementById(id){
+    if(id==='tfPlayerProfileBack')return backTop;
+    if(id==='tfPlayerProfileBackBottom')return backBottom;
+    return pages.find(page=>page.id===id)||null;
+  }
+};
+const navigationContext={
+  window:windowMock,document:documentMock,
+  tfSquadPage:pages.find(page=>page.id==='page-squad'),
+  tfPlayerGrid:{},
+  tfPlayerProfileScreen:profileScreen,
+  tfPlayerListPanel:playerListPanel,
+  tfPlayerProfileReturnPage:'squad',
+  tfPlayerProfileReturnWindowY:0,
+  tfPlayerProfileReturnMainY:0,
+  tfPlayerProfileRankingReturn:false,
+  tfUpdateSquadHeading(){},
+  tfRenderPlayerProfile(id){
+    renderedPlayerId=id;
+    profileScreen.classList.add('open');
+    playerListPanel.classList.add('tf-player-list-hidden');
+  }
+};
+vm.createContext(navigationContext);
+vm.runInContext(navigationSource,navigationContext);
+
+assert(windowMock.TFOpenPlayerProfileFromPage('fixture-player','transfers'),
+  'A player dossier must open from the transfer centre.');
+assert.equal(renderedPlayerId,'fixture-player','The selected footballer must be rendered in the dossier.');
+assert(pages.find(page=>page.id==='page-squad').classList.contains('active'),
+  'The dossier screen must be hosted by the squad page while open.');
+assert(!pages.find(page=>page.id==='page-transfers').classList.contains('active'),
+  'The originating transfer page must be hidden while the dossier is open.');
+assert.equal(backTop.textContent,'← Назад к трансферам',
+  'The profile back button must name the transfer centre as its destination.');
+assert(profileScreen.classList.contains('open') &&
+  playerListPanel.classList.contains('tf-player-list-hidden'),
+  'Opening the dossier must show the profile and hide the squad list.');
+windowMock.TFClosePlayerProfile(true);
+assert(!profileScreen.classList.contains('open') &&
+  !playerListPanel.classList.contains('tf-player-list-hidden'),
+  'Closing the dossier must restore the list container.');
+assert(pages.find(page=>page.id==='page-transfers').classList.contains('active') &&
+  navButtons.find(button=>button.page==='transfers').classList.contains('active'),
+  'Back from the transfer dossier must return to the transfer centre, not Overview.');
+assert.equal(mainScroll.scrollTop,246,'Back must restore the transfer page scroll position.');
+assert.equal(windowMock.scrollY,63,'Back must restore the window scroll position.');
+
+pages.forEach(page=>page.classList.toggle('active',page.id==='page-rankings'));
+navButtons.forEach(button=>button.classList.toggle('active',button.page==='rankings'));
+mainScroll.scrollTop=91;windowMock.scrollY=22;
+assert(windowMock.TFOpenPlayerProfileFromRankings('fixture-player'),
+  'Ranking profile links must use the shared dossier screen.');
+assert.equal(backTop.textContent,'← Назад к рейтингу',
+  'The ranking dossier must show a context-aware back label.');
+windowMock.TFClosePlayerProfile(true);
+assert(pages.find(page=>page.id==='page-rankings').classList.contains('active') &&
+  navButtons.find(button=>button.page==='rankings').classList.contains('active'),
+  'Back from a ranking dossier must return to the rankings page.');
+assert.equal(mainScroll.scrollTop,91,'Ranking scroll position must be restored.');
+assert.equal(windowMock.scrollY,22,'Ranking window scroll position must be restored.');
+assert.equal(rankingRenderCount,1,'Returning to rankings must refresh the rankings list.');
+
+pages.forEach(page=>page.classList.toggle('active',page.id==='page-transfers'));
+navButtons.forEach(button=>button.classList.toggle('active',button.page==='transfers'));
+assert(windowMock.TFOpenPlayerProfileFromPage('fixture-player','transfers'),
+  'The profile must be reopenable after a previous return.');
+windowMock.TFClosePlayerProfile(false);
+assert(!profileScreen.classList.contains('open'),
+  'Changing the main navigation must close the profile.');
+pages.forEach(page=>page.classList.toggle('active',page.id==='page-home'));
+navButtons.forEach(button=>button.classList.toggle('active',button.page==='home'));
+assert(pages.find(page=>page.id==='page-home').classList.contains('active'),
+  'A new navigation choice must remain active after dismissing the dossier.');
+assert(!pages.find(page=>page.id==='page-transfers').classList.contains('active'),
+  'Dismissal for new navigation must not force-return to the old page.');
 
 console.log('PLAYER PROFILE REFINEMENT TEST PASSED: readable FM layout, 0–20 attributes, roles, portrait slot and player style.');
