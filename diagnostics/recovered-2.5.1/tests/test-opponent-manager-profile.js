@@ -52,7 +52,7 @@ const manager = {
   }
 };
 const html = context.renderManager({state:{managers:{atletico:manager}}},{id:"atletico"});
-for (const value of ["Luca Bellini","Контроль мяча","4-3-3","Сбалансированная","Высокий","Короткий пас","Позиционная атака"]) {
+for (const value of ["Luca Bellini","Контроль мяча","4-3-3","Сбалансированная","Высокий","Короткий пас","позиционная атака"]) {
   assert(html.includes(value), "Manager card must display " + value);
 }
 assert(html.includes("tf-opponent-manager"), "Manager card must use its dedicated component style.");
