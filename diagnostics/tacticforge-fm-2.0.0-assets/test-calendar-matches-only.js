@@ -38,4 +38,8 @@ assert.match(app, /function renderTraining\(/, 'Training page renderer must rema
 assert.doesNotMatch(css, /\.cal-training|\.tf-calendar-training|\.tf-calendar-matchday/,
   'Calendar must not retain training-only styles');
 assert.match(app, /String\(state\.date\)\.slice\(0,7\)/, 'Calendar opens at the current career month');
+assert.match(app, /calendarMonthManuallyChanged/, 'Manual month navigation state must be tracked');
+assert.match(app, /calendarMonthManuallyChanged=false;renderCalendar\(\)/, 'Today action must return to the live career month');
+assert.match(html, /id="currentMonth"/, 'Calendar must include a return-to-current-month action');
+assert.match(css, /#calendarGrid \.cal-empty\{min-height:70px\}/, 'Mobile empty cells must match day-cell height');
 console.log('PASS: calendar contains match fixtures only; the separate Training tab remains intact.');

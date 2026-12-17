@@ -163,6 +163,7 @@
  .tf-calendar-filter-row{align-items:stretch;flex-direction:column;gap:5px}
  .tf-calendar-toolbar #monthLabel{min-width:0;font-size:12px}
  #calendarGrid .cal-day{min-height:70px;padding:5px}
+ #calendarGrid .cal-empty{min-height:70px}
  .cal-match-count,.cal-cup-count,.cal-my-match{font-size:8px}
  .tf-calendar-fixture{padding:8px}
  .tf-calendar-fixture-teams{font-size:10px;flex-wrap:wrap}

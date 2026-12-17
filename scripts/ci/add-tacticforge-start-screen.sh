@@ -994,7 +994,7 @@ index_path.write_text(html, encoding="utf-8")
 app_js = app_path.read_text(encoding="utf-8")
 calendar_start = app_js.find("function renderCalendar()")
 day_start = app_js.find("function renderDayEvents(date)", calendar_start)
-day_end = app_js.find("\\nlet tableViewMode", day_start)
+day_end = app_js.find("let tableViewMode", day_start)
 if calendar_start < 0 or day_start < 0 or day_end < 0:
     raise SystemExit("The match calendar renderers are missing.")
 calendar_renderers = app_js[calendar_start:day_end]
@@ -1709,7 +1709,7 @@ if "refreshHome:renderHome" not in final_app_js:
     raise SystemExit("The post-match Continue action cannot refresh the career Overview.")
 calendar_start = final_app_js.find("function renderCalendar()")
 day_start = final_app_js.find("function renderDayEvents(date)", calendar_start)
-day_end = final_app_js.find("\\nlet tableViewMode", day_start)
+day_end = final_app_js.find("let tableViewMode", day_start)
 if calendar_start < 0 or day_start < 0 or day_end < 0:
     raise SystemExit("The final Android calendar renderers are missing.")
 calendar_renderers = final_app_js[calendar_start:day_end]
