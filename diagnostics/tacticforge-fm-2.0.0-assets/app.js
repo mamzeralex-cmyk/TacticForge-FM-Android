@@ -1665,7 +1665,7 @@ function tfTransferMarketValue(player,clubOverride){
   const age=Number(player.age)||25,ca=Number(player.ca)||1,pa=Math.max(ca,Number(player.pa)||ca);
   const base=estimatePlayerFinancials(ca,pa,age,club).marketValue;
   const days=tfTransferDaysLeft(player);
-  const contractFactor=days<0?0:days<=180?.62:days<=365?.76:days<=730?.90:1;
+  const contractFactor=days<0?.85:days<=180?.62:days<=365?.76:days<=730?.90:1;
   return Math.max(0,Math.round(base*contractFactor));
 }
 function tfTransferSquadDepth(player,clubId){
