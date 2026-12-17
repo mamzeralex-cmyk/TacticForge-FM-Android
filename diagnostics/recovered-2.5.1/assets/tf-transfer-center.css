@@ -258,3 +258,6 @@
 .tf-transfer-outgoing-status.pending{border-color:rgba(87,183,226,.25);background:rgba(39,94,128,.14);color:#a8ddf5}
 .tf-transfer-departure-card .state{white-space:nowrap}
 @media(max-width:600px){.tf-transfer-outgoing-card{flex-direction:column}.tf-transfer-outgoing-card .tf-transfer-activity-actions{width:100%;flex-wrap:wrap}}
+
+.tf-transfer-window-hold{display:block;margin-top:6px;padding:6px 8px;border-left:2px solid rgba(220,177,96,.7);border-radius:4px;background:rgba(137,101,43,.13);color:#e8c77e!important;font-size:8px!important;line-height:1.45}
+.tf-transfer-activity-actions button:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}

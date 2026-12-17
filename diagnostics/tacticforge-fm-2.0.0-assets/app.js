@@ -1973,6 +1973,22 @@ function tfTransferWindowOpenForDate(date){
 function tfTransferCanNegotiate(player){
   return !!player&&(tfTransferIsFreeAgent(player)||tfTransferWindowOpenForDate(state.date));
 }
+function tfTransferNextWindowDate(date){
+  const value=String(date||state.date||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||tfTransferWindowOpenForDate(value))return '';
+  const year=Number(value.slice(0,4)),month=Number(value.slice(5,7));
+  if(month>=2&&month<=6)return String(year)+'-07-01';
+  return String(year+1)+'-01-01';
+}
+function tfTransferWindowHoldMessage(date){
+  const opening=tfTransferNextWindowDate(date);
+  return opening?'Трансферное окно закрыто. Переговоры можно продолжить с '+fmtDate(opening)+'.':'';
+}
+function tfTransferNegotiationHoldMessage(offer){
+  if(!offer||!['counter','player-counter','player-negotiation'].includes(String(offer.status||'')))return '';
+  const player=state.players.find(function(item){return item.id===offer.playerId;});
+  return player&&!tfTransferCanNegotiate(player)?tfTransferWindowHoldMessage(state.date):'';
+}
 function tfTransferMarketValue(player,clubOverride){
   if(!player)return 0;
   const club=clubOverride||clubById.get(player.clubId)||null;
@@ -2212,6 +2228,10 @@ function tfTransferOpenPlayerContract(offer){
   if(!offer)return;
   const player=state.players.find(function(item){return item.id===offer.playerId;});
   if(!player)return;
+  if(!tfTransferCanNegotiate(player)){
+    tfTransferFeedback(tfTransferWindowHoldMessage(state.date),'warning');
+    return;
+  }
   const expectation=tfTransferExpectedRole(player,state.managedClubId);
   const required=tfTransferRequiredWage(player,state.managedClubId);
   const maxWage=tfTransferMaximumWeeklyWage(player);
@@ -2388,7 +2408,7 @@ function tfTransferAcceptCounter(id){
     tfTransferFeedback('Сделка больше недоступна: игрок сменил клуб.','error');return;
   }
   if(!tfTransferCanNegotiate(player)){
-    tfTransferFeedback('Трансферное окно закрыто. Встречное предложение пока нельзя принять.','warning');return;
+    tfTransferFeedback(tfTransferWindowHoldMessage(state.date),'warning');return;
   }
   if(Number(state.cash)<Number(offer.counterFee)){
     tfTransferFeedback('Недостаточно средств для принятия встречного предложения.','error');return;
@@ -2403,6 +2423,9 @@ function tfTransferAcceptPlayerCounter(id){
   const player=state.players.find(function(item){return item.id===offer.playerId;});
   if(!player||(!tfTransferIsFreeAgent(player)&&player.clubId!==offer.fromClubId)){
     offer.status='rejected';offer.resolvedDate=state.date;save();renderTransfers();return;
+  }
+  if(!tfTransferCanNegotiate(player)){
+    tfTransferFeedback(tfTransferWindowHoldMessage(state.date),'warning');return;
   }
   const success=tfTransferComplete(player,offer.acceptedFee,offer,{
     weeklyWage:offer.playerCounterWage,years:offer.playerCounterYears||3,role:offer.playerCounterRole||'rotation'
@@ -2858,10 +2881,16 @@ function tfTransferGetMyDepartures(){
   }).slice().reverse();
 }
 function tfTransferOfferStatusLabel(offer){
+  const status=String(offer&&offer.status||''),hold=tfTransferNegotiationHoldMessage(offer);
+  if(hold){
+    if(status==='counter')return'Ожидает открытия трансферного окна';
+    if(status==='player-counter')return'Условия игрока · ждём открытия окна';
+    if(status==='player-negotiation')return'Клуб согласен · ждём открытия окна';
+  }
   const labels={pending:'Отправлено · ждём ответ','pending-loan':'Ожидает решения по аренде',counter:'Клуб прислал встречную цену',
     'player-negotiation':'Клуб согласен · личный контракт','player-counter':'Игрок выдвинул условия',accepted:'Сделка завершена',
     rejected:'Клуб отклонил предложение','player-rejected':'Игрок отказался'};
-  return labels[String(offer&&offer.status||'')]||'Переговоры';
+  return labels[status]||'Переговоры';
 }
 function tfTransferRenderMyOffers(){
   ensureTransferState();
@@ -2871,7 +2900,8 @@ function tfTransferRenderMyOffers(){
   html+=offers.length?offers.map(function(offer){
     const player=state.players.find(function(item){return item.id===offer.playerId;});
     const isPlayerCounter=offer.status==='player-counter',isClubCounter=offer.status==='counter',isPlayerNegotiation=offer.status==='player-negotiation';
-    const canAccept=isPlayerCounter?Number(offer.acceptedFee)<=Number(state.cash):isClubCounter?tfTransferCanNegotiate(player)&&Number(state.cash)>=Number(offer.counterFee):false;
+    const windowHold=tfTransferNegotiationHoldMessage(offer);
+    const canAccept=isPlayerCounter?tfTransferCanNegotiate(player)&&Number(offer.acceptedFee)<=Number(state.cash):isClubCounter?tfTransferCanNegotiate(player)&&Number(state.cash)>=Number(offer.counterFee):false;
     let details='Предложено: '+tfTransferMoney(offer.fee||0);
     if(isClubCounter)details+=' · Встречная цена: '+tfTransferMoney(offer.counterFee||0);
     if(isPlayerCounter)details+=' · Зарплата: '+tfTransferMoney(offer.playerCounterWage||0)+'/нед.';
@@ -2879,13 +2909,14 @@ function tfTransferRenderMyOffers(){
     const actions=[];
     if(isClubCounter)actions.push('<button type="button" data-tf-counter-accept="'+esc(offer.id)+'" '+(canAccept?'':'disabled')+'>Принять цену</button>');
     if(isPlayerCounter)actions.push('<button type="button" data-tf-counter-accept="'+esc(offer.id)+'" '+(canAccept?'':'disabled')+'>Принять условия</button>');
-    if(isPlayerNegotiation)actions.push('<button type="button" data-tf-player-continue="'+esc(offer.id)+'">Продолжить контракт</button>');
+    if(isPlayerNegotiation)actions.push('<button type="button" data-tf-player-continue="'+esc(offer.id)+'" '+(windowHold?'disabled title="'+esc(windowHold)+'"':'')+'>Продолжить контракт</button>');
     if(isClubCounter||isPlayerCounter)actions.push('<button type="button" class="reject" data-tf-counter-reject="'+esc(offer.id)+'">Отклонить</button>');
     if(player)actions.push('<button type="button" class="secondary" data-tf-my-offer-profile="'+esc(player.id)+'">Досье</button>');
     const statusClass=offer.status==='accepted'?'success':offer.status==='rejected'||offer.status==='player-rejected'?'negative':isClubCounter||isPlayerCounter?'counter':'pending';
     return'<article class="tf-transfer-activity-card tf-transfer-outgoing-card"><div class="tf-transfer-outgoing-main"><strong>'+esc(offer.playerName||player&&player.name||'Футболист')+'</strong>'+
       '<small>'+esc(offer.dealType==='loan'?'Аренда':'Покупка')+' · '+esc(offer.fromClub||'Клуб не указан')+' · '+fmtDate(offer.date)+'</small>'+
       '<p>'+details+'</p><span class="tf-transfer-outgoing-status '+statusClass+'">'+esc(tfTransferOfferStatusLabel(offer))+'</span></div>'+
+      (windowHold?'<small class="tf-transfer-window-hold">'+esc(windowHold)+'</small>':'')+
       (actions.length?'<div class="tf-transfer-activity-actions">'+actions.join('')+'</div>':'')+'</article>';
   }).join(''):'<div class="tf-transfer-empty">Ты ещё не отправлял предложения. Выбери футболиста на рынке и нажми «Купить» или «Аренда».</div>';
   panel.innerHTML=html;
@@ -2923,26 +2954,32 @@ function tfTransferRenderActivity(){
   let html='';
   html+='<h3>Предложения по нашим игрокам · '+incoming.length+'</h3>';
   html+=incoming.length?incoming.map(function(offer){
+    const hold=!tfTransferWindowOpenForDate(state.date)?tfTransferWindowHoldMessage(state.date):'';
     return'<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong>'+
-      '<small>'+esc(offer.fromClub)+' · '+fmtDate(offer.date)+'</small><p>Предложение: '+tfTransferMoney(offer.fee)+'.</p></div>'+
-      '<div class="tf-transfer-activity-actions"><button type="button" data-tf-incoming-accept="'+esc(offer.id)+'">Принять</button>'+
+      '<small>'+esc(offer.fromClub)+' · '+fmtDate(offer.date)+'</small><p>Предложение: '+tfTransferMoney(offer.fee)+'.</p>'+
+      (hold?'<small class="tf-transfer-window-hold">'+esc(hold)+'</small>':'')+'</div>'+
+      '<div class="tf-transfer-activity-actions"><button type="button" data-tf-incoming-accept="'+esc(offer.id)+'" '+(hold?'disabled title="'+esc(hold)+'"':'')+'>Принять</button>'+
       '<button type="button" class="reject" data-tf-incoming-reject="'+esc(offer.id)+'">Отклонить</button></div></article>';
   }).join(''):'<div class="tf-transfer-empty">Входящих предложений по нашим футболистам пока нет. Выставь игрока на рынок во вкладке «Мой состав».</div>';
   html+='<h3>Личные контракты · '+pendingContracts.length+'</h3>';
   html+=pendingContracts.length?pendingContracts.map(function(offer){
-    return'<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong><small>Клуб согласовал сумму '+tfTransferMoney(offer.acceptedFee)+'. Нужно завершить переговоры с игроком.</small></div><div class="tf-transfer-activity-actions"><button type="button" data-tf-player-continue="'+esc(offer.id)+'">Продолжить</button></div></article>';
+    const player=state.players.find(function(item){return item.id===offer.playerId;}),hold=player&&!tfTransferCanNegotiate(player)?tfTransferWindowHoldMessage(state.date):'';
+    return'<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong><small>Клуб согласовал сумму '+tfTransferMoney(offer.acceptedFee)+'. Нужно завершить переговоры с игроком.</small>'+
+      (hold?'<small class="tf-transfer-window-hold">'+esc(hold)+'</small>':'')+'</div><div class="tf-transfer-activity-actions"><button type="button" data-tf-player-continue="'+esc(offer.id)+'" '+(hold?'disabled title="'+esc(hold)+'"':'')+'>Продолжить</button></div></article>';
   }).join(''):'<div class="tf-transfer-empty">Нет ожидающих личных контрактов.</div>';
   html+='<h3>Встречные предложения · '+counters.length+'</h3>';
   html+=counters.length?counters.map(function(offer){
     const playerCounter=offer.status==='player-counter';
     const renewalCounter=offer.status==='renewal-counter';
+    const player=state.players.find(function(p){return p.id===offer.playerId;}),hold=!renewalCounter&&player&&!tfTransferCanNegotiate(player)?tfTransferWindowHoldMessage(state.date):'';
     const canAccept=renewalCounter?true:playerCounter
-      ?Number(offer.acceptedFee)<=Number(state.cash)
-      :tfTransferCanNegotiate(state.players.find(function(p){return p.id===offer.playerId;}))&&Number(state.cash)>=Number(offer.counterFee);
+      ?tfTransferCanNegotiate(player)&&Number(offer.acceptedFee)<=Number(state.cash)
+      :tfTransferCanNegotiate(player)&&Number(state.cash)>=Number(offer.counterFee);
     return'<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong>'+
       '<small>'+esc(offer.fromClub)+' · наше предложение '+tfTransferMoney(offer.fee)+'</small>'+
-      '<p>'+(renewalCounter?'Футболист просит продление на '+(offer.playerCounterYears||3)+' г. · '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):playerCounter?'Агент просит '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):'Клуб запрашивает '+tfTransferMoney(offer.counterFee))+'.</p></div>'+
-      '<div class="tf-transfer-activity-actions"><button type="button" data-tf-counter-accept="'+esc(offer.id)+'" '+(canAccept?'':'disabled')+'>Принять</button>'+
+      '<p>'+(renewalCounter?'Футболист просит продление на '+(offer.playerCounterYears||3)+' г. · '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):playerCounter?'Агент просит '+tfTransferMoney(offer.playerCounterWage)+'/нед. · '+esc(tfTransferRoleLabel(offer.playerCounterRole)):'Клуб запрашивает '+tfTransferMoney(offer.counterFee))+'.</p>'+
+      (hold?'<small class="tf-transfer-window-hold">'+esc(hold)+'</small>':'')+'</div>'+
+      '<div class="tf-transfer-activity-actions"><button type="button" data-tf-counter-accept="'+esc(offer.id)+'" '+(canAccept?'':'disabled title="'+esc(hold||'Недостаточно средств или переговоры недоступны')+'"')+'>Принять</button>'+
       '<button type="button" class="reject" data-tf-counter-reject="'+esc(offer.id)+'">Отклонить</button></div></article>';
   }).join(''):'<div class="tf-transfer-empty">Нет встречных предложений.</div>';
   html+='<h3>Последние переговоры</h3>';
