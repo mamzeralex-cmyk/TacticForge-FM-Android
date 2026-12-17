@@ -46,7 +46,7 @@
 .tf-transfer-stat.price b{color:#78e1b0;font-size:10px}
 .tf-transfer-contract{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7f97b4;font-size:7px}
 .tf-transfer-contract strong{color:#b9cce2;font-size:8px}
-.tf-transfer-actions{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.05fr);gap:5px;margin-top:auto}
+.tf-transfer-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:auto}
 .tf-transfer-actions button{min-width:0;min-height:29px;padding:5px 6px;border:1px solid rgba(119,157,197,.22);border-radius:6px;background:#1a2c43;color:#c0d0e4;font-size:8px;font-weight:850}
 .tf-transfer-actions button.offer{border-color:rgba(86,180,224,.42);background:linear-gradient(110deg,#1b5678,#254a76);color:#e5f7ff}
 .tf-transfer-actions button.watch.active{border-color:rgba(238,193,111,.35);background:rgba(155,113,43,.17);color:#f1d08a}
@@ -92,7 +92,7 @@
 .tf-transfer-profile-actions button{flex:1;min-height:31px;padding:6px;border:1px solid rgba(117,160,200,.25);border-radius:6px;background:#1a2b42;color:#c7d9ec;font-size:8px;font-weight:850}
 .tf-transfer-profile-actions button.offer{border-color:rgba(81,180,222,.44);background:#1c5575;color:#e8f7ff}
 @media(max-width:900px){.tf-transfer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.tf-transfer-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-grid{grid-template-columns:1fr}.tf-transfer-heading p{font-size:8px}.tf-transfer-window{align-items:flex-start;flex-direction:column}.tf-transfer-window small{text-align:left}.tf-transfer-actions{grid-template-columns:1fr 1fr 1.15fr}}
+@media(max-width:600px){.tf-transfer-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-transfer-grid{grid-template-columns:1fr}.tf-transfer-heading p{font-size:8px}.tf-transfer-window{align-items:flex-start;flex-direction:column}.tf-transfer-window small{text-align:left}.tf-transfer-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(orientation:landscape) and (max-height:560px){
  .tf-transfer-page{gap:7px;padding-top:0}
  .tf-transfer-heading{padding:0 2px}
@@ -131,3 +131,22 @@
 .tf-transfer-feedback.error{border-color:rgba(216,122,131,.26);background:rgba(133,53,64,.13);color:#f1c1c6}
 
 .tf-transfer-grid[hidden],.tf-transfer-activity[hidden],.tf-transfer-feedback[hidden]{display:none!important}
+
+/* Negotiated contracts, incoming bids and temporary loan registrations. */
+.tf-transfer-badge.free{border-color:rgba(100,213,167,.3);background:rgba(41,137,99,.15);color:#86e5b7}
+.tf-transfer-profile-actions{display:grid;grid-template-columns:1fr 1.2fr;gap:7px}
+.tf-transfer-player-history{margin-top:12px;padding:9px;border:1px solid rgba(120,151,190,.18);border-radius:8px;background:#0d1d30}
+.tf-transfer-player-history h4{margin:0 0 7px;color:#8da7c3;font-size:8px;letter-spacing:.08em}
+.tf-transfer-player-history>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid rgba(120,151,190,.12);font-size:8px;color:#b5c8dc}
+.tf-transfer-player-history>div b{white-space:nowrap;color:#e4c47f}
+.tf-transfer-squad-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid rgba(120,151,190,.18);border-radius:8px;background:#102238}
+.tf-transfer-squad-row>div:first-child{display:grid;gap:3px;min-width:0}
+.tf-transfer-squad-row strong{color:#eaf3ff;font-size:10px}
+.tf-transfer-squad-row small{color:#8da4bf;font-size:8px}
+.tf-transfer-squad-row>div:last-child{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.tf-transfer-squad-row b{color:#b9d1e8;font-size:9px;white-space:nowrap}
+.tf-transfer-squad-row button{min-height:27px;padding:5px 8px;border:1px solid rgba(86,180,224,.35);border-radius:6px;background:#1a4665;color:#e1f4ff;font-size:8px;font-weight:850}
+.tf-transfer-squad-row button:disabled{opacity:.38}
+.tf-transfer-tabs{overflow-x:auto;scrollbar-width:thin}
+.tf-transfer-tabs button{flex:0 0 auto}
+@media(max-width:600px){.tf-transfer-squad-row{align-items:flex-start}.tf-transfer-squad-row>div:last-child{align-items:flex-end;flex-direction:column;gap:5px}.tf-transfer-profile-actions{grid-template-columns:1fr}}
