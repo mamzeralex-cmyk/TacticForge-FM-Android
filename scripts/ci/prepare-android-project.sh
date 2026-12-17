@@ -8707,7 +8707,8 @@ if index_path.is_file():
     finance_style = '<link rel="stylesheet" href="./tf-club-finance.css">'
     training_style = '<link rel="stylesheet" href="./tf-training-center.css">'
     opponent_style = '<link rel="stylesheet" href="./tf-opponent-analysis.css">'
-    for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, opponent_style):
+    rankings_style = '<link rel="stylesheet" href="./tf-rankings.css">'
+    for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, opponent_style, rankings_style):
         if style_tag not in html:
             if "</head>" not in html:
                 raise SystemExit("Cannot install manager communication styles: </head> is missing.")
