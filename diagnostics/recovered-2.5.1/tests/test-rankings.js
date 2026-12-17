@@ -25,8 +25,9 @@ assert(src.includes("function openManagerProfile(id)") && src.includes("function
 assert(prepare.includes("window.TFOpenPlayerProfileFromRankings = function (playerId)") &&
   prepare.includes("tfRenderPlayerProfile(playerId);"),
   "Ranking player links must open the existing full player dossier.");
-assert(prepare.includes("tfPlayerProfileRankingReturn") && prepare.includes('getElementById("page-rankings")'),
-  "Closing a player dossier opened from rankings must return to the rankings page.");
+assert(prepare.includes("tfPlayerProfileRankingReturn") && prepare.includes('getElementById("page-rankings")') &&
+  prepare.includes('backButton.textContent = "← Вернуться к рейтингу"'),
+  "Closing a player dossier opened from rankings must return to the rankings page with a matching return label.");
 const secondPage=api.pageSlice(Array.from({length:235},(_,i)=>i+1),2,100);
 assert.equal(secondPage.items.length,35,"The final ranking page must include all remaining players.");
 assert.equal(secondPage.items[0],201,"Page two must continue after the first 100 entries.");
