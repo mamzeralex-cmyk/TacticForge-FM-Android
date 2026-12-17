@@ -1,0 +1,70 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const [worldPath,appPath,playerProfilePath,playerCssPath,rankingsPath]=process.argv.slice(2);
+if(!worldPath||!appPath||!playerProfilePath||!playerCssPath||!rankingsPath){
+  throw new Error("Expected world.json, app.js, player profile JS/CSS and rankings JS paths.");
+}
+const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
+const app=fs.readFileSync(appPath,"utf8");
+const playerProfile=fs.readFileSync(playerProfilePath,"utf8");
+const playerCss=fs.readFileSync(playerCssPath,"utf8");
+const rankings=fs.readFileSync(rankingsPath,"utf8");
+const clubs=new Map(world.clubs.map(club=>[club.id,club]));
+const scouted=world.scoutedPlayers;
+assert.equal(world.clubs.length,137,"The world must retain all 137 clubs.");
+assert.equal(world.leagues.length,6,"The game must retain the existing league database.");
+assert(Array.isArray(scouted)&&scouted.length>=60,"The database must contain at least 60 fictionalised scouting profiles.");
+assert(!Object.prototype.hasOwnProperty.call(world,"verifiedPlayers"),"The obsolete real-player collection must be removed.");
+assert(world.scoutingMetadata&&world.scoutingMetadata.cutoffDate==="2026-12-16","The scouting cutoff date must be explicit.");
+const ids=new Set(),names=new Set();
+for(const player of scouted){
+  assert.match(player.id,/^scout-player-\d{3}$/,"Scouted profiles must use fictional database IDs.");
+  assert(!ids.has(player.id),"Scouted player IDs must be unique.");ids.add(player.id);
+  assert(!names.has(player.name),"Scouted player aliases must be unique.");names.add(player.name);
+  assert.equal(player.isReal,false,"A scouted alias must never be flagged as a real person.");
+  assert.equal(player.isScoutedStar,true,"A scouted alias must be marked as a scouted star.");
+  assert(clubs.has(player.clubId),"A scouted player must map to a club in the game database.");
+  assert.equal(player.clubName,clubs.get(player.clubId).name,"Player club name and club ID must agree.");
+  assert(Number.isInteger(player.ca)&&player.ca>=1&&player.ca<=200,"Current ability must use the game's 1–200 scale.");
+  assert(Number.isInteger(player.pa)&&player.pa>=player.ca&&player.pa<=200,"Potential must be at least CA and at most 200.");
+  assert(Array.isArray(player.positions)&&player.positions.includes(player.primaryPosition),"Every primary position must be listed.");
+  assert(player.attributes&&typeof player.attributes==="object","Every scouted player must have a positional attribute model.");
+  const attributeKeys=Object.keys(player.attributes);
+  assert.equal(attributeKeys.length,32,"The player profile must include all 32 game attributes.");
+  for(const [key,value] of Object.entries(player.attributes)){
+    assert(Number.isInteger(value)&&value>=0&&value<=20,"Attribute "+key+" must be an integer on the 0–20 scouting scale.");
+  }
+  if(player.scoutSnapshot){
+    assert.equal(player.scoutSnapshot.period,"rolling-12m to 2026-12-16","Player performance snapshots need a defined time window.");
+    if(player.scoutSnapshot.minutes!==null)assert(Number(player.scoutSnapshot.minutes)>=0,"Minutes must not be negative.");
+    if(player.scoutSnapshot.rankingScore!==null)assert(Number(player.scoutSnapshot.rankingScore)>=0,"Ranking score must not be negative.");
+  }
+}
+assert(Array.isArray(world.verifiedManagers)&&world.verifiedManagers.length>=20,"The world must include a broad anonymised top-manager cohort.");
+const managerIds=new Set(),managerNames=new Set();
+for(const manager of world.verifiedManagers){
+  assert.match(manager.id,/^scout-manager-\d{3}$/,"Scouted managers must use fictional database IDs.");
+  assert(!managerIds.has(manager.id),"Scouted manager IDs must be unique.");managerIds.add(manager.id);
+  assert(!managerNames.has(manager.name),"Scouted manager aliases must be unique.");managerNames.add(manager.name);
+  assert(clubs.has(manager.clubId),"Every scouted manager must belong to an in-game club.");
+  assert.equal(manager.clubName,clubs.get(manager.clubId).name,"Manager club name and ID must agree.");
+  assert(Number(manager.worldRank)>0&&Number(manager.coachRating)>0,"Manager world rank and CWR rating must be retained.");
+  assert(manager.styleId&&manager.formation&&manager.formation!=="4-4-2","Scouted managers must retain a real tactical style and a valid chosen shape.");
+  assert(!/\b(Arteta|Guardiola|Ancelotti|Enrique|Emery|Simeone|Mourinho|Flick|Kompany|Amorim|Alonso|Slot|Allegri|Conte)\b/i.test(manager.name),
+    "A public real manager name must not be exposed in the game database.");
+}
+assert(app.includes("function applyScoutedPlayerProfiles(players)"),"Existing saves must have a player anonymisation migration.");
+assert(app.includes("players[i].isReal===true)players.splice(i,1)"),"Existing real-name player rows must be removed when loading a save.");
+assert(app.includes("W.scoutedPlayers"),"New and existing saves must use the fictional scouting database.");
+assert(app.includes("profile.scoutedManager"),"Existing manager records must be upgraded with scouted aliases.");
+assert(app.includes("if(state.players.some(p=>p&&p.isReal===true))"),"The game self-test must reject real-name player records.");
+assert(playerProfile.includes("player.isScoutedStar"),"Detailed player profiles must distinguish fictionalised scouting entries.");
+assert(playerProfile.includes("scoutSnapshot"),"Real-world performance snapshots must be visible separately from game-season statistics.");
+assert(playerProfile.includes("Игровые атрибуты"),"The detailed profile must identify 0–20 attributes as scouting grades.");
+assert(playerCss.includes(".tf-player-source.scouted"),"Scouted players must have a distinct profile source marker.");
+assert(rankings.includes("worldRank:n(raw.worldRank,0)")&&rankings.includes("coachRating:n(raw.coachRating,0)"),
+  "Manager profiles must retain coach world rank and CWR rating.");
+assert(rankings.includes("Мировое место тренера")&&rankings.includes("Рейтинг тренера (CWR)"),
+  "Manager dossiers must display sourced coach ranking facts.");
+console.log("WORLD SCOUTING TEST PASSED: "+scouted.length+" fictionalised players, "+world.verifiedManagers.length+" anonymised managers, "+world.clubs.length+" clubs; no real-name player entries remain.");
