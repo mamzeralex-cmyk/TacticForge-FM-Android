@@ -308,7 +308,8 @@ function ensureWorldClubData(target){
   }
   present.add(club.id);
  });
- applyScoutedPlayerProfiles(target.players);
+ if(typeof applyScoutedPlayerProfiles==="function")applyScoutedPlayerProfiles(target.players);
+ else target.players=target.players.filter(function(player){return player&&player.isReal!==true&&!/^real-/i.test(String(player.id||""));});
  completePlayerProfiles(target.players);
  target.scoutingVersion=2;
  return true;
