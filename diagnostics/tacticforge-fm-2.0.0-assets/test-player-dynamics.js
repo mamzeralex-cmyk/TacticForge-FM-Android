@@ -31,13 +31,22 @@ const p={id:'test-player',age:20,clubId:'managed',primaryPosition:'ST',group:'FW
 context.ensurePlayerDynamics(p);const initial={condition:p.condition,sharpness:p.sharpness,morale:p.morale};
 for(const key of ['condition','sharpness','morale','fatigue'])assert.ok(p[key]>=0&&p[key]<=100,key+' range');
 context.ensurePlayerDynamics(p);assert.deepEqual({condition:p.condition,sharpness:p.sharpness,morale:p.morale},initial,'Existing saves must not reroll state');
-const condition=p.condition,fatigue=p.fatigue;
+const condition=p.condition,fatigue=p.fatigue,sharpnessBeforeMatch=p.sharpness;
 assert.equal(context.applyPlayerMatchProgress(p,{minutesPlayed:90,rating:8.1,goals:1,shotsOnTarget:3},1,'2026-07-04','fixture-001'),true);
+assert.ok(p.sharpness>sharpnessBeforeMatch,'A full match must increase sharpness without rounding away fractional values.');
+const matchSharpness=p.sharpness;context.ensurePlayerDynamics(p);assert.equal(p.sharpness,matchSharpness,'Save normalization must preserve fractional sharpness.');
 assert.equal(p.seasonStats.appearances,1);assert.equal(p.seasonStats.minutesPlayed,90);
 assert.ok(p.condition<condition);assert.ok(p.fatigue>fatigue);assert.ok(p.morale>initial.morale);assert.ok(p.ca<=p.pa);
 const matchFatigue=p.fatigue;assert.equal(context.recoverPlayerDynamics(p,'2026-07-04'),false);assert.equal(p.fatigue,matchFatigue);
 assert.equal(context.recoverPlayerDynamics(p,'2026-07-05'),true);assert.ok(p.condition>condition-25);assert.ok(p.fatigue<matchFatigue);
 const rested=p.fatigue;assert.equal(context.recoverPlayerDynamics(p,'2026-07-05'),false);assert.equal(p.fatigue,rested);
+
+const inactive={id:'sharpness-decay',age:24,sharpness:70,lastTrainingDate:'2026-07-01',attributes:{}};
+context.ensurePlayerDynamics(inactive);
+assert.equal(context.recoverPlayerDynamics(inactive,'2026-07-08'),true,'An inactive player must enter daily recovery after a long gap.');
+assert.equal(inactive.sharpness,69.75,'Sharpness must decay by 0.25 after more than six inactive days.');
+context.ensurePlayerDynamics(inactive);
+assert.equal(inactive.sharpness,69.75,'Save normalization must retain the fractional sharpness decay.');
 
 // High-intensity weekday training must create load; the same date must not also recover it.
 context.TRAINING_DEFAULT_PLAN=['physical','technical','tactical','attacking','recovery'];
@@ -77,7 +86,9 @@ context.state={date:'2026-07-08',managedClubId:'managed',players:[recoveryPlayer
   weekPlan:['physical','technical','tactical','attacking','recovery'],intensity:'high',individualPlans:{'recovery-plan':'recovery'},
   weekKey:'2026-07-06',lastSessionDate:'',totalSessions:0,totalImprovements:0,weeklyImprovements:0,log:[]
 }};
+const sharpnessBeforeRecoverySession=recoveryPlayer.sharpness;
 context.processTraining('2026-07-08');
+assert.equal(recoveryPlayer.sharpness,sharpnessBeforeRecoverySession+0.25,'Recovery focus must add 0.25 sharpness.');
 assert.ok(recoveryPlayer.condition>60,'Recovery focus must restore condition');
 assert.ok(recoveryPlayer.fatigue<30,'Recovery focus must reduce fatigue');
 assert.equal(context.processPlayerRecovery('2026-07-08'),0,'Recovery must not be applied twice on its training day');
