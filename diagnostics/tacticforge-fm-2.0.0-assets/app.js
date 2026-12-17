@@ -42,12 +42,13 @@ const PLAYER_ATTRIBUTE_KEYS = ['crossing','dribbling','finishing','firstTouch','
 function ensurePlayerDynamics(player){
   if(!player||typeof player!=="object")return null;
   const seed=hash(String(player.id||player.name||"player")+":player-dynamics");
-  function numberField(key,fallback,min,max,shift){
+  function numberField(key,fallback,min,max,shift,precision){
     const raw=player[key],value=raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))
       ?Number(raw):fallback+Math.round((rand(seed+shift)-.5)*Math.max(0,(max-min)*.36));
-    player[key]=clamp(Math.round(value),min,max);
+    const scale=precision?Math.pow(10,precision):1;
+    player[key]=clamp(Math.round(value*scale)/scale,min,max);
   }
-  numberField("condition",91,45,100,11);numberField("sharpness",73,20,100,23);
+  numberField("condition",91,45,100,11);numberField("sharpness",73,20,100,23,2);
   numberField("morale",72,20,100,37);numberField("form",0,-5,5,49);numberField("fatigue",4,0,100,61);
   if(!Number.isFinite(Number(player.matchXP)))player.matchXP=0;
   player.matchXP=Math.max(0,Math.min(1.5,Number(player.matchXP)||0));
@@ -76,7 +77,7 @@ function recoverPlayerDynamics(player,date){
   player.fatigue=clamp(Math.round(Number(player.fatigue)-12),0,100);
   const lastActive=[player.lastTrainingDate,player.lastMatchDate].filter(Boolean).sort().pop();
   if(lastActive){const gap=(Date.parse(date+"T12:00:00Z")-Date.parse(lastActive+"T12:00:00Z"))/DAY;
-    if(Number.isFinite(gap)&&gap>6)player.sharpness=clamp(Math.round(Number(player.sharpness)-.25),20,100);}
+    if(Number.isFinite(gap)&&gap>6)player.sharpness=clamp(Math.round((Number(player.sharpness)-.25)*100)/100,20,100);}
   player.lastRecoveryDate=date;return true;
 }
 function applyPlayerMatchProgress(player,row,result,date,fixtureId){
@@ -88,7 +89,7 @@ function applyPlayerMatchProgress(player,row,result,date,fixtureId){
   player.lastMatchRating=Number(rating.toFixed(1));player.lastMatchDate=date;player.lastRecoveryDate=null;
   player.condition=clamp(Math.round(Number(player.condition)-minutes*.18),45,100);
   player.fatigue=clamp(Math.round(Number(player.fatigue)+minutes*.38),0,100);
-  player.sharpness=clamp(Math.round(Number(player.sharpness)+Math.min(3,minutes/90*3)),20,100);
+  player.sharpness=clamp(Math.round((Number(player.sharpness)+Math.min(3,minutes/90*3))*100)/100,20,100);
   let moraleShift=result>0?2:result===0?1:-2;if(rating>=7.5)moraleShift+=1;else if(rating<=5.4)moraleShift-=1;
   player.morale=clamp(Math.round(Number(player.morale)+moraleShift),20,100);
   let formShift=result>0?1:result<0?-1:0;if(rating>=7.5)formShift+=1;else if(rating<=5.4)formShift-=1;
@@ -902,7 +903,7 @@ function processTraining(date){
       player.fatigue=clamp(Math.round(Number(player.fatigue)+workload),0,100);
       player.condition=clamp(Math.round(Number(player.condition)-workload*.42),45,100);
     }
-    player.sharpness=clamp(Math.round(Number(player.sharpness)+(recoveryFocus ? 0.25 : (focus==='tactical' ? 0.9 : 0.55))),20,100);
+    player.sharpness=clamp(Math.round((Number(player.sharpness)+(recoveryFocus ? 0.25 : (focus==='tactical' ? 0.9 : 0.55)))*100)/100,20,100);
     player.lastTrainingDate=date;participants++;
     if(Number(player.age)>=31||Number(player.ca)>=Number(player.pa))continue;
     const attributes=player.attributes||{};
