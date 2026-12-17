@@ -62,7 +62,8 @@ assert(prepare.includes('event.key === "Escape"') &&
   prepare.includes('tfClosePlayerProfile(true);'),
   'Escape must close the dossier and return to the origin page.');
 assert(prepare.includes('window.TFOpenPlayerProfileFromRankings = function (playerId)') &&
-  prepare.includes('return window.TFOpenPlayerProfileFromPage(playerId, "rankings");'),
+  prepare.includes('window.TFOpenPlayerProfileFromPage(playerId, "rankings")') &&
+  prepare.includes('backButton.textContent = "← Вернуться к рейтингу"'),
   'Ranking profile links must use the same return-navigation system.');
 assert(app.includes("window.TFOpenPlayerProfileFromPage(id,'transfers')"),
   'Transfer dossiers must open the full player profile with Transfers as their return target.');
