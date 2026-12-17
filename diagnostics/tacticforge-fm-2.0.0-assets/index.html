@@ -218,6 +218,8 @@
    <article class="tf-finance-metric"><span>Итог прошлого месяца</span><b id="financeLastNet">—</b><small id="financeLastMonth">Первый отчёт ещё не сформирован</small></article>
    <article class="tf-finance-metric"><span>Зарплаты в неделю</span><b id="financeWeeklyPayroll">€—</b><small id="financeSquadCount">Основная команда</small></article>
    <article class="tf-finance-metric"><span>Зарплаты в месяц</span><b id="financeMonthlyPayroll">€—</b><small>Расчёт по контрактам игроков</small></article>
+   <article class="tf-finance-metric"><span>Годовой доход</span><b id="financeAnnualRevenue">€—</b><small>Отчётная база или модельная оценка</small></article>
+   <article class="tf-finance-metric"><span>Долговые обязательства</span><b id="financeDebtBalance">€—</b><small>Оценочная долговая нагрузка клуба</small></article>
   </div>
   <div id="financeNotice" class="tf-finance-notice"></div>
   <div class="tf-finance-columns">
@@ -231,6 +233,17 @@
     <div class="tf-finance-note">Зарплатные расходы рассчитываются по ведомости игроков. Операционные расходы и доходы моделируются игровым финансовым движком.</div>
    </section>
   </div>
+  <section class="tf-finance-panel tf-finance-world">
+   <div class="tf-finance-panel-head"><div><span class="tf-finance-section-kicker">WORLD FOOTBALL ECONOMY</span><h3>Финансовое состояние клубов</h3></div><b id="financeWorldCount">137 клубов</b></div>
+   <div class="tf-finance-world-tools">
+    <input id="financeWorldSearch" type="search" placeholder="Поиск клуба или страны" aria-label="Поиск клуба по финансовому состоянию">
+    <select id="financeWorldSort" aria-label="Сортировка финансовых показателей"><option value="revenue">Доходы</option><option value="budget">Трансферный фонд</option><option value="wages">Зарплаты</option><option value="debt">Долг</option><option value="cash">Ликвидность</option></select>
+    <select id="financeWorldFilter" aria-label="Источник финансовых данных"><option value="all">Все источники</option><option value="reported">Есть отчётные доходы</option><option value="estimated">Модельные оценки</option></select>
+   </div>
+   <div class="tf-finance-world-head"><span>Клуб</span><span>Доход / год</span><span>Зарплаты / год</span><span>Трансферный фонд</span><span>Долг</span><span>Состояние</span></div>
+   <div id="financeWorldBoard" class="tf-finance-world-board"></div>
+   <div class="tf-finance-note">Доходы 20 ведущих клубов опираются на Deloitte Football Money League 2026 (отчётность 2024/25). Для остальных клубов доходы расчётные. Ликвидность, долг и трансферный бюджет — модель TacticForge; рыночная стоимость игроков используется как ориентир стоимости состава, а не как банковский баланс.</div>
+  </section>
   <section class="tf-finance-panel tf-finance-ledger">
    <div class="tf-finance-panel-head"><div><span class="tf-finance-section-kicker">ACCOUNT ACTIVITY</span><h3>Движение средств</h3></div><b id="financeTransactionCount">0 операций</b></div>
    <div id="financeTransactions" class="tf-finance-transactions"></div>

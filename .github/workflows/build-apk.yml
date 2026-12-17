@@ -105,6 +105,8 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-transfer-management-views.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/index.html diagnostics/recovered-2.5.1/assets/tf-transfer-center.css
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-transfer-window-hold.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-transfer-window-hold.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-club-finance.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-club-finance.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
 
       - name: Verify Pre-Match Hub club kit colours
         run: |
