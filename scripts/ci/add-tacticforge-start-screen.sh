@@ -992,12 +992,18 @@ html = replace_match_ui_once(
 index_path.write_text(html, encoding="utf-8")
 
 app_js = app_path.read_text(encoding="utf-8")
-weekday_marker = "training=wd>=1&&wd<=5"
-if app_js.count(weekday_marker) != 2:
-    raise SystemExit("Calendar must show the configured training sessions Monday through Friday.")
+calendar_start = app_js.find("function renderCalendar()")
+day_start = app_js.find("function renderDayEvents(date)", calendar_start)
+day_end = app_js.find("\\nlet tableViewMode", day_start)
+if calendar_start < 0 or day_start < 0 or day_end < 0:
+    raise SystemExit("The match calendar renderers are missing.")
+calendar_renderers = app_js[calendar_start:day_end]
+for marker in ("training", "трениров", "calendarNotes", "state.training", "hasManagedFixtureOnDate"):
+    if marker.lower() in calendar_renderers.lower():
+        raise SystemExit("The calendar must show match fixtures only, without training entries.")
 if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in app_js:
     raise SystemExit("Training simulation must run once on weekdays and skip weekends.")
-print("Calendar and training engine both use the Monday-Friday training week.")
+print("Calendar shows matches only; the separate training engine retains its weekday schedule.")
 
 # Batch calendar progression: do not re-render the complete 3,000-player UI for every day.
 advance_function = """function advanceToDate(targetDate){
@@ -1701,8 +1707,15 @@ if "var fixtureReady = prepareNextCareerFixture(true)" not in html:
 final_app_js = (assets / "app.js").read_text(encoding="utf-8")
 if "refreshHome:renderHome" not in final_app_js:
     raise SystemExit("The post-match Continue action cannot refresh the career Overview.")
-if final_app_js.count("training=wd>=1&&wd<=5") != 2 or "training=wd===1" in final_app_js:
-    raise SystemExit("Calendar training markers do not match the Monday-Friday training engine.")
+calendar_start = final_app_js.find("function renderCalendar()")
+day_start = final_app_js.find("function renderDayEvents(date)", calendar_start)
+day_end = final_app_js.find("\\nlet tableViewMode", day_start)
+if calendar_start < 0 or day_start < 0 or day_end < 0:
+    raise SystemExit("The final Android calendar renderers are missing.")
+calendar_renderers = final_app_js[calendar_start:day_end]
+for marker in ("training", "трениров", "calendarNotes", "state.training", "hasManagedFixtureOnDate"):
+    if marker.lower() in calendar_renderers.lower():
+        raise SystemExit("The packaged calendar must contain only match fixtures, not training entries.")
 if "if(day===0||day===6||state.training.lastSessionDate===date)return 0" not in final_app_js:
     raise SystemExit("Training simulation is not limited to one session per weekday.")
 if "advanceToDate:advanceToDate" not in final_app_js:
