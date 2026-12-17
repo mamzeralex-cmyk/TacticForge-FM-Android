@@ -36,6 +36,39 @@ assert(prepare.includes('if (tfPlayerListPanel) tfPlayerListPanel.classList.add(
 assert(prepare.includes('id="tfPlayerProfileBack"') &&
   prepare.includes('id="tfPlayerProfileBackBottom"'),
   'Both profile return controls must remain available after tab removal.');
+
+assert(prepare.includes('window.TFOpenPlayerProfileFromPage = function (playerId, returnPage)'),
+  'A shared player-profile entry point must be available from every game section.');
+assert(prepare.includes('var tfPlayerProfileReturnPage = "squad";') &&
+  prepare.includes('var tfPlayerProfileReturnMainY = 0;'),
+  'The profile must retain the origin section and its scroll position.');
+assert(prepare.includes('var requestedPage = String(returnPage || activeName || "squad");'),
+  'Opening a dossier must remember the exact active page unless a caller provides its origin.');
+assert(prepare.includes('function tfClosePlayerProfile(restoreOrigin)') &&
+  prepare.includes('document.getElementById("page-" + tfPlayerProfileReturnPage)'),
+  'The back action must restore the exact page that opened the dossier.');
+assert(prepare.includes('mainScroll.scrollTop = tfPlayerProfileReturnMainY') &&
+  prepare.includes('window.scrollTo(0, tfPlayerProfileReturnWindowY)'),
+  'Returning from the dossier must restore both main-panel and window scroll positions.');
+assert(prepare.includes('window.TFClosePlayerProfile = function (restoreOrigin)') &&
+  prepare.includes('window.TFClosePlayerProfile(false)'),
+  'Primary navigation must close the dossier cleanly without restoring the previous page over the new destination.');
+assert(prepare.includes('position:sticky !important;') &&
+  prepare.includes('top:0 !important;') &&
+  prepare.includes('tf-player-profile-toolbar button'),
+  'The dossier back control must remain visible while the profile is scrolled.');
+assert(prepare.includes('event.key === "Escape"') &&
+  prepare.includes('tfClosePlayerProfile(true);'),
+  'Escape must close the dossier and return to the origin page.');
+assert(prepare.includes('window.TFOpenPlayerProfileFromRankings = function (playerId)') &&
+  prepare.includes('return window.TFOpenPlayerProfileFromPage(playerId, "rankings");'),
+  'Ranking profile links must use the same return-navigation system.');
+assert(app.includes("window.TFOpenPlayerProfileFromPage(id,'transfers')"),
+  'Transfer dossiers must open the full player profile with Transfers as their return target.');
+assert(app.includes('data-tf-profile=\'"+esc(player.id)+"\''),
+  'Transfer-list player names must be actionable profile links.');
+assert(app.includes('window.TFClosePlayerProfile(false)'),
+  'Changing the main navigation must dismiss an open profile instead of leaving a stale hidden dossier.');
 assert(prepare.includes('CF: [50, 28], ST: [50, 13]'), 'Central forward position markers must not overlap.');
 assert(app.includes("player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA:0,averageRating:null}"),
   'Player season statistics must remain truthful when no matches have been played.');
