@@ -228,7 +228,7 @@ function ensureClubManagerData(target){
   };
  });
  // Apply data-backed fictional manager identities to new careers and existing saves.
- (Array.isArray(W.verifiedManagers)?W.verifiedManagers:[]).forEach(function(profile){
+ (Array.isArray(W.scoutedManagers)?W.scoutedManagers:[]).forEach(function(profile){
   if(!profile||!profile.clubId||!target.managers[profile.clubId])return;
   const current=target.managers[profile.clubId];
   const style=CLUB_MANAGER_STYLES.find(function(item){return item.id===profile.styleId;})||CLUB_MANAGER_STYLES[0];
