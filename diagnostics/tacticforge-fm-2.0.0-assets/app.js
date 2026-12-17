@@ -2221,6 +2221,119 @@ function tfTransferSetListing(id){
   save();renderTransfers();
   tfTransferFeedback(player.listed?player.name+' выставлен на трансфер.':'Игрок снят с трансферного рынка.');
 }
+function tfTransferApplyRenewal(player,terms,offer){
+  if(!player||player.clubId!==state.managedClubId||player.retired||player.loanParentClubId||tfTransferIsFreeAgent(player))return false;
+  const wage=Math.round(Number(terms&&terms.weeklyWage)||0);
+  const years=clamp(Math.round(Number(terms&&terms.years)||3),1,5);
+  const role=String(terms&&terms.role||'rotation');
+  if(!Number.isFinite(wage)||wage<100||wage>tfTransferMaximumWeeklyWage(player))return false;
+  const club=myClub();
+  if(!club)return false;
+  const oldContract=player.contractUntil||'';
+  player.weeklyWage=wage;
+  player.contractUntil=tfTransferContractEndDate(state.date,years);
+  player.contractRole=role;
+  player.contractSignedDate=state.date;
+  player.lastContractRenewalDate=state.date;
+  player.freeAgent=false;
+  refreshPlayerMarketValue(player);
+  if(!Array.isArray(player.transferHistory))player.transferHistory=[];
+  const event={date:state.date,from:club.name,to:club.name,fee:0,type:'Продление контракта',weeklyWage:wage,contractUntil:player.contractUntil};
+  player.transferHistory.push(event);
+  player.transferHistory=player.transferHistory.slice(-12);
+  state.transferLog.push({date:state.date,player:player.name,playerId:player.id,from:club.name,to:club.name,fee:0,type:'Продление контракта',weeklyWage:wage,contractUntil:player.contractUntil});
+  state.transferLog=state.transferLog.slice(-200);
+  worldNewsAdd({id:'renewal-'+player.id+'-'+state.date,date:state.date,type:'transfer',category:'КОНТРАКТЫ',
+    title:'Новый контракт: '+player.name,
+    summary:player.name+' продлил соглашение с '+club.name+' до '+fmtDate(player.contractUntil)+'. Зарплата: '+tfTransferMoney(wage)+'/нед.'});
+  if(offer){offer.status='accepted';offer.resolvedDate=state.date;offer.weeklyWage=wage;offer.contractYears=years;offer.contractRole=role;offer.previousContractUntil=oldContract;}
+  save();
+  return true;
+}
+function tfTransferOpenRenewal(id){
+  ensureTransferState();
+  const player=state.players.find(function(item){return item.id===id&&item.clubId===state.managedClubId&&!item.retired;});
+  if(!player||player.loanParentClubId||tfTransferIsFreeAgent(player)){
+    tfTransferFeedback('Продлить можно только действующий контракт футболиста нашего клуба.','warning');return;
+  }
+  const required=tfTransferRequiredWage(player,state.managedClubId);
+  const maxWage=tfTransferMaximumWeeklyWage(player);
+  if(required>maxWage){
+    tfTransferFeedback('Финансовые условия клуба пока не позволяют выполнить ожидания игрока.','error');return;
+  }
+  const expectation=tfTransferExpectedRole(player,state.managedClubId);
+  const defaultWage=Math.min(maxWage,Math.round(required*1.04));
+  const options=['prospect','rotation','regular','key','star'].map(function(role){
+    return'<option value="'+role+'" '+(role===expectation.role?'selected':'')+'>'+tfTransferRoleLabel(role)+'</option>';
+  }).join('');
+  const years=Number(player.age)<=23?4:Number(player.age)>=30?2:3;
+  const html='<div class="tf-transfer-modal"><h3>Переговоры о продлении</h3>'+
+    '<p>'+esc(player.name)+' · '+esc(tfTransferRoleLabel(expectation.role))+'</p>'+
+    '<div class="tf-offer-summary"><div><small>Текущая зарплата</small><b>'+tfTransferMoney(player.weeklyWage||0)+'/нед.</b></div>'+
+    '<div><small>Ожидания игрока</small><b>'+tfTransferMoney(required)+'/нед.</b></div>'+
+    '<div><small>Контракт до</small><b>'+(player.contractUntil?fmtDate(player.contractUntil):'—')+'</b></div></div>'+
+    '<label for="tfTransferContractWage">Новая зарплата в неделю (€)</label>'+
+    '<input id="tfTransferContractWage" type="number" min="100" max="'+maxWage+'" step="100" value="'+defaultWage+'">'+
+    '<label for="tfTransferContractYears">Новый срок контракта</label>'+
+    '<select id="tfTransferContractYears"><option value="1">1 год</option><option value="2">2 года</option><option value="3" '+(years===3?'selected':'')+'>3 года</option><option value="4" '+(years===4?'selected':'')+'>4 года</option><option value="5">5 лет</option></select>'+
+    '<label for="tfTransferContractRole">Роль в команде</label><select id="tfTransferContractRole">'+options+'</select>'+
+    '<p class="muted" style="font-size:8px">Игрок оценивает зарплату, длительность соглашения и своё место в команде. Агент может запросить улучшенные условия.</p>'+
+    '<div class="tf-offer-actions"><button type="button" class="secondary" id="tfTransferRenewCancel">Отмена</button>'+
+    '<button type="button" id="tfTransferRenewSend">Предложить продление</button></div></div>';
+  modal(html);
+  $('tfTransferRenewCancel').onclick=function(){$('modal').classList.remove('open')};
+  $('tfTransferRenewSend').onclick=function(){tfTransferSubmitRenewal(player.id)};
+}
+function tfTransferSubmitRenewal(id){
+  ensureTransferState();
+  const player=state.players.find(function(item){return item.id===id&&item.clubId===state.managedClubId&&!item.retired;});
+  if(!player||player.loanParentClubId||tfTransferIsFreeAgent(player))return;
+  const wage=Math.round(Number($('tfTransferContractWage')&&$('tfTransferContractWage').value));
+  const years=clamp(Math.round(Number($('tfTransferContractYears')&&$('tfTransferContractYears').value)||3),1,5);
+  const role=String($('tfTransferContractRole')&&$('tfTransferContractRole').value||'rotation');
+  const required=tfTransferRequiredWage(player,state.managedClubId);
+  const expected=tfTransferExpectedRole(player,state.managedClubId);
+  const offeredRole=tfTransferRoleScore(role);
+  const maxWage=tfTransferMaximumWeeklyWage(player);
+  if(!Number.isFinite(wage)||wage<100||wage>maxWage){
+    tfTransferFeedback('Зарплата должна быть в пределах возможностей клуба: до '+tfTransferMoney(maxWage)+' в неделю.','error');return;
+  }
+  const ratio=wage/Math.max(1,required);
+  if(offeredRole>=expected.score&&ratio>=.96){
+    const success=tfTransferApplyRenewal(player,{weeklyWage:wage,years:years,role:role});
+    if(success){$('modal').classList.remove('open');renderTransfers();tfTransferFeedback('Новый контракт согласован с '+player.name+'.','');}
+    else tfTransferFeedback('Не удалось оформить продление. Проверь статус игрока и бюджет зарплат.','error');
+    return;
+  }
+  if(offeredRole>=expected.score-1&&ratio>=.82){
+    const offer={id:'renewal-'+player.id+'-'+state.date+'-'+(state.transferOffers.length+1),date:state.date,
+      playerId:player.id,playerName:player.name,fromClubId:state.managedClubId,fromClub:myClub().name,
+      toClubId:state.managedClubId,fee:0,acceptedFee:0,status:'renewal-counter',dealType:'renewal',
+      playerCounterWage:Math.min(maxWage,Math.ceil(required*1.04/100)*100),
+      playerCounterRole:expected.role,playerCounterYears:Math.max(2,years)};
+    state.transferOffers.push(offer);
+    save();$('modal').classList.remove('open');renderTransfers();
+    tfTransferFeedback('Агент '+player.name+' просит '+tfTransferMoney(offer.playerCounterWage)+'/нед. и роль «'+tfTransferRoleLabel(offer.playerCounterRole)+'».','warning');
+    return;
+  }
+  player.morale=clamp(Number(player.morale||70)-3,20,100);
+  player.lastRenewalRejectedDate=state.date;
+  save();$('modal').classList.remove('open');renderTransfers();
+  tfTransferFeedback('Игрок отклонил условия продления контракта. Его мораль немного снизилась.','error');
+}
+function tfTransferAcceptRenewalCounter(id){
+  ensureTransferState();
+  const offer=state.transferOffers.find(function(item){return item.id===id&&item.status==='renewal-counter';});
+  if(!offer)return;
+  const player=state.players.find(function(item){return item.id===offer.playerId;});
+  if(!player||player.clubId!==state.managedClubId||player.loanParentClubId||player.retired||tfTransferIsFreeAgent(player)){
+    offer.status='rejected';offer.resolvedDate=state.date;save();renderTransfers();
+    tfTransferFeedback('Продление больше недоступно: изменился статус футболиста.','error');return;
+  }
+  const success=tfTransferApplyRenewal(player,{weeklyWage:offer.playerCounterWage,years:offer.playerCounterYears||3,role:offer.playerCounterRole||'rotation'},offer);
+  if(success){renderTransfers();transferViewMode='activity';renderTransfers();tfTransferFeedback('Условия агента приняты. Контракт продлён.','');}
+  else tfTransferFeedback('Не удалось принять условия продления.','error');
+}
 function tfTransferRenderMySquad(){
   ensureTransferState();
   const players=state.players.filter(function(player){return player.clubId===state.managedClubId&&!player.retired;})
