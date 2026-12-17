@@ -40,7 +40,7 @@ const panel={innerHTML:'',querySelectorAll:()=>[]};
 const context={state,ensureTransferState:()=>{},myClub:()=>({name:'Managed FC'}),fmtDate:value=>String(value),esc:value=>String(value),
  tfTransferMoney:value=>'€'+Math.round(Number(value)||0),tfTransferCanNegotiate:()=>true,$:id=>id==='transferActivity'?panel:null};
 vm.createContext(context);
-['tfTransferGetMyOutgoingOffers','tfTransferGetMyDepartures','tfTransferOfferStatusLabel','tfTransferRenderMyOffers','tfTransferRenderDepartures']
+['tfTransferGetMyOutgoingOffers','tfTransferGetMyDepartures','tfTransferNegotiationHoldMessage','tfTransferOfferStatusLabel','tfTransferRenderMyOffers','tfTransferRenderDepartures']
  .forEach(name=>vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name,context,{timeout:1500}));
 const offers=context.tfTransferGetMyOutgoingOffers();
 assert.equal(offers.length,3,'Only our purchase/loan offers are shown; incoming bids and renewals stay separate.');

@@ -62,7 +62,7 @@ assert.equal(context.tfTransferOfferStatusLabel(personal),'Клуб соглас
 assert.equal(context.tfTransferNegotiationHoldMessage(state.transferOffers[3]),'','Free-agent negotiations must not be suspended.');
 context.tfTransferRenderMyOffers();
 assert(panel.innerHTML.includes('Трансферное окно закрыто. Переговоры можно продолжить с 2027-01-01.'),'My Offers must explain when the window opens again.');
-assert((panel.innerHTML.match(/disabled title=/g)||[]).length===3,'Club counter, player counter and personal contract controls must all be disabled while the window is closed.');
+assert((panel.innerHTML.match(/ disabled/g)||[]).length===3,'Club counter, player counter and personal contract controls must all be disabled while the window is closed.');
 assert(panel.innerHTML.includes('Ожидает открытия трансферного окна'),'Closed-window status must be visible instead of a silent disabled button.');
 feedback.length=0;
 context.tfTransferAcceptCounter('club-counter');
