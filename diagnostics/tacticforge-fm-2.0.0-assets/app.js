@@ -2238,7 +2238,10 @@ function tfTransferApplyRenewal(player,terms,offer){
   if(!club)return false;
   const oldContract=player.contractUntil||'';
   player.weeklyWage=wage;
-  player.contractUntil=tfTransferContractEndDate(state.date,years);
+  const currentContractEnd=String(player.contractUntil||'');
+  const renewalBaseDate=/^\\d{4}-\\d{2}-\\d{2}$/.test(currentContractEnd)&&currentContractEnd>String(state.date)
+    ?currentContractEnd:String(state.date);
+  player.contractUntil=tfTransferContractEndDate(renewalBaseDate,years);
   player.contractRole=role;
   player.contractSignedDate=state.date;
   player.lastContractRenewalDate=state.date;
