@@ -1,11 +1,21 @@
 "use strict";
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
-const [worldPath,appPath,playerProfilePath,playerCssPath,rankingsPath]=process.argv.slice(2);
-if(!worldPath||!appPath||!playerProfilePath||!playerCssPath||!rankingsPath){
-  throw new Error("Expected world.json, app.js, player profile JS/CSS and rankings JS paths.");
+const [worldPath,worldJsPath,appPath,playerProfilePath,playerCssPath,rankingsPath]=process.argv.slice(2);
+if(!worldPath||!worldJsPath||!appPath||!playerProfilePath||!playerCssPath||!rankingsPath){
+  throw new Error("Expected world.json/world.js, app.js, player profile JS/CSS and rankings JS paths.");
 }
+const vm=require("node:vm");
 const world=JSON.parse(fs.readFileSync(worldPath,"utf8"));
+const worldJs=fs.readFileSync(worldJsPath,"utf8");
+const runtime={window:{}};
+vm.runInNewContext(worldJs,runtime);
+const runtimeWorld=runtime.window.TF_WORLD;
+assert(runtimeWorld,"The Android runtime world.js must initialise TF_WORLD.");
+assert.equal(runtimeWorld.scoutedPlayers.length,world.scoutedPlayers.length,"world.js and world.json must contain the same scouted profiles.");
+assert.equal(runtimeWorld.scoutedManagers.length,world.scoutedManagers.length,"world.js and world.json must contain the same scouted managers.");
+assert(!worldJs.includes("Donyell Malen")&&!worldJs.includes("Marcus Thuram")&&!worldJs.includes("Nikola Krstović")&&!worldJs.includes("Antonio Raimondo"),
+  "The Android runtime asset must not retain old real-player identities.");
 const app=fs.readFileSync(appPath,"utf8");
 const playerProfile=fs.readFileSync(playerProfilePath,"utf8");
 const playerCss=fs.readFileSync(playerCssPath,"utf8");
