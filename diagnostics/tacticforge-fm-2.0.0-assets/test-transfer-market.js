@@ -174,7 +174,7 @@ assert.equal(context.tfTransferProcessContractExpiries('2027-06-30'),0,'A player
 assert.equal(context.tfTransferProcessContractExpiries('2027-07-01'),1,'An expired player must leave the former club on the following day.');
 assert.equal(expiring.clubId,null,'The expired player must no longer belong to the former club.');
 assert.equal(expiring.freeAgent,true,'An expired player must become a free agent.');
-assert.equal(expiring.weeklyWage,0,'The former club must stop paying the expired player's wage.');
+assert.equal(expiring.weeklyWage,0,"The former club must stop paying the expired player wage.");
 assert.equal(expiring.transferHistory.at(-1).type,'Истечение контракта',"Contract expiry must be visible in the player career history.");
 assert.equal(context.tfTransferProcessContractExpiries('2027-07-01'),0,'The same expired contract must not be processed twice.');
 console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement, annual budgets and contract expiries.');
