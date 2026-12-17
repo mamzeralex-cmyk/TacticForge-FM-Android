@@ -1999,6 +1999,15 @@ function ensureTransferState(){
   if(!state.transferAI||typeof state.transferAI!=='object')state.transferAI={lastProcessedDate:'',clubBudgets:{}};
   if(!state.transferAI.clubBudgets||typeof state.transferAI.clubBudgets!=='object')state.transferAI.clubBudgets={};
   if(typeof tfClubFinanceEnsureWorld==='function')tfClubFinanceEnsureWorld();
+  else{
+    // Isolated legacy engine tests run without the finance module.
+    W.clubs.forEach(function(club){
+      if(Number.isFinite(Number(state.transferAI.clubBudgets[club.id])))return;
+      const reputation=clamp(Number(club.reputation)||Number(club.strength)||55,35,100);
+      const base=Number(club.tier)===1?18000000:Number(club.tier)===2?7500000:2800000;
+      state.transferAI.clubBudgets[club.id]=Math.round(base*(.55+reputation/150));
+    });
+  }
   tfTransferEnsureScouting();
 }
 
