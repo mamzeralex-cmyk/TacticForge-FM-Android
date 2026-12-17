@@ -1352,12 +1352,14 @@ required_training_logic = (
     "function renderTrainingRoster()",
     "TRAINING_DEFAULT_PLAN",
     "state.training.weekPlan",
+    "document.querySelectorAll('[data-training-day]')",
+    "state.training.weekPlan[index]",
     "state.training.individualPlans",
     "state.training.totalImprovements",
-    "if(day===0||day===6||state.training.lastSessionDate===date)return 0",
+    "if(day===0||day===6||state.training.lastSessionDate===date||hasManagedFixtureOnDate(date))return 0",
     "if(name==='training')renderTraining()",
     "function trainingFocusLabel",
-    "trainingFocusLabel(state.training.weekPlan[wd-1])"
+    "notice.innerHTML='<strong>Следующая сессия:",
 )
 missing_training_logic = [marker for marker in required_training_logic if marker not in app_js]
 if missing_training_logic:
