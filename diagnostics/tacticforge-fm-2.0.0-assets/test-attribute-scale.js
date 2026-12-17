@@ -14,8 +14,8 @@ assert.match(app, /PLAYER_ATTRIBUTE_KEYS = \[/, 'The career database must define
 for (const key of expected) assert.match(app, new RegExp("'" + key + "'"), 'Missing attribute: ' + key);
 assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attr\[k\]=clamp\(Math\.round\(ca\/10\+rand\(seed\+i\+8\)\*5-4\),0,20\)\)/,
   'Generated players must use the full 0–20 attribute range.');
-assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attrs\[k\]=clamp\(Math\.round\(p\.ca\/10\+\(\(i\*7\)%5\)-3\),0,20\)\)/,
-  'Verified players must receive 0–20 attributes.');
+assert.match(app, /function applyScoutedPlayerProfiles\(players\)[\s\S]*?Object\.assign\(\{\},base,profile,\{[\s\S]*?isScoutedStar:true/,
+  'Scouted profiles must retain their supplied role-specific attributes when merged into career squads.');
 assert.match(app, /function completePlayerProfiles\(players\)/, 'The profile migration must exist.');
 assert.match(app, /ensureWorldClubData\(s\);ensureLeagueScheduleState\(s\);ensureNationalCupState\(s\);ensureContinentalCupState\(s\);return s;/, 'World, national cup, and continental cup migrations must run for saved careers.');
 assert.match(app, /function ensureWorldClubData\(target\)[\s\S]*?completePlayerProfiles\(target\.players\)/, 'World migration must also preserve the player-profile migration.');
@@ -26,4 +26,4 @@ assert.match(app, /current!==null&&current!==undefined&&current!==''&&Number\.is
   'Existing zero attributes must be preserved during migration.');
 assert.match(profile, /value === null \|\| value === undefined \|\| value === ''/, 'A real zero must not be interpreted as a missing value.');
 assert.match(profile, /const display = value === null \? '—' : String\(Math\.round\(value\)\)/, 'Player profile must render a real zero as 0.');
-console.log('ATTRIBUTE SCALE TEST PASSED: all 32 attributes, safe save migration, and zero rendering.');
+console.log('ATTRIBUTE SCALE TEST PASSED: all 32 attributes, scouted-profile attribute preservation, safe save migration, and zero rendering.');
