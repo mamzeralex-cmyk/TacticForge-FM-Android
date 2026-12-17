@@ -139,6 +139,40 @@ function playersHtml(data, opponent) {
       '<b class="potential">' + Number(player.pa || 0) + '<small>PA</small></b></article>';
   }).join("") + '</div><div class="tf-opponent-footnote">Игроки отсортированы по текущему CA. PA — потенциал, а не текущий уровень.</div>';
 }
+function managerHtml(data, opponent) {
+  var managerMap = data.state.managers && typeof data.state.managers === "object"
+    ? data.state.managers : {};
+  var manager = managerMap[opponent.id];
+  if (!manager) {
+    return '<section class="tf-opponent-manager tf-opponent-manager-missing">' +
+      '<div><small>МЕНЕДЖЕР СОПЕРНИКА</small><strong>Профиль пока недоступен</strong>' +
+      '<p>Данные менеджера появятся после обновления карьеры.</p></div></section>';
+  }
+  var instructions = manager.instructions || {};
+  var shape = instructions.shape || {};
+  var defence = instructions.defence || {};
+  var attack = instructions.attack || {};
+  var mentalityLabels = { attacking: "Атакующая", balanced: "Сбалансированная", defensive: "Оборонительная" };
+  var pressLabels = { high: "Высокий", medium: "Средний", low: "Низкий" };
+  var tempoLabels = { high: "Высокий", medium: "Средний", low: "Низкий" };
+  var passingLabels = { short: "Короткий пас", direct: "Прямые передачи" };
+  var lineLabels = { high: "Высокая", standard: "Средняя", deep: "Низкая" };
+  return '<section class="tf-opponent-manager">' +
+    '<div class="tf-opponent-manager-identity"><small>МЕНЕДЖЕР СОПЕРНИКА</small>' +
+    '<h3>' + esc(manager.name || "Менеджер клуба") + '</h3>' +
+    '<strong>' + esc(manager.styleName || "Тактическая философия") + '</strong>' +
+    '<p>' + esc(manager.philosophy || "Индивидуальный стиль игры команды.") + '</p></div>' +
+    '<div class="tf-opponent-manager-facts">' +
+    '<div><small>СХЕМА</small><b>' + esc(manager.formation || "—") + '</b></div>' +
+    '<div><small>МЕНТАЛЬНОСТЬ</small><b>' + esc(mentalityLabels[manager.mentality] || "—") + '</b></div>' +
+    '<div><small>ПРЕССИНГ</small><b>' + esc(pressLabels[defence.press] || "—") + '</b></div>' +
+    '<div><small>ЛИНИЯ ОБОРОНЫ</small><b>' + esc(lineLabels[defence.line] || "—") + '</b></div>' +
+    '<div><small>ТЕМП</small><b>' + esc(tempoLabels[shape.tempo] || "—") + '</b></div>' +
+    '<div><small>ПАС</small><b>' + esc(passingLabels[shape.passing] || "—") + '</b></div>' +
+    '<div><small>КОНТРАТАКИ</small><b>' + (attack.counter === "on" ? "Да" : attack.counter === "off" ? "Нет" : "—") + '</b></div>' +
+    '<div><small>ФЛАНГИ</small><b>' + esc(attack.overlap === "both" ? "Оба" : attack.overlap === "one" ? "Один" : attack.overlap === "none" ? "Без подключений" : "—") + '</b></div>' +
+    '</div></section>';
+}
 function balanceHtml(data, opponent) {
   var players = data.state.players.filter(function (player) { return player.clubId === opponent.id && !player.retired; });
   var categories = [{ id: "GK", title: "Вратари" }, { id: "DF", title: "Защита" },
@@ -213,6 +247,7 @@ function render() {
     (opponent.stadium ? " · " + esc(opponent.stadium) : "") + '</p></div>' +
     '<div class="tf-opponent-rank"><small>' + esc(league ? league.name : opponent.league || "Чемпионат") +
     '</small><b>' + (standing.rank ? standing.rank + " / " + standing.total : "—") + '</b><span>Место</span></div></section>' +
+    managerHtml(data, opponent) +
     '<div class="tf-opponent-metrics">' +
     '<article><span>Сыграно</span><b>' + (row ? row.played : 0) + '</b><small>' + (standing.rank ? standing.rank + " место" : "Старт сезона") + '</small></article>' +
     '<article><span>Очки</span><b>' + (row ? row.pts : "—") + '</b><small>' + (row ? row.w + "В · " + row.d + "Н · " + row.l + "П" : "Нет сыгранных туров") + '</small></article>' +
@@ -232,8 +267,8 @@ function render() {
     '<div class="tf-opponent-grid secondary">' +
     '<section class="tf-opponent-panel"><header><div><small>SCOUTING NOTES</small><h3>Наблюдения перед матчем</h3></div></header><ul>' +
     notesHtml(opponent, managed, recent, standing) + '</ul></section>' +
-    '<section class="tf-opponent-panel tf-opponent-data"><header><div><small>DATA COVERAGE</small><h3>Тактические сведения</h3></div></header>' +
-    '<p>Текущая база карьеры хранит результаты, рейтинг силы клуба и характеристики состава, но не записывает схему, стиль прессинга или тренера каждого соперника. Эти параметры здесь не подменяются догадками.</p>' +
+    '<section class="tf-opponent-panel tf-opponent-data"><header><div><small>TEAM COMPARISON</small><h3>Сравнение команд</h3></div></header>' +
+    '<p>Тактические сведения соперника берутся из закреплённого профиля его менеджера. Схема и установки используются AI при подготовке стартового состава и проведении 2D-матча.</p>' +
     '<div><span>Ваша команда</span><b>' + esc(managed.name) + '</b></div>' +
     '<div><span>Сила соперника относительно вашей</span><b>' + (delta > 0 ? "+" : "") + Math.round(delta) + '</b></div>' +
     '<div><span>Голы за матч · последние игры</span><b>' + (gf === null ? "—" : gf.toFixed(1)) + '</b></div>' +
