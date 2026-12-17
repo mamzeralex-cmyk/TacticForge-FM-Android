@@ -1321,7 +1321,8 @@ transfer_html_ids = (
     'id="transferBudget"', 'id="transferMarketCount"', 'id="transferShortlistCount"',
     'id="transferNegotiationCount"', 'id="transferFocus"', 'id="transferSort"',
     'id="transferFeedback"', 'data-transfer-view="market"',
-    'data-transfer-view="shortlist"', 'data-transfer-view="activity"'
+    'data-transfer-view="shortlist"', 'data-transfer-view="squad"',
+    'data-transfer-view="activity"'
 )
 missing_transfer_html = [marker for marker in transfer_html_ids if marker not in html]
 if missing_transfer_html:
