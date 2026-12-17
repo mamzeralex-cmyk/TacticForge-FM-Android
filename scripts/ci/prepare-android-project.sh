@@ -6962,10 +6962,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       ? "#14202B" : "#FFFFFF";
   }
 
-  function buildCareerOpponentMatchPlayers(clubId) {
+  function buildCareerOpponentMatchPlayers(clubId, formation) {
     var game = window.TFGame;
     var state = game && game.state;
-    var slots = TF_MATCH_SLOT_ORDER["4-4-2"];
+    var supportedFormations = ["4-3-3", "4-2-3-1", "3-4-2-1", "4-1-4-1"];
+    var formationKey = supportedFormations.indexOf(formation) >= 0 ? formation : "4-3-3";
+    var slots = TF_MATCH_SLOT_ORDER[formationKey];
     if (!state || !Array.isArray(state.players) || clubId == null || !slots) return null;
 
     var roster = state.players.filter(function (player) {
@@ -6976,13 +6978,25 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var positionPreferences = {
       GK: ["GK"],
       LB: ["LB", "LWB"],
-      LCB: ["CB"],
-      RCB: ["CB"],
+      LWB: ["LWB", "LB", "LM", "LW"],
+      LCB: ["CB", "LCB", "RCB"],
+      CB: ["CB", "LCB", "RCB"],
+      RCB: ["CB", "RCB", "LCB"],
       RB: ["RB", "RWB"],
-      LM: ["LM", "LW", "AM", "CM", "RM"],
+      RWB: ["RWB", "RB", "RM", "RW"],
+      LM: ["LM", "LW", "RM", "RW", "AM", "CM"],
       LCM: ["CM", "DM", "AM"],
       RCM: ["CM", "DM", "AM"],
-      RM: ["RM", "RW", "AM", "CM", "LM"],
+      RM: ["RM", "RW", "LM", "LW", "AM", "CM"],
+      DM: ["DM", "CM", "AM"],
+      DM1: ["DM", "CM", "AM"],
+      DM2: ["DM", "CM", "AM"],
+      LW: ["LW", "LM", "RW", "RM", "ST", "CF"],
+      RW: ["RW", "RM", "LW", "LM", "ST", "CF"],
+      AM: ["AM", "CM", "CF"],
+      LAM: ["AM", "LW", "LM", "CM"],
+      RAM: ["AM", "RW", "RM", "CM"],
+      ST: ["ST", "CF", "LW", "RW"],
       ST1: ["ST", "CF", "LW", "RW"],
       ST2: ["ST", "CF", "LW", "RW"]
     };
@@ -7308,9 +7322,11 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var opponentClubId = currentCareerFixture
       ? (currentCareerFixture.managedIsHome === false ? currentCareerFixture.homeId : currentCareerFixture.awayId)
       : null;
-    var opponentStartingXI = buildCareerOpponentMatchPlayers(opponentClubId);
     var matchState = window.TFGame && window.TFGame.state;
     var opponentManager = matchState && matchState.managers ? matchState.managers[opponentClubId] : null;
+    var preferredOpponentFormation = opponentManager && opponentManager.formation
+      ? opponentManager.formation : "4-3-3";
+    var opponentStartingXI = buildCareerOpponentMatchPlayers(opponentClubId, preferredOpponentFormation);
     var opponentTacticalPlan = buildOpponentMatchTactics(opponentStartingXI, managerStartingXI, opponentManager);
     var matchClubs = matchState && Array.isArray(matchState.clubs) ? matchState.clubs : [];
     var managerClub = matchClubs.find(function (club) {

@@ -298,16 +298,37 @@ jobs:
           opponentContext.tfMatchRole = vm.runInContext("(" + extractFunction(html, "tfMatchRole") + ")", opponentContext);
           opponentContext.tfMatchAttribute = vm.runInContext("(" + extractFunction(html, "tfMatchAttribute") + ")", opponentContext);
           const buildOpponentXI = vm.runInContext("(" + extractFunction(html, "buildCareerOpponentMatchPlayers") + ")", opponentContext);
-          const opponentXI = buildOpponentXI("rival");
-          assert.equal(opponentXI.length, 11, "Opponent starting XI must contain eleven players.");
-          assert.equal(new Set(opponentXI.map((player) => player.playerId)).size, 11, "Opponent starting XI must not contain duplicate players.");
-          assert.ok(opponentXI.every((player) => String(player.playerId).startsWith("rival-")), "Opponent XI must use the fixture opponent's actual roster, not the manager or a template.");
-          assert.equal(opponentXI.map((player) => player.slot).join(","), "GK,LB,LCB,RCB,RB,LM,LCM,RCM,RM,ST1,ST2", "Opponent players must be assigned across all 4-4-2 slots.");
-          assert.equal(opponentXI[0].pace, 70, "Opponent attributes must be carried into match players.");
-          assert.equal(buildOpponentXI("unknown-club"), null, "A missing opponent roster must safely fall back instead of creating a partial XI.");
-          assert.ok(html.includes('awayFormation: "4-4-2"'), "Opponent formation must match the generated opponent lineup.");
-          assert.ok(html.includes("awayPlayers: opponentStartingXI || undefined"), "The real opponent XI must be passed to the match engine.");
-          console.log("OPPONENT LINEUP TEST PASSED: eleven unique players from the fixture club, positional selection, and real attributes.");
+          const formationSlots = {
+            "4-3-3": "GK,LB,LCB,RCB,RB,LCM,DM,RCM,LW,ST,RW",
+            "4-2-3-1": "GK,LB,LCB,RCB,RB,DM1,DM2,LW,AM,RW,ST",
+            "3-4-2-1": "GK,LCB,CB,RCB,LWB,LCM,RCM,RWB,LAM,RAM,ST",
+            "4-1-4-1": "GK,LB,LCB,RCB,RB,DM,LM,LCM,RCM,RM,ST"
+          };
+          Object.entries(formationSlots).forEach(([formation, expectedSlots]) => {
+            const opponentXI = buildOpponentXI("rival", formation);
+            assert.equal(opponentXI.length, 11, formation + " opponent starting XI must contain eleven players.");
+            assert.equal(new Set(opponentXI.map((player) => player.playerId)).size, 11,
+              formation + " opponent starting XI must not contain duplicate players.");
+            assert.ok(opponentXI.every((player) => String(player.playerId).startsWith("rival-")),
+              formation + " opponent XI must use the fixture opponent's actual roster.");
+            assert.equal(opponentXI.map((player) => player.slot).join(","), expectedSlots,
+              formation + " opponent players must be assigned to the matching formation slots.");
+            assert.equal(opponentXI[0].pace, 70, "Opponent attributes must be carried into match players.");
+          });
+          const fallbackOpponentXI = buildOpponentXI("rival");
+          assert.equal(fallbackOpponentXI.map((player) => player.slot).join(","),
+            formationSlots["4-3-3"], "Unknown manager shapes must use a supported 4-3-3 fallback.");
+          assert.equal(buildOpponentXI("rival", "4-4-2").map((player) => player.slot).join(","),
+            formationSlots["4-3-3"], "AI clubs must not fall back to a 4-4-2 lineup.");
+          assert.equal(buildOpponentXI("unknown-club"), null,
+            "A missing opponent roster must safely fall back instead of creating a partial XI.");
+          assert.ok(html.includes('awayFormation: opponentTacticalPlan.formation'),
+            "Opponent formation must match the generated opponent lineup.");
+          assert.ok(html.includes("buildCareerOpponentMatchPlayers(opponentClubId, preferredOpponentFormation)"),
+            "The opponent XI must be generated from the assigned manager's formation.");
+          assert.ok(html.includes("awayPlayers: opponentStartingXI || undefined"),
+            "The real opponent XI must be passed to the match engine.");
+          console.log("OPPONENT LINEUP TEST PASSED: eleven unique fixture-club players mapped to all four AI formations without 4-4-2.");
 
 
           assert.ok(html.includes('canvas.addEventListener("pointerup", handleCanvasPlayerTap)'), "Android touch input must use Pointer Events.");
