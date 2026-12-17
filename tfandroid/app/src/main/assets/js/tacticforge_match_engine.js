@@ -3104,6 +3104,12 @@
     if(this.replayHistory.length>36)this.replayHistory.shift();
     return true;
   };
+  function tfGetElapsedMatchMinute(match) {
+    var seconds = Number(match && match.matchSeconds);
+    if (isFinite(seconds)) return clamp(Math.floor(seconds / 60), 0, 90);
+    var displayedMinute = match && typeof match.getMinute === "function" ? Number(match.getMinute()) || 0 : 0;
+    return clamp(Math.round(displayedMinute) - 1, 0, 90);
+  }
   var tfOriginalCreateTeamsWithMatchStats=MatchEngine.prototype.createTeams;
   MatchEngine.prototype.createTeams=function(homePlayers,awayPlayers){
     tfOriginalCreateTeamsWithMatchStats.call(this,homePlayers,awayPlayers);
@@ -3122,7 +3128,7 @@
           return p.side===side && p.playerId !== undefined && String(p.playerId)===String(incoming.playerId);
         }) : null;
     var outgoingRecord=(this.matchPlayers||[]).find(function(p){return p.side===side&&p.id===outgoingId;});
-    var substitutionMinute=typeof this.getMinute==="function"?Number(this.getMinute())||0:0;
+    var substitutionMinute=tfGetElapsedMatchMinute(this);
     var changed=tfOriginalSubstituteForMatchStats.call(this,side,outgoingId,incoming);
     if(!changed)return changed;
     if(outgoingRecord&&outgoingRecord.matchExitMinute===null)outgoingRecord.matchExitMinute=substitutionMinute;
@@ -3150,7 +3156,7 @@
   MatchEngine.prototype.getSnapshot=function(){
     var snapshot=tfOriginalGetSnapshotWithPlayerStats.call(this);
     var roster=Array.isArray(this.matchPlayers)?this.matchPlayers:this.players;
-    var currentMatchMinute=typeof this.getMinute==="function"?Number(this.getMinute())||0:Math.round((Number(this.matchSeconds)||0)/Math.max(1,Number(this.durationSeconds)||90)*90);
+    var currentMatchMinute=tfGetElapsedMatchMinute(this);
     snapshot.playerStats=roster.map(function(player){
       var s=tfEnsurePlayerMatchStats(player);
       var rating=clamp(6+s.goals*1.6+s.assists+s.shotsOnTarget*.08+s.completedPasses*.006+

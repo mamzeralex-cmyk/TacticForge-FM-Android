@@ -71,17 +71,12 @@ function ensurePlayerDynamics(player){
 function recoverPlayerDynamics(player,date){
   if(!player||!date)return false;ensurePlayerDynamics(player);
   if(player.lastRecoveryDate===date)return false;
-  if(player.lastMatchDate===date){player.lastRecoveryDate=date;return false;}
-  if(player.lastTrainingDate===date){
-    player.condition=clamp(Math.round(Number(player.condition)+1.4),45,100);
-    player.fatigue=clamp(Math.round(Number(player.fatigue)-1.5),0,100);
-  }else{
-    player.condition=clamp(Math.round(Number(player.condition)+(Number(player.fatigue)>45?5.5:7.5)),45,100);
-    player.fatigue=clamp(Math.round(Number(player.fatigue)-12),0,100);
-    const lastActive=[player.lastTrainingDate,player.lastMatchDate].filter(Boolean).sort().pop();
-    if(lastActive){const gap=(Date.parse(date+"T12:00:00Z")-Date.parse(lastActive+"T12:00:00Z"))/DAY;
-      if(Number.isFinite(gap)&&gap>6)player.sharpness=clamp(Math.round(Number(player.sharpness)-.25),20,100);}
-  }
+  if(player.lastMatchDate===date||player.lastTrainingDate===date){player.lastRecoveryDate=date;return false;}
+  player.condition=clamp(Math.round(Number(player.condition)+(Number(player.fatigue)>45?5.5:7.5)),45,100);
+  player.fatigue=clamp(Math.round(Number(player.fatigue)-12),0,100);
+  const lastActive=[player.lastTrainingDate,player.lastMatchDate].filter(Boolean).sort().pop();
+  if(lastActive){const gap=(Date.parse(date+"T12:00:00Z")-Date.parse(lastActive+"T12:00:00Z"))/DAY;
+    if(Number.isFinite(gap)&&gap>6)player.sharpness=clamp(Math.round(Number(player.sharpness)-.25),20,100);}
   player.lastRecoveryDate=date;return true;
 }
 function applyPlayerMatchProgress(player,row,result,date,fixtureId){
@@ -776,7 +771,7 @@ worldNewsAdd({id:'season-'+nextYear,date:state.date,type:'season',category:'НО
   summary:'Во всех '+W.leagues.length+' чемпионатах начинается новый сезон. Клубы обновляют составы и готовятся к борьбе за трофеи.'});
 // Annual aging, development, retirement and new youth generation.
 for(let p of state.players){p.age++;if(p.age<28&&p.ca<p.pa&&rand(hash(p.id+nextYear))>.53){p.ca=Math.min(p.pa,p.ca+1);for(const k of Object.keys(p.attributes||{}))if(rand(hash(p.id+k+nextYear))>.97)p.attributes[k]=Math.min(20,p.attributes[k]+1)}if(p.age>=38||(p.age>=35&&rand(hash(p.id+nextYear+'retire'))>.72))p.retired=true;}
-state.players=state.players.filter(p=>!p.retired);for(const c of W.clubs){let current=state.players.filter(p=>p.clubId===c.id);let n=Math.max(0,25-current.length);for(let i=0;i<n;i++)state.players.push(seededPlayer(c,i,nextYear));}
+state.players=state.players.filter(p=>!p.retired);for(const c of W.clubs){let current=state.players.filter(p=>p.clubId===c.id);let n=Math.max(0,25-current.length);for(let i=0;i<n;i++){const youth=seededPlayer(c,i,nextYear);ensurePlayerDynamics(youth);state.players.push(youth);}}
 state.calendarNotes.push({date:`${nextYear}-07-01`,text:`Начался сезон ${nextYear}/${nextYear+1}. Молодые футболисты пополнили клубы.`});}
 const TRAINING_FOCUSES={
   technical:{label:'Техника',keys:['passing','dribbling','firstTouch','technique']},
@@ -900,8 +895,13 @@ function processTraining(date){
     const focus=individual&&individual!=='team'&&TRAINING_FOCUSES[individual]?individual:teamFocus;
     const focusData=TRAINING_FOCUSES[focus]||TRAINING_FOCUSES.tactical,recoveryFocus=focus==='recovery';
     const workload=workloadBase*(recoveryFocus ? 0.30 : 1)*(player.lastMatchDate===date ? 0.6 : 1);
-    player.fatigue=clamp(Math.round(Number(player.fatigue)+workload),0,100);
-    player.condition=clamp(Math.round(Number(player.condition)-workload*.13),45,100);
+    if(recoveryFocus){
+      player.fatigue=clamp(Math.round(Number(player.fatigue)-5),0,100);
+      player.condition=clamp(Math.round(Number(player.condition)+2),45,100);
+    }else{
+      player.fatigue=clamp(Math.round(Number(player.fatigue)+workload),0,100);
+      player.condition=clamp(Math.round(Number(player.condition)-workload*.42),45,100);
+    }
     player.sharpness=clamp(Math.round(Number(player.sharpness)+(recoveryFocus ? 0.25 : (focus==='tactical' ? 0.9 : 0.55))),20,100);
     player.lastTrainingDate=date;participants++;
     if(Number(player.age)>=31||Number(player.ca)>=Number(player.pa))continue;
