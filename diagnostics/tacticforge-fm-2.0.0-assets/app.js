@@ -2173,6 +2173,9 @@ function tfTransferAcceptIncoming(id){
   ensureTransferState();
   const offer=state.transferOffers.find(function(item){return item.id===id&&item.status==='incoming';});
   if(!offer)return;
+  if(!tfTransferWindowOpenForDate(state.date)){
+    tfTransferFeedback('Трансферное окно закрыто. Предложение ИИ больше нельзя принять.','warning');return;
+  }
   const player=state.players.find(function(item){return item.id===offer.playerId;});
   const buyer=clubById.get(offer.fromClubId);
   if(!player||player.clubId!==state.managedClubId||!buyer||player.loanParentClubId){
