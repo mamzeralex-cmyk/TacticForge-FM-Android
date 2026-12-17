@@ -189,10 +189,50 @@ function ensureLeagueScheduleState(target){
  target.leagueScheduleVersion=4;
  return true;
 }
+const CLUB_MANAGER_STYLES = [
+ {id:"possession",name:"Контроль мяча",philosophy:"Разыгрывать мяч через короткий пас, создавать свободные зоны и управлять темпом.",formation:"4-3-3",mentality:"balanced",
+  instructions:{shape:{width:"wide",tempo:"medium",passing:"short",buildUp:"patient",creativity:"expressive"},defence:{press:"high",line:"high",block:"low",tackling:"normal"},attack:{finalThird:"work",overlap:"both",counter:"off",passIntoSpace:false,dribbling:"more"}}},
+ {id:"gegenpress",name:"Контрпрессинг",philosophy:"Мгновенно возвращать мяч после потери и атаковать до того, как соперник перестроится.",formation:"4-2-3-1",mentality:"attacking",
+  instructions:{shape:{width:"wide",tempo:"high",passing:"short",buildUp:"quick",creativity:"expressive"},defence:{press:"high",line:"high",block:"low",tackling:"aggressive"},attack:{finalThird:"early",overlap:"both",counter:"on",passIntoSpace:true,dribbling:"more"}}},
+ {id:"low-block",name:"Низкий блок и контратаки",philosophy:"Сохранять компактность, закрывать центр и быстро выходить в свободное пространство.",formation:"4-1-4-1",mentality:"defensive",
+  instructions:{shape:{width:"narrow",tempo:"medium",passing:"direct",buildUp:"quick",creativity:"disciplined"},defence:{press:"low",line:"deep",block:"high",tackling:"normal"},attack:{finalThird:"early",overlap:"none",counter:"on",passIntoSpace:true,dribbling:"less"}}},
+ {id:"wing-play",name:"Фланговая игра",philosophy:"Растягивать оборону шириной, подключать фланговых защитников и создавать численное преимущество у бровки.",formation:"3-4-2-1",mentality:"balanced",
+  instructions:{shape:{width:"wide",tempo:"high",passing:"direct",buildUp:"quick",creativity:"expressive"},defence:{press:"medium",line:"standard",block:"low",tackling:"normal"},attack:{finalThird:"work",overlap:"both",counter:"on",passIntoSpace:true,dribbling:"more"}}},
+ {id:"vertical",name:"Вертикальный футбол",philosophy:"Быстро доставлять мяч вперёд, атаковать пространство и ускорять переходы.",formation:"4-3-3",mentality:"attacking",
+  instructions:{shape:{width:"wide",tempo:"high",passing:"direct",buildUp:"quick",creativity:"disciplined"},defence:{press:"medium",line:"high",block:"low",tackling:"normal"},attack:{finalThird:"early",overlap:"both",counter:"on",passIntoSpace:true,dribbling:"more"}}},
+ {id:"compact-control",name:"Компактный контроль",philosophy:"Держать короткие расстояния между линиями, безопасно владеть мячом и контролировать центр.",formation:"4-2-3-1",mentality:"balanced",
+  instructions:{shape:{width:"narrow",tempo:"medium",passing:"short",buildUp:"patient",creativity:"disciplined"},defence:{press:"medium",line:"standard",block:"high",tackling:"normal"},attack:{finalThird:"work",overlap:"one",counter:"off",passIntoSpace:false,dribbling:"less"}}},
+ {id:"high-press",name:"Высокий прессинг",philosophy:"Встречать соперника высоко, навязывать борьбу и вынуждать ошибаться при выходе из обороны.",formation:"4-1-4-1",mentality:"attacking",
+  instructions:{shape:{width:"wide",tempo:"high",passing:"short",buildUp:"quick",creativity:"disciplined"},defence:{press:"high",line:"high",block:"low",tackling:"aggressive"},attack:{finalThird:"early",overlap:"one",counter:"on",passIntoSpace:true,dribbling:"less"}}},
+ {id:"fluid-attack",name:"Подвижная атака",philosophy:"Использовать ротации между атакующими полузащитниками, перегружать зоны и менять направление атаки.",formation:"3-4-2-1",mentality:"attacking",
+  instructions:{shape:{width:"wide",tempo:"high",passing:"short",buildUp:"patient",creativity:"expressive"},defence:{press:"medium",line:"high",block:"low",tackling:"normal"},attack:{finalThird:"work",overlap:"both",counter:"on",passIntoSpace:true,dribbling:"more"}}}
+];
+function ensureClubManagerData(target){
+ if(!target)return false;
+ if(!target.managers||typeof target.managers!=="object"||Array.isArray(target.managers))target.managers={};
+ const firstNames=["Marco","Thomas","Daniel","Miguel","Luca","Andre","Martin","David","Rafael","Oliver","Stefan","Nicolas","Patrick","Javier","Matteo","Alexander"];
+ const surnames=["Keller","Moreau","Bellini","Silva","Schneider","Martin","Romero","Fischer","Costa","Weber","Laurent","Muller"];
+ (W.clubs||[]).forEach(function(club,index){
+  if(!club||!club.id)return;
+  const current=target.managers[club.id];
+  if(current&&current.name&&current.styleId&&current.formation&&current.formation!=="4-4-2"&&current.instructions)return;
+  const style=CLUB_MANAGER_STYLES[index%CLUB_MANAGER_STYLES.length];
+  const name=firstNames[index%firstNames.length]+" "+surnames[Math.floor(index/firstNames.length)%surnames.length];
+  target.managers[club.id]={
+   id:"manager-"+club.id,name:name,clubId:club.id,
+   styleId:style.id,styleName:style.name,philosophy:style.philosophy,
+   formation:style.formation,mentality:style.mentality,
+   instructions:JSON.parse(JSON.stringify(style.instructions)),
+   ability:Math.max(58,Math.min(92,Math.round(Number(club.reputation||club.strength||70)*0.72+18+(hash(String(club.id)+":manager-ability")%9)-4))),
+   experience:4+(hash(String(club.id)+":manager-experience")%24)
+  };
+ });
+ return true;
+}
 function blankStats(){return{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}}
 function makeStandings(){let o={};for(const l of W.leagues){o[l.id]={};for(const c of W.clubs.filter(x=>x.leagueId===l.id))o[l.id][c.id]=blankStats()}return o}
 function makeInitial(){let players=[];for(const c of W.clubs)for(let i=0;i<25;i++)players.push(seededPlayer(c,i));for(const p of W.verifiedPlayers){let c=[...clubByName.values()].find(x=>x.name===p.clubName);if(!c)continue;let existing=players.findIndex(x=>x.clubId===c.id&&x.primaryPosition===p.primaryPosition);let attrs={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attrs[k]=clamp(Math.round(p.ca/10+((i*7)%5)-3),0,20));players[existing]={...players[existing],...p,clubId:c.id,clubName:c.name,group:p.primaryPosition==='ST'?'FW':'MF',attributes:attrs,weeklyWage:Math.round(p.ca*p.ca*8+200),marketValue:Math.round(p.ca*p.ca*1150),contractUntil:'2029-06-30',isReal:true,source:p.source,listed:false};}
-completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30'};ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
+completePlayerProfiles(players);let leagueSchedules={};for(const l of W.leagues)leagueSchedules[l.id]=makeSchedule(l,'2026-07-01');let startClub=clubByName.get('Arsenal')||W.clubs[0];let state={schema:2,version:'2.0.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:150000000,week:1,lastProcessedDate:'2026-06-30',managers:{}};ensureClubManagerData(state);ensureNationalCupState(state);ensureContinentalCupState(state);return state;}
 function ensureWorldClubData(target){
  if(!target||!Array.isArray(target.players))return false;
  target.clubs=W.clubs;
@@ -209,7 +249,7 @@ function ensureWorldClubData(target){
  completePlayerProfiles(target.players);
  return true;
 }
-let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
+let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureClubManagerData(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
 state=safeLoad();
 function financePreviousMonth(month){
   const parts=String(month||state.date).slice(0,7).split('-').map(Number);
@@ -1184,7 +1224,14 @@ function renderHome(){
   }
   renderWorldNews();
 }
-function renderClubs(){let f=$('leagueFilter').value||'all',q=$('clubSearch').value.toLowerCase();$('clubsGrid').innerHTML=W.clubs.filter(c=>(f==='all'||c.leagueId===f)&&[c.name,c.shortName,c.city,c.stadium,c.country].join(' ').toLowerCase().includes(q)).map(c=>`<article class="club"><strong>${esc(c.name)}</strong><small>${esc(c.city)}, ${esc(c.country)}</small><small>🏟 ${esc(c.stadium)}</small><span class="pill">${esc(c.league)}</span><span class="pill">Сила ${c.strength}</span>${c.continentalOnly?'<button class="secondary" disabled style="width:100%;margin-top:8px">Только еврокубки</button>':`<button class="secondary" data-take="${c.id}" style="width:100%;margin-top:8px">Выбрать клуб</button>`}</article>`).join('')||'<div class="empty">Клубы не найдены.</div>';document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{state.managedClubId=b.dataset.take;save();renderAll();showPage('home')})}
+function renderClubs(){
+ let f=$('leagueFilter').value||'all',q=$('clubSearch').value.toLowerCase(),managers=state.managers||{};
+ $('clubsGrid').innerHTML=W.clubs.filter(c=>(f==='all'||c.leagueId===f)&&[c.name,c.shortName,c.city,c.stadium,c.country].join(' ').toLowerCase().includes(q)).map(c=>{
+  const manager=managers[c.id];
+  return '<article class="club"><strong>'+esc(c.name)+'</strong><small>'+esc(c.city)+', '+esc(c.country)+'</small><small>🏟 '+esc(c.stadium)+'</small><small>👔 Менеджер: '+esc(manager?manager.name:'—')+'</small><small>Стиль: '+esc(manager?manager.styleName:'—')+' · '+esc(manager?manager.formation:'')+'</small><span class="pill">'+esc(c.league)+'</span><span class="pill">Сила '+c.strength+'</span>'+(c.continentalOnly?'<button class="secondary" disabled style="width:100%;margin-top:8px">Только еврокубки</button>':'<button class="secondary" data-take="'+c.id+'" style="width:100%;margin-top:8px">Выбрать клуб</button>')+'</article>';
+ }).join('')||'<div class="empty">Клубы не найдены.</div>';
+ document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{state.managedClubId=b.dataset.take;save();renderAll();showPage('home')});
+}
 function renderPlayers(){let filter=$('playerClubFilter').value,q=$('playerSearch').value.toLowerCase(),club=state.managedClubId;let arr=state.players.filter(p=>(filter==='all'||p.clubId===club)&&[p.name,p.nationality,p.primaryPosition,p.clubName].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.ca-a.ca);$('playerCount').textContent=`Показано ${arr.length.toLocaleString('ru-RU')} из ${state.players.length.toLocaleString('ru-RU')} записей.`;$('playersGrid').innerHTML=arr.slice(0,180).map(p=>`<article class="playercard"><strong>${p.isReal?'✓ ':''}${esc(p.name)}</strong><small class="muted">${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</small><div class="stats"><div class="stat"><b>${p.ca}</b><small>CA</small></div><div class="stat"><b>${p.pa}</b><small>PA</small></div><div class="stat"><b>${esc(p.primaryPosition)}</b><small>Позиция</small></div><div class="stat"><b>${(p.marketValue/1000000).toFixed(1)}м</b><small>€</small></div><div class="stat"><b>${fmtDate(p.contractUntil)}</b><small>Контракт</small></div></div>${p.isReal?`<small class="good">Проверенная запись · ${esc(p.source)}</small>`:'<small class="muted">Сгенерированный игрок мира</small>'}<button class="secondary" data-player="${p.id}" style="width:100%;margin-top:8px">Профиль</button></article>`).join('')||'<div class="empty">Футболисты не найдены.</div>';document.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>playerProfile(b.dataset.player));}
 function playerProfile(id){let p=state.players.find(x=>x.id===id);if(!p)return;modal(`<h3>${p.isReal?'✓ ':''}${esc(p.name)}</h3><p>${esc(p.clubName)} · ${esc(p.nationality)} · ${p.age} лет</p><p>Позиции: ${p.positions.join(' / ')}</p><p>CA ${p.ca} · PA ${p.pa} · Стоимость €${Math.round(p.marketValue).toLocaleString('ru-RU')}</p><p>Контракт до ${fmtDate(p.contractUntil)}</p><p class="muted">Источник: ${esc(p.source||'Генератор игрового мира')}</p>`)}
 let calendarMonth=(/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||''))?String(state.date).slice(0,7):'2026-07'),calendarSelectedDate='',calendarMonthManuallyChanged=false;

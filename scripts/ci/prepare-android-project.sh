@@ -7130,7 +7130,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     });
   }
 
-  function buildOpponentMatchTactics(opponentPlayers, managerPlayers) {
+  function buildOpponentMatchTactics(opponentPlayers, managerPlayers, opponentManager) {
     function average(players, key, fallback) {
       if (!Array.isArray(players) || !players.length) return fallback;
       var total = 0, count = 0;
@@ -7151,31 +7151,48 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var relativeStrength = opponentRating - managerRating;
     var isStronger = relativeStrength >= 4;
     var isWeaker = relativeStrength <= -4;
-    var mentality = isStronger ? "attacking" : (isWeaker ? "defensive" : "balanced");
-    return {
-      mentality: mentality,
-      instructions: {
-        shape: {
-          width: pace >= 76 ? "wide" : "narrow",
-          tempo: pace + passing >= 150 ? "high" : "medium",
-          passing: passing >= 78 ? "short" : "direct",
-          buildUp: pace >= 75 ? "quick" : "patient",
-          creativity: vision + decisions >= 150 ? "expressive" : "disciplined"
-        },
-        defence: {
-          press: isStronger ? "high" : "medium",
-          line: isStronger ? "high" : (isWeaker ? "deep" : "standard"),
-          block: isWeaker ? "high" : "low",
-          tackling: isStronger && decisions >= 76 ? "aggressive" : "normal"
-        },
-        attack: {
-          finalThird: shooting >= 76 ? "early" : "work",
-          overlap: pace >= 74 ? "both" : "none",
-          counter: "on",
-          passIntoSpace: pace >= 72,
-          dribbling: dribbling >= 77 ? "more" : "less"
-        }
+    var profile = opponentManager && typeof opponentManager === "object" ? opponentManager : null;
+    var supportedFormations = ["4-3-3", "4-2-3-1", "3-4-2-1", "4-1-4-1"];
+    var formation = profile && supportedFormations.indexOf(profile.formation) >= 0
+      ? profile.formation : "4-3-3";
+    var mentality = profile && ["attacking", "balanced", "defensive"].indexOf(profile.mentality) >= 0
+      ? profile.mentality : (isStronger ? "attacking" : (isWeaker ? "defensive" : "balanced"));
+    if (profile && mentality === "balanced") {
+      if (isStronger) mentality = "attacking";
+      else if (isWeaker) mentality = "defensive";
+    }
+    var defaultInstructions = {
+      shape: {
+        width: pace >= 76 ? "wide" : "narrow",
+        tempo: pace + passing >= 150 ? "high" : "medium",
+        passing: passing >= 78 ? "short" : "direct",
+        buildUp: pace >= 75 ? "quick" : "patient",
+        creativity: vision + decisions >= 150 ? "expressive" : "disciplined"
       },
+      defence: {
+        press: isStronger ? "high" : "medium",
+        line: isStronger ? "high" : (isWeaker ? "deep" : "standard"),
+        block: isWeaker ? "high" : "low",
+        tackling: isStronger && decisions >= 76 ? "aggressive" : "normal"
+      },
+      attack: {
+        finalThird: shooting >= 76 ? "early" : "work",
+        overlap: pace >= 74 ? "both" : "none",
+        counter: "on",
+        passIntoSpace: pace >= 72,
+        dribbling: dribbling >= 77 ? "more" : "less"
+      }
+    };
+    var instructions = profile && profile.instructions
+      ? JSON.parse(JSON.stringify(profile.instructions))
+      : defaultInstructions;
+    return {
+      formation: formation,
+      managerName: profile && profile.name ? String(profile.name) : "",
+      styleId: profile && profile.styleId ? String(profile.styleId) : "adaptive",
+      styleName: profile && profile.styleName ? String(profile.styleName) : "Адаптивная тактика",
+      mentality: mentality,
+      instructions: instructions,
       relativeStrength: relativeStrength
     };
   }
@@ -7292,8 +7309,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       ? (currentCareerFixture.managedIsHome === false ? currentCareerFixture.homeId : currentCareerFixture.awayId)
       : null;
     var opponentStartingXI = buildCareerOpponentMatchPlayers(opponentClubId);
-    var opponentTacticalPlan = buildOpponentMatchTactics(opponentStartingXI, managerStartingXI);
     var matchState = window.TFGame && window.TFGame.state;
+    var opponentManager = matchState && matchState.managers ? matchState.managers[opponentClubId] : null;
+    var opponentTacticalPlan = buildOpponentMatchTactics(opponentStartingXI, managerStartingXI, opponentManager);
     var matchClubs = matchState && Array.isArray(matchState.clubs) ? matchState.clubs : [];
     var managerClub = matchClubs.find(function (club) {
       return club && String(club.id) === String(matchState.managedClubId);
@@ -7301,6 +7319,10 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var opponentClub = matchClubs.find(function (club) {
       return club && String(club.id) === String(opponentClubId);
     }) || null;
+    if (opponentTacticalPlan.managerName) {
+      pushLog("Тренер соперника: " + opponentTacticalPlan.managerName + " · " +
+        opponentTacticalPlan.styleName + " · схема " + opponentTacticalPlan.formation);
+    }
     var managerKit = tfGetCareerMatchKit(managerClub);
     var opponentKit = tfGetCareerMatchKit(opponentClub);
     if (tfCareerColorsClash(managerKit.primary, opponentKit.primary)) {
@@ -7313,7 +7335,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       height: canvas.height,
       flipHorizontal: currentCareerFixture && currentCareerFixture.managedIsHome === false,
       homeFormation: selectedFormation,
-      awayFormation: "4-4-2",
+      awayFormation: opponentTacticalPlan.formation,
       homeMentality: selectedMentality,
       awayMentality: opponentTacticalPlan.mentality,
       homeInstructions: selectedInstructions,

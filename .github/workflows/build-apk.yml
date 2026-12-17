@@ -73,6 +73,8 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-uefa-seeds.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json diagnostics/tacticforge-fm-2.0.0-assets/data/world.js diagnostics/tacticforge-fm-2.0.0-assets/index.html
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-continental-cups.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-club-manager-styles.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-club-manager-styles.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-table-cup-navigation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/index.html
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-calendar-matches-only.js
@@ -622,9 +624,35 @@ jobs:
           assert.equal(weakerOpponent.mentality, "defensive", "A weaker opponent must protect space and counter.");
           assert.equal(weakerOpponent.instructions.defence.line, "deep", "A weaker opponent must defend with a deeper line.");
           assert.equal(weakerOpponent.instructions.attack.counter, "on", "A weaker opponent must retain counter-attacking options.");
-          assert.ok(html.includes('awayMentality: opponentTacticalPlan.mentality') &&
+          const possessionManager = {name:"Luca Bellini",styleId:"possession",styleName:"Контроль мяча",
+            formation:"4-3-3",mentality:"balanced",instructions:{shape:{passing:"short",tempo:"medium"},
+              defence:{press:"high",line:"high",block:"low"},attack:{counter:"off",overlap:"both"}}};
+          const lowBlockManager = {name:"Thomas Keller",styleId:"low-block",styleName:"Низкий блок и контратаки",
+            formation:"4-1-4-1",mentality:"defensive",instructions:{shape:{passing:"direct",tempo:"medium"},
+              defence:{press:"low",line:"deep",block:"high"},attack:{counter:"on",overlap:"none"}}};
+          const possessionPlan = opponentTacticsBuilder(
+            Array.from({length:11}, () => ({rating:76,pace:74,passing:82,vision:82,decisions:78,dribbling:78,shooting:76})),
+            Array.from({length:11}, () => ({rating:74,pace:72,passing:72,vision:72,decisions:72,dribbling:72,shooting:72})),
+            possessionManager);
+          const lowBlockPlan = opponentTacticsBuilder(
+            Array.from({length:11}, () => ({rating:76,pace:74,passing:82,vision:82,decisions:78,dribbling:78,shooting:76})),
+            Array.from({length:11}, () => ({rating:74,pace:72,passing:72,vision:72,decisions:72,dribbling:72,shooting:72})),
+            lowBlockManager);
+          assert.equal(possessionPlan.formation, "4-3-3");
+          assert.equal(lowBlockPlan.formation, "4-1-4-1");
+          assert.equal(possessionPlan.managerName, "Luca Bellini");
+          assert.equal(lowBlockPlan.styleName, "Низкий блок и контратаки");
+          assert.notEqual(possessionPlan.instructions.attack.counter, lowBlockPlan.instructions.attack.counter,
+            "Different managers must produce different attacking behaviours.");
+          assert.ok(![strongOpponent.formation, weakerOpponent.formation, possessionPlan.formation, lowBlockPlan.formation].includes("4-4-2"),
+            "The career opponent AI must not fall back to 4-4-2.");
+          assert.ok(html.includes("var opponentManager = matchState && matchState.managers ? matchState.managers[opponentClubId] : null;") &&
+            html.includes("buildOpponentMatchTactics(opponentStartingXI, managerStartingXI, opponentManager)"),
+            "The selected opponent club manager must control its match plan.");
+          assert.ok(html.includes('awayFormation: opponentTacticalPlan.formation') &&
+            html.includes('awayMentality: opponentTacticalPlan.mentality') &&
             html.includes('awayInstructions: opponentTacticalPlan.instructions'),
-            "The opponent tactical plan must be passed into the live match engine.");
+            "The opponent manager formation and instructions must be passed into the live match engine.");
           assert.ok(html.includes('engine.assignInitialPossession(matchCounter % 2 === 0 ? "away" : "home")'),
             "Kickoff possession must alternate across career matches.");
 

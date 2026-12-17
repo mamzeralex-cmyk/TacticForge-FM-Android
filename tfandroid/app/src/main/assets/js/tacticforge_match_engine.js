@@ -199,7 +199,7 @@
         instructions: opts.homeInstructions || null
       },
       away: {
-        formation: FORMATIONS[opts.awayFormation] ? opts.awayFormation : "4-4-2",
+        formation: FORMATIONS[opts.awayFormation] ? opts.awayFormation : "4-3-3",
         mentality: TACTIC_PROFILES[opts.awayMentality] ? opts.awayMentality : "balanced",
         instructions: opts.awayInstructions || null
       }
