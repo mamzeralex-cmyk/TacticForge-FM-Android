@@ -19,7 +19,7 @@ assert.match(app, /function applyScoutedPlayerProfiles\(players\)[\s\S]*?Object\
 assert.match(app, /function completePlayerProfiles\(players\)/, 'The profile migration must exist.');
 assert.match(app, /ensureWorldClubData\(s\);ensureLeagueScheduleState\(s\);ensureNationalCupState\(s\);ensureContinentalCupState\(s\);return s;/, 'World, national cup, and continental cup migrations must run for saved careers.');
 assert.match(app, /function ensureWorldClubData\(target\)[\s\S]*?completePlayerProfiles\(target\.players\)/, 'World migration must also preserve the player-profile migration.');
-assert.match(app, /ensureNationalCupState\(state\);ensureContinentalCupState\(state\);return state;/, 'New careers must initialise both domestic and continental competitions.');
+assert.match(app, /ensureNationalCupState\(state\);\s*ensureContinentalCupState\(state\);\s*return state;/, 'New careers must initialise both domestic and continental competitions.');
 assert.match(app, /function ensureContinentalCupState\(target\)/, 'The continental competition migration must be available for saved careers.');
 assert.match(app, /function ensureNationalCupState\(target\)/, 'The save migration must initialize the original competitions.');
 assert.match(app, /current!==null&&current!==undefined&&current!==''&&Number\.isFinite\(Number\(current\)\)/,
