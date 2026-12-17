@@ -101,3 +101,15 @@
 .tf-player-form-track{margin-top:5px;background:linear-gradient(90deg,rgba(213,110,85,.2) 0 50%,rgba(131,156,177,.18) 50% 100%)}
 .tf-player-form-track i{background:linear-gradient(90deg,#d6a64c,#60c7aa)}
 @media(max-width:600px){.tf-player-dynamics{padding:9px;margin-top:8px}.tf-player-dynamics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tf-player-dynamic{padding:7px}.tf-player-dynamics-foot{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.tf-player-dynamics-head strong{font-size:8px}}
+
+/* Permanent transfers, loans and returns are retained in the player's career profile. */
+.tf-player-transfer-history{margin-top:12px;padding:10px;border:1px solid rgba(112,151,184,.2);border-radius:10px;background:linear-gradient(145deg,rgba(17,38,58,.92),rgba(9,24,39,.94))}
+.tf-player-transfer-history-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.tf-player-transfer-history-head strong{color:#8edbc9;font-size:8px;font-weight:950;letter-spacing:.13em}
+.tf-player-transfer-history-head span{color:#829bb5;font-size:8px}
+.tf-player-transfer-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-top:1px solid rgba(145,170,191,.12)}
+.tf-player-transfer-history-row>div{display:grid;gap:3px;min-width:0}
+.tf-player-transfer-history-row strong{color:#e6f0fb;font-size:9px;overflow-wrap:anywhere}
+.tf-player-transfer-history-row small{color:#8199b2;font-size:8px}
+.tf-player-transfer-history-row>b{flex:0 0 auto;color:#e6c782;font-size:9px}
+@media(max-width:600px){.tf-player-transfer-history{margin-top:8px;padding:8px}.tf-player-transfer-history-row{gap:6px}.tf-player-transfer-history-row strong{font-size:8px}}
