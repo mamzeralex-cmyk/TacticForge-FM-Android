@@ -1637,6 +1637,7 @@ function ensureTransferState(){
     if(!Number.isFinite(Number(state.transferAI.clubBudgets[club.id])))
       state.transferAI.clubBudgets[club.id]=initialBudget(club);
   });
+  tfTransferEnsureScouting();
 }
 
 
