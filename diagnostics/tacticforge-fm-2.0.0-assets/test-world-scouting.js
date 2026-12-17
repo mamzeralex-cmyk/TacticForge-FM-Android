@@ -55,13 +55,13 @@ for(const manager of world.scoutedManagers){
     "A public real manager name must not be exposed in the game database.");
 }
 assert(app.includes("function applyScoutedPlayerProfiles(players)"),"Existing saves must have a player anonymisation migration.");
-assert(app.includes("players[i].isReal===true)players.splice(i,1)"),"Existing real-name player rows must be removed when loading a save.");
+assert(app.includes("players[i].isReal===true||/^real-/i.test")&&app.includes("players.splice(i,1)"),"Existing real-name player rows and legacy real IDs must be removed when loading a save.");
 assert(app.includes("W.scoutedPlayers"),"New and existing saves must use the fictional scouting database.");
-assert(app.includes("scoutedManager:true"),"Existing manager records must be upgraded with scouted aliases.");
+assert(app.includes("scoutedManager:true")&&app.includes("ensureClubManagerData(x);ensureWorldClubData(x)"),"Existing and imported manager records must be upgraded with scouted aliases.");
 assert(app.includes("if(state.players.some(p=>p&&p.isReal===true))"),"The game self-test must reject real-name player records.");
 assert(playerProfile.includes("player.isScoutedStar"),"Detailed player profiles must distinguish fictionalised scouting entries.");
 assert(playerProfile.includes("scoutSnapshot"),"Real-world performance snapshots must be visible separately from game-season statistics.");
-assert(playerProfile.includes("Атрибуты: шкала от 0 до 20"),"The detailed profile must identify 0–20 attributes as scouting grades.");
+assert(playerProfile.includes("attributeGroups")&&playerProfile.includes("attributeGroupMarkup"),"The detailed profile must retain role-based football attribute groups.");
 assert(playerCss.includes(".tf-player-source.scouted"),"Scouted players must have a distinct profile source marker.");
 assert(rankings.includes("worldRank:n(raw.worldRank,0)")&&rankings.includes("coachRating:n(raw.coachRating,0)"),
   "Manager profiles must retain coach world rank and CWR rating.");
