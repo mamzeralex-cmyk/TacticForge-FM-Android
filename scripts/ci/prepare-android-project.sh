@@ -4847,6 +4847,32 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
 
 
+  /* Always-visible exit control; preserve the page that opened the player dossier. */
+  #tfPlayerProfileScreen .tf-player-profile-toolbar {
+    position:sticky !important;
+    top:0 !important;
+    z-index:40 !important;
+    padding:7px 8px !important;
+    border-bottom:1px solid rgba(112,164,196,.22) !important;
+    border-radius:0 0 9px 9px !important;
+    background:rgba(7,18,31,.96) !important;
+    backdrop-filter:blur(12px);
+  }
+  #tfPlayerProfileScreen .tf-player-profile-toolbar button {
+    min-height:40px !important;
+    padding:8px 13px !important;
+    border:1px solid rgba(113,190,218,.48) !important;
+    border-radius:8px !important;
+    background:linear-gradient(120deg,#1d5571,#203e62) !important;
+    color:#f1f8ff !important;
+    font-size:10px !important;
+    font-weight:900 !important;
+    white-space:nowrap !important;
+  }
+  #tfPlayerProfileScreen .tf-player-profile-toolbar button:focus-visible {
+    outline:2px solid #65d8bc !important;
+    outline-offset:2px !important;
+  }
   /* TF_PLAYER_PROFILE_TABS_REMOVED_1: profile content uses one continuous vertical scroll. */
 </style>
 
@@ -8108,46 +8134,96 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (backBottom) backBottom.addEventListener("click", tfClosePlayerProfile);
   }
 
+  var tfPlayerProfileReturnPage = "squad";
+  var tfPlayerProfileReturnWindowY = 0;
+  var tfPlayerProfileReturnMainY = 0;
   var tfPlayerProfileRankingReturn = false;
-  window.TFOpenPlayerProfileFromRankings = function (playerId) {
+
+  function tfPlayerProfileReturnLabel(page) {
+    var labels = {
+      home: "обзору", clubs: "клубам", squad: "составу", training: "тренировкам",
+      calendar: "календарю", table: "таблице", transfers: "трансферам",
+      finance: "финансам", save: "сохранению", rankings: "рейтингу",
+      inbox: "сообщениям", manager: "менеджеру", tactics: "тактике"
+    };
+    return labels[page] || "предыдущему разделу";
+  }
+
+  window.TFOpenPlayerProfileFromPage = function (playerId, returnPage) {
     var api = window.TFGame;
     if (!tfSquadPage || !tfPlayerGrid || !api || typeof api.getPlayer !== "function" || !api.getPlayer(playerId)) return false;
-    tfPlayerProfileRankingReturn = true;
+    var activePage = document.querySelector(".page.active");
+    var activeName = activePage && activePage.id.indexOf("page-") === 0
+      ? activePage.id.slice(5) : "squad";
+    var requestedPage = String(returnPage || activeName || "squad");
+    if (!document.getElementById("page-" + requestedPage)) requestedPage = "squad";
+    var mainScroll = document.querySelector(".layout main");
+
+    tfPlayerProfileReturnPage = requestedPage;
+    tfPlayerProfileReturnWindowY = window.scrollY || 0;
+    tfPlayerProfileReturnMainY = mainScroll ? mainScroll.scrollTop : 0;
+    tfPlayerProfileRankingReturn = requestedPage === "rankings";
+
     Array.prototype.forEach.call(document.querySelectorAll(".page"), function (item) {
       item.classList.toggle("active", item === tfSquadPage);
     });
     Array.prototype.forEach.call(document.querySelectorAll(".nav button[data-page]"), function (item) {
       item.classList.toggle("active", item.getAttribute("data-page") === "squad");
     });
+    if (mainScroll) mainScroll.scrollTop = 0;
+    window.scrollTo(0, 0);
+
+    tfUpdateSquadHeading();
     tfRenderPlayerProfile(playerId);
-    if (tfPlayerProfileRankingReturn) {
-      ["tfPlayerProfileBack", "tfPlayerProfileBackBottom"].forEach(function (id) {
-        var backButton = document.getElementById(id);
-        if (backButton) backButton.textContent = "← Вернуться к рейтингу";
-      });
-    }
+    var backLabel = "← Назад к " + tfPlayerProfileReturnLabel(requestedPage);
+    ["tfPlayerProfileBack", "tfPlayerProfileBackBottom"].forEach(function (id) {
+      var backButton = document.getElementById(id);
+      if (backButton) {
+        backButton.textContent = backLabel;
+        backButton.setAttribute("aria-label", backLabel);
+      }
+    });
     return !!(tfPlayerProfileScreen && tfPlayerProfileScreen.classList.contains("open"));
   };
 
-  function tfClosePlayerProfile() {
+  window.TFOpenPlayerProfileFromRankings = function (playerId) {
+    return window.TFOpenPlayerProfileFromPage(playerId, "rankings");
+  };
+
+  function tfClosePlayerProfile(restoreOrigin) {
+    if (typeof restoreOrigin === "undefined") restoreOrigin = true;
     if (tfPlayerProfileScreen) tfPlayerProfileScreen.classList.remove("open");
     if (tfPlayerListPanel) tfPlayerListPanel.classList.remove("tf-player-list-hidden");
-    window.scrollTo(0, tfSquadScrollY);
+    if (!restoreOrigin) return;
+
+    var returnPage = document.getElementById("page-" + tfPlayerProfileReturnPage) || tfSquadPage;
+    Array.prototype.forEach.call(document.querySelectorAll(".page"), function (item) {
+      item.classList.toggle("active", item === returnPage);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".nav button[data-page]"), function (item) {
+      item.classList.toggle("active", item.getAttribute("data-page") === tfPlayerProfileReturnPage);
+    });
+
+    var mainScroll = document.querySelector(".layout main");
+    if (mainScroll) mainScroll.scrollTop = tfPlayerProfileReturnMainY;
+    window.scrollTo(0, tfPlayerProfileReturnWindowY);
+
     if (tfPlayerProfileRankingReturn) {
       tfPlayerProfileRankingReturn = false;
-      var rankingPage = document.getElementById("page-rankings");
-      if (rankingPage) {
-        Array.prototype.forEach.call(document.querySelectorAll(".page"), function (item) {
-          item.classList.toggle("active", item === rankingPage);
-        });
-        Array.prototype.forEach.call(document.querySelectorAll(".nav button[data-page]"), function (item) {
-          item.classList.toggle("active", item.getAttribute("data-page") === "rankings");
-        });
-        window.scrollTo(0, 0);
-        if (window.TFRankings && typeof window.TFRankings.render === "function") window.TFRankings.render();
-      }
+      if (window.TFRankings && typeof window.TFRankings.render === "function") window.TFRankings.render();
     }
   }
+
+  window.TFClosePlayerProfile = function (restoreOrigin) {
+    tfClosePlayerProfile(restoreOrigin !== false);
+  };
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && tfPlayerProfileScreen && tfPlayerProfileScreen.classList.contains("open")) {
+      event.preventDefault();
+      tfClosePlayerProfile(true);
+    }
+  });
 
   function tfBindSquadCards() {
     if (!tfPlayerGrid || tfPlayerGrid._tfProfileBound) return;
