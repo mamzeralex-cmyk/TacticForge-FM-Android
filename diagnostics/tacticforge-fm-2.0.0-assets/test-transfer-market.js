@@ -69,7 +69,7 @@ const context=vm.createContext({
   weeklyWage:Math.max(100,Math.round((ca*ca*8+200)*wageAge*(.96+Math.min(20,gap)*.004)*(.90+rep/650)))};
  },
  myClub:()=>clubs.find(c=>c.id===state.managedClubId),financePayroll:()=>({weekly:340000,monthly:1473333}),
- refreshPlayerMarketValue:player=>{const club=clubs.find(c=>c.id===player.clubId)||null;player.marketValue=estimatePlayerFinancials(player.ca,player.pa,player.age,club).marketValue;return player.marketValue;},
+ refreshPlayerMarketValue:player=>{const club=clubs.find(c=>c.id===player.clubId)||null;player.marketValue=context.estimatePlayerFinancials(player.ca,player.pa,player.age,club).marketValue;return player.marketValue;},
  financePost:(date,category,description,amount)=>finance.push({date,category,description,amount}),
  worldNewsAdd:item=>news.push(item),save:()=>true,renderTransfers:()=>{},tfTransferFeedback:()=>{},
  fmtDate:value=>String(value),seasonLabel:()=> '2026/27',isWindowOpen:()=>true,
