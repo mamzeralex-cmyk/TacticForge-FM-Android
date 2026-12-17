@@ -116,7 +116,7 @@ function applyPlayerMatchProgress(player,row,result,date,fixtureId){
       if(eligible.length){
         const index=Math.min(eligible.length-1,Math.floor(rand(hash(String(player.id)+":"+date+":"+String(fixtureId||"match")+":match-growth"))*eligible.length));
         const key=eligible[index];player.attributes[key]=clamp(Number(player.attributes[key])+1,0,20);
-        player.ca=Math.min(pa,ca+1);player.matchXP-=1;
+        player.ca=Math.min(pa,ca+1);player.matchXP-=1;refreshPlayerMarketValue(player);
       }
     }
   }
@@ -205,6 +205,7 @@ function completePlayerProfiles(players){
     }
     if(!player.seasonStats||typeof player.seasonStats!=='object')player.seasonStats={appearances:0,goals:0,assists:0,xG:0,xA:0,averageRating:null};
     ensurePlayerDynamics(player);
+    refreshPlayerMarketValue(player);
   });
 }
 
@@ -228,6 +229,13 @@ function estimatePlayerFinancials(caValue,paValue,ageValue,club){
 
 function seededPlayer(club,index,seasonYear=2026){let seed=club.id.split('').reduce((s,c)=>s+c.charCodeAt(0),0)*991+index*71+seasonYear*13;let age=16+Math.floor(rand(seed)*19),pos=posSets[Math.floor(rand(seed+1)*posSets.length)],base=club.strength-10+rand(seed+2)*22,ca=clamp(Math.round(base+(rand(seed+3)-.5)*16),52,club.tier===1?174:150),pa=clamp(ca+Math.round(rand(seed+4)*48),ca,195);let attr={};PLAYER_ATTRIBUTE_KEYS.forEach((k,i)=>attr[k]=clamp(Math.round(ca/10+rand(seed+i+8)*5-4),0,20));let primary=pos[0],financials=estimatePlayerFinancials(ca,pa,age,club);return{id:`gen-${club.id}-${seasonYear}-${index}`,name:firstNames[Math.floor(rand(seed+5)*firstNames.length)]+' '+surnames[Math.floor(rand(seed+6)*surnames.length)],clubId:club.id,clubName:club.name,age,nationality:(nations[club.countryCode]||['Иностранный игрок'])[Math.floor(rand(seed+7)*(nations[club.countryCode]||['Иностранный игрок']).length)],positions:pos,primaryPosition:primary,group:primary==='GK'?'GK':(['CB','RB','LB','RWB','LWB'].includes(primary)?'DF':(['ST','CF','LW','RW'].includes(primary)?'FW':'MF')),ca,pa,attributes:attr,weeklyWage:financials.weeklyWage,marketValue:financials.marketValue,contractUntil:`${seasonYear+1+Math.floor(rand(seed+9)*4)}-06-30`,trainingXP:0,source:'generated',isReal:false,listed:rand(seed+10)>.88};}
 const clubById=new Map(W.clubs.map(c=>[c.id,c]));const clubByName=new Map(W.clubs.map(c=>[c.name,c]));
+function refreshPlayerMarketValue(player){
+  if(!player)return 0;
+  const club=clubById.get(player.clubId)||null;
+  const financials=estimatePlayerFinancials(player.ca,player.pa,player.age,club);
+  player.marketValue=financials.marketValue;
+  return player.marketValue;
+}
 function leagueScheduleBreak(date,countryCode,seasonYear){
  const year=Number(seasonYear)||Number(date.slice(0,4));
  const fixed=[[year+"-09-21",year+"-10-06"],[year+"-11-09",year+"-11-17"],[(year+1)+"-03-22",(year+1)+"-03-30"]];
@@ -771,7 +779,7 @@ worldNewsAdd({id:'season-'+nextYear,date:state.date,type:'season',category:'НО
   title:'Стартовал сезон '+nextYear+'/'+String(nextYear+1).slice(-2),
   summary:'Во всех '+W.leagues.length+' чемпионатах начинается новый сезон. Клубы обновляют составы и готовятся к борьбе за трофеи.'});
 // Annual aging, development, retirement and new youth generation.
-for(let p of state.players){p.age++;if(p.age<28&&p.ca<p.pa&&rand(hash(p.id+nextYear))>.53){p.ca=Math.min(p.pa,p.ca+1);for(const k of Object.keys(p.attributes||{}))if(rand(hash(p.id+k+nextYear))>.97)p.attributes[k]=Math.min(20,p.attributes[k]+1)}if(p.age>=38||(p.age>=35&&rand(hash(p.id+nextYear+'retire'))>.72))p.retired=true;}
+for(let p of state.players){p.age++;if(p.age<28&&p.ca<p.pa&&rand(hash(p.id+nextYear))>.53){p.ca=Math.min(p.pa,p.ca+1);for(const k of Object.keys(p.attributes||{}))if(rand(hash(p.id+k+nextYear))>.97)p.attributes[k]=Math.min(20,p.attributes[k]+1)}if(p.age>=38||(p.age>=35&&rand(hash(p.id+nextYear+'retire'))>.72))p.retired=true;refreshPlayerMarketValue(p);}
 state.players=state.players.filter(p=>!p.retired);for(const c of W.clubs){let current=state.players.filter(p=>p.clubId===c.id);let n=Math.max(0,25-current.length);for(let i=0;i<n;i++){const youth=seededPlayer(c,i,nextYear);ensurePlayerDynamics(youth);state.players.push(youth);}}
 state.calendarNotes.push({date:`${nextYear}-07-01`,text:`Начался сезон ${nextYear}/${nextYear+1}. Молодые футболисты пополнили клубы.`});}
 const TRAINING_FOCUSES={
@@ -839,12 +847,13 @@ function processWorldDevelopment(date){
         const key=pool[Math.floor(rand(seed+17)*pool.length)];
         p.attributes[key]=Math.min(20,Number(p.attributes[key])+1);
         p.ca=Math.min(pa,ca+1);
+        refreshPlayerMarketValue(p);
         p.worldDevelopmentXP=Number(p.worldDevelopmentXP)||0;
         improved++;
       }
     }else if(age>=32&&ca>Math.max(1,pa-4)&&rand(seed+31)<(age>=36?.14:age>=34?.07:.025)){
       const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])>1&&['pace','acceleration','agility','stamina','naturalFitness','balance','jumping'].includes(k)});
-      if(keys.length){const key=keys[Math.floor(rand(seed+43)*keys.length)];p.attributes[key]=Math.max(1,Number(p.attributes[key])-1);p.ca=Math.max(1,ca-1);declined++;}
+      if(keys.length){const key=keys[Math.floor(rand(seed+43)*keys.length)];p.attributes[key]=Math.max(1,Number(p.attributes[key])-1);p.ca=Math.max(1,ca-1);refreshPlayerMarketValue(p);declined++;}
     }
   }
   for(const club of W.clubs){
@@ -915,7 +924,7 @@ function processTraining(date){
     player.trainingXP=(Number(player.trainingXP)||0)+ageRate*intensityMultiplier*recoveryMultiplier*variance*readiness;
     if(player.trainingXP>=1){
       const key=keys[Math.floor(rand(hash(player.id+date+'skill'+focus))*keys.length)];
-      if(Number(attributes[key])<20){attributes[key]=Number(attributes[key])+1;player.ca=Math.min(Number(player.pa),Number(player.ca)+1);improved++;}
+      if(Number(attributes[key])<20){attributes[key]=Number(attributes[key])+1;player.ca=Math.min(Number(player.pa),Number(player.ca)+1);refreshPlayerMarketValue(player);improved++;}
       player.trainingXP-=1;
     }
   }
