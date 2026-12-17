@@ -8087,6 +8087,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       item.classList.toggle("active", item.getAttribute("data-page") === "squad");
     });
     tfRenderPlayerProfile(playerId);
+    if (tfPlayerProfileRankingReturn) {
+      ["tfPlayerProfileBack", "tfPlayerProfileBackBottom"].forEach(function (id) {
+        var backButton = document.getElementById(id);
+        if (backButton) backButton.textContent = "← Вернуться к рейтингу";
+      });
+    }
     return !!(tfPlayerProfileScreen && tfPlayerProfileScreen.classList.contains("open"));
   };
 
