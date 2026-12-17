@@ -113,3 +113,13 @@
 .tf-player-transfer-history-row small{color:#8199b2;font-size:8px}
 .tf-player-transfer-history-row>b{flex:0 0 auto;color:#e6c782;font-size:9px}
 @media(max-width:600px){.tf-player-transfer-history{margin-top:8px;padding:8px}.tf-player-transfer-history-row{gap:6px}.tf-player-transfer-history-row strong{font-size:8px}}
+
+.tf-player-scout-access{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid rgba(91,177,164,.27);border-radius:9px;background:linear-gradient(110deg,rgba(18,68,76,.28),rgba(17,35,55,.8))}
+.tf-player-scout-access>div{display:grid;gap:4px;min-width:0}
+.tf-player-scout-access strong{color:#8ee0c8;font-size:8px;letter-spacing:.13em}
+.tf-player-scout-access small{color:#92abc2;font-size:8px;line-height:1.4}
+.tf-player-scout-access button{flex:0 0 auto;min-height:30px;padding:6px 9px;border:1px solid rgba(90,196,164,.4);border-radius:7px;background:#175b58;color:#e3fff6;font-size:8px;font-weight:900}
+.tf-player-scout-access button:disabled{opacity:.55}
+.tf-player-scout-locked{display:grid;gap:5px;padding:12px;border:1px dashed rgba(118,153,189,.26);border-radius:8px;background:rgba(12,28,47,.65)}
+.tf-player-scout-locked b{color:#cfe2f3;font-size:9px}
+.tf-player-scout-locked span{color:#8fa8c1;font-size:8px;line-height:1.5}

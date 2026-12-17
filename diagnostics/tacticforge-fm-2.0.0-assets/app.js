@@ -1638,6 +1638,84 @@ function ensureTransferState(){
       state.transferAI.clubBudgets[club.id]=initialBudget(club);
   });
 }
+
+function tfTransferEnsureScouting(){
+ if(!state.scouting||typeof state.scouting!=='object')state.scouting={version:1,staff:[],assignments:[],reports:{},lastProcessedDate:''};
+ if(!Array.isArray(state.scouting.staff)||!state.scouting.staff.length)state.scouting.staff=[
+  {id:'scout-miller',name:'Jack Miller',nationality:'Англия',judgingAbility:15,judgingPotential:17,adaptability:14,style:'Молодые игроки'},
+  {id:'scout-carvalho',name:'Luis Carvalho',nationality:'Португалия',judgingAbility:18,judgingPotential:13,adaptability:16,style:'Готовые игроки'},
+  {id:'scout-berg',name:'Jonas Berg',nationality:'Швеция',judgingAbility:13,judgingPotential:19,adaptability:15,style:'Поиск талантов'}];
+ if(!Array.isArray(state.scouting.assignments))state.scouting.assignments=[];
+ if(!state.scouting.reports||typeof state.scouting.reports!=='object')state.scouting.reports={};
+ if(typeof state.scouting.lastProcessedDate!=='string')state.scouting.lastProcessedDate='';
+ state.scouting.version=1;
+}
+function tfTransferScoutAssignment(playerId){tfTransferEnsureScouting();return state.scouting.assignments.find(x=>x.playerId===playerId&&x.status==='active')||null;}
+function tfTransferGetScoutReport(playerId){tfTransferEnsureScouting();return state.scouting.reports[playerId]||null;}
+function tfTransferScoutAddDays(date,days){const d=new Date(String(date||state.date)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Math.max(0,Number(days)||0));return d.toISOString().slice(0,10);}
+function tfTransferScoutEstimate(actual,radius,seed,scale){const max=Number(scale)||200,spread=Math.max(1,Math.floor(radius/2)),offset=(hash(String(seed))%(spread*2+1))-spread,centre=clamp(Math.round(Number(actual)||1)+offset,1,max);return{min:clamp(centre-radius,1,max),max:clamp(centre+radius,1,max)};}
+function tfTransferScoutAttributesForPlayer(player){
+ const g=String(player&&player.group||'MF');
+ if(g==='GK')return[['Реакция','reflexes'],['Игра руками','handling'],['Позиционирование','positioning'],['Пас','passing']];
+ if(g==='DF')return[['Отбор','tackling'],['Позиционирование','positioning'],['Сила','strength'],['Скорость','pace'],['Пас','passing']];
+ if(g==='FW')return[['Завершение','finishing'],['Скорость','pace'],['Дриблинг','dribbling'],['Первое касание','firstTouch'],['Хладнокровие','composure']];
+ return[['Пас','passing'],['Видение поля','vision'],['Техника','technique'],['Выносливость','stamina'],['Решения','decisions']];
+}
+function tfTransferBuildScoutReport(player,scout,stage,date){
+ const final=stage==='final',jca=clamp(Number(scout.judgingAbility)||10,1,20),jpa=clamp(Number(scout.judgingPotential)||10,1,20);
+ const caRadius=final?Math.max(2,Math.ceil((20-jca)*.42+1)):Math.max(7,Math.ceil((20-jca)*.55+5));
+ const currentAbility=tfTransferScoutEstimate(player.ca,caRadius,player.id+':'+scout.id+':'+date+':ca',200),attributes={};
+ const ar=final?Math.max(1,Math.ceil((20-jca)/7)):2;
+ tfTransferScoutAttributesForPlayer(player).forEach(item=>{const v=Number(player.attributes&&player.attributes[item[1]]);if(Number.isFinite(v))attributes[item[1]]=tfTransferScoutEstimate(v,ar,player.id+':'+scout.id+':'+date+':'+item[1],20);});
+ let potential=null,recommendation='Предварительная оценка · нужно больше наблюдений';
+ if(final){const radius=Math.max(5,Math.ceil(5+(20-jpa)*1.05));potential=tfTransferScoutEstimate(player.pa,radius,player.id+':'+scout.id+':'+date+':pa',200);const gap=potential.min-currentAbility.max;recommendation=gap>=18?'Высокий потенциал':gap>=8?'Есть перспектива':gap>=0?'Ограниченный запас роста':'Игрок с небольшим резервом развития';}
+ return{playerId:player.id,scoutId:scout.id,scoutName:scout.name,stage:final?'final':'preliminary',reportDate:String(date||state.date),currentAbility,potential,attributes,recommendation,confidence:Math.round((jca+jpa)/40*100),note:final?'Итоговая оценка основана на наблюдениях скаута.':'Первичный отчёт готов. Для оценки потенциала требуется завершить наблюдение.'};
+}
+function tfTransferStartScouting(playerId,scoutId){
+ tfTransferEnsureScouting();const player=state.players.find(x=>x.id===playerId);if(!player)return{ok:false,message:'Футболист не найден.'};
+ if(tfTransferScoutAssignment(playerId))return{ok:false,message:'За этим футболистом уже наблюдает скаут.'};
+ const scout=state.scouting.staff.find(x=>x.id===scoutId);if(!scout)return{ok:false,message:'Выбери скаута из отдела.'};
+ if(state.scouting.assignments.some(x=>x.scoutId===scoutId&&x.status==='active'))return{ok:false,message:'Этот скаут уже находится на задании.'};
+ const avg=(Number(scout.judgingAbility||10)+Number(scout.judgingPotential||10))/2,duration=clamp(5+Math.round((20-avg)/4),5,8),cost=duration*(220+(Number(scout.judgingAbility||10)+Number(scout.judgingPotential||10))*8);
+ if(Number(state.cash)<cost)return{ok:false,message:'Недостаточно средств на разведку. Требуется '+tfTransferMoney(cost)+'.'};
+ const task={id:'scout-'+String(playerId)+'-'+String(hash(String(state.date)+':'+String(scoutId))),playerId,playerName:player.name,scoutId:scout.id,scoutName:scout.name,assignedDate:String(state.date),preliminaryDate:tfTransferScoutAddDays(state.date,3),dueDate:tfTransferScoutAddDays(state.date,duration),duration,cost,preliminaryReady:false,status:'active'};
+ state.scouting.assignments.push(task);state.cash=Math.max(0,Number(state.cash)-cost);
+ if(typeof financePost==='function')financePost(state.date,'Скаутинг','Разведка: '+player.name+' · '+scout.name,-cost);
+ save();if(typeof renderTransfers==='function')renderTransfers();
+ return{ok:true,message:'Скаут '+scout.name+' отправлен. Первичный отчёт ожидается '+fmtDate(task.preliminaryDate)+', итоговый — '+fmtDate(task.dueDate)+'.',assignment:task};
+}
+function tfTransferAdvanceScouting(date){
+ tfTransferEnsureScouting();const d=String(date||state.date);if(state.scouting.lastProcessedDate===d)return 0;let changed=0;
+ state.scouting.assignments.forEach(task=>{if(!task||task.status!=='active')return;const p=state.players.find(x=>x.id===task.playerId),s=state.scouting.staff.find(x=>x.id===task.scoutId);if(!p||!s){task.status='cancelled';return;}
+  if(!task.preliminaryReady&&d>=String(task.preliminaryDate)){state.scouting.reports[p.id]=tfTransferBuildScoutReport(p,s,'preliminary',d);task.preliminaryReady=true;task.preliminaryReportDate=d;changed++;}
+  if(d>=String(task.dueDate)){state.scouting.reports[p.id]=tfTransferBuildScoutReport(p,s,'final',d);task.status='completed';task.completedDate=d;changed++;}
+ });
+ state.scouting.lastProcessedDate=d;if(changed&&typeof renderTransfers==='function')renderTransfers();return changed;
+}
+function tfTransferOpenScoutingPicker(playerId){
+ tfTransferEnsureScouting();const p=state.players.find(x=>x.id===playerId);if(!p)return;
+ const active=tfTransferScoutAssignment(playerId),available=state.scouting.staff.filter(s=>!state.scouting.assignments.some(x=>x.scoutId===s.id&&x.status==='active')),report=tfTransferGetScoutReport(playerId);
+ let html='<div class="tf-transfer-modal tf-scout-picker"><h3>Отправить скаута</h3><p>'+esc(p.name)+' · '+esc(p.clubName||'Без клуба')+'</p>';
+ if(active)html+='<div class="tf-transfer-scout-locked">Игрок уже находится под наблюдением у '+esc(active.scoutName)+'. Итоговый отчёт ожидается '+fmtDate(active.dueDate)+'.</div>';
+ else if(!available.length)html+='<div class="tf-transfer-scout-locked">Все скауты заняты. Посмотри их задания во вкладке «Скауты».</div>';
+ else{html+='<p class="muted">Выбери специалиста. Более высокий рейтинг оценки способностей и потенциала даст более точный отчёт.</p><div class="tf-scout-choice-list">'+available.map(s=>{const days=clamp(5+Math.round((20-(Number(s.judgingAbility)+Number(s.judgingPotential))/2)/4),5,8),cost=days*(220+(Number(s.judgingAbility)+Number(s.judgingPotential))*8);return'<button type="button" class="tf-scout-choice" data-tf-choose-scout="'+esc(s.id)+'"><span><b>'+esc(s.name)+'</b><small>'+esc(s.style)+' · CA '+s.judgingAbility+'/20 · PA '+s.judgingPotential+'/20</small></span><strong>'+days+' дн.<small>'+tfTransferMoney(cost)+'</small></strong></button>';}).join('')+'</div>';}
+ if(report&&report.stage==='final')html+='<p class="muted">Уже есть итоговый отчёт от '+esc(report.scoutName)+'. Новый специалист может провести независимую проверку.</p>';
+ html+='<div class="tf-offer-actions"><button type="button" class="secondary" id="tfScoutPickerClose">Закрыть</button></div></div>';modal(html);
+ const close=$('tfScoutPickerClose');if(close)close.onclick=()=>$('modal').classList.remove('open');
+ document.querySelectorAll('[data-tf-choose-scout]').forEach(button=>{button.onclick=()=>{const result=tfTransferStartScouting(playerId,button.dataset.tfChooseScout);$('modal').classList.remove('open');if(typeof tfTransferFeedback==='function')tfTransferFeedback(result.message,result.ok?'':'warning');if(result.ok)tfTransferPlayerProfile(playerId);};});
+}
+function tfTransferRenderScouting(){
+ tfTransferEnsureScouting();const panel=$('transferScouting');if(!panel)return;
+ const active=state.scouting.assignments.filter(x=>x.status==='active'),reports=Object.keys(state.scouting.reports).map(id=>state.scouting.reports[id]).sort((a,b)=>String(b.reportDate||'').localeCompare(String(a.reportDate||'')));
+ let html='<section class="tf-scouting-heading"><div><span>RECRUITMENT INTELLIGENCE</span><h3>Скаутский отдел</h3><p>Назначай специалистов на игроков и открывай отчёты постепенно.</p></div><b>'+state.scouting.staff.length+' СКАУТА</b></section><div class="tf-scout-staff-grid">';
+ html+=state.scouting.staff.map(s=>{const t=active.find(x=>x.scoutId===s.id);return'<article class="tf-scout-staff-card"><div class="tf-scout-staff-top"><span class="tf-scout-avatar">'+esc(s.name.split(' ').map(x=>x[0]||'').slice(0,2).join(''))+'</span><div><b>'+esc(s.name)+'</b><small>'+esc(s.nationality)+' · '+esc(s.style)+'</small></div><span class="tf-scout-status '+(t?'busy':'available')+'">'+(t?'НА ЗАДАНИИ':'СВОБОДЕН')+'</span></div><div class="tf-scout-ratings"><span>Оценка способностей <b>'+s.judgingAbility+'/20</b></span><span>Оценка потенциала <b>'+s.judgingPotential+'/20</b></span><span>Адаптация <b>'+s.adaptability+'/20</b></span></div>'+(t?'<div class="tf-scout-current-task">Разведывает: <strong>'+esc(t.playerName)+'</strong><small>Отчёт: '+fmtDate(t.dueDate)+'</small></div>':'<div class="tf-scout-current-task is-free">Готов к новому заданию</div>')+'</article>';}).join('');
+ html+='</div><div class="tf-scouting-section-head"><h4>Текущая разведка</h4><b>'+active.length+'</b></div>';
+ html+=active.length?active.map(t=>{const total=Math.max(1,Math.round((Date.parse(t.dueDate+'T12:00:00Z')-Date.parse(t.assignedDate+'T12:00:00Z'))/DAY)),left=Math.max(0,Math.ceil((Date.parse(t.dueDate+'T12:00:00Z')-Date.parse(state.date+'T12:00:00Z'))/DAY)),pct=clamp(Math.round((total-left)/total*100),0,100);return'<article class="tf-scout-task"><div><strong>'+esc(t.playerName)+'</strong><small>'+esc(t.scoutName)+' · '+left+' дн. до завершения</small></div><div class="tf-scout-progress"><i style="width:'+pct+'%"></i></div><small>'+(t.preliminaryReady?'Первичный отчёт готов':'Первичный отчёт ожидается '+fmtDate(t.preliminaryDate))+' · Итоговый отчёт '+fmtDate(t.dueDate)+'</small><button type="button" data-tf-scout-profile="'+esc(t.playerId)+'">Открыть досье</button></article>';}).join(''):'<div class="tf-transfer-empty">Скауты свободны. Открой профиль кандидата на рынке и назначь разведку.</div>';
+ html+='<div class="tf-scouting-section-head"><h4>Отчёты скаутов</h4><b>'+reports.length+'</b></div>';
+ html+=reports.length?'<div class="tf-scout-report-grid">'+reports.map(r=>{const p=state.players.find(x=>x.id===r.playerId);return'<article class="tf-scout-report-card"><div><strong>'+esc(p?p.name:r.playerId)+'</strong><small>'+esc(r.scoutName)+' · '+fmtDate(r.reportDate)+'</small></div><span class="tf-scout-report-stage">'+(r.stage==='final'?'ИТОГОВЫЙ ОТЧЁТ':'ПЕРВИЧНЫЙ ОТЧЁТ')+'</span><p>Текущий уровень: '+r.currentAbility.min+'–'+r.currentAbility.max+'</p><p>Потенциал: '+(r.potential?r.potential.min+'–'+r.potential.max:'ещё оценивается')+'</p><button type="button" data-tf-scout-profile="'+esc(r.playerId)+'">Открыть досье</button></article>';}).join('')+'</div>':'<div class="tf-transfer-empty">Завершённые отчёты появятся здесь после первых заданий.</div>';
+ panel.innerHTML=html;panel.querySelectorAll('[data-tf-scout-profile]').forEach(b=>b.onclick=()=>tfTransferPlayerProfile(b.dataset.tfScoutProfile));
+}
+
 function tfTransferMoney(value){
   return '€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU');
 }
@@ -1763,28 +1841,18 @@ function tfTransferBadge(player){
   if(tfTransferIsFreeAgent(player))return'<span class="tf-transfer-badge free">Свободный агент</span>';
   return player.isScoutedStar?'<span class="tf-transfer-badge verified">Приоритет скаутинга</span>':'<span class="tf-transfer-badge">База мира</span>';
 }
+
 function tfTransferCard(player,watchView){
-  const watched=state.transferShortlist.includes(player.id);
-  const position=(player.positions||[player.primaryPosition||'—']).filter(Boolean).join(' / ');
-  const potential=Math.max(0,Number(player.pa||0)-Number(player.ca||0));
-  const free=tfTransferIsFreeAgent(player),canNegotiate=tfTransferCanNegotiate(player);
-  const offerDisabled=!canNegotiate||Number(state.cash)<=0||player.clubId===state.managedClubId;
-  const value=tfTransferMarketValue(player),asking=tfTransferAskPrice(player);
-  const clubLabel=free?'Свободный агент':(player.clubName||'Клуб не указан');
-  return '<article class="tf-transfer-card">'+
-    '<div class="tf-transfer-card-head"><div style="min-width:0"><button type="button" class="tf-transfer-player-name" data-tf-profile="'+esc(player.id)+'">'+esc(player.name)+'</button>'+
-    '<small class="tf-transfer-player-club">'+esc(clubLabel)+' · '+esc(player.nationality||'Страна не указана')+'</small></div>'+tfTransferBadge(player)+'</div>'+
-    '<div class="tf-transfer-meta"><span>'+esc(position)+'</span><span>'+Number(player.age||0)+' лет</span>'+
-    '<span>'+esc(tfTransferGroupLabel(player.group))+'</span><span>Потенциал +'+potential+'</span></div>'+
-    '<div class="tf-transfer-stats"><div class="tf-transfer-stat"><b>'+Number(player.ca||0)+'</b><small>Текущий уровень</small></div>'+
-    '<div class="tf-transfer-stat"><b>'+Number(player.pa||0)+'</b><small>Потенциал</small></div>'+
-    '<div class="tf-transfer-stat price"><b>'+tfTransferMoney(value)+'</b><small>Оценка рынка</small></div>'+
-    '<div class="tf-transfer-stat"><b>'+tfTransferMoney(player.weeklyWage||0)+'</b><small>Зарплата / нед.</small></div></div>'+
-    '<div class="tf-transfer-contract"><span>'+esc(tfTransferContract(player))+'</span><strong>'+(free?'Без компенсации':player.listed?'Выставлен на рынок':tfTransferMoney(asking)+' · запрос клуба')+'</strong></div>'+
-    '<div class="tf-transfer-actions"><button type="button" data-tf-profile="'+esc(player.id)+'">Досье</button>'+
-    '<button type="button" class="watch '+(watched?'active':'')+'" data-tf-watch="'+esc(player.id)+'">'+(watched?'★ В списке':'☆ Наблюдать')+'</button>'+
-    '<button type="button" class="offer" data-tf-offer="'+esc(player.id)+'" '+(offerDisabled?'disabled':'')+'>'+(free?'Предложить контракт':'Купить')+'</button>'+
-    '<button type="button" data-tf-loan="'+esc(player.id)+'" '+(!canNegotiate||free||player.clubId===state.managedClubId?'disabled':'')+'>Аренда</button></div></article>';
+ const watched=state.transferShortlist.includes(player.id),position=(player.positions||[player.primaryPosition||'—']).filter(Boolean).join(' / ');
+ const report=typeof tfTransferGetScoutReport==='function'?tfTransferGetScoutReport(player.id):null,assignment=typeof tfTransferScoutAssignment==='function'?tfTransferScoutAssignment(player.id):null;
+ const free=tfTransferIsFreeAgent(player),canNegotiate=tfTransferCanNegotiate(player),offerDisabled=!canNegotiate||Number(state.cash)<=0||player.clubId===state.managedClubId;
+ const value=tfTransferMarketValue(player),asking=tfTransferAskPrice(player),clubLabel=free?'Свободный агент':(player.clubName||'Клуб не указан');
+ const scoutingLabel=assignment?'РАЗВЕДКА · '+esc(assignment.scoutName):report&&report.stage==='final'?'ОТЧЁТ · PA '+report.potential.min+'–'+report.potential.max:report?'ПЕРВИЧНЫЙ ОТЧЁТ':'НЕ РАЗВЕДАН',scoutClass=assignment?'scouting-active':report?'scouting-done':'scouting-none';
+ return '<article class="tf-transfer-card"><div class="tf-transfer-card-head"><div style="min-width:0"><button type="button" class="tf-transfer-player-name" data-tf-profile="'+esc(player.id)+'">'+esc(player.name)+'</button><small class="tf-transfer-player-club">'+esc(clubLabel)+' · '+esc(player.nationality||'Страна не указана')+'</small></div>'+tfTransferBadge(player)+'</div>'+
+ '<div class="tf-transfer-meta"><span>'+esc(position)+'</span><span>'+Number(player.age||0)+' лет</span><span>'+esc(tfTransferGroupLabel(player.group))+'</span><span class="tf-transfer-scout-tag '+scoutClass+'">'+scoutingLabel+'</span></div>'+
+ '<div class="tf-transfer-stats"><div class="tf-transfer-stat"><b>'+Number(player.ca||0)+'</b><small>Текущий уровень</small></div><div class="tf-transfer-stat"><b>'+(report&&report.stage==='final'?report.potential.min+'–'+report.potential.max:'—')+'</b><small>'+(report&&report.stage==='final'?'Оценка PA':'Потенциал · не раскрыт')+'</small></div><div class="tf-transfer-stat price"><b>'+tfTransferMoney(value)+'</b><small>Оценка рынка</small></div><div class="tf-transfer-stat"><b>'+tfTransferMoney(player.weeklyWage||0)+'</b><small>Зарплата / нед.</small></div></div>'+
+ '<div class="tf-transfer-contract"><span>'+esc(tfTransferContract(player))+'</span><strong>'+(free?'Без компенсации':player.listed?'Выставлен на рынок':tfTransferMoney(asking)+' · запрос клуба')+'</strong></div>'+
+ '<div class="tf-transfer-actions"><button type="button" data-tf-profile="'+esc(player.id)+'">Досье</button><button type="button" class="watch '+(watched?'active':'')+'" data-tf-watch="'+esc(player.id)+'">'+(watched?'★ В списке':'☆ Наблюдать')+'</button><button type="button" class="scout" data-tf-scout="'+esc(player.id)+'" '+(assignment?'disabled':'')+'>'+(assignment?'Скаут в пути':report&&report.stage==='final'?'Второй отчёт':'Разведать')+'</button><button type="button" class="offer" data-tf-offer="'+esc(player.id)+'" '+(offerDisabled?'disabled':'')+'>'+(free?'Предложить контракт':'Купить')+'</button><button type="button" data-tf-loan="'+esc(player.id)+'" '+(!canNegotiate||free||player.clubId===state.managedClubId?'disabled':'')+'>Аренда</button></div></article>';
 }
 function tfTransferSkillGroup(title,items,attributes){
   return '<section class="tf-transfer-skill-group"><h4>'+title+'</h4>'+items.map(function(item){
@@ -2500,6 +2568,7 @@ function tfTransferProcessAI(date){
 }
 function processTransferMarket(date){
   ensureTransferState();
+  if(typeof tfTransferAdvanceScouting==='function')tfTransferAdvanceScouting(date);
   const returned=tfTransferReturnLoans(date);
   const expired=tfTransferProcessContractExpiries(date);
   const moved=tfTransferProcessAI(date);
@@ -2607,15 +2676,15 @@ function renderTransfers(){
     if(search&&!haystack.includes(search))return false;
     if(position!=='all'&&player.group!==position)return false;
     if(focus==='young'&&Number(player.age)>21)return false;
-    if(focus==='potential'&&(Number(player.pa)-Number(player.ca)<15||Number(player.age)>25))return false;
+    const scoutReport=tfTransferGetScoutReport(player.id);if(focus==='recommended'&&(!scoutReport||scoutReport.stage!=='final'||scoutReport.recommendation!=='Высокий потенциал'))return false;
     if(focus==='affordable'&&tfTransferAskPrice(player)>Number(state.cash))return false;
     return true;
   });
   market.sort(function(a,b){
     if(sort==='valueDesc')return tfTransferMarketValue(b)-tfTransferMarketValue(a);
     if(sort==='ca')return Number(b.ca)-Number(a.ca);
-    if(sort==='pa')return Number(b.pa)-Number(a.pa);
-    if(sort==='age')return Number(a.age)-Number(b.age)||Number(b.pa)-Number(a.pa);
+    if(sort==='scouted'){const ar=tfTransferGetScoutReport(a.id),br=tfTransferGetScoutReport(b.id);return Number(br&&br.potential&&br.potential.min||0)-Number(ar&&ar.potential&&ar.potential.min||0);}
+    if(sort==='age')return Number(a.age)-Number(b.age)||Number(b.ca)-Number(a.ca);
     if(sort==='contract')return tfTransferDaysLeft(a)-tfTransferDaysLeft(b);
     return tfTransferMarketValue(a)-tfTransferMarketValue(b);
   });
@@ -2623,6 +2692,14 @@ function renderTransfers(){
     button.classList.toggle('active',button.dataset.transferView===transferViewMode);
   });
   const resultCount=$('transferResultCount'),resultHint=$('transferResultHint'),grid=$('transferGrid'),activity=$('transferActivity');
+  const scoutingPanel=$('transferScouting');
+  if(typeof tfTransferEnsureScouting==='function')tfTransferEnsureScouting();
+  if(transferViewMode==='scouts'){
+    grid.hidden=true;activity.hidden=true;if(scoutingPanel)scoutingPanel.hidden=false;
+    resultCount.textContent='Скаутский отдел';resultHint.textContent='Скауты, текущие задания и готовые отчёты.';
+    tfTransferRenderScouting();return;
+  }
+  if(scoutingPanel)scoutingPanel.hidden=true;
   if(transferViewMode==='activity'){
     grid.hidden=true;activity.hidden=false;resultCount.textContent='Предложения и история';
     resultHint.textContent='Входящие предложения, встречные цены, контракты, аренды и завершённые сделки.';
@@ -2641,9 +2718,11 @@ function renderTransfers(){
     '<div class="tf-transfer-empty">'+(transferViewMode==='shortlist'?'Список наблюдения пока пуст. Добавляй игроков кнопкой «Наблюдать».':'По заданным условиям кандидаты не найдены. Измени фильтры или сортировку.')+'</div>';
   grid.querySelectorAll('[data-tf-profile]').forEach(function(button){button.onclick=function(){tfTransferPlayerProfile(button.dataset.tfProfile)};});
   grid.querySelectorAll('[data-tf-watch]').forEach(function(button){button.onclick=function(){tfTransferToggleWatch(button.dataset.tfWatch)};});
+  grid.querySelectorAll('[data-tf-scout]').forEach(function(button){button.onclick=function(){tfTransferOpenScoutingPicker(button.dataset.tfScout)};});
   grid.querySelectorAll('[data-tf-offer]').forEach(function(button){button.onclick=function(){tfTransferOpenOffer(button.dataset.tfOffer)};});
   grid.querySelectorAll('[data-tf-loan]').forEach(function(button){button.onclick=function(){tfTransferOpenLoan(button.dataset.tfLoan)};});
 }
+if(typeof window!=='undefined')window.TFOpenScoutingForPlayer=tfTransferOpenScoutingPicker;
 function buyPlayer(id){tfTransferOpenOffer(id)}
 
 function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance();if($('page-opponent')&&$('page-opponent').classList.contains('active')&&window.TFOpponentAnalysis)window.TFOpponentAnalysis.render()}

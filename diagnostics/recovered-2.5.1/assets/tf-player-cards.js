@@ -82,13 +82,15 @@
       <circle cx="160" cy="90" r="2" fill="rgba(225,239,255,.5)"/>${markers}</svg>`;
   }
 
-  function attributeGroupMarkup(group, attributes) {
+  function attributeGroupMarkup(group, estimates) {
     const rows = group.keys.map(([key, label]) => {
-      const value = number(attributes && attributes[key]);
-      const display = value === null ? '—' : String(Math.round(value));
-      return `<div class="tf-player-attribute-row"><span>${label}</span><b class="${ratingClass(value)}">${display}</b></div>`;
+      const range = estimates && estimates[key];
+      const low = number(range && range.min), high = number(range && range.max);
+      const midpoint = low === null || high === null ? null : Math.round((low + high) / 2);
+      const display = midpoint === null ? '—' : low + '–' + high;
+      return `<div class="tf-player-attribute-row"><span>${label}</span><b class="${ratingClass(midpoint)}">${display}</b></div>`;
     }).join('');
-    return `<section class="tf-player-attribute-group"><div class="tf-player-attribute-heading">${group.title}<span>${group.note}</span></div>${rows}</section>`;
+    return `<section class="tf-player-attribute-group"><div class="tf-player-attribute-heading">${group.title}<span>Оценка скаута · диапазон</span></div>${rows}</section>`;
   }
 
   function playerDynamicsMarkup(player) {
@@ -131,7 +133,10 @@
     const flag = flags[nationality] || '🌍';
     const age = number(player.age);
     const currentAbility = number(player.ca);
-    const potential = number(player.pa);
+    const scouting = game.state && game.state.scouting && game.state.scouting.reports ? game.state.scouting.reports[player.id] : null;
+    const potential = scouting && scouting.stage === 'final' ? scouting.potential : null;
+    const activeScoutingTask = game.state && game.state.scouting && Array.isArray(game.state.scouting.assignments)
+      ? game.state.scouting.assignments.find((task) => task.playerId === player.id && task.status === 'active') : null;
     const value = money(player.marketValue);
     const wage = money(player.weeklyWage);
     const contract = contractDate(player.contractUntil);
@@ -153,7 +158,15 @@
         ? '<section class="tf-player-scout-snapshot"><div><span>ФОРМА СЕЗОНА 2026/27</span><b>Средняя оценка выступлений</b></div><div class="tf-player-scout-form">' + Number(snapshot.formScore).toFixed(2).replace('.', ',') + ' / 10</div><small>Внешняя оценка формы · не статистика текущего игрового сохранения</small></section>'
         : '';
     const tags = positions.map((position) => `<span class="tf-player-tag">${esc(position)} · ${esc(positionNames[position] || position)}</span>`).join('');
-    const attrs = attributeGroups.map((group) => attributeGroupMarkup(group, player.attributes)).join('');
+    const attrs = scouting && scouting.attributes
+      ? attributeGroups.map((group) => attributeGroupMarkup(group, scouting.attributes)).join('')
+      : '<section class="tf-player-scout-locked"><b>Подробные характеристики скрыты</b><span>Отправь скаута, чтобы открыть оценки основных качеств. Точные значения игрока не показываются.</span></section>';
+    const scoutingPanel = '<section class="tf-player-scout-access"><div><strong>СКАУТСКИЙ ОТЧЁТ</strong><small>' +
+      (activeScoutingTask ? 'Скаут '+esc(activeScoutingTask.scoutName)+' изучает футболиста до '+esc(contractDate(activeScoutingTask.dueDate))+'.' :
+        scouting ? (scouting.stage === 'final' ? 'Итоговый отчёт · '+esc(scouting.scoutName) : 'Первичный отчёт · потенциал ещё оценивается') :
+        'Потенциал игрока пока неизвестен.') + '</small></div>' +
+      '<button type="button" data-tf-scout-player="'+esc(player.id)+'" '+(activeScoutingTask?'disabled':'')+'>' +
+      (activeScoutingTask ? 'Скаут работает' : scouting && scouting.stage === 'final' ? 'Второе мнение' : 'Отправить скаута') + '</button></section>';
     const shirt = `<svg viewBox="0 0 100 112" aria-hidden="true"><path d="M29 12 39 5h22l10 7 22 12-10 23-13-7v65H30V40l-13 7L7 24Z" fill="#253d70" stroke="rgba(255,255,255,.78)" stroke-width="2.5"/><path d="M39 5q11 13 22 0" fill="none" stroke="#d7e4ff" stroke-width="3"/><path d="M32 46h36M32 55h36" stroke="rgba(255,255,255,.15)" stroke-width="2"/><text x="50" y="78" fill="#fff" font-size="25" font-weight="900" text-anchor="middle">${esc(initials(player.name))}</text></svg>`;
 
     return `<div class="tf-player-profile">
@@ -163,7 +176,7 @@
           <div class="tf-player-card-art">${shirt}</div>
           <div class="tf-player-card-name">${esc(player.name || 'Без имени')}</div>
           <div class="tf-player-card-role">${esc(role)}</div>
-          <div class="tf-player-card-grade">${currentAbility === null ? 'CA —' : `CA ${currentAbility}`} · ${potential === null ? 'PA —' : `PA ${potential}`}</div>
+          <div class="tf-player-card-grade">${currentAbility === null ? 'CA —' : `CA ${currentAbility}`} · ${potential ? `PA ${potential.min}–${potential.max}` : 'PA ?'}</div>
         </section>
         <section class="tf-player-identity">
           <div class="tf-player-kicker">Профиль футболиста</div>
@@ -174,7 +187,7 @@
             <div class="tf-player-fact"><small>Рыночная стоимость</small><b>${value}</b></div>
             <div class="tf-player-fact"><small>Зарплата в неделю</small><b>${wage}</b></div>
             <div class="tf-player-fact"><small>Контракт до</small><b>${contract}</b></div>
-            <div class="tf-player-fact"><small>Потенциал развития</small><b>${currentAbility === null || potential === null ? 'Нет данных' : `+${Math.max(0, potential - currentAbility)} пунктов`}</b></div>
+            <div class="tf-player-fact"><small>Оценка потенциала скаутом</small><b>${potential ? `PA ${potential.min}–${potential.max}` : 'Не разведан'}</b></div>
           </div>
         </section>
         <section class="tf-player-pitch-box">
@@ -184,6 +197,7 @@
         </section>
       </div>
       ${playerDynamicsMarkup(player)}
+      ${scoutingPanel}
       <div class="tf-player-attributes">${attrs}</div>
       ${scoutNumbers}
       ${transferHistoryMarkup(player)}
@@ -241,6 +255,13 @@
       purchase.before(button);
     });
   }
+
+  document.addEventListener('click', (event) => {
+    const trigger = event.target && event.target.closest ? event.target.closest('[data-tf-scout-player]') : null;
+    if (!trigger) return;
+    event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
+    if (typeof window.TFOpenScoutingForPlayer === 'function') window.TFOpenScoutingForPlayer(trigger.dataset.tfScoutPlayer);
+  }, true);
 
   // Capture before the original list handler so the upgraded profile replaces the legacy text modal.
   document.addEventListener('click', (event) => {

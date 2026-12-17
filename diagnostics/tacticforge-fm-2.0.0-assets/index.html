@@ -184,11 +184,11 @@
       </select></label>
       <label><span>Подбор</span><select id="transferFocus">
         <option value="all">Все кандидаты</option><option value="young">Молодые · до 21</option>
-        <option value="potential">Высокий потенциал</option><option value="affordable">В рамках фонда</option>
+        <option value="recommended">Высокий потенциал · по отчёту скаута</option><option value="affordable">В рамках фонда</option>
       </select></label>
       <label><span>Сортировка</span><select id="transferSort">
         <option value="value">Цена · сначала дешевле</option><option value="valueDesc">Цена · сначала дороже</option>
-        <option value="ca">Текущий уровень · CA</option><option value="pa">Потенциал · PA</option>
+        <option value="ca">Текущий уровень · CA</option><option value="scouted">Оценка потенциала · по отчёту</option>
         <option value="age">Возраст · сначала моложе</option><option value="contract">Контракт · заканчивается раньше</option>
       </select></label>
     </div>
@@ -197,10 +197,12 @@
       <button type="button" data-transfer-view="shortlist">Наблюдение <span id="transferShortlistTabCount">0</span></button>
       <button type="button" data-transfer-view="squad">Мой состав</button>
       <button type="button" data-transfer-view="activity">Предложения и история</button>
+      <button type="button" data-transfer-view="scouts">Скауты</button>
     </div>
     <div class="tf-transfer-results"><b id="transferResultCount">Игроки</b><span id="transferResultHint">Выбирай кандидатов и отправляй предложения их клубам.</span></div>
     <div id="transferGrid" class="tf-transfer-grid"></div>
     <div id="transferActivity" class="tf-transfer-activity" hidden></div>
+    <div id="transferScouting" class="tf-transfer-scouting" hidden></div>
   </div>
 </section>
 <section class="page" id="page-finance">

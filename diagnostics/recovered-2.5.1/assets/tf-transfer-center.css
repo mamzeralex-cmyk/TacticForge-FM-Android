@@ -46,7 +46,7 @@
 .tf-transfer-stat.price b{color:#78e1b0;font-size:10px}
 .tf-transfer-contract{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7f97b4;font-size:7px}
 .tf-transfer-contract strong{color:#b9cce2;font-size:8px}
-.tf-transfer-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:auto}
+.tf-transfer-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:auto}
 .tf-transfer-actions button{min-width:0;min-height:29px;padding:5px 6px;border:1px solid rgba(119,157,197,.22);border-radius:6px;background:#1a2c43;color:#c0d0e4;font-size:8px;font-weight:850}
 .tf-transfer-actions button.offer{border-color:rgba(86,180,224,.42);background:linear-gradient(110deg,#1b5678,#254a76);color:#e5f7ff}
 .tf-transfer-actions button.watch.active{border-color:rgba(238,193,111,.35);background:rgba(155,113,43,.17);color:#f1d08a}
@@ -175,3 +175,60 @@
   .tf-transfer-card-head .tf-transfer-player-name{font-size:11px}
   .tf-transfer-squad-row>div:first-child .tf-transfer-squad-player-name{font-size:10px}
 }
+
+.tf-transfer-scouting{display:flex;flex-direction:column;gap:12px;padding:2px 0 14px}
+.tf-scouting-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:10px 12px;border:1px solid rgba(101,165,190,.25);border-radius:11px;background:linear-gradient(110deg,#12344b,#102238)}
+.tf-scouting-heading span{color:#77cbb7;font-size:7px;font-weight:950;letter-spacing:.18em}
+.tf-scouting-heading h3{margin:4px 0;color:#f0f7ff;font-size:16px}
+.tf-scouting-heading p{margin:0;color:#93acc3;font-size:9px}
+.tf-scouting-heading>b{color:#a8e8d7;font-size:9px;white-space:nowrap}
+.tf-scout-staff-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tf-scout-staff-card{min-width:0;padding:10px;border:1px solid rgba(113,151,186,.2);border-radius:10px;background:linear-gradient(145deg,#132b42,#0e1e31)}
+.tf-scout-staff-top{display:flex;align-items:center;gap:8px;min-width:0}
+.tf-scout-avatar{flex:0 0 34px;display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(103,201,183,.36);border-radius:10px;background:linear-gradient(145deg,#1c6273,#1b3150);color:#d9fff4;font-size:11px;font-weight:950}
+.tf-scout-staff-top>div{display:grid;min-width:0;gap:3px;flex:1}
+.tf-scout-staff-top>div>b{overflow:hidden;color:#eaf5ff;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.tf-scout-staff-top>div>small{overflow:hidden;color:#8da8c2;font-size:7px;text-overflow:ellipsis;white-space:nowrap}
+.tf-scout-status{padding:4px 5px;border-radius:5px;font-size:6px;font-weight:950;white-space:nowrap}
+.tf-scout-status.available{border:1px solid rgba(90,202,157,.25);background:rgba(36,132,88,.13);color:#84dfb5}
+.tf-scout-status.busy{border:1px solid rgba(221,177,106,.25);background:rgba(145,103,39,.14);color:#e6c47f}
+.tf-scout-ratings{display:grid;gap:5px;margin-top:10px}
+.tf-scout-ratings span{display:flex;justify-content:space-between;gap:8px;color:#8ea7c1;font-size:7px}
+.tf-scout-ratings b{color:#d6e8f6;font-size:8px}
+.tf-scout-current-task{margin-top:9px;padding:7px;border-radius:7px;background:rgba(8,19,32,.65);color:#a8bfd3;font-size:7px}
+.tf-scout-current-task strong{color:#f0f7ff}
+.tf-scout-current-task small{display:block;margin-top:3px;color:#7694ad;font-size:7px}
+.tf-scout-current-task.is-free{color:#77cbb7}
+.tf-scouting-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:5px;border-top:1px solid rgba(110,149,186,.18)}
+.tf-scouting-section-head h4{margin:0;color:#dcecff;font-size:10px}
+.tf-scouting-section-head>b{color:#77d8b5;font-size:9px}
+.tf-scout-task{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px;border:1px solid rgba(112,155,190,.2);border-radius:9px;background:#102238}
+.tf-scout-task>div:first-child{display:grid;gap:3px}
+.tf-scout-task strong{color:#eef6ff;font-size:9px}
+.tf-scout-task small{color:#8ba4be;font-size:7px}
+.tf-scout-progress{grid-column:1/-1;height:6px;overflow:hidden;border-radius:8px;background:#23384e}
+.tf-scout-progress i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#2c91a3,#65d6ac)}
+.tf-scout-task button,.tf-scout-report-card button{grid-column:2;min-height:26px;padding:4px 8px;border:1px solid rgba(93,187,190,.34);border-radius:6px;background:#17445a;color:#c9f3e8;font-size:7px;font-weight:850}
+.tf-scout-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tf-scout-report-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:9px;border:1px solid rgba(108,150,185,.2);border-radius:9px;background:#102238}
+.tf-scout-report-card>div{display:grid;gap:3px;min-width:0}
+.tf-scout-report-card strong{overflow:hidden;color:#eff7ff;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.tf-scout-report-card small{color:#849eb8;font-size:7px}
+.tf-scout-report-card p{grid-column:1/-1;margin:0;color:#a8bed2;font-size:8px}
+.tf-scout-report-stage{align-self:start;color:#80d9b8;font-size:6px;font-weight:950}
+.tf-transfer-scout-tag{font-weight:900!important}
+.tf-transfer-scout-tag.scouting-none{color:#92a8bd!important}
+.tf-transfer-scout-tag.scouting-active{border-color:rgba(229,183,102,.3)!important;color:#e9c77f!important}
+.tf-transfer-scout-tag.scouting-done{border-color:rgba(85,201,155,.3)!important;color:#8ce4b8!important}
+.tf-transfer-scout-locked{display:grid;gap:5px;padding:11px;border:1px dashed rgba(115,155,188,.28);border-radius:8px;background:rgba(13,31,49,.55)}
+.tf-transfer-scout-locked b{color:#dbeafb;font-size:9px}
+.tf-transfer-scout-locked span{color:#91a9c1;font-size:8px;line-height:1.45}
+.tf-scout-picker .tf-scout-choice-list{display:grid;gap:6px;margin:10px 0}
+.tf-scout-choice{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px;border:1px solid rgba(106,164,188,.27);border-radius:8px;background:#122d45;color:#edf7ff;text-align:left}
+.tf-scout-choice>span{display:grid;gap:4px}
+.tf-scout-choice b{font-size:9px}
+.tf-scout-choice small{display:block;margin-top:3px;color:#8da9c0;font-size:7px}
+.tf-scout-choice>strong{color:#a2e8d1;font-size:8px;text-align:right}
+.tf-transfer-actions button.scout{border-color:rgba(95,205,172,.36);background:rgba(27,104,89,.3);color:#a6f0d7}
+@media(max-width:850px){.tf-scout-staff-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tf-scout-staff-grid{grid-template-columns:1fr}.tf-scouting-heading{align-items:flex-start;flex-direction:column}.tf-transfer-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
