@@ -69,7 +69,7 @@ const context=vm.createContext({
  },
  myClub:()=>clubs.find(c=>c.id===state.managedClubId),financePayroll:()=>({weekly:340000,monthly:1473333}),
  financePost:(date,category,description,amount)=>finance.push({date,category,description,amount}),
- worldNewsAdd:item=>news.push(item),save:()=>true,renderTransfers:()=>{},
+ worldNewsAdd:item=>news.push(item),save:()=>true,renderTransfers:()=>{},tfTransferFeedback:()=>{},
  fmtDate:value=>String(value),seasonLabel:()=> '2026/27',isWindowOpen:()=>true,
  tfTransferMoney:value=>'€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU'),
  esc:value=>String(value),$:(id)=>({classList:{remove:()=>{},contains:()=>false},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
@@ -136,4 +136,23 @@ assert.notEqual(aiPlayer.clubId,aiBefore,'An available AI player should be able 
 const logCount=context.state.transferLog.length;
 assert.equal(context.tfTransferProcessAI('2026-07-06'),0,'Same week must not process the AI market twice.');
 assert.equal(context.state.transferLog.length,logCount,'Repeated AI processing must not duplicate transfers.');
-console.log('TRANSFER MARKET TESTS PASSED: market valuation, seller responses, contract negotiation, transfer accounting, loans, free agents and AI transfers.');
+
+const saleCandidate=context.state.players.find(p=>p.id==='managed-fw-2');
+context.state.transferAI.clubBudgets.buyer=10000000;
+const incoming={id:'incoming-window-test',date:context.state.date,playerId:saleCandidate.id,playerName:saleCandidate.name,
+  fromClubId:'buyer',fromClub:'Northbridge FC',toClubId:'managed',fee:250000,status:'incoming',dealType:'sale'};
+context.state.transferOffers.push(incoming);
+const cashBeforeWindow=context.state.cash,budgetBeforeWindow=context.state.transferAI.clubBudgets.buyer;
+context.state.date='2026-11-15';
+context.tfTransferAcceptIncoming(incoming.id);
+assert.equal(saleCandidate.clubId,'managed','An incoming bid must not be accepted outside a registration window.');
+assert.equal(incoming.status,'incoming','A blocked incoming offer must remain available for the next window.');
+assert.equal(context.state.cash,cashBeforeWindow,'A blocked offer must not change club cash.');
+assert.equal(context.state.transferAI.clubBudgets.buyer,budgetBeforeWindow,'A blocked offer must not consume the buyer budget.');
+context.state.date='2027-01-15';
+context.tfTransferAcceptIncoming(incoming.id);
+assert.equal(saleCandidate.clubId,'buyer','A valid incoming bid must move the player to the buying club.');
+assert.equal(incoming.status,'accepted','The incoming offer must be resolved after completion.');
+assert.equal(context.state.cash,cashBeforeWindow+250000,'Sale proceeds must be credited to club cash.');
+assert.equal(context.state.transferAI.clubBudgets.buyer,budgetBeforeWindow-250000,'Sale proceeds must be deducted from the AI budget.');
+console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading and window enforcement.');
