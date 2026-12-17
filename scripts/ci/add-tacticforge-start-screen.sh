@@ -1294,6 +1294,8 @@ if '<link rel="stylesheet" href="./tf-club-finance.css">' not in html:
     raise SystemExit("Club finance stylesheet is not linked.")
 if '<link rel="stylesheet" href="./tf-training-center.css">' not in html:
     raise SystemExit("Training centre stylesheet is not linked.")
+if '<link rel="stylesheet" href="./tf-rankings.css">' not in html:
+    raise SystemExit("World rankings stylesheet is not linked.")
 training_css_path = assets / "tf-training-center.css"
 if not training_css_path.is_file():
     raise SystemExit("Training centre stylesheet was not copied into Android assets.")
@@ -1398,11 +1400,12 @@ profile_script_tag = '<script src="./tf-manager-profile.js"></script>'
 inbox_script_tag = '<script src="./tf-inbox.js"></script>'
 tactics_script_tag = '<script src="./tf-tactics.js"></script>'
 opponent_script_tag = '<script src="./tf-opponent-analysis.js"></script>'
+rankings_script_tag = '<script src="./tf-rankings.js"></script>'
 rail_script_tag = '<script id="tf-career-match-script">'
-if profile_script_tag not in html or inbox_script_tag not in html or tactics_script_tag not in html or opponent_script_tag not in html:
-    raise SystemExit("Manager profile, inbox, tactical or opponent-analysis module script is missing.")
-if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(tactics_script_tag) < html.find(opponent_script_tag) < html.find(rail_script_tag)):
-    raise SystemExit("Opponent-analysis module must load after tactics and before the FM rail router.")
+if profile_script_tag not in html or inbox_script_tag not in html or tactics_script_tag not in html or opponent_script_tag not in html or rankings_script_tag not in html:
+    raise SystemExit("Manager profile, inbox, tactics, opponent-analysis or rankings script is missing.")
+if not (html.find(profile_script_tag) < html.find(inbox_script_tag) < html.find(tactics_script_tag) < html.find(opponent_script_tag) < html.find(rankings_script_tag) < html.find(rail_script_tag)):
+    raise SystemExit("Rankings must load after opponent analysis and before the FM rail router.")
 opponent_js_path = assets / "tf-opponent-analysis.js"
 opponent_css_path = assets / "tf-opponent-analysis.css"
 if not opponent_js_path.is_file() or not opponent_css_path.is_file():
@@ -1415,6 +1418,18 @@ for marker in ("page-opponent", "data-page", "tfOpponentAnalysisContent", "state
 for marker in (".tf-opponent-page", ".tf-opponent-metrics", ".tf-opponent-match", ".tf-opponent-player-list"):
     if marker not in opponent_css:
         raise SystemExit("Opponent-analysis stylesheet is incomplete: " + marker)
+rankings_js_path = assets / "tf-rankings.js"
+rankings_css_path = assets / "tf-rankings.css"
+if not rankings_js_path.is_file() or not rankings_css_path.is_file():
+    raise SystemExit("World rankings files were not copied into Android assets.")
+rankings_js = rankings_js_path.read_text(encoding="utf-8")
+rankings_css = rankings_css_path.read_text(encoding="utf-8")
+for marker in ("page-rankings", "buildManagerRanking", "buildPlayerRanking", "managerProfile", "managerPerformance", "playerCurrentAbility"):
+    if marker not in rankings_js:
+        raise SystemExit("World rankings module is incomplete: " + marker)
+for marker in (".tf-rankings-page", ".tf-ranking-podium", ".tf-ranking-table", 'button[data-page="rankings"]'):
+    if marker not in rankings_css:
+        raise SystemExit("World rankings stylesheet is incomplete: " + marker)
 profile_js_path = assets / "tf-manager-profile.js"
 profile_css_path = assets / "tf-manager-profile.css"
 if not profile_js_path.is_file() or not profile_css_path.is_file():

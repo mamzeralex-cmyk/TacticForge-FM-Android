@@ -8662,7 +8662,7 @@ if index_path.is_file():
     html = index_path.read_text(encoding="utf-8")
 
     profile_source = Path("diagnostics/recovered-2.5.1/assets")
-    for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css"):
+    for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css", "tf-rankings.js", "tf-rankings.css"):
         source_file = profile_source / filename
         if not source_file.is_file():
             raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -8719,12 +8719,14 @@ if index_path.is_file():
     inbox_script = '<script src="./tf-inbox.js"></script>'
     tactics_script = '<script src="./tf-tactics.js"></script>'
     opponent_script = '<script src="./tf-opponent-analysis.js"></script>'
+    rankings_script = '<script src="./tf-rankings.js"></script>'
     html = html.replace(profile_script, "")
     html = html.replace(inbox_script, "")
     html = html.replace(tactics_script, "")
     html = html.replace(opponent_script, "")
+    html = html.replace(rankings_script, "")
     rail_marker = '<script id="tf-career-match-script">'
-    modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n"
+    modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n" + rankings_script + "\n"
     if rail_marker in html:
         html = html.replace(rail_marker, modules + rail_marker, 1)
     elif "</body>" in html:
@@ -8990,4 +8992,7 @@ node --check "$ASSETS_DIR/tf-manager-profile.js"
 node --check "$ASSETS_DIR/tf-inbox.js"
 node --check "$ASSETS_DIR/tf-tactics.js"
 node --check "$ASSETS_DIR/tf-opponent-analysis.js"
+test -s "$ASSETS_DIR/tf-rankings.js"
+test -s "$ASSETS_DIR/tf-rankings.css"
+node --check "$ASSETS_DIR/tf-rankings.js"
 node --check "$ASSETS_DIR/js/tacticforge_match_engine.js"
