@@ -71,7 +71,8 @@ const context=vm.createContext({
  financePost:(date,category,description,amount)=>finance.push({date,category,description,amount}),
  worldNewsAdd:item=>news.push(item),save:()=>true,renderTransfers:()=>{},
  fmtDate:value=>String(value),seasonLabel:()=> '2026/27',isWindowOpen:()=>true,
- esc:value=>String(value),$:(id)=>({classList:{remove:()=>{}},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
+ tfTransferMoney:value=>'€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU'),
+ esc:value=>String(value),$:(id)=>({classList:{remove:()=>{},contains:()=>false},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
 });
 const names=['ensureTransferState','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
 'tfTransferCanNegotiate','tfTransferMarketValue','tfTransferSquadDepth','tfTransferAskPrice','tfTransferSellerResponse',
