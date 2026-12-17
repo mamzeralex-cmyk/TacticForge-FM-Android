@@ -8075,10 +8075,39 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (backBottom) backBottom.addEventListener("click", tfClosePlayerProfile);
   }
 
+  var tfPlayerProfileRankingReturn = false;
+  window.TFOpenPlayerProfileFromRankings = function (playerId) {
+    var api = window.TFGame;
+    if (!tfSquadPage || !tfPlayerGrid || !api || typeof api.getPlayer !== "function" || !api.getPlayer(playerId)) return false;
+    tfPlayerProfileRankingReturn = true;
+    Array.prototype.forEach.call(document.querySelectorAll(".page"), function (item) {
+      item.classList.toggle("active", item === tfSquadPage);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".nav button[data-page]"), function (item) {
+      item.classList.toggle("active", item.getAttribute("data-page") === "squad");
+    });
+    tfRenderPlayerProfile(playerId);
+    return !!(tfPlayerProfileScreen && tfPlayerProfileScreen.classList.contains("open"));
+  };
+
   function tfClosePlayerProfile() {
     if (tfPlayerProfileScreen) tfPlayerProfileScreen.classList.remove("open");
     if (tfPlayerListPanel) tfPlayerListPanel.classList.remove("tf-player-list-hidden");
     window.scrollTo(0, tfSquadScrollY);
+    if (tfPlayerProfileRankingReturn) {
+      tfPlayerProfileRankingReturn = false;
+      var rankingPage = document.getElementById("page-rankings");
+      if (rankingPage) {
+        Array.prototype.forEach.call(document.querySelectorAll(".page"), function (item) {
+          item.classList.toggle("active", item === rankingPage);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".nav button[data-page]"), function (item) {
+          item.classList.toggle("active", item.getAttribute("data-page") === "rankings");
+        });
+        window.scrollTo(0, 0);
+        if (window.TFRankings && typeof window.TFRankings.render === "function") window.TFRankings.render();
+      }
+    }
   }
 
   function tfBindSquadCards() {
