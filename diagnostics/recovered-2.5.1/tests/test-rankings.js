@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
-const path=process.argv[2]||"diagnostics/recovered-2.5.1/assets/tf-rankings.js",src=fs.readFileSync(path,"utf8");
+const path=process.argv[2]||"diagnostics/recovered-2.5.1/assets/tf-rankings.js",src=fs.readFileSync(path,"utf8"),preparePath=process.argv[3]||"scripts/ci/prepare-android-project.sh",prepare=fs.readFileSync(preparePath,"utf8");
 const clubs=[{id:"a",name:"North",leagueId:"L"},{id:"b",name:"South",leagueId:"L"},{id:"c",name:"East",leagueId:"L"}];
 const state={clubs,leagues:[{id:"L",name:"Premier"}],managedClubId:"c",managers:{
 a:{name:"Top",ability:91,experience:25,styleName:"Press"},b:{name:"Mid",ability:72,experience:12},c:{name:"AI",ability:60,experience:4}},
@@ -11,6 +11,21 @@ const ctx={window:{TFGame:{state}},document:{querySelector:()=>null,getElementBy
 vm.createContext(ctx);vm.runInContext(src,ctx);const api=ctx.window.TFRankings;assert(api);
 const mr=api.buildManagerRanking(state);assert.equal(mr.length,3);assert.equal(mr[0].clubId,"a");assert(mr[0].rating>mr[1].rating);assert.equal(mr.find(x=>x.isUser).name,"Alex Manager");
 const pr=api.buildPlayerRanking(state);assert.equal(pr.length,2);assert.equal(pr[0].id,"best");assert.equal(pr[0].rating,85);assert.equal(pr[1].rating,50);assert.equal(api.playerCurrentAbility({ca:100,pa:200}),100);
+const topManager=mr[0],managerCard=api.managerProfileData(state,topManager.id);
+assert.equal(managerCard.name,"Top","Manager profile must resolve the selected manager.");
+assert.equal(managerCard.clubName,"North","Manager profile must identify the manager's club.");
+assert.equal(managerCard.rank,1,"Manager profile must show its global ranking position.");
+assert.equal(managerCard.ability,91,"Manager profile must show source managerial ability.");
+assert.equal(api.managerProfileData(state,"missing"),null,"Unknown manager IDs must not open another manager's profile.");
+assert(src.includes('data-tf-rank-open="'+"manager"+'"') && src.includes('data-tf-rank-open="'+"player"+'"'),
+  "Both manager and player ranking rows must be clickable profile entry points.");
+assert(src.includes("function openManagerProfile(id)") && src.includes("function openPlayerProfileFromRanking(id)"),
+  "The ranking page must provide manager and player profile openers.");
+assert(prepare.includes("window.TFOpenPlayerProfileFromRankings = function (playerId)") &&
+  prepare.includes("tfRenderPlayerProfile(playerId);"),
+  "Ranking player links must open the existing full player dossier.");
+assert(prepare.includes("tfPlayerProfileRankingReturn") && prepare.includes('getElementById("page-rankings")'),
+  "Closing a player dossier opened from rankings must return to the rankings page.");
 const secondPage=api.pageSlice(Array.from({length:235},(_,i)=>i+1),2,100);
 assert.equal(secondPage.items.length,35,"The final ranking page must include all remaining players.");
 assert.equal(secondPage.items[0],201,"Page two must continue after the first 100 entries.");
