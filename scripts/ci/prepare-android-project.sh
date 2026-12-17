@@ -7831,7 +7831,18 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     var positionLegend = uniquePositions.map(function (position) {
       return '<span>' + tfEscapePlayerHtml(position) + '</span>';
     }).join("") || '<span>Позиция не указана</span>';
-    var sourceLabel = player.isReal ? "Проверенная запись" : "";
+    var sourceLabel = player.isScoutedStar ? "Скаутский профиль · открытые данные 2026/27" : (player.isReal ? "Проверенная запись" : "");
+    var scoutSnapshot = player.scoutSnapshot && typeof player.scoutSnapshot === "object" ? player.scoutSnapshot : null;
+    var scoutSnapshotHtml = "";
+    if (scoutSnapshot && Number.isFinite(Number(scoutSnapshot.minutes))) {
+      scoutSnapshotHtml = '<section class="tf-player-scout-snapshot" style="margin-top:12px;padding:12px;border:1px solid rgba(104,203,181,.25);border-radius:11px;background:linear-gradient(110deg,rgba(23,65,66,.30),rgba(9,24,38,.68));color:#eaf3ff">' +
+        '<div style="display:flex;flex-direction:column;gap:4px"><span style="color:#79cdb8;font-size:8px;font-weight:950;letter-spacing:.13em">СКАУТСКАЯ ВЫБОРКА · ПОСЛЕДНИЕ 12 МЕСЯЦЕВ</span><b style="font-size:11px">Публичное игровое время и результативность</b></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0">' +
+        [['Минуты',scoutSnapshot.minutes],['Голы',scoutSnapshot.goals],['Ассисты',scoutSnapshot.assists],['Индекс',scoutSnapshot.rankingScore]].map(function(item){return '<article style="min-width:0;padding:8px;border:1px solid rgba(133,166,190,.13);border-radius:8px;background:rgba(5,15,28,.32)"><small style="display:block;color:#86a1b5;font-size:8px;font-weight:800">'+item[0]+'</small><strong style="display:block;margin-top:3px;color:#f1f7ff;font-size:14px;font-weight:950">'+(item[1]===null||item[1]===undefined?'—':Number(item[1]).toLocaleString("ru-RU"))+'</strong></article>';}).join('') +
+        '</div><small style="color:#88a1b5;font-size:8px">Срез до 16.12.2026 · отдельно от статистики текущего игрового сезона</small></section>';
+    } else if (scoutSnapshot && Number.isFinite(Number(scoutSnapshot.formScore))) {
+      scoutSnapshotHtml = '<section class="tf-player-scout-snapshot" style="margin-top:12px;padding:12px;border:1px solid rgba(104,203,181,.25);border-radius:11px;background:linear-gradient(110deg,rgba(23,65,66,.30),rgba(9,24,38,.68));color:#eaf3ff"><span style="color:#79cdb8;font-size:8px;font-weight:950;letter-spacing:.13em">ФОРМА СЕЗОНА 2026/27</span><b style="display:block;margin-top:5px;font-size:11px">Средняя внешняя оценка выступлений</b><strong style="display:block;margin:10px 0;color:#a6e2d3;font-size:25px;font-weight:950">'+Number(scoutSnapshot.formScore).toFixed(2).replace(".",",")+' / 10</strong><small style="color:#88a1b5;font-size:8px">Внешняя оценка формы · не статистика текущего игрового сохранения</small></section>';
+    }
     var contract = dateLabel(player.contractUntil);
     var marketValue = money(player.marketValue);
     var wage = money(player.weeklyWage);
@@ -8062,6 +8073,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           '<div class="tf-player-empty-note">Статистика будет заполняться по мере проведения матчей.</div>' +
         '</section>' +
       '</div>' +
+      scoutSnapshotHtml +
       '<div class="tf-player-profile-footer"><span class="tf-player-profile-footer-note">Атрибуты: шкала от 0 до 20 · CA и PA остаются отдельными показателями способности.</span>' +
         '<button type="button" id="tfPlayerProfileBackBottom">← Вернуться к составу</button></div>';
 
