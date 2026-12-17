@@ -13,6 +13,19 @@ assert(app.includes('const history=Array.isArray(p.transferHistory)?p.transferHi
   'The canonical player profile must read the latest eight transfer events.');
 assert(app.includes('class="tf-transfer-player-history"')&&app.includes('tfTransferMoney(item.fee||0)'),
   'The canonical profile must render transfer dates, clubs, deal types and fees.');
+
+assert(app.includes('class="tf-transfer-player-name" data-tf-profile='),
+  'The player name in the transfer market must open the full player dossier.');
+assert(app.includes('class="tf-transfer-squad-player-name" data-tf-profile='),
+  'The player name in My Squad must open the full player dossier.');
+assert(app.includes("TFOpenPlayerProfileFromPage(id,'transfers')"),
+  'Transfer market dossier must return to the transfer centre.');
+assert(transferCss.includes('.tf-transfer-card-head .tf-transfer-player-name{'),
+  'The transfer-market player name must be styled as a readable, clickable control.');
+assert(transferCss.includes('.tf-transfer-squad-row>div:first-child .tf-transfer-squad-player-name{'),
+  'The My Squad player name must be styled as a readable, clickable control.');
+assert(transferCss.includes('.tf-transfer-squad-player-name:focus-visible'),
+  'Player profile controls must be keyboard accessible.');
 [
   'function transferHistoryMarkup(player)',
   "player.transferHistory.slice(-8).reverse()",
