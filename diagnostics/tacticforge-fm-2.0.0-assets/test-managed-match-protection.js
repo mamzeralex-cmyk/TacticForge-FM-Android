@@ -109,6 +109,7 @@ const context = {
   processTraining: (date) => trainingDates.push(date),
   // This VM test isolates match protection; weekly player development is tested separately.
   processWorldDevelopment: () => {},
+  processPlayerRecovery: () => {},
   financeSettleMonth: () => {},
   seasonReset: () => {},
   save: () => { saves += 1; },
