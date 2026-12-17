@@ -2165,6 +2165,35 @@ function tfTransferReturnLoans(date){
   if(returned)save();
   return returned;
 }
+function tfTransferProcessContractExpiries(date){
+  ensureTransferState();
+  const value=String(date||state.date);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)||state.transferAI.lastContractCheckDate===value)return 0;
+  state.transferAI.lastContractCheckDate=value;
+  let expired=0;
+  for(const player of state.players){
+    if(!player||player.retired||!player.clubId||player.freeAgent||player.loanParentClubId)continue;
+    const contractUntil=String(player.contractUntil||'');
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(contractUntil)||value<=contractUntil)continue;
+    const formerClub=clubById.get(player.clubId),formerClubName=formerClub?formerClub.name:(player.clubName||'Клуб');
+    player.clubId=null;player.clubName='Свободный агент';player.freeAgent=true;
+    player.freeAgentSince=value;player.contractExpiredDate=value;player.listed=false;player.weeklyWage=0;
+    refreshPlayerMarketValue(player);
+    if(!Array.isArray(player.transferHistory))player.transferHistory=[];
+    player.transferHistory.push({date:value,from:formerClubName,to:'Свободный агент',fee:0,type:'Истечение контракта'});
+    player.transferHistory=player.transferHistory.slice(-12);
+    state.transferLog.push({date:value,player:player.name,playerId:player.id,from:formerClubName,to:'Свободный агент',fee:0,type:'Истечение контракта'});
+    state.transferLog=state.transferLog.slice(-200);
+    worldNewsAdd({id:'contract-expiry-'+player.id+'-'+value,date:value,type:'transfer',category:'СВОБОДНЫЕ АГЕНТЫ',
+      title:'Контракт завершён: '+player.name,summary:player.name+' покинул '+formerClubName+' и стал свободным агентом.'});
+    expired++;
+  }
+  if(expired){
+    save();
+    if($('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();
+  }
+  return expired;
+}
 function tfTransferSetListing(id){
   const player=state.players.find(function(item){return item.id===id&&item.clubId===state.managedClubId;});
   if(!player||player.loanParentClubId)return;
@@ -2322,8 +2351,9 @@ function tfTransferProcessAI(date){
 function processTransferMarket(date){
   ensureTransferState();
   const returned=tfTransferReturnLoans(date);
+  const expired=tfTransferProcessContractExpiries(date);
   const moved=tfTransferProcessAI(date);
-  return returned+moved;
+  return returned+expired+moved;
 }
 function tfTransferRenderActivity(){
   ensureTransferState();
