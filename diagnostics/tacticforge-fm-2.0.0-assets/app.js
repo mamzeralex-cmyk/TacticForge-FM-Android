@@ -1955,6 +1955,7 @@ function tfTransferComplete(player,fee,offer,terms){
   player.contractUntil=tfTransferContractEndDate(state.date,contract.years);
   player.contractRole=String(contract.role||'rotation');
   player.contractSignedDate=state.date;
+  player.marketValue=estimatePlayerFinancials(player.ca,player.pa,player.age,newClub).marketValue;
   if(amount>0){
     state.cash-=amount;
     financePost(state.date,'Трансферы','Покупка игрока: '+player.name,-amount);
@@ -2084,9 +2085,10 @@ function tfTransferOpenLoan(id){
 function tfTransferCompleteLoan(player,fee,months,share,offer){
   if(!player||player.clubId===state.managedClubId||player.retired||player.loanParentClubId)return false;
   if(offer&&offer.fromClubId&&String(player.clubId)!==String(offer.fromClubId))return false;
-  if(!tfTransferWindowOpenForDate(state.date)||Number(state.cash)<fee||fee<0)return false;
+  const loanFee=Number(fee),salaryShare=Math.round(Number(share));
+  if(!tfTransferWindowOpenForDate(state.date)||!Number.isFinite(loanFee)||loanFee<0||Number(state.cash)<loanFee)return false;
   if(state.players.filter(function(item){return item.clubId===state.managedClubId&&!item.retired;}).length>=30)return false;
-  if(Number(share)<50||Number(share)>100)return false;
+  if(!Number.isFinite(salaryShare)||salaryShare<50||salaryShare>100)return false;
   const parent=clubById.get(player.clubId);
   const destination=myClub();
   const oldName=parent?parent.name:(player.clubName||'Другой клуб');
@@ -2094,11 +2096,11 @@ function tfTransferCompleteLoan(player,fee,months,share,offer){
   const loanUntil=tfTransferAddMonths(state.date,months);
   player.loanParentClubId=player.clubId;player.loanParentClubName=oldName;
   player.loanOriginalWeeklyWage=originalWage;player.loanOriginalListed=!!player.listed;
-  player.loanSalaryShare=Number(share);player.loanUntil=loanUntil;
+  player.loanSalaryShare=salaryShare;player.loanUntil=loanUntil;
   player.clubId=state.managedClubId;player.clubName=destination.name;
-  player.weeklyWage=Math.round(originalWage*Number(share)/100);player.listed=false;
-  if(fee>0){state.cash-=fee;financePost(state.date,'Трансферы','Аренда игрока: '+player.name,-fee);}
-  const log={date:state.date,player:player.name,playerId:player.id,from:oldName,to:destination.name,fee:fee,type:'Аренда',loanUntil:loanUntil,wageShare:Number(share)};
+  player.weeklyWage=Math.round(originalWage*salaryShare/100);player.listed=false;
+  if(loanFee>0){state.cash-=loanFee;financePost(state.date,'Трансферы','Аренда игрока: '+player.name,-loanFee);}
+  const log={date:state.date,player:player.name,playerId:player.id,from:oldName,to:destination.name,fee:loanFee,type:'Аренда',loanUntil:loanUntil,wageShare:salaryShare};
   state.transferLog.push(log);state.transferLog=state.transferLog.slice(-200);
   if(!Array.isArray(player.transferHistory))player.transferHistory=[];
   player.transferHistory.push({date:state.date,from:oldName,to:destination.name,fee:fee,type:'Аренда'});
@@ -2203,7 +2205,9 @@ function tfTransferAcceptIncoming(id){
   financePost(state.date,'Трансферы','Продажа игрока: '+player.name,fee);
   const oldName=myClub().name;
   player.clubId=buyer.id;player.clubName=buyer.name;player.listed=false;
-  player.weeklyWage=estimatePlayerFinancials(player.ca,player.pa,player.age,buyer).weeklyWage;
+  const buyerFinancials=estimatePlayerFinancials(player.ca,player.pa,player.age,buyer);
+  player.weeklyWage=buyerFinancials.weeklyWage;
+  player.marketValue=buyerFinancials.marketValue;
   player.contractUntil=tfTransferContractEndDate(state.date,3);
   player.freeAgent=false;
   if(!Array.isArray(player.transferHistory))player.transferHistory=[];
