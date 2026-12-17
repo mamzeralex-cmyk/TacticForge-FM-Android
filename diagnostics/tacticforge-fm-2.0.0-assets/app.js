@@ -1925,7 +1925,9 @@ function tfTransferSubmitOffer(id){
 }
 function tfTransferComplete(player,fee,offer,terms){
   if(!player||player.clubId===state.managedClubId||player.retired)return false;
-  const free=tfTransferIsFreeAgent(player),amount=free?0:Math.round(Number(fee)||0);
+  const free=tfTransferIsFreeAgent(player);
+  if(offer&&offer.fromClubId&&!free&&String(player.clubId)!==String(offer.fromClubId))return false;
+  const amount=free?0:Math.round(Number(fee)||0);
   if(!free&&!tfTransferWindowOpenForDate(state.date))return false;
   if(!Number.isFinite(amount)||amount<0||(!free&&amount<=0)||Number(state.cash)<amount)return false;
   if(state.players.filter(function(item){return item.clubId===state.managedClubId&&!item.retired;}).length>=30)return false;
@@ -2072,6 +2074,7 @@ function tfTransferOpenLoan(id){
 }
 function tfTransferCompleteLoan(player,fee,months,share,offer){
   if(!player||player.clubId===state.managedClubId||player.retired||player.loanParentClubId)return false;
+  if(offer&&offer.fromClubId&&String(player.clubId)!==String(offer.fromClubId))return false;
   if(!tfTransferWindowOpenForDate(state.date)||Number(state.cash)<fee||fee<0)return false;
   if(state.players.filter(function(item){return item.clubId===state.managedClubId&&!item.retired;}).length>=30)return false;
   if(Number(share)<50||Number(share)>100)return false;
@@ -2181,7 +2184,8 @@ function tfTransferAcceptIncoming(id){
     tfTransferFeedback('Нельзя продавать игрока: в клубе должно остаться не менее 18 футболистов.','warning');return;
   }
   const fee=Math.round(Number(offer.fee)||0),budget=Number(state.transferAI.clubBudgets[buyer.id])||0;
-  if(fee<=0||budget<fee||roster.length<=18)return;
+  const buyerRoster=state.players.filter(function(item){return item.clubId===buyer.id&&!item.retired;}).length;
+  if(!tfTransferWindowOpenForDate(state.date)||fee<=0||budget<fee||buyerRoster>=28||roster.length<=18)return;
   state.transferAI.clubBudgets[buyer.id]=budget-fee;
   state.cash+=fee;
   financePost(state.date,'Трансферы','Продажа игрока: '+player.name,fee);
@@ -2233,7 +2237,7 @@ function tfTransferProcessAI(date){
   }
   const touched=new Set();
   const candidates=state.players.filter(function(player){
-    if(!player||!player.clubId||player.clubId===state.managedClubId||player.retired||player.loanParentClubId||player.freeAgent)return false;
+    if(!player||!player.clubId||player.clubId===state.managedClubId||player.retired||player.loanParentClubId||tfTransferIsFreeAgent(player))return false;
     const seller=clubById.get(player.clubId);
     if(!seller)return false;
     const roster=state.players.filter(function(item){return item.clubId===player.clubId&&!item.retired;}).length;
@@ -2299,6 +2303,7 @@ function processTransferMarket(date){
 function tfTransferRenderActivity(){
   ensureTransferState();
   const incoming=state.transferOffers.filter(function(item){return item.status==='incoming';}).slice().reverse();
+  const pendingContracts=state.transferOffers.filter(function(item){return item.status==='player-negotiation';}).slice().reverse();
   const counters=state.transferOffers.filter(function(item){return item.status==='counter'||item.status==='player-counter';}).slice().reverse();
   const recentOffers=state.transferOffers.filter(function(item){return ['accepted','rejected','player-rejected'].includes(item.status);}).slice(-10).reverse();
   const completed=state.transferLog.slice(-10).reverse();
@@ -2310,6 +2315,10 @@ function tfTransferRenderActivity(){
       '<div class="tf-transfer-activity-actions"><button type="button" data-tf-incoming-accept="'+esc(offer.id)+'">Принять</button>'+
       '<button type="button" class="reject" data-tf-incoming-reject="'+esc(offer.id)+'">Отклонить</button></div></article>';
   }).join(''):'<div class="tf-transfer-empty">Входящих предложений по нашим футболистам пока нет. Выставь игрока на рынок во вкладке «Мой состав».</div>';
+  html+='<h3>Личные контракты · '+pendingContracts.length+'</h3>';
+  html+=pendingContracts.length?pendingContracts.map(function(offer){
+    return'<article class="tf-transfer-activity-card"><div><strong>'+esc(offer.playerName)+'</strong><small>Клуб согласовал сумму '+tfTransferMoney(offer.acceptedFee)+'. Нужно завершить переговоры с игроком.</small></div><div class="tf-transfer-activity-actions"><button type="button" data-tf-player-continue="'+esc(offer.id)+'">Продолжить</button></div></article>';
+  }).join(''):'<div class="tf-transfer-empty">Нет ожидающих личных контрактов.</div>';
   html+='<h3>Встречные предложения · '+counters.length+'</h3>';
   html+=counters.length?counters.map(function(offer){
     const playerCounter=offer.status==='player-counter';
@@ -2337,6 +2346,9 @@ function tfTransferRenderActivity(){
       '<span class="state">'+tfTransferMoney(item.fee)+'</span></article>';
   }).join(''):'<div class="tf-transfer-empty">Пока нет завершённых трансферов.</div>';
   $('transferActivity').innerHTML=html;
+  $('transferActivity').querySelectorAll('[data-tf-player-continue]').forEach(function(button){
+    button.onclick=function(){const offer=state.transferOffers.find(function(item){return item.id===button.dataset.tfPlayerContinue&&item.status==='player-negotiation';});if(offer)tfTransferOpenPlayerContract(offer)};
+  });
   $('transferActivity').querySelectorAll('[data-tf-counter-accept]').forEach(function(button){
     button.onclick=function(){
       const offer=state.transferOffers.find(function(item){return item.id===button.dataset.tfCounterAccept;});
