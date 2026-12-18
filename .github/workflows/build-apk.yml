@@ -40,6 +40,9 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-fx.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-match-intro.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-intro.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-settings-save.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-settings-save.js
+          python3 -m py_compile scripts/integrate_settings.py
           node diagnostics/tacticforge-fm-2.0.0-assets/test-individual-dribbling.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js

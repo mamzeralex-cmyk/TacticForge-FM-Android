@@ -91,24 +91,36 @@ assert.equal(engine._tfMatchIntro.previewDuration, 2.0);
 assert.equal(engine._tfMatchIntro.walkoutDuration, 3.8);
 assert.equal(engine._tfMatchIntro.lineupDuration, 1.7);
 assert.equal(engine._tfMatchIntro.formationDuration, 2.5);
+assert.equal(engine._tfMatchIntro.readyDuration, 2.0);
 assert(engine.players.some(player => {
   const original = expectedFormation.find(row => row.id === player.id);
   return original && Math.abs(player.x - original.x) + Math.abs(player.y - original.y) > 10;
 }), 'Players must leave their tactical starting positions for the tunnel/lineup sequence.');
 
 const seenPhases = new Set();
+let readyFrames = 0;
 let frames = 0;
 while (engine._tfMatchIntro && frames < 500) {
   seenPhases.add(engine._tfMatchIntro.phase);
   engine.step(0.05);
   assert.equal(engine.matchSeconds, originalClock,
     'The simulation clock must stay frozen until every presentation phase is complete.');
+  if (engine._tfMatchIntro && engine._tfMatchIntro.phase === 'ready') {
+    readyFrames += 1;
+    engine._tfMatchIntro.entries.forEach(entry => {
+      assert(Math.abs(entry.player.x - entry.formationX) < 0.01 &&
+        Math.abs(entry.player.y - entry.formationY) < 0.01,
+        'All players must remain on their exact tactical formation slots during the ready phase.');
+    });
+  }
   frames += 1;
 }
 assert(frames < 500, 'The pre-match sequence must complete automatically.');
-assert(Math.abs(frames * 0.05 - 10.0) < 0.001,
-  'The complete pre-match sequence must last approximately ten seconds.');
-for (const phase of ['preview', 'walkout', 'lineup', 'formation']) {
+assert(Math.abs(frames * 0.05 - 12.0) < 0.001,
+  'The complete pre-match sequence must last approximately twelve seconds.');
+assert.equal(readyFrames, 40,
+  'The tactical formation must remain visible for the full two-second ready phase.');
+for (const phase of ['preview', 'walkout', 'lineup', 'formation', 'ready']) {
   assert(seenPhases.has(phase), 'Missing pre-match phase: ' + phase);
 }
 assert.equal(engine._tfMatchIntro, null);
@@ -182,12 +194,15 @@ const prepareSource = fs.readFileSync('scripts/ci/prepare-android-project.sh', '
 assert(prepareSource.includes('if (fx && typeof fx.destroy === "function") fx.destroy();'),
   'The next match must destroy the previous broadcast controller before attaching a new one.');
 assert(integration.includes('previewDuration: 2.0') && integration.includes('walkoutDuration: 3.8') &&
-  integration.includes('lineupDuration: 1.7') && integration.includes('formationDuration: 2.5'),
+  integration.includes('lineupDuration: 1.7') && integration.includes('formationDuration: 2.5') &&
+  integration.includes('readyDuration: 2.0'),
   'The real match launch must use the ten-second preview and walkout timing.');
 assert(integration.includes('engine.beginMatchIntro({'),
   'The actual 2D match launch must start the engine-owned pre-match sequence.');
 assert(integration.includes('fx.showMatchIntro({'),
   'The actual match launch must display the broadcast fixture preview.');
+assert(integration.includes('ready: "Расстановка команд"'),
+  'The live HUD must clearly label the tactical formation hold.');
 assert(integration.includes('toggleBtn.disabled = matchIntroActive'),
   'Pause and speed actions must be locked while teams walk out.');
 console.log('MATCH INTRO TEST PASSED: broadcast preview, tunnel walkout, team lineup, tactical formation, whistle, frozen clock and skip control.');

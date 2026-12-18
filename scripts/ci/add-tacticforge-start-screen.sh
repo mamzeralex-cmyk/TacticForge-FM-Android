@@ -901,7 +901,8 @@ html = html.replace(fx_attach_marker, """    if (engine && window.TacticForgeMat
         previewDuration: 2.0,
         walkoutDuration: 3.8,
         lineupDuration: 1.7,
-        formationDuration: 2.5
+        formationDuration: 2.5,
+        readyDuration: 2.0
       });
     }
 
@@ -921,7 +922,8 @@ html = html.replace(hud_status_marker, """    var matchIntroActive = !!snap.matc
         preview: "Предматчевое превью",
         walkout: "Выход команд на поле",
         lineup: "Стартовые составы",
-        formation: "Подготовка к стартовому свистку"
+        formation: "Подготовка к стартовому свистку",
+        ready: "Расстановка команд"
       };
       statusEl.textContent = matchIntroActive
         ? (introLabels[snap.matchIntro.phase] || "Предматчевая презентация")

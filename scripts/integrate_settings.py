@@ -73,7 +73,7 @@ def main() -> None:
     index_path.write_text(html, encoding='utf-8')
 
     required_html = ('page-settings', 'tf-setting-reduced-motion', 'tf-setting-compact-ui',
-                     'tf-settings-export', 'tf-settings-import', 'tf-settings-reset',
+                     'tf-settings-save-career', 'tf-settings-export', 'tf-settings-import', 'tf-settings-reset',
                      'settings: "Настройки"', style_tag, script_tag,
                      'data-page="settings"')
     missing = [marker for marker in required_html if marker not in html]
@@ -108,6 +108,7 @@ SETTINGS_CSS = r"""#page-settings { padding:2px; }
 #page-settings .tf-settings-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
 #page-settings .tf-settings-actions button { flex:1 1 135px; min-height:36px; padding:8px 10px; border-radius:8px; background:#1b9b70; color:#041e17; font-size:10px; font-weight:900; }
 #page-settings .tf-settings-actions button.secondary { background:#263e59; color:#eaf4ff; }
+#page-settings #tf-settings-save-career { background:linear-gradient(135deg,#29b987,#6ee7ad); border:1px solid #65e1b5; color:#06291d; font-weight:950; }
 #page-settings .tf-settings-info-list { display:grid; gap:8px; margin:9px 0; }
 #page-settings .tf-settings-info { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:7px; border-bottom:1px solid rgba(112,151,185,.14); color:#91a8c2; font-size:10px; }
 #page-settings .tf-settings-info b { color:#e3edf8; text-align:right; }
@@ -185,6 +186,25 @@ SETTINGS_JS = r"""(function () {
       setFeedback("Плотность интерфейса обновлена.");
     }
   });
+  var saveCareerButton = document.getElementById("tf-settings-save-career");
+  if (saveCareerButton) saveCareerButton.addEventListener("click", function () {
+    var game = window.TFGame;
+    if (!game || !game.state || !game.state.managedClubId || typeof game.save !== "function") {
+      setFeedback("Нет активной карьеры для сохранения.");
+      return;
+    }
+    try {
+      var saved = game.save();
+      if (saved === false) {
+        setFeedback("Не удалось сохранить карьеру на устройстве.");
+        return;
+      }
+      var time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      setFeedback("Карьера сохранена · " + time);
+    } catch (error) {
+      setFeedback("Ошибка сохранения карьеры.");
+    }
+  });
   var exportButton = document.getElementById("tf-settings-export");
   if (exportButton) exportButton.addEventListener("click", function () {
     var existing = document.getElementById("exportSave");
@@ -241,10 +261,11 @@ SETTINGS_PAGE = r'''<section class="page" id="page-settings" aria-label="Нас�
           <span class="tf-settings-status">ЛОКАЛЬНО</span>
         </div>
         <div class="tf-settings-actions">
-          <button type="button" id="tf-settings-export">Экспортировать копию</button>
+          <button type="button" id="tf-settings-save-career">Сохранить карьеру</button>
+          <button type="button" class="secondary" id="tf-settings-export">Экспортировать копию</button>
           <button type="button" class="secondary" id="tf-settings-import">Импортировать копию</button>
         </div>
-        <p class="tf-settings-note">Файлы сохранений хранятся локально. Перед переустановкой игры экспортируй резервную копию.</p>
+        <p class="tf-settings-note">«Сохранить карьеру» записывает текущее состояние на устройстве. Экспорт создаёт отдельную резервную копию файлом.</p>
       </section>
       <section class="tf-settings-card">
         <h2>Игровой процесс</h2>
