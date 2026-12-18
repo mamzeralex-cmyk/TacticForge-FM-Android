@@ -68,7 +68,7 @@ assert.equal(assigned.assignment.clubId,'home','A user assignment must be attach
 const rivalScout=context.state.scouting.staff.find(s=>s.clubId==='buyer');
 assert.equal(context.tfTransferStartScouting(candidates[1].id,rivalScout.id).ok,false,"The user cannot dispatch another club scout.");
 const scheduled=context.tfTransferScheduleAIScouting('2026-07-06');
-assert.equal(ensureScoutingCalls,2,'AI scouting may normalize scouting data at entry, but not once per candidate player.');
+assert.equal(ensureScoutingCalls,1,'AI scouting must normalize scouting data once at entry, not once per candidate player.');
 assert.equal(scheduled,clubs.length-1,'Every AI club with an available scout and budget must start scouting.');
 for(const club of clubs.filter(c=>c.id!=='home')){
  const task=context.state.scouting.assignments.find(t=>t.clubId===club.id&&t.status==='active');

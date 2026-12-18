@@ -2624,7 +2624,6 @@ function tfTransferAdvanceScouting(date){
 
 function tfTransferScheduleAIScouting(date){
   ensureTransferState();
-  tfTransferEnsureScouting();
   const currentDate=String(date||state.date);
   if(new Date(currentDate+'T12:00:00Z').getUTCDay()!==1||state.scouting.lastAIScheduleDate===currentDate)return 0;
   state.scouting.lastAIScheduleDate=currentDate;
@@ -2648,7 +2647,7 @@ function tfTransferScheduleAIScouting(date){
       free:player.clubId===null||player.clubId===undefined||player.freeAgent===true,
       daysLeft:player.contractUntil?tfTransferDaysLeft(player,currentDate):9999,
       listed:player.listed===true,
-      age:Number(player.age)||0,
+      age:Number(player.age),
       ca:Number(player.ca)||0,
       group:String(player.group||'MF')
     };
@@ -3630,6 +3629,7 @@ function tfTransferProcessAI(date){
       const fee=askingFee;
       state.transferOffers.push({id:'incoming-'+player.id+'-'+value,date:value,playerId:player.id,playerName:player.name,
         fromClubId:buyer.id,fromClub:buyer.name,toClubId:state.managedClubId,fee:fee,status:'incoming',dealType:'sale'});
+      changed++;
     }
   }
 
