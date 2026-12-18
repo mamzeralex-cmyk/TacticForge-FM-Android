@@ -50,6 +50,10 @@ function makeDocument() {
   Element.prototype.setAttribute = function (name, value) {
     this.attributes[name] = String(value);
   };
+  Element.prototype.addEventListener = function (name, callback) {
+    this.listeners = this.listeners || Object.create(null);
+    this.listeners[name] = callback;
+  };
   Element.prototype.appendChild = function (child) {
     if (child.parentNode) child.parentNode.removeChild(child);
     this.children.push(child);
