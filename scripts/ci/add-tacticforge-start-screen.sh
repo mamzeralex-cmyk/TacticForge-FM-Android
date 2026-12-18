@@ -928,16 +928,16 @@ html = html.replace(hud_status_marker, """    var matchIntroActive = !!snap.matc
         : (snap.statusText === "Перерыв" ? "Перерыв" :
           (matchHasEnded ? snap.statusText : (replayPlaybackActive ? "Повтор гола" : (running ? "Матч идёт" : "Пауза"))));
     }
-    if (toggleBtn) {
+    if (typeof toggleBtn !== "undefined" && toggleBtn) {
       toggleBtn.disabled = matchIntroActive || snap.statusText === "Перерыв" ||
         snap.statusText === "Матч завершён" || replayPlaybackActive;
       toggleBtn.textContent = matchIntroActive ? "Выход команд" :
         (snap.statusText === "Перерыв" ? "Перерыв" : (running ? "Пауза" : "Продолжить"));
     }
-    if (speedBtn) {
+    if (typeof speedBtn !== "undefined" && speedBtn) {
       speedBtn.disabled = matchIntroActive || snap.statusText !== "Матч идёт" || replayPlaybackActive;
     }
-    if (switchHubBtn) switchHubBtn.disabled = matchIntroActive;""", 1)
+    if (typeof switchHubBtn !== "undefined" && switchHubBtn) switchHubBtn.disabled = matchIntroActive;""", 1)
 
 index_path.write_text(html, encoding="utf-8")
 
