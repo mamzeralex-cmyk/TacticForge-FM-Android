@@ -313,8 +313,8 @@ assert.equal(goalFx.effects[0].age, pausedGoalAge,
 
 assert(goalDrawContext.calls.textValues.includes('ГОЛ!'),
   'The goal presentation must render a large headline.');
-assert(goalDrawContext.calls.textValues.includes('1 : 0'),
-  'The goal presentation must render the updated score.');
+assert(goalDrawContext.calls.textValues.includes('0 : 1'),
+  'The goal presentation must render the updated score in the reversed fixture order.');
 assert(goalDrawContext.calls.textValues.includes(goalScorer.name),
   'The goal presentation must identify the scorer.');
 
