@@ -46,6 +46,8 @@ assert.ok(prepare.includes("window.TFMatchAdvanceInProgress === true"),
   "The overview updater must preserve the progress state instead of resetting the button.");
 
 const declarations = [
+  "let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;",
+  extractFunction(app, "tfGetMatchesForDate"),
   extractFunction(app, "getManagedFixtureOnDate"),
   extractFunction(app, "getNextManagedFixture"),
   extractFunction(app, "advanceToDateAsync")
