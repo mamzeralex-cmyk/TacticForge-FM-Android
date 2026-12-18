@@ -109,7 +109,7 @@ assert.equal(managed.seasonStats.minutesPlayed,25);
 assert.equal(context.recordMatchPerformance(snap,meta).duplicate,true);
 assert.equal(managed.seasonStats.appearances,1,'A fixture cannot award development twice');
 const recoveryCalls = app.split('processPlayerRecovery(old);').length - 1;
-assert.equal(recoveryCalls.length,3,'Single-day, synchronous batch and asynchronous batch paths must process recovery');
+assert.equal(recoveryCalls,3,'Single-day, synchronous batch and asynchronous batch paths must process recovery');
 const asyncAdvanceStart = app.indexOf('function advanceToDateAsync(');
 const asyncAdvanceEnd = app.indexOf('\\nfunction processDay()', asyncAdvanceStart);
 assert.ok(asyncAdvanceStart >= 0 && asyncAdvanceEnd > asyncAdvanceStart,
