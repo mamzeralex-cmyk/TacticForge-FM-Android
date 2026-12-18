@@ -16,35 +16,33 @@ assert.ok(scriptStart > styleEnd, "Career match script must follow its style blo
 
 const styles = source.slice(styleStart, styleEnd);
 [
-  ".tf-overview-stat-strip",
-  ".tf-overview-stat-card",
-  "grid-template-columns:repeat(4,minmax(0,1fr))",
-  "@media(orientation:landscape) and (max-height:520px)",
-  "@media(max-width:680px)"
+  "#tf-fm-rail",
+  "#page-home .tf-overview-dashboard",
+  "#page-home .tf-overview-match-card",
+  "#page-home .tf-world-news-sidebar",
+  "#tfTopNextDay",
+  "--tf-bg:#0a1118",
+  "#172b35",
+  "#67c6b0",
+  "@media(orientation:landscape) and (max-height:520px)"
 ].forEach((marker) => {
-  assert.ok(styles.includes(marker), "Overview refresh is missing CSS marker: " + marker);
+  assert.ok(styles.includes(marker), "Visual theme is missing marker: " + marker);
 });
+assert.ok(!styles.includes(".tf-overview-stat-strip"),
+  "The redundant top KPI strip must be removed from the visual layer");
 
 const script = source.slice(scriptStart);
-[
-  'id="tfOverviewPosition"',
-  'id="tfOverviewPoints"',
-  'id="tfOverviewRecord"',
-  'id="tfOverviewGoals"'
-].forEach((marker) => {
-  assert.ok(script.includes(marker), "Overview renderer is missing metric element: " + marker);
-});
-assert.equal((script.match(/function renderOverviewStats\(home\)/g) || []).length, 1,
-  "Overview statistics renderer must be defined exactly once");
-assert.ok(script.includes('strip.setAttribute("aria-label", "Показатели сезона")'),
-  "Overview statistics must have an accessible label");
-assert.ok(script.includes("api.sortedTable(club.leagueId)"),
-  "Overview statistics must read the managed club's real league table");
-assert.ok(script.includes('renderOverviewStats(home);'),
-  "Overview statistics must be reconciled by the existing home overview updater");
-assert.ok(script.includes('update("tfOverviewGoals", goalsFor + ":" + goalsAgainst)'),
-  "Overview goals must show the live goals for and against values");
-assert.ok(script.includes('update("tfOverviewRecord", wins + "–" + draws + "–" + losses)'),
-  "Overview record must show wins, draws and losses");
+assert.ok(!script.includes("function renderOverviewStats(home)"),
+  "The redundant overview KPI renderer must be removed");
+assert.ok(!script.includes("tfOverviewStats"),
+  "No overview KPI strip should be injected");
+assert.ok(!script.includes("renderOverviewStats(home);"),
+  "The overview updater must not recreate the redundant KPI strip");
+assert.ok(script.includes('home.classList.add("tf-overview-page")'),
+  "The existing overview navigation state must remain connected");
+assert.ok(script.includes('nextEvent.style.pointerEvents = nextFixture ? "auto" : "none"'),
+  "The nearest-match action must remain usable");
+assert.ok(script.includes('topNextDay.style.pointerEvents = "auto"'),
+  "The next-day action must remain usable");
 
-console.log("OVERVIEW DASHBOARD TESTS PASSED: responsive KPI strip and live league-table metrics.");
+console.log("OVERVIEW THEME TESTS PASSED: redundant KPI strip removed, graphite/teal palette installed, key actions preserved.");

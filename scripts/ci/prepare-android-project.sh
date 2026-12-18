@@ -4884,141 +4884,231 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
   /* TF_PLAYER_PROFILE_TABS_REMOVED_1: profile content uses one continuous vertical scroll. */
 
-  /* TacticForge FM 2.1 overview refresh: real season data, clearer hierarchy and a compact landscape layout. */
-  #page-home .tf-overview-stat-strip {
-    display:grid !important;
-    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
-    gap:8px !important;
-    width:100% !important;
-    min-width:0 !important;
-    margin:0 0 10px !important;
+
+  /* TacticForge FM visual refresh · graphite / deep teal / soft mint. */
+  :root {
+    color-scheme:dark;
+    --bg:#0a1118;
+    --panel:#141f28;
+    --panel2:#1b2b35;
+    --text:#edf4f3;
+    --muted:#9aadb2;
+    --green:#63c2ae;
+    --line:#334b53;
+    --gold:#d8bd82;
+    --red:#dc8282;
+    --tf-bg:#0a1118;
+    --tf-panel:#141f28;
+    --tf-panel-raised:#1a2932;
+    --tf-line:#344b53;
+    --tf-accent:#68c4b0;
   }
-  #page-home .tf-overview-stat-card {
-    position:relative !important;
-    display:flex !important;
-    align-items:center !important;
-    justify-content:space-between !important;
-    gap:8px !important;
-    min-width:0 !important;
-    min-height:67px !important;
-    overflow:hidden !important;
-    padding:9px 11px !important;
-    border:1px solid rgba(93,143,177,.32) !important;
-    border-radius:11px !important;
+  html,body {
     background:
-      radial-gradient(ellipse at 100% 0,rgba(76,166,171,.13),transparent 46%),
-      linear-gradient(145deg,#10263b 0%,#0b1a2b 100%) !important;
-    box-shadow:inset 0 1px 0 rgba(219,239,255,.035),0 5px 15px rgba(0,0,0,.12) !important;
+      radial-gradient(ellipse at 76% -18%,rgba(55,119,112,.18),transparent 43%),
+      linear-gradient(145deg,#0d171e 0%,#0a1118 60%,#080e14 100%) !important;
+    color:#edf4f3 !important;
   }
-  #page-home .tf-overview-stat-card::before {
-    content:"" !important;
-    position:absolute !important;
-    left:0 !important;
-    top:10px !important;
-    bottom:10px !important;
-    width:2px !important;
-    border-radius:0 3px 3px 0 !important;
-    background:linear-gradient(180deg,#69d5c1,#398bb0) !important;
+  body { color:#edf4f3 !important; }
+  .app { background:transparent !important; }
+  .top {
+    background:rgba(10,18,24,.96) !important;
+    border-bottom:1px solid rgba(99,145,143,.28) !important;
+    box-shadow:0 6px 22px rgba(0,0,0,.16) !important;
   }
-  #page-home .tf-overview-stat-main {
-    display:flex !important;
-    flex-direction:column !important;
-    gap:3px !important;
-    min-width:0 !important;
+  .brand { color:#e7f0ef !important; }
+  .brand span { color:#69c7b2 !important; }
+  .topmeta { color:#9cafb3 !important; }
+  .badge {
+    border-color:rgba(104,169,157,.32) !important;
+    color:#b9e5d8 !important;
+    background:rgba(32,75,70,.34) !important;
   }
-  #page-home .tf-overview-stat-main span {
-    color:#86a8c1 !important;
-    font-size:7px !important;
-    font-weight:950 !important;
-    letter-spacing:.13em !important;
-    line-height:1.15 !important;
+  #tfTopNextDay {
+    border:1px solid rgba(115,210,188,.42) !important;
+    border-radius:9px !important;
+    background:linear-gradient(135deg,#398f83,#286f6d) !important;
+    color:#f1fffb !important;
+    box-shadow:0 5px 16px rgba(25,107,96,.2) !important;
   }
-  #page-home .tf-overview-stat-main strong {
-    overflow:hidden !important;
-    color:#f1f7ff !important;
-    font-size:clamp(16px,1.6vw,22px) !important;
-    font-weight:950 !important;
-    letter-spacing:-.035em !important;
-    line-height:1 !important;
-    text-overflow:ellipsis !important;
-    white-space:nowrap !important;
+  #tfTopNextDay:hover { filter:brightness(1.08) !important; }
+  #tf-fm-rail {
+    background:linear-gradient(180deg,#0d1921 0%,#0a141c 100%) !important;
+    border-right:1px solid rgba(94,145,141,.28) !important;
+    box-shadow:8px 0 25px rgba(0,0,0,.14) !important;
   }
-  #page-home .tf-overview-stat-main small {
-    overflow:hidden !important;
-    color:#7895ae !important;
-    font-size:7px !important;
-    font-weight:700 !important;
-    line-height:1.2 !important;
-    text-overflow:ellipsis !important;
-    white-space:nowrap !important;
+  .tf-fm-brand-caption { color:#91aaa9 !important; }
+  .tf-fm-rail-sep { background:rgba(104,153,148,.22) !important; }
+  .tf-fm-rail-btn {
+    color:#91a6aa !important;
+    transition:background .16s ease,color .16s ease,border-color .16s ease !important;
   }
-  #page-home .tf-overview-stat-card>i {
-    display:grid !important;
-    place-items:center !important;
-    flex:0 0 22px !important;
-    width:22px !important;
-    height:22px !important;
-    border:1px solid rgba(111,177,190,.22) !important;
-    border-radius:7px !important;
-    background:rgba(40,105,117,.12) !important;
-    color:#6595a9 !important;
-    font-size:7px !important;
-    font-style:normal !important;
-    font-weight:950 !important;
+  .tf-fm-rail-btn:hover,
+  .tf-fm-rail-btn.active {
+    color:#e9f5f2 !important;
+    background:rgba(69,151,134,.19) !important;
+  }
+  .tf-fm-rail-btn.active::before {
+    background:#67c6b0 !important;
+  }
+  #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn {
+    color:#91a6aa !important;
+  }
+  #tfCareerNavGroup > .nav.tf-fm-native-nav > button.tf-fm-rail-btn.active {
+    color:#effaf7 !important;
+    background:rgba(69,151,134,.19) !important;
+    box-shadow:inset 3px 0 #67c6b0 !important;
+  }
+  .panel,.card,.club,.playercard,.metric,.stat,.notice,.tablewrap {
+    border-color:rgba(92,132,137,.28) !important;
+    background:linear-gradient(155deg,#172630 0%,#111d26 100%) !important;
+    color:#e8f0ef !important;
+    box-shadow:inset 0 1px 0 rgba(230,247,241,.025) !important;
+  }
+  .metric small,.stat small,.muted,.club small {
+    color:#9aadb2 !important;
+  }
+  .nav { background:#0d1921 !important;border-color:rgba(92,132,137,.28) !important; }
+  .nav button { color:#b7c8c8 !important; }
+  .nav button.active {
+    border-color:rgba(98,189,168,.32) !important;
+    background:rgba(54,128,112,.24) !important;
+    color:#b9f1df !important;
+  }
+  th {
+    background:#1b2c35 !important;
+    color:#a9c5c2 !important;
+    border-color:rgba(92,132,137,.3) !important;
+  }
+  td {
+    border-color:rgba(92,132,137,.19) !important;
+    color:#e0eae8 !important;
+  }
+  tr:hover td { background:rgba(66,124,115,.12) !important; }
+  input,select,textarea {
+    background:#101c24 !important;
+    border-color:rgba(103,149,150,.36) !important;
+    color:#edf4f3 !important;
+  }
+  input:focus,select:focus,textarea:focus {
+    border-color:#6bc6b1 !important;
+    outline:2px solid rgba(107,198,177,.15) !important;
+  }
+  button.secondary,
+  .tf-cm-box button,
+  .tf-cm-box select {
+    border-color:rgba(103,149,150,.34) !important;
+    background:#233640 !important;
+    color:#e6f0ee !important;
+  }
+  button:not(.secondary):not(.tf-fm-rail-btn):not(.tf-table-tab):not(.tf-awards-tab) {
+    background-image:linear-gradient(135deg,#398f83,#286f6d) !important;
+    border-color:rgba(112,201,181,.38) !important;
+    color:#f1fffb !important;
+  }
+  button:focus-visible {
+    outline:2px solid #78d7c1 !important;
+    outline-offset:2px !important;
   }
   #page-home .tf-overview-dashboard {
     grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr) !important;
     gap:11px !important;
     padding:10px !important;
-    border-color:rgba(87,139,174,.34) !important;
+    border-color:rgba(98,152,145,.34) !important;
     background:
-      radial-gradient(ellipse at 72% 0,rgba(49,122,160,.13),transparent 38%),
-      linear-gradient(145deg,#0d2135 0%,#0b192a 68%,#091522 100%) !important;
-    box-shadow:0 13px 30px rgba(0,0,0,.2),inset 0 1px 0 rgba(210,233,250,.035) !important;
+      radial-gradient(ellipse at 74% 0,rgba(56,135,119,.14),transparent 39%),
+      linear-gradient(145deg,#111f29 0%,#0d1922 70%,#0a141c 100%) !important;
+    box-shadow:0 13px 30px rgba(0,0,0,.2),inset 0 1px 0 rgba(225,243,235,.03) !important;
   }
   #page-home .tf-overview-match-card {
-    border-color:rgba(91,153,190,.42) !important;
+    border-color:rgba(105,176,163,.38) !important;
     background:
-      radial-gradient(ellipse at 14% 0,rgba(58,149,187,.21),transparent 45%),
-      linear-gradient(150deg,#102b42 0%,#0b1c2e 75%) !important;
-    box-shadow:inset 0 1px 0 rgba(226,242,255,.045),0 8px 20px rgba(0,0,0,.13) !important;
+      radial-gradient(ellipse at 14% 0,rgba(57,146,128,.19),transparent 45%),
+      linear-gradient(150deg,#172b35 0%,#101e27 76%) !important;
+    box-shadow:inset 0 1px 0 rgba(226,242,235,.04),0 8px 20px rgba(0,0,0,.13) !important;
+  }
+  #page-home .tf-match-kicker,
+  #page-home .tf-world-news-kicker {
+    color:#80cdbb !important;
+  }
+  #page-home .tf-match-panel-header h2,
+  #page-home .tf-world-news-header h2 {
+    color:#edf5f2 !important;
+  }
+  #page-home .tf-match-next-button {
+    border-color:rgba(112,173,164,.4) !important;
+    background:linear-gradient(135deg,#2c5e61,#264b53) !important;
+    color:#effaf7 !important;
+  }
+  #page-home .tf-next-match-meta span {
+    border-color:rgba(101,154,151,.27) !important;
+    background:rgba(30,57,65,.7) !important;
+    color:#c0d2d1 !important;
+  }
+  #page-home .tf-next-match-meta .tf-match-countdown {
+    border-color:rgba(95,183,148,.34) !important;
+    background:rgba(39,112,89,.18) !important;
+    color:#9ce0c4 !important;
+  }
+  #page-home .tf-fixture-team {
+    border-color:rgba(97,151,148,.24) !important;
+    background:linear-gradient(145deg,rgba(32,66,73,.72),rgba(17,35,43,.94)) !important;
+  }
+  #page-home .tf-fixture-team.is-away {
+    background:linear-gradient(145deg,rgba(29,75,65,.54),rgba(16,35,39,.94)) !important;
+  }
+  #page-home .tf-team-mark {
+    border-color:rgba(111,190,173,.34) !important;
+    background:linear-gradient(145deg,#397d75,#234d50) !important;
+    color:#f0fbf7 !important;
+    box-shadow:0 5px 14px rgba(0,0,0,.2) !important;
+  }
+  #page-home .tf-fixture-team.is-away .tf-team-mark {
+    border-color:rgba(111,191,157,.32) !important;
+    background:linear-gradient(145deg,#478d72,#285a4c) !important;
   }
   #page-home .tf-world-news-sidebar {
-    border-color:rgba(78,128,157,.25) !important;
+    border-color:rgba(82,137,132,.3) !important;
     background:
-      radial-gradient(ellipse at 100% 0,rgba(42,120,125,.12),transparent 42%),
-      linear-gradient(155deg,#0e2032 0%,#0a1828 100%) !important;
-    box-shadow:inset 0 1px 0 rgba(226,242,255,.025) !important;
+      radial-gradient(ellipse at 100% 0,rgba(45,126,108,.13),transparent 42%),
+      linear-gradient(155deg,#14252e 0%,#0e1b24 100%) !important;
+    box-shadow:inset 0 1px 0 rgba(226,242,235,.025) !important;
   }
-  #page-home .tf-world-news-sidebar .tf-world-news-item {
-    border-color:rgba(89,130,159,.2) !important;
-    background:rgba(9,24,39,.62) !important;
+  #page-home .tf-world-news-sidebar .tf-world-news-item,
+  #page-home .tf-world-news-sidebar .tf-world-news-lead {
+    border-color:rgba(94,145,140,.28) !important;
+    background:rgba(12,28,34,.72) !important;
   }
-  #page-home .tf-world-news-sidebar .tf-world-news-item strong {
-    color:#e7f1fb !important;
-    font-weight:850 !important;
+  #page-home .tf-world-news-sidebar .tf-world-news-item strong,
+  #page-home .tf-world-news-sidebar .tf-world-news-lead h3 {
+    color:#eaf4f0 !important;
   }
+  #page-home .tf-world-news-sidebar .tf-world-news-lead p,
+  #page-home .tf-world-news-sidebar .tf-world-news-item p {
+    color:#9cb4b2 !important;
+  }
+  #tf-career-match-modal {
+    background:#0a131a !important;
+  }
+  .tf-cm-box {
+    border-color:rgba(89,142,137,.34) !important;
+    background:linear-gradient(155deg,#152630,#101c24) !important;
+  }
+  .tf-cm-topbar {
+    border-color:rgba(95,148,142,.3) !important;
+    background:#101e26 !important;
+  }
+  .tf-cm-title { color:#edf5f2 !important; }
+  .tf-cm-sub { color:#9db4b1 !important; }
   @media(max-width:680px) {
-    #page-home .tf-overview-stat-strip { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-    #page-home .tf-overview-stat-card { min-height:60px !important; }
     #page-home .tf-overview-dashboard { grid-template-columns:minmax(0,1fr) !important; }
   }
   @media(orientation:landscape) and (max-height:520px) {
-    #page-home .tf-overview-stat-strip { gap:5px !important; margin-bottom:7px !important; }
-    #page-home .tf-overview-stat-card { min-height:54px !important; padding:6px 8px !important; }
-    #page-home .tf-overview-stat-card::before { top:7px !important; bottom:7px !important; }
-    #page-home .tf-overview-stat-main { gap:2px !important; }
-    #page-home .tf-overview-stat-main span { font-size:6px !important; }
-    #page-home .tf-overview-stat-main strong { font-size:15px !important; }
-    #page-home .tf-overview-stat-main small { font-size:6px !important; }
     #page-home .tf-overview-dashboard {
       grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr) !important;
       gap:7px !important;
       padding:7px !important;
     }
-  }
-  @media(prefers-reduced-motion:reduce) {
-    #page-home .tf-overview-stat-card { scroll-behavior:auto !important; transition:none !important; }
   }
 
 </style>
@@ -7677,88 +7767,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
   }
 
-  function renderOverviewStats(home) {
-    var strip = home && home.querySelector("#tfOverviewStats");
-    var hero = home && home.querySelector(".hero");
-    if (!home || !hero) return;
-
-    if (!strip) {
-      strip = document.createElement("section");
-      strip.id = "tfOverviewStats";
-      strip.className = "tf-overview-stat-strip";
-      strip.setAttribute("aria-label", "Показатели сезона");
-      strip.innerHTML =
-        '<article class="tf-overview-stat-card"><div class="tf-overview-stat-main"><span>МЕСТО В ЛИГЕ</span><strong id="tfOverviewPosition">—</strong><small id="tfOverviewPositionNote">Позиция в чемпионате</small></div><i aria-hidden="true">01</i></article>' +
-        '<article class="tf-overview-stat-card"><div class="tf-overview-stat-main"><span>ОЧКИ</span><strong id="tfOverviewPoints">—</strong><small id="tfOverviewPointsNote">После 0 матчей</small></div><i aria-hidden="true">02</i></article>' +
-        '<article class="tf-overview-stat-card"><div class="tf-overview-stat-main"><span>РЕЗУЛЬТАТЫ</span><strong id="tfOverviewRecord">—</strong><small id="tfOverviewRecordNote">Победы · ничьи · поражения</small></div><i aria-hidden="true">03</i></article>' +
-        '<article class="tf-overview-stat-card"><div class="tf-overview-stat-main"><span>ГОЛЫ</span><strong id="tfOverviewGoals">—</strong><small id="tfOverviewGoalsNote">Забито / пропущено</small></div><i aria-hidden="true">04</i></article>';
-    }
-
-    if (strip.parentElement !== home || strip.nextElementSibling !== hero) {
-      home.insertBefore(strip, hero);
-    }
-
-    var api = window.TFGame;
-    var gameState = api && api.state;
-    var world = api && typeof api.getWorld === "function" ? api.getWorld() : null;
-    if (!gameState || !world || !Array.isArray(world.clubs)) return;
-
-    var club = world.clubs.find(function (item) {
-      return item && String(item.id) === String(gameState.managedClubId);
-    });
-    if (!club || !club.leagueId || !api || typeof api.sortedTable !== "function") return;
-
-    var table = api.sortedTable(club.leagueId);
-    if (!Array.isArray(table)) table = [];
-    var place = table.findIndex(function (item) {
-      return item && String(item.clubId) === String(gameState.managedClubId);
-    });
-    var row = place >= 0 ? table[place] : null;
-    var teamCount = world.clubs.filter(function (item) {
-      return item && String(item.leagueId) === String(club.leagueId);
-    }).length;
-
-    function value(number) {
-      var parsed = Number(number);
-      return Number.isFinite(parsed) ? Math.round(parsed) : 0;
-    }
-    function update(id, text) {
-      var node = home.querySelector("#" + id);
-      var next = String(text);
-      if (node && node.textContent !== next) node.textContent = next;
-    }
-
-    if (!row) {
-      update("tfOverviewPosition", "—");
-      update("tfOverviewPositionNote", "Позиция в чемпионате");
-      update("tfOverviewPoints", "—");
-      update("tfOverviewPointsNote", "Таблица обновится после матча");
-      update("tfOverviewRecord", "—");
-      update("tfOverviewRecordNote", "Победы · ничьи · поражения");
-      update("tfOverviewGoals", "—");
-      update("tfOverviewGoalsNote", "Забито / пропущено");
-      return;
-    }
-
-    var played = value(row.played);
-    var wins = value(row.w);
-    var draws = value(row.d);
-    var losses = value(row.l);
-    var goalsFor = value(row.gf);
-    var goalsAgainst = value(row.ga);
-    var difference = goalsFor - goalsAgainst;
-    var differenceText = difference > 0 ? "+" + difference : String(difference);
-
-    update("tfOverviewPosition", "#" + (place + 1));
-    update("tfOverviewPositionNote", teamCount ? "Из " + teamCount + " команд" : "Позиция в чемпионате");
-    update("tfOverviewPoints", value(row.pts));
-    update("tfOverviewPointsNote", "После " + played + " матчей");
-    update("tfOverviewRecord", wins + "–" + draws + "–" + losses);
-    update("tfOverviewRecordNote", "Победы · ничьи · поражения");
-    update("tfOverviewGoals", goalsFor + ":" + goalsAgainst);
-    update("tfOverviewGoalsNote", "Разница " + differenceText);
-  }
-
   function enhanceClubOverview() {
     var home = document.getElementById("page-home");
     var topNextDay = document.getElementById("tfTopNextDay");
@@ -7772,7 +7780,6 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     home.classList.add("tf-overview-page");
     hero.classList.add("tf-overview-dashboard");
     matchPanel.classList.add("tf-overview-match-card");
-    renderOverviewStats(home);
 
     // The Next Day control is a permanent element in the global header.
     // Never move it between pages or depend on a MutationObserver to create it.
