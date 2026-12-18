@@ -2523,8 +2523,7 @@ function tfTransferBuildRosterStats(players,excludeLoanPlayers){
   return stats;
 }
 function tfTransferGetClubScoutReport(clubId,playerId){
-  // Scouting is normalised at calendar entry. Do not migrate every club's staff
-  // again for each player considered by the AI scouting loop.
+  // Scouting state is normalised once before the AI candidate loop.
   if(!state.scouting||typeof state.scouting!=='object'||
     !state.scouting.clubReports||typeof state.scouting.clubReports!=='object'){
     tfTransferEnsureScouting();
