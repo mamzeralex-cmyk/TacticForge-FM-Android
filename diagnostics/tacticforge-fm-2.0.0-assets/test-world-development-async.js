@@ -80,8 +80,8 @@ vm.runInContext(declarations, context);
   assert.equal(result.improved, 1200, "Every eligible player must receive the weekly development pass.");
   assert.equal(result.declined, 0, "Young-player fixture must not generate declines.");
   assert.equal(marketRefreshes, 1200, "Market values must refresh for every improved player.");
-  assert.equal(yields, 9, "1200 players must be processed in ten batches with nine UI yields.");
-  assert.equal(progress.length, 10, "A progress update must be emitted for each player batch.");
+  assert.equal(yields, 3, "1200 players must be processed in four larger batches with three UI yields.");
+  assert.equal(progress.length, 4, "A progress update must be emitted for each player batch.");
   assert.equal(progress.at(-1).done, 1200, "The final progress update must report all players processed.");
   assert.equal(state.managerProfile.developmentUpdated, "2026-07-06", "Manager profile development must still be applied after player batches.");
   assert.equal(state.managerProfile.attributes.playerDevelopment, 49.12, "Manager development focus must be preserved.");
@@ -92,7 +92,7 @@ vm.runInContext(declarations, context);
   assert.equal(skipped.improved, 0, "Non-Monday dates must skip world development.");
   assert.equal(marketRefreshes, 1200, "Non-Monday dates must not process players.");
 
-  console.log("WORLD DEVELOPMENT ASYNC TEST PASSED: 1,200 players processed in 10 batches with 9 UI yields; player, market-value and manager development preserved.");
+  console.log("WORLD DEVELOPMENT ASYNC TEST PASSED: 1,200 players processed in 4 batches with 3 UI yields; player, market-value and manager development preserved.");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;
