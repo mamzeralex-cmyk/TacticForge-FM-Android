@@ -54,26 +54,27 @@ const rival = [
   { id: 'r-mf', name: 'Rival Creator', clubId: 'rival', group: 'MF', ca: 79 },
   { id: 'r-df', name: 'Rival Defender', clubId: 'rival', group: 'DF', ca: 77 }
 ];
+const third = [], fourth = [];
 for (const clubId of ['third', 'fourth']) {
   for (let i = 0; i < 15; i += 1) {
     const groups = ['GK', 'DF', 'MF', 'FW'];
-    (clubId === 'third' ? managed : rival).push({
+    (clubId === 'third' ? third : fourth).push({
       id: clubId + '-' + i, name: clubId + ' Player ' + i,
       clubId, group: groups[i % groups.length], ca: 55 + i
     });
   }
 }
 const clubs = [
-  { id: 'managed', name: 'Manager FC', shortName: 'Manager' },
-  { id: 'rival', name: 'Rival FC', shortName: 'Rival' },
-  { id: 'third', name: 'Third FC', shortName: 'Third' },
-  { id: 'fourth', name: 'Fourth FC', shortName: 'Fourth' }
+  { id: 'managed', name: 'Manager FC', shortName: 'Manager', strength: 70 },
+  { id: 'rival', name: 'Rival FC', shortName: 'Rival', strength: 70 },
+  { id: 'third', name: 'Third FC', shortName: 'Third', strength: 70 },
+  { id: 'fourth', name: 'Fourth FC', shortName: 'Fourth', strength: 70 }
 ];
 const state = {
   date: '2026-07-01',
   seasonYear: 2026,
   managedClubId: 'managed',
-  players: managed.concat(rival),
+  players: managed.concat(rival, third, fourth),
   schedule: {
     'league-test': [
       { id: 'l1', played: true, homeId: 'managed', awayId: 'rival', homeGoals: 2, awayGoals: 0 },
