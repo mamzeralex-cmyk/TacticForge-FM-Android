@@ -1043,10 +1043,13 @@
     getVisibleMessages: (filter, category, query) => visibleMessages(ensureState(), filter || 'all', category || 'all', query || ''),
     getUnreadCount: () => unreadCount(ensureState()),
     syncTransfers: () => {
+      const existing = currentState();
+      const before = existing && Array.isArray(existing.tfInbox) ? existing.tfInbox.length : 0;
       const state = ensureState();
       const changed = syncExternalTransferMessages(state);
-      if (changed) game.save();
-      return changed;
+      const added = state.tfInbox.length > before;
+      if (changed || added) game.save();
+      return changed || added;
     },
     toggleImportant: (id) => setMessageFlag(id, 'starred'),
     toggleArchive: (id) => setMessageFlag(id, 'archived'),
