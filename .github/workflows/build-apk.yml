@@ -778,7 +778,10 @@ jobs:
           grep -q 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")' "$MAIN_ACTIVITY"
           grep -q "webView.settings.domStorageEnabled = true" "$MAIN_ACTIVITY"
           grep -q "fun loadCareer()" "$STORAGE_HELPER"
-          grep -q "fun saveCareer(value: String)" "$STORAGE_HELPER"
+          grep -q "fun saveCareer(value: String): String" "$STORAGE_HELPER"
+          grep -q "getSharedPreferences" "$STORAGE_HELPER"
+          grep -q "preferences.edit().putString" "$STORAGE_HELPER"
+          grep -q ".commit()" "$STORAGE_HELPER"
           grep -q "AtomicFile" "$STORAGE_HELPER"
 
       - name: Configure persistent APK signing and version

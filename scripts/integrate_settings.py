@@ -196,13 +196,14 @@ SETTINGS_JS = r"""(function () {
     try {
       var saved = game.save();
       if (saved === false) {
-        setFeedback("Не удалось сохранить карьеру на устройстве.");
+        var reason = window.TFLastSaveError ? " Причина: " + String(window.TFLastSaveError).slice(0, 180) : "";
+        setFeedback("Не удалось сохранить карьеру на устройстве." + reason);
         return;
       }
       var time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
       setFeedback("Карьера сохранена · " + time);
     } catch (error) {
-      setFeedback("Ошибка сохранения карьеры.");
+      setFeedback("Ошибка сохранения карьеры: " + String(error && error.message || error).slice(0, 180));
     }
   });
   var exportButton = document.getElementById("tf-settings-export");

@@ -58,14 +58,14 @@ assert.equal(restored.schedule["league-a"][0].homeGoals,2);
 assert.equal(restored.schedule["league-a"][0].awayGoals,1);
 
 const storageNames=["tfCareerStorageRead","tfCareerStorageWrite","tfCareerStorageRemove"];
-const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\n");
+const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\\n");
 const saveFn=extractFunction(app,"save");
 const safeLoadFn=extractFunction(app,"safeLoad");
 const nativeStore={value:null};
 function createNativeBridge(){
  return {
   loadCareer(){return nativeStore.value;},
-  saveCareer(value){nativeStore.value=String(value);return true;},
+  saveCareer(value){nativeStore.value=String(value);return nativeStore.value;},
   clearCareer(){nativeStore.value=null;return true;}
  };
 }
@@ -77,22 +77,23 @@ function createLocalStorage(store){
  };
 }
 const store=new Map();
-const saveContext=vm.createContext({
+const nativeContext=vm.createContext({
  KEY:"tacticforge_career_v2",state,window:{TFNativeStorage:createNativeBridge()},
- localStorage:createLocalStorage(store),
+ localStorage:{getItem(){throw new Error("localStorage unavailable");},setItem(){throw new Error("localStorage quota exceeded");},removeItem(){}},
  tfCareerPackSave:codec.tfCareerPackSave,
  tfCareerUnpackSave:codec.tfCareerUnpackSave,
  $:()=>({textContent:""}),Date,console,JSON
 });
-vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",saveContext);
-assert.equal(saveContext.saveCareer(),true,"Production save() must confirm a verified write.");
-const stored=store.get("tacticforge_career_v2");
-assert(stored.startsWith("TFCAREER-LZ1:"),"Production save() must write compressed content.");
-assert.equal(nativeStore.value,stored,"Android native storage must receive the exact compressed snapshot.");
-assert.equal(codec.tfCareerUnpackSave(stored),serialized,"Stored bytes must equal the exact career snapshot.");
+vm.runInContext(storageSource+"\\n"+saveFn+"\\nglobalThis.saveCareer=save;",nativeContext);
+assert.equal(nativeContext.saveCareer(),true,"Android native storage must save even when WebView localStorage is unavailable.");
+const stored=nativeStore.value;
+assert(stored.startsWith("TFCAREER-LZ1:"),"Native save must write compressed content.");
+assert.equal(store.size,0,"Android save must not depend on browser localStorage.");
+assert.equal(codec.tfCareerUnpackSave(stored),serialized,"Stored native data must equal the exact career snapshot.");
+assert.equal(nativeContext.window.TFLastSaveError,"","A successful save must clear the last error.");
 
-// Simulate a process restart: new JS context and empty WebView localStorage,
-// but the Android app-private AtomicFile remains available to the new bridge.
+// Simulate a full app process restart: new JS context, empty localStorage,
+// same app-private SharedPreferences value held by the native bridge.
 const restartedLocalStorage=new Map();
 const restartContext=vm.createContext({
  KEY:"tacticforge_career_v2",window:{TFNativeStorage:createNativeBridge()},
@@ -103,35 +104,49 @@ const restartContext=vm.createContext({
  ensureNationalCupState(){},ensureContinentalCupState(){},
  makeInitial(){return{freshCareer:true};},JSON,console
 });
-vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",restartContext);
+vm.runInContext(storageSource+"\\n"+safeLoadFn+"\\nglobalThis.restoreCareer=safeLoad;",restartContext);
 const restarted=restartContext.restoreCareer();
 assert.equal(restarted.date,"2026-08-22","A new app process must restore the saved post-match date.");
 assert.equal(restarted.schedule["league-a"][0].played,true,"A new app process must retain the played fixture.");
 assert.equal(restarted.schedule["league-a"][0].homeGoals,2);
 assert.equal(restarted.schedule["league-a"][0].awayGoals,1);
-assert.equal(restartedLocalStorage.size,0,"The restart test must restore from native storage, not a reused localStorage Map.");
+assert.equal(restartedLocalStorage.size,0,"The restart must restore from native storage, not a reused localStorage Map.");
 
 // Browser fallback remains available when the Android bridge is not present.
 const browserStore=new Map([["tacticforge_career_v2",stored]]);
 const browserContext=vm.createContext({
- KEY:"tacticforge_career_v2",window:{},localStorage:createLocalStorage(browserStore),
- tfCareerUnpackSave:codec.tfCareerUnpackSave,
+ KEY:"tacticforge_career_v2",state,window:{},localStorage:createLocalStorage(browserStore),
+ tfCareerPackSave:codec.tfCareerPackSave,tfCareerUnpackSave:codec.tfCareerUnpackSave,
  clubById:new Map([["club-1",{}]]),
  ensureClubManagerData(){},ensureWorldClubData(){},ensureLeagueScheduleState(){},
  ensureNationalCupState(){},ensureContinentalCupState(){},
- makeInitial(){return{freshCareer:true};},JSON,console
+ makeInitial(){return{freshCareer:true};},$ :()=>({textContent:""}),Date,console,JSON
 });
-vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",browserContext);
+vm.runInContext(storageSource+"\\n"+saveFn+"\\n"+safeLoadFn+"\\nglobalThis.saveCareer=save;globalThis.restoreCareer=safeLoad;",browserContext);
 assert.equal(browserContext.restoreCareer().date,"2026-08-22","Browser localStorage fallback must remain readable.");
+assert.equal(browserContext.saveCareer(),true,"Browser-only fallback should continue to save.");
+assert.equal(browserStore.get("tacticforge_career_v2"),stored,"Browser-only storage must retain exact compressed content.");
 
+// A broken Android bridge must report an explicit failure instead of claiming success.
+const brokenBridge={loadCareer(){return null;},saveCareer(){return "";}};
+const failingWindow={TFNativeStorage:brokenBridge};
 const failingContext=vm.createContext({
- KEY:"tacticforge_career_v2",state,window:{},
- localStorage:{setItem(){throw new Error("quota exceeded");},getItem(){return null;},removeItem(){}},
+ KEY:"tacticforge_career_v2",state,window:failingWindow,localStorage:createLocalStorage(new Map()),
  tfCareerPackSave:codec.tfCareerPackSave,tfCareerUnpackSave:codec.tfCareerUnpackSave,
  $:()=>({textContent:""}),Date,console,JSON
 });
-vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",failingContext);
-assert.equal(failingContext.saveCareer(),false,"Storage errors must be reported as a failed save, never a false success.");
+vm.runInContext(storageSource+"\\n"+saveFn+"\\nglobalThis.saveCareer=save;",failingContext);
+assert.equal(failingContext.saveCareer(),false,"A bridge that does not confirm the exact write must fail.");
+assert.match(failingWindow.TFLastSaveError,/Android storage did not confirm/,"A broken bridge must expose a diagnostic reason.");
+
+console.log("CAREER SAVE TEST PASSED:",JSON.stringify({
+ originalChars:serialized.length,packedChars:stored.length,
+ reductionPercent:Math.round((1-stored.length/serialized.length)*100),
+ legacyFormat:"readable",postMatchDate:restarted.date,
+ playedFixturePreserved:true,readAfterWrite:true,
+ freshProcessRestore:true,nativeSharedPreferences:true,
+ localStorageNotRequired:true,browserFallback:true,brokenBridgeReported:true
+}));
 
 console.log("CAREER SAVE TEST PASSED:",JSON.stringify({
  originalChars:serialized.length,packedChars:stored.length,

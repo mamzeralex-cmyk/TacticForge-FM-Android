@@ -1262,20 +1262,23 @@ function tfCareerStorageRead(){
 }
 function tfCareerStorageWrite(packed){
  const value=String(packed);
- let nativeSaved=false;
  const bridge=typeof window!=="undefined"?window.TFNativeStorage:null;
  if(bridge&&typeof bridge.saveCareer==="function"){
-  const accepted=bridge.saveCareer(value);
-  if(accepted!==true||bridge.loadCareer()!==value)throw new Error("Android storage did not confirm the career snapshot.");
-  nativeSaved=true;
+  let accepted;
+  try{accepted=bridge.saveCareer(value);}
+  catch(error){throw new Error("Android storage write failed: "+String(error&&error.message||error));}
+  if(accepted!==value)throw new Error("Android storage did not confirm the saved career data.");
+  if(typeof bridge.loadCareer!=="function"||bridge.loadCareer()!==value){
+   throw new Error("Android storage verification failed: saved data did not match.");
+  }
+  return true;
  }
  try{
   localStorage.setItem(KEY,value);
   if(localStorage.getItem(KEY)!==value)throw new Error("Проверка локального сохранения не пройдена.");
   return true;
  }catch(error){
-  if(nativeSaved)return true;
-  throw error;
+  throw new Error("Browser storage write failed: "+String(error&&error.message||error));
  }
 }
 function tfCareerStorageRemove(){
@@ -1296,8 +1299,10 @@ function save(){
   if(restored!==serialized)throw new Error("Проверка сохранения не пройдена: данные не совпадают после записи.");
   const saveInfo=$("saveInfo");
   if(saveInfo)saveInfo.textContent=`Сохранено: ${new Date().toLocaleTimeString('ru-RU')} · ${state.players.length.toLocaleString('ru-RU')} футболистов · ${state.date}`;
+  if(typeof window!=="undefined")window.TFLastSaveError="";
   return true;
  }catch(error){
+  if(typeof window!=="undefined")window.TFLastSaveError=String(error&&error.message||error);
   console.error("TacticForge: career save failed.",error);
   return false;
  }

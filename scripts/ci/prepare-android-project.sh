@@ -42,48 +42,53 @@ helper_path = package_dir / "TacticForgeCareerStorage.kt"
 helper = f'''package {package_name}
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.AtomicFile
 import android.webkit.JavascriptInterface
-import java.io.FileOutputStream
+import java.io.File
 
-/** Durable, app-private career snapshots for the Android WebView. */
+/** Synchronous app-private career storage exposed to the Android WebView. */
 class TacticForgeCareerStorage(context: Context) {{
     private val lock = Any()
-    private val file = AtomicFile(java.io.File(context.filesDir, "tacticforge-career-v2.save"))
+    private val preferences: SharedPreferences =
+        context.applicationContext.getSharedPreferences("tacticforge_career_storage", Context.MODE_PRIVATE)
+    private val legacyFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))
 
     @JavascriptInterface
     fun loadCareer(): String? = synchronized(lock) {{
         try {{
-            file.openRead().bufferedReader(Charsets.UTF_8).use {{ reader -> reader.readText() }}
+            val stored = preferences.getString("career_v2", null)
+            if (!stored.isNullOrEmpty()) return@synchronized stored
+        }} catch (_: Exception) {{}}
+        try {{
+            legacyFile.openRead().bufferedReader(Charsets.UTF_8).use {{ reader -> reader.readText() }}
         }} catch (_: Exception) {{
             null
         }}
     }}
 
+    // Return the exact saved value rather than a Boolean. Android WebView's
+    // JavascriptInterface reliably marshals String results back into JS.
     @JavascriptInterface
-    fun saveCareer(value: String): Boolean = synchronized(lock) {{
-        var output: FileOutputStream? = null
+    fun saveCareer(value: String): String = synchronized(lock) {{
         try {{
-            output = file.startWrite()
-            output.write(value.toByteArray(Charsets.UTF_8))
-            output.fd.sync()
-            file.finishWrite(output)
-            output = null
-            true
+            val committed = preferences.edit().putString("career_v2", value).commit()
+            val verified = preferences.getString("career_v2", null)
+            if (committed && verified == value) value else ""
         }} catch (_: Exception) {{
-            output?.let {{ stream -> try {{ file.failWrite(stream) }} catch (_: Exception) {{}} }}
-            false
+            ""
         }}
     }}
 
     @JavascriptInterface
     fun clearCareer(): Boolean = synchronized(lock) {{
-        try {{
-            file.delete()
-            true
+        val preferencesCleared = try {{
+            preferences.edit().remove("career_v2").commit()
         }} catch (_: Exception) {{
             false
         }}
+        try {{ legacyFile.delete() }} catch (_: Exception) {{}}
+        preferencesCleared
     }}
 }}
 '''
