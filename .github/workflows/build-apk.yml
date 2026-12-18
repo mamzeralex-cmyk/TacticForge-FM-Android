@@ -44,6 +44,7 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js scripts/ci/prepare-android-project.sh
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-replay-halftime-player-stats.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js diagnostics/recovered-2.5.1/assets/tf-tactics.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-live-display-order.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-overview-dashboard.js scripts/ci/prepare-android-project.sh
           grep -q "fx.setTickerText(displayEvent)" scripts/ci/prepare-android-project.sh
           grep -q "#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)" scripts/ci/add-tacticforge-start-screen.sh
           grep -q 'width:clamp(54px,7vw,64px)' scripts/ci/add-tacticforge-start-screen.sh
