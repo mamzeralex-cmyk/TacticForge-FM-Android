@@ -68,7 +68,8 @@ const names = [
 ];
 const declarations = [
   'let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;',
-  extractFunction(app, 'tfGetMatchesForDate')
+  extractFunction(app, 'tfGetMatchesForDate'),
+  extractFunction(app, 'tfBuildMatchdayRosterIndex')
 ].concat(names.map((name) => extractFunction(app, name))).join('\n');
 
 const managed = {
