@@ -33,7 +33,7 @@
 .tf-staff-rating{flex:0 0 auto;color:#b8f5d2;font-size:16px;font-weight:950}
 .tf-staff-rating small{display:inline;color:#7892ad;font-size:8px;font-weight:700}
 .tf-staff-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin-top:8px;color:#9ab1c8;font-size:8px}
-.tf-staff-attributes{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;color:#7892ad;font-size:8px}
+.tf-staff-attributes{display:flex;gap:8px 11px;flex-wrap:wrap;margin-top:7px;color:#7892ad;font-size:8px}.tf-staff-dynamics{padding-top:6px;border-top:1px solid rgba(119,153,190,.09)}
 .tf-staff-attributes b{color:#c9dbee}
 .tf-staff-contract{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;color:#849db8;font-size:8px}
 .tf-staff-contract b{color:#d7e8f8;font-size:9px}
