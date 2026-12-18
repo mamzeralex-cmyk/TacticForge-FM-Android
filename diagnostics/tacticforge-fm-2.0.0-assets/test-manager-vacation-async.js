@@ -39,12 +39,13 @@ const state = {
   schedule: {}
 };
 const profile = { managerStatus: "active", managerLog: [] };
+const vacationProgress = { textContent: "" };
 const dialog = {
   isConnected: false,
   querySelector(selector) {
     if (selector === "#tfm-vacation-confirm") return { disabled: false, textContent: "" };
     if (selector === "#tfm-vacation-days") return { disabled: false };
-    if (selector === "#tfm-vacation-progress") return { textContent: "" };
+    if (selector === "#tfm-vacation-progress") return vacationProgress;
     return null;
   }
 };
@@ -109,7 +110,7 @@ vm.runInContext("let managerVacationRunning = false;\n" + vacationFunction + "\n
   await vm.runInContext("runManagerVacation(7, dialog)", context);
   assert.equal(state.date, blockedDate,
     "A vacation must not start while another calendar transition is active.");
-  assert.match(dialog.querySelector("#tfm-vacation-progress").textContent, /Отпуск не начат/,
+  assert.match(vacationProgress.textContent, /Отпуск не начат/,
     "The manager must be told why the vacation was not started.");
   context.window.TFDayAdvanceInProgress = false;
 
