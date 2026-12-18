@@ -45,11 +45,17 @@ const context={state,W:{clubs},clubById:new Map(clubs.map(c=>[c.id,c])),DAY:8640
  document:{querySelectorAll:()=>[]},window:{},tfTransferBadge:()=>'',tfTransferGroupLabel:()=> 'Футболист',tfTransferContract:()=> 'Контракт до 2027',
  tfTransferMarketValue:()=>1000000,tfTransferAskPrice:()=>1000000,tfTransferIsFreeAgent:p=>!p.clubId||p.freeAgent,tfTransferCanNegotiate:()=>true};
 vm.createContext(context);
-const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferScoutAssignment','tfTransferGetScoutReport','tfTransferGetClubScoutReport',
+const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferBuildRosterStats','tfTransferScoutAssignment','tfTransferGetScoutReport','tfTransferGetClubScoutReport',
  'tfTransferScoutAddDays','tfTransferScoutEstimate','tfTransferScoutAttributesForPlayer','tfTransferBuildScoutReport',
  'tfTransferStartScouting','tfTransferAdvanceScouting','tfTransferScheduleAIScouting'];
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name,context,{timeout:1500});
+let ensureScoutingCalls=0;
+const originalEnsureScouting=context.tfTransferEnsureScouting;
+context.tfTransferEnsureScouting=function(){ensureScoutingCalls++;return originalEnsureScouting();};
 context.ensureTransferState();
+ensureScoutingCalls=0;
+for(let i=0;i<1000;i++)context.tfTransferGetClubScoutReport('buyer','missing-'+i);
+assert.equal(ensureScoutingCalls,0,'A normal club report lookup must not reinitialize every club scout.');
 const clubIds=new Set(context.state.scouting.staff.map(s=>s.clubId));
 assert.equal(clubIds.size,clubs.length,'Every club must have its own scouting staff.');
 for(const club of clubs)assert(context.state.scouting.staff.some(s=>s.clubId===club.id),'Missing scout for '+club.name);
@@ -62,6 +68,7 @@ assert.equal(assigned.assignment.clubId,'home','A user assignment must be attach
 const rivalScout=context.state.scouting.staff.find(s=>s.clubId==='buyer');
 assert.equal(context.tfTransferStartScouting(candidates[1].id,rivalScout.id).ok,false,"The user cannot dispatch another club scout.");
 const scheduled=context.tfTransferScheduleAIScouting('2026-07-06');
+assert.equal(ensureScoutingCalls,2,'AI scouting may normalize scouting data at entry, but not once per candidate player.');
 assert.equal(scheduled,clubs.length-1,'Every AI club with an available scout and budget must start scouting.');
 for(const club of clubs.filter(c=>c.id!=='home')){
  const task=context.state.scouting.assignments.find(t=>t.clubId===club.id&&t.status==='active');

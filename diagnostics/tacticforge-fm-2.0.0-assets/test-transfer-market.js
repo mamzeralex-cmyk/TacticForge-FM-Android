@@ -78,7 +78,7 @@ const context=vm.createContext({
  tfTransferMoney:value=>'€'+Math.max(0,Math.round(Number(value)||0)).toLocaleString('ru-RU'),
  esc:value=>String(value),$:(id)=>uiValues[id]||(id==='modal'?modalNode:{classList:{remove:()=>{},contains:()=>false},hidden:false,textContent:'',innerHTML:'',querySelectorAll:()=>[]})
 });
-const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferGetClubScoutReport','tfTransferAdvanceScouting','tfTransferScheduleAIScouting','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
+const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferBuildRosterStats','tfTransferGetClubScoutReport','tfTransferAdvanceScouting','tfTransferScheduleAIScouting','tfTransferDaysLeft','tfTransferIsFreeAgent','tfTransferWindowOpenForDate',
 'tfTransferCanNegotiate','tfTransferMarketValue','tfTransferSquadDepth','tfTransferAskPrice','tfTransferSellerResponse',
 'tfTransferRoleScore','tfTransferRoleLabel','tfTransferExpectedRole','tfTransferRequiredWage','tfTransferMaximumWeeklyWage',
 'tfTransferContractEndDate','tfTransferAddMonths','tfTransferComplete','tfTransferSubmitPlayerTerms','tfTransferAcceptPlayerCounter','tfTransferApplyRenewal','tfTransferSubmitRenewal','tfTransferAcceptRenewalCounter','tfTransferCompleteLoan','tfTransferReturnLoans',
@@ -86,6 +86,10 @@ const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferGetClub
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name+';',context,{timeout:1000});
 context.transferViewMode='market';
 context.ensureTransferState();
+const managedRosterStats=context.tfTransferBuildRosterStats(context.state.players,false).get('managed');
+assert.equal(managedRosterStats.count,20,'Roster indexing must exclude academy players.');
+assert.equal(managedRosterStats.groups.get('FW').count,2,'Roster index must retain positional group counts.');
+assert.equal(managedRosterStats.groups.get('FW').totalCA,165,'Roster index must retain aggregate ability for squad-fit calculations.');
 assert.equal(context.state.players.filter(p=>p.clubId==='managed'&&!p.isAcademyPlayer).length,20,'Youth prospects must not count toward the first-team squad size.');
 assert.equal(context.state.players.filter(p=>p.clubId==='managed'&&p.isAcademyPlayer).length,12,'Academy prospects must remain in their separate development group.');
 const target=context.state.players.find(p=>p.id==='seller-target');
@@ -227,7 +231,11 @@ for(const clubId of ['buyer','third']){
     currentAbility:{min:70,max:78},potential:{min:92,max:108},recommendation:'Есть перспектива',reportDate:'2026-07-05'
   };
 }
+let rosterIndexBuilds=0;
+const originalRosterIndexBuilder=context.tfTransferBuildRosterStats;
+context.tfTransferBuildRosterStats=function(players,excludeLoans){rosterIndexBuilds++;return originalRosterIndexBuilder(players,excludeLoans);};
 const aiBefore=aiPlayer.clubId,aiMoved=context.tfTransferProcessAI('2026-07-06');
+assert.equal(rosterIndexBuilds,1,'AI transfer processing must build club rosters in one global pass.');
 assert(aiMoved>=1&&aiMoved<=3,'AI must produce a bounded number of weekly market events during an open window.');
 assert.notEqual(aiPlayer.clubId,aiBefore,'An available AI player should be able to move to a club that needs his position.');
 const logCount=context.state.transferLog.length;
