@@ -4010,10 +4010,10 @@
       elapsed: 0,
       phaseElapsed: 0,
       kickoffSide: opts.kickoffSide === "away" ? "away" : "home",
-      previewDuration: clamp(Number(opts.previewDuration) || 1.6, 0.8, 3.0),
-      walkoutDuration: clamp(Number(opts.walkoutDuration) || 3.1, 1.5, 6.0),
-      lineupDuration: clamp(Number(opts.lineupDuration) || 1.4, 0.6, 3.0),
-      formationDuration: clamp(Number(opts.formationDuration) || 2.0, 1.0, 4.0),
+      previewDuration: clamp(Number(opts.previewDuration) || 2.0, 0.8, 3.0),
+      walkoutDuration: clamp(Number(opts.walkoutDuration) || 3.8, 1.5, 6.0),
+      lineupDuration: clamp(Number(opts.lineupDuration) || 1.7, 0.6, 3.0),
+      formationDuration: clamp(Number(opts.formationDuration) || 2.5, 1.0, 4.0),
       entries: entries
     };
     this.ball.ownerId = null;

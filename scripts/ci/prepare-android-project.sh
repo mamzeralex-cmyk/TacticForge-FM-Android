@@ -7679,6 +7679,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     liveMentalityChoiceSync();
 
 
+    if (fx && typeof fx.destroy === "function") fx.destroy();
     fx = null;
     if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
       fx = window.TacticForgeMatchFX.attach(engine);

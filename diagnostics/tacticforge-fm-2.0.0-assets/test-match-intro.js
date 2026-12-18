@@ -87,6 +87,10 @@ assert.equal(engine.statusText, 'Предматчевая презентация
 assert.equal(engine.matchSeconds, originalClock, 'The match clock must not start during the preview.');
 assert.equal(engine.ball.ownerId, null, 'The ball must remain unclaimed during the walkout.');
 assert.equal(engine.getSnapshot().matchIntro.phase, 'preview');
+assert.equal(engine._tfMatchIntro.previewDuration, 2.0);
+assert.equal(engine._tfMatchIntro.walkoutDuration, 3.8);
+assert.equal(engine._tfMatchIntro.lineupDuration, 1.7);
+assert.equal(engine._tfMatchIntro.formationDuration, 2.5);
 assert(engine.players.some(player => {
   const original = expectedFormation.find(row => row.id === player.id);
   return original && Math.abs(player.x - original.x) + Math.abs(player.y - original.y) > 10;
@@ -102,6 +106,8 @@ while (engine._tfMatchIntro && frames < 500) {
   frames += 1;
 }
 assert(frames < 500, 'The pre-match sequence must complete automatically.');
+assert(Math.abs(frames * 0.05 - 10.0) < 0.001,
+  'The complete pre-match sequence must last approximately ten seconds.');
 for (const phase of ['preview', 'walkout', 'lineup', 'formation']) {
   assert(seenPhases.has(phase), 'Missing pre-match phase: ' + phase);
 }
@@ -150,7 +156,29 @@ assert.equal(skipEngine.getPlayerById(skipEngine.ball.ownerId).side, 'home');
 assert.equal(doc.getElementById('tfMatchIntroOverlay').hidden, true,
   'The broadcast overlay must disappear when the user skips the walkout.');
 
+const oldOverlay = doc.getElementById('tfMatchIntroOverlay');
+fx.destroy();
+assert.equal(oldOverlay.parentNode, null,
+  'Destroying the previous match FX must remove its old intro overlay.');
+const nextEngine = new Engine({ width: 1050, height: 500 });
+assert.equal(nextEngine.beginMatchIntro({ kickoffSide: 'away' }), true);
+const nextFx = fakeWindow.TacticForgeMatchFX.attach(nextEngine, { showTicker: false });
+assert.equal(nextFx.showMatchIntro({
+  homeName: 'Arsenal',
+  awayName: 'Sunderland',
+  competition: 'Premier League'
+}), true);
+assert.equal(stage.children.filter(child => child.id === 'tfMatchIntroOverlay').length, 1,
+  'A new match must not inherit duplicate intro overlays from the previous fixture.');
+nextFx.destroy();
+
 const integration = fs.readFileSync('scripts/ci/add-tacticforge-start-screen.sh', 'utf8');
+const prepareSource = fs.readFileSync('scripts/ci/prepare-android-project.sh', 'utf8');
+assert(prepareSource.includes('if (fx && typeof fx.destroy === "function") fx.destroy();'),
+  'The next match must destroy the previous broadcast controller before attaching a new one.');
+assert(integration.includes('previewDuration: 2.0') && integration.includes('walkoutDuration: 3.8') &&
+  integration.includes('lineupDuration: 1.7') && integration.includes('formationDuration: 2.5'),
+  'The real match launch must use the ten-second preview and walkout timing.');
 assert(integration.includes('engine.beginMatchIntro({'),
   'The actual 2D match launch must start the engine-owned pre-match sequence.');
 assert(integration.includes('fx.showMatchIntro({'),

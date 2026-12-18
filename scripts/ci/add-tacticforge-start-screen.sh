@@ -898,10 +898,10 @@ html = html.replace(fx_attach_marker, """    if (engine && window.TacticForgeMat
     if (engine && typeof engine.beginMatchIntro === "function") {
       engine.beginMatchIntro({
         kickoffSide: kickoffSide,
-        previewDuration: 1.6,
-        walkoutDuration: 3.1,
-        lineupDuration: 1.4,
-        formationDuration: 2.0
+        previewDuration: 2.0,
+        walkoutDuration: 3.8,
+        lineupDuration: 1.7,
+        formationDuration: 2.5
       });
     }
 
