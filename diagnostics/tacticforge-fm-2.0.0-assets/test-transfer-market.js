@@ -287,12 +287,14 @@ const advanceScoutingSource = extractFunction(app, "tfTransferAdvanceScouting");
 assert.ok(transferDaySource.includes("ensureTransferState();"),
   "The daily transfer pipeline must initialize financial and scouting state once.");
 for (const marker of [
-  "tfTransferAdvanceScouting(date,true)",
-  "tfTransferScheduleAIScouting(date,true)",
-  "tfTransferProcessContractExpiries(date,true)",
-  "tfTransferProcessAI(date,true)"
+  "tfTransferAdvanceScouting(date,true,lookupIndexes,true)",
+  "tfTransferScheduleAIScouting(date,true,true)",
+  "tfTransferProcessContractExpiries(date,true,true)",
+  "tfTransferProcessAI(date,true,true)"
 ]) assert.ok(transferDaySource.includes(marker),
-  "The daily transfer pipeline must reuse prepared state: " + marker);
+  "The daily transfer pipeline must reuse prepared state and defer nested saves: " + marker);
+assert.ok(transferDaySource.includes("if(changed&&!deferSave&&typeof save==='function')save()"),
+  "The daily transfer pipeline must coalesce scouting, loan, expiry and AI transfer mutations into one save.");
 for (const [source, label] of [
   [scoutingDaySource, "AI scouting"],
   [expiryDaySource, "contract expiry"],
