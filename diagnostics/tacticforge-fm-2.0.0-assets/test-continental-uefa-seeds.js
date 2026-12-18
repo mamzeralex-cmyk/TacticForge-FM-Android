@@ -223,7 +223,11 @@ const matchdayContext={state:{managedClubId:"manager",schedule:{
  "esp-1":[{date:"2026-09-08",homeId:"other",awayId:"other-2",played:false}]
 }}};
 vm.createContext(matchdayContext);
-vm.runInContext("let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;\\n"+extractFunction("tfGetMatchesForDate")+"\\n"+extractFunction("hasManagedFixtureOnDate"),matchdayContext);
+vm.runInContext([
+  "let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;",
+  extractFunction("tfGetMatchesForDate"),
+  extractFunction("hasManagedFixtureOnDate")
+].join(String.fromCharCode(10)),matchdayContext);
 assert.equal(matchdayContext.hasManagedFixtureOnDate("2026-09-08"),true,
  "A completed manager match remains a matchday and must suppress training.");
 assert.equal(matchdayContext.hasManagedFixtureOnDate("2026-09-17"),true,
