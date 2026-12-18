@@ -89,3 +89,27 @@ vm.runInContext(batchSource+"\nglobalThis.runWorldDevelopment=processWorldDevelo
   aiScoutingCandidates:"pre-filtered"
  }));
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+const dateIndexSource=extractFunction(app,"tfGetMatchesForDate");
+const runDateSource=extractFunction(app,"runDate");
+assert(runDateSource.includes("tfGetMatchesForDate(date)"));
+assert(!runDateSource.includes("Object.keys(state.schedule||{})"));
+const financeSource=extractFunction(app,"tfClubFinanceEnsureWorld");
+assert(financeSource.includes("state.transferAI.clubFinanceRefreshKey===refreshKey"));
+assert(financeSource.includes("if(!force&&"));
+assert(extractFunction(app,"tfClubFinanceSettleWorldMonth").includes("tfClubFinanceEnsureWorld(true)"));
+const scoutingEnsureSource=extractFunction(app,"tfTransferEnsureScouting");
+assert(scoutingEnsureSource.includes("current.normalizedVersion===2"));
+const scoutingAdvanceSource=extractFunction(app,"tfTransferAdvanceScouting");
+assert(scoutingAdvanceSource.includes("playersById.get(String(task.playerId))") &&
+  scoutingAdvanceSource.includes("scoutsById.get(String(task.scoutId))") &&
+  !scoutingAdvanceSource.includes("state.players.find"));
+const marketSource=extractFunction(app,"processTransferMarket");
+assert(marketSource.includes("tfTransferAdvanceScouting(date,true,lookupIndexes,true)") &&
+  marketSource.includes("tfTransferReturnLoans(date,true)") &&
+  marketSource.includes("tfTransferProcessContractExpiries(date,true,true)") &&
+  marketSource.includes("tfTransferProcessAI(date,true,true)"));
+assert(marketSource.includes("if(changed&&!deferSave&&typeof save==='function')save()"));
+assert.equal(app.split("processTransferMarket(old,true);").length-1,3);
+assert(dateIndexSource.includes("tfScheduleDateIndexArrays.get(id)") &&
+  dateIndexSource.includes("indexed.length!==fixtures.length"));

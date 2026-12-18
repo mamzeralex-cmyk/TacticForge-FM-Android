@@ -8686,6 +8686,11 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
       function updateMatchPreparation(currentDate, requestedDate, processedDays, progressInfo) {
         var dateText = String(currentDate || "");
+        var matchDate = dateText.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+        var topDateNode = document.getElementById("topDate");
+        if (topDateNode && matchDate) {
+          topDateNode.textContent = matchDate[3] + "." + matchDate[2] + "." + matchDate[1];
+        }
         if (progressInfo && progressInfo.stage === "world-development") {
           var percent = Math.max(0, Math.min(100, Number(progressInfo.percent) || 0));
           nextEventButton.textContent = "Игроки · " + percent + "%";
@@ -8693,7 +8698,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
             dateText.slice(8, 10) + "." + dateText.slice(5, 7) +
             " · " + String(progressInfo.processed || 0) + "/" +
             String(progressInfo.total || 0);
-        } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+        } else if (matchDate) {
           nextEventButton.textContent = "Подготовка · " +
             dateText.slice(8, 10) + "." + dateText.slice(5, 7);
           nextEventButton.title = "Обработка игрового календаря до даты матча";

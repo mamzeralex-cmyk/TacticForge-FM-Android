@@ -725,14 +725,21 @@ function tfClubFinanceBuildProfile(club,rosterIndex){
     financialHealth:tfClubFinanceHealthLabel(expenseRatio,debtRatio,initialCash,base.annualRevenue)
   });
 }
-function tfClubFinanceEnsureWorld(){
+function tfClubFinanceEnsureWorld(force){
   if(!state.transferAI||typeof state.transferAI!=='object')state.transferAI={lastProcessedDate:'',clubBudgets:{}};
   if(!state.transferAI.clubBudgets||typeof state.transferAI.clubBudgets!=='object')state.transferAI.clubBudgets={};
   if(!state.transferAI.clubFinances||typeof state.transferAI.clubFinances!=='object')state.transferAI.clubFinances={};
   const date=String(state.date||'2026-07-01'),year=Number(date.slice(0,4))||2026,month=Number(date.slice(5,7))||7;
   const season=String(month>=7?year:year-1),previousSeason=String(state.transferAI.budgetSeason||'');
   const isNewSeason=!!previousSeason&&previousSeason!==season;
-  // Aggregate all squads once rather than filtering the full player database for every club.
+  const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+  const mondayOffset=(weekday+6)%7;
+  const refreshDate=addDays(date,-mondayOffset);
+  const refreshKey=season+':'+refreshDate;
+  if(!force&&state.transferAI.clubFinanceRefreshKey===refreshKey&&
+    Object.keys(state.transferAI.clubFinances).length>=(W.clubs||[]).length){
+    return state.transferAI.clubFinances;
+  }
   const rosterIndex=tfClubFinanceBuildRosterIndex(state.players);
   (W.clubs||[]).forEach(function(club){
     const id=String(club.id),profile=tfClubFinanceBuildProfile(club,rosterIndex);
@@ -805,6 +812,7 @@ function tfClubFinanceEnsureWorld(){
   });
   state.transferAI.budgetSeason=season;
   state.transferAI.clubFinanceVersion=1;
+  state.transferAI.clubFinanceRefreshKey=refreshKey;
   return state.transferAI.clubFinances;
 }
 function tfClubFinanceEnsureManagedAccount(){
@@ -885,13 +893,14 @@ function tfClubFinanceRecordScoutingCost(clubId,cost){
 }
 function tfClubFinanceSettleWorldMonth(month){
   if(!month)return 0;
-  tfClubFinanceEnsureWorld();
+  tfClubFinanceEnsureWorld(true);
+  const rosterIndex=tfClubFinanceBuildRosterIndex(state.players);
   let settled=0;
   (W.clubs||[]).forEach(function(club){
     if(String(club.id)===String(state.managedClubId))return;
     const account=state.transferAI.clubFinances[String(club.id)];
     if(!account||String(account.lastSettledMonth||'')>=String(month))return;
-    const profile=tfClubFinanceBuildProfile(club),schedule=state.schedule&&state.schedule[club.leagueId]||[];
+    const profile=tfClubFinanceBuildProfile(club,rosterIndex),schedule=state.schedule&&state.schedule[club.leagueId]||[];
     const homeSeason=schedule.filter(function(match){return match&&match.homeId===club.id;}).length;
     const homeMonth=schedule.filter(function(match){return match&&match.homeId===club.id&&match.played&&String(match.date||'').slice(0,7)===String(month);}).length;
     const matchday=homeSeason>0?Math.round(profile.annualRevenue*.19*homeMonth/homeSeason):Math.round(profile.annualRevenue*.19/12);
@@ -1295,24 +1304,56 @@ function scoreMatch(match){
  return true;
 }
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0}
+let tfScheduleDateIndex=null;
+let tfScheduleDateIndexSource=null;
+let tfScheduleDateIndexArrays=null;
+function tfGetMatchesForDate(date){
+  const schedule=state.schedule||{},keys=Object.keys(schedule);
+  let rebuild=!tfScheduleDateIndex||tfScheduleDateIndexSource!==schedule||
+    !tfScheduleDateIndexArrays||tfScheduleDateIndexArrays.size!==keys.length;
+  if(!rebuild){
+    for(const id of keys){
+      const fixtures=Array.isArray(schedule[id])?schedule[id]:[];
+      const indexed=tfScheduleDateIndexArrays.get(id);
+      if(!indexed||indexed.source!==fixtures||indexed.length!==fixtures.length){rebuild=true;break;}
+    }
+  }
+  if(rebuild){
+    const index=new Map(),arrays=new Map();
+    keys.forEach(function(id){
+      const fixtures=Array.isArray(schedule[id])?schedule[id]:[];
+      arrays.set(id,{source:fixtures,length:fixtures.length});
+      fixtures.forEach(function(match){
+        if(!match||!match.date)return;
+        const day=String(match.date);
+        let bucket=index.get(day);
+        if(!bucket){bucket=[];index.set(day,bucket);}
+        bucket.push(match);
+      });
+    });
+    tfScheduleDateIndex=index;
+    tfScheduleDateIndexArrays=arrays;
+    tfScheduleDateIndexSource=schedule;
+  }
+  return tfScheduleDateIndex.get(String(date))||[];
+}
 function runDate(date){
   const resultsByLeague={};
   const managedId=state.managedClubId;
-  for(const scheduleId of Object.keys(state.schedule||{})){
-    for(const match of state.schedule[scheduleId]||[]){
-      if(match.date!==date||match.played)continue;
-      // The manager's own fixture is finalized only by the live match result.
-      if(match.homeId===managedId||match.awayId===managedId)continue;
-      if(scoreMatch(match)===false)continue;
-      if(match.competitionType==='domestic-cup'||match.competitionType==='continental-cup')continue;
-      if(!resultsByLeague[match.leagueId])resultsByLeague[match.leagueId]=[];
-      resultsByLeague[match.leagueId].push(match);
-    }
+  const todaysMatches=tfGetMatchesForDate(date);
+  for(const match of todaysMatches){
+    if(match.played)continue;
+    if(match.homeId===managedId||match.awayId===managedId)continue;
+    if(scoreMatch(match)===false)continue;
+    if(match.competitionType==='domestic-cup'||match.competitionType==='continental-cup')continue;
+    if(!resultsByLeague[match.leagueId])resultsByLeague[match.leagueId]=[];
+    resultsByLeague[match.leagueId].push(match);
   }
   Object.keys(resultsByLeague).forEach(function(leagueId){
     worldNewsAdd(worldNewsBuildMatchday(date,leagueId,resultsByLeague[leagueId]));
   });
-  if(typeof advanceNationalCupProgression==='function')advanceNationalCupProgression();if(typeof advanceContinentalCupProgression==='function')advanceContinentalCupProgression();
+  if(typeof advanceNationalCupProgression==='function')advanceNationalCupProgression();
+  if(typeof advanceContinentalCupProgression==='function')advanceContinentalCupProgression();
 }
 
 function worldNewsAdd(item){
@@ -1777,7 +1818,7 @@ function advanceToDate(targetDate){
     processWorldDevelopment(old);
     if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
     processPlayerRecovery(old);
-    processTransferMarket(old);
+    processTransferMarket(old,true);
     if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
     state.date=addDays(state.date,1);
     if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
@@ -1830,7 +1871,7 @@ function advanceToDateAsync(targetDate,onProgress,onError){
       if(safety%12===0){
         try{save();}catch(saveError){console.error('TacticForge: intermediate calendar save failed.',saveError);}
       }
-      // Yield after at most two simulated days even when no weekly work is due.
+      // Yield after at most four simulated days even when no weekly work is due.
       setTimeout(step,0);
     }
     function processOneDay(processedInBatch){
@@ -1858,7 +1899,7 @@ function advanceToDateAsync(targetDate,onProgress,onError){
           try{
             if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
             processPlayerRecovery(old);
-            processTransferMarket(old);
+            processTransferMarket(old,true);
             if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
             state.date=addDays(state.date,1);
             if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
@@ -1892,7 +1933,7 @@ function processDay(){
   function finishDayAdvance(){
     if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
     processPlayerRecovery(old);
-    processTransferMarket(old);
+    processTransferMarket(old,true);
     if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
     state.date=addDays(state.date,1);
     if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
@@ -2554,6 +2595,11 @@ function ensureTransferState(){
 
 
 function tfTransferEnsureScouting(){
+  const current=state.scouting;
+  if(current&&current.normalizedVersion===2&&Array.isArray(current.staff)&&
+    Array.isArray(current.assignments)&&current.reports&&current.clubReports){
+    return current;
+  }
   const managedId=String(state.managedClubId||'');
   if(!state.scouting||typeof state.scouting!=='object'){
     state.scouting={version:2,staff:[
@@ -2623,6 +2669,7 @@ function tfTransferEnsureScouting(){
     });
   });
   scouting.version=2;
+  scouting.normalizedVersion=2;
 }
 
 function tfTransferScoutAssignment(playerId){
@@ -2728,18 +2775,35 @@ function tfTransferStartScouting(playerId,scoutId){
   return{ok:true,message:'Скаут '+scout.name+' отправлен. Первичный отчёт ожидается '+fmtDate(task.preliminaryDate)+', итоговый — '+fmtDate(task.dueDate)+'.',assignment:task};
 }
 
-function tfTransferAdvanceScouting(date,statePrepared){
+function tfTransferBuildLookupIndexes(){
+  const playersById=new Map(),scoutsById=new Map();
+  (Array.isArray(state.players)?state.players:[]).forEach(function(player){
+    if(player&&player.id!==null&&player.id!==undefined)playersById.set(String(player.id),player);
+  });
+  (state.scouting&&Array.isArray(state.scouting.staff)?state.scouting.staff:[]).forEach(function(scout){
+    if(scout&&scout.id!==null&&scout.id!==undefined)scoutsById.set(String(scout.id),scout);
+  });
+  return{players:playersById,scouts:scoutsById};
+}
+function tfTransferAdvanceScouting(date,statePrepared,lookupIndexes,deferSave){
   if(!statePrepared)tfTransferEnsureScouting();
   const currentDate=String(date||state.date);
   if(state.scouting.lastProcessedDate===currentDate)return 0;
+  const assignments=state.scouting.assignments||[];
+  if(!assignments.some(function(task){return task&&task.status==='active';})){
+    state.scouting.lastProcessedDate=currentDate;
+    return 0;
+  }
+  const indexes=lookupIndexes||tfTransferBuildLookupIndexes();
+  const playersById=indexes.players,scoutsById=indexes.scouts;
   let changed=0;
-  state.scouting.assignments.forEach(function(task){
+  assignments.forEach(function(task){
     if(!task||task.status!=='active')return;
-    const player=state.players.find(function(item){return item.id===task.playerId;});
-    const scout=state.scouting.staff.find(function(item){return item.id===task.scoutId;});
-    if(!player||!scout){task.status='cancelled';return;}
+    const player=playersById.get(String(task.playerId));
+    const scout=scoutsById.get(String(task.scoutId));
+    if(!player||!scout){task.status='cancelled';changed++;return;}
     const clubId=String(task.clubId||scout.clubId||state.managedClubId);
-    if(String(scout.clubId)!==clubId){task.status='cancelled';return;}
+    if(String(scout.clubId)!==clubId){task.status='cancelled';changed++;return;}
     if(!task.preliminaryReady&&currentDate>=String(task.preliminaryDate)){
       const report=tfTransferBuildScoutReport(player,scout,'preliminary',currentDate);
       report.clubId=clubId;
@@ -2758,12 +2822,14 @@ function tfTransferAdvanceScouting(date,statePrepared){
     }
   });
   state.scouting.lastProcessedDate=currentDate;
-  if(changed){if(typeof save==='function')save();if(typeof renderTransfers==='function')renderTransfers();}
+  if(changed&&!deferSave&&typeof save==='function')save();
+  if(changed&&!deferSave&&typeof renderTransfers==='function'&&
+    $('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();
   return changed;
 }
 
 
-function tfTransferScheduleAIScouting(date,statePrepared){
+function tfTransferScheduleAIScouting(date,statePrepared,deferSave){
   if(!statePrepared)ensureTransferState();
   const currentDate=String(date||state.date);
   if(new Date(currentDate+'T12:00:00Z').getUTCDay()!==1||state.scouting.lastAIScheduleDate===currentDate)return 0;
@@ -2846,7 +2912,7 @@ function tfTransferScheduleAIScouting(date,statePrepared){
     });
     reserved.add(target.id);scheduled++;
   });
-  if(scheduled&&typeof save==='function')save();
+  if(scheduled&&!deferSave&&typeof save==='function')save();
   return scheduled;
 }
 
@@ -3498,7 +3564,7 @@ function tfTransferSubmitLoan(id){
   if(success){transferViewMode='offers';renderTransfers();tfTransferFeedback('Аренда согласована. '+player.name+' присоединится до '+fmtDate(player.loanUntil)+'.');}
   else{offer.status='rejected';offer.resolvedDate=state.date;save();renderTransfers();tfTransferFeedback('Не удалось согласовать аренду.','error');}
 }
-function tfTransferReturnLoans(date){
+function tfTransferReturnLoans(date,deferSave){
   let returned=0;
   for(const player of state.players){
     if(!player||!player.loanParentClubId||!player.loanUntil||String(date)<String(player.loanUntil))continue;
@@ -3520,10 +3586,10 @@ function tfTransferReturnLoans(date){
       returned++;
     }
   }
-  if(returned)save();
+  if(returned&&!deferSave)save();
   return returned;
 }
-function tfTransferProcessContractExpiries(date,statePrepared){
+function tfTransferProcessContractExpiries(date,statePrepared,deferSave){
   if(!statePrepared)ensureTransferState();
   const value=String(date||state.date);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||state.transferAI.lastContractCheckDate===value)return 0;
@@ -3546,7 +3612,7 @@ function tfTransferProcessContractExpiries(date,statePrepared){
       title:'Контракт завершён: '+player.name,summary:player.name+' покинул '+formerClubName+' и стал свободным агентом.'});
     expired++;
   }
-  if(expired){
+  if(expired&&!deferSave){
     save();
     if($('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();
   }
@@ -3749,7 +3815,7 @@ function tfTransferRejectIncoming(id){
   offer.status='rejected';offer.resolvedDate=state.date;save();renderTransfers();
   tfTransferFeedback('Предложение '+offer.fromClub+' по игроку отклонено.');
 }
-function tfTransferProcessAI(date,statePrepared){
+function tfTransferProcessAI(date,statePrepared,deferSave){
   if(!statePrepared)ensureTransferState();
   const value=String(date||state.date);
   if(new Date(value+'T12:00:00Z').getUTCDay()!==1||!tfTransferWindowOpenForDate(value)||state.transferAI.lastProcessedDate===value)return 0;
@@ -3852,17 +3918,28 @@ function tfTransferProcessAI(date,statePrepared){
       title:'Сделка на трансферном рынке: '+player.name,summary:oldName+' → '+buyer.name+' · '+tfTransferMoney(fee)+'.'});
     touched.add(seller.id);touched.add(buyer.id);changed++;completedTransfers++;
   }
-  if(changed){if(completedTransfers&&typeof tfClubFinanceEnsureWorld==='function')tfClubFinanceEnsureWorld();save();if($('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();}
+  if(changed&&!deferSave){
+    if(completedTransfers&&typeof tfClubFinanceEnsureWorld==='function')tfClubFinanceEnsureWorld(true);
+    save();
+    if($('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();
+  }
   return changed;
 }
-function processTransferMarket(date){
-  // Prepare world finances and scouting once for the complete daily transfer pass.
+function processTransferMarket(date,deferSave){
   ensureTransferState();
-  if(typeof tfTransferAdvanceScouting==='function')tfTransferAdvanceScouting(date,true);
-  if(typeof tfTransferScheduleAIScouting==='function')tfTransferScheduleAIScouting(date,true);
-  const returned=tfTransferReturnLoans(date);
-  const expired=tfTransferProcessContractExpiries(date,true);
-  const moved=tfTransferProcessAI(date,true);
+  const activeAssignments=(state.scouting.assignments||[]).some(function(task){return task&&task.status==='active';});
+  const lookupIndexes=activeAssignments?tfTransferBuildLookupIndexes():null;
+  const reports=tfTransferAdvanceScouting(date,true,lookupIndexes,true);
+  const scheduled=tfTransferScheduleAIScouting(date,true,true);
+  const returned=tfTransferReturnLoans(date,true);
+  const expired=tfTransferProcessContractExpiries(date,true,true);
+  const moved=tfTransferProcessAI(date,true,true);
+  if((returned||expired||moved)&&typeof tfClubFinanceEnsureWorld==='function'){
+    tfClubFinanceEnsureWorld(true);
+  }
+  const changed=reports+scheduled+returned+expired+moved;
+  if(changed&&!deferSave&&typeof save==='function')save();
+  if(changed&&!deferSave&&$('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();
   return returned+expired+moved;
 }
 function tfTransferGetMyOutgoingOffers(){

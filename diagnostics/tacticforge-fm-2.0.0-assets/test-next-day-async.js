@@ -45,6 +45,8 @@ assert.ok(app.includes("window.TFDayAdvanceInProgress=true"),
   "The global Next Day button must prevent duplicate clicks during async processing.");
 assert.ok(prepare.includes("window.TFDayAdvanceInProgress === true"),
   "The overview refresh must preserve the daily-processing lock.");
+assert.ok(prepare.includes('topDateNode.textContent = matchDate[3] + "." + matchDate[2] + "." + matchDate[1]'),
+  "Match preparation progress must keep the global date header synchronized with the simulated calendar.");
 
 function makeContext(date, blockedFixture) {
   const calls = [];
