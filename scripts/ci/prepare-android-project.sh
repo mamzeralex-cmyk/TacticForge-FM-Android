@@ -5905,6 +5905,9 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (typeof api.recordMatchPerformance === "function") {
       api.recordMatchPerformance(snapshot, {
         fixtureId: String(fixture.id), date: String(fixture.date),
+        competitionId: String(fixture.competitionId || fixture.leagueId || scheduleId),
+        managedClubId: String(state.managedClubId),
+        opponentClubId: String(fixture.homeId === state.managedClubId ? fixture.awayId : fixture.homeId),
         managedGoals: managedGoals, opponentGoals: opponentGoals
       });
     }
