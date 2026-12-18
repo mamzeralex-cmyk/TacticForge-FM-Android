@@ -105,7 +105,8 @@ assert(Number(aiRetiree.attributes.fitness)<=aiOldFitness-1&&Number(aiRetiree.po
 assert(state.staff.history.some(item=>item.type==='retired'),'Retirement must be recorded in staff history.');
 
 // Poor league results gradually reduce the staff morale.
-const moraleCoach=staff.getMembers(managed.id).find(c=>c.role==='assistant');
+const moraleCoach=staff.getMembers(managed.id).find(c=>c.role==='attacking');
+assert(moraleCoach,'A current attacking coach must remain available for the poor-results morale test.');
 const moraleBefore=Number(moraleCoach.morale);
 const managedLeague=String(managed.leagueId||'test-league');
 state.standings[managedLeague][managed.id]={played:24,pts:6};
