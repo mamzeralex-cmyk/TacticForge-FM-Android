@@ -46,4 +46,52 @@ assert.equal(api.archiveSeason(state),true,"The first season archive must be sav
 assert.equal(state.individualAwardHistory.length,1,"The season award history must be persisted.");
 assert.equal(api.archiveSeason(state),false,"Archiving the same season twice must not duplicate awards.");
 assert.equal(api.getPlayerAwards("p-fw",state).some(a=>a.name==="Золотой мяч"),true,"Player awards must be available to the profile.");
-console.log("INDIVIDUAL AWARDS TESTS PASSED: world awards, eligibility, tournament awards, XI, season archive and profile history.");
+
+/* The tab buttons are siblings of tfAwardsRoot, so clicks must bubble to the awards page. */
+function fakeAwardsNode(id) {
+  const values = new Set();
+  return {
+    id:id, dataset:{}, attrs:{}, listeners:{}, children:[], parentElement:null,
+    classList:{
+      toggle(name,force){if(force===undefined)force=!values.has(name);if(force)values.add(name);else values.delete(name);return force;},
+      contains(name){return values.has(name);}
+    },
+    addEventListener(name,fn){this.listeners[name]=fn;},
+    setAttribute(name,value){this.attrs[name]=String(value);},
+    getAttribute(name){if(name==="data-tf-awards-tab")return this.dataTab||null;if(name==="data-page")return this.dataPage||null;return this.attrs[name]||null;},
+    appendChild(child){this.children.push(child);child.parentElement=this;return child;},
+    insertAdjacentElement(position,child){this.appendChild(child);return child;}
+  };
+}
+const pageNode=fakeAwardsNode("page-awards");
+const resultsNode=fakeAwardsNode("tfAwardsRoot");
+const worldTab=fakeAwardsNode("world-tab");worldTab.dataTab="world";
+const competitionsTab=fakeAwardsNode("competitions-tab");competitionsTab.dataTab="competitions";
+const historyTab=fakeAwardsNode("history-tab");historyTab.dataTab="history";
+const tabNodes=[worldTab,competitionsTab,historyTab];
+const awardsNav=fakeAwardsNode("awards-nav");
+const awardsButton=fakeAwardsNode("awards-button");awardsButton.dataPage="awards";awardsButton.parentElement=awardsNav;
+awardsNav.querySelector=function(selector){return selector==='button[data-page="awards"]'?awardsButton:null;};
+const mainNode=fakeAwardsNode("main");
+const domState={date:"2026-07-01",seasonYear:2026,players:[],clubs:[],leagues:[],cups:[],continentalCups:[],trophyCabinet:[]};
+const domWin={TFGame:{state:domState}};
+const domDoc={
+  getElementById(id){return id==="page-awards"?pageNode:(id==="tfAwardsRoot"?resultsNode:null);},
+  querySelector(selector){return selector===".layout main"?mainNode:(selector===".layout > nav.nav"||selector==="nav.nav"?awardsNav:null);},
+  querySelectorAll(selector){return selector==="[data-tf-awards-tab]"?tabNodes:[];},
+  createElement(){throw new Error("This test does not expect new elements to be created.");}
+};
+vm.createContext({window:domWin,document:domDoc,console:console});
+const domSandbox=vm.createContext({window:domWin,document:domDoc,console:console});
+vm.runInContext(source,domSandbox);
+assert.equal(typeof pageNode.listeners.click,"function","Award tabs must delegate clicks from their shared page container.");
+assert.equal(resultsNode.listeners.click,undefined,"The results block must not own tab controls placed outside it.");
+function clickAwardTab(tab){pageNode.listeners.click({target:{closest(selector){return selector==="[data-tf-awards-tab]"?tab:null;}}});}
+clickAwardTab(competitionsTab);
+assert.equal(competitionsTab.classList.contains("active"),true,"The Tournament tab must become active.");
+assert(resultsNode.innerHTML.includes("Пока нет турнирных наград"),"The Tournament tab must render its own empty state.");
+clickAwardTab(historyTab);
+assert.equal(historyTab.classList.contains("active"),true,"The History tab must become active.");
+assert(resultsNode.innerHTML.includes("История пока пуста"),"The History tab must render its own empty state.");
+
+console.log("INDIVIDUAL AWARDS TESTS PASSED: world awards, eligibility, tournament awards, XI, season archive, profile history and working tabs.");
