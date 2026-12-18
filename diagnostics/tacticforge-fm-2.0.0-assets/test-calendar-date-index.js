@@ -23,7 +23,8 @@ const context={state,Map,Object,String,Array,scoreMatch(match){scored.push(match
  worldNewsAdd(item){news.push(item)},worldNewsBuildMatchday(date,leagueId,matches){return{date,leagueId,ids:matches.map(x=>x.id)}},
  advanceNationalCupProgression(){},advanceContinentalCupProgression(){}};
 vm.createContext(context);
-const source=[extractFunction(app,"tfGetMatchesForDate"),extractFunction(app,"runDate"),
+const source=["let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;",
+ extractFunction(app,"tfGetMatchesForDate"),extractFunction(app,"runDate"),
  "globalThis.runDate=runDate;globalThis.tfGetMatchesForDate=tfGetMatchesForDate;"].join("\n");
 vm.runInContext(source,context);context.runDate("2026-07-01");
 assert.deepEqual(scored,["league-today","cup-today"]);assert.equal(news.length,1);
