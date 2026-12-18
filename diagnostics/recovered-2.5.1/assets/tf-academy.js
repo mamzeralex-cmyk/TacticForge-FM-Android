@@ -216,7 +216,8 @@ function processWeekly(date){
   const qualityFactor=.72+(Number(academy.coachingQuality)||8)*.018+(Number(academy.facilityQuality)||8)*.012;
   const focus=FOCUS[player.academyTrainingFocus]?player.academyTrainingFocus:(academy.focus||'technical');
   const focusMultiplier=focus==='physical'&&band==='u15'?.92:1;
-  player.academyXP=(Number(player.academyXP)||0)+(.075*ageFactor*qualityFactor*focusMultiplier);
+  const staffMultiplier=global.TFStaff&&typeof global.TFStaff.academyTrainingModifier==='function'?global.TFStaff.academyTrainingModifier(player.academyClubId||player.clubId,player.age):1;
+  player.academyXP=(Number(player.academyXP)||0)+(.075*ageFactor*qualityFactor*focusMultiplier*staffMultiplier);
   participants++;
   if(player.academyXP>=1){
    const keys=focusKeys(player,focus);

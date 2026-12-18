@@ -85,7 +85,7 @@
 <body><div class="app">
 <header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span><button type="button" id="tfTopNextDay" aria-label="Следующий день">Следующий день ▶</button></div></header>
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
-<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="academy">🌱 Академия</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">📊 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
+<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="academy">🌱 Академия</button><button data-page="staff">🧑‍🏫 Тренерский штаб</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">📊 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
 <section class="page active" id="page-home">
  <div class="hero">
@@ -296,6 +296,30 @@
    <div class="tf-finance-panel-head"><div><span class="tf-finance-section-kicker">ACCOUNT ACTIVITY</span><h3>Движение средств</h3></div><b id="financeTransactionCount">0 операций</b></div>
    <div id="financeTransactions" class="tf-finance-transactions"></div>
   </section>
+ </div>
+</section>
+<section class="page" id="page-staff">
+ <div class="tf-staff-page" id="staffPage">
+  <div class="tf-staff-heading"><div><div class="tf-staff-kicker">BACKROOM · COACHING STAFF</div><h2>Тренерский штаб</h2><p>Специалисты первой команды и академии, контракты и рынок свободных тренеров.</p></div><select class="tf-staff-club-select" id="staffClubSelect" aria-label="Выбрать клуб"></select></div>
+  <div class="tf-staff-summary">
+   <article class="tf-staff-metric"><span>Сотрудники штаба</span><b id="staffCount">—</b></article>
+   <article class="tf-staff-metric"><span>Первая команда</span><b id="staffFirstTeamCount">—</b></article>
+   <article class="tf-staff-metric"><span>Академия</span><b id="staffAcademyCount">—</b></article>
+   <article class="tf-staff-metric"><span>Средний рейтинг</span><b id="staffAverageRating">—</b></article>
+   <article class="tf-staff-metric"><span>Зарплаты в неделю</span><b id="staffPayroll">—</b></article>
+  </div>
+  <div id="staffNotice" class="tf-staff-notice"></div>
+  <section class="tf-staff-panel"><div class="tf-staff-panel-head"><div><span class="tf-staff-section-kicker">CLUB LEADERSHIP</span><h3 id="staffClubTitle">Клуб</h3></div><b id="staffFreeCount">—</b></div><div id="staffManager"></div></section>
+  <div class="tf-staff-tabs"><button type="button" class="active" data-staff-view="club">Тренерский штаб</button><button type="button" data-staff-view="market">Свободные тренеры</button><button type="button" data-staff-view="history">История контрактов</button></div>
+  <section class="tf-staff-panel" id="staffClubPanel"><div class="tf-staff-panel-head"><div><span class="tf-staff-section-kicker">FIRST TEAM & ACADEMY</span><h3>Состав штаба</h3></div></div><div id="staffRoster" class="tf-staff-grid"></div></section>
+  <section class="tf-staff-panel" id="staffMarketPanel" hidden><div class="tf-staff-panel-head"><div><span class="tf-staff-section-kicker">FREE AGENTS</span><h3>Свободные тренеры</h3></div></div>
+   <div class="tf-staff-toolbar">
+    <label>Специализация<select id="staffRoleFilter"><option value="all">Все роли</option><option value="assistant">Ассистенты</option><option value="attacking">Тренеры атаки</option><option value="defensive">Тренеры обороны</option><option value="goalkeeper">Тренеры вратарей</option><option value="fitness">Физподготовка</option><option value="analyst">Аналитики</option><option value="setPiece">Стандарты</option><option value="youthDirector">Развитие молодёжи</option><option value="u15Coach">Тренеры U15</option><option value="u17Coach">Тренеры U17</option><option value="u19Coach">Тренеры U19</option><option value="u21Coach">Тренеры U21</option></select></label>
+    <label>Поиск тренера<input id="staffSearch" type="search" placeholder="Имя, страна, лицензия"></label>
+    <label>Срок контракта<select id="staffContractYears"><option value="1">1 год</option><option value="2" selected>2 года</option><option value="3">3 года</option></select></label>
+   </div><div id="staffFreeAgents" class="tf-staff-grid"></div>
+  </section>
+  <section class="tf-staff-panel" id="staffHistoryPanel" hidden><div class="tf-staff-panel-head"><div><span class="tf-staff-section-kicker">CONTRACT LOG</span><h3>История работы с тренерами</h3></div></div><div id="staffHistory"></div></section>
  </div>
 </section>
 <section class="page" id="page-save"><div class="panel"><h2>Сохранение карьеры</h2><p class="muted">Автосохранение включено после каждого игрового дня. Можно экспортировать резервную копию JSON и импортировать её позже.</p><div class="row"><button id="exportSave">Экспортировать сохранение</button><label class="secondary" style="padding:10px;border-radius:10px;text-align:center;cursor:pointer">Импортировать JSON<input id="importSave" type="file" accept="application/json" style="display:none"></label></div><button class="secondary" id="resetCareer">Новая карьера / сброс</button><div id="saveInfo" class="notice"></div></div></section>

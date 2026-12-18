@@ -8819,7 +8819,7 @@ if index_path.is_file():
     html = index_path.read_text(encoding="utf-8")
 
     profile_source = Path("diagnostics/recovered-2.5.1/assets")
-    for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css", "tf-academy.js", "tf-academy.css", "tf-rankings.js", "tf-rankings.css"):
+    for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css", "tf-academy.js", "tf-academy.css", "tf-staff.js", "tf-staff.css", "tf-rankings.js", "tf-rankings.css"):
         source_file = profile_source / filename
         if not source_file.is_file():
             raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -8864,9 +8864,10 @@ if index_path.is_file():
     finance_style = '<link rel="stylesheet" href="./tf-club-finance.css">'
     training_style = '<link rel="stylesheet" href="./tf-training-center.css">'
     academy_style = '<link rel="stylesheet" href="./tf-academy.css">'
+    staff_style = '<link rel="stylesheet" href="./tf-staff.css">'
     opponent_style = '<link rel="stylesheet" href="./tf-opponent-analysis.css">'
     rankings_style = '<link rel="stylesheet" href="./tf-rankings.css">'
-    for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, academy_style, opponent_style, rankings_style):
+    for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, academy_style, staff_style, opponent_style, rankings_style):
         if style_tag not in html:
             if "</head>" not in html:
                 raise SystemExit("Cannot install manager communication styles: </head> is missing.")
@@ -8879,13 +8880,15 @@ if index_path.is_file():
     tactics_script = '<script src="./tf-tactics.js"></script>'
     opponent_script = '<script src="./tf-opponent-analysis.js"></script>'
     rankings_script = '<script src="./tf-rankings.js"></script>'
+    staff_script = '<script src="./tf-staff.js"></script>'
     html = html.replace(profile_script, "")
     html = html.replace(inbox_script, "")
     html = html.replace(tactics_script, "")
     html = html.replace(opponent_script, "")
     html = html.replace(rankings_script, "")
+    html = html.replace(staff_script, "")
     rail_marker = '<script id="tf-career-match-script">'
-    modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n" + rankings_script + "\n"
+    modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n" + rankings_script + "\n" + staff_script + "\n"
     if rail_marker in html:
         html = html.replace(rail_marker, modules + rail_marker, 1)
     elif "</body>" in html:
@@ -9139,7 +9142,10 @@ test -s "$ASSETS_DIR/tf-club-finance.css"
 test -s "$ASSETS_DIR/tf-training-center.css"
 test -s "$ASSETS_DIR/tf-academy.js"
 test -s "$ASSETS_DIR/tf-academy.css"
+test -s "$ASSETS_DIR/tf-staff.js"
+test -s "$ASSETS_DIR/tf-staff.css"
 node --check "$ASSETS_DIR/tf-academy.js"
+node --check "$ASSETS_DIR/tf-staff.js"
 test -s "$ASSETS_DIR/tf-opponent-analysis.js"
 test -s "$ASSETS_DIR/tf-opponent-analysis.css"
 test -s "$ASSETS_DIR/tf-settings.css"
