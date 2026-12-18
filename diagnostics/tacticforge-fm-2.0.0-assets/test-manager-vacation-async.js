@@ -58,6 +58,8 @@ const context = {
     advanceDay() {
       const current = state.date;
       if (current === "2026-07-06") {
+        assert.equal(context.window.TFDayAdvanceInProgress, true,
+          "The vacation must hold the shared calendar lock during asynchronous day processing.");
         return Promise.resolve().then(() => {
           state.date = "2026-07-07";
           return true;
@@ -73,7 +75,11 @@ const context = {
   addManagerLog(target, entry) { target.managerLog.push(entry); },
   esc(value) { return String(value); },
   renderProfile() {},
-  window: { setTimeout(callback) { callback(); } },
+  window: {
+    TFDayAdvanceInProgress: false,
+    TFMatchAdvanceInProgress: false,
+    setTimeout(callback) { callback(); }
+  },
   dialog, Date, String, Number, Math, Object, Array, RegExp, Promise, console
 };
 vm.createContext(context);
@@ -95,8 +101,28 @@ vm.runInContext("let managerVacationRunning = false;\n" + vacationFunction + "\n
     "The vacation must save its active marker and final result.");
   assert.equal(vm.runInContext("managerVacationRunning", context), false,
     "The vacation lock must be released after completion.");
+  assert.equal(context.window.TFDayAdvanceInProgress, false,
+    "The global calendar lock must be released after vacation completion.");
 
-  console.log("MANAGER VACATION ASYNC TEST PASSED: a seven-day vacation awaits the Monday Promise and records the final calendar date.");
+  context.window.TFDayAdvanceInProgress = true;
+  const blockedDate = state.date;
+  await vm.runInContext("runManagerVacation(7, dialog)", context);
+  assert.equal(state.date, blockedDate,
+    "A vacation must not start while another calendar transition is active.");
+  assert.match(dialog.querySelector("#tfm-vacation-progress").textContent, /Отпуск не начат/,
+    "The manager must be told why the vacation was not started.");
+  context.window.TFDayAdvanceInProgress = false;
+
+  context.game.save = () => false;
+  await vm.runInContext("runManagerVacation(7, dialog)", context);
+  assert.equal(context.window.TFDayAdvanceInProgress, false,
+    "A failed vacation save must release the global calendar lock.");
+  assert.equal(vm.runInContext("managerVacationRunning", context), false,
+    "A failed vacation save must release the manager vacation lock.");
+  assert.equal(profile.activeVacation, undefined,
+    "A failed vacation save must not leave an active vacation record.");
+
+  console.log("MANAGER VACATION ASYNC TEST PASSED: Monday Promise awaited, shared calendar lock enforced, and locks released on success or save failure.");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

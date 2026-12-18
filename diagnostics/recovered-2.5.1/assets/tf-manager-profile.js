@@ -268,12 +268,29 @@
   async function runManagerVacation(days, dialog) {
     const profile = stateProfile();
     if (!profile || profile.managerStatus === 'resigned' || managerVacationRunning) return;
+    if (typeof window !== 'undefined' &&
+        (window.TFDayAdvanceInProgress === true || window.TFMatchAdvanceInProgress === true)) {
+      const progress = dialog.querySelector('#tfm-vacation-progress');
+      if (progress) progress.textContent = 'Сейчас выполняется переход календаря. Отпуск не начат.';
+      return;
+    }
     if (typeof game.advanceDay !== 'function') { const progress = dialog.querySelector('#tfm-vacation-progress'); if (progress) progress.textContent = 'Переход игрового дня недоступен. Отпуск не начат.'; return; }
     managerVacationRunning = true;
+    if (typeof window !== 'undefined') window.TFDayAdvanceInProgress = true;
     const startDate = String(game.state.date);
     const record = { startDate, plannedDays: days, completedDays: 0 };
     profile.activeVacation = record;
-    if (!game.save()) { delete profile.activeVacation; managerVacationRunning = false; const progress = dialog.querySelector('#tfm-vacation-progress'); if (progress) progress.textContent = 'Не удалось сохранить отпуск. Проверь свободное место на устройстве.'; return; }
+    if (!game.save()) {
+      delete profile.activeVacation;
+      managerVacationRunning = false;
+      if (typeof window !== 'undefined') {
+        window.TFDayAdvanceInProgress = false;
+        window.TFDayAdvanceProgress = null;
+      }
+      const progress = dialog.querySelector('#tfm-vacation-progress');
+      if (progress) progress.textContent = 'Не удалось сохранить отпуск. Проверь свободное место на устройстве.';
+      return;
+    }
     const confirm = dialog.querySelector('#tfm-vacation-confirm');
     const selector = dialog.querySelector('#tfm-vacation-days');
     const progress = dialog.querySelector('#tfm-vacation-progress');
@@ -314,6 +331,10 @@
       game.save();
     }
     managerVacationRunning = false;
+    if (typeof window !== 'undefined') {
+      window.TFDayAdvanceInProgress = false;
+      window.TFDayAdvanceProgress = null;
+    }
     if (dialog.isConnected) {
       const panel = dialog.querySelector('.tfm-dialog-content');
       if (panel) panel.innerHTML = `<div class="tfm-dialog-result ${failure ? 'is-warning' : 'is-success'}"><b>${failure ? 'Отпуск прерван' : 'С возвращением!'}</b>
