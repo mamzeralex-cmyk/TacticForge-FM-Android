@@ -66,7 +66,10 @@ const names = [
   'getManagedFixtureOnDate', 'getNextManagedFixture', 'scoreMatch', 'hash',
   'runDate', 'advanceToDate', 'processDay', 'nextMatch'
 ];
-const declarations = names.map((name) => extractFunction(app, name)).join('\n');
+const declarations = [
+  'let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;',
+  extractFunction(app, 'tfGetMatchesForDate')
+].concat(names.map((name) => extractFunction(app, name))).join('\n');
 
 const managed = {
   id: 'manager-fixture', leagueId: 'league-a', date: '2026-09-09',
