@@ -7783,11 +7783,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
     // The Next Day control is a permanent element in the global header.
     // Never move it between pages or depend on a MutationObserver to create it.
+    var matchAdvanceInProgress = window.TFMatchAdvanceInProgress === true;
     topNextDay.hidden = false;
-    topNextDay.disabled = false;
+    topNextDay.disabled = matchAdvanceInProgress;
     topNextDay.style.display = "inline-flex";
     topNextDay.style.visibility = "visible";
-    topNextDay.style.pointerEvents = "auto";
+    topNextDay.style.pointerEvents = matchAdvanceInProgress ? "none" : "auto";
 
     // Reconcile the nearest-match action after each home render.
     var gameApi = window.TFGame;
@@ -7805,18 +7806,18 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
 
     nextEvent.hidden = !nextFixture;
-    nextEvent.disabled = !nextFixture;
+    nextEvent.disabled = !nextFixture || matchAdvanceInProgress;
     // This function runs from a childList MutationObserver. Replacing the same
     // text node on every observer pass would create an infinite microtask loop
     // and freeze all WebView input. Only update the label when it changes.
     var nextEventLabel = nextFixture && String(nextFixture.date) === String(gameState.date)
       ? "Открыть матч" : "Перейти к матчу";
-    if (nextEvent.textContent !== nextEventLabel) {
+    if (!matchAdvanceInProgress && nextEvent.textContent !== nextEventLabel) {
       nextEvent.textContent = nextEventLabel;
     }
     nextEvent.style.display = nextFixture ? "inline-flex" : "none";
     nextEvent.style.visibility = nextFixture ? "visible" : "hidden";
-    nextEvent.style.pointerEvents = nextFixture ? "auto" : "none";
+    nextEvent.style.pointerEvents = nextFixture && !matchAdvanceInProgress ? "auto" : "none";
     nextEvent.title = nextFixture
       ? "Перейти к дате ближайшего матча и открыть предматчевый центр"
       : "Предстоящих матчей нет";
@@ -8550,7 +8551,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
   // Jump to the next managed fixture through the public game API. This is the
   // same tested calendar function used by the game engine; it never scores the fixture.
-  function openNextCareerMatch() {
+  function openNextCareerMatch(onProgress) {
     var api = window.TFGame;
     var state = api && api.state;
     if (!api || !state) return false;
@@ -8567,10 +8568,41 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
     var targetDate = String(fixture.date || "");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
-    var reached = targetDate === String(state.date);
-    if (!reached && typeof api.advanceToDate === "function") {
-      reached = api.advanceToDate(targetDate);
+
+    function openHubAtMatchday() {
+      state = api.state;
+      if (!state || String(state.date) !== targetDate) {
+        console.error("TacticForge: matchday was not reached.", {
+          target: targetDate, current: state && state.date
+        });
+        return false;
+      }
+      currentCareerFixture = getNextCareerFixture();
+      if (!currentCareerFixture || String(currentCareerFixture.date) !== targetDate) return false;
+      careerFixtureFinalized = false;
+      showPreMatchHub(false, false);
+      return !!(modal && modal.classList.contains("open") &&
+        prematchStage && !prematchStage.classList.contains("hidden"));
     }
+
+    if (targetDate === String(state.date)) return openHubAtMatchday();
+
+    if (typeof api.advanceToDateAsync === "function") {
+      return api.advanceToDateAsync(targetDate, onProgress, function (error, failedDate) {
+        console.error("TacticForge: asynchronous match preparation stopped on " + failedDate + ".", error);
+      }).then(function (reached) {
+        state = api.state;
+        if (!reached || !state || String(state.date) !== targetDate) {
+          console.error("TacticForge: could not reach the next match date.", {
+            target: targetDate, current: state && state.date, result: reached
+          });
+          return false;
+        }
+        return openHubAtMatchday();
+      });
+    }
+
+    var reached = typeof api.advanceToDate === "function" && api.advanceToDate(targetDate);
     state = api.state;
     if (!reached || !state || String(state.date) !== targetDate) {
       console.error("TacticForge: failed to reach the next match date.", {
@@ -8578,13 +8610,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       });
       return false;
     }
-
-    currentCareerFixture = getNextCareerFixture();
-    if (!currentCareerFixture || String(currentCareerFixture.date) !== targetDate) return false;
-    careerFixtureFinalized = false;
-    showPreMatchHub(false, false);
-    return !!(modal && modal.classList.contains("open") &&
-      prematchStage && !prematchStage.classList.contains("hidden"));
+    return openHubAtMatchday();
   }
 
   var nextEventButton = document.getElementById("nextEvent");
@@ -8594,12 +8620,59 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       ev.preventDefault();
       ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-      if (!openNextCareerMatch()) {
+      if (window.TFMatchAdvanceInProgress) return;
+
+      var topNextDay = document.getElementById("tfTopNextDay");
+      var oldLabel = nextEventButton.textContent;
+      window.TFMatchAdvanceInProgress = true;
+      nextEventButton.disabled = true;
+      nextEventButton.title = "Подготовка игрового мира до ближайшего матча";
+      if (topNextDay) topNextDay.disabled = true;
+
+      function finishMatchTransition(opened, error) {
+        window.TFMatchAdvanceInProgress = false;
+        if (topNextDay) topNextDay.disabled = false;
         var fixture = getNextCareerFixture();
         nextEventButton.hidden = !fixture;
         nextEventButton.disabled = !fixture;
-        nextEventButton.textContent = fixture ? "Повторить переход к матчу" : "Матч не найден";
-        console.error("TacticForge: next-match button could not open Pre-Match Hub.");
+        if (!opened) {
+          nextEventButton.textContent = fixture ? "Повторить переход к матчу" : "Матч не найден";
+          nextEventButton.title = error
+            ? "Переход остановлен: " + String(error.message || error)
+            : "Проверьте обязательные ответы во входящих сообщениях и повторите переход.";
+          if (error) console.error("TacticForge: Pre-Match Hub could not be opened.", error);
+        } else {
+          nextEventButton.textContent = oldLabel;
+          nextEventButton.title = "Предматчевый центр открыт";
+        }
+      }
+
+      function updateMatchPreparation(currentDate, requestedDate, processedDays) {
+        var dateText = String(currentDate || "");
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+          nextEventButton.textContent = "Подготовка · " +
+            dateText.slice(8, 10) + "." + dateText.slice(5, 7);
+        } else {
+          nextEventButton.textContent = "Подготовка матча · " + String(processedDays || 0);
+        }
+      }
+
+      var result;
+      try {
+        result = openNextCareerMatch(updateMatchPreparation);
+      } catch (error) {
+        finishMatchTransition(false, error);
+        return;
+      }
+
+      if (result && typeof result.then === "function") {
+        result.then(function (opened) {
+          finishMatchTransition(!!opened, null);
+        }, function (error) {
+          finishMatchTransition(false, error);
+        });
+      } else {
+        finishMatchTransition(!!result, null);
       }
     }, true);
   }
