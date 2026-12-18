@@ -111,6 +111,9 @@ const context = {
   processWorldDevelopment: () => {},
   processPlayerRecovery: () => {},
   processTransferMarket: () => {},
+  // This suite isolates manager-fixture protection; tournament stat recording is covered by its dedicated test.
+  recordCompetitionPlayerRows: () => true,
+  simulateAICompetitionPlayerRows: () => [],
   // This suite isolates matchday protection; the inbox/day lock has its own integration test.
   blockDayAdvanceForPendingMessages: () => false,
   financeSettleMonth: () => {},
