@@ -312,6 +312,8 @@ function promote(playerId){
  const state=currentState();ensure(state);
  const player=state.players.find(function(item){return item&&String(item.id)===String(playerId);});
  if(!player||!player.isAcademyPlayer||String(player.academyClubId||player.clubId)!==String(state.managedClubId)||Number(player.age)<16)return false;
+ const seniorSquadSize=state.players.filter(function(item){return item&&item.clubId===state.managedClubId&&!item.retired&&!item.isAcademyPlayer;}).length;
+ if(seniorSquadSize>=30)return false;
  player.isAcademyPlayer=false;player.academyStatus='first-team';player.academyPromotedDate=state.date;
  player.academyGraduated=true;
  player.weeklyWage=Math.max(Number(player.weeklyWage)||0,Math.round(Number(player.ca||30)*Number(player.ca||30)*.22));

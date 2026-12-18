@@ -125,7 +125,7 @@
   }
   function squad() {
     return (game.state.players || []).filter((player) =>
-      player.clubId === game.state.managedClubId && !player.retired
+      player.clubId === game.state.managedClubId && !player.retired && !player.isAcademyPlayer
     ).sort((a, b) => Number(b.ca || 0) - Number(a.ca || 0));
   }
   function positionList(player) {

@@ -54,6 +54,8 @@ const state={schema:2,date:'2026-07-01',managedClubId:'managed',cash:50000000,
  players:managedPlayers.concat(sellerPlayers,buyerPlayers),transferShortlist:[],transferOffers:[],
  transferLog:[],calendarNotes:[],finance:{transactions:[],monthlyStatements:[],lastSettledMonth:'2026-06'},
  transferAI:{lastProcessedDate:'',budgetSeason:'2026',clubBudgets:{managed:15000000,seller:8000000,buyer:10000000,third:4000000}}};
+for(const club of clubs){for(let i=0;i<12;i++){const youth=makePlayer('academy-'+club.id+'-'+i,club.id,['GK','DF','MF','FW'][i%4],44+i%8,{age:14+i%8,pa:Math.min(150,70+i%18),isAcademyPlayer:true,academyClubId:club.id,academyBand:'u17'});state.players.push(youth);}}
+
 const news=[],finance=[],uiValues=Object.create(null);
 const modalNode={classList:{remove:()=>{}}};
 const context=vm.createContext({
@@ -84,6 +86,8 @@ const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferGetClub
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name+';',context,{timeout:1000});
 context.transferViewMode='market';
 context.ensureTransferState();
+assert.equal(context.state.players.filter(p=>p.clubId==='managed'&&!p.isAcademyPlayer).length,20,'Youth prospects must not count toward the first-team squad size.');
+assert.equal(context.state.players.filter(p=>p.clubId==='managed'&&p.isAcademyPlayer).length,12,'Academy prospects must remain in their separate development group.');
 const target=context.state.players.find(p=>p.id==='seller-target');
 const fair=context.tfTransferMarketValue(target),asking=context.tfTransferAskPrice(target);
 assert(fair>100000,'A first-team player must have a meaningful market value.');
