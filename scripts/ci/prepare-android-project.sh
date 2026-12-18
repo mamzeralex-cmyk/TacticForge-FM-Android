@@ -36,32 +36,6 @@ if not package_match:
     raise SystemExit("Cannot determine the Android application package for career storage.")
 package_name = package_match.group(1)
 
-bridge_line = 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
-if bridge_line not in source:
-    # Match the assignment itself, not a fully formatted line: some archived
-    # Android project variants put comments or additional setup after it.
-    anchor = re.compile(r"(?m)^([ \t]*)(webView\.webChromeClient\s*=\s*tfFileChooserClient)")
-    source, inserted = anchor.subn(
-        lambda match: match.group(1) + bridge_line + "\n" + match.group(1) + match.group(2),
-        source,
-        count=1,
-    )
-    if inserted != 1:
-        needle = "webView.webChromeClient = tfFileChooserClient"
-        if needle not in source:
-            raise SystemExit("Could not register the TacticForge career storage bridge in MainActivity.")
-        source = source.replace(needle, bridge_line + "\n" + needle, 1)
-
-if not re.search(r"webView\.settings\.domStorageEnabled\s*=\s*true", source):
-    js_anchor = re.compile(r"(?m)^([ \t]*)(webView\.settings\.javaScriptEnabled\s*=\s*true)")
-    source, inserted = js_anchor.subn(
-        lambda match: match.group(1) + match.group(2) + "\n" + match.group(1) + "webView.settings.domStorageEnabled = true",
-        source,
-        count=1,
-    )
-    if inserted != 1:
-        raise SystemExit("Could not enable WebView DOM storage for the browser fallback.")
-activity_path.write_text(source, encoding="utf-8")
 package_dir = main_dir / "java" / Path(*package_name.split("."))
 package_dir.mkdir(parents=True, exist_ok=True)
 helper_path = package_dir / "TacticForgeCareerStorage.kt"

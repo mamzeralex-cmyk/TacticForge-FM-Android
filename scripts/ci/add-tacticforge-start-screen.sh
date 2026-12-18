@@ -1057,6 +1057,33 @@ if "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)" not in ac
     activity_path.write_text(activity_source, encoding="utf-8")
     print("Connected Android WebView file chooser callback in MainActivity.kt.")
 
+
+# Attach the durable app-private career store only after the WebView and
+# custom WebChromeClient are installed by this script.
+storage_bridge_line = 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
+if storage_bridge_line not in activity_source:
+    chooser_assignment = "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)"
+    if chooser_assignment not in activity_source:
+        raise SystemExit("Cannot register career storage: file chooser WebChromeClient setup is missing.")
+    activity_source = activity_source.replace(
+        chooser_assignment,
+        chooser_assignment + "\n        " + storage_bridge_line,
+        1,
+    )
+
+if "webView.settings.domStorageEnabled = true" not in activity_source:
+    javascript_setting = "webView.settings.javaScriptEnabled = true"
+    if javascript_setting not in activity_source:
+        raise SystemExit("Cannot enable WebView DOM storage for career-save fallback.")
+    activity_source = activity_source.replace(
+        javascript_setting,
+        javascript_setting + "\n        webView.settings.domStorageEnabled = true",
+        1,
+    )
+
+activity_path.write_text(activity_source, encoding="utf-8")
+print("Connected durable Android AtomicFile career storage to MainActivity.kt.")
+
 helper_path = activity_path.parent / "TacticForgeFileChooserWebChromeClient.kt"
 helper_source = """package com.mamzerov.tacticforge
 
