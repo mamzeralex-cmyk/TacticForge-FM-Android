@@ -67,10 +67,14 @@ function ensurePlayerDynamics(player){
     stats.ratingTotal=stats.averageRating!==null&&stats.averageRating!==undefined&&Number.isFinite(Number(stats.averageRating))
       ?Number(stats.averageRating)*stats.appearances:6*stats.appearances;
   stats.ratingTotal=Math.max(0,Number(stats.ratingTotal)||0);
+  // Mark the normalized record so the daily recovery pass does not rebuild
+  // and validate the same fields for every player on every simulated date.
+  player.dynamicsVersion=1;
   return player;
 }
 function recoverPlayerDynamics(player,date){
-  if(!player||!date)return false;ensurePlayerDynamics(player);
+  if(!player||!date)return false;
+  if(player.dynamicsVersion!==1)ensurePlayerDynamics(player);
   if(player.lastRecoveryDate===date)return false;
   if(player.lastMatchDate===date||player.lastTrainingDate===date){player.lastRecoveryDate=date;return false;}
   player.condition=clamp(Math.round(Number(player.condition)+(Number(player.fatigue)>45?5.5:7.5)),45,100);
@@ -1570,7 +1574,9 @@ function processWorldDevelopmentAsync(date,onProgress){
   if(day!==1)return Promise.resolve({improved:0,declined:0});
   const clubs=new Map(W.clubs.map(function(c){return[c.id,c]}));
   const players=Array.isArray(state.players)?state.players:[];
-  const batchSize=120;
+  // A larger chunk cuts timer churn substantially while still yielding to
+  // Android WebView regularly during long calendar jumps.
+  const batchSize=360;
   let cursor=0,improved=0,declined=0;
   return new Promise(function(resolve,reject){
     function processBatch(){
@@ -1819,7 +1825,9 @@ function advanceToDateAsync(targetDate,onProgress,onError){
         finish(false,new Error('Ограничение перехода по календарю: обработано 450 дней.'));
         return;
       }
-      if(safety%5===0){
+      // Career snapshots are large; keep periodic recovery points without
+      // serializing/compressing the whole world every five simulated days.
+      if(safety%12===0){
         try{save();}catch(saveError){console.error('TacticForge: intermediate calendar save failed.',saveError);}
       }
       // Yield after at most two simulated days even when no weekly work is due.
@@ -1857,7 +1865,7 @@ function advanceToDateAsync(targetDate,onProgress,onError){
             state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
             if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
             safety++;
-            if(processedInBatch+1<2&&String(state.date)<target&&safety<450){
+            if(processedInBatch+1<4&&String(state.date)<target&&safety<450){
               processOneDay(processedInBatch+1);
             }else{
               completeBatch();
@@ -2772,19 +2780,24 @@ function tfTransferScheduleAIScouting(date,statePrepared){
   const activeScoutIds=new Set(state.scouting.assignments.filter(function(task){
     return task&&task.status==='active';
   }).map(function(task){return task.scoutId;}));
-  const candidates=state.players.filter(function(player){
-    return player&&player.id&&!player.retired&&!player.loanParentClubId;
-  }).map(function(player){
-    return {
-      player:player,
-      free:player.clubId===null||player.clubId===undefined||player.freeAgent===true,
-      daysLeft:player.contractUntil?tfTransferDaysLeft(player,currentDate):9999,
-      listed:player.listed===true,
-      age:Number(player.age),
-      ca:Number(player.ca)||0,
-      group:String(player.group||'MF')
-    };
-  });
+  // Keep only players who can possibly be considered by at least one club.
+  // Age is retained for the club-specific youth/ability check below; calculating
+  // contract days for older, unlisted players is still required for expiry targets.
+  const candidates=state.players.reduce(function(result,player){
+    if(!player||!player.id||player.retired||player.loanParentClubId)return result;
+    const age=Number(player.age)||0,listed=player.listed===true;
+    const free=player.clubId===null||player.clubId===undefined||player.freeAgent===true;
+    let daysLeft=9999;
+    if(!listed&&!free&&age>21&&player.contractUntil){
+      daysLeft=tfTransferDaysLeft(player,currentDate);
+    }
+    if(!listed&&!free&&daysLeft>365&&age>21)return result;
+    result.push({
+      player:player,free:free,daysLeft:daysLeft,listed:listed,
+      age:age,ca:Number(player.ca)||0,group:String(player.group||'MF')
+    });
+    return result;
+  },[]);
 
   let scheduled=0;
   W.clubs.forEach(function(club){
