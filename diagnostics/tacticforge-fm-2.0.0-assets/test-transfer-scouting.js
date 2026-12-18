@@ -47,7 +47,7 @@ const context={state,W:{clubs},clubById:new Map(clubs.map(c=>[c.id,c])),DAY:8640
 vm.createContext(context);
 const names=['ensureTransferState','tfTransferEnsureScouting','tfTransferBuildRosterStats','tfTransferScoutAssignment','tfTransferGetScoutReport','tfTransferGetClubScoutReport',
  'tfTransferScoutAddDays','tfTransferScoutEstimate','tfTransferScoutAttributesForPlayer','tfTransferBuildScoutReport',
- 'tfTransferStartScouting','tfTransferAdvanceScouting','tfTransferScheduleAIScouting'];
+ 'tfTransferBuildLookupIndexes','tfTransferStartScouting','tfTransferAdvanceScouting','tfTransferScheduleAIScouting'];
 for(const name of names)vm.runInContext(extractFunction(app,name)+';this.'+name+'='+name,context,{timeout:1500});
 let ensureScoutingCalls=0;
 const originalEnsureScouting=context.tfTransferEnsureScouting;
