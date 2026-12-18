@@ -1741,25 +1741,40 @@ function advanceToDateAsync(targetDate,onProgress,onError){
     setTimeout(step,0);
   });
 }
-function processDay(){
+function processDay(onProgress){
   if(blockDayAdvanceForPendingMessages())return false;
   const blockedFixture=getManagedFixtureOnDate(state.date);
   if(blockedFixture)return false;
   const old=state.date;
   runDate(old);
   processTraining(old);
+  function finishDayAdvance(){
+    if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
+    processPlayerRecovery(old);
+    processTransferMarket(old);
+    if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
+    state.date=addDays(state.date,1);
+    if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
+    state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
+    if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
+    save();
+    renderAll();
+    return true;
+  }
+  // Monday's world-development pass touches the full global player database.
+  // Run it in the same small yielding batches as matchday preparation so the
+  // ordinary Next Day button cannot freeze Android WebView.
+  if(new Date(old+'T12:00:00Z').getUTCDay()===1){
+    return processWorldDevelopmentAsync(old,function(done,total){
+      if(typeof onProgress==='function'){
+        try{onProgress(done,total);}catch(progressError){console.warn('TacticForge: daily development progress callback failed.',progressError);}
+      }
+    }).then(function(){
+      return finishDayAdvance();
+    });
+  }
   processWorldDevelopment(old);
-  if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
-  processPlayerRecovery(old);
-  processTransferMarket(old);
-  if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
-  state.date=addDays(state.date,1);
-  if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
-  state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
-  if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
-  save();
-  renderAll();
-  return true;
+  return finishDayAdvance();
 }
 function nextMatch(){
   const fixture=getNextManagedFixture(state.date);
@@ -3913,20 +3928,53 @@ const tfTopNextDayButton=$('tfTopNextDay');
 if(tfTopNextDayButton){
   tfTopNextDayButton.addEventListener('click',function(event){
     event.preventDefault();
-    if(window.TFMatchAdvanceInProgress)return;
+    if(window.TFMatchAdvanceInProgress||window.TFDayAdvanceInProgress)return;
     const beforeDate=String(state.date);
-    const advanced=processDay();
-    if(advanced===false){
-      if(getManagedFixtureOnDate(state.date)){
-        window.dispatchEvent(new Event('tf:open-managed-match'));
-      }else{
-        console.error('TacticForge: Next Day was blocked without a managed fixture.',beforeDate,state.date);
+    const originalLabel=tfTopNextDayButton.textContent||'Следующий день ▶';
+    function finishDayButton(advanced){
+      window.TFDayAdvanceInProgress=false;
+      tfTopNextDayButton.disabled=false;
+      tfTopNextDayButton.setAttribute('aria-busy','false');
+      tfTopNextDayButton.textContent=originalLabel;
+      if(advanced===false){
+        if(getManagedFixtureOnDate(state.date)){
+          window.dispatchEvent(new Event('tf:open-managed-match'));
+        }else{
+          console.error('TacticForge: Next Day was blocked without a managed fixture.',beforeDate,state.date);
+        }
+        return;
       }
+      if(String(state.date)===beforeDate){
+        console.error('TacticForge: Next Day button did not change the date.',beforeDate);
+      }
+    }
+    window.TFDayAdvanceInProgress=true;
+    tfTopNextDayButton.disabled=true;
+    tfTopNextDayButton.setAttribute('aria-busy','true');
+    tfTopNextDayButton.textContent='Обработка дня…';
+    let advanced;
+    try{
+      advanced=processDay(function(done,total){
+        const percent=total?Math.round(done/total*100):100;
+        tfTopNextDayButton.textContent='Игроки · '+percent+'%';
+      });
+    }catch(error){
+      finishDayButton(false);
+      console.error('TacticForge: Next Day processing failed.',error);
       return;
     }
-    if(String(state.date)===beforeDate){
-      console.error('TacticForge: Next Day button did not change the date.',beforeDate);
+    if(advanced&&typeof advanced.then==='function'){
+      advanced.then(finishDayButton).catch(function(error){
+        window.TFDayAdvanceInProgress=false;
+        tfTopNextDayButton.disabled=false;
+        tfTopNextDayButton.setAttribute('aria-busy','false');
+        tfTopNextDayButton.textContent=originalLabel;
+        tfTopNextDayButton.title='Ошибка обработки дня. Повтори переход после проверки.';
+        console.error('TacticForge: asynchronous Next Day processing failed.',error);
+      });
+      return;
     }
+    finishDayButton(advanced);
   });
 }
 $('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('calendarCompetitionFilter').onchange=()=>{calendarSelectedDate='';renderCalendar()};document.querySelectorAll('[data-table-view]').forEach(button=>{button.addEventListener('click',()=>setTableView(button.dataset.tableView));button.addEventListener('keydown',handleTableTabKeydown)});$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;$('financeWorldSearch').oninput=tfClubFinanceRenderWorld;$('financeWorldSort').onchange=tfClubFinanceRenderWorld;$('financeWorldFilter').onchange=tfClubFinanceRenderWorld;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('currentMonth').onclick=()=>{calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');ensureClubManagerData(x);ensureWorldClubData(x);ensureLeagueScheduleState(x);ensureNationalCupState(x);ensureContinentalCupState(x);state=x;if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;

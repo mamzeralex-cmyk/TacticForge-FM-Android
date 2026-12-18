@@ -269,6 +269,8 @@ jobs:
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-matchday-async-advance.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-world-development-async.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-world-development-async.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-next-day-async.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-next-day-async.js "$ASSETS_DIR/app.js" scripts/ci/prepare-android-project.sh
           node diagnostics/tacticforge-fm-2.0.0-assets/test-matchday-async-advance.js "$ASSETS_DIR/app.js" scripts/ci/prepare-android-project.sh
           node - "$ASSETS_DIR/index.html" <<'NODE'
           const assert = require("node:assert/strict");
