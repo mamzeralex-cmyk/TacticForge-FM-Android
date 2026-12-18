@@ -773,6 +773,13 @@ jobs:
           grep -q "WebChromeClient.FileChooserParams.parseResult" "$HELPER"
           grep -q "application/json" "$HELPER"
           grep -q "handleActivityResult" "$HELPER"
+          STORAGE_HELPER="$(find "$MAIN_DIR" -name TacticForgeCareerStorage.kt -print -quit)"
+          test -s "$STORAGE_HELPER"
+          grep -q 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")' "$MAIN_ACTIVITY"
+          grep -q "webView.settings.domStorageEnabled = true" "$MAIN_ACTIVITY"
+          grep -q "fun loadCareer()" "$STORAGE_HELPER"
+          grep -q "fun saveCareer(value: String)" "$STORAGE_HELPER"
+          grep -q "AtomicFile" "$STORAGE_HELPER"
 
       - name: Configure persistent APK signing and version
         env:

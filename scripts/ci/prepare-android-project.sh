@@ -21,6 +21,90 @@ MAIN_DIR="$(dirname "$MANIFEST")"
 APP_DIR="$(dirname "$(dirname "$MAIN_DIR")")"
 ROOT_DIR="$(dirname "$APP_DIR")"
 
+MAIN_ACTIVITY="$(find "$MAIN_DIR" -name MainActivity.kt -print -quit)"
+test -s "$MAIN_ACTIVITY"
+python3 - "$MAIN_ACTIVITY" "$MAIN_DIR" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+activity_path = Path(sys.argv[1])
+main_dir = Path(sys.argv[2])
+source = activity_path.read_text(encoding="utf-8")
+package_match = re.search(r"^package\\s+([A-Za-z0-9_.]+)\\s*$", source, re.MULTILINE)
+if not package_match:
+    raise SystemExit("Cannot determine the Android application package for career storage.")
+package_name = package_match.group(1)
+
+bridge_line = 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
+if bridge_line not in source:
+    anchor = re.compile(r"(?m)^([ \\t]*)webView\\.webChromeClient\\s*=\\s*tfFileChooserClient\\s*$")
+    source, inserted = anchor.subn(lambda match: match.group(1) + bridge_line + "\\n" + match.group(0), source, count=1)
+    if inserted != 1:
+        raise SystemExit("Could not register the TacticForge career storage bridge in MainActivity.")
+
+if not re.search(r"webView\\.settings\\.domStorageEnabled\\s*=\\s*true", source):
+    js_anchor = re.compile(r"(?m)^([ \\t]*)webView\\.settings\\.javaScriptEnabled\\s*=\\s*true\\s*$")
+    source, inserted = js_anchor.subn(lambda match: match.group(0) + "\\n" + match.group(1) + "webView.settings.domStorageEnabled = true", source, count=1)
+    if inserted != 1:
+        raise SystemExit("Could not enable WebView DOM storage for the browser fallback.")
+
+activity_path.write_text(source, encoding="utf-8")
+package_dir = main_dir / "java" / Path(*package_name.split("."))
+package_dir.mkdir(parents=True, exist_ok=True)
+helper_path = package_dir / "TacticForgeCareerStorage.kt"
+helper = f'''package {package_name}
+
+import android.content.Context
+import android.util.AtomicFile
+import android.webkit.JavascriptInterface
+import java.io.FileOutputStream
+
+/** Durable, app-private career snapshots for the Android WebView. */
+class TacticForgeCareerStorage(context: Context) {{
+    private val lock = Any()
+    private val file = AtomicFile(java.io.File(context.filesDir, "tacticforge-career-v2.save"))
+
+    @JavascriptInterface
+    fun loadCareer(): String? = synchronized(lock) {{
+        try {{
+            file.openRead().bufferedReader(Charsets.UTF_8).use {{ reader -> reader.readText() }}
+        }} catch (_: Exception) {{
+            null
+        }}
+    }}
+
+    @JavascriptInterface
+    fun saveCareer(value: String): Boolean = synchronized(lock) {{
+        var output: FileOutputStream? = null
+        try {{
+            output = file.startWrite()
+            output.write(value.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+            file.finishWrite(output)
+            output = null
+            true
+        }} catch (_: Exception) {{
+            output?.let {{ stream -> try {{ file.failWrite(stream) }} catch (_: Exception) {{}} }}
+            false
+        }}
+    }}
+
+    @JavascriptInterface
+    fun clearCareer(): Boolean = synchronized(lock) {{
+        try {{
+            file.delete()
+            true
+        }} catch (_: Exception) {{
+            false
+        }}
+    }}
+}}
+'''
+helper_path.write_text(helper, encoding="utf-8")
+print("Installed TacticForge native AtomicFile career storage:", helper_path)
+PY
+
 if [ -f "$ROOT_DIR/gradlew" ] || [ -f "$ROOT_DIR/settings.gradle" ] || [ -f "$ROOT_DIR/settings.gradle.kts" ]; then
   GRADLE_DIR="$ROOT_DIR"
 else

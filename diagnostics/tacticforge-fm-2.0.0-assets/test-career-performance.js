@@ -90,6 +90,36 @@ vm.runInContext(batchSource+"\nglobalThis.runWorldDevelopment=processWorldDevelo
  }));
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
+const getManagedFixtureSource=extractFunction(app,"getManagedFixtureOnDate");
+assert(getManagedFixtureSource.includes("tfGetMatchesForDate(target)") &&
+  !getManagedFixtureSource.includes("Object.values(state.schedule"),
+  "Managed match lookup must use the shared date index rather than flattening every competition.");
+const hasManagedFixtureSource=extractFunction(app,"hasManagedFixtureOnDate");
+assert(hasManagedFixtureSource.includes("tfGetMatchesForDate(date)") &&
+  !hasManagedFixtureSource.includes("Object.values(state.schedule"),
+  "Training-day match checks must use the shared date index.");
+const rosterIndexSource=extractFunction(app,"tfBuildMatchdayRosterIndex");
+const rosterContext=vm.createContext({Map,Array,String});
+vm.runInContext(rosterIndexSource+"\\nglobalThis.buildRosterIndex=tfBuildMatchdayRosterIndex;",rosterContext);
+const indexedPlayers=[
+ {id:"a1",clubId:"club-a"},{id:"a2",clubId:"club-a"},
+ {id:"b1",clubId:"club-b"},{id:"no-club"}
+];
+const rosterIndex=rosterContext.buildRosterIndex(indexedPlayers);
+assert.equal(rosterIndex.get("club-a").length,2);
+assert.equal(rosterIndex.get("club-b").length,1);
+assert.equal(rosterIndex.has("undefined"),false);
+const runDateSource=extractFunction(app,"runDate");
+assert(runDateSource.includes("let rosterIndex=null") &&
+  runDateSource.includes("tfBuildMatchdayRosterIndex(state.players)") &&
+  runDateSource.includes("scoreMatch(match,rosterIndex)"),
+  "All AI fixtures on one matchday must reuse a single player-by-club index.");
+const scoreMatchSource=extractFunction(app,"scoreMatch");
+assert(scoreMatchSource.includes("simulateAICompetitionPlayerRows(state,match,home,away,rosterIndex)"));
+const aiRowsSource=extractFunction(app,"simulateAICompetitionPlayerRows");
+assert(aiRowsSource.includes("rosterIndex&&rosterIndex.get(String(clubId))") &&
+  aiRowsSource.includes("Array.isArray(indexed)?") ,
+  "AI lineups must select players from the cached club roster instead of scanning the entire world database per fixture.");
 const dateIndexSource=extractFunction(app,"tfGetMatchesForDate");
 const runDateSource=extractFunction(app,"runDate");
 assert(runDateSource.includes("tfGetMatchesForDate(date)"));

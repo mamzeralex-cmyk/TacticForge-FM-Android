@@ -178,7 +178,7 @@ function recordCompetitionPlayerPerformance(snapshot,meta,target){
  }).filter(Boolean);
  return recordCompetitionPlayerRows(target,meta.competitionId||meta.leagueId,meta.fixtureId,rows);
 }
-function simulateAICompetitionPlayerRows(target,match,homeGoals,awayGoals){
+function simulateAICompetitionPlayerRows(target,match,homeGoals,awayGoals,rosterIndex){
  if(!target||!match)return [];const all=Array.isArray(target.players)?target.players:[];
  function groupOf(p){
   const g=String(p&&p.group||'');if(['GK','DF','MF','FW'].indexOf(g)>=0)return g;
@@ -187,7 +187,10 @@ function simulateAICompetitionPlayerRows(target,match,homeGoals,awayGoals){
   if(['ST','CF','LW','RW'].indexOf(pos)>=0)return 'FW';return 'MF';
  }
  function squad(clubId){
-  const available=all.filter(p=>p&&!p.retired&&!p.isAcademyPlayer&&String(p.clubId)===String(clubId));
+  const indexed=rosterIndex&&rosterIndex.get(String(clubId));
+  const available=Array.isArray(indexed)
+   ?indexed.filter(p=>p&&!p.retired&&!p.isAcademyPlayer)
+   :all.filter(p=>p&&!p.retired&&!p.isAcademyPlayer&&String(p.clubId)===String(clubId));
   const used=Object.create(null),selected=[];
   function take(group,count){
    available.filter(p=>!used[String(p.id)]&&groupOf(p)===group)
@@ -598,7 +601,7 @@ function ensureWorldClubData(target){
  target.scoutingVersion=2;
  return true;
 }
-let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(tfCareerUnpackSave(raw));if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
+let state;function safeLoad(){try{const raw=tfCareerStorageRead();if(raw){const s=JSON.parse(tfCareerUnpackSave(raw));if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
 
 const TF_CLUB_REVENUE_BENCHMARKS_2024_25={
  'esp-1-16':1161000000,'esp-1-07':974800000,'ger-1-01':860600000,'fra-1-14':837000000,
@@ -1247,14 +1250,49 @@ function tfCareerUnpackSave(stored){
  if(typeof stored!=="string"||stored.slice(0,TF_CAREER_SAVE_PREFIX.length)!==TF_CAREER_SAVE_PREFIX)return stored;
  return tfCareerDecompressText(stored.slice(TF_CAREER_SAVE_PREFIX.length));
 }
+function tfCareerStorageRead(){
+ try{
+  const bridge=typeof window!=="undefined"?window.TFNativeStorage:null;
+  if(bridge&&typeof bridge.loadCareer==="function"){
+   const nativeValue=bridge.loadCareer();
+   if(typeof nativeValue==="string"&&nativeValue.length)return nativeValue;
+  }
+ }catch(error){console.warn("TacticForge: Android career storage read failed.",error);}
+ try{return localStorage.getItem(KEY);}catch(error){console.warn("TacticForge: browser career storage read failed.",error);return null;}
+}
+function tfCareerStorageWrite(packed){
+ const value=String(packed);
+ let nativeSaved=false;
+ const bridge=typeof window!=="undefined"?window.TFNativeStorage:null;
+ if(bridge&&typeof bridge.saveCareer==="function"){
+  const accepted=bridge.saveCareer(value);
+  if(accepted!==true||bridge.loadCareer()!==value)throw new Error("Android storage did not confirm the career snapshot.");
+  nativeSaved=true;
+ }
+ try{
+  localStorage.setItem(KEY,value);
+  if(localStorage.getItem(KEY)!==value)throw new Error("Проверка локального сохранения не пройдена.");
+  return true;
+ }catch(error){
+  if(nativeSaved)return true;
+  throw error;
+ }
+}
+function tfCareerStorageRemove(){
+ try{localStorage.removeItem(KEY);}catch(error){}
+ try{
+  const bridge=typeof window!=="undefined"?window.TFNativeStorage:null;
+  if(bridge&&typeof bridge.clearCareer==="function")bridge.clearCareer();
+ }catch(error){}
+}
 
 function save(){
  try{
   const serialized=JSON.stringify(state);
   if(typeof serialized!=="string"||!serialized)throw new Error("Состояние карьеры пустое.");
   const packed=tfCareerPackSave(serialized);
-  localStorage.setItem(KEY,packed);
-  const restored=tfCareerUnpackSave(localStorage.getItem(KEY));
+  tfCareerStorageWrite(packed);
+  const restored=tfCareerUnpackSave(tfCareerStorageRead());
   if(restored!==serialized)throw new Error("Проверка сохранения не пройдена: данные не совпадают после записи.");
   const saveInfo=$("saveInfo");
   if(saveInfo)saveInfo.textContent=`Сохранено: ${new Date().toLocaleTimeString('ru-RU')} · ${state.players.length.toLocaleString('ru-RU')} футболистов · ${state.date}`;
@@ -1271,8 +1309,8 @@ function getManagedFixtureOnDate(date){
   const target=String(date||'');
   const managedId=state.managedClubId;
   if(!target||!managedId)return null;
-  return Object.values(state.schedule||{}).flat().find(function(match){
-    return match&&!match.played&&String(match.date)===target&&(match.homeId===managedId||match.awayId===managedId);
+  return tfGetMatchesForDate(target).find(function(match){
+    return match&&!match.played&&(match.homeId===managedId||match.awayId===managedId);
   })||null;
 }
 function getNextManagedFixture(fromDate){
@@ -1283,7 +1321,7 @@ function getNextManagedFixture(fromDate){
     return match&&!match.played&&(match.homeId===managedId||match.awayId===managedId)&&String(match.date)>=from;
   }).sort(function(a,b){return String(a.date).localeCompare(String(b.date))})[0]||null;
 }
-function scoreMatch(match){
+function scoreMatch(match,rosterIndex){
  if(!match||match.played||match.homeId===state.managedClubId||match.awayId===state.managedClubId)return false;
  const h=clubById.get(match.homeId),a=clubById.get(match.awayId);
  if(!h||!a)return false;
@@ -1292,7 +1330,7 @@ function scoreMatch(match){
  const away=clamp(Math.round(rand(hash(match.id+'a'))*2.5+(powerA-powerH)/29),0,6);
  match.homeGoals=home;match.awayGoals=away;match.played=true;
  const competitionId=String(match.competitionId||match.leagueId||'');
- recordCompetitionPlayerRows(state,competitionId,match.id,simulateAICompetitionPlayerRows(state,match,home,away));
+ recordCompetitionPlayerRows(state,competitionId,match.id,simulateAICompetitionPlayerRows(state,match,home,away,rosterIndex));
  if(match.competitionType==='domestic-cup'){finalizeNationalCupFixture(match);return true;}if(match.competitionType==='continental-cup'){finalizeContinentalCupFixture(match);return true;}
  const table=state.standings[match.leagueId];if(!table)return true;
  const sh=table[match.homeId],sa=table[match.awayId];if(!sh||!sa)return true;
@@ -1337,14 +1375,28 @@ function tfGetMatchesForDate(date){
   }
   return tfScheduleDateIndex.get(String(date))||[];
 }
+function tfBuildMatchdayRosterIndex(players){
+ const index=new Map(),source=Array.isArray(players)?players:[];
+ for(let i=0;i<source.length;i++){
+  const player=source[i];
+  if(!player||player.clubId===null||player.clubId===undefined)continue;
+  const clubId=String(player.clubId);
+  let roster=index.get(clubId);
+  if(!roster){roster=[];index.set(clubId,roster);}
+  roster.push(player);
+ }
+ return index;
+}
 function runDate(date){
   const resultsByLeague={};
   const managedId=state.managedClubId;
   const todaysMatches=tfGetMatchesForDate(date);
+  let rosterIndex=null;
   for(const match of todaysMatches){
     if(match.played)continue;
     if(match.homeId===managedId||match.awayId===managedId)continue;
-    if(scoreMatch(match)===false)continue;
+    if(!rosterIndex)rosterIndex=tfBuildMatchdayRosterIndex(state.players);
+    if(scoreMatch(match,rosterIndex)===false)continue;
     if(match.competitionType==='domestic-cup'||match.competitionType==='continental-cup')continue;
     if(!resultsByLeague[match.leagueId])resultsByLeague[match.leagueId]=[];
     resultsByLeague[match.leagueId].push(match);
@@ -1535,10 +1587,8 @@ function trainingWeekStart(date){
 function hasManagedFixtureOnDate(date){
   const managedId=state.managedClubId;
   if(!managedId)return false;
-  return Object.values(state.schedule||{}).some(function(fixtures){
-    return Array.isArray(fixtures)&&fixtures.some(function(match){
-      return match&&match.date===date&&(match.homeId===managedId||match.awayId===managedId);
-    });
+  return tfGetMatchesForDate(date).some(function(match){
+    return match&&(match.homeId===managedId||match.awayId===managedId);
   });
 }
 function processWorldDevelopmentPlayer(p,date,clubs){
@@ -4195,7 +4245,7 @@ if(typeof window!=='undefined')window.TFOpenScoutingForPlayer=tfTransferOpenScou
 function buyPlayer(id){tfTransferOpenOffer(id)}
 
 function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-academy')&&$('page-academy').classList.contains('active')&&window.TFAcademy)window.TFAcademy.render();if($('page-staff')&&$('page-staff').classList.contains('active')&&window.TFStaff)window.TFStaff.render();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance();if($('page-opponent')&&$('page-opponent').classList.contains('active')&&window.TFOpponentAnalysis)window.TFOpponentAnalysis.render();if($('page-awards')&&$('page-awards').classList.contains('active')&&window.TFAwards)window.TFAwards.render()}
-function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;localStorage.removeItem(KEY);state=makeInitial();if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;save();location.reload()}
+function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;tfCareerStorageRemove();state=makeInitial();if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;save();location.reload()}
 // Wire UI.
 function handlePrimaryNavClick(event){
   const target=event&&event.target&&event.target.nodeType===1?event.target:(event&&event.target?event.target.parentElement:null);
