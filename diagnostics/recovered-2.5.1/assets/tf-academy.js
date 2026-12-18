@@ -194,6 +194,8 @@ function processWeekly(date){
  const state=currentState();
  if(!state||!Array.isArray(state.players))return{improved:0,participants:0};
  if(new Date(String(date)+'T12:00:00Z').getUTCDay()!==1)return{improved:0,participants:0};
+ if(String(state.academyLastWeeklyDate||'')===String(date))return{improved:0,participants:0};
+ state.academyLastWeeklyDate=String(date);
  ensure(state);
  let improved=0,participants=0;
  const clubs=new Map(world().clubs.map(function(club){return[String(club.id),club];}));
@@ -248,7 +250,7 @@ function onSeasonRollover(nextYear){
 }
 function monthlyCost(clubId,month){
  const state=currentState();if(!state)return 0;
- ensure(state);
+ if(!state.academies||!state.academies[String(clubId)])ensure(state);
  const academy=state.academies[String(clubId)];
  if(!academy)return 0;
  const key=String(month||state.date||'').slice(0,7);
@@ -262,7 +264,7 @@ function monthlyCost(clubId,month){
 }
 function getPlayers(clubId,band){
  const state=currentState();if(!state)return[];
- ensure(state);
+ if(!state.academies||!state.academies[String(clubId)])ensure(state);
  return state.players.filter(function(player){
   return player&&player.isAcademyPlayer&&String(player.academyClubId||player.clubId)===String(clubId)&&(!band||bandForAge(player.age)===band);
  }).sort(function(a,b){return Number(b.pa)-Number(b.ca)-(Number(a.pa)-Number(a.ca))||Number(a.age)-Number(b.age)||String(a.name).localeCompare(String(b.name));});

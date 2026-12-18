@@ -50,6 +50,7 @@ Object.keys(youth.attributes).forEach(key=>{youth.attributes[key]=8;});
 const beforeCa=youth.ca;
 const weekly=academy.processWeekly('2026-07-06');
 assert(weekly.participants>0,'Monday academy development must process prospects.');
+assert.equal(academy.processWeekly('2026-07-06').participants,0,'A club academy must not train twice on the same Monday.');
 assert(youth.ca>=beforeCa&&youth.ca<=youth.pa,'Academy development must respect player potential.');
 const cost1=academy.monthlyCost(managed.id,'2026-07');
 const cost2=academy.monthlyCost(managed.id,'2026-07');
