@@ -81,7 +81,7 @@ function makeContext(options) {
       if (options.throwOnDate === date) throw new Error("test failure on " + date);
     },
     processTraining() { calls.training += 1; },
-    processWorldDevelopment() { calls.development += 1; },
+    processWorldDevelopmentAsync() { calls.development += 1; return Promise.resolve({ improved: 0, declined: 0 }); },
     processPlayerRecovery() { calls.recovery += 1; },
     processTransferMarket() { calls.transfers += 1; },
     addDays(date, count) {

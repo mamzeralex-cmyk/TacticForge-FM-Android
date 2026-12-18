@@ -8647,11 +8647,19 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         }
       }
 
-      function updateMatchPreparation(currentDate, requestedDate, processedDays) {
+      function updateMatchPreparation(currentDate, requestedDate, processedDays, progressInfo) {
         var dateText = String(currentDate || "");
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+        if (progressInfo && progressInfo.stage === "world-development") {
+          var percent = Math.max(0, Math.min(100, Number(progressInfo.percent) || 0));
+          nextEventButton.textContent = "Игроки · " + percent + "%";
+          nextEventButton.title = "Развитие футболистов за " +
+            dateText.slice(8, 10) + "." + dateText.slice(5, 7) +
+            " · " + String(progressInfo.processed || 0) + "/" +
+            String(progressInfo.total || 0);
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
           nextEventButton.textContent = "Подготовка · " +
             dateText.slice(8, 10) + "." + dateText.slice(5, 7);
+          nextEventButton.title = "Обработка игрового календаря до даты матча";
         } else {
           nextEventButton.textContent = "Подготовка матча · " + String(processedDays || 0);
         }

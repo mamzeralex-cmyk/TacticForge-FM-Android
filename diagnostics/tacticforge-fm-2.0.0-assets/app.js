@@ -1363,35 +1363,31 @@ function hasManagedFixtureOnDate(date){
     });
   });
 }
-function processWorldDevelopment(date){
-  const day=new Date(date+'T12:00:00Z').getUTCDay();
-  if(day!==1)return {improved:0,declined:0};
-  let improved=0,declined=0;
-  const clubs=new Map(W.clubs.map(function(c){return[c.id,c]}));
-  for(const p of state.players){
-    if(!p||p.retired)continue;
-    if(p.isAcademyPlayer)continue;
-    const age=Number(p.age)||0,ca=Number(p.ca)||0,pa=Number(p.pa)||ca;
-    const club=clubs.get(p.clubId),reputation=Number(club&&club.reputation)||Number(club&&club.strength)||60;
-    const seed=hash(String(p.id)+':world-development:'+date);
-    if(age>=16&&age<=28&&ca<pa&&rand(seed)<(age<=21?.20:age<=25?.12:.055)){
-      const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])<20});
-      if(keys.length){
-        const position=String(p.primaryPosition||'');
-        const preferred=keys.filter(function(k){return position==='GK'?['handling','reflexes','oneOnOnes','aerialReach','commandOfArea','communication','kicking','throwing'].includes(k):['finishing','passing','dribbling','technique','decisions','anticipation','stamina','strength','pace','acceleration','positioning','vision'].includes(k)});
-        const pool=preferred.length?preferred:keys;
-        const key=pool[Math.floor(rand(seed+17)*pool.length)];
-        p.attributes[key]=Math.min(20,Number(p.attributes[key])+1);
-        p.ca=Math.min(pa,ca+1);
-        refreshPlayerMarketValue(p);
-        p.worldDevelopmentXP=Number(p.worldDevelopmentXP)||0;
-        improved++;
-      }
-    }else if(age>=32&&ca>Math.max(1,pa-4)&&rand(seed+31)<(age>=36?.14:age>=34?.07:.025)){
-      const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])>1&&['pace','acceleration','agility','stamina','naturalFitness','balance','jumping'].includes(k)});
-      if(keys.length){const key=keys[Math.floor(rand(seed+43)*keys.length)];p.attributes[key]=Math.max(1,Number(p.attributes[key])-1);p.ca=Math.max(1,ca-1);refreshPlayerMarketValue(p);declined++;}
+function processWorldDevelopmentPlayer(p,date,clubs){
+  if(!p||p.retired||p.isAcademyPlayer)return 0;
+  const age=Number(p.age)||0,ca=Number(p.ca)||0,pa=Number(p.pa)||ca;
+  const club=clubs.get(p.clubId),reputation=Number(club&&club.reputation)||Number(club&&club.strength)||60;
+  const seed=hash(String(p.id)+':world-development:'+date);
+  if(age>=16&&age<=28&&ca<pa&&rand(seed)<(age<=21?.20:age<=25?.12:.055)){
+    const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])<20});
+    if(keys.length){
+      const position=String(p.primaryPosition||'');
+      const preferred=keys.filter(function(k){return position==='GK'?['handling','reflexes','oneOnOnes','aerialReach','commandOfArea','communication','kicking','throwing'].includes(k):['finishing','passing','dribbling','technique','decisions','anticipation','stamina','strength','pace','acceleration','positioning','vision'].includes(k)});
+      const pool=preferred.length?preferred:keys;
+      const key=pool[Math.floor(rand(seed+17)*pool.length)];
+      p.attributes[key]=Math.min(20,Number(p.attributes[key])+1);
+      p.ca=Math.min(pa,ca+1);
+      refreshPlayerMarketValue(p);
+      p.worldDevelopmentXP=Number(p.worldDevelopmentXP)||0;
+      return 1;
     }
+  }else if(age>=32&&ca>Math.max(1,pa-4)&&rand(seed+31)<(age>=36?.14:age>=34?.07:.025)){
+    const keys=Object.keys(p.attributes||{}).filter(function(k){return Number(p.attributes[k])>1&&['pace','acceleration','agility','stamina','naturalFitness','balance','jumping'].includes(k)});
+    if(keys.length){const key=keys[Math.floor(rand(seed+43)*keys.length)];p.attributes[key]=Math.max(1,Number(p.attributes[key])-1);p.ca=Math.max(1,ca-1);refreshPlayerMarketValue(p);return -1;}
   }
+  return 0;
+}
+function finalizeWorldDevelopment(date,clubs,improved,declined){
   for(const club of W.clubs){
     const manager=state.managers&&state.managers[club.id];if(!manager)continue;
     const standing=state.standings&&state.standings[club.leagueId]&&state.standings[club.leagueId][club.id];
@@ -1422,6 +1418,47 @@ function processWorldDevelopment(date){
     profile.developmentUpdated=date;
   }
   return {improved:improved,declined:declined};
+}
+function processWorldDevelopment(date){
+  const day=new Date(date+'T12:00:00Z').getUTCDay();
+  if(day!==1)return {improved:0,declined:0};
+  const clubs=new Map(W.clubs.map(function(c){return[c.id,c]}));
+  let improved=0,declined=0;
+  for(const p of state.players){
+    const result=processWorldDevelopmentPlayer(p,date,clubs);
+    if(result>0)improved++;else if(result<0)declined++;
+  }
+  return finalizeWorldDevelopment(date,clubs,improved,declined);
+}
+// Long calendar jumps use small player batches so Monday world development
+// yields to Android WebView instead of monopolising the UI thread.
+function processWorldDevelopmentAsync(date,onProgress){
+  const day=new Date(date+'T12:00:00Z').getUTCDay();
+  if(day!==1)return Promise.resolve({improved:0,declined:0});
+  const clubs=new Map(W.clubs.map(function(c){return[c.id,c]}));
+  const players=Array.isArray(state.players)?state.players:[];
+  const batchSize=120;
+  let cursor=0,improved=0,declined=0;
+  return new Promise(function(resolve,reject){
+    function processBatch(){
+      try{
+        const end=Math.min(players.length,cursor+batchSize);
+        for(;cursor<end;cursor++){
+          const result=processWorldDevelopmentPlayer(players[cursor],date,clubs);
+          if(result>0)improved++;else if(result<0)declined++;
+        }
+        if(typeof onProgress==='function'){
+          try{onProgress(cursor,players.length);}catch(progressError){console.warn('TacticForge: world development progress callback failed.',progressError);}
+        }
+        if(cursor<players.length){
+          setTimeout(processBatch,0);
+          return;
+        }
+        resolve(finalizeWorldDevelopment(date,clubs,improved,declined));
+      }catch(error){reject(error);}
+    }
+    processBatch();
+  });
 }
 function processTraining(date){
   ensureTrainingState();
@@ -1634,49 +1671,69 @@ function advanceToDateAsync(targetDate,onProgress,onError){
       }
       resolve(!!ok&&String(state.date)>=requested);
     }
-    function step(){
-      try{
-        let processed=0;
-        while(String(state.date)<target&&safety<450&&processed<2){
-          if(getManagedFixtureOnDate(state.date)){
-            finish(false);
-            return;
-          }
-          const old=state.date;
-          runDate(old);
-          processTraining(old);
-          processWorldDevelopment(old);
-          if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
-          processPlayerRecovery(old);
-          processTransferMarket(old);
-          if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
-          state.date=addDays(state.date,1);
-          if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
-          state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
-          if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
-          safety++;
-          processed++;
-        }
-        if(typeof onProgress==='function'){
-          try{onProgress(String(state.date),requested,safety);}catch(progressError){console.warn('TacticForge: calendar progress callback failed.',progressError);}
-        }
-        if(String(state.date)>=target){
-          finish(String(state.date)>=requested);
-          return;
-        }
-        if(safety>=450){
-          finish(false,new Error('Ограничение перехода по календарю: обработано 450 дней.'));
-          return;
-        }
-        if(safety%5===0){
-          try{save();}catch(saveError){console.error('TacticForge: intermediate calendar save failed.',saveError);}
-        }
-        // Yield to Android WebView after every two simulated days so the UI stays responsive.
-        setTimeout(step,0);
-      }catch(error){
-        finish(false,error);
+    function reportProgress(){
+      if(typeof onProgress==='function'){
+        try{onProgress(String(state.date),requested,safety);}catch(progressError){console.warn('TacticForge: calendar progress callback failed.',progressError);}
       }
     }
+    function completeBatch(){
+      reportProgress();
+      if(String(state.date)>=target){
+        finish(String(state.date)>=requested);
+        return;
+      }
+      if(safety>=450){
+        finish(false,new Error('Ограничение перехода по календарю: обработано 450 дней.'));
+        return;
+      }
+      if(safety%5===0){
+        try{save();}catch(saveError){console.error('TacticForge: intermediate calendar save failed.',saveError);}
+      }
+      // Yield after at most two simulated days even when no weekly work is due.
+      setTimeout(step,0);
+    }
+    function processOneDay(processedInBatch){
+      try{
+        if(String(state.date)>=target||safety>=450){
+          completeBatch();
+          return;
+        }
+        if(getManagedFixtureOnDate(state.date)){
+          finish(false);
+          return;
+        }
+        const old=state.date;
+        runDate(old);
+        processTraining(old);
+        processWorldDevelopmentAsync(old,function(done,total){
+          if(typeof onProgress!=='function')return;
+          const percent=total?Math.round(done/total*100):100;
+          try{
+            onProgress(String(old),requested,safety,{
+              stage:'world-development',processed:done,total:total,percent:percent
+            });
+          }catch(progressError){console.warn('TacticForge: world development progress callback failed.',progressError);}
+        }).then(function(){
+          try{
+            if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
+            processPlayerRecovery(old);
+            processTransferMarket(old);
+            if(typeof window!=='undefined'&&window.TFStaff)window.TFStaff.processDay(old);
+            state.date=addDays(state.date,1);
+            if(old.slice(0,7)!==state.date.slice(0,7))financeSettleMonth(old.slice(0,7));
+            state.week=Math.floor((new Date(state.date+'T12:00:00Z')-new Date('2026-07-01T12:00:00Z'))/(7*DAY))+1;
+            if(old.endsWith('30')&&old.slice(5,7)==='06')seasonReset(Number(old.slice(0,4))+1);
+            safety++;
+            if(processedInBatch+1<2&&String(state.date)<target&&safety<450){
+              processOneDay(processedInBatch+1);
+            }else{
+              completeBatch();
+            }
+          }catch(error){finish(false,error);}
+        },function(error){finish(false,error);});
+      }catch(error){finish(false,error);}
+    }
+    function step(){processOneDay(0);}
     if(String(state.date)>=target){
       finish(String(state.date)>=requested);
       return;
@@ -1684,7 +1741,6 @@ function advanceToDateAsync(targetDate,onProgress,onError){
     setTimeout(step,0);
   });
 }
-
 function processDay(){
   if(blockDayAdvanceForPendingMessages())return false;
   const blockedFixture=getManagedFixtureOnDate(state.date);
