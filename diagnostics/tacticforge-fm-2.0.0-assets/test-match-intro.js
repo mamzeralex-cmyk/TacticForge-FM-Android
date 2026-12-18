@@ -161,6 +161,11 @@ fx.destroy();
 assert.equal(oldOverlay.parentNode, null,
   'Destroying the previous match FX must remove its old intro overlay.');
 const nextEngine = new Engine({ width: 1050, height: 500 });
+nextEngine.canvas = {
+  width: 1050,
+  height: 500,
+  getContext() { return { save() {}, restore() {} }; }
+};
 assert.equal(nextEngine.beginMatchIntro({ kickoffSide: 'away' }), true);
 const nextFx = fakeWindow.TacticForgeMatchFX.attach(nextEngine, { showTicker: false });
 assert.equal(nextFx.showMatchIntro({
