@@ -118,7 +118,9 @@ const scoreMatchSource=extractFunction(app,"scoreMatch");
 assert(scoreMatchSource.includes("simulateAICompetitionPlayerRows(state,match,home,away,rosterIndex)"));
 const aiRowsSource=extractFunction(app,"simulateAICompetitionPlayerRows");
 assert(aiRowsSource.includes("rosterIndex&&rosterIndex.get(String(clubId))") &&
-  aiRowsSource.includes("Array.isArray(indexed)?") ,
+  aiRowsSource.includes("Array.isArray(indexed)") &&
+  aiRowsSource.includes("?indexed.filter") &&
+  aiRowsSource.includes(":all.filter") ,
   "AI lineups must select players from the cached club roster instead of scanning the entire world database per fixture.");
 const dateIndexSource=extractFunction(app,"tfGetMatchesForDate");
 const runDateSource=extractFunction(app,"runDate");
