@@ -594,7 +594,7 @@ function ensureWorldClubData(target){
  target.scoutingVersion=2;
  return true;
 }
-let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
+let state;function safeLoad(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(tfCareerUnpackSave(raw));if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
 
 const TF_CLUB_REVENUE_BENCHMARKS_2024_25={
  'esp-1-16':1161000000,'esp-1-07':974800000,'ger-1-01':860600000,'fra-1-14':837000000,
@@ -1150,7 +1150,107 @@ function renderFinance(){
   }).join(''):'<div class="tf-finance-empty">Операции появятся после первых трансферов и ежемесячного расчёта клуба.</div>';
   tfClubFinanceRenderWorld();
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));$('saveInfo').textContent=`Автосохранение: ${new Date().toLocaleTimeString('ru-RU')} · ${state.players.length.toLocaleString('ru-RU')} футболистов · ${state.date}`;return true}catch(e){console.error(e);return false}}
+const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";
+function tfCareerCompressText(input){
+ input=String(input||"");
+ const output=[],dictionary=new Map(),limit=4095;
+ let position=0;
+ function remember(from,to){
+  for(let at=from;at<to&&at+2<input.length;at++){
+   const key=input.slice(at,at+3);
+   let entries=dictionary.get(key);
+   if(!entries){entries=[];dictionary.set(key,entries);}
+   entries.push(at);
+   if(entries.length>16)entries.shift();
+  }
+ }
+ while(position<input.length){
+  const flagIndex=output.length;
+  output.push(0);
+  let flags=0;
+  for(let bit=0;bit<8&&position<input.length;bit++){
+   let bestLength=0,bestOffset=0;
+   if(position+2<input.length){
+    const entries=dictionary.get(input.slice(position,position+3));
+    if(entries){
+     for(let candidateIndex=entries.length-1;candidateIndex>=0;candidateIndex--){
+      const offset=position-entries[candidateIndex];
+      if(offset>limit)break;
+      let length=3;
+      while(length<18&&position+length<input.length&&
+        input.charCodeAt(position+length)===input.charCodeAt(position+length-offset))length++;
+      if(length>bestLength){bestLength=length;bestOffset=offset;}
+      if(bestLength===18)break;
+     }
+    }
+   }
+   if(bestLength>=4){
+    output.push((bestOffset<<4)|(bestLength-3));
+    flags|=1<<bit;
+    const nextPosition=position+bestLength;
+    remember(position,nextPosition);
+    position=nextPosition;
+   }else{
+    output.push(input.charCodeAt(position));
+    const nextPosition=position+1;
+    remember(position,nextPosition);
+    position=nextPosition;
+   }
+  }
+  output[flagIndex]=flags;
+ }
+ const chunks=[];
+ for(let index=0;index<output.length;index+=8192){
+  chunks.push(String.fromCharCode.apply(null,output.slice(index,index+8192)));
+ }
+ return chunks.join("");
+}
+function tfCareerDecompressText(input){
+ const output=[];
+ let cursor=0;
+ while(cursor<input.length){
+  const flags=input.charCodeAt(cursor++);
+  for(let bit=0;bit<8&&cursor<input.length;bit++){
+   const token=input.charCodeAt(cursor++);
+   if(flags&(1<<bit)){
+    const offset=token>>>4,length=(token&15)+3;
+    if(!offset||offset>output.length)throw new Error("Повреждено сжатое сохранение карьеры.");
+    for(let index=0;index<length;index++)output.push(output[output.length-offset]);
+   }else output.push(token);
+  }
+ }
+ const chunks=[];
+ for(let index=0;index<output.length;index+=8192){
+  chunks.push(String.fromCharCode.apply(null,output.slice(index,index+8192)));
+ }
+ return chunks.join("");
+}
+function tfCareerPackSave(serialized){
+ const compressed=tfCareerCompressText(serialized);
+ return compressed.length+TF_CAREER_SAVE_PREFIX.length<serialized.length
+  ?TF_CAREER_SAVE_PREFIX+compressed:serialized;
+}
+function tfCareerUnpackSave(stored){
+ if(typeof stored!=="string"||stored.slice(0,TF_CAREER_SAVE_PREFIX.length)!==TF_CAREER_SAVE_PREFIX)return stored;
+ return tfCareerDecompressText(stored.slice(TF_CAREER_SAVE_PREFIX.length));
+}
+
+function save(){
+ try{
+  const serialized=JSON.stringify(state);
+  if(typeof serialized!=="string"||!serialized)throw new Error("Состояние карьеры пустое.");
+  const packed=tfCareerPackSave(serialized);
+  localStorage.setItem(KEY,packed);
+  const restored=tfCareerUnpackSave(localStorage.getItem(KEY));
+  if(restored!==serialized)throw new Error("Проверка сохранения не пройдена: данные не совпадают после записи.");
+  const saveInfo=$("saveInfo");
+  if(saveInfo)saveInfo.textContent=`Сохранено: ${new Date().toLocaleTimeString('ru-RU')} · ${state.players.length.toLocaleString('ru-RU')} футболистов · ${state.date}`;
+  return true;
+ }catch(error){
+  console.error("TacticForge: career save failed.",error);
+  return false;
+ }
+}
 const myClub=()=>clubById.get(state.managedClubId);const isWindowOpen=()=>{let m=Number(state.date.slice(5,7)),d=Number(state.date.slice(8,10));return (m===7||m===8&&d<=31)||(m===1&&d<=31)};
 function windowText(){let m=Number(state.date.slice(5,7)),d=Number(state.date.slice(8,10));if(m===7||(m===8&&d<=31))return'Открыто · лето';if(m===1&&d<=31)return'Открыто · зима';return'Закрыто'}
 function seasonLabel(){let y=Number(state.date.slice(0,4));return state.date.slice(5,7)>='07'?`${y}/${String(y+1).slice(-2)}`:`${y-1}/${String(y).slice(-2)}`}
