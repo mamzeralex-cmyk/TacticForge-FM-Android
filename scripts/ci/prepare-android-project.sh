@@ -8885,7 +8885,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
       function updateMatchPreparation(currentDate, requestedDate, processedDays, progressInfo) {
         var dateText = String(currentDate || "");
-        var matchDate = dateText.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+        var matchDate = dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         var topDateNode = document.getElementById("topDate");
         if (topDateNode && matchDate) {
           topDateNode.textContent = matchDate[3] + "." + matchDate[2] + "." + matchDate[1];

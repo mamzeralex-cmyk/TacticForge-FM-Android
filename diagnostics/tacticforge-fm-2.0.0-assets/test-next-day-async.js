@@ -48,6 +48,24 @@ assert.ok(prepare.includes("window.TFDayAdvanceInProgress === true"),
 assert.ok(prepare.includes('topDateNode.textContent = matchDate[3] + "." + matchDate[2] + "." + matchDate[1]'),
   "Match preparation progress must keep the global date header synchronized with the simulated calendar.");
 
+// Execute the exact production regular expression. This catches accidental
+// double escaping that a simple source-presence assertion would miss.
+const dateParserLine = prepare.split("\\n").find(line => line.includes("var matchDate = dateText.match"));
+assert.ok(dateParserLine, "The match preparation date parser must be present.");
+const dateRegexStart = dateParserLine.indexOf("match(") + 6;
+const dateRegexEnd = dateParserLine.lastIndexOf(");");
+const dateRegexLiteral = dateParserLine.slice(dateRegexStart, dateRegexEnd);
+const dateRegexClosingSlash = dateRegexLiteral.lastIndexOf("/");
+const dateRegex = new RegExp(
+  dateRegexLiteral.slice(1, dateRegexClosingSlash),
+  dateRegexLiteral.slice(dateRegexClosingSlash + 1)
+);
+assert.deepEqual(Array.from("2026-08-22".match(dateRegex) || []),
+  ["2026-08-22", "2026", "08", "22"],
+  "Match preparation must parse yyyy-mm-dd dates with real digit classes.");
+assert.equal("22.08.2026".match(dateRegex), null,
+  "The match preparation parser must reject formatted display dates.");
+
 function makeContext(date, blockedFixture) {
   const calls = [];
   const progress = [];
