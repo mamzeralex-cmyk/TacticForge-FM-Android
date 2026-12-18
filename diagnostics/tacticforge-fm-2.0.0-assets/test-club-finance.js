@@ -43,6 +43,7 @@ const state={
 };
 const context={
  state,W:world,clamp:(n,a,b)=>Math.max(a,Math.min(b,n)),
+ addDays:(date,days)=>new Date(Date.parse(String(date)+'T12:00:00Z')+Number(days)*86400000).toISOString().slice(0,10),
  hash:value=>{let h=2166136261;for(const ch of String(value))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;},
  estimatePlayerFinancials:(ca,pa,age,club)=>({marketValue:Math.max(10000,(Number(ca)||50)**2*1000),weeklyWage:Math.max(100,Math.round((Number(ca)||50)**2*8))}),
  financePreviousMonth:date=>{const [y,m]=String(date).slice(0,7).split('-').map(Number);let yy=y,mm=m-1;if(mm<1){yy--;mm=12;}return yy+'-'+String(mm).padStart(2,'0');},
