@@ -30,7 +30,11 @@ function extractFunction(source, name) {
 }
 
 const profilePath = process.argv[2] || "diagnostics/recovered-2.5.1/assets/tf-manager-profile.js";
+const preparePath = process.argv[3] || "scripts/ci/prepare-android-project.sh";
 const source = fs.readFileSync(profilePath, "utf8");
+const prepare = fs.readFileSync(preparePath, "utf8");
+assert.ok(prepare.includes("if (window.TFMatchAdvanceInProgress || window.TFDayAdvanceInProgress) return;"),
+  "The match transition must be blocked while a daily advance or vacation is active.");
 const vacationFunction = extractFunction(source, "runManagerVacation");
 
 const state = {

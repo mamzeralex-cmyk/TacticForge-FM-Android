@@ -8622,7 +8622,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       ev.preventDefault();
       ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-      if (window.TFMatchAdvanceInProgress) return;
+      if (window.TFMatchAdvanceInProgress || window.TFDayAdvanceInProgress) return;
 
       var topNextDay = document.getElementById("tfTopNextDay");
       var oldLabel = nextEventButton.textContent;
@@ -8633,10 +8633,12 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
       function finishMatchTransition(opened, error) {
         window.TFMatchAdvanceInProgress = false;
-        if (topNextDay) topNextDay.disabled = false;
+        var dayAdvanceInProgress = window.TFDayAdvanceInProgress === true;
+        if (topNextDay) topNextDay.disabled = dayAdvanceInProgress;
         var fixture = getNextCareerFixture();
         nextEventButton.hidden = !fixture;
-        nextEventButton.disabled = !fixture;
+        nextEventButton.disabled = !fixture || dayAdvanceInProgress;
+        nextEventButton.style.pointerEvents = fixture && !dayAdvanceInProgress ? "auto" : "none";
         if (!opened) {
           nextEventButton.textContent = fixture ? "Повторить переход к матчу" : "Матч не найден";
           nextEventButton.title = error
