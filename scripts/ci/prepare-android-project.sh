@@ -6168,11 +6168,43 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
 
     careerFixtureFinalized = true;
-    if (typeof api.save === "function") api.save();
+    // Persist the played fixture before advancing the calendar. This is the
+    // recovery point if day processing is interrupted by Android backgrounding.
+    var savedMatchResult = typeof api.save === "function" ? api.save() !== false : false;
+    if (!savedMatchResult) {
+      pushLog("Не удалось записать результат матча. Проверь свободное место и нажми «Сохранить карьеру».");
+    }
+
+    function persistFinalizedCareerMatch() {
+      // advanceDay may be asynchronous on a Monday. Save once more only after
+      // its date and world-processing changes have completed.
+      var savedCareerState = typeof api.save === "function" ? api.save() !== false : false;
+      if (savedCareerState) {
+        pushLog("Матч в календаре сохранён: " + fixture.homeGoals + " : " + fixture.awayGoals +
+          " · следующий день " + String(api.state && api.state.date || state.date));
+      } else {
+        pushLog("Результат матча есть в текущей сессии, но запись карьеры не подтверждена. Нажми «Сохранить карьеру».");
+      }
+      return savedCareerState;
+    }
+
     // Processing the match date runs cup progression and then moves to the next day.
-    if (typeof api.advanceDay === "function") api.advanceDay();
-    pushLog("Матч в календаре сохранён: " + fixture.homeGoals + " : " + fixture.awayGoals);
-    return true;
+    var dayAdvance = null;
+    try {
+      if (typeof api.advanceDay === "function") dayAdvance = api.advanceDay();
+    } catch (advanceError) {
+      pushLog("День матча завершён, но календарь не продвинулся: " +
+        String(advanceError && advanceError.message || advanceError));
+      return persistFinalizedCareerMatch();
+    }
+    if (dayAdvance && typeof dayAdvance.then === "function") {
+      return dayAdvance.then(persistFinalizedCareerMatch, function (advanceError) {
+        pushLog("Не удалось завершить переход календаря: " +
+          String(advanceError && advanceError.message || advanceError));
+        return persistFinalizedCareerMatch();
+      });
+    }
+    return persistFinalizedCareerMatch();
   }
 
   function populatePreMatchHub() {
