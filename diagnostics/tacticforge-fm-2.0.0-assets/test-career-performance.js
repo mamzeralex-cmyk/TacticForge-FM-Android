@@ -109,10 +109,10 @@ const rosterIndex=rosterContext.buildRosterIndex(indexedPlayers);
 assert.equal(rosterIndex.get("club-a").length,2);
 assert.equal(rosterIndex.get("club-b").length,1);
 assert.equal(rosterIndex.has("undefined"),false);
-const runDateSource=extractFunction(app,"runDate");
-assert(runDateSource.includes("let rosterIndex=null") &&
-  runDateSource.includes("tfBuildMatchdayRosterIndex(state.players)") &&
-  runDateSource.includes("scoreMatch(match,rosterIndex)"),
+const runDateFastSource=extractFunction(app,"runDate");
+assert(runDateFastSource.includes("let rosterIndex=null") &&
+  runDateFastSource.includes("tfBuildMatchdayRosterIndex(state.players)") &&
+  runDateFastSource.includes("scoreMatch(match,rosterIndex)"),
   "All AI fixtures on one matchday must reuse a single player-by-club index.");
 const scoreMatchSource=extractFunction(app,"scoreMatch");
 assert(scoreMatchSource.includes("simulateAICompetitionPlayerRows(state,match,home,away,rosterIndex)"));
