@@ -18,10 +18,6 @@ const styles = source.slice(styleStart, styleEnd);
 [
   ".tf-overview-stat-strip",
   ".tf-overview-stat-card",
-  "#tfOverviewPosition",
-  "#tfOverviewPoints",
-  "#tfOverviewRecord",
-  "#tfOverviewGoals",
   "grid-template-columns:repeat(4,minmax(0,1fr))",
   "@media(orientation:landscape) and (max-height:520px)",
   "@media(max-width:680px)"
@@ -30,6 +26,14 @@ const styles = source.slice(styleStart, styleEnd);
 });
 
 const script = source.slice(scriptStart);
+[
+  'id="tfOverviewPosition"',
+  'id="tfOverviewPoints"',
+  'id="tfOverviewRecord"',
+  'id="tfOverviewGoals"'
+].forEach((marker) => {
+  assert.ok(script.includes(marker), "Overview renderer is missing metric element: " + marker);
+});
 assert.equal((script.match(/function renderOverviewStats\(home\)/g) || []).length, 1,
   "Overview statistics renderer must be defined exactly once");
 assert.ok(script.includes('strip.setAttribute("aria-label", "Показатели сезона")'),
