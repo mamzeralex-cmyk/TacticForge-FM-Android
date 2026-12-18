@@ -106,15 +106,19 @@ function ensure(target){
  if(!Array.isArray(s.staff.members))s.staff.members=[];
  if(!Array.isArray(s.staff.freeAgents))s.staff.freeAgents=[];
  if(!Array.isArray(s.staff.history))s.staff.history=[];
+ if(!s.staff.initializedClubs||typeof s.staff.initializedClubs!=='object')s.staff.initializedClubs={};
  const occupied=new Set();
  s.staff.members.forEach(function(coach){if(coach&&coach.clubId&&coach.role)occupied.add(String(coach.clubId)+':'+String(coach.role));});
  clubs.forEach(function(club){
   if(!club||!club.id)return;
+  const clubKey=String(club.id),alreadyInitialized=s.staff.initializedClubs[clubKey]===true;
   ROLES.forEach(function(definition){
-   const key=String(club.id)+':'+definition.id;if(occupied.has(key))return;
+   const key=clubKey+':'+definition.id;
+   if(occupied.has(key)||alreadyInitialized)return;
    const coach=makeCoach('coach-'+club.id+'-'+definition.id,definition.id,club,'club:'+club.id+':'+definition.id,false);
    s.staff.members.push(coach);occupied.add(key);
   });
+  s.staff.initializedClubs[clubKey]=true;
  });
  ROLES.forEach(function(definition){
   for(let i=0;i<8;i++){

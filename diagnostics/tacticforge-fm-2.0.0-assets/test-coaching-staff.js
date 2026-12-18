@@ -56,5 +56,6 @@ assert(state.staff.history.some(item=>item.type==='expired'),'Contract expiry mu
 const count=state.staff.members.length,freeCount=state.staff.freeAgents.length;
 staff.ensure();staff.ensure();
 assert.equal(state.staff.members.length,count,'Repeated migration must not duplicate existing staff.');
+assert(!staff.getMembers(managed.id).some(c=>c.role==='fitness'),'An intentional vacancy must remain vacant after migration.');
 assert.equal(state.staff.freeAgents.length,freeCount,'Repeated migration must not duplicate free agents.');
 console.log('WORLD COACHING STAFF TEST PASSED: 137 clubs, 12 roles per club, 96 free agents, contracts, replacement, dismissal, payroll and development effects.');
