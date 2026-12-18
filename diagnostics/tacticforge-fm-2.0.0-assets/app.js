@@ -2053,7 +2053,7 @@ function showPage(name,options){
  if(name==='squad')renderPlayers();
  if(name==='training')renderTraining();
  if(name==='calendar'){
-  if(!calendarMonthManuallyChanged&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);
+  if(!calendarMonthManuallyChanged&&/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);
   renderCalendar();
  }
  if(name==='table')renderTable();
