@@ -1741,7 +1741,7 @@ function advanceToDateAsync(targetDate,onProgress,onError){
     setTimeout(step,0);
   });
 }
-function processDay(onProgress){
+function processDay(){
   if(blockDayAdvanceForPendingMessages())return false;
   const blockedFixture=getManagedFixtureOnDate(state.date);
   if(blockedFixture)return false;
@@ -1766,8 +1766,8 @@ function processDay(onProgress){
   // ordinary Next Day button cannot freeze Android WebView.
   if(new Date(old+'T12:00:00Z').getUTCDay()===1){
     return processWorldDevelopmentAsync(old,function(done,total){
-      if(typeof onProgress==='function'){
-        try{onProgress(done,total);}catch(progressError){console.warn('TacticForge: daily development progress callback failed.',progressError);}
+      if(typeof window!=='undefined'&&typeof window.TFDayAdvanceProgress==='function'){
+        try{window.TFDayAdvanceProgress(done,total);}catch(progressError){console.warn('TacticForge: daily development progress callback failed.',progressError);}
       }
     }).then(function(){
       return finishDayAdvance();
@@ -3933,6 +3933,7 @@ if(tfTopNextDayButton){
     const originalLabel=tfTopNextDayButton.textContent||'Следующий день ▶';
     function finishDayButton(advanced){
       window.TFDayAdvanceInProgress=false;
+      window.TFDayAdvanceProgress=null;
       tfTopNextDayButton.disabled=false;
       tfTopNextDayButton.setAttribute('aria-busy','false');
       tfTopNextDayButton.textContent=originalLabel;
@@ -3954,10 +3955,11 @@ if(tfTopNextDayButton){
     tfTopNextDayButton.textContent='Обработка дня…';
     let advanced;
     try{
-      advanced=processDay(function(done,total){
+      window.TFDayAdvanceProgress=function(done,total){
         const percent=total?Math.round(done/total*100):100;
         tfTopNextDayButton.textContent='Игроки · '+percent+'%';
-      });
+      };
+      advanced=processDay();
     }catch(error){
       finishDayButton(false);
       console.error('TacticForge: Next Day processing failed.',error);
@@ -3966,6 +3968,7 @@ if(tfTopNextDayButton){
     if(advanced&&typeof advanced.then==='function'){
       advanced.then(finishDayButton).catch(function(error){
         window.TFDayAdvanceInProgress=false;
+        window.TFDayAdvanceProgress=null;
         tfTopNextDayButton.disabled=false;
         tfTopNextDayButton.setAttribute('aria-busy','false');
         tfTopNextDayButton.textContent=originalLabel;

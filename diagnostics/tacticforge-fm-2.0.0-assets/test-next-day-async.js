@@ -39,6 +39,8 @@ assert.ok(processDaySource.includes("processWorldDevelopmentAsync(old"),
   "The ordinary Next Day path must use asynchronous world development on Mondays.");
 assert.ok(app.includes("advanced&&typeof advanced.then==='function'"),
   "The global Next Day button must await asynchronous daily processing.");
+assert.ok(app.includes("window.TFDayAdvanceProgress=function(done,total)"),
+  "The global Next Day button must register a player-progress callback.");
 assert.ok(app.includes("window.TFDayAdvanceInProgress=true"),
   "The global Next Day button must prevent duplicate clicks during async processing.");
 assert.ok(prepare.includes("window.TFDayAdvanceInProgress === true"),
@@ -61,6 +63,7 @@ function makeContext(date, blockedFixture) {
       return Promise.resolve({ improved: 12, declined: 0 });
     },
     window: {
+      TFDayAdvanceProgress(done,total) { progress.push({ done, total }); },
       TFAcademy: { processWeekly(value) { calls.push("academy:" + value); } },
       TFStaff: { processDay(value) { calls.push("staff:" + value); } }
     },
@@ -84,10 +87,7 @@ function makeContext(date, blockedFixture) {
 
 (async function main() {
   const monday = makeContext("2026-07-06", false);
-  const result = vm.runInContext(
-    'processDay(function(done,total){progress.push({done:done,total:total});})',
-    monday.context
-  );
+  const result = vm.runInContext("processDay()", monday.context);
   assert.equal(typeof result.then, "function",
     "Monday Next Day must return a promise while the player batch runs.");
   assert.equal(monday.state.date, "2026-07-06",
