@@ -58,7 +58,7 @@ assert.equal(restored.schedule["league-a"][0].homeGoals,2);
 assert.equal(restored.schedule["league-a"][0].awayGoals,1);
 
 const storageNames=["tfCareerStorageRead","tfCareerStorageWrite","tfCareerStorageRemove"];
-const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\\n");
+const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\n");
 const saveFn=extractFunction(app,"save");
 const safeLoadFn=extractFunction(app,"safeLoad");
 const nativeStore={value:null};
@@ -84,7 +84,7 @@ const saveContext=vm.createContext({
  tfCareerUnpackSave:codec.tfCareerUnpackSave,
  $:()=>({textContent:""}),Date,console,JSON
 });
-vm.runInContext(storageSource+"\\n"+saveFn+"\\nglobalThis.saveCareer=save;",saveContext);
+vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",saveContext);
 assert.equal(saveContext.saveCareer(),true,"Production save() must confirm a verified write.");
 const stored=store.get("tacticforge_career_v2");
 assert(stored.startsWith("TFCAREER-LZ1:"),"Production save() must write compressed content.");
@@ -103,7 +103,7 @@ const restartContext=vm.createContext({
  ensureNationalCupState(){},ensureContinentalCupState(){},
  makeInitial(){return{freshCareer:true};},JSON,console
 });
-vm.runInContext(storageSource+"\\n"+safeLoadFn+"\\nglobalThis.restoreCareer=safeLoad;",restartContext);
+vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",restartContext);
 const restarted=restartContext.restoreCareer();
 assert.equal(restarted.date,"2026-08-22","A new app process must restore the saved post-match date.");
 assert.equal(restarted.schedule["league-a"][0].played,true,"A new app process must retain the played fixture.");
@@ -121,7 +121,7 @@ const browserContext=vm.createContext({
  ensureNationalCupState(){},ensureContinentalCupState(){},
  makeInitial(){return{freshCareer:true};},JSON,console
 });
-vm.runInContext(storageSource+"\\n"+safeLoadFn+"\\nglobalThis.restoreCareer=safeLoad;",browserContext);
+vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",browserContext);
 assert.equal(browserContext.restoreCareer().date,"2026-08-22","Browser localStorage fallback must remain readable.");
 
 const failingContext=vm.createContext({
@@ -130,7 +130,7 @@ const failingContext=vm.createContext({
  tfCareerPackSave:codec.tfCareerPackSave,tfCareerUnpackSave:codec.tfCareerUnpackSave,
  $:()=>({textContent:""}),Date,console,JSON
 });
-vm.runInContext(storageSource+"\\n"+saveFn+"\\nglobalThis.saveCareer=save;",failingContext);
+vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",failingContext);
 assert.equal(failingContext.saveCareer(),false,"Storage errors must be reported as a failed save, never a false success.");
 
 console.log("CAREER SAVE TEST PASSED:",JSON.stringify({

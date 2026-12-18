@@ -100,7 +100,7 @@ assert(hasManagedFixtureSource.includes("tfGetMatchesForDate(date)") &&
   "Training-day match checks must use the shared date index.");
 const rosterIndexSource=extractFunction(app,"tfBuildMatchdayRosterIndex");
 const rosterContext=vm.createContext({Map,Array,String});
-vm.runInContext(rosterIndexSource+"\\nglobalThis.buildRosterIndex=tfBuildMatchdayRosterIndex;",rosterContext);
+vm.runInContext(rosterIndexSource+"\nglobalThis.buildRosterIndex=tfBuildMatchdayRosterIndex;",rosterContext);
 const indexedPlayers=[
  {id:"a1",clubId:"club-a"},{id:"a2",clubId:"club-a"},
  {id:"b1",clubId:"club-b"},{id:"no-club"}

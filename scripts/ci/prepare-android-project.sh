@@ -31,21 +31,21 @@ from pathlib import Path
 activity_path = Path(sys.argv[1])
 main_dir = Path(sys.argv[2])
 source = activity_path.read_text(encoding="utf-8")
-package_match = re.search(r"^package\\s+([A-Za-z0-9_.]+)\\s*$", source, re.MULTILINE)
+package_match = re.search(r"^package\s+([A-Za-z0-9_.]+)\s*$", source, re.MULTILINE)
 if not package_match:
     raise SystemExit("Cannot determine the Android application package for career storage.")
 package_name = package_match.group(1)
 
 bridge_line = 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
 if bridge_line not in source:
-    anchor = re.compile(r"(?m)^([ \\t]*)webView\\.webChromeClient\\s*=\\s*tfFileChooserClient\\s*$")
-    source, inserted = anchor.subn(lambda match: match.group(1) + bridge_line + "\\n" + match.group(0), source, count=1)
+    anchor = re.compile(r"(?m)^([ \t]*)webView\.webChromeClient\s*=\s*tfFileChooserClient\s*$")
+    source, inserted = anchor.subn(lambda match: match.group(1) + bridge_line + "\n" + match.group(0), source, count=1)
     if inserted != 1:
         raise SystemExit("Could not register the TacticForge career storage bridge in MainActivity.")
 
-if not re.search(r"webView\\.settings\\.domStorageEnabled\\s*=\\s*true", source):
-    js_anchor = re.compile(r"(?m)^([ \\t]*)webView\\.settings\\.javaScriptEnabled\\s*=\\s*true\\s*$")
-    source, inserted = js_anchor.subn(lambda match: match.group(0) + "\\n" + match.group(1) + "webView.settings.domStorageEnabled = true", source, count=1)
+if not re.search(r"webView\.settings\.domStorageEnabled\s*=\s*true", source):
+    js_anchor = re.compile(r"(?m)^([ \t]*)webView\.settings\.javaScriptEnabled\s*=\s*true\s*$")
+    source, inserted = js_anchor.subn(lambda match: match.group(0) + "\n" + match.group(1) + "webView.settings.domStorageEnabled = true", source, count=1)
     if inserted != 1:
         raise SystemExit("Could not enable WebView DOM storage for the browser fallback.")
 
