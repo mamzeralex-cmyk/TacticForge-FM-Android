@@ -2409,6 +2409,15 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 21v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 15a5 5 0 0 1 3 4.5V21'/%3E%3C/svg%3E");
     mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 21v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 15a5 5 0 0 1 3 4.5V21'/%3E%3C/svg%3E");
   }
+  /* These two destinations were missing masks, so WebView displayed the white ::before square. */
+  #tfCareerNavGroup button[data-page="academy"]::before {
+    -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9l10-5 10 5-10 5L2 9z'/%3E%3Cpath d='M6 11v4c3.6 2.5 8.4 2.5 12 0v-4'/%3E%3Cpath d='M22 9v5'/%3E%3Cpath d='M21 14h2l-1 2z'/%3E%3C/svg%3E");
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9l10-5 10 5-10 5L2 9z'/%3E%3Cpath d='M6 11v4c3.6 2.5 8.4 2.5 12 0v-4'/%3E%3Cpath d='M22 9v5'/%3E%3Cpath d='M21 14h2l-1 2z'/%3E%3C/svg%3E");
+  }
+  #tfCareerNavGroup button[data-page="staff"]::before {
+    -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1'/%3E%3Ccircle cx='12' cy='10' r='2.2'/%3E%3Cpath d='M8 17c.4-2 1.7-3 4-3s3.6 1 4 3'/%3E%3C/svg%3E");
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='17' rx='2'/%3E%3Cpath d='M9 4V3h6v1'/%3E%3Ccircle cx='12' cy='10' r='2.2'/%3E%3Cpath d='M8 17c.4-2 1.7-3 4-3s3.6 1 4 3'/%3E%3C/svg%3E");
+  }
   #tfCareerNavGroup button[data-page="training"]::before {
     -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'/%3E%3C/svg%3E");
     mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'/%3E%3C/svg%3E");
