@@ -40,7 +40,7 @@ assert.ok(!script.includes("renderOverviewStats(home);"),
   "The overview updater must not recreate the redundant KPI strip");
 assert.ok(script.includes('home.classList.add("tf-overview-page")'),
   "The existing overview navigation state must remain connected");
-assert.ok(script.includes('nextEvent.style.pointerEvents = nextFixture ? "auto" : "none"'),
+assert.ok(script.includes('nextEvent.style.pointerEvents = nextFixture && !matchAdvanceInProgress ? "auto" : "none"'),
   "The nearest-match action must remain usable");
 assert.ok(script.includes('topNextDay.style.pointerEvents = "auto"'),
   "The next-day action must remain usable");
