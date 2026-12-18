@@ -3607,6 +3607,7 @@ function tfTransferProcessAI(date){
   const value=String(date||state.date);
   if(new Date(value+'T12:00:00Z').getUTCDay()!==1||!tfTransferWindowOpenForDate(value)||state.transferAI.lastProcessedDate===value)return 0;
   state.transferAI.lastProcessedDate=value;
+  let changed=0;
 
   // One pass over the global database replaces per-player, per-club roster scans.
   const rosterStats=tfTransferBuildRosterStats(state.players,false);
