@@ -736,7 +736,7 @@ jobs:
           );
           assert.ok(
             html.includes('var nextEventLabel = nextFixture && String(nextFixture.date) === String(gameState.date)') &&
-            html.includes('if (nextEvent.textContent !== nextEventLabel) {'),
+            html.includes('if (!matchAdvanceInProgress && nextEvent.textContent !== nextEventLabel) {'),
             "Overview label updates must be idempotent inside the childList MutationObserver; repeated text replacement freezes WebView input."
           );
           console.log("2D MATCH STARTUP TEST PASSED: strict-mode bootstrap and match launch handlers are connected.");
