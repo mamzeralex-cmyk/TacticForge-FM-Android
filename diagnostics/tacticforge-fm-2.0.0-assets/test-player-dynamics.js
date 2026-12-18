@@ -111,7 +111,7 @@ assert.equal(managed.seasonStats.appearances,1,'A fixture cannot award developme
 const recoveryCalls = app.split('processPlayerRecovery(old);').length - 1;
 assert.equal(recoveryCalls,3,'Single-day, synchronous batch and asynchronous batch paths must process recovery');
 const asyncAdvanceStart = app.indexOf('function advanceToDateAsync(');
-const asyncAdvanceEnd = app.indexOf('\\nfunction processDay()', asyncAdvanceStart);
+const asyncAdvanceEnd = app.indexOf('function processDay()', asyncAdvanceStart + 1);
 assert.ok(asyncAdvanceStart >= 0 && asyncAdvanceEnd > asyncAdvanceStart,
   'Asynchronous calendar advancement must be present for matchday jumps');
 assert.ok(app.slice(asyncAdvanceStart,asyncAdvanceEnd).includes('processPlayerRecovery(old);'),
