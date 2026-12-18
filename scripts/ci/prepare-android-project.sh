@@ -93,7 +93,131 @@ class TacticForgeCareerStorage(context: Context) {{
 }}
 '''
 helper_path.write_text(helper, encoding="utf-8")
-print("Installed TacticForge native AtomicFile career storage:", helper_path)
+print("Installed TacticForge synchronous SharedPreferences career storage:", helper_path)
+
+# Add a real Android instrumentation test that calls the bridge from WebView JS.
+app_dir = main_dir.parent.parent
+gradle_kts = app_dir / "build.gradle.kts"
+gradle_groovy = app_dir / "build.gradle"
+gradle_path = gradle_kts if gradle_kts.is_file() else gradle_groovy
+if not gradle_path.is_file():
+    raise SystemExit("Cannot locate the Android app Gradle file for the career storage instrumentation test.")
+
+gradle_source = gradle_path.read_text(encoding="utf-8")
+if gradle_path.suffix == ".kts":
+    runner_line = 'testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"'
+    dependency_lines = (
+        '    androidTestImplementation("androidx.test:runner:1.6.2")',
+        '    androidTestImplementation("androidx.test.ext:junit:1.2.1")',
+    )
+    dependencies_block = "dependencies {\n" + "\n".join(dependency_lines) + "\n}\n"
+else:
+    runner_line = 'testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"'
+    dependency_lines = (
+        "    androidTestImplementation 'androidx.test:runner:1.6.2'",
+        "    androidTestImplementation 'androidx.test.ext:junit:1.2.1'",
+    )
+    dependencies_block = "dependencies {\n" + "\n".join(dependency_lines) + "\n}\n"
+
+if "testInstrumentationRunner" not in gradle_source:
+    default_config = re.search(r"(?m)^([ \t]*)defaultConfig\s*\{", gradle_source)
+    if not default_config:
+        raise SystemExit("Cannot find defaultConfig in the Android app Gradle file.")
+    indent = default_config.group(1) + "    "
+    gradle_source = (
+        gradle_source[:default_config.end()]
+        + "\n"
+        + indent
+        + runner_line
+        + gradle_source[default_config.end():]
+    )
+
+missing_dependencies = [line for line in dependency_lines if line.split("(")[0].split("'")[0] not in gradle_source]
+if missing_dependencies:
+    dependency_match = re.search(r"(?m)^dependencies\s*\{", gradle_source)
+    if dependency_match:
+        gradle_source = (
+            gradle_source[:dependency_match.end()]
+            + "\n"
+            + "\n".join(missing_dependencies)
+            + gradle_source[dependency_match.end():]
+        )
+    else:
+        gradle_source = gradle_source.rstrip() + "\n\n" + dependencies_block
+gradle_path.write_text(gradle_source, encoding="utf-8")
+
+test_dir = app_dir / "src" / "androidTest" / "java" / Path(*package_name.split("."))
+test_dir.mkdir(parents=True, exist_ok=True)
+test_path = test_dir / "TacticForgeCareerStorageInstrumentedTest.kt"
+test_source = f'''package {package_name}
+
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+@RunWith(AndroidJUnit4::class)
+class TacticForgeCareerStorageInstrumentedTest {{
+    @Test
+    fun javascriptBridgeCommitsAndReloadsCareerSnapshot() {{
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val initialStorage = TacticForgeCareerStorage(context)
+        initialStorage.clearCareer()
+
+        // Larger than a small preference to exercise the real compressed-career payload size.
+        val payload = "TFCAREER-LZ1:" + "career-snapshot|".repeat(4096)
+        val result = AtomicReference<String?>()
+        val latch = CountDownLatch(1)
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {{
+            val webView = WebView(context)
+            webView.settings.javaScriptEnabled = true
+            webView.addJavascriptInterface(TacticForgeCareerStorage(context), "TFNativeStorage")
+            webView.webViewClient = object : WebViewClient() {{
+                override fun onPageFinished(view: WebView?, url: String?) {{
+                    if (view == null) return
+                    val encodedPayload = JSONObject.quote(payload)
+                    val script = "(function(){{var p=" + encodedPayload +
+                        ";var s=TFNativeStorage.saveCareer(p);" +
+                        "return s===p && TFNativeStorage.loadCareer()===p;}})()"
+                    view.evaluateJavascript(script) {{ value ->
+                        result.set(value)
+                        latch.countDown()
+                        view.destroy()
+                    }}
+                }}
+            }}
+            webView.loadDataWithBaseURL(
+                "https://tacticforge.invalid/",
+                "<html><body>storage-test</body></html>",
+                "text/html",
+                "UTF-8",
+                null
+            )
+        }}
+
+        assertTrue("WebView JavascriptInterface did not complete the save probe.",
+            latch.await(20, TimeUnit.SECONDS))
+        assertEquals("true", result.get())
+
+        // A new native storage instance must read the exact bytes committed by the first one.
+        val reloadedStorage = TacticForgeCareerStorage(context)
+        assertEquals(payload, reloadedStorage.loadCareer())
+        assertTrue("Test cleanup could not clear the app-private save.", reloadedStorage.clearCareer())
+    }}
+}}
+'''
+if not test_path.is_file() or test_path.read_text(encoding="utf-8") != test_source:
+    test_path.write_text(test_source, encoding="utf-8")
+print("Installed Android WebView career-storage instrumentation test:", test_path)
 PY
 
 if [ -f "$ROOT_DIR/gradlew" ] || [ -f "$ROOT_DIR/settings.gradle" ] || [ -f "$ROOT_DIR/settings.gradle.kts" ]; then

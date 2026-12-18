@@ -966,6 +966,25 @@ jobs:
             gradle --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" clean assembleDebug
           fi
 
+      - name: Verify native career storage in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            cd "$GRADLE_DIR"
+            if [ -f ./gradlew ]; then
+              chmod +x ./gradlew
+              ./gradlew --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest
+            else
+              gradle --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest
+            fi
+
       - name: Collect APK
         run: |
           set -euo pipefail
