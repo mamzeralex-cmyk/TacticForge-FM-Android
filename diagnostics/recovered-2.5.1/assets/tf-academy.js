@@ -33,6 +33,8 @@ const FOCUS={
  defending:['tackling','marking','positioning','heading'],
  goalkeeper:['reflexes','handling','oneOnOnes','aerialReach','commandOfArea']
 };
+const FOCUS_LABELS={technical:'Техника',tactical:'Тактика',physical:'Физическая подготовка',attacking:'Атака',defending:'Оборона',goalkeeper:'Вратари'};
+const ATTRIBUTE_LABELS={passing:'Пас',dribbling:'Дриблинг',firstTouch:'Первое касание',technique:'Техника',vision:'Видение',decisions:'Решения',positioning:'Позиционирование',anticipation:'Предугадывание',pace:'Скорость',acceleration:'Ускорение',stamina:'Выносливость',strength:'Сила',agility:'Ловкость',finishing:'Завершение',composure:'Хладнокровие',longShots:'Удары издали',offTheBall:'Игра без мяча',tackling:'Отбор',marking:'Опека',heading:'Игра головой',reflexes:'Реакция',handling:'Ловля мяча',oneOnOnes:'Игра один на один',aerialReach:'Игра на выходах',commandOfArea:'Контроль штрафной'};
 let activeBand='u15',selectedClubId=null;
 function currentState(){return game.state;}
 function world(){return game.getWorld();}
@@ -50,7 +52,8 @@ function baseBudget(state,club,academy){
  const revenue=Math.max(1000000,Number(account&&account.annualRevenue)||Number(academy.estimatedRevenue)||18000000);
  const level=clamp(Number(academy.level)||clubLevel(club),1,5);
  const facility=clamp(Number(academy.facilityQuality)||8,1,20);
- return Math.max(18000,Math.round(revenue*(.0009+level*.00042+Math.max(0,facility-8)*.000025)));
+ const coaching=clamp(Number(academy.coachingQuality)||8,1,20);
+ return Math.max(18000,Math.round(revenue*(.0009+level*.00042+Math.max(0,facility-8)*.000025+Math.max(0,coaching-8)*.000015)));
 }
 function defaultAcademy(club,state){
  const level=clubLevel(club);
@@ -63,7 +66,7 @@ function defaultAcademy(club,state){
   facilityQuality:facility,coachingQuality:coaching,recruitmentQuality:recruitment,
   reach:level>=5?'Международный':level>=4?'Национальный':level>=3?'Региональный':'Местный',
   focus:'technical',annualBudget:0,annualSpent:0,budgetYear:seasonOf(state),
-  totalGraduates:0,totalPromotions:0,lastIntakeSeason:0,lastWeeklyDate:'',
+  totalGraduates:0,totalPromotions:0,lastIntakeSeason:0,lastIntakeCount:0,lastWeeklyDate:'',
   lastMonthlyCostMonth:'',squadIds:{u15:[],u17:[],u19:[],u21:[]},
   directorName:FIRST_NAMES[seed%FIRST_NAMES.length]+' '+SURNAMES[Math.floor(seed/7)%SURNAMES.length],
   directorAbility:clamp(7+level*2+(Math.floor(seed/17)%4),1,20),
@@ -151,7 +154,7 @@ function ensure(target){
   let academy=state.academies[id];
   if(!academy||typeof academy!=='object')academy=state.academies[id]=defaultAcademy(club,state);
   const defaults=defaultAcademy(club,state);
-  ['level','category','facilityQuality','coachingQuality','recruitmentQuality','reach','focus','annualBudget','annualSpent','budgetYear','totalGraduates','totalPromotions','lastIntakeSeason','lastWeeklyDate','lastMonthlyCostMonth','directorName','directorAbility','initialized'].forEach(function(key){
+  ['level','category','facilityQuality','coachingQuality','recruitmentQuality','reach','focus','annualBudget','annualSpent','budgetYear','totalGraduates','totalPromotions','lastIntakeSeason','lastIntakeCount','lastWeeklyDate','lastMonthlyCostMonth','directorName','directorAbility','initialized'].forEach(function(key){
    if(academy[key]===undefined||academy[key]===null)academy[key]=defaults[key];
   });
   academy.clubId=id;
@@ -170,6 +173,7 @@ function ensure(target){
    }
    academy.initialized=true;
    academy.lastIntakeSeason=year;
+   academy.lastIntakeCount=12;
   }
   if(!Number(academy.lastIntakeSeason))academy.lastIntakeSeason=year;
   if(String(academy.budgetYear)!==String(year)){academy.budgetYear=year;academy.annualSpent=0;academy.lastMonthlyCostMonth='';}
@@ -179,6 +183,10 @@ function ensure(target){
   syncSquads(state,club,academy);
  });
  return state.academies;
+}
+function intakeSize(academy){
+ const quality=clamp(Number(academy&&academy.recruitmentQuality)||8,1,20);
+ return clamp(3+Math.floor(Math.max(0,quality-8)/4),3,6);
 }
 function focusKeys(player,focus){
  const keys=FOCUS[focus]||FOCUS.technical;
@@ -206,7 +214,8 @@ function processWeekly(date){
   if(Number(player.injuryDays)>0||Number(player.fatigue)>94)return;
   const band=bandForAge(player.age),ageFactor=band==='u15'?1.18:band==='u17'?1.05:band==='u19'?.88:.72;
   const qualityFactor=.72+(Number(academy.coachingQuality)||8)*.018+(Number(academy.facilityQuality)||8)*.012;
-  const focus=academy.focus||'technical',focusMultiplier=focus==='physical'&&band==='u15'?.92:1;
+  const focus=FOCUS[player.academyTrainingFocus]?player.academyTrainingFocus:(academy.focus||'technical');
+  const focusMultiplier=focus==='physical'&&band==='u15'?.92:1;
   player.academyXP=(Number(player.academyXP)||0)+(.075*ageFactor*qualityFactor*focusMultiplier);
   participants++;
   if(player.academyXP>=1){
@@ -214,9 +223,13 @@ function processWeekly(date){
    if(keys.length){
     const seed=hash(String(player.id)+':academy-session:'+date);
     const key=keys[seed%keys.length];
-    player.attributes[key]=clamp(Number(player.attributes[key])+1,0,20);
-    player.ca=Math.min(Number(player.pa),Number(player.ca)+1);
-    player.academyXP-=1;player.academyLastImprovement=date;
+    const previousAttribute=Number(player.attributes[key])||0,previousCA=Number(player.ca)||0;
+    player.attributes[key]=clamp(previousAttribute+1,0,20);
+    player.ca=Math.min(Number(player.pa),previousCA+1);
+    player.academyXP-=1;player.academyLastImprovement=date;player.academyLastImprovementAttribute=key;
+    if(!Array.isArray(player.academyDevelopmentHistory))player.academyDevelopmentHistory=[];
+    player.academyDevelopmentHistory.push({date:date,focus:focus,attribute:key,from:previousAttribute,to:Number(player.attributes[key]),caBefore:previousCA,caAfter:Number(player.ca)});
+    if(player.academyDevelopmentHistory.length>10)player.academyDevelopmentHistory.splice(0,player.academyDevelopmentHistory.length-10);
     recalcValue(player);improved++;
    }else player.academyXP=0;
   }
@@ -241,8 +254,10 @@ function onSeasonRollover(nextYear){
  world().clubs.forEach(function(club){
   const academy=state.academies[String(club.id)];
   if(!academy||Number(academy.lastIntakeSeason)>=year)return;
-  for(let i=0;i<3;i++)if(addProspect(state,club,academy,year,'u15',i))intake++;
-  academy.lastIntakeSeason=year;academy.budgetYear=year;academy.annualSpent=0;academy.lastMonthlyCostMonth='';
+  const intakeCount=intakeSize(academy);
+  let clubIntake=0;
+  for(let i=0;i<intakeCount;i++)if(addProspect(state,club,academy,year,'u15',i)){intake++;clubIntake++;}
+  academy.lastIntakeSeason=year;academy.lastIntakeCount=clubIntake;academy.budgetYear=year;academy.annualSpent=0;academy.lastMonthlyCostMonth='';
   academy.annualBudget=baseBudget(state,club,academy);
  });
  ensure(state);
@@ -307,6 +322,25 @@ function setFocus(focus){
  const academy=state.academies[String(state.managedClubId)];
  if(!academy||!FOCUS[focus])return false;
  academy.focus=focus;if(typeof game.save==='function')game.save();render();return true;
+}
+function setPlayerFocus(playerId,focus){
+ const state=currentState();ensure(state);
+ const player=state.players.find(function(item){return item&&String(item.id)===String(playerId);});
+ if(!player||!player.isAcademyPlayer||String(player.academyClubId||player.clubId)!==String(state.managedClubId))return false;
+ if(focus==='academy'||focus==='')delete player.academyTrainingFocus;
+ else if(FOCUS[focus])player.academyTrainingFocus=focus;
+ else return false;
+ if(typeof game.save==='function')game.save();render();return true;
+}
+function upgradeCoaching(){
+ const state=currentState();ensure(state);
+ const academy=state.academies[String(state.managedClubId)];
+ if(!academy||academy.coachingQuality>=20)return false;
+ const next=academy.coachingQuality+1,cost=next*145000;
+ if(!recordInvestment(state,'Усиление тренерского штаба академии · уровень '+next,cost))return false;
+ academy.coachingQuality=next;
+ academy.annualBudget=baseBudget(state,world().clubs.find(function(club){return String(club.id)===String(state.managedClubId);}),academy);
+ if(typeof game.save==='function')game.save();render();return true;
 }
 function promote(playerId){
  const state=currentState();ensure(state);
@@ -374,8 +408,10 @@ function render(){
  const note=doc.getElementById('academyNotice');
  if(note)note.textContent=isManaged?'Управляй базой, развивай воспитанников и продвигай готовых игроков в первую команду.':'Просмотр академии соперника. Управление доступно только академией твоего клуба.';
  const upgradeFacility=doc.getElementById('academyUpgradeFacility');
+ const upgradeCoachingButton=doc.getElementById('academyUpgradeCoaching');
  const upgradeRecruitment=doc.getElementById('academyUpgradeRecruitment');
  if(upgradeFacility){upgradeFacility.disabled=!isManaged||academy.facilityQuality>=20||Number(state.cash)<(academy.facilityQuality+1)*125000;upgradeFacility.textContent='Улучшить базу · '+money((academy.facilityQuality+1)*125000);upgradeFacility.onclick=upgradeFacilityAction;}
+ if(upgradeCoachingButton){upgradeCoachingButton.disabled=!isManaged||academy.coachingQuality>=20||Number(state.cash)<(academy.coachingQuality+1)*145000;upgradeCoachingButton.textContent='Улучшить тренеров · '+money((academy.coachingQuality+1)*145000);upgradeCoachingButton.onclick=upgradeCoachingAction;}
  if(upgradeRecruitment){upgradeRecruitment.disabled=!isManaged||academy.recruitmentQuality>=20||Number(state.cash)<(academy.recruitmentQuality+1)*95000;upgradeRecruitment.textContent='Улучшить поиск · '+money((academy.recruitmentQuality+1)*95000);upgradeRecruitment.onclick=upgradeRecruitmentAction;}
  const tabs=doc.querySelectorAll('[data-academy-band]');
  tabs.forEach(function(button){
@@ -384,24 +420,36 @@ function render(){
  });
  const roster=doc.getElementById('academyRoster');
  if(roster){
+  const seniorSquadSize=state.players.filter(function(item){return item&&item.clubId===state.managedClubId&&!item.retired&&!item.isAcademyPlayer;}).length;
+  const seniorSquadFull=seniorSquadSize>=30;
   roster.innerHTML=players.map(function(player){
    const progress=Math.round(Number(player.ca)/Math.max(1,Number(player.pa))*100);
    const potential=Number(player.pa)-Number(player.ca);
    const prospect=player.academyEliteProspect?'Высокий потенциал':potential>=35?'Есть большой запас роста':potential>=18?'Перспективный':'Развивается';
    const canPromote=isManaged&&Number(player.age)>=16;
+   const playerFocus=FOCUS[player.academyTrainingFocus]?player.academyTrainingFocus:'academy';
+   const focusOptions=Object.keys(FOCUS).filter(function(key){return key!=='goalkeeper'||String(player.primaryPosition||'')==='GK';}).map(function(key){
+    return'<option value="'+key+'"'+(playerFocus===key?' selected':'')+'>'+esc(FOCUS_LABELS[key])+'</option>';
+   }).join('');
+   const lastGrowth=player.academyLastImprovement
+    ?'Последний рост: '+esc(ATTRIBUTE_LABELS[player.academyLastImprovementAttribute]||player.academyLastImprovementAttribute||'характеристика')+' · '+esc(player.academyLastImprovement)
+    :'План применяется при еженедельном развитии';
    return'<article class="tf-academy-player">'+
     '<div class="tf-academy-player-head"><div><strong>'+esc(player.name)+'</strong><small>'+esc(player.primaryPosition||'Игрок')+' · '+Number(player.age)+' лет · '+esc(player.nationality||'')+'</small></div>'+
     '<span class="tf-academy-prospect">'+esc(prospect)+'</span></div>'+
     '<div class="tf-academy-player-progress"><div><span>Текущий уровень</span><b>CA '+Number(player.ca)+' / PA '+Number(player.pa)+'</b></div><i><span style="width:'+clamp(progress,0,100)+'%"></span></i></div>'+
+    '<div class="tf-academy-player-plan"><label>Индивидуальный план<select data-academy-player-focus="'+esc(player.id)+'" '+(!isManaged?'disabled':'')+'><option value="academy"'+(playerFocus==='academy'?' selected':'')+'>Фокус академии</option>'+focusOptions+'</select></label><small>'+lastGrowth+'</small></div>'+
     '<div class="tf-academy-player-actions"><button type="button" class="secondary" data-academy-profile="'+esc(player.id)+'">Профиль</button>'+
-    (canPromote?'<button type="button" data-academy-promote="'+esc(player.id)+'">В первую команду</button>':'')+'</div></article>';
+    (canPromote?'<button type="button" data-academy-promote="'+esc(player.id)+'" '+(seniorSquadFull?'disabled title="В первой команде уже 30 игроков"':'')+'>'+(seniorSquadFull?'Лимит основы · 30/30':'В первую команду')+'</button>':'')+'</div></article>';
   }).join('')||'<div class="tf-academy-empty">В этой возрастной группе пока нет игроков.</div>';
+  roster.querySelectorAll('[data-academy-player-focus]').forEach(function(select){select.onchange=function(){setPlayerFocus(select.dataset.academyPlayerFocus,select.value);};});
   roster.querySelectorAll('[data-academy-profile]').forEach(function(button){button.onclick=function(){if(typeof game.openPlayerProfile==='function')game.openPlayerProfile(button.dataset.academyProfile);};});
   roster.querySelectorAll('[data-academy-promote]').forEach(function(button){button.onclick=function(){promote(button.dataset.academyPromote);};});
  }
- const intake=doc.getElementById('academyLastIntake');if(intake)intake.textContent='Последний набор: '+academy.lastIntakeSeason;
+ const intake=doc.getElementById('academyLastIntake');if(intake)intake.textContent='Последний набор: '+academy.lastIntakeSeason+' · '+(Number(academy.lastIntakeCount)||0)+' игроков';
 }
 function upgradeFacilityAction(){upgradeFacility();}
+function upgradeCoachingAction(){upgradeCoaching();}
 function upgradeRecruitmentAction(){upgradeRecruitment();}
 function seasonIntakeSummary(){const state=currentState();ensure(state);return world().clubs.reduce(function(total,club){return total+getPlayers(club.id).length;},0);}
 ensure();
@@ -409,7 +457,7 @@ if(typeof game.save==='function')game.save();
 global.TFAcademy={
  ensure:ensure,render:render,processWeekly:processWeekly,onSeasonRollover:onSeasonRollover,
  monthlyCost:monthlyCost,getPlayers:getPlayers,promote:promote,upgradeFacility:upgradeFacility,
- upgradeRecruitment:upgradeRecruitment,setFocus:setFocus,seasonIntakeSummary:seasonIntakeSummary,
+ upgradeRecruitment:upgradeRecruitment,upgradeCoaching:upgradeCoaching,setFocus:setFocus,setPlayerFocus:setPlayerFocus,seasonIntakeSummary:seasonIntakeSummary,
  get state(){return currentState().academies;}
 };
 })(window);
