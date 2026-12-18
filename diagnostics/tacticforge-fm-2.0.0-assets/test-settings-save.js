@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = fs.readFileSync('scripts/integrate_settings.py', 'utf8');
-const jsMatch = source.match(/SETTINGS_JS = r"""([\\s\\S]*?)"""/);
-const pageMatch = source.match(/SETTINGS_PAGE = r'''([\\s\\S]*?)'''/);
+const jsMatch = source.match(/SETTINGS_JS = r"""([\s\S]*?)"""/);
+const pageMatch = source.match(/SETTINGS_PAGE = r'''([\s\S]*?)'''/);
 assert(jsMatch, 'Settings controller source must exist.');
 assert(pageMatch, 'Settings page source must exist.');
 assert(pageMatch[1].includes('id="tf-settings-save-career"'),
