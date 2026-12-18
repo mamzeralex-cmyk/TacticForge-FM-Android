@@ -37,7 +37,7 @@ assert.match(finalizeSource,/currentCareerFixture\.scheduleId \|\| currentCareer
  "Match finalization must use the competition schedule key, with legacy fallback.");
 assert.match(finalizeSource,/if \(fixture\.competitionType !== "domestic-cup" &&\s*fixture\.competitionType !== "continental-cup"\)/,
  "Cup fixtures must not update domestic league standings.");
-function runScenario(type){
+async function runScenario(type,asyncAdvance){
  const manager="club-managed",opponent="club-opponent",date="2026-10-12";
  const isLeague=type==="league";
  const scheduleId=isLeague?"eng-pl":type==="domestic-cup"?"cup-eng":"continental-high";
@@ -60,7 +60,7 @@ function runScenario(type){
   schedule:{[scheduleId]:[fixture]},
   standings:{"eng-pl":{[manager]:homeStats,[opponent]:awayStats}}
  };
- let saveCalls=0,advanceCalls=0,advanceToDateCalls=0;
+ let saveCalls=0,advanceCalls=0,advanceToDateCalls=0,persistedState=null;
  const logs=[];
  const api={
   state,
@@ -70,8 +70,13 @@ function runScenario(type){
   },
   getWorld(){return {clubs:state.clubs};},
   advanceToDate(target){advanceToDateCalls++;state.date=target;return true;},
-  save(){saveCalls++;},
-  advanceDay(){advanceCalls++;state.date="2026-10-13";}
+  save(){saveCalls++;persistedState=JSON.parse(JSON.stringify(state));return true;},
+  advanceDay(){
+   advanceCalls++;
+   if(asyncAdvance)return Promise.resolve().then(()=>{state.date="2026-10-13";});
+   state.date="2026-10-13";
+   return true;
+  }
  };
  const context={
   window:{TFGame:api},
@@ -88,13 +93,18 @@ function runScenario(type){
  assert.equal(next.leagueName,competitionName,"Pre-Match must display the competition name, not the home club's league.");
  assert.equal(next.competitionType,isLeague?"league":type);
  context.currentCareerFixture=next;
- const finalized=vm.runInContext("finalizeCareerFixture({score:{home:2,away:1}})",context);
+ const finalized=await vm.runInContext("finalizeCareerFixture({score:{home:2,away:1}})",context);
  assert.equal(finalized,true,"The manager's "+type+" match must save successfully.");
  assert.equal(fixture.played,true);
  assert.equal(fixture.homeGoals,2);
  assert.equal(fixture.awayGoals,1);
- assert.equal(saveCalls,1);
+ assert.equal(saveCalls,2,"The result and the completed calendar transition must both be persisted.");
  assert.equal(advanceCalls,1,"The game day must progress after recording the match.");
+ assert.equal(state.date,"2026-10-13","The career must continue on the day after the managed match.");
+ assert(persistedState,"The final career snapshot must be written.");
+ assert.equal(persistedState.date,"2026-10-13","The last persisted snapshot must contain the advanced career date.");
+ assert.equal(persistedState.schedule[scheduleId][0].played,true,
+  "The last persisted snapshot must retain the Sunderland-style managed fixture as played.");
  assert.equal(advanceToDateCalls,1,"The finalizer must confirm the saved matchday before writing the result.");
  if(isLeague){
   assert.equal(homeStats.played,5,"League match must update the domestic matches-played count.");
@@ -107,14 +117,18 @@ function runScenario(type){
  assert(logs.some(message=>message.includes("2 : 1")),"The saved score must be reported to the match log.");
  return {type,scheduleId,competitionName,domesticTableChanged:isLeague};
 }
-const results=[
- runScenario("league"),
- runScenario("domestic-cup"),
- runScenario("continental-cup")
-];
-console.log("MANAGED MATCH COMPETITION TESTS PASSED",JSON.stringify({
- fixtures:results,
- importedSaveMigration:"both competition types",
- scheduleRouting:"league and cup schedule keys",
- leagueIsolation:"national and continental cups do not change league points"
-}));
+(async function main(){
+ const results=[
+  await runScenario("league"),
+  await runScenario("domestic-cup"),
+  await runScenario("continental-cup"),
+  await runScenario("league",true)
+ ];
+ console.log("MANAGED MATCH COMPETITION TESTS PASSED",JSON.stringify({
+  fixtures:results,
+  asyncCalendarAdvance:"awaited and persisted after completion",
+  importedSaveMigration:"both competition types",
+  scheduleRouting:"league and cup schedule keys",
+  leagueIsolation:"national and continental cups do not change league points"
+ }));
+})().catch(error=>{console.error(error);process.exitCode=1;});
