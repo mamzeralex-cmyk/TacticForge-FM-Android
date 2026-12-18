@@ -1989,7 +1989,84 @@ function renderContinentalCompetitions(){
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function modal(html){$('modalContent').innerHTML=html;$('modal').classList.add('open')}
-function showPage(name){if(typeof window.TFClosePlayerProfile==='function')window.TFClosePlayerProfile(false);document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo(0,0);var mainScroll=document.querySelector('.layout main');if(mainScroll)mainScroll.scrollTop=0;if(name==='clubs')renderClubs();if(name==='squad')renderPlayers();if(name==='training')renderTraining();if(name==='calendar'){if(!calendarMonthManuallyChanged&&/^\d{4}-\d{2}-\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);renderCalendar();}if(name==='table')renderTable();if(name==='transfers')renderTransfers();if(name==='finance')renderFinance();if(name==='academy'&&window.TFAcademy)window.TFAcademy.render();if(name==='staff'&&window.TFStaff)window.TFStaff.render();if(name==='save')save()}
+function tfActivePageName(){
+ const active=document.querySelector('.page.active');
+ const id=active?String(active.id||''):'';
+ return id.indexOf('page-')===0?id.slice(5):'home';
+}
+function tfSyncBackButton(){
+ const button=$('tfBackButton');
+ if(!button)return;
+ const isHome=tfActivePageName()==='home';
+ button.hidden=isHome;
+ button.setAttribute('aria-hidden',isHome?'true':'false');
+}
+function tfHandleBackNavigation(){
+ const current=tfActivePageName();
+ if(current==='home')return false;
+ const navState=window.history&&window.history.state;
+ if(navState&&navState.tfAppNavigation===true&&window.history.length>1&&typeof window.history.back==='function'){
+  window.history.back();
+  return true;
+ }
+ showPage('home',{fromHistory:true});
+ return true;
+}
+function tfInitBackNavigation(){
+ if(window.history&&typeof window.history.replaceState==='function'){
+  const currentState=window.history.state;
+  if(!currentState||currentState.tfAppNavigation!==true||!currentState.tfPage){
+   window.history.replaceState({tfAppNavigation:true,tfPage:tfActivePageName()},'',window.location.href);
+  }
+ }
+ const button=$('tfBackButton');
+ if(button)button.addEventListener('click',function(event){
+  if(event&&typeof event.preventDefault==='function')event.preventDefault();
+  tfHandleBackNavigation();
+ });
+ window.addEventListener('popstate',function(event){
+  const entry=event&&event.state;
+  let nextPage=entry&&entry.tfAppNavigation===true?String(entry.tfPage||'home'):'home';
+  if(!$('page-'+nextPage))nextPage='home';
+  showPage(nextPage,{fromHistory:true});
+ });
+ tfSyncBackButton();
+}
+function showPage(name,options){
+ options=options||{};
+ name=String(name||'home');
+ const currentName=tfActivePageName();
+ if(currentName!==name&&!options.fromHistory&&window.history&&typeof window.history.pushState==='function'){
+  try{
+   window.history.pushState({tfAppNavigation:true,tfPage:name},'','#tf-page-'+encodeURIComponent(name));
+  }catch(error){
+   console.warn('TacticForge: page history could not be updated.',error);
+  }
+ }
+ if(typeof window.TFClosePlayerProfile==='function')window.TFClosePlayerProfile(false);
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));
+ document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ window.scrollTo(0,0);
+ var mainScroll=document.querySelector('.layout main');
+ if(mainScroll)mainScroll.scrollTop=0;
+ if(name==='clubs')renderClubs();
+ if(name==='squad')renderPlayers();
+ if(name==='training')renderTraining();
+ if(name==='calendar'){
+  if(!calendarMonthManuallyChanged&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(state.date||'')))calendarMonth=String(state.date).slice(0,7);
+  renderCalendar();
+ }
+ if(name==='table')renderTable();
+ if(name==='transfers')renderTransfers();
+ if(name==='finance')renderFinance();
+ if(name==='academy'&&window.TFAcademy)window.TFAcademy.render();
+ if(name==='staff'&&window.TFStaff)window.TFStaff.render();
+ if(name==='save')save();
+ tfSyncBackButton();
+ return true;
+}
+window.TFHandleBackNavigation=tfHandleBackNavigation;
+
 function initSelects(){for(const l of W.leagues){let opt=document.createElement('option');opt.value=l.id;opt.textContent=l.name+' · '+l.country;$('leagueFilter').append(opt.cloneNode(true));$('tableLeague').append(opt.cloneNode(true));}let european=document.createElement('option');european.value='uefa-pool';european.textContent='Континентальные участники';$('leagueFilter').append(european);$('tableLeague').value='eng-pl'}
 function renderHome(){
   const club=myClub();
@@ -3723,7 +3800,7 @@ if(tfTopNextDayButton){
   });
 }
 $('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('calendarCompetitionFilter').onchange=()=>{calendarSelectedDate='';renderCalendar()};document.querySelectorAll('[data-table-view]').forEach(button=>{button.addEventListener('click',()=>setTableView(button.dataset.tableView));button.addEventListener('keydown',handleTableTabKeydown)});$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;$('financeWorldSearch').oninput=tfClubFinanceRenderWorld;$('financeWorldSort').onchange=tfClubFinanceRenderWorld;$('financeWorldFilter').onchange=tfClubFinanceRenderWorld;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('currentMonth').onclick=()=>{calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');ensureClubManagerData(x);ensureWorldClubData(x);ensureLeagueScheduleState(x);ensureNationalCupState(x);ensureContinentalCupState(x);state=x;if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
-ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);save();renderAll();
+tfInitBackNavigation();ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);save();renderAll();
 // Small test surface for automated verification.
 window.TFGame={refreshHome:renderHome,refreshCompetitions:renderCompetitions,get state(){return state},getWorld:()=>W,openPlayerProfile:playerProfile,getFixtureCompetitionName:fixtureCompetitionName,getPlayer:id=>state.players.find(p=>p.id===id)||null,getWorldNews:()=>state.worldNews.slice(),recordMatchPerformance:recordMatchPerformance,ensurePlayerDynamics:ensurePlayerDynamics,advanceDay:processDay,advanceToDate:advanceToDate,nextMatch:nextMatch,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==137)errors.push(`Expected 137 clubs, got ${W.clubs.length}`);const continentalOnly=W.clubs.filter(c=>c.continentalOnly);if(continentalOnly.length!==17)errors.push(`Expected 17 European-only clubs, got ${continentalOnly.length}`);if(continentalOnly.some(c=>!state.players.some(p=>p.clubId===c.id)))errors.push('A continental-only club has no generated squad');if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');if(state.players.some(p=>p&&p.isReal===true))errors.push('Real-name player entries were not anonymised');if(!state.players.some(p=>p&&p.isScoutedStar))errors.push('Scouted player profiles were not migrated');if(window.TFAcademy&&Object.keys(state.academies||{}).length!==W.clubs.length)errors.push('Not every club has a youth academy');if(window.TFStaff&&W.clubs.some(function(club){return window.TFStaff.getMembers(club.id).length!==window.TFStaff.roles.length;}))errors.push('Every club must have a complete coaching staff');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<0||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,cups:(state.cups||[]).length,scoutedPlayers:state.players.filter(p=>p.isScoutedStar).length,date:state.date,careerLimit:'none'}}};
 })();

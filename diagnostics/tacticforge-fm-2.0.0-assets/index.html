@@ -117,9 +117,18 @@
 @media(max-width:520px){.tf-ts-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-ts-leaders{grid-template-columns:1fr}}
 @media(orientation:landscape) and (max-height:520px){.tf-tournament-stats{margin-top:8px}.tf-ts-body{padding:8px}.tf-ts-metrics>div{padding:6px}.tf-ts-leaders>section{padding:6px}}
 </style>
+<style id="tf-back-navigation-styles">
+.topmeta .tf-back-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:31px;padding:6px 10px;border:1px solid #3a5875;border-radius:8px;background:linear-gradient(145deg,#19344d,#10243a);color:#e5f0fb;font-size:10px;font-weight:900;line-height:1;white-space:nowrap;box-shadow:0 2px 7px rgba(0,0,0,.18)}
+.topmeta .tf-back-button[hidden]{display:none!important}
+.topmeta .tf-back-button:active{background:#21435e;transform:translateY(1px)}
+.topmeta .tf-back-button:focus-visible{outline:2px solid #75cbb4;outline-offset:2px}
+.tf-back-arrow{font-size:15px;font-weight:950;line-height:1}
+@media(max-width:700px){.topmeta .tf-back-button{min-width:31px;padding:6px 8px}.tf-back-label{display:none}}
+@media(orientation:landscape) and (max-height:520px){.topmeta .tf-back-button{min-height:29px;padding:5px 8px}}
+</style>
 </head>
 <body><div class="app">
-<header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span><button type="button" id="tfTopNextDay" aria-label="Следующий день">Следующий день ▶</button></div></header>
+<header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><button type="button" id="tfBackButton" class="tf-back-button" title="Назад" aria-label="Назад к предыдущему разделу" hidden><span class="tf-back-arrow" aria-hidden="true">←</span><span class="tf-back-label">Назад</span></button><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span><button type="button" id="tfTopNextDay" aria-label="Следующий день">Следующий день ▶</button></div></header>
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
 <button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="academy">🌱 Академия</button><button data-page="staff">🧑‍🏫 Тренерский штаб</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">📊 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
