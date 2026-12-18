@@ -134,7 +134,13 @@ function ensureCoachDynamics(coach,date,refreshAge){
  if(refreshAge||!Number.isFinite(Number(coach.age)))coach.age=ageAtDate(coach.birthDate,today);
  if(!coach.coachingSince||!validDate(coach.coachingSince))coach.coachingSince=yearsBefore(today,Number(coach.experience)||Math.max(0,coach.age-26));
  coach.experience=elapsedYears(coach.coachingSince,today);
- if(!coach.roleSince||!validDate(coach.roleSince))coach.roleSince=validDate(coach.contractFrom)?coach.contractFrom:coach.coachingSince;
+ const legacyInitialRole=!coach.roleTenureMigrated&&coach.source==='Сгенерированный тренерский штаб'&&validDate(coach.contractFrom)&&validDate(coach.roleSince)&&coach.roleSince===coach.contractFrom;
+ if(legacyInitialRole||!coach.roleSince||!validDate(coach.roleSince)){
+  const experience=Math.max(0,Number(coach.experience)||0);
+  const tenure=experience?Math.min(experience,Math.max(1,Math.floor(experience*(.38+random(seed+':role-tenure')*.5)))):0;
+  coach.roleSince=yearsBefore(today,tenure);
+ }
+ coach.roleTenureMigrated=true;
  coach.yearsInRole=elapsedYears(coach.roleSince,today);
  if(!coach.potential||typeof coach.potential!=='object'||Array.isArray(coach.potential))coach.potential={};
  SKILLS.forEach(function(key,index){
@@ -188,6 +194,17 @@ function averagePotential(coach){
 }
 function skillLabel(key){return SKILL_LABELS[key]||'Профиль';}
 function skillValue(coach,key){return Math.round(Number(coach&&coach.attributes&&coach.attributes[key])||0);}
+function visibleSkillKeys(coach){
+ const definition=role(coach&&coach.role);if(!coach||!definition)return[];
+ const seen=new Set(),keys=[definition.skill].concat(developmentSkills(coach.role),['coaching','motivation']);
+ return keys.filter(function(key){if(!SKILLS.includes(key)||seen.has(key))return false;seen.add(key);return true;});
+}
+function coachAttributesMarkup(coach,extraClass){
+ const keys=visibleSkillKeys(coach);
+ return'<div class="tf-staff-attributes'+(extraClass?' '+extraClass:'')+'">'+keys.map(function(key){
+  return'<span>'+skillLabel(key)+': <b>'+skillValue(coach,key)+'/100</b></span>';
+ }).join('')+'</div>';
+}
 function pushDevelopmentHistory(coach,clubId,skill,oldValue,newValue){
  if(String(clubId||'')!==String(state().managedClubId||''))return;
  pushHistory('development',coach,clubId,'Навык «'+skillLabel(skill)+'»: '+oldValue+' → '+newValue);
@@ -252,7 +269,11 @@ function ensure(target){
  });
  if(!s.staff.freeAgentPoolChecked)ensureFreeAgentPool(s);
  if(!s.staff.dynamicsInitialized){s.staff.members.concat(s.staff.freeAgents).forEach(function(coach){ensureCoachDynamics(coach,s.date);});s.staff.dynamicsInitialized=true;}
- s.staff.version=2;return s.staff;
+ if(Number(s.staff.roleHistoryVersion||0)<1){
+  s.staff.members.concat(s.staff.freeAgents).forEach(function(coach){ensureCoachDynamics(coach,s.date);});
+  s.staff.roleHistoryVersion=1;
+ }
+ s.staff.version=3;return s.staff;
 }
 function getMembers(clubId,unit){
  const s=state();ensure(s);
@@ -297,7 +318,7 @@ function hireInternal(coach,clubId,years,replaceExisting,allowAI){
  s.staff.freeAgentPoolChecked=false;
  coach.clubId=String(clubId);coach.clubName=club.name;coach.status='employed';
  coach.contractFrom=String(s.date||'');coach.contractUntil=addYears(s.date||'2026-07-01',clamp(Number(years)||2,1,3));
- coach.weeklyWage=salary;coach.unit=definition.unit;coach.squad=definition.squad;coach.roleSince=String(s.date||'');
+ coach.weeklyWage=salary;coach.unit=definition.unit;coach.squad=definition.squad;coach.roleSince=String(s.date||'');coach.roleTenureMigrated=true;coach.yearsInRole=0;
  coach.roleLabel=definition.label;coach.morale=clamp((Number(coach.morale)||55)+8,25,95);coach.attributes=coach.attributes||{};coach.attributes.motivation=coach.morale;
  coach.rating=roleRating(coach,coach.role);coach.qualification=qualification(definition,coach.rating);coach.availableSince='';
  s.staff.members.push(coach);
@@ -502,7 +523,7 @@ function render(){
  setText('staffClubTitle',club.name);setText('staffCount',stats.total+' / '+stats.required);
  setText('staffFirstTeamCount',stats.firstTeam);setText('staffAcademyCount',stats.academy);
  setText('staffAverageRating',stats.averageRating+'/100');setText('staffPayroll',money(stats.weeklyPayroll)+' / нед.');
- setText('staffFreeCount',stats.freeAgents+' свободных');
+ setText('staffFreeCount',stats.freeAgents+' свободных тренеров в мире');
  const notice=doc.getElementById('staffNotice');
  if(notice)notice.textContent=managed?'Тренеры развиваются по игровым неделям: навыки, мотивация, репутация и опыт меняются от результатов клуба и карьеры. Можно продлевать контракты и приглашать свободных специалистов.':'Просмотр штаба другого клуба. Подписание, увольнение и продление доступны только в твоём клубе.';
  const manager=doc.getElementById('staffManager');if(manager)manager.innerHTML=managerMarkup(club.id);
@@ -518,7 +539,7 @@ function render(){
    const definition=role(coach.role),rating=roleRating(coach,coach.role);
    return'<article class="tf-staff-card"><div class="tf-staff-card-head"><div><span class="tf-staff-role">'+esc(coach.roleLabel||definition.label)+'</span><strong>'+esc(coach.name)+'</strong><small>'+Number(coach.age)+' лет · '+esc(coach.nationality)+' · стаж '+Number(coach.experience)+' лет</small></div><b class="tf-staff-rating">'+rating+'<small>/100</small></b></div>'+
     '<div class="tf-staff-meta"><span>'+esc(coach.qualification||'Лицензия не указана')+'</span><span>'+esc(coach.squad||'Первая команда')+'</span></div>'+
-    '<div class="tf-staff-attributes"><span>'+skillLabel(definition.skill)+': <b>'+skillValue(coach,definition.skill)+'/100</b></span><span>'+skillLabel(developmentSkills(coach.role)[0])+': <b>'+skillValue(coach,developmentSkills(coach.role)[0])+'/100</b></span><span>Тренерская работа: <b>'+skillValue(coach,'coaching')+'/100</b></span><span>Мотивация: <b>'+Math.round(Number(coach.morale)||0)+'/100</b></span></div>'+
+    coachAttributesMarkup(coach)+
     '<div class="tf-staff-attributes tf-staff-dynamics"><span>Потенциал роли: <b>'+averagePotential(coach)+'/100</b></span><span>Репутация: <b>'+Math.round(Number(coach.reputation)||0)+'/100</b></span><span>Профессионализм: <b>'+Math.round(Number(coach.professionalism)||0)+'/100</b></span><span>Адаптивность: <b>'+Math.round(Number(coach.adaptability)||0)+'/100</b></span><span>Опыт в роли: <b>'+Math.round(Number(coach.yearsInRole)||0)+' лет</b></span></div>'+
     '<div class="tf-staff-contract"><span>'+esc(contractStatus(coach))+'</span><b>'+money(coach.weeklyWage)+' / нед.</b></div>'+
     (managed?'<div class="tf-staff-actions"><button type="button" class="secondary" data-staff-renew="'+esc(coach.id)+'">Продлить на год</button><button type="button" class="danger" data-staff-fire="'+esc(coach.id)+'">Уволить</button></div>':'')+'</article>';
@@ -534,7 +555,8 @@ function render(){
    const rating=roleRating(coach,coach.role),definition=role(coach.role);
    return'<article class="tf-staff-card tf-staff-free-card"><div class="tf-staff-card-head"><div><span class="tf-staff-role">Свободный агент · '+esc(definition.label)+'</span><strong>'+esc(coach.name)+'</strong><small>'+Number(coach.age)+' лет · '+esc(coach.nationality)+' · стаж '+Number(coach.experience)+' лет</small></div><b class="tf-staff-rating">'+rating+'<small>/100</small></b></div>'+
     '<div class="tf-staff-meta"><span>'+esc(coach.qualification)+'</span><span>Профиль: '+rating+'/100</span></div>'+
-    '<div class="tf-staff-attributes"><span>'+skillLabel(definition.skill)+': <b>'+skillValue(coach,definition.skill)+'/100</b></span><span>Потенциал роли: <b>'+averagePotential(coach)+'/100</b></span><span>Репутация: <b>'+Math.round(Number(coach.reputation)||0)+'/100</b></span><span>Мотивация: <b>'+Math.round(Number(coach.morale)||0)+'/100</b></span></div>'+
+    coachAttributesMarkup(coach)+
+    '<div class="tf-staff-attributes"><span>Потенциал роли: <b>'+averagePotential(coach)+'/100</b></span><span>Репутация: <b>'+Math.round(Number(coach.reputation)||0)+'/100</b></span></div>'+
     '<div class="tf-staff-contract"><span>Запрашиваемая зарплата</span><b>'+money(coach.weeklyWage)+' / нед.</b></div>'+
     '<button type="button" class="tf-staff-hire" data-staff-hire="'+esc(coach.id)+'" '+(!managed?'disabled':'')+'>Предложить контракт</button></article>';
   }).join('')||'<div class="tf-staff-empty">Подходящих свободных тренеров не найдено.</div>';
@@ -571,6 +593,6 @@ global.TFStaff={
  weeklyPayroll:weeklyPayroll,monthlyPayroll:monthlyPayroll,payrollCap:payrollCap,
  trainingModifier:trainingModifier,academyTrainingModifier:academyTrainingModifier,
  processWeeklyDevelopment:processWeeklyDevelopment,performanceSignal:performanceSignal,averagePotential:averagePotential,
- summary:summary,get roles(){return ROLES.slice();},get state(){return state().staff;}
+ summary:summary,visibleSkillKeys:visibleSkillKeys,get roles(){return ROLES.slice();},get state(){return state().staff;}
 };
 })(window);

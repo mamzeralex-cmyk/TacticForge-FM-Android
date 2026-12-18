@@ -29,6 +29,13 @@ for(const club of world.clubs){
 const managed=world.clubs[0],initial=staff.getMembers(managed.id),free=staff.getFreeAgents('assistant')[0];
 assert(free,'A free assistant coach must be available.');
 assert(Object.keys(free.potential||{}).length===12,'All coaches need a per-skill potential profile.');
+assert(staff.visibleSkillKeys(free).length===new Set(staff.visibleSkillKeys(free)).size,'Displayed coaching attributes must never repeat.');
+assert(staff.getMembers(managed.id).every(c=>c.yearsInRole>0&&c.yearsInRole<=c.experience),'Existing club staff must inherit a realistic previous role tenure.');
+const legacyCoach=staff.getMembers(managed.id).find(c=>c.role==='assistant');
+legacyCoach.roleTenureMigrated=false;legacyCoach.roleSince=legacyCoach.contractFrom;legacyCoach.yearsInRole=0;
+state.staff.roleHistoryVersion=0;staff.ensure();
+assert(legacyCoach.yearsInRole>0&&legacyCoach.yearsInRole<=legacyCoach.experience,'Legacy coach role history must migrate from prior career experience.');
+assert(staff.visibleSkillKeys(legacyCoach).length===new Set(staff.visibleSkillKeys(legacyCoach)).size,'Assistant must not display coaching ability twice.');
 assert(Number.isFinite(free.birthDate&&Date.parse(free.birthDate)),'A coach needs a stable birth date for aging.');
 assert(Number.isFinite(Number(free.professionalism))&&Number.isFinite(Number(free.adaptability)),'Dynamic personality attributes must be initialized.');
 assert.equal(staff.hire(free.id,managed.id,2,false),false,'A filled position must not be overwritten without explicit replacement.');
@@ -41,6 +48,9 @@ const newAssistant=staff.getMembers(managed.id).find(c=>c.role==='assistant');
 assert.equal(newAssistant.id,free.id,'The selected candidate must join the managed club.');
 staff.ensure();assert(!state.staff.freeAgents.some(c=>c.id===free.id),'Hiring must not recreate the same coach as a free agent.');
 assert(newAssistant.contractUntil>'2027-01-01','The new contract must have a future end date.');
+assert.equal(newAssistant.yearsInRole,0,'A newly appointed coach must start with zero years in the new role.');
+assert.equal(newAssistant.roleTenureMigrated,true,'New appointments must be protected from legacy role-tenure migration.');
+staff.ensure();assert.equal(newAssistant.yearsInRole,0,'A newly appointed coach must retain zero role tenure after migration.');
 assert(staff.weeklyPayroll(managed.id)>0&&staff.monthlyPayroll(managed.id)>0,'Coach wages must be included in the payroll model.');
 assert(staff.trainingModifier(managed.id,'attacking')>=.9&&staff.trainingModifier(managed.id,'attacking')<=1.1,'First-team coaches must affect training in a bounded range.');
 assert(staff.academyTrainingModifier(managed.id,17)>=.9&&staff.academyTrainingModifier(managed.id,17)<=1.1,'Age-group coaches must affect youth development in a bounded range.');
@@ -115,6 +125,7 @@ for(let d=new Date('2027-07-12T12:00:00Z');d<=new Date('2027-09-06T12:00:00Z');d
  const date=d.toISOString().slice(0,10);state.date=date;staff.processDay(date);
 }
 assert(Number(moraleCoach.morale)<moraleBefore,'Poor team performance must reduce staff morale over time.');
+assert(state.staff.freeAgents.filter(c=>c.status==='free').length>=96,'The worldwide free-agent market must replenish after hiring, dismissal, and retirement.');
 const careerIds=state.staff.members.concat(state.staff.freeAgents,state.staff.retired).map(c=>c.id);
 assert.equal(new Set(careerIds).size,careerIds.length,'Coach IDs must remain unique across active, free-agent, and retired states.');
 
