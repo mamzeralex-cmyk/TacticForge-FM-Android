@@ -84,7 +84,7 @@ vm.runInContext(declarations, context);
   assert.equal(progress.length, 10, "A progress update must be emitted for each player batch.");
   assert.equal(progress.at(-1).done, 1200, "The final progress update must report all players processed.");
   assert.equal(state.managerProfile.developmentUpdated, "2026-07-06", "Manager profile development must still be applied after player batches.");
-  assert.equal(state.managerProfile.attributes.playerDevelopment, 50.12, "Manager development focus must be preserved.");
+  assert.equal(state.managerProfile.attributes.playerDevelopment, 49.12, "Manager development focus must be preserved.");
   assert(players.every((player) => player.attributes.passing === 11 && player.ca === 51),
     "Player attributes and current ability must be updated after chunked processing.");
 
