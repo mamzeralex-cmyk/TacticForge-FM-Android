@@ -211,7 +211,7 @@ function simulateAICompetitionPlayerRows(target,match,homeGoals,awayGoals){
   }
   const result=goals>conceded?1:goals<conceded?-1:0;
   rows.forEach(p=>{const variation=(hash(String(match.id)+':'+side+':rating:'+p.playerId)%900)/1000-.45;
-   p.rating=Math.max(4.5,Math.min(10,Number((6.15+(result>0?.35:result<0?-.2:0)+p.goals*.48+p.assists*.24+variation).toFixed(1)));});
+   p.rating=Math.max(4.5,Math.min(10,Number((6.15+(result>0?.35:result<0?-.2:0)+p.goals*.48+p.assists*.24+variation).toFixed(1))));});
   return rows;
  }
  return sideRows(match.homeId,Number(homeGoals)||0,Number(awayGoals)||0,'home')
