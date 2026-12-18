@@ -54,6 +54,16 @@ const rival = [
   { id: 'r-mf', name: 'Rival Creator', clubId: 'rival', group: 'MF', ca: 79 },
   { id: 'r-df', name: 'Rival Defender', clubId: 'rival', group: 'DF', ca: 77 }
 ];
+for (const clubId of ['managed', 'rival']) {
+  const roster = clubId === 'managed' ? managed : rival;
+  for (let i = 0; i < 12; i += 1) {
+    const groups = ['GK', 'DF', 'MF', 'FW'];
+    roster.push({
+      id: clubId + '-extra-' + i, name: clubId + ' Extra ' + i,
+      clubId, group: groups[i % groups.length], ca: 58 + i
+    });
+  }
+}
 const third = [], fourth = [];
 for (const clubId of ['third', 'fourth']) {
   for (let i = 0; i < 15; i += 1) {
