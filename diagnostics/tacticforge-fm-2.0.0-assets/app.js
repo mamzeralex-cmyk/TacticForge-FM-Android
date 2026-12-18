@@ -716,7 +716,7 @@ function tfClubFinanceSettleWorldMonth(month){
     const staffCosts=Math.round(profile.annualRevenue*.16/12),operations=Math.round(profile.annualRevenue*.34/12);
     const amortization=Math.round(Math.min(profile.squadMarketValue*.07,profile.annualRevenue*.12)/12);
     const interest=Math.round(Math.max(0,Number(account.debtBalance)||0)*.055/12);
-    const academyCosts=window.TFAcademy?window.TFAcademy.monthlyCost(club.id,month):0;
+    const academyCosts=typeof window!=='undefined'&&window.TFAcademy?window.TFAcademy.monthlyCost(club.id,month):0;
     const expenses=wages+staffCosts+operations+amortization+interest+academyCosts,net=revenue-expenses;
     const cashBefore=Math.round(Number(account.cashBalance)||0),debtBefore=Math.round(Number(account.debtBalance)||0);
     let cashAfter=cashBefore+net,debtAfter=debtBefore;
@@ -847,7 +847,7 @@ function financeSettleMonth(month){
   const operations=Math.round(profile.annualRevenue*.34/12);
   const amortization=Math.round(Math.min(profile.squadMarketValue*.07,profile.annualRevenue*.12)/12);
   const interest=Math.round(debtBefore*.055/12);
-  const academyCosts=window.TFAcademy?window.TFAcademy.monthlyCost(club.id,month):0;
+  const academyCosts=typeof window!=='undefined'&&window.TFAcademy?window.TFAcademy.monthlyCost(club.id,month):0;
   const expenses=wages+staffCosts+operations+amortization+interest+academyCosts;
   const net=revenue-expenses;
   const balanceBefore=Math.round(Number(state.cash)||0);
