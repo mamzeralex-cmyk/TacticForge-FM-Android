@@ -21,6 +21,12 @@
     value.setUTCDate(value.getUTCDate() + 1);
     return value.toISOString().slice(0, 10);
   };
+  const addDays = (date, days) => {
+    const value = new Date(String(date || '').slice(0, 10) + 'T12:00:00Z');
+    if (Number.isNaN(value.getTime())) return String(date || '');
+    value.setUTCDate(value.getUTCDate() + Math.max(0, Math.round(Number(days) || 0)));
+    return value.toISOString().slice(0, 10);
+  };
   const hash = (value) => {
     let result = 2166136261;
     const text = String(value);
@@ -31,6 +37,8 @@
   };
 
   let activeFilter = 'all';
+  let activeCategory = 'all';
+  let searchQuery = '';
   let selectedId = null;
   let lastRenderedUnread = -1;
   let pendingWelcomeNotification = false;
@@ -66,6 +74,7 @@
   function addMessage(state, data) {
     if (!Array.isArray(state.tfInbox)) state.tfInbox = [];
     state.tfInboxSeq = (Number(state.tfInboxSeq) || 0) + 1;
+    const requiresAction = data.requiresAction !== false;
     const message = {
       id: `tf-msg-${state.date}-${state.tfInboxSeq}`,
       date: state.date,
@@ -76,8 +85,19 @@
       body: data.body || '',
       personId: data.personId || null,
       targetPlayerId: data.targetPlayerId || null,
+      transferOfferId: data.transferOfferId || null,
+      relatedPage: data.relatedPage || null,
+      sourceId: data.sourceId || null,
+      category: data.category || categoryForMessage(data),
       priority: data.priority || 'normal',
-      requiresAction: data.requiresAction !== false,
+      requiresAction,
+      responseDueDate: data.responseDueDate || (requiresAction ? addDays(state.date, data.responseDays || (data.priority === 'high' ? 5 : 7)) : ''),
+      taskStatus: requiresAction ? 'pending' : 'none',
+      starred: Boolean(data.starred),
+      archived: Boolean(data.archived),
+      promiseId: data.promiseId || null,
+      createdPromiseId: null,
+      isPromiseReminder: Boolean(data.isPromiseReminder),
       unread: true,
       repliedAt: null,
       selectedReply: null,
@@ -137,7 +157,7 @@
       body: 'На старте мы хотим согласовать рабочие приоритеты. Оцените сильные и слабые стороны состава, определите основной стиль игры и подготовьте план развития команды. Отдельно просим уделить внимание атмосфере в раздевалке и перспективным молодым футболистам. Какой курс вы выбираете?',
       options: [
         { label: 'Сделать упор на результат', reply: 'Главный приоритет — конкурентоспособная команда и результат в каждом матче. При этом будем сохранять разумный баланс развития.', effect: { relationship: 3, board: 4, reputation: 2 } },
-        { label: 'Баланс результата и развития', reply: 'Будем строить устойчивую команду: добиваться результата, развивать игроков и постепенно усиливать состав.', effect: { relationship: 4, board: 3, reputation: 2 } },
+        { label: 'Баланс результата и развития', reply: 'Будем строить устойчивую команду: добиваться результата, развивать игроков и постепенно усиливать состав.', effect: { relationship: 4, board: 3, reputation: 2 }, promise: { title: 'Представить руководству план работы команды', dueDays: 21, category: 'management', kind: 'board-plan' } },
         { label: 'Приоритет — молодые игроки', reply: 'Хочу уделить особое внимание развитию молодых футболистов и формированию команды на перспективу.', effect: { relationship: 2, board: 1, reputation: 3 } }
       ]
     });
@@ -150,8 +170,19 @@
     const state = currentState();
     if (!state) return null;
     if (!Array.isArray(state.tfInbox)) state.tfInbox = [];
+    if (!Array.isArray(state.tfInboxPromises)) state.tfInboxPromises = [];
     socialData(state);
     if (!Number.isInteger(Number(state.tfInboxSeq))) state.tfInboxSeq = state.tfInbox.length;
+    state.tfInbox.forEach((message) => {
+      if (!message || typeof message !== 'object') return;
+      if (!message.category) message.category = categoryForMessage(message);
+      if (typeof message.starred !== 'boolean') message.starred = false;
+      if (typeof message.archived !== 'boolean') message.archived = false;
+      if (!message.responseDueDate && message.requiresAction && !message.repliedAt) message.responseDueDate = addDays(message.date || state.date, 7);
+      if (message.repliedAt) message.taskStatus = 'completed';
+      else if (message.requiresAction && message.responseDueDate && String(state.date) > String(message.responseDueDate)) message.taskStatus = 'overdue';
+      else if (message.requiresAction) message.taskStatus = 'pending';
+    });
     let seededNow = false;
     if (!state.tfInboxInitialized && !waitingForNewCareerSetup()) {
       // The first inbox is seeded only after the player has selected the actual club.
@@ -159,9 +190,10 @@
       seededNow = true;
     }
     if (!state.tfInboxLastDate) state.tfInboxLastDate = state.date;
-    if (seededNow) {
+    const externalMessagesAdded = syncExternalTransferMessages(state);
+    if (seededNow || externalMessagesAdded) {
       game.save();
-      pendingWelcomeNotification = true;
+      if (seededNow) pendingWelcomeNotification = true;
     }
     return state;
   }
@@ -185,7 +217,7 @@
         subject: 'Хочу обсудить свою роль',
         body: `${player.name}: Тренер, я хотел бы поговорить о своей роли в команде. Мне важно понимать, на что мне обратить внимание и как заслужить больше доверия.`,
         options: [
-          { label: 'Обещать шанс', reply: 'Я вижу твои старания. Продолжай работать, и я обязательно дам тебе возможность проявить себя.', effect: { relationship: 5, morale: 7, reputation: 1 } },
+          { label: 'Обещать шанс', reply: 'Я вижу твои старания. Продолжай работать, и я обязательно дам тебе возможность проявить себя.', effect: { relationship: 5, morale: 7, reputation: 1 }, promise: { title: 'Вернуться к разговору об игровой роли', dueDays: 14, category: 'players', kind: 'player-role-review' } },
           { label: 'Поставить конкретные задачи', reply: 'Сосредоточься на тренировках и выполнении тактических задач. Вернёмся к разговору позже.', effect: { relationship: 2, morale: 3, reputation: 1 } },
           { label: 'Жёстко обозначить конкуренцию', reply: 'В команде высокая конкуренция. Никто не получит место только по просьбе.', effect: { relationship: -3, morale: -5, reputation: 0 } }
         ]
@@ -246,6 +278,7 @@
         ]
       },
       {
+        type: 'medical',
         sender: 'Медицинский штаб', role: 'Медицинский отдел', subject: 'Рекомендации по восстановлению',
         body: 'Напоминаем, что нагрузку команды важно планировать разумно. Предлагаем регулярно оценивать усталость футболистов и не перегружать игроков дополнительной работой.',
         options: [
@@ -336,13 +369,232 @@
       match.date === date && match.played && (match.homeId === state.managedClubId || match.awayId === state.managedClubId)
     );
     fixtures.forEach((match) => addMatchMessage(state, match));
-
     const roll = hash(`${date}:${state.managedClubId}:inbox`) % 100;
     if (roll < 3) addPlayerConversation(state, date);
     else if (roll < 6) addStaffMessage(state, date);
     else if (roll < 8) addBoardMessage(state);
     else if (roll < 11) addScoutMessage(state, date);
     else if (roll < 13) addRivalMessage(state, date);
+    processManagerPromises(state, date);
+    refreshMessageTaskStatuses(state, date);
+    syncExternalTransferMessages(state);
+  }
+
+  const CATEGORY_LABELS = {
+    all: 'Все категории',
+    management: 'Руководство',
+    players: 'Игроки',
+    staff: 'Тренерский штаб',
+    medical: 'Медицина',
+    scouting: 'Скаутинг',
+    transfers: 'Трансферы',
+    other: 'Другие'
+  };
+
+  function categoryForMessage(message) {
+    const allowed = Object.keys(CATEGORY_LABELS);
+    const explicit = String(message && message.category || '').toLowerCase();
+    if (explicit && allowed.includes(explicit) && explicit !== 'all') return explicit;
+    const type = String(message && message.type || '').toLowerCase();
+    if (type === 'medical') return 'medical';
+    if (type === 'transfer') return 'transfers';
+    if (type === 'player') return 'players';
+    if (type === 'club') return 'management';
+    if (type === 'scout') return 'scouting';
+    if (type === 'staff') {
+      const text = [message.sender, message.role, message.subject, message.body].join(' ').toLowerCase();
+      return /(медицин|восстанов|травм|физиотерап)/i.test(text) ? 'medical' : 'staff';
+    }
+    return 'other';
+  }
+
+  function refreshMessageTaskStatuses(state, date) {
+    (state.tfInbox || []).forEach((message) => {
+      if (!message || !message.requiresAction) return;
+      if (message.repliedAt) message.taskStatus = 'completed';
+      else if (message.responseDueDate && String(date) > String(message.responseDueDate)) message.taskStatus = 'overdue';
+      else message.taskStatus = 'pending';
+    });
+  }
+
+  function createManagerPromise(state, message, data) {
+    if (!data || !message || message.createdPromiseId) return null;
+    if (!Array.isArray(state.tfInboxPromises)) state.tfInboxPromises = [];
+    const dueDays = Math.max(2, Math.min(90, Math.round(Number(data.dueDays) || 14)));
+    const promise = {
+      id: 'tf-promise-' + message.id,
+      kind: String(data.kind || 'manager-follow-up'),
+      title: String(data.title || 'Вернуться к договорённости'),
+      category: data.category || categoryForMessage(message),
+      playerId: message.personId || message.targetPlayerId || null,
+      sender: message.sender,
+      sourceMessageId: message.id,
+      createdAt: state.date,
+      dueDate: addDays(state.date, dueDays),
+      status: 'pending',
+      reminderSentAt: '',
+      extensionCount: 0
+    };
+    state.tfInboxPromises.push(promise);
+    message.createdPromiseId = promise.id;
+    return promise;
+  }
+
+  function resolvePromiseAction(state, message, action, extendDays) {
+    if (!message || !message.promiseId || !Array.isArray(state.tfInboxPromises)) return false;
+    const promise = state.tfInboxPromises.find((item) => item.id === message.promiseId);
+    if (!promise || promise.status === 'completed') return false;
+    if (action === 'complete') {
+      promise.status = 'completed';
+      promise.completedAt = state.date;
+      promise.reminderSentAt = '';
+      return true;
+    }
+    if (action === 'extend' && Number(promise.extensionCount) < 2) {
+      promise.extensionCount = (Number(promise.extensionCount) || 0) + 1;
+      promise.status = 'pending';
+      promise.dueDate = addDays(state.date, Math.max(3, Math.min(21, Number(extendDays) || 7)));
+      promise.reminderSentAt = '';
+      return true;
+    }
+    return false;
+  }
+
+  function processManagerPromises(state, date) {
+    if (!Array.isArray(state.tfInboxPromises)) state.tfInboxPromises = [];
+    state.tfInboxPromises.forEach((promise) => {
+      if (!promise || promise.status !== 'pending' || promise.reminderSentAt || String(date) < String(promise.dueDate)) return;
+      const player = promise.playerId && (state.players || []).find((item) => item.id === promise.playerId);
+      const isPlayerPromise = promise.category === 'players' || promise.category === 'medical';
+      const options = [
+        { label: 'Обещание выполнено', reply: 'Я выполнил договорённость: ' + promise.title + '. Прошу зафиксировать результат.', effect: { relationship: 2, morale: 3, board: 2, reputation: 1 }, promiseAction: 'complete' }
+      ];
+      if (Number(promise.extensionCount) < 2) options.push({
+        label: 'Нужно ещё время',
+        reply: 'Мне нужно немного больше времени. Я не снимаю с себя обязательство и вернусь к нему в ближайшее время.',
+        effect: { relationship: -1, morale: -1, board: -1 },
+        promiseAction: 'extend',
+        extendDays: 7
+      });
+      const reminder = addMessage(state, {
+        type: isPlayerPromise ? 'player' : 'club',
+        category: promise.category,
+        sender: isPlayerPromise ? (player ? player.name : promise.sender || 'Футболист') : 'Совет директоров',
+        role: 'Контроль договорённости',
+        subject: 'Срок договорённости: ' + promise.title,
+        body: 'Ранее вы взяли на себя обязательство: «' + promise.title + '». Срок наступил. Отметьте выполнение или перенесите срок, чтобы договорённость оставалась под контролем.',
+        personId: promise.playerId || null,
+        priority: 'high',
+        responseDays: 5,
+        requiresAction: true,
+        promiseId: promise.id,
+        isPromiseReminder: true,
+        options
+      });
+      reminder.date = date;
+      reminder.responseDueDate = addDays(date, 5);
+      promise.status = 'overdue';
+      promise.reminderSentAt = date;
+    });
+  }
+
+  function formatInboxMoney(value) {
+    const amount = Math.round(Number(value) || 0);
+    return amount > 0 ? amount.toLocaleString('ru-RU') + ' €' : 'без трансферной суммы';
+  }
+
+  function syncExternalTransferMessages(state) {
+    if (!state || !Array.isArray(state.tfInbox)) return false;
+    if (!Array.isArray(state.transferOffers)) state.transferOffers = [];
+    if (!Array.isArray(state.transferLog)) state.transferLog = [];
+    let changed = false;
+    const managedId = String(state.managedClubId || '');
+    state.transferOffers.forEach((offer, index) => {
+      if (!offer || offer.status !== 'incoming' || String(offer.toClubId || '') !== managedId) return;
+      const sourceId = 'transfer-offer:' + String(offer.id || (offer.playerId + ':' + offer.date + ':' + index));
+      if (state.tfInbox.some((message) => message.sourceId === sourceId)) return;
+      const player = (state.players || []).find((item) => item.id === offer.playerId);
+      const playerName = offer.playerName || (player && player.name) || 'Футболист';
+      const message = addMessage(state, {
+        type: 'transfer',
+        category: 'transfers',
+        sender: offer.fromClub || 'Другой клуб',
+        role: 'Входящее трансферное предложение',
+        subject: 'Предложение по игроку: ' + playerName,
+        body: (offer.fromClub || 'Другой клуб') + ' направил официальное предложение за ' + playerName + ' на сумму ' + formatInboxMoney(offer.fee) + '. Откройте трансферный центр, чтобы изучить условия и принять решение.',
+        priority: 'high',
+        requiresAction: false,
+        responseDays: 0,
+        transferOfferId: offer.id || null,
+        targetPlayerId: offer.playerId || null,
+        relatedPage: 'transfers',
+        sourceId
+      });
+      message.date = offer.date || state.date;
+      changed = true;
+    });
+
+    if (!Number.isInteger(state.tfInboxTransferLogCursor)) state.tfInboxTransferLogCursor = state.transferLog.length;
+    const start = Math.max(0, Math.min(state.transferLog.length, state.tfInboxTransferLogCursor));
+    const club = getClub(state);
+    state.transferLog.slice(start).forEach((item) => {
+      if (!item) return;
+      const involvesManagedClub = String(item.fromClubId || '') === managedId ||
+        String(item.toClubId || '') === managedId ||
+        Boolean(club && (item.from === club.name || item.to === club.name));
+      if (!involvesManagedClub) return;
+      const sourceId = 'transfer-log:' + [item.date, item.playerId || item.player, item.type, item.fromClubId, item.toClubId].join(':');
+      if (state.tfInbox.some((message) => message.sourceId === sourceId)) return;
+      const departed = String(item.fromClubId || '') === managedId || Boolean(club && item.from === club.name);
+      const message = addMessage(state, {
+        type: 'transfer',
+        category: 'transfers',
+        sender: 'Трансферный отдел',
+        role: 'Завершённая трансферная операция',
+        subject: (departed ? 'Игрок покинул клуб: ' : 'Новое приобретение: ') + (item.player || 'Футболист'),
+        body: (item.player || 'Футболист') + ': ' + (item.from || 'Неизвестный клуб') + ' → ' + (item.to || 'Неизвестный клуб') + '. Тип операции: ' + (item.type || 'Трансфер') + '. Сумма: ' + formatInboxMoney(item.fee) + '.',
+        requiresAction: false,
+        relatedPage: 'transfers',
+        sourceId
+      });
+      message.date = item.date || state.date;
+      changed = true;
+    });
+    state.tfInboxTransferLogCursor = state.transferLog.length;
+    return changed;
+  }
+
+  function visibleMessages(state, filter, category, query) {
+    const folder = filter || 'all';
+    const categoryKey = category || 'all';
+    const needle = String(query || '').trim().toLocaleLowerCase('ru-RU');
+    return (state.tfInbox || []).filter((message) => {
+      if (!message) return false;
+      if (folder === 'archive' ? !message.archived : message.archived) return false;
+      if (folder === 'unread' && !message.unread) return false;
+      if (folder === 'tasks' && (!message.requiresAction || message.repliedAt)) return false;
+      if (folder === 'important' && !message.starred) return false;
+      if (folder === 'new') {
+        const age = (Date.parse(String(state.date).slice(0, 10) + 'T12:00:00Z') - Date.parse(String(message.date).slice(0, 10) + 'T12:00:00Z')) / 86400000;
+        if (!(age >= 0 && age <= 7)) return false;
+      }
+      if (categoryKey !== 'all' && categoryForMessage(message) !== categoryKey) return false;
+      if (needle) {
+        const haystack = [message.sender, message.role, message.subject, message.body].join(' ').toLocaleLowerCase('ru-RU');
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.id).localeCompare(String(a.id)));
+  }
+
+  function setMessageFlag(messageId, flag, value) {
+    const state = ensureState();
+    const message = state && state.tfInbox.find((item) => item.id === messageId);
+    if (!message || !['starred', 'archived'].includes(flag)) return false;
+    message[flag] = typeof value === 'boolean' ? value : !message[flag];
+    game.save();
+    renderPortal();
+    return true;
   }
 
   function formatSenderKey(message) {
@@ -378,12 +630,15 @@
     return 'Понял вашу позицию. Спасибо за ответ. Будем держать связь.';
   }
 
-  function finishReply(message, replyText, effect, tone, optionLabel) {
+  function finishReply(message, replyText, effect, tone, optionLabel, promiseData, promiseAction, extendDays) {
     const state = ensureState();
     if (!state || message.repliedAt) return;
     applyEffects(state, message, effect);
+    if (promiseData) createManagerPromise(state, message, promiseData);
+    if (promiseAction) resolvePromiseAction(state, message, promiseAction, extendDays);
     message.unread = false;
     message.repliedAt = state.date;
+    message.taskStatus = 'completed';
     message.selectedReply = optionLabel || 'Собственный ответ';
     message.responses = [
       { from: 'Вы', role: 'Главный тренер', text: replyText, date: state.date },
@@ -410,11 +665,17 @@
   }
 
   const typeNames = {
-    club: 'Руководство клуба', player: 'Игроки', staff: 'Персонал', scout: 'Скаутинг', other: 'Другие клубы'
+    club: 'Руководство клуба',
+    player: 'Игроки',
+    staff: 'Тренерский штаб',
+    medical: 'Медицинский штаб',
+    scout: 'Скаутинг',
+    transfer: 'Трансферы',
+    other: 'Другие клубы'
   };
 
   function unreadCount(state) {
-    return state.tfInbox.filter((message) => message.unread).length;
+    return state.tfInbox.filter((message) => message.unread && !message.archived).length;
   }
 
   function updateBadge() {
@@ -431,38 +692,82 @@
     lastRenderedUnread = count;
   }
 
-  function passesFilter(message, state) {
-    if (activeFilter === 'unread') return message.unread;
-    if (activeFilter === 'tasks') return message.requiresAction && !message.repliedAt;
-    if (activeFilter === 'new') {
-      const age = (Date.parse(`${state.date}T12:00:00Z`) - Date.parse(`${message.date}T12:00:00Z`)) / 86400000;
-      return age >= 0 && age <= 7;
-    }
-    return true;
-  }
-
   function renderThread(message) {
-    if (!message) return '<div class="tf-inbox-empty"><b>Выберите сообщение</b><span>Здесь появятся переписка и варианты ответа.</span></div>';
-    const typeLabel = typeNames[message.type] || 'Сообщение';
-    const responses = (message.responses || []).map((reply) => `
-      <div class="tf-inbox-reply ${reply.from === 'Вы' ? 'is-manager' : ''}">
-        <div><b>${esc(reply.from)}</b><small>${esc(dateLabel(reply.date))}</small></div>
-        <p>${esc(reply.text)}</p>
-      </div>`).join('');
+    if (!message) return '<div class="tf-inbox-empty"><b>Выберите сообщение</b><span>Здесь появятся переписка, задачи и договорённости.</span></div>';
+    const state = currentState();
+    const category = categoryForMessage(message);
+    const categoryLabel = CATEGORY_LABELS[category] || typeNames[message.type] || 'Сообщение';
+    const responses = (message.responses || []).map((reply) =>
+      '<div class="tf-inbox-reply ' + (reply.from === 'Вы' ? 'is-manager' : '') + '">' +
+        '<div><b>' + esc(reply.from) + '</b><small>' + esc(dateLabel(reply.date)) + '</small></div>' +
+        '<p>' + esc(reply.text) + '</p></div>'
+    ).join('');
     const options = !message.repliedAt && message.requiresAction
-      ? `<div class="tf-inbox-answer-title">Выберите ответ</div><div class="tf-inbox-options">${message.options.map((option, index) => `<button type="button" class="tf-inbox-option" data-tf-option="${index}"><span>${esc(option.label)}</span><b>›</b></button>`).join('')}</div>
-         <div class="tf-inbox-custom"><label for="tf-inbox-custom-text">Или напишите собственный ответ</label><textarea id="tf-inbox-custom-text" maxlength="500" rows="3" placeholder="Введите ответ..." aria-label="Собственный ответ"></textarea><div class="tf-inbox-custom-foot"><small>До 500 символов</small><button type="button" class="tf-inbox-send" data-tf-send-custom>Отправить</button></div></div>`
-      : `<div class="tf-inbox-closed">Ответ отправлен${message.repliedAt ? ` · ${esc(dateLabel(message.repliedAt))}` : ''}. Решение сохранено в карьере.</div>`;
-    return `<article class="tf-inbox-thread"><div class="tf-inbox-thread-meta"><span>${esc(typeLabel)}</span><span>${esc(dateLabel(message.date))}</span></div><h3>${esc(message.subject)}</h3><div class="tf-inbox-sender"><b>${esc(message.sender)}</b><span>${esc(message.role)}</span></div><p class="tf-inbox-body">${esc(message.body)}</p>${responses ? `<div class="tf-inbox-conversation"><h4>История разговора</h4>${responses}</div>` : ''}${options}</article>`;
+      ? '<div class="tf-inbox-answer-title">Выберите решение</div><div class="tf-inbox-options">' +
+          (message.options || []).map((option, index) =>
+            '<button type="button" class="tf-inbox-option" data-tf-option="' + index + '">' +
+              '<span>' + esc(option.label) + '</span><b>›</b></button>'
+          ).join('') + '</div>' +
+          (!message.isPromiseReminder
+            ? '<div class="tf-inbox-custom"><label for="tf-inbox-custom-text">Или напишите собственный ответ</label>' +
+              '<textarea id="tf-inbox-custom-text" maxlength="500" rows="3" placeholder="Введите ответ..." aria-label="Собственный ответ"></textarea>' +
+              '<div class="tf-inbox-custom-foot"><small>До 500 символов</small><button type="button" class="tf-inbox-send" data-tf-send-custom>Отправить</button></div></div>'
+            : '')
+      : (message.repliedAt
+        ? '<div class="tf-inbox-closed">Ответ отправлен' + (message.repliedAt ? ' · ' + esc(dateLabel(message.repliedAt)) : '') + '. Решение сохранено в карьере.</div>'
+        : '<div class="tf-inbox-closed tf-inbox-note">Это уведомление. Ответ не требуется — при необходимости перейдите в связанный раздел клуба.</div>');
+    const dueMarkup = message.requiresAction && !message.repliedAt && message.responseDueDate
+      ? '<div class="tf-inbox-deadline ' + (message.taskStatus === 'overdue' ? 'is-overdue' : '') + '">' +
+          '<b>' + (message.taskStatus === 'overdue' ? 'Срок ответа пропущен' : 'Срок ответа') + '</b>' +
+          '<span>' + esc(dateLabel(message.responseDueDate)) + '</span></div>'
+      : '';
+    const createdPromise = message.createdPromiseId && state && Array.isArray(state.tfInboxPromises)
+      ? state.tfInboxPromises.find((item) => item.id === message.createdPromiseId)
+      : null;
+    const linkedPromise = message.promiseId && state && Array.isArray(state.tfInboxPromises)
+      ? state.tfInboxPromises.find((item) => item.id === message.promiseId)
+      : null;
+    const promise = linkedPromise || createdPromise;
+    const promiseMarkup = promise
+      ? '<div class="tf-inbox-promise ' + (promise.status === 'completed' ? 'is-complete' : promise.status === 'overdue' ? 'is-overdue' : '') + '">' +
+          '<b>' + (promise.status === 'completed' ? 'Договорённость выполнена' : promise.status === 'overdue' ? 'Договорённость просрочена' : 'Обещание зафиксировано') + '</b>' +
+          '<span>' + esc(promise.title) + '</span><small>Срок: ' + esc(dateLabel(promise.dueDate)) + '</small></div>'
+      : '';
+    const playerId = message.personId || message.targetPlayerId;
+    const profileLink = playerId
+      ? '<button type="button" class="tf-inbox-related" data-tf-player-profile="' + esc(playerId) + '">Открыть профиль игрока</button>'
+      : '';
+    const jumpPage = message.relatedPage || (category === 'transfers' ? 'transfers' : (category === 'medical' ? 'squad' : ''));
+    const jumpLink = jumpPage
+      ? '<button type="button" class="tf-inbox-related" data-tf-jump="' + esc(jumpPage) + '">' +
+          (jumpPage === 'transfers' ? 'Открыть трансферный центр' : jumpPage === 'squad' ? 'Открыть состав' : 'Перейти в раздел клуба') +
+        '</button>'
+      : '';
+    const threadActions =
+      '<div class="tf-inbox-thread-actions">' +
+        '<button type="button" data-tf-star="' + esc(message.id) + '" aria-pressed="' + String(Boolean(message.starred)) + '">' +
+          (message.starred ? '★ Важное' : '☆ В важное') + '</button>' +
+        '<button type="button" data-tf-archive="' + esc(message.id) + '">' +
+          (message.archived ? 'Вернуть из архива' : 'В архив') + '</button>' +
+      '</div>';
+    const links = profileLink || jumpLink ? '<div class="tf-inbox-related-links">' + profileLink + jumpLink + '</div>' : '';
+    return '<article class="tf-inbox-thread">' +
+      '<div class="tf-inbox-thread-top"><div class="tf-inbox-thread-meta"><span>' + esc(categoryLabel) + '</span><span>' + esc(dateLabel(message.date)) + '</span></div>' +
+      threadActions + '</div>' +
+      '<h3>' + esc(message.subject) + '</h3>' +
+      '<div class="tf-inbox-sender"><b>' + esc(message.sender) + '</b><span>' + esc(message.role) + '</span></div>' +
+      dueMarkup + promiseMarkup +
+      '<p class="tf-inbox-body">' + esc(message.body) + '</p>' +
+      links +
+      (responses ? '<div class="tf-inbox-conversation"><h4>История разговора</h4>' + responses + '</div>' : '') +
+      options + '</article>';
   }
 
   function renderPortal() {
     const state = ensureState();
     const page = $('#page-inbox');
     if (!state || !page) return;
-    const messages = state.tfInbox.filter((message) => passesFilter(message, state)).sort((a, b) =>
-      b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id))
-    );
+    const messages = visibleMessages(state, activeFilter, activeCategory, searchQuery);
     if (!messages.some((message) => message.id === selectedId)) selectedId = messages.length ? messages[0].id : null;
     const selected = state.tfInbox.find((message) => message.id === selectedId) || null;
     const markedRead = Boolean(selected && selected.unread);
@@ -470,40 +775,64 @@
     const social = socialData(state);
     const moraleValues = Object.values(social.playerMorale).map(Number).filter(Number.isFinite);
     const moraleAverage = moraleValues.length ? Math.round(moraleValues.reduce((sum, value) => sum + value, 0) / moraleValues.length) : 60;
+    const pendingPromises = (state.tfInboxPromises || []).filter((item) => item.status === 'pending' || item.status === 'overdue').length;
+    const overduePromises = (state.tfInboxPromises || []).filter((item) => item.status === 'overdue').length;
     const counts = {
-      all: state.tfInbox.length,
-      new: state.tfInbox.filter((message) => passesByFilter(message, state, 'new')).length,
-      unread: unreadCount(state),
-      tasks: state.tfInbox.filter((message) => message.requiresAction && !message.repliedAt).length
+      all: visibleMessages(state, 'all', 'all', '').length,
+      new: visibleMessages(state, 'new', 'all', '').length,
+      unread: visibleMessages(state, 'unread', 'all', '').length,
+      tasks: visibleMessages(state, 'tasks', 'all', '').length,
+      important: visibleMessages(state, 'important', 'all', '').length,
+      archive: visibleMessages(state, 'archive', 'all', '').length
     };
     const filters = [
-      ['all', 'Все'], ['new', 'Новые'], ['unread', 'Непрочитанные'], ['tasks', 'Требуют ответа']
+      ['all', 'Все'], ['new', 'Новые'], ['unread', 'Непрочитанные'],
+      ['tasks', 'Требуют ответа'], ['important', 'Важные'], ['archive', 'Архив']
     ];
-    page.innerHTML = `
-      <div class="tf-inbox-head"><div><div class="tf-inbox-kicker">MANAGER COMMUNICATION HUB</div><h2>Входящие сообщения</h2><p>Переписка с руководством, футболистами, тренерским штабом и скаутами.</p></div><div class="tf-inbox-head-stat"><b>${unreadCount(state)}</b><span>непрочитано</span></div></div>
-      <div class="tf-inbox-metrics"><div><small>Доверие руководства</small><b>${Math.round(social.boardConfidence)}/100</b></div><div><small>Репутация менеджера</small><b>${Math.round(social.managerReputation)}/100</b></div><div><small>Мораль игроков</small><b>${moraleAverage}/100</b></div></div>
-      <div class="tf-inbox-filters" role="tablist" aria-label="Фильтры сообщений">${filters.map(([key, label]) => `<button type="button" role="tab" aria-selected="${activeFilter === key}" class="${activeFilter === key ? 'active' : ''}" data-tf-filter="${key}">${label}<span>${counts[key]}</span></button>`).join('')}</div>
-      <div class="tf-inbox-layout"><section class="tf-inbox-list" aria-label="Список сообщений">${messages.length ? messages.map((message) => `
-        <button type="button" class="tf-inbox-row ${message.id === selectedId ? 'selected' : ''} ${message.unread ? 'unread' : ''}" data-tf-open="${esc(message.id)}">
-          <span class="tf-inbox-row-icon type-${esc(message.type)}">${message.type === 'player' ? '♟' : message.type === 'club' ? '⌂' : message.type === 'scout' ? '◎' : message.type === 'staff' ? '✚' : '⚑'}</span>
-          <span class="tf-inbox-row-main"><b>${esc(message.sender)}</b><strong>${esc(message.subject)}</strong><small>${esc(message.body.slice(0, 88))}${message.body.length > 88 ? '…' : ''}</small></span>
-          <span class="tf-inbox-row-date">${esc(dateLabel(message.date))}</span>
-          ${message.requiresAction && !message.repliedAt ? '<i class="tf-inbox-task-dot" title="Требуется ответ"></i>' : ''}
-        </button>`).join('') : '<div class="tf-inbox-empty-list">В этой папке пока нет сообщений.</div>'}</section>
-        <section class="tf-inbox-detail" aria-live="polite">${renderThread(selected)}</section></div>
-      <div class="tf-inbox-footer"><span>Ответы и отношения сохраняются внутри текущей карьеры.</span><span>Входящие · TacticForge FM</span></div>`;
+    const filterMarkup = filters.map(([key, label]) =>
+      '<button type="button" role="tab" aria-selected="' + String(activeFilter === key) + '" class="' +
+      (activeFilter === key ? 'active' : '') + '" data-tf-filter="' + key + '">' +
+      label + '<span>' + counts[key] + '</span></button>'
+    ).join('');
+    const categoryMarkup = Object.keys(CATEGORY_LABELS).map((key) =>
+      '<option value="' + key + '"' + (activeCategory === key ? ' selected' : '') + '>' + CATEGORY_LABELS[key] + '</option>'
+    ).join('');
+    const iconByType = { player: '♟', club: '⌂', scout: '◎', staff: '✚', medical: '✚', transfer: '⇄', other: '⚑' };
+    const listMarkup = messages.length ? messages.map((message) => {
+      const overdue = message.requiresAction && !message.repliedAt && message.taskStatus === 'overdue';
+      return '<button type="button" class="tf-inbox-row ' +
+        (message.id === selectedId ? 'selected ' : '') +
+        (message.unread ? 'unread ' : '') + (overdue ? 'overdue ' : '') +
+        '" data-tf-open="' + esc(message.id) + '">' +
+        '<span class="tf-inbox-row-icon type-' + esc(message.type) + '">' + (iconByType[message.type] || '⚑') + '</span>' +
+        '<span class="tf-inbox-row-main"><b>' + esc(message.sender) + '</b><strong>' +
+        (message.starred ? '<em class="tf-inbox-row-star">★</em> ' : '') + esc(message.subject) + '</strong>' +
+        '<small>' + esc(String(message.body || '').slice(0, 88)) + (String(message.body || '').length > 88 ? '…' : '') + '</small></span>' +
+        '<span class="tf-inbox-row-date">' + esc(dateLabel(message.date)) +
+        (overdue ? '<b class="tf-inbox-overdue-label">СРОК</b>' : '') + '</span>' +
+        (message.requiresAction && !message.repliedAt ? '<i class="tf-inbox-task-dot" title="Требуется ответ"></i>' : '') +
+        '</button>';
+    }).join('') : '<div class="tf-inbox-empty-list"><b>Сообщений нет</b><span>Измените папку, категорию или поисковый запрос.</span></div>';
+    page.innerHTML =
+      '<div class="tf-inbox-head"><div><div class="tf-inbox-kicker">MANAGER COMMUNICATION HUB</div><h2>Входящие сообщения</h2><p>Переписка с руководством, футболистами, штабом и другими клубами.</p></div>' +
+        '<div class="tf-inbox-head-stat"><b>' + unreadCount(state) + '</b><span>непрочитано</span></div></div>' +
+      '<div class="tf-inbox-metrics"><div><small>Доверие руководства</small><b>' + Math.round(social.boardConfidence) + '/100</b></div>' +
+        '<div><small>Репутация менеджера</small><b>' + Math.round(social.managerReputation) + '/100</b></div>' +
+        '<div><small>Мораль игроков</small><b>' + moraleAverage + '/100</b></div></div>' +
+      '<div class="tf-inbox-workload"><span><b>' + pendingPromises + '</b> активных обещаний</span>' +
+        '<span class="' + (overduePromises ? 'is-overdue' : '') + '"><b>' + overduePromises + '</b> просрочено</span></div>' +
+      '<div class="tf-inbox-tools"><input type="search" data-tf-search value="' + esc(searchQuery) + '" placeholder="Поиск по отправителю и теме..." aria-label="Поиск сообщений">' +
+        '<select data-tf-category aria-label="Категория сообщений">' + categoryMarkup + '</select></div>' +
+      '<div class="tf-inbox-filters" role="tablist" aria-label="Папки сообщений">' + filterMarkup + '</div>' +
+      '<div class="tf-inbox-layout"><section class="tf-inbox-list" aria-label="Список сообщений">' + listMarkup + '</section>' +
+        '<section class="tf-inbox-detail" aria-live="polite">' + renderThread(selected) + '</section></div>' +
+      '<div class="tf-inbox-footer"><span>Задачи, сроки и обещания сохраняются в текущей карьере.</span><span>Входящие · TacticForge FM</span></div>';
     if (markedRead) game.save();
     updateBadge();
   }
 
   function passesByFilter(message, state, filter) {
-    if (filter === 'unread') return message.unread;
-    if (filter === 'tasks') return message.requiresAction && !message.repliedAt;
-    if (filter === 'new') {
-      const age = (Date.parse(`${state.date}T12:00:00Z`) - Date.parse(`${message.date}T12:00:00Z`)) / 86400000;
-      return age >= 0 && age <= 7;
-    }
-    return true;
+    return visibleMessages(state, filter, 'all', '').some((item) => item.id === message.id);
   }
 
   function showInbox() {
@@ -586,12 +915,59 @@
     }
 
     const page = $('#page-inbox');
+    page.addEventListener('input', (event) => {
+      const target = event.target;
+      if (!target || !target.matches || !target.matches('[data-tf-search]')) return;
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      searchQuery = target.value;
+      renderPortal();
+      const restored = $('[data-tf-search]', page);
+      if (restored) {
+        restored.focus();
+        if (typeof restored.setSelectionRange === 'function') restored.setSelectionRange(start, end);
+      }
+    });
+    page.addEventListener('change', (event) => {
+      const target = event.target;
+      if (target && target.matches && target.matches('[data-tf-category]')) {
+        activeCategory = target.value || 'all';
+        selectedId = null;
+        renderPortal();
+      }
+    });
     page.addEventListener('click', (event) => {
       const filterButton = event.target.closest('[data-tf-filter]');
       if (filterButton) {
         activeFilter = filterButton.dataset.tfFilter;
         selectedId = null;
         renderPortal();
+        return;
+      }
+      const starButton = event.target.closest('[data-tf-star]');
+      if (starButton) {
+        setMessageFlag(starButton.dataset.tfStar, 'starred');
+        return;
+      }
+      const archiveButton = event.target.closest('[data-tf-archive]');
+      if (archiveButton) {
+        setMessageFlag(archiveButton.dataset.tfArchive, 'archived');
+        return;
+      }
+      const jumpButton = event.target.closest('[data-tf-jump]');
+      if (jumpButton) {
+        const destination = String(jumpButton.dataset.tfJump || '');
+        if (['squad', 'transfers', 'finance', 'academy', 'staff', 'training', 'calendar', 'table'].includes(destination)) {
+          const navButton = $('.nav button[data-page="' + destination + '"]');
+          if (navButton && typeof navButton.click === 'function') navButton.click();
+        }
+        return;
+      }
+      const profileButton = event.target.closest('[data-tf-player-profile]');
+      if (profileButton) {
+        const playerId = profileButton.dataset.tfPlayerProfile;
+        if (typeof window.TFOpenPlayerProfileFromPage === 'function') window.TFOpenPlayerProfileFromPage(playerId, 'inbox');
+        else if (typeof game.openPlayerProfile === 'function') game.openPlayerProfile(playerId);
         return;
       }
       const openButton = event.target.closest('[data-tf-open]');
@@ -607,9 +983,10 @@
         if (!message || message.repliedAt) return;
         const option = message.options[Number(optionButton.dataset.tfOption)];
         if (!option) return;
-        const tone = Number(option.effect && (option.effect.morale ?? option.effect.relationship ?? option.effect.board)) > 0 ? 1
-          : Number(option.effect && (option.effect.morale ?? option.effect.relationship ?? option.effect.board)) < 0 ? -1 : 0;
-        finishReply(message, option.reply || option.label, { ...(option.effect || {}), watch: Boolean(option.watch) }, tone, option.label);
+        const toneValue = Number(option.effect && (option.effect.morale ?? option.effect.relationship ?? option.effect.board));
+        const tone = toneValue > 0 ? 1 : toneValue < 0 ? -1 : 0;
+        finishReply(message, option.reply || option.label, { ...(option.effect || {}), watch: Boolean(option.watch) }, tone,
+          option.label, option.promise || null, option.promiseAction || null, option.extendDays || 0);
         return;
       }
       const sendButton = event.target.closest('[data-tf-send-custom]');
@@ -618,13 +995,64 @@
         const message = state.tfInbox.find((item) => item.id === selectedId);
         const input = $('#tf-inbox-custom-text', page);
         const text = String(input ? input.value : '').trim();
-        if (!message || message.repliedAt || !text) return;
-        if (text.length > 500) return;
+        if (!message || message.repliedAt || !text || text.length > 500) return;
         const tone = classifyText(text);
         finishReply(message, text, effectFromTone(message, tone), tone, 'Собственный ответ');
       }
     });
   }
+
+  function replyToMessage(messageId, optionIndex) {
+    const state = ensureState();
+    const message = state && state.tfInbox.find((item) => item.id === messageId);
+    if (!message || message.repliedAt || !message.requiresAction) return false;
+    const option = (message.options || [])[Number(optionIndex)];
+    if (!option) return false;
+    const value = option.effect || {};
+    const toneValue = Number(value.morale ?? value.relationship ?? value.board);
+    const tone = toneValue > 0 ? 1 : toneValue < 0 ? -1 : 0;
+    finishReply(message, option.reply || option.label, { ...value, watch: Boolean(option.watch) }, tone,
+      option.label, option.promise || null, option.promiseAction || null, option.extendDays || 0);
+    return true;
+  }
+
+  function processInboxDate(date) {
+    const state = ensureState();
+    if (!state || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return [];
+    state.date = String(date);
+    const before = state.tfInbox.length;
+    processCareerDate(state, state.date);
+    processManagerPromises(state, state.date);
+    refreshMessageTaskStatuses(state, state.date);
+    syncExternalTransferMessages(state);
+    game.save();
+    return state.tfInbox.slice(before);
+  }
+
+  window.TFInbox = {
+    ensure: ensureState,
+    addMessage: (data) => {
+      const state = ensureState();
+      if (!state) return null;
+      const message = addMessage(state, data || {});
+      game.save();
+      return message;
+    },
+    getMessages: () => (ensureState() || {}).tfInbox || [],
+    getPromises: () => (ensureState() || {}).tfInboxPromises || [],
+    getVisibleMessages: (filter, category, query) => visibleMessages(ensureState(), filter || 'all', category || 'all', query || ''),
+    getUnreadCount: () => unreadCount(ensureState()),
+    syncTransfers: () => {
+      const state = ensureState();
+      const changed = syncExternalTransferMessages(state);
+      if (changed) game.save();
+      return changed;
+    },
+    toggleImportant: (id) => setMessageFlag(id, 'starred'),
+    toggleArchive: (id) => setMessageFlag(id, 'archived'),
+    reply: replyToMessage,
+    processDate: processInboxDate
+  };
 
   try {
     ensureState();
@@ -635,7 +1063,7 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) pollCareerDate();
     });
-    console.info('TacticForge FM inbox, manager messages and dialogue system loaded.');
+    console.info('TacticForge FM Manager Communication Hub 2.0 loaded.');
   } catch (error) {
     console.error('TacticForge Inbox initialization failed:', error);
   }

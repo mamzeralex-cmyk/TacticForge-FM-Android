@@ -82,3 +82,34 @@
   .tf-inbox-footer{font-size:6px}
 }
 @media(prefers-reduced-motion:reduce){.tf-inbox-toast{transition:none}}
+
+/* Manager Communication Hub 2.0 */
+.tf-inbox-workload{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 7px;padding:6px 9px;border:1px solid rgba(151,174,214,.12);border-radius:8px;background:rgba(112,135,177,.045);color:#91a5c2;font-size:8px}
+.tf-inbox-workload b{color:#eaf3ff;font-size:10px}.tf-inbox-workload .is-overdue,.tf-inbox-workload .is-overdue b{color:#ff9792}
+.tf-inbox-tools{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(150px,.8fr);gap:7px;margin:0 0 7px}
+.tf-inbox-tools input,.tf-inbox-tools select{box-sizing:border-box;width:100%;min-width:0;min-height:32px;padding:6px 9px;border:1px solid rgba(151,174,214,.17);border-radius:8px;background:#0d192b;color:#dce8f8;font-size:9px}
+.tf-inbox-tools input::placeholder{color:#7186a6}.tf-inbox-tools input:focus,.tf-inbox-tools select:focus{outline:2px solid rgba(76,157,210,.3);border-color:#4b9cca}
+.tf-inbox-row.overdue{border-color:rgba(255,117,111,.25);background:rgba(132,48,55,.07)}
+.tf-inbox-row-star{color:#f5c96b;font-size:10px;font-style:normal}
+.tf-inbox-overdue-label{display:block;margin-top:3px;color:#ff938e;font-size:7px;letter-spacing:.04em}
+.tf-inbox-thread-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tf-inbox-thread-actions{display:flex;gap:4px;flex:0 0 auto}
+.tf-inbox-thread-actions button,.tf-inbox-related{min-height:25px;padding:5px 7px;border:1px solid rgba(151,174,214,.16);border-radius:7px;background:rgba(29,48,75,.72);color:#9eb8d7;font-size:8px;font-weight:800}
+.tf-inbox-thread-actions button[aria-pressed="true"]{border-color:rgba(231,187,94,.42);background:rgba(162,119,38,.14);color:#f4d28a}
+.tf-inbox-deadline,.tf-inbox-promise{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:0 0 7px;padding:7px 8px;border:1px solid rgba(91,162,210,.18);border-radius:8px;background:rgba(41,111,160,.08);color:#b6d6ef;font-size:8px}
+.tf-inbox-deadline b,.tf-inbox-promise b{font-size:8px}.tf-inbox-deadline span{color:#e2eefc}
+.tf-inbox-deadline.is-overdue,.tf-inbox-promise.is-overdue{border-color:rgba(255,117,111,.28);background:rgba(132,48,55,.1);color:#ffaaa5}
+.tf-inbox-deadline.is-overdue span{color:#ffc1bc}
+.tf-inbox-promise{display:grid;grid-template-columns:1fr auto;gap:3px 8px;border-color:rgba(215,178,101,.2);background:rgba(147,112,43,.08);color:#e5cc93}
+.tf-inbox-promise span{grid-column:1/-1;color:#e4ebf6;font-size:9px}.tf-inbox-promise small{grid-column:1/-1;color:#96a9c5;font-size:7px}
+.tf-inbox-promise.is-complete{border-color:rgba(84,205,158,.2);background:rgba(63,164,126,.08);color:#9bd9bf}
+.tf-inbox-related-links{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tf-inbox-related{color:#b9daf5}
+.tf-inbox-note{border-color:rgba(91,162,210,.16);background:rgba(41,111,160,.06);color:#a7bdd7}
+.tf-inbox-row-icon.type-medical{color:#efb6b9}.tf-inbox-row-icon.type-transfer{color:#9de2c9}
+@media(max-width:700px){
+  .tf-inbox-tools{grid-template-columns:1fr}
+  .tf-inbox-workload{font-size:7px}
+  .tf-inbox-thread-top{align-items:flex-start;flex-direction:column}
+  .tf-inbox-thread-actions button{min-height:28px}
+}

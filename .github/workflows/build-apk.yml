@@ -111,6 +111,9 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-youth-academies.js diagnostics/recovered-2.5.1/assets/tf-academy.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
           node --check diagnostics/recovered-2.5.1/assets/tf-staff.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-coaching-staff.js diagnostics/recovered-2.5.1/assets/tf-staff.js diagnostics/tacticforge-fm-2.0.0-assets/data/world.json
+          node --check diagnostics/recovered-2.5.1/assets/tf-inbox.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-inbox-portal.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-inbox-portal.js diagnostics/recovered-2.5.1/assets/tf-inbox.js
 
       - name: Verify Pre-Match Hub club kit colours
         run: |
