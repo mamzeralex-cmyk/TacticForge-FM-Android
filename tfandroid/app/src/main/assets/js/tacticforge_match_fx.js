@@ -176,7 +176,165 @@
     });
   };
 
+
+  MatchFX.prototype.showMatchIntro = function (info) {
+    var doc = global.document;
+    var stage = doc && typeof doc.getElementById === "function"
+      ? doc.getElementById("tf-live-stage") : null;
+    if (!stage || typeof doc.createElement !== "function") return false;
+    if (this.introOverlay && this.introOverlay.parentNode) {
+      this.introOverlay.parentNode.removeChild(this.introOverlay);
+    }
+    stage.style.position = stage.style.position || "relative";
+
+    var overlay = doc.createElement("section");
+    overlay.id = "tfMatchIntroOverlay";
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.style.position = "absolute";
+    overlay.style.zIndex = "35";
+    overlay.style.top = "34px";
+    overlay.style.left = "50%";
+    overlay.style.transform = "translateX(-50%)";
+    overlay.style.width = "min(620px, calc(100% - 24px))";
+    overlay.style.maxWidth = "620px";
+    overlay.style.pointerEvents = "none";
+    overlay.style.boxSizing = "border-box";
+
+    var panel = doc.createElement("div");
+    panel.style.position = "relative";
+    panel.style.padding = "11px 15px 12px";
+    panel.style.border = "1px solid rgba(119,203,196,.52)";
+    panel.style.borderRadius = "11px";
+    panel.style.background = "linear-gradient(112deg,rgba(5,16,30,.97),rgba(14,39,57,.96) 52%,rgba(5,16,30,.97))";
+    panel.style.boxShadow = "0 10px 30px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08)";
+    panel.style.color = "#f4f8fc";
+    panel.style.textAlign = "center";
+    panel.style.pointerEvents = "auto";
+    panel.style.fontFamily = "Arial,sans-serif";
+
+    var kicker = doc.createElement("div");
+    kicker.textContent = "TACTICFORGE FM  ·  ПРЯМОЙ ЭФИР";
+    kicker.style.color = "#8cd9ca";
+    kicker.style.fontSize = "8px";
+    kicker.style.fontWeight = "900";
+    kicker.style.letterSpacing = ".16em";
+    kicker.style.marginBottom = "6px";
+
+    var phase = doc.createElement("div");
+    phase.id = "tfMatchIntroPhase";
+    phase.textContent = "ПРЕДМАТЧЕВОЕ ПРЕВЬЮ";
+    phase.style.color = "#f4d28a";
+    phase.style.fontSize = "10px";
+    phase.style.fontWeight = "950";
+    phase.style.letterSpacing = ".13em";
+    phase.style.marginBottom = "7px";
+
+    var teams = doc.createElement("div");
+    teams.style.display = "grid";
+    teams.style.gridTemplateColumns = "minmax(0,1fr) auto minmax(0,1fr)";
+    teams.style.gap = "10px";
+    teams.style.alignItems = "center";
+
+    var home = doc.createElement("div");
+    home.id = "tfMatchIntroHome";
+    home.textContent = String(info && info.homeName || "Хозяева");
+    home.style.fontSize = "clamp(13px,2.1vw,20px)";
+    home.style.fontWeight = "950";
+    home.style.overflow = "hidden";
+    home.style.textOverflow = "ellipsis";
+
+    var versus = doc.createElement("div");
+    versus.textContent = "VS";
+    versus.style.color = "#8da9bb";
+    versus.style.fontSize = "10px";
+    versus.style.fontWeight = "950";
+    versus.style.letterSpacing = ".12em";
+
+    var away = doc.createElement("div");
+    away.id = "tfMatchIntroAway";
+    away.textContent = String(info && info.awayName || "Гости");
+    away.style.fontSize = "clamp(13px,2.1vw,20px)";
+    away.style.fontWeight = "950";
+    away.style.overflow = "hidden";
+    away.style.textOverflow = "ellipsis";
+
+    teams.appendChild(home);
+    teams.appendChild(versus);
+    teams.appendChild(away);
+
+    var details = doc.createElement("div");
+    details.id = "tfMatchIntroDetails";
+    details.textContent = [
+      info && info.competition ? String(info.competition) : "МАТЧ ЧЕМПИОНАТА",
+      info && info.date ? String(info.date) : "",
+      info && info.venue ? String(info.venue) : ""
+    ].filter(Boolean).join("  ·  ");
+    details.style.marginTop = "7px";
+    details.style.color = "#9fb3c5";
+    details.style.fontSize = "8px";
+    details.style.fontWeight = "800";
+    details.style.letterSpacing = ".04em";
+
+    var skip = doc.createElement("button");
+    skip.id = "tfMatchIntroSkip";
+    skip.type = "button";
+    skip.textContent = "Пропустить выход";
+    skip.setAttribute("aria-label", "Пропустить выход команд и начать матч");
+    skip.style.position = "absolute";
+    skip.style.right = "8px";
+    skip.style.top = "7px";
+    skip.style.padding = "5px 8px";
+    skip.style.border = "1px solid rgba(158,190,205,.36)";
+    skip.style.borderRadius = "6px";
+    skip.style.background = "rgba(36,62,81,.88)";
+    skip.style.color = "#e5f1f8";
+    skip.style.fontSize = "8px";
+    skip.style.fontWeight = "900";
+    skip.style.cursor = "pointer";
+    skip.addEventListener("click", function () {
+      if (this.engine && typeof this.engine.skipMatchIntro === "function") {
+        this.engine.skipMatchIntro();
+      }
+      this._syncMatchIntro();
+    }.bind(this));
+
+    panel.appendChild(kicker);
+    panel.appendChild(phase);
+    panel.appendChild(teams);
+    panel.appendChild(details);
+    panel.appendChild(skip);
+    overlay.appendChild(panel);
+    stage.appendChild(overlay);
+    this.introOverlay = overlay;
+    this.introPhaseLabel = phase;
+    this._syncMatchIntro();
+    return true;
+  };
+
+  MatchFX.prototype._syncMatchIntro = function () {
+    if (!this.introOverlay) return;
+    var intro = this.engine && this.engine._tfMatchIntro;
+    if (!intro) {
+      this.introOverlay.hidden = true;
+      this.introOverlay.style.display = "none";
+      return;
+    }
+    this.introOverlay.hidden = false;
+    this.introOverlay.style.display = "block";
+    var labels = {
+      preview: "ПРЕДМАТЧЕВОЕ ПРЕВЬЮ",
+      walkout: "КОМАНДЫ ВЫХОДЯТ НА ПОЛЕ",
+      lineup: "СТАРТОВЫЕ СОСТАВЫ",
+      formation: "КОМАНДЫ ЗАНИМАЮТ ПОЗИЦИИ"
+    };
+    if (this.introPhaseLabel) {
+      this.introPhaseLabel.textContent = labels[intro.phase] || "ПОДГОТОВКА К СТАРТОВОМУ СВИСТКУ";
+    }
+  };
+
   MatchFX.prototype.draw = function () {
+    this._syncMatchIntro();
     this._syncTicker();
     var now = clockNow();
     var delta = this.lastDrawAt ? clamp((now - this.lastDrawAt) / 1000, 0, 0.1) : 0;
@@ -406,6 +564,11 @@
 
   MatchFX.prototype.destroy = function () {
     this.clear();
+    if (this.introOverlay && this.introOverlay.parentNode) {
+      this.introOverlay.parentNode.removeChild(this.introOverlay);
+    }
+    this.introOverlay = null;
+    this.introPhaseLabel = null;
     if (this.ticker && this.ticker.parentNode) {
       this.ticker.parentNode.removeChild(this.ticker);
     }
@@ -419,6 +582,6 @@
   global.TacticForgeMatchFX = {
     MatchFX: MatchFX,
     attach: attach,
-    version: "1.2.2-fixture-order"
+    version: "1.3.0-match-intro"
   };
 })(typeof window !== "undefined" ? window : globalThis);

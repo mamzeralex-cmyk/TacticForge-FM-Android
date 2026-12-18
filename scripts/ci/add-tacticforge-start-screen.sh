@@ -864,6 +864,81 @@ html = replace_match_ui_once(
     "fixture-ordered match log heading"
 )
 
+# Install the broadcast preview and walkout immediately after the manager confirms the Pre-Match Hub.
+kickoff_marker = """    if (engine && typeof engine.assignInitialPossession === "function") {
+      engine.assignInitialPossession(matchCounter % 2 === 0 ? "away" : "home");
+    }"""
+if html.count(kickoff_marker) != 1:
+    raise SystemExit("Expected exactly one initial kickoff assignment before the walkout.")
+html = html.replace(kickoff_marker, """    var kickoffSide = matchCounter % 2 === 0 ? "away" : "home";
+    if (engine && typeof engine.assignInitialPossession === "function") {
+      engine.assignInitialPossession(kickoffSide);
+    }""", 1)
+
+fx_attach_marker = """    if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
+      fx = window.TacticForgeMatchFX.attach(engine);
+    }
+
+    if (modal) {"""
+if html.count(fx_attach_marker) != 1:
+    raise SystemExit("Expected exactly one MatchFX attachment point for the walkout overlay.")
+html = html.replace(fx_attach_marker, """    if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
+      fx = window.TacticForgeMatchFX.attach(engine);
+    }
+    var introOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+    if (fx && typeof fx.showMatchIntro === "function") {
+      fx.showMatchIntro({
+        homeName: introOrder.homeName,
+        awayName: introOrder.awayName,
+        competition: currentCareerFixture && currentCareerFixture.leagueName,
+        venue: currentCareerFixture && currentCareerFixture.homeStadium,
+        date: currentCareerFixture ? formatCareerFixtureDate(currentCareerFixture.date) : ""
+      });
+    }
+    if (engine && typeof engine.beginMatchIntro === "function") {
+      engine.beginMatchIntro({
+        kickoffSide: kickoffSide,
+        previewDuration: 1.6,
+        walkoutDuration: 3.1,
+        lineupDuration: 1.4,
+        formationDuration: 2.0
+      });
+    }
+
+    if (modal) {""", 1)
+
+hud_status_marker = """    if (statusEl) {
+      var matchHasEnded = snap.statusText === "Матч завершён";
+      statusEl.textContent = snap.statusText === "Перерыв" ? "Перерыв" :
+        (matchHasEnded ? snap.statusText : (replayPlaybackActive ? "Повтор гола" : (running ? "Матч идёт" : "Пауза")));
+    }"""
+if html.count(hud_status_marker) != 1:
+    raise SystemExit("Expected exactly one live HUD status block for match intro controls.")
+html = html.replace(hud_status_marker, """    var matchIntroActive = !!snap.matchIntro;
+    if (statusEl) {
+      var matchHasEnded = snap.statusText === "Матч завершён";
+      var introLabels = {
+        preview: "Предматчевое превью",
+        walkout: "Выход команд на поле",
+        lineup: "Стартовые составы",
+        formation: "Подготовка к стартовому свистку"
+      };
+      statusEl.textContent = matchIntroActive
+        ? (introLabels[snap.matchIntro.phase] || "Предматчевая презентация")
+        : (snap.statusText === "Перерыв" ? "Перерыв" :
+          (matchHasEnded ? snap.statusText : (replayPlaybackActive ? "Повтор гола" : (running ? "Матч идёт" : "Пауза"))));
+    }
+    if (toggleBtn) {
+      toggleBtn.disabled = matchIntroActive || snap.statusText === "Перерыв" ||
+        snap.statusText === "Матч завершён" || replayPlaybackActive;
+      toggleBtn.textContent = matchIntroActive ? "Выход команд" :
+        (snap.statusText === "Перерыв" ? "Перерыв" : (running ? "Пауза" : "Продолжить"));
+    }
+    if (speedBtn) {
+      speedBtn.disabled = matchIntroActive || snap.statusText !== "Матч идёт" || replayPlaybackActive;
+    }
+    if (switchHubBtn) switchHubBtn.disabled = matchIntroActive;""", 1)
+
 index_path.write_text(html, encoding="utf-8")
 
 app_js = app_path.read_text(encoding="utf-8")
@@ -1575,6 +1650,10 @@ for match_ui_marker in (
     'if (switchHubBtn) switchHubBtn.addEventListener',
     'document.getElementById("tfTopNextDay")',
     'window.addEventListener("tf:open-managed-match"',
+    'engine.beginMatchIntro({',
+    'fx.showMatchIntro({',
+    'var matchIntroActive = !!snap.matchIntro;',
+    'Выход команд на поле',
     'nextEvent.disabled = !nextFixture',
     'if (!matchAdvanceInProgress && nextEvent.textContent !== nextEventLabel)'
 ):

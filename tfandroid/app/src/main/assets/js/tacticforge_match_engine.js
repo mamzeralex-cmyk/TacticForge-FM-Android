@@ -3971,6 +3971,181 @@
     }
   };
 
+
+  // Pre-match broadcast sequence: preview -> walkout -> lineup -> tactical positions -> kickoff.
+  MatchEngine.prototype.beginMatchIntro = function (options) {
+    if (this._tfMatchIntro) return true;
+    if (!Array.isArray(this.players) || this.players.length < 2) return false;
+    var opts = options || {};
+    var sideIndexes = { home: 0, away: 0 };
+    var centerX = this.padX + this.pitchWidth / 2;
+    var pitchBottom = this.padY + this.pitchHeight;
+    var entries = [];
+
+    this.players.forEach(function (player) {
+      var side = player.side === "away" ? "away" : "home";
+      var index = sideIndexes[side]++;
+      var formationX = Number(player.x);
+      var formationY = Number(player.y);
+      if (!isFinite(formationX)) formationX = Number(player.targetX) || centerX;
+      if (!isFinite(formationY)) formationY = Number(player.targetY) || this.height / 2;
+      var lineupX = centerX + (side === "home" ? -30 : 30);
+      var lineupY = this.padY + this.pitchHeight * (0.13 + index * 0.074);
+      var entryX = centerX + (side === "home" ? -34 : 34) + ((index % 3) - 1) * 9;
+      var entryY = Math.min(this.height - 16, pitchBottom + 5 + Math.floor(index / 3) * 3);
+      entries.push({
+        player: player, index: index,
+        entryX: entryX, entryY: entryY,
+        lineupX: lineupX, lineupY: lineupY,
+        formationX: formationX, formationY: formationY
+      });
+      player.x = entryX;
+      player.y = entryY;
+      player.targetX = lineupX;
+      player.targetY = lineupY;
+    }, this);
+
+    this._tfMatchIntro = {
+      phase: "preview",
+      elapsed: 0,
+      phaseElapsed: 0,
+      kickoffSide: opts.kickoffSide === "away" ? "away" : "home",
+      previewDuration: clamp(Number(opts.previewDuration) || 1.6, 0.8, 3.0),
+      walkoutDuration: clamp(Number(opts.walkoutDuration) || 3.1, 1.5, 6.0),
+      lineupDuration: clamp(Number(opts.lineupDuration) || 1.4, 0.6, 3.0),
+      formationDuration: clamp(Number(opts.formationDuration) || 2.0, 1.0, 4.0),
+      entries: entries
+    };
+    this.ball.ownerId = null;
+    this.ball.passToId = null;
+    this.ball.inFlight = false;
+    this.ball.x = centerX;
+    this.ball.y = this.height / 2;
+    this.ball.z = 0;
+    this.ball.vx = 0;
+    this.ball.vy = 0;
+    this.ball.vz = 0;
+    this.pendingAction = null;
+    this.actionCooldown = 0;
+    this.dribbleTimer = 0;
+    this.statusText = "Предматчевая презентация";
+    this.lastEvent = "Предматчевое превью";
+    return true;
+  };
+
+  MatchEngine.prototype.completeMatchIntro = function () {
+    var intro = this._tfMatchIntro;
+    if (!intro) return false;
+    intro.entries.forEach(function (entry) {
+      var player = entry.player;
+      player.x = entry.formationX;
+      player.y = entry.formationY;
+      player.targetX = entry.formationX;
+      player.targetY = entry.formationY;
+    });
+    this._tfMatchIntro = null;
+    this.statusText = "Матч идёт";
+    this.assignInitialPossession(intro.kickoffSide);
+    var kicker = this.getPlayerById(this.ball.ownerId);
+    if (kicker) {
+      kicker.targetX = kicker.x;
+      kicker.targetY = kicker.y;
+    }
+    this.lastEvent = "Стартовый свисток";
+    return true;
+  };
+
+  MatchEngine.prototype.skipMatchIntro = function () {
+    return this.completeMatchIntro();
+  };
+
+  MatchEngine.prototype.updateMatchIntro = function (dt) {
+    var intro = this._tfMatchIntro;
+    if (!intro) return false;
+    var safeDt = clamp(dt === undefined ? 1 / 60 : Number(dt), 0.001, 0.05);
+    intro.elapsed += safeDt;
+    intro.phaseElapsed += safeDt;
+    function easeOut(value) {
+      var t = clamp(value, 0, 1);
+      return 1 - Math.pow(1 - t, 3);
+    }
+    function easeInOut(value) {
+      var t = clamp(value, 0, 1);
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    if (intro.phase === "preview") {
+      if (intro.phaseElapsed >= intro.previewDuration) {
+        intro.phase = "walkout";
+        intro.phaseElapsed = 0;
+      }
+      return true;
+    }
+    if (intro.phase === "walkout") {
+      var walkoutProgress = easeOut(intro.phaseElapsed / intro.walkoutDuration);
+      intro.entries.forEach(function (entry) {
+        var stagger = entry.index * 0.018;
+        var progress = easeOut((intro.phaseElapsed - stagger) /
+          Math.max(0.1, intro.walkoutDuration - stagger));
+        entry.player.x = entry.entryX + (entry.lineupX - entry.entryX) * progress;
+        entry.player.y = entry.entryY + (entry.lineupY - entry.entryY) * progress;
+      });
+      if (intro.phaseElapsed >= intro.walkoutDuration || walkoutProgress >= 1) {
+        intro.entries.forEach(function (entry) {
+          entry.player.x = entry.lineupX;
+          entry.player.y = entry.lineupY;
+        });
+        intro.phase = "lineup";
+        intro.phaseElapsed = 0;
+      }
+      return true;
+    }
+    if (intro.phase === "lineup") {
+      if (intro.phaseElapsed >= intro.lineupDuration) {
+        intro.phase = "formation";
+        intro.phaseElapsed = 0;
+      }
+      return true;
+    }
+    if (intro.phase === "formation") {
+      var formationProgress = easeInOut(intro.phaseElapsed / intro.formationDuration);
+      intro.entries.forEach(function (entry) {
+        entry.player.x = entry.lineupX + (entry.formationX - entry.lineupX) * formationProgress;
+        entry.player.y = entry.lineupY + (entry.formationY - entry.lineupY) * formationProgress;
+      });
+      if (intro.phaseElapsed >= intro.formationDuration || formationProgress >= 1) {
+        this.completeMatchIntro();
+      }
+      return true;
+    }
+    this.completeMatchIntro();
+    return true;
+  };
+
+  var tfMatchIntroOriginalUpdate = MatchEngine.prototype.update;
+  MatchEngine.prototype.update = function (dt) {
+    if (this._tfMatchIntro) {
+      this.updateMatchIntro(dt);
+      return;
+    }
+    return tfMatchIntroOriginalUpdate.call(this, dt);
+  };
+
+  var tfMatchIntroOriginalGetSnapshot = MatchEngine.prototype.getSnapshot;
+  MatchEngine.prototype.getSnapshot = function () {
+    var snapshot = tfMatchIntroOriginalGetSnapshot.call(this);
+    if (this._tfMatchIntro) {
+      snapshot.matchIntro = {
+        phase: this._tfMatchIntro.phase,
+        elapsed: this._tfMatchIntro.elapsed,
+        kickoffSide: this._tfMatchIntro.kickoffSide
+      };
+    } else {
+      snapshot.matchIntro = null;
+    }
+    return snapshot;
+  };
+
   global.TacticForgeMatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
