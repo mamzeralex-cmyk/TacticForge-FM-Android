@@ -872,7 +872,7 @@ if html.count(kickoff_marker) != 1:
     raise SystemExit("Expected exactly one initial kickoff assignment before the walkout.")
 html = html.replace(kickoff_marker, """    var kickoffSide = matchCounter % 2 === 0 ? "away" : "home";
     if (engine && typeof engine.assignInitialPossession === "function") {
-      engine.assignInitialPossession(kickoffSide);
+      engine.assignInitialPossession(matchCounter % 2 === 0 ? "away" : "home");
     }""", 1)
 
 fx_attach_marker = """    if (engine && window.TacticForgeMatchFX && typeof window.TacticForgeMatchFX.attach === "function") {
