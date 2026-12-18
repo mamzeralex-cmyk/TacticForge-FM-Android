@@ -886,6 +886,7 @@ html = html.replace(fx_attach_marker, """    if (engine && window.TacticForgeMat
       fx = window.TacticForgeMatchFX.attach(engine);
     }
     var introOrder = getMatchDisplayOrder(currentCareerFixture, currentClub, currentRival.name);
+    if (fx && typeof fx.setDisplayOrder === "function") fx.setDisplayOrder(introOrder);
     if (fx && typeof fx.showMatchIntro === "function") {
       fx.showMatchIntro({
         homeName: introOrder.homeName,
@@ -901,8 +902,7 @@ html = html.replace(fx_attach_marker, """    if (engine && window.TacticForgeMat
         previewDuration: 2.0,
         walkoutDuration: 3.8,
         lineupDuration: 1.7,
-        formationDuration: 2.5,
-        readyDuration: 2.0
+        formationDuration: 2.5
       });
     }
 
@@ -922,8 +922,7 @@ html = html.replace(hud_status_marker, """    var matchIntroActive = !!snap.matc
         preview: "Предматчевое превью",
         walkout: "Выход команд на поле",
         lineup: "Стартовые составы",
-        formation: "Подготовка к стартовому свистку",
-        ready: "Расстановка команд"
+        formation: "Подготовка к стартовому свистку"
       };
       statusEl.textContent = matchIntroActive
         ? (introLabels[snap.matchIntro.phase] || "Предматчевая презентация")

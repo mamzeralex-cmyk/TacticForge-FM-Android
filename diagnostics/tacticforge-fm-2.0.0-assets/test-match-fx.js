@@ -131,7 +131,7 @@ const canvas = {
 const engine = new Engine({ canvas, width: canvas.width, height: canvas.height });
 assert.equal(typeof fakeWindow.TacticForgeMatchFX.attach, 'function',
   'FX module must expose the attach() API expected by the match screen.');
-assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.3.0-match-intro');
+assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.4.0-two-team-tactical-preview');
 const beforeScore = JSON.stringify(engine.score);
 const beforeOwner = engine.ball.ownerId;
 const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
@@ -140,6 +140,75 @@ assert(fx && typeof fx.pushFx === 'function' && typeof fx.draw === 'function',
 assert.equal(typeof fx.setDisplayOrder, 'function',
   'The broadcast layer must accept the same fixture order as the live HUD.');
 assert(dom.elements.tfLiveTicker, 'Live commentary ticker must be mounted.');
+
+// The opening broadcast preview must show both starting elevens together.
+const previewCanvas = {
+  width: 1050,
+  height: 500,
+  getContext() { return makeContext(); }
+};
+const previewEngine = new Engine({
+  canvas: previewCanvas,
+  width: previewCanvas.width,
+  height: previewCanvas.height,
+  flipHorizontal: true,
+  homeFormation: '4-3-3',
+  awayFormation: '4-2-3-1',
+  homeColor: '#c92d42',
+  awayColor: '#2869cf',
+  homeSecondaryColor: '#ffffff',
+  awaySecondaryColor: '#ffffff'
+});
+const previewFx = fakeWindow.TacticForgeMatchFX.attach(previewEngine, { showTicker: false });
+previewFx.setDisplayOrder({ homeSide: 'away', awaySide: 'home' });
+assert.equal(previewFx.showMatchIntro({
+  homeName: 'Real Home Club',
+  awayName: 'Managed Away Club',
+  competition: 'League',
+  date: '18.12.2026',
+  venue: 'Home Stadium'
+}), true, 'A complete pre-match tactical preview must be created.');
+assert.equal(dom.elements.tfMatchIntroHome.textContent, 'Real Home Club');
+assert.equal(dom.elements.tfMatchIntroAway.textContent, 'Managed Away Club');
+const homeShape = dom.elements.tfMatchIntroHome.children.find(child => child.id === 'tfMatchIntroHomeShape');
+const awayShape = dom.elements.tfMatchIntroAway.children.find(child => child.id === 'tfMatchIntroAwayShape');
+assert.equal(homeShape && homeShape.textContent, 'СХЕМА 4-2-3-1',
+  'The real home club must use the engine away-side formation when the managed club plays away.');
+assert.equal(awayShape && awayShape.textContent, 'СХЕМА 4-3-3',
+  'The real away club must use the managed club formation.');
+const previewBoard = dom.elements.tfMatchIntroTactics;
+assert(previewBoard, 'The preview must contain a dedicated mini pitch.');
+const previewMarkers = previewBoard.children.filter(child =>
+  child.className === 'tf-match-intro-player'
+);
+assert.equal(previewMarkers.length, 22,
+  'The preview mini pitch must display all twenty-two starting players simultaneously.');
+assert.equal(previewMarkers.filter(marker =>
+  marker.attributes['data-team-side'] === 'home').length, 11,
+  'The preview must show eleven players for the engine home side.');
+assert.equal(previewMarkers.filter(marker =>
+  marker.attributes['data-team-side'] === 'away').length, 11,
+  'The preview must show eleven players for the engine away side.');
+const realHomeKeeper = previewMarkers.find(marker =>
+  marker.attributes['data-team-side'] === 'away' && marker.title.includes('GK')
+);
+const realAwayKeeper = previewMarkers.find(marker =>
+  marker.attributes['data-team-side'] === 'home' && marker.title.includes('GK')
+);
+assert(realHomeKeeper && Number.parseFloat(realHomeKeeper.style.left) < 50,
+  'For a managed-away fixture, the real home goalkeeper must appear on the left.');
+assert(realAwayKeeper && Number.parseFloat(realAwayKeeper.style.left) > 50,
+  'For a managed-away fixture, the real away goalkeeper must appear on the right.');
+previewEngine.beginMatchIntro({ kickoffSide: 'home' });
+previewFx.draw();
+assert.equal(previewBoard.style.display, 'block',
+  'Both formations must be visible during the opening preview phase.');
+for (let frame = 0; frame < 42; frame += 1) previewEngine.step(0.05);
+previewFx.draw();
+assert.equal(previewEngine._tfMatchIntro.phase, 'walkout');
+assert.equal(previewBoard.style.display, 'none',
+  'The tactical diagram must leave the screen when the live walkout starts.');
+previewFx.destroy();
 assert.equal(typeof fx.setTickerText, 'function', 'The HUD must be able to provide fixture-ordered commentary.');
 fx.setTickerText("3' ГОЛ! Artem Reed (1 : 0)");
 assert.equal(dom.elements.tfLiveTicker.textContent, "3' ГОЛ! Artem Reed (1 : 0)",

@@ -196,8 +196,8 @@
     overlay.style.top = "34px";
     overlay.style.left = "50%";
     overlay.style.transform = "translateX(-50%)";
-    overlay.style.width = "min(620px, calc(100% - 24px))";
-    overlay.style.maxWidth = "620px";
+    overlay.style.width = "min(820px, calc(100% - 24px))";
+    overlay.style.maxWidth = "820px";
     overlay.style.pointerEvents = "none";
     overlay.style.boxSizing = "border-box";
 
@@ -244,6 +244,17 @@
     home.style.overflow = "hidden";
     home.style.textOverflow = "ellipsis";
 
+    var homeShape = doc.createElement("div");
+    var homeShapeSide = this.displayOrder.homeSide;
+    var homeTactics = this.engine && this.engine.tactics && this.engine.tactics[homeShapeSide];
+    homeShape.id = "tfMatchIntroHomeShape";
+    homeShape.textContent = "СХЕМА " + String(homeTactics && homeTactics.formation || "4-3-3");
+    homeShape.style.marginTop = "3px";
+    homeShape.style.color = "#9ec6d7";
+    homeShape.style.fontSize = "8px";
+    homeShape.style.fontWeight = "900";
+    home.appendChild(homeShape);
+
     var versus = doc.createElement("div");
     versus.textContent = "VS";
     versus.style.color = "#8da9bb";
@@ -259,9 +270,123 @@
     away.style.overflow = "hidden";
     away.style.textOverflow = "ellipsis";
 
+    var awayShape = doc.createElement("div");
+    var awayShapeSide = this.displayOrder.awaySide;
+    var awayTactics = this.engine && this.engine.tactics && this.engine.tactics[awayShapeSide];
+    awayShape.id = "tfMatchIntroAwayShape";
+    awayShape.textContent = "СХЕМА " + String(awayTactics && awayTactics.formation || "4-3-3");
+    awayShape.style.marginTop = "3px";
+    awayShape.style.color = "#9ec6d7";
+    awayShape.style.fontSize = "8px";
+    awayShape.style.fontWeight = "900";
+    away.appendChild(awayShape);
+
     teams.appendChild(home);
     teams.appendChild(versus);
     teams.appendChild(away);
+
+    var tacticsView = doc.createElement("div");
+    tacticsView.id = "tfMatchIntroTactics";
+    tacticsView.setAttribute("role", "img");
+    tacticsView.setAttribute("aria-label", "Тактические расстановки обеих команд");
+    tacticsView.style.position = "relative";
+    tacticsView.style.width = "100%";
+    tacticsView.style.height = "clamp(112px, 22vh, 154px)";
+    tacticsView.style.margin = "10px auto 0";
+    tacticsView.style.overflow = "hidden";
+    tacticsView.style.boxSizing = "border-box";
+    tacticsView.style.border = "1px solid rgba(220,244,232,.72)";
+    tacticsView.style.borderRadius = "7px";
+    tacticsView.style.background = "repeating-linear-gradient(90deg,#267b48 0,#267b48 10%,#2d8750 10%,#2d8750 20%)";
+
+    function addPitchMark(mark) {
+      mark.style.position = "absolute";
+      mark.style.pointerEvents = "none";
+      mark.style.boxSizing = "border-box";
+      tacticsView.appendChild(mark);
+    }
+    var pitchOutline = doc.createElement("div");
+    pitchOutline.style.left = "3px";
+    pitchOutline.style.right = "3px";
+    pitchOutline.style.top = "3px";
+    pitchOutline.style.bottom = "3px";
+    pitchOutline.style.border = "1px solid rgba(238,250,240,.75)";
+    pitchOutline.style.borderRadius = "2px";
+    addPitchMark(pitchOutline);
+    var halfway = doc.createElement("div");
+    halfway.style.top = "3px";
+    halfway.style.bottom = "3px";
+    halfway.style.left = "50%";
+    halfway.style.borderLeft = "1px solid rgba(238,250,240,.72)";
+    addPitchMark(halfway);
+    var centreCircle = doc.createElement("div");
+    centreCircle.style.width = "42px";
+    centreCircle.style.height = "42px";
+    centreCircle.style.left = "50%";
+    centreCircle.style.top = "50%";
+    centreCircle.style.transform = "translate(-50%,-50%)";
+    centreCircle.style.border = "1px solid rgba(238,250,240,.7)";
+    centreCircle.style.borderRadius = "50%";
+    addPitchMark(centreCircle);
+    var leftBox = doc.createElement("div");
+    leftBox.style.left = "3px";
+    leftBox.style.top = "25%";
+    leftBox.style.bottom = "25%";
+    leftBox.style.width = "8%";
+    leftBox.style.border = "1px solid rgba(238,250,240,.65)";
+    addPitchMark(leftBox);
+    var rightBox = doc.createElement("div");
+    rightBox.style.right = "3px";
+    rightBox.style.top = "25%";
+    rightBox.style.bottom = "25%";
+    rightBox.style.width = "8%";
+    rightBox.style.border = "1px solid rgba(238,250,240,.65)";
+    addPitchMark(rightBox);
+
+    var introEngine = this.engine;
+    var pitchPlayers = introEngine && Array.isArray(introEngine.players) ? introEngine.players : [];
+    var pitchPadX = Number(introEngine && introEngine.padX) || 0;
+    var pitchPadY = Number(introEngine && introEngine.padY) || 0;
+    var pitchWidth = Math.max(1, Number(introEngine && introEngine.pitchWidth) || Number(introEngine && introEngine.width) || 1);
+    var pitchHeight = Math.max(1, Number(introEngine && introEngine.pitchHeight) || Number(introEngine && introEngine.height) || 1);
+    pitchPlayers.forEach(function (player) {
+      if (!player) return;
+      var side = player.side === "away" ? "away" : "home";
+      var actualX = Number(player.x);
+      var actualY = Number(player.y);
+      if (!isFinite(actualX) || !isFinite(actualY)) return;
+      var renderedX = introEngine.flipHorizontal ? introEngine.width - actualX : actualX;
+      var x = clamp((renderedX - pitchPadX) / pitchWidth, 0.035, 0.965);
+      var y = clamp((actualY - pitchPadY) / pitchHeight, 0.07, 0.93);
+      var isKeeper = player.role === "GK";
+      var marker = doc.createElement("span");
+      marker.className = "tf-match-intro-player";
+      marker.setAttribute("data-team-side", side);
+      marker.setAttribute("data-player-id", String(player.id));
+      marker.setAttribute("data-player-number", String(player.number || ""));
+      marker.setAttribute("aria-label", String(player.name || "Игрок") + " · " + String(player.role || ""));
+      marker.title = String(player.name || "Игрок") + " · " + String(player.role || "");
+      marker.textContent = String(player.number || "•");
+      marker.style.position = "absolute";
+      marker.style.left = (3 + x * 94) + "%";
+      marker.style.top = (7 + y * 86) + "%";
+      marker.style.transform = "translate(-50%,-50%)";
+      marker.style.display = "flex";
+      marker.style.alignItems = "center";
+      marker.style.justifyContent = "center";
+      marker.style.width = "19px";
+      marker.style.height = "19px";
+      marker.style.borderRadius = "50%";
+      marker.style.boxSizing = "border-box";
+      marker.style.background = introEngine.teamColors && introEngine.teamColors[side] || (side === "home" ? "#e64e58" : "#378ef0");
+      marker.style.border = (isKeeper ? "2px solid " : "1.5px solid ") +
+        (introEngine.teamTrimColors && introEngine.teamTrimColors[side] || "#ffffff");
+      marker.style.color = introEngine.teamNumberColors && introEngine.teamNumberColors[side] || "#ffffff";
+      marker.style.font = "900 7px/1 Arial,sans-serif";
+      marker.style.textShadow = "0 1px 2px rgba(0,0,0,.7)";
+      marker.style.boxShadow = "0 1px 3px rgba(0,0,0,.45)";
+      tacticsView.appendChild(marker);
+    });
 
     var details = doc.createElement("div");
     details.id = "tfMatchIntroDetails";
@@ -302,12 +427,14 @@
     panel.appendChild(kicker);
     panel.appendChild(phase);
     panel.appendChild(teams);
+    panel.appendChild(tacticsView);
     panel.appendChild(details);
     panel.appendChild(skip);
     overlay.appendChild(panel);
     stage.appendChild(overlay);
     this.introOverlay = overlay;
     this.introPhaseLabel = phase;
+    this.introTacticsView = tacticsView;
     this._syncMatchIntro();
     return true;
   };
@@ -330,6 +457,10 @@
     };
     if (this.introPhaseLabel) {
       this.introPhaseLabel.textContent = labels[intro.phase] || "ПОДГОТОВКА К СТАРТОВОМУ СВИСТКУ";
+    }
+    if (this.introTacticsView) {
+      this.introTacticsView.style.display = intro.phase === "preview" ? "block" : "none";
+      this.introTacticsView.hidden = intro.phase !== "preview";
     }
   };
 
@@ -569,6 +700,7 @@
     }
     this.introOverlay = null;
     this.introPhaseLabel = null;
+    this.introTacticsView = null;
     if (this.ticker && this.ticker.parentNode) {
       this.ticker.parentNode.removeChild(this.ticker);
     }
@@ -582,6 +714,6 @@
   global.TacticForgeMatchFX = {
     MatchFX: MatchFX,
     attach: attach,
-    version: "1.3.0-match-intro"
+    version: "1.4.0-two-team-tactical-preview"
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -4014,7 +4014,6 @@
       walkoutDuration: clamp(Number(opts.walkoutDuration) || 3.8, 1.5, 6.0),
       lineupDuration: clamp(Number(opts.lineupDuration) || 1.7, 0.6, 3.0),
       formationDuration: clamp(Number(opts.formationDuration) || 2.5, 1.0, 4.0),
-      readyDuration: clamp(Number(opts.readyDuration) || 2.0, 1.0, 4.0),
       entries: entries
     };
     this.ball.ownerId = null;
@@ -4115,19 +4114,6 @@
         entry.player.y = entry.lineupY + (entry.formationY - entry.lineupY) * formationProgress;
       });
       if (intro.phaseElapsed >= intro.formationDuration || formationProgress >= 1) {
-        intro.entries.forEach(function (entry) {
-          entry.player.x = entry.formationX;
-          entry.player.y = entry.formationY;
-          entry.player.targetX = entry.formationX;
-          entry.player.targetY = entry.formationY;
-        });
-        intro.phase = "ready";
-        intro.phaseElapsed = 0;
-      }
-      return true;
-    }
-    if (intro.phase === "ready") {
-      if (intro.phaseElapsed >= intro.readyDuration) {
         this.completeMatchIntro();
       }
       return true;
