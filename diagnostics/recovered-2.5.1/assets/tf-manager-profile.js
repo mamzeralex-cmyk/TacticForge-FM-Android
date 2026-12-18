@@ -256,9 +256,9 @@
     const profile = stateProfile();
     if (!profile || profile.managerStatus === 'resigned' || managerVacationRunning) return;
     showManagerDialog('Запланировать отпуск', `
-      <p class="tfm-dialog-lead">На время отпуска календарь будет идти автоматически. Все матчи и тренировки за выбранный период будут обработаны игрой.</p>
+      <p class="tfm-dialog-lead">На время отпуска календарь будет идти автоматически. Тренировки и матчи других клубов обработаются автоматически; перед матчем вашей команды отпуск остановится.</p>
       <form id="tfm-vacation-form" class="tfm-dialog-form"><label>Продолжительность<select id="tfm-vacation-days"><option value="7">7 дней · короткий отдых</option><option value="14" selected>14 дней · две недели</option><option value="28">28 дней · четыре недели</option></select></label>
-        <div class="tfm-dialog-warning">Во время отпуска результаты матчей не будут ждать твоего решения — они симулируются автоматически.</div>
+        <div class="tfm-dialog-warning">Когда наступит матч вашей команды, отпуск остановится до его проведения.</div>
         <div class="tfm-vacation-progress" id="tfm-vacation-progress" aria-live="polite"></div><button type="submit" class="tfm-dialog-primary" id="tfm-vacation-confirm">Подтвердить отпуск</button></form>`, (dialog) => {
       const form = dialog.querySelector('#tfm-vacation-form');
       if (form) form.addEventListener('submit', (event) => { event.preventDefault(); const days = Number(dialog.querySelector('#tfm-vacation-days').value); if ([7, 14, 28].includes(days)) runManagerVacation(days, dialog); });
@@ -284,7 +284,9 @@
     try {
       for (let day = 0; day < days; day += 1) {
         const before = String(game.state.date);
-        const advanced = game.advanceDay();
+        const dayAdvance = game.advanceDay();
+        const advanced = dayAdvance && typeof dayAdvance.then === 'function'
+          ? await dayAdvance : dayAdvance;
         const after = String(game.state.date);
         if (advanced === false || after === before) {
           const managedClubId = game.state.managedClubId;
