@@ -108,7 +108,14 @@ const first=context.recordMatchPerformance(snap,meta);assert.equal(first.process
 assert.equal(managed.seasonStats.minutesPlayed,25);
 assert.equal(context.recordMatchPerformance(snap,meta).duplicate,true);
 assert.equal(managed.seasonStats.appearances,1,'A fixture cannot award development twice');
-assert.equal(app.split('processPlayerRecovery(old);').length-1,2,'Both calendar paths process recovery');
+const recoveryCalls = app.match(/processPlayerRecovery\\(old\\);/g) || [];
+assert.equal(recoveryCalls.length,3,'Single-day, synchronous batch and asynchronous batch paths must process recovery');
+const asyncAdvanceStart = app.indexOf('function advanceToDateAsync(');
+const asyncAdvanceEnd = app.indexOf('\\nfunction processDay()', asyncAdvanceStart);
+assert.ok(asyncAdvanceStart >= 0 && asyncAdvanceEnd > asyncAdvanceStart,
+  'Asynchronous calendar advancement must be present for matchday jumps');
+assert.ok(app.slice(asyncAdvanceStart,asyncAdvanceEnd).includes('processPlayerRecovery(old);'),
+  'Asynchronous matchday advancement must recover players on every simulated day');
 assert.ok(prepare.includes('api.recordMatchPerformance(snapshot'));assert.ok(prepare.includes('tfCareerMatchReadiness(player)'));
 assert.ok(engine.includes('playerId: tpl.playerId || null'));assert.ok(engine.includes('minutesPlayed:minutesPlayed'));
 assert.ok(engine.includes('tfGetElapsedMatchMinute(this)'),'Substitution and snapshot minutes must use elapsed match time.');
