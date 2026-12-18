@@ -42,7 +42,7 @@ assert.ok(script.includes('home.classList.add("tf-overview-page")'),
   "The existing overview navigation state must remain connected");
 assert.ok(script.includes('nextEvent.style.pointerEvents = nextFixture && !matchAdvanceInProgress ? "auto" : "none"'),
   "The nearest-match action must remain usable");
-assert.ok(script.includes('topNextDay.style.pointerEvents = "auto"'),
+assert.ok(script.includes('topNextDay.style.pointerEvents = matchAdvanceInProgress ? "none" : "auto"'),
   "The next-day action must remain usable");
 
 console.log("OVERVIEW THEME TESTS PASSED: redundant KPI strip removed, graphite/teal palette installed, key actions preserved.");
