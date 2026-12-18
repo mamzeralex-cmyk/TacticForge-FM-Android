@@ -101,7 +101,7 @@ webview_creation = "        webView = WebView(this)"
 if source.count(webview_creation) != 1:
     raise SystemExit("Expected exactly one production WebView creation point in MainActivity.kt.")
 if bridge_registration not in source:
-    source = source.replace(webview_creation, webview_creation + "\\n" + bridge_registration, 1)
+    source = source.replace(webview_creation, webview_creation + "\n" + bridge_registration, 1)
 if source.count(bridge_registration) != 1:
     raise SystemExit("Android career storage bridge must be registered exactly once on the production WebView.")
 activity_path.write_text(source, encoding="utf-8")
