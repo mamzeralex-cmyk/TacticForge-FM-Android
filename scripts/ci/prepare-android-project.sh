@@ -7783,14 +7783,14 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
     // The Next Day control is a permanent element in the global header.
     // Never move it between pages or depend on a MutationObserver to create it.
-    var calendarAdvanceInProgress =
+    var matchAdvanceInProgress =
       window.TFMatchAdvanceInProgress === true ||
       window.TFDayAdvanceInProgress === true;
     topNextDay.hidden = false;
-    topNextDay.disabled = calendarAdvanceInProgress;
+    topNextDay.disabled = matchAdvanceInProgress;
     topNextDay.style.display = "inline-flex";
     topNextDay.style.visibility = "visible";
-    topNextDay.style.pointerEvents = calendarAdvanceInProgress ? "none" : "auto";
+    topNextDay.style.pointerEvents = matchAdvanceInProgress ? "none" : "auto";
 
     // Reconcile the nearest-match action after each home render.
     var gameApi = window.TFGame;
@@ -7808,18 +7808,18 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     }
 
     nextEvent.hidden = !nextFixture;
-    nextEvent.disabled = !nextFixture || calendarAdvanceInProgress;
+    nextEvent.disabled = !nextFixture || matchAdvanceInProgress;
     // This function runs from a childList MutationObserver. Replacing the same
     // text node on every observer pass would create an infinite microtask loop
     // and freeze all WebView input. Only update the label when it changes.
     var nextEventLabel = nextFixture && String(nextFixture.date) === String(gameState.date)
       ? "Открыть матч" : "Перейти к матчу";
-    if (!calendarAdvanceInProgress && nextEvent.textContent !== nextEventLabel) {
+    if (!matchAdvanceInProgress && nextEvent.textContent !== nextEventLabel) {
       nextEvent.textContent = nextEventLabel;
     }
     nextEvent.style.display = nextFixture ? "inline-flex" : "none";
     nextEvent.style.visibility = nextFixture ? "visible" : "hidden";
-    nextEvent.style.pointerEvents = nextFixture && !calendarAdvanceInProgress ? "auto" : "none";
+    nextEvent.style.pointerEvents = nextFixture && !matchAdvanceInProgress ? "auto" : "none";
     nextEvent.title = nextFixture
       ? "Перейти к дате ближайшего матча и открыть предматчевый центр"
       : "Предстоящих матчей нет";
