@@ -81,6 +81,42 @@
 #continentalCompetitionGrid .tf-continental-group th:nth-child(5),#continentalCompetitionGrid .tf-continental-group td:nth-child(5){width:34px;text-align:right}
 #continentalCompetitionGrid .tf-continental-group td:nth-child(2){width:auto;max-width:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
+<style id="tf-tournament-stats-styles">
+.tf-tournament-stats{margin-top:11px;border:1px solid #294864;border-radius:10px;background:linear-gradient(145deg,#102338,#0b1929);overflow:hidden}
+.tf-tournament-stats>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;color:#e8f2fc;font-size:10px;font-weight:900;cursor:pointer;list-style:none}
+.tf-tournament-stats>summary::-webkit-details-marker{display:none}
+.tf-tournament-stats>summary:after{content:"＋";color:#78cdb5;font-size:14px}
+.tf-tournament-stats[open]>summary:after{content:"−"}
+.tf-tournament-stats>summary small{color:#86a2bc;font-size:8px;font-weight:750}
+.tf-ts-body{padding:10px 11px 12px;border-top:1px solid rgba(95,137,171,.2)}
+.tf-ts-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.tf-ts-metrics>div{min-width:0;padding:8px;border:1px solid rgba(88,130,165,.2);border-radius:8px;background:rgba(23,48,70,.6)}
+.tf-ts-metrics small{display:block;color:#86a0b8;font-size:7px;line-height:1.35}
+.tf-ts-metrics b{display:block;margin-top:4px;color:#e6f4f0;font-size:15px;font-weight:950}
+.tf-ts-body h4{margin:12px 0 7px;color:#9bd8ca;font-size:9px;font-weight:950;letter-spacing:.04em}
+.tf-ts-table-wrap{overflow-x:auto;border:1px solid rgba(89,128,160,.18);border-radius:7px}
+.tf-ts-table{width:100%;min-width:410px;border-collapse:collapse;color:#b9c9d8;font-size:8px}
+.tf-ts-table th,.tf-ts-table td{padding:6px 7px;border-bottom:1px solid rgba(89,128,160,.14);text-align:right;white-space:nowrap}
+.tf-ts-table th{color:#7f9bb5;font-size:7px;font-weight:900}
+.tf-ts-table th:first-child,.tf-ts-table td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:145px}
+.tf-ts-table tr:last-child td{border-bottom:0}
+.tf-ts-leaders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tf-ts-leaders>section{min-width:0;padding:8px;border:1px solid rgba(89,128,160,.18);border-radius:8px;background:rgba(10,25,41,.48)}
+.tf-ts-leaders h4{margin:0 0 7px;font-size:8px}
+.tf-ts-leader{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 0;border-bottom:1px solid rgba(89,128,160,.12)}
+.tf-ts-leader:last-child{border-bottom:0}
+.tf-ts-leader>b{flex:0 0 15px;color:#6fbda9;font-size:8px}
+.tf-ts-leader>span{display:block;flex:1;min-width:0}
+.tf-ts-leader strong,.tf-ts-leader small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-ts-leader strong{color:#dce8f4;font-size:8px}
+.tf-ts-leader small{margin-top:2px;color:#7895ae;font-size:7px}
+.tf-ts-leader em{color:#e5c779;font-size:9px;font-style:normal;font-weight:900}
+.tf-ts-empty{padding:5px 0;color:#718ca5;font-size:8px}
+.tf-ts-note{margin:9px 0 0;color:#8da7bd;font-size:8px;line-height:1.45}
+@media(max-width:700px){.tf-ts-leaders{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.tf-ts-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-ts-leaders{grid-template-columns:1fr}}
+@media(orientation:landscape) and (max-height:520px){.tf-tournament-stats{margin-top:8px}.tf-ts-body{padding:8px}.tf-ts-metrics>div{padding:6px}.tf-ts-leaders>section{padding:6px}}
+</style>
 </head>
 <body><div class="app">
 <header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span><button type="button" id="tfTopNextDay" aria-label="Следующий день">Следующий день ▶</button></div></header>
@@ -202,7 +238,7 @@
 <button type="button" class="tf-table-tab" role="tab" id="tableCupsTab" data-table-view="cups" aria-controls="tableCupsPanel" aria-selected="false" tabindex="-1">Национальные кубки</button>
 <button type="button" class="tf-table-tab" role="tab" id="tableContinentalTab" data-table-view="continental" aria-controls="tableContinentalPanel" aria-selected="false" tabindex="-1">Континентальные кубки</button>
 </div>
-<section id="tableLeaguesPanel" data-table-panel="leagues" role="tabpanel" aria-labelledby="tableLeaguesTab"><div class="toolbar"><select id="tableLeague"></select></div><div class="tablewrap"><table><thead><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th></tr></thead><tbody id="tableBody"></tbody></table></div></section>
+<section id="tableLeaguesPanel" data-table-panel="leagues" role="tabpanel" aria-labelledby="tableLeaguesTab"><div class="toolbar"><select id="tableLeague"></select></div><div class="tablewrap"><table><thead><tr><th>#</th><th>Клуб</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th></tr></thead><tbody id="tableBody"></tbody></table></div><div id="leagueCompetitionStats"></div></section>
 <section id="tableCupsPanel" data-table-panel="cups" role="tabpanel" aria-labelledby="tableCupsTab" hidden><div class="tf-competition-page"><header class="tf-competition-heading"><div><span class="tf-competition-kicker">TACTICFORGE · HONOURS</span><h2>Национальные кубки</h2><p>Национальные турниры, оригинальные награды и архив победителей.</p></div><span class="tf-competition-season" id="competitionSeasonLabel">Сезон</span></header><div class="tf-competition-grid" id="competitionGrid"></div><section class="tf-honours-panel"><div class="tf-honours-header"><div><span>CLUB HISTORY</span><h3>История трофеев</h3></div><b>Кабинет наград</b></div><div id="trophyCabinet" class="tf-honours-list"></div></section></div></section>
 <section id="tableContinentalPanel" data-table-panel="continental" role="tabpanel" aria-labelledby="tableContinentalTab" hidden><div class="tf-competition-page"><header class="tf-competition-heading"><div><span class="tf-competition-kicker">TACTICFORGE · CONTINENTAL</span><h2>Континентальные кубки</h2><p>Три уровня международных соревнований, групповой этап, плей-офф и история победителей.</p></div><span class="tf-competition-season" id="continentalCompetitionSeasonLabel">Сезон</span></header><div class="tf-competition-grid" id="continentalCompetitionGrid"></div><section class="tf-honours-panel"><div class="tf-honours-header"><div><span>CONTINENTAL HONOURS</span><h3>История континентальных трофеев</h3></div><b>Кабинет наград</b></div><div id="continentalTrophyCabinet" class="tf-honours-list"></div></section></div></section>
 </div></section>
