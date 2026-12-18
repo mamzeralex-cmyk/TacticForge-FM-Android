@@ -1161,7 +1161,7 @@ worldNewsAdd({id:'season-'+nextYear,date:state.date,type:'season',category:'НО
 // Annual aging, development, retirement and new youth generation.
 for(let p of state.players){p.age++;if(p.age<28&&p.ca<p.pa&&rand(hash(p.id+nextYear))>.53){p.ca=Math.min(p.pa,p.ca+1);for(const k of Object.keys(p.attributes||{}))if(rand(hash(p.id+k+nextYear))>.97)p.attributes[k]=Math.min(20,p.attributes[k]+1)}if(p.age>=38||(p.age>=35&&rand(hash(p.id+nextYear+'retire'))>.72))p.retired=true;refreshPlayerMarketValue(p);}
 state.players=state.players.filter(p=>!p.retired);for(const c of W.clubs){let current=state.players.filter(p=>p.clubId===c.id);let n=Math.max(0,25-current.length);for(let i=0;i<n;i++){const youth=seededPlayer(c,i,nextYear);ensurePlayerDynamics(youth);state.players.push(youth);}}
-state.calendarNotes.push({date:`${nextYear}-07-01`,text:`Начался сезон ${nextYear}/${nextYear+1}. Молодые футболисты пополнили клубы.`});if(window.TFAcademy)window.TFAcademy.onSeasonRollover(nextYear);}
+state.calendarNotes.push({date:`${nextYear}-07-01`,text:`Начался сезон ${nextYear}/${nextYear+1}. Молодые футболисты пополнили клубы.`});if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.onSeasonRollover(nextYear);}
 const TRAINING_FOCUSES={
   technical:{label:'Техника',keys:['passing','dribbling','firstTouch','technique']},
   attacking:{label:'Атака',keys:['finishing','composure','vision','decisions']},
@@ -1420,7 +1420,7 @@ function advanceToDate(targetDate){
     runDate(old);
     processTraining(old);
     processWorldDevelopment(old);
-    if(window.TFAcademy)window.TFAcademy.processWeekly(old);
+    if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
     processPlayerRecovery(old);
     processTransferMarket(old);
     state.date=addDays(state.date,1);
@@ -1440,7 +1440,7 @@ function processDay(){
   runDate(old);
   processTraining(old);
   processWorldDevelopment(old);
-  if(window.TFAcademy)window.TFAcademy.processWeekly(old);
+  if(typeof window!=='undefined'&&window.TFAcademy)window.TFAcademy.processWeekly(old);
   processPlayerRecovery(old);
   processTransferMarket(old);
   state.date=addDays(state.date,1);
