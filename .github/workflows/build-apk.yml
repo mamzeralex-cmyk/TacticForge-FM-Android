@@ -968,6 +968,10 @@ jobs:
 
       - name: Verify native career storage in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted runners may not expose KVM. Explicitly allow QEMU TCG
+          # so the emulator can boot instead of exiting before adb sees it.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
