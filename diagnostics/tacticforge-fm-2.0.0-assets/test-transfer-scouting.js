@@ -41,6 +41,7 @@ const context={state,W:{clubs},clubById:new Map(clubs.map(c=>[c.id,c])),DAY:8640
  hash:value=>{let h=2166136261;for(const ch of String(value))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;},
  fmtDate:value=>String(value),tfTransferMoney:value=>'€'+Math.round(Number(value)||0),financePost:(d,c,t,a)=>finance.push({d,c,t,a}),
  save:()=>true,renderTransfers:()=>{},tfTransferFeedback:()=>{},esc:value=>String(value),
+ $:()=>({classList:{contains:()=>false}}),
  tfTransferDaysLeft:(player,date)=>Math.floor((Date.parse(String(player.contractUntil||'2099-12-31')+'T12:00:00Z')-Date.parse(String(date||state.date)+'T12:00:00Z'))/86400000),
  document:{querySelectorAll:()=>[]},window:{},tfTransferBadge:()=>'',tfTransferGroupLabel:()=> 'Футболист',tfTransferContract:()=> 'Контракт до 2027',
  tfTransferMarketValue:()=>1000000,tfTransferAskPrice:()=>1000000,tfTransferIsFreeAgent:p=>!p.clubId||p.freeAgent,tfTransferCanNegotiate:()=>true};
