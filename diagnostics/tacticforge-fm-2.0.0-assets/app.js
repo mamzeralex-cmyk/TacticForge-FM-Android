@@ -1309,7 +1309,7 @@ function renderWorldNews(){
   if(count)count.textContent=state.worldNews.length+' публикаций в архиве · показаны последние '+news.length;
 }
 
-function seasonReset(nextYear){archiveSeasonTrophies();state.continentalPreviousRankings=buildContinentalPreviousRankings(state);state.seasonYear=nextYear;state.schedule={};for(const l of W.leagues)state.schedule[l.id]=makeSchedule(l,`${nextYear}-07-01`);state.leagueScheduleVersion=4;state.standings=makeStandings();state.cups=[];state.competitionSeason=0;state.cupScheduleVersion=2;ensureNationalCupState(state);state.continentalCups=[];state.continentalCompetitionSeason=0;ensureContinentalCupState(state);state.history.push({season:`${nextYear}/${String(nextYear+1).slice(-2)}`,champions:Object.fromEntries(W.leagues.map(l=>[l.id,sortedTable(l.id)[0]?.clubId||null]))});
+function seasonReset(nextYear){archiveSeasonTrophies();if(typeof window!=='undefined'&&window.TFAwards&&typeof window.TFAwards.archiveSeason==='function')window.TFAwards.archiveSeason(state);state.continentalPreviousRankings=buildContinentalPreviousRankings(state);state.seasonYear=nextYear;state.schedule={};for(const l of W.leagues)state.schedule[l.id]=makeSchedule(l,`${nextYear}-07-01`);state.leagueScheduleVersion=4;state.standings=makeStandings();state.cups=[];state.competitionSeason=0;state.cupScheduleVersion=2;ensureNationalCupState(state);state.continentalCups=[];state.continentalCompetitionSeason=0;ensureContinentalCupState(state);state.history.push({season:`${nextYear}/${String(nextYear+1).slice(-2)}`,champions:Object.fromEntries(W.leagues.map(l=>[l.id,sortedTable(l.id)[0]?.clubId||null]))});
 worldNewsAdd({id:'season-'+nextYear,date:state.date,type:'season',category:'НОВЫЙ СЕЗОН',
   title:'Стартовал сезон '+nextYear+'/'+String(nextYear+1).slice(-2),
   summary:'Во всех '+W.leagues.length+' чемпионатах начинается новый сезон. Клубы обновляют составы и готовятся к борьбе за трофеи.'});
@@ -2062,6 +2062,7 @@ function showPage(name,options){
  if(name==='academy'&&window.TFAcademy)window.TFAcademy.render();
  if(name==='staff'&&window.TFStaff)window.TFStaff.render();
  if(name==='save')save();
+ if(name==='awards'&&window.TFAwards)window.TFAwards.render();
  tfSyncBackButton();
  return true;
 }
@@ -3766,7 +3767,7 @@ function renderTransfers(){
 if(typeof window!=='undefined')window.TFOpenScoutingForPlayer=tfTransferOpenScoutingPicker;
 function buyPlayer(id){tfTransferOpenOffer(id)}
 
-function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-academy')&&$('page-academy').classList.contains('active')&&window.TFAcademy)window.TFAcademy.render();if($('page-staff')&&$('page-staff').classList.contains('active')&&window.TFStaff)window.TFStaff.render();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance();if($('page-opponent')&&$('page-opponent').classList.contains('active')&&window.TFOpponentAnalysis)window.TFOpponentAnalysis.render()}
+function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-academy')&&$('page-academy').classList.contains('active')&&window.TFAcademy)window.TFAcademy.render();if($('page-staff')&&$('page-staff').classList.contains('active')&&window.TFStaff)window.TFStaff.render();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance();if($('page-opponent')&&$('page-opponent').classList.contains('active')&&window.TFOpponentAnalysis)window.TFOpponentAnalysis.render();if($('page-awards')&&$('page-awards').classList.contains('active')&&window.TFAwards)window.TFAwards.render()}
 function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;localStorage.removeItem(KEY);state=makeInitial();if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;save();location.reload()}
 // Wire UI.
 function handlePrimaryNavClick(event){

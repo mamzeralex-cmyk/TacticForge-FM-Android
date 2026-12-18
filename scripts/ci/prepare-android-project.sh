@@ -5452,7 +5452,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       save: "Сохранение",
       manager: "Мой менеджер",
       inbox: "Входящие",
-      rankings: "Рейтинг"
+      rankings: "Рейтинг",
+      awards: "Награды"
     };
     var navShortLabels = {
       home: "Обзор",
@@ -5467,7 +5468,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       manager: "Менеджер",
       inbox: "Входящие",
       tactics: "Тактика",
-      rankings: "Рейтинг"
+      rankings: "Рейтинг",
+      awards: "Награды"
     };
 
     if (navHub) {
@@ -8138,6 +8140,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
 
     if (tfPlayerListPanel) tfPlayerListPanel.classList.add("tf-player-list-hidden");
     screen.classList.add("open");
+    if (window.TFAwards && typeof window.TFAwards.attachProfile === "function") window.TFAwards.attachProfile(playerId);
     tfSquadScrollY = window.scrollY || 0;
     window.scrollTo(0, 0);
     var back = document.getElementById("tfPlayerProfileBack");
@@ -8156,7 +8159,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       home: "обзору", clubs: "клубам", squad: "составу", training: "тренировкам",
       calendar: "календарю", table: "таблице", transfers: "трансферам",
       finance: "финансам", save: "сохранению", rankings: "рейтингу",
-      inbox: "сообщениям", manager: "менеджеру", tactics: "тактике"
+      inbox: "сообщениям", manager: "менеджеру", tactics: "тактике", awards: "наградам"
     };
     return labels[page] || "предыдущему разделу";
   }
@@ -8831,7 +8834,7 @@ if index_path.is_file():
     html = index_path.read_text(encoding="utf-8")
 
     profile_source = Path("diagnostics/recovered-2.5.1/assets")
-    for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css", "tf-academy.js", "tf-academy.css", "tf-staff.js", "tf-staff.css", "tf-rankings.js", "tf-rankings.css"):
+    for filename in ("tf-manager-profile.js", "tf-manager-profile.css", "tf-inbox.js", "tf-inbox.css", "tf-tactics.js", "tf-tactics.css", "tf-opponent-analysis.js", "tf-opponent-analysis.css", "tf-transfer-center.css", "tf-club-finance.css", "tf-training-center.css", "tf-academy.js", "tf-academy.css", "tf-staff.js", "tf-staff.css", "tf-rankings.js", "tf-rankings.css", "tf-awards.js", "tf-awards.css"):
         source_file = profile_source / filename
         if not source_file.is_file():
             raise SystemExit("Required manager profile source is missing: " + str(source_file))
@@ -8879,7 +8882,8 @@ if index_path.is_file():
     staff_style = '<link rel="stylesheet" href="./tf-staff.css">'
     opponent_style = '<link rel="stylesheet" href="./tf-opponent-analysis.css">'
     rankings_style = '<link rel="stylesheet" href="./tf-rankings.css">'
-    for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, academy_style, staff_style, opponent_style, rankings_style):
+    awards_style = '<link rel="stylesheet" href="./tf-awards.css">'
+    for style_tag in (profile_style, inbox_style, tactics_style, transfer_style, finance_style, training_style, academy_style, staff_style, opponent_style, rankings_style, awards_style):
         if style_tag not in html:
             if "</head>" not in html:
                 raise SystemExit("Cannot install manager communication styles: </head> is missing.")
@@ -8892,15 +8896,17 @@ if index_path.is_file():
     tactics_script = '<script src="./tf-tactics.js"></script>'
     opponent_script = '<script src="./tf-opponent-analysis.js"></script>'
     rankings_script = '<script src="./tf-rankings.js"></script>'
+    awards_script = '<script src="./tf-awards.js"></script>'
     staff_script = '<script src="./tf-staff.js"></script>'
     html = html.replace(profile_script, "")
     html = html.replace(inbox_script, "")
     html = html.replace(tactics_script, "")
     html = html.replace(opponent_script, "")
     html = html.replace(rankings_script, "")
+    html = html.replace(awards_script, "")
     html = html.replace(staff_script, "")
     rail_marker = '<script id="tf-career-match-script">'
-    modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n" + rankings_script + "\n" + staff_script + "\n"
+    modules = profile_script + "\n" + inbox_script + "\n" + tactics_script + "\n" + opponent_script + "\n" + rankings_script + "\n" + awards_script + "\n" + staff_script + "\n"
     if rail_marker in html:
         html = html.replace(rail_marker, modules + rail_marker, 1)
     elif "</body>" in html:
@@ -9175,4 +9181,6 @@ node --check "$ASSETS_DIR/tf-opponent-analysis.js"
 test -s "$ASSETS_DIR/tf-rankings.js"
 test -s "$ASSETS_DIR/tf-rankings.css"
 node --check "$ASSETS_DIR/tf-rankings.js"
+node --check "$ASSETS_DIR/tf-awards.js"
+test -s "$ASSETS_DIR/tf-awards.css"
 node --check "$ASSETS_DIR/js/tacticforge_match_engine.js"
