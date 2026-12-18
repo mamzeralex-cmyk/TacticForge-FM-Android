@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const appPath=process.argv[2]||"diagnostics/tacticforge-fm-2.0.0-assets/app.js";
+const app=fs.readFileSync(appPath,"utf8");
+
+function extractFunction(source,name){
+ const marker="function "+name+"(",start=source.indexOf(marker);
+ assert.notEqual(start,-1,"Missing production function "+name);
+ assert.equal(source.indexOf(marker,start+marker.length),-1,"Duplicate production function "+name);
+ const open=source.indexOf("{",start+marker.length);
+ let depth=0,quote="",escaped=false,line=false,block=false;
+ for(let i=open;i<source.length;i++){
+  const ch=source[i],next=source[i+1];
+  if(line){if(ch==="\n")line=false;continue;}
+  if(block){if(ch==="*"&&next==="/"){block=false;i++;}continue;}
+  if(quote){if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch===quote)quote="";continue;}
+  if(ch==="/"&&next==="/"){line=true;i++;continue;}
+  if(ch==="/"&&next==="*"){block=true;i++;continue;}
+  if(ch==="'"||ch==='"'||ch===String.fromCharCode(96)){quote=ch;continue;}
+  if(ch==="{")depth++;
+  else if(ch==="}"&&--depth===0)return source.slice(start,i+1);
+ }
+ throw new Error("Unclosed production function "+name);
+}
+
+const batchSource=extractFunction(app,"processWorldDevelopmentAsync");
+assert(batchSource.includes("const batchSize=360"),
+ "Weekly world development must process 360 players per UI yield.");
+const processed=[];
+const progress=[];
+const players=Array.from({length:1001},(_,id)=>({id}));
+const batchContext=vm.createContext({
+ W:{clubs:[{id:"club-1"}]},
+ state:{players},
+ Date,Map,Array,Promise,Math,Number,String,console,setTimeout,
+ processWorldDevelopmentPlayer(player){processed.push(player.id);return player.id%2?1:0;},
+ finalizeWorldDevelopment(date,clubs,improved,declined){return{date,improved,declined};}
+});
+vm.runInContext(batchSource+"\nglobalThis.runWorldDevelopment=processWorldDevelopmentAsync;",batchContext);
+(async function main(){
+ const result=await batchContext.runWorldDevelopment("2026-07-06",(done,total)=>progress.push({done,total}));
+ assert.equal(processed.length,1001,"Every world player must still be processed.");
+ assert.equal(new Set(processed).size,1001,"No player may be processed twice in the weekly development pass.");
+ assert.deepEqual(progress.map(item=>item.done),[360,720,1001],
+  "Player development must yield in three predictable batches instead of hundreds of tiny UI turns.");
+ assert.equal(result.improved,500);
+ assert.equal(result.declined,0);
+
+ const dynamicSource=extractFunction(app,"ensurePlayerDynamics")+"\n"+
+  extractFunction(app,"recoverPlayerDynamics")+
+  "\nglobalThis.ensurePlayerDynamics=ensurePlayerDynamics;globalThis.recoverPlayerDynamics=recoverPlayerDynamics;";
+ const dynamicContext=vm.createContext({
+  clamp:(value,min,max)=>Math.max(min,Math.min(max,value)),
+  hash:(value)=>{let h=2166136261;for(const ch of String(value))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0;},
+  rand:(seed)=>{const x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x);},
+  DAY:86400000,Date,Math,Number,String,Array,Object
+ });
+ vm.runInContext(dynamicSource,dynamicContext);
+ const player={id:"already-normalized",age:23,condition:80,sharpness:72.25,morale:70,form:1,fatigue:24,
+  matchXP:0,trainingXP:0,lastRecoveryDate:null,lastTrainingDate:null,lastMatchDate:null,lastMatchRating:null,
+  seasonStats:{appearances:1,goals:0,assists:0,minutesPlayed:90,ratingTotal:7.1,averageRating:7.1}};
+ dynamicContext.ensurePlayerDynamics(player);
+ assert.equal(player.dynamicsVersion,1,"Normalized player data must carry a version marker.");
+ dynamicContext.ensurePlayerDynamics=()=>{throw new Error("Repeated full normalization must be skipped.");};
+ assert.equal(dynamicContext.recoverPlayerDynamics(player,"2026-07-07"),true,
+  "An already-normalized player must still receive the daily recovery update.");
+ assert.equal(player.condition,88);
+ assert.equal(player.fatigue,12);
+
+ const advanceSource=extractFunction(app,"advanceToDateAsync");
+ assert(advanceSource.includes("processedInBatch+1<4"),
+  "The calendar jump must simulate four dates per event-loop chunk.");
+ assert(advanceSource.includes("safety%12===0"),
+  "Large full-career snapshots must be checkpointed every twelve simulated days, then at completion.");
+ const scoutingSource=extractFunction(app,"tfTransferScheduleAIScouting");
+ assert(scoutingSource.includes("if(!listed&&!free&&daysLeft>365&&age>21)return result;"),
+  "AI scouting must prune players who cannot qualify for any club before the club-by-player scan.");
+
+ console.log("CAREER PERFORMANCE TEST PASSED:",JSON.stringify({
+  weeklyPlayersProcessed:processed.length,weeklyBatches:progress.length,
+  batchSizes:progress.map(item=>item.done),
+  repeatedPlayerNormalization:"skipped",
+  dailyRecovery:"preserved",
+  calendarDaysPerYield:4,
+  checkpointIntervalDays:12,
+  aiScoutingCandidates:"pre-filtered"
+ }));
+})().catch(error=>{console.error(error);process.exitCode=1;});
