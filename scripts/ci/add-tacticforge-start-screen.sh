@@ -1561,7 +1561,7 @@ for match_ui_marker in (
     'livePitchColumn.appendChild(selectedPlayerInfoEl)',
     'liveSidePanel.appendChild(liveSideNode)',
     'if (liveSidePanel) liveSidePanel.scrollTop = 0;',
-    'function openNextCareerMatch()',
+    'function openNextCareerMatch(',
     'api.advanceToDate(targetDate)',
     'showPreMatchHub(false, false)',
     'function openMatchTactics()',
@@ -1570,7 +1570,7 @@ for match_ui_marker in (
     'document.getElementById("tfTopNextDay")',
     'window.addEventListener("tf:open-managed-match"',
     'nextEvent.disabled = !nextFixture',
-    'if (nextEvent.textContent !== nextEventLabel)'
+    'if (!matchAdvanceInProgress && nextEvent.textContent !== nextEventLabel)'
 ):
     if match_ui_marker not in html:
         raise SystemExit("Improved match interface is incomplete: " + match_ui_marker)
