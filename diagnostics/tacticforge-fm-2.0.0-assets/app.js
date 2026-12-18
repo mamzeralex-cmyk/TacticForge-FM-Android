@@ -1414,9 +1414,32 @@ function renderTraining(){
       '<span class="tf-training-session-result">'+(session.improved?'+'+session.improved:'Сессия')+'</span></article>';
   }).join(''):'<div class="tf-training-empty">История занятий появится после ближайшей игровой тренировки.</div>';
 }
+function getPendingInboxReplies(){
+  if(!state||!Array.isArray(state.tfInbox))return [];
+  return state.tfInbox.filter(function(message){
+    return message&&message.requiresAction!==false&&!message.repliedAt;
+  }).slice().sort(function(a,b){
+    const dueA=String(a.responseDueDate||a.date||'');
+    const dueB=String(b.responseDueDate||b.date||'');
+    return dueA.localeCompare(dueB)||String(a.date||'').localeCompare(String(b.date||''));
+  });
+}
+function blockDayAdvanceForPendingMessages(){
+  const pending=getPendingInboxReplies();
+  if(!pending.length)return false;
+  const first=pending[0];
+  if(typeof window!=='undefined'&&window.TFInbox&&typeof window.TFInbox.openMessage==='function'){
+    window.TFInbox.openMessage(first.id);
+  }else if(typeof document!=='undefined'){
+    const inboxButton=document.querySelector('.tf-inbox-nav');
+    if(inboxButton&&typeof inboxButton.click==='function')inboxButton.click();
+  }
+  return true;
+}
 function advanceToDate(targetDate){
   const requested=String(targetDate||'');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(requested))return false;
+  if(blockDayAdvanceForPendingMessages())return false;
   const nextManaged=getNextManagedFixture(state.date);
   const target=nextManaged&&String(nextManaged.date)<requested?String(nextManaged.date):requested;
   let safety=0;
@@ -1441,6 +1464,7 @@ function advanceToDate(targetDate){
   return state.date>=requested;
 }
 function processDay(){
+  if(blockDayAdvanceForPendingMessages())return false;
   const blockedFixture=getManagedFixtureOnDate(state.date);
   if(blockedFixture)return false;
   const old=state.date;

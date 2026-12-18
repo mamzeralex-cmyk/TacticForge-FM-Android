@@ -178,6 +178,7 @@
       if (!message.category) message.category = categoryForMessage(message);
       if (typeof message.starred !== 'boolean') message.starred = false;
       if (typeof message.archived !== 'boolean') message.archived = false;
+      if (message.requiresAction !== false && !message.repliedAt) message.archived = false;
       if (!message.responseDueDate && message.requiresAction && !message.repliedAt) message.responseDueDate = addDays(message.date || state.date, 7);
       if (message.repliedAt) message.taskStatus = 'completed';
       else if (message.requiresAction && message.responseDueDate && String(state.date) > String(message.responseDueDate)) message.taskStatus = 'overdue';
@@ -591,7 +592,9 @@
     const state = ensureState();
     const message = state && state.tfInbox.find((item) => item.id === messageId);
     if (!message || !['starred', 'archived'].includes(flag)) return false;
-    message[flag] = typeof value === 'boolean' ? value : !message[flag];
+    const nextValue = typeof value === 'boolean' ? value : !message[flag];
+    if (flag === 'archived' && nextValue && message.requiresAction !== false && !message.repliedAt) return false;
+    message[flag] = nextValue;
     game.save();
     renderPortal();
     return true;
@@ -743,12 +746,13 @@
           (jumpPage === 'transfers' ? 'Открыть трансферный центр' : jumpPage === 'squad' ? 'Открыть состав' : 'Перейти в раздел клуба') +
         '</button>'
       : '';
+    const canArchive = message.repliedAt || message.requiresAction === false;
     const threadActions =
       '<div class="tf-inbox-thread-actions">' +
         '<button type="button" data-tf-star="' + esc(message.id) + '" aria-pressed="' + String(Boolean(message.starred)) + '">' +
           (message.starred ? '★ Важное' : '☆ В важное') + '</button>' +
-        '<button type="button" data-tf-archive="' + esc(message.id) + '">' +
-          (message.archived ? 'Вернуть из архива' : 'В архив') + '</button>' +
+        '<button type="button" data-tf-archive="' + esc(message.id) + '"' + (canArchive ? '' : ' disabled title="Сначала ответьте на сообщение"') + '>' +
+          (message.archived ? 'Вернуть из архива' : canArchive ? 'В архив' : 'Ответьте перед архивом') + '</button>' +
       '</div>';
     const links = profileLink || jumpLink ? '<div class="tf-inbox-related-links">' + profileLink + jumpLink + '</div>' : '';
     return '<article class="tf-inbox-thread">' +
@@ -775,6 +779,7 @@
     const social = socialData(state);
     const moraleValues = Object.values(social.playerMorale).map(Number).filter(Number.isFinite);
     const moraleAverage = moraleValues.length ? Math.round(moraleValues.reduce((sum, value) => sum + value, 0) / moraleValues.length) : 60;
+    const pendingReplies = state.tfInbox.filter((message) => message && message.requiresAction !== false && !message.repliedAt).length;
     const pendingPromises = (state.tfInboxPromises || []).filter((item) => item.status === 'pending' || item.status === 'overdue').length;
     const overduePromises = (state.tfInboxPromises || []).filter((item) => item.status === 'overdue').length;
     const counts = {
@@ -819,7 +824,8 @@
       '<div class="tf-inbox-metrics"><div><small>Доверие руководства</small><b>' + Math.round(social.boardConfidence) + '/100</b></div>' +
         '<div><small>Репутация менеджера</small><b>' + Math.round(social.managerReputation) + '/100</b></div>' +
         '<div><small>Мораль игроков</small><b>' + moraleAverage + '/100</b></div></div>' +
-      '<div class="tf-inbox-workload"><span><b>' + pendingPromises + '</b> активных обещаний</span>' +
+      '<div class="tf-inbox-workload"><span class="' + (pendingReplies ? 'is-overdue' : '') + '"><b>' + pendingReplies + '</b> требуют ответа</span>' +
+        '<span><b>' + pendingPromises + '</b> активных обещаний</span>' +
         '<span class="' + (overduePromises ? 'is-overdue' : '') + '"><b>' + overduePromises + '</b> просрочено</span></div>' +
       '<div class="tf-inbox-tools"><input type="search" data-tf-search value="' + esc(searchQuery) + '" placeholder="Поиск по отправителю и теме..." aria-label="Поиск сообщений">' +
         '<select data-tf-category aria-label="Категория сообщений">' + categoryMarkup + '</select></div>' +
@@ -1039,6 +1045,33 @@
       return message;
     },
     getMessages: () => (ensureState() || {}).tfInbox || [],
+    getPendingReplyMessages: () => {
+      const state = ensureState();
+      return state ? state.tfInbox.filter((message) => message && message.requiresAction !== false && !message.repliedAt)
+        .slice().sort((a, b) => String(a.responseDueDate || a.date || '').localeCompare(String(b.responseDueDate || b.date || ''))) : [];
+    },
+    openMessage: (id) => {
+      const state = ensureState();
+      const message = state && state.tfInbox.find((item) => item.id === id);
+      if (!message) return false;
+      if (message.requiresAction !== false && !message.repliedAt && message.archived) {
+        message.archived = false;
+        game.save();
+      }
+      activeFilter = 'all';
+      activeCategory = 'all';
+      searchQuery = '';
+      selectedId = message.id;
+      showInbox();
+      return true;
+    },
+    openFirstPending: () => {
+      const state = ensureState();
+      if (!state) return false;
+      const message = state.tfInbox.filter((item) => item && item.requiresAction !== false && !item.repliedAt)
+        .slice().sort((a, b) => String(a.responseDueDate || a.date || '').localeCompare(String(b.responseDueDate || b.date || '')))[0];
+      return message ? window.TFInbox.openMessage(message.id) : false;
+    },
     getPromises: () => (ensureState() || {}).tfInboxPromises || [],
     getVisibleMessages: (filter, category, query) => visibleMessages(ensureState(), filter || 'all', category || 'all', query || ''),
     getUnreadCount: () => unreadCount(ensureState()),

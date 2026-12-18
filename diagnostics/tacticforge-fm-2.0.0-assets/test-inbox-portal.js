@@ -123,14 +123,17 @@ assert.equal(inbox.getVisibleMessages('all', 'management', '').some((message) =>
 assert(inbox.toggleImportant(searchable.id), 'Important flag must be toggleable.');
 assert(inbox.getVisibleMessages('important', 'all', '').some((message) => message.id === searchable.id),
   'Important folder must show starred messages.');
-assert(inbox.toggleArchive(searchable.id), 'Archive flag must be toggleable.');
+assert.equal(inbox.toggleArchive(searchable.id), false,
+  'A manager must not archive an actionable message before replying.');
+assert(inbox.getVisibleMessages('tasks', 'all', '').some((message) => message.id === searchable.id),
+  'An unanswered actionable message must remain in the task folder.');
+assert(inbox.reply(searchable.id, 0), 'A manager must be able to reply to a message with an explicit promise.');
+assert(inbox.toggleArchive(searchable.id), 'A replied message must be archivable.');
 assert.equal(inbox.getVisibleMessages('all', 'all', '').some((message) => message.id === searchable.id), false,
   'Archived messages must be hidden from the normal inbox.');
 assert(inbox.getVisibleMessages('archive', 'all', '').some((message) => message.id === searchable.id),
   'Archive folder must retain archived messages.');
 assert(inbox.toggleArchive(searchable.id), 'An archived message must be restorable.');
-
-assert(inbox.reply(searchable.id, 0), 'A manager must be able to reply to a message with an explicit promise.');
 const promise = inbox.getPromises().find((item) => item.sourceMessageId === searchable.id);
 assert(promise, 'The reply must create a persisted manager promise.');
 assert.equal(promise.dueDate, '2026-07-03', 'Promise due date must be based on the in-game date.');
@@ -141,6 +144,8 @@ assert.equal(promise.status, 'overdue', 'The promise must be marked overdue unti
 assert(reminder.options.some((option) => option.promiseAction === 'complete'), 'Promise reminder must offer completion.');
 assert(inbox.reply(reminder.id, 0), 'The manager must be able to close a promise reminder.');
 assert.equal(promise.status, 'completed', 'Confirming completion must close the persisted promise.');
+assert.equal(inbox.getPendingReplyMessages().some((message) => message.id === searchable.id), false,
+  'A replied message must no longer block the next career day.');
 
 state.transferOffers.push({
   id: 'incoming-test-offer',
