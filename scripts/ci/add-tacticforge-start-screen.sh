@@ -528,6 +528,12 @@ def replace_match_ui_once(source, old, new, label):
         sync_region = source[sync_match.start():sync_end]
         if match_order_line not in sync_region:
             source = source[:guard_end] + "\n              " + match_order_line + source[guard_end:]
+        display_order_line = 'if (fx && typeof fx.setDisplayOrder === "function") fx.setDisplayOrder(matchOrder);'
+        if display_order_line not in sync_region:
+            order_line_pos = source.find(match_order_line, sync_match.start())
+            if order_line_pos >= 0:
+                order_line_end = order_line_pos + len(match_order_line)
+                source = source[:order_line_end] + "\n              " + display_order_line + source[order_line_end:]
         score_pattern = r'scoreEl\.textContent\s*=\s*snap\.score\.home\s*\+\s*["\']\s*:\s*["\']\s*\+\s*snap\.score\.away\s*;'
         source, score_replacements = re.subn(
             score_pattern,

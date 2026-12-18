@@ -17,6 +17,15 @@
       : Date.now();
   }
 
+  function normalizeDisplayOrder(order) {
+    if (!order || (order.homeSide !== "home" && order.homeSide !== "away") ||
+        (order.awaySide !== "home" && order.awaySide !== "away") ||
+        order.homeSide === order.awaySide) {
+      return { homeSide: "home", awaySide: "away" };
+    }
+    return { homeSide: order.homeSide, awaySide: order.awaySide };
+  }
+
   function MatchFX(engine, options) {
     if (!engine || !engine.canvas || typeof engine.canvas.getContext !== "function") {
       throw new Error("TacticForgeMatchFX requires a MatchEngine with a canvas.");
@@ -30,6 +39,7 @@
       showTicker: true,
       tickerId: "tfLiveTicker"
     }, options || {});
+    this.displayOrder = normalizeDisplayOrder(this.options.displayOrder);
     this.effects = [];
     this.lastDrawAt = 0;
     this.lastTickerText = "";
@@ -107,6 +117,14 @@
   MatchFX.prototype.setTickerText = function (text) {
     this.tickerTextOverride = text === null || text === undefined ? null : String(text);
     this._syncTicker();
+  };
+
+  MatchFX.prototype.setDisplayOrder = function (displayOrder) {
+    this.displayOrder = normalizeDisplayOrder(displayOrder);
+    return {
+      homeSide: this.displayOrder.homeSide,
+      awaySide: this.displayOrder.awaySide
+    };
   };
 
   MatchFX.prototype.pushFx = function (payload) {
@@ -311,9 +329,11 @@
       var boxHeight = Math.min(116, height * 0.29);
       var boxX = (width - boxWidth) / 2;
       var boxY = Math.max(12, height * 0.085 - (1 - intro) * 28);
+      var displayOrder = this.displayOrder;
       var scoreText = engine.score
-        ? String(engine.score.home) + " : " + String(engine.score.away)
+        ? String(engine.score[displayOrder.homeSide]) + " : " + String(engine.score[displayOrder.awaySide])
         : "";
+      var displayedGoalSide = goal.side === displayOrder.homeSide ? "home" : "away";
       var minuteText = typeof engine.getMinute === "function"
         ? String(engine.getMinute()) + "' МИН"
         : "МАТЧ";
@@ -358,7 +378,7 @@
 
       ctx.fillStyle = "rgba(255,255,255,.72)";
       ctx.font = "bold 9px Arial";
-      ctx.fillText(goal.side === "home" ? "ХОЗЯЕВА" : "ГОСТИ", boxX + boxWidth * 0.25, boxY + 103);
+      ctx.fillText(displayedGoalSide === "home" ? "ХОЗЯЕВА" : "ГОСТИ", boxX + boxWidth * 0.25, boxY + 103);
 
       ctx.strokeStyle = "rgba(255,255,255,.24)";
       ctx.lineWidth = 1;
@@ -399,6 +419,6 @@
   global.TacticForgeMatchFX = {
     MatchFX: MatchFX,
     attach: attach,
-    version: "1.2.1-goal-sync"
+    version: "1.2.2-fixture-order"
   };
 })(typeof window !== "undefined" ? window : globalThis);

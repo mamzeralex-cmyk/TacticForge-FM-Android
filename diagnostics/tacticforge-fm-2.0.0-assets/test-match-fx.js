@@ -131,12 +131,14 @@ const canvas = {
 const engine = new Engine({ canvas, width: canvas.width, height: canvas.height });
 assert.equal(typeof fakeWindow.TacticForgeMatchFX.attach, 'function',
   'FX module must expose the attach() API expected by the match screen.');
-assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.2.1-goal-sync');
+assert.equal(fakeWindow.TacticForgeMatchFX.version, '1.2.2-fixture-order');
 const beforeScore = JSON.stringify(engine.score);
 const beforeOwner = engine.ball.ownerId;
 const fx = fakeWindow.TacticForgeMatchFX.attach(engine);
 assert(fx && typeof fx.pushFx === 'function' && typeof fx.draw === 'function',
   'attach() must return a presentation controller.');
+assert.equal(typeof fx.setDisplayOrder, 'function',
+  'The broadcast layer must accept the same fixture order as the live HUD.');
 assert(dom.elements.tfLiveTicker, 'Live commentary ticker must be mounted.');
 assert.equal(typeof fx.setTickerText, 'function', 'The HUD must be able to provide fixture-ordered commentary.');
 fx.setTickerText("3' ГОЛ! Artem Reed (1 : 0)");
@@ -256,6 +258,17 @@ assert.equal(goalPayload.celebrationDuration, 4.8);
 const goalFx = fakeWindow.TacticForgeMatchFX.attach(goalEngine, { showTicker: false });
 goalFx.pushFx(goalPayload);
 goalFx.draw();
+assert(goalDrawContext.calls.textValues.includes('1 : 0'),
+  'A home-order goal banner must retain the engine home-away score.');
+assert(goalDrawContext.calls.textValues.includes('ХОЗЯЕВА'),
+  'A home-order goal banner must label the scorer as the hosts.');
+goalFx.setDisplayOrder({ homeSide: 'away', awaySide: 'home' });
+goalDrawContext.calls.textValues.length = 0;
+goalFx.draw();
+assert(goalDrawContext.calls.textValues.includes('0 : 1'),
+  'An away-managed fixture must reverse the goal-banner score to match the live scoreboard.');
+assert(goalDrawContext.calls.textValues.includes('ГОСТИ'),
+  'An away-managed fixture must label the engine home-side scorer as the away team.');
 assert(goalDrawContext.calls.stroke > 0,
   'The celebration must draw halo rings around the joining player markers.');
 assert(goalDrawContext.calls.fillRect > 0,

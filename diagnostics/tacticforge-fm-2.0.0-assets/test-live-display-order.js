@@ -75,6 +75,8 @@ assert(workflow.includes('scoreEl.textContent = snap.score[matchOrder.homeSide] 
   'The live scoreboard must use fixture display order.');
 assert(workflow.includes('fx.setTickerText(displayEvent);'),
   'The live HUD must pass its formatted event to the ticker.');
+assert(workflow.includes('if (fx && typeof fx.setDisplayOrder === "function") fx.setDisplayOrder(matchOrder);'),
+  'The live HUD must synchronize goal-banner side and score with the fixture display order.');
 assert(!workflow.includes('<span id=' + '"tfLiveMin"'),
   'A duplicate minute indicator must not appear beside the LIVE score.');
 assert(workflow.includes('#tf-live-stage #tfSelectedPlayerInfo:not(.is-selected)'),
