@@ -196,14 +196,14 @@
     overlay.style.top = "34px";
     overlay.style.left = "50%";
     overlay.style.transform = "translateX(-50%)";
-    overlay.style.width = "min(820px, calc(100% - 24px))";
-    overlay.style.maxWidth = "820px";
+    overlay.style.width = "min(1000px, calc(100% - 24px))";
+    overlay.style.maxWidth = "1000px";
     overlay.style.pointerEvents = "none";
     overlay.style.boxSizing = "border-box";
 
     var panel = doc.createElement("div");
     panel.style.position = "relative";
-    panel.style.padding = "11px 15px 12px";
+    panel.style.padding = "12px 16px 13px";
     panel.style.border = "1px solid rgba(119,203,196,.52)";
     panel.style.borderRadius = "11px";
     panel.style.background = "linear-gradient(112deg,rgba(5,16,30,.97),rgba(14,39,57,.96) 52%,rgba(5,16,30,.97))";
@@ -291,7 +291,7 @@
     tacticsView.setAttribute("aria-label", "Тактические расстановки обеих команд");
     tacticsView.style.position = "relative";
     tacticsView.style.width = "100%";
-    tacticsView.style.height = "clamp(112px, 22vh, 154px)";
+    tacticsView.style.height = "clamp(145px, 32vh, 210px)";
     tacticsView.style.margin = "10px auto 0";
     tacticsView.style.overflow = "hidden";
     tacticsView.style.boxSizing = "border-box";
@@ -320,8 +320,8 @@
     halfway.style.borderLeft = "1px solid rgba(238,250,240,.72)";
     addPitchMark(halfway);
     var centreCircle = doc.createElement("div");
-    centreCircle.style.width = "42px";
-    centreCircle.style.height = "42px";
+    centreCircle.style.width = "50px";
+    centreCircle.style.height = "50px";
     centreCircle.style.left = "50%";
     centreCircle.style.top = "50%";
     centreCircle.style.transform = "translate(-50%,-50%)";
@@ -374,15 +374,15 @@
       marker.style.display = "flex";
       marker.style.alignItems = "center";
       marker.style.justifyContent = "center";
-      marker.style.width = "19px";
-      marker.style.height = "19px";
+      marker.style.width = "24px";
+      marker.style.height = "24px";
       marker.style.borderRadius = "50%";
       marker.style.boxSizing = "border-box";
       marker.style.background = introEngine.teamColors && introEngine.teamColors[side] || (side === "home" ? "#e64e58" : "#378ef0");
       marker.style.border = (isKeeper ? "2px solid " : "1.5px solid ") +
         (introEngine.teamTrimColors && introEngine.teamTrimColors[side] || "#ffffff");
       marker.style.color = introEngine.teamNumberColors && introEngine.teamNumberColors[side] || "#ffffff";
-      marker.style.font = "900 7px/1 Arial,sans-serif";
+      marker.style.font = "900 9px/1 Arial,sans-serif";
       marker.style.textShadow = "0 1px 2px rgba(0,0,0,.7)";
       marker.style.boxShadow = "0 1px 3px rgba(0,0,0,.45)";
       tacticsView.appendChild(marker);
