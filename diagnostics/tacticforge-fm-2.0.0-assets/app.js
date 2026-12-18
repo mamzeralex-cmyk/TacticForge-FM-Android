@@ -2587,8 +2587,8 @@ function tfTransferStartScouting(playerId,scoutId){
   return{ok:true,message:'Скаут '+scout.name+' отправлен. Первичный отчёт ожидается '+fmtDate(task.preliminaryDate)+', итоговый — '+fmtDate(task.dueDate)+'.',assignment:task};
 }
 
-function tfTransferAdvanceScouting(date){
-  tfTransferEnsureScouting();
+function tfTransferAdvanceScouting(date,statePrepared){
+  if(!statePrepared)tfTransferEnsureScouting();
   const currentDate=String(date||state.date);
   if(state.scouting.lastProcessedDate===currentDate)return 0;
   let changed=0;
@@ -2621,8 +2621,9 @@ function tfTransferAdvanceScouting(date){
   return changed;
 }
 
-function tfTransferScheduleAIScouting(date){
-  ensureTransferState();
+
+function tfTransferScheduleAIScouting(date,statePrepared){
+  if(!statePrepared)ensureTransferState();
   const currentDate=String(date||state.date);
   if(new Date(currentDate+'T12:00:00Z').getUTCDay()!==1||state.scouting.lastAIScheduleDate===currentDate)return 0;
   state.scouting.lastAIScheduleDate=currentDate;
@@ -2702,6 +2703,8 @@ function tfTransferScheduleAIScouting(date){
   if(scheduled&&typeof save==='function')save();
   return scheduled;
 }
+
+
 
 
 function tfTransferOpenScoutingPicker(playerId){
@@ -3374,8 +3377,8 @@ function tfTransferReturnLoans(date){
   if(returned)save();
   return returned;
 }
-function tfTransferProcessContractExpiries(date){
-  ensureTransferState();
+function tfTransferProcessContractExpiries(date,statePrepared){
+  if(!statePrepared)ensureTransferState();
   const value=String(date||state.date);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||state.transferAI.lastContractCheckDate===value)return 0;
   state.transferAI.lastContractCheckDate=value;
@@ -3600,12 +3603,12 @@ function tfTransferRejectIncoming(id){
   offer.status='rejected';offer.resolvedDate=state.date;save();renderTransfers();
   tfTransferFeedback('Предложение '+offer.fromClub+' по игроку отклонено.');
 }
-function tfTransferProcessAI(date){
-  ensureTransferState();
+function tfTransferProcessAI(date,statePrepared){
+  if(!statePrepared)ensureTransferState();
   const value=String(date||state.date);
   if(new Date(value+'T12:00:00Z').getUTCDay()!==1||!tfTransferWindowOpenForDate(value)||state.transferAI.lastProcessedDate===value)return 0;
   state.transferAI.lastProcessedDate=value;
-  let changed=0;
+  let changed=0,completedTransfers=0;
 
   // One pass over the global database replaces per-player, per-club roster scans.
   const rosterStats=tfTransferBuildRosterStats(state.players,false);
@@ -3701,18 +3704,19 @@ function tfTransferProcessAI(date){
     state.transferLog=state.transferLog.slice(-200);
     worldNewsAdd({id:'ai-transfer-'+player.id+'-'+value,date:value,type:'transfer',category:'ТРАНСФЕРЫ',
       title:'Сделка на трансферном рынке: '+player.name,summary:oldName+' → '+buyer.name+' · '+tfTransferMoney(fee)+'.'});
-    touched.add(seller.id);touched.add(buyer.id);changed++;
+    touched.add(seller.id);touched.add(buyer.id);changed++;completedTransfers++;
   }
-  if(changed){if(typeof tfClubFinanceEnsureWorld==='function')tfClubFinanceEnsureWorld();save();if($('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();}
+  if(changed){if(completedTransfers&&typeof tfClubFinanceEnsureWorld==='function')tfClubFinanceEnsureWorld();save();if($('page-transfers')&&$('page-transfers').classList.contains('active'))renderTransfers();}
   return changed;
 }
 function processTransferMarket(date){
+  // Prepare world finances and scouting once for the complete daily transfer pass.
   ensureTransferState();
-  if(typeof tfTransferAdvanceScouting==='function')tfTransferAdvanceScouting(date);
-  if(typeof tfTransferScheduleAIScouting==='function')tfTransferScheduleAIScouting(date);
+  if(typeof tfTransferAdvanceScouting==='function')tfTransferAdvanceScouting(date,true);
+  if(typeof tfTransferScheduleAIScouting==='function')tfTransferScheduleAIScouting(date,true);
   const returned=tfTransferReturnLoans(date);
-  const expired=tfTransferProcessContractExpiries(date);
-  const moved=tfTransferProcessAI(date);
+  const expired=tfTransferProcessContractExpiries(date,true);
+  const moved=tfTransferProcessAI(date,true);
   return returned+expired+moved;
 }
 function tfTransferGetMyOutgoingOffers(){

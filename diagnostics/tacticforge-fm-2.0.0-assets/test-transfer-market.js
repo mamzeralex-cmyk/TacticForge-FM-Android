@@ -278,4 +278,29 @@ assert.equal(expiring.freeAgent,true,'An expired player must become a free agent
 assert.equal(expiring.weeklyWage,0,"The former club must stop paying the expired player wage.");
 assert.equal(expiring.transferHistory.at(-1).type,'Истечение контракта',"Contract expiry must be visible in the player career history.");
 assert.equal(context.tfTransferProcessContractExpiries('2027-07-01'),0,'The same expired contract must not be processed twice.');
+
+const transferDaySource = extractFunction(app, "processTransferMarket");
+const scoutingDaySource = extractFunction(app, "tfTransferScheduleAIScouting");
+const expiryDaySource = extractFunction(app, "tfTransferProcessContractExpiries");
+const aiDaySource = extractFunction(app, "tfTransferProcessAI");
+const advanceScoutingSource = extractFunction(app, "tfTransferAdvanceScouting");
+assert.ok(transferDaySource.includes("ensureTransferState();"),
+  "The daily transfer pipeline must initialize financial and scouting state once.");
+for (const marker of [
+  "tfTransferAdvanceScouting(date,true)",
+  "tfTransferScheduleAIScouting(date,true)",
+  "tfTransferProcessContractExpiries(date,true)",
+  "tfTransferProcessAI(date,true)"
+]) assert.ok(transferDaySource.includes(marker),
+  "The daily transfer pipeline must reuse prepared state: " + marker);
+for (const [source, label] of [
+  [scoutingDaySource, "AI scouting"],
+  [expiryDaySource, "contract expiry"],
+  [aiDaySource, "AI transfers"],
+  [advanceScoutingSource, "scouting report advancement"]
+]) assert.ok(source.includes("if(!statePrepared)"),
+  label + " must still initialize when called independently, but skip duplicate daily initialization.");
+assert.ok(aiDaySource.includes("if(completedTransfers&&typeof tfClubFinanceEnsureWorld==='function')"),
+  "A scouting-only or incoming-offer-only day must not rebuild every club's finance profile.");
+
 console.log('TRANSFER MARKET TESTS PASSED: pricing, seller responses, contracts, finances, loans, free agents, AI trading, window enforcement, transfer budgets and contract expiries.');
