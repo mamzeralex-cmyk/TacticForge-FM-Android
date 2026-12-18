@@ -168,3 +168,11 @@
  .tf-calendar-fixture{padding:8px}
  .tf-calendar-fixture-teams{font-size:10px;flex-wrap:wrap}
 }
+
+/* Android WebView regression: keep the global career header in document flow.
+   A sticky global bar covered page headings while the long manager pages scrolled. */
+.app > .top {
+  position:static !important;
+  top:auto !important;
+  z-index:auto !important;
+}
