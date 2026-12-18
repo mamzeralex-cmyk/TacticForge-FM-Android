@@ -654,8 +654,9 @@ function tfClubFinanceBuildRosterIndex(players){
     account.squadMarketValue+=Math.max(0,Number(player.marketValue)||0);
   });
   index.forEach(function(account){
-    account.weeklyPayroll=Math.round(account.weeklyPayroll);
+    // Preserve the original calculation: annual wages use the unrounded payroll total.
     account.annualPlayerWages=Math.round(account.weeklyPayroll*52);
+    account.weeklyPayroll=Math.round(account.weeklyPayroll);
     account.squadMarketValue=Math.round(account.squadMarketValue);
   });
   return index;

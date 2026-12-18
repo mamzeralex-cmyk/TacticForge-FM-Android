@@ -33,7 +33,7 @@ assert(app.includes("cash:Math.round(tfClubFinanceBaseRevenue(startClub).annualR
 assert(!app.includes("const base=Number(club.tier)===1?18000000:Number(club.tier)===2?7500000:2800000"),'Old fixed AI budget model must be removed.');
 const players=[
  {id:'arsenal-player',clubId:'eng-pl-02',weeklyWage:60000,marketValue:50000000,retired:false},
- {id:'city-player',clubId:'eng-pl-15',weeklyWage:80000,marketValue:70000000,retired:false}
+ {id:'city-player',clubId:'eng-pl-15',weeklyWage:80000.25,marketValue:70000000,retired:false}
 ];
 const state={
  date:'2026-07-01',managedClubId:'eng-pl-02',cash:120000000,players,
@@ -98,6 +98,7 @@ const indexedRoster=context.tfClubFinanceRosterMetrics('eng-pl-15',indexedRoster
 assert.equal(indexedRoster.players,directRoster.players,'Indexed roster count must match the original per-club calculation.');
 assert.equal(indexedRoster.weeklyPayroll,directRoster.weeklyPayroll,'Indexed weekly payroll must match the original calculation.');
 assert.equal(indexedRoster.annualPlayerWages,directRoster.annualPlayerWages,'Indexed annual wages must match the original calculation.');
+assert.equal(cityAccount.annualPlayerWages,4160013,'Annual payroll must use the unrounded weekly total before rounding the year.');
 assert.equal(indexedRoster.squadMarketValue,directRoster.squadMarketValue,'Indexed squad value must match the original calculation.');
 
 assert(cityAccount.annualPlayerWages>=4160000,'Current player wage commitments must be included in annual payroll.');
