@@ -1,0 +1,46 @@
+.tf-academy-page{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tf-academy-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tf-academy-kicker,.tf-academy-section-kicker{display:block;color:#78a4c7;font-size:9px;font-weight:900;letter-spacing:.13em;text-transform:uppercase}
+.tf-academy-heading h2{margin:4px 0;color:#eaf4ff;font-size:clamp(18px,2.2vw,25px)}
+.tf-academy-heading p{margin:4px 0 0;color:#91a9c2;font-size:10px}
+.tf-academy-club-select{min-width:210px;max-width:320px;min-height:34px;padding:7px 10px;border:1px solid rgba(119,153,190,.25);border-radius:8px;background:#0b1c2e;color:#e4efff;font-size:10px}
+.tf-academy-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.tf-academy-metric{min-width:0;padding:10px;border:1px solid rgba(119,153,190,.14);border-radius:9px;background:linear-gradient(145deg,rgba(18,42,65,.95),rgba(9,24,39,.88))}
+.tf-academy-metric span{display:block;color:#89a5c4;font-size:8px;font-weight:800}
+.tf-academy-metric b{display:block;margin-top:5px;color:#eff7ff;font-size:clamp(12px,1.5vw,17px);font-weight:950;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-academy-metric small{display:block;margin-top:3px;color:#6f8aa8;font-size:7px}
+.tf-academy-notice{padding:9px 11px;border:1px solid rgba(86,145,185,.2);border-radius:8px;background:rgba(15,39,58,.65);color:#a9c4dc;font-size:9px;line-height:1.45}
+.tf-academy-panel{min-width:0;padding:12px;border:1px solid rgba(119,153,190,.16);border-radius:10px;background:rgba(8,22,37,.78)}
+.tf-academy-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tf-academy-panel-head h3{margin:4px 0 0;color:#e7f2ff;font-size:14px}
+.tf-academy-control-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tf-academy-control-row label{display:flex;align-items:center;gap:7px;color:#92a9c2;font-size:9px}
+.tf-academy-control-row select{min-height:32px;padding:6px 9px;border:1px solid rgba(119,153,190,.22);border-radius:7px;background:#0b1c2e;color:#e1edfc;font-size:9px}
+.tf-academy-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tf-academy-tabs button{min-width:58px;padding:7px 10px;border:1px solid rgba(119,153,190,.18);border-radius:7px;background:#102238;color:#9fb5cf;font-size:9px;font-weight:900}
+.tf-academy-tabs button.active{border-color:#57e39b;background:#14372f;color:#b8f5d2}
+.tf-academy-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tf-academy-player{min-width:0;padding:10px;border:1px solid rgba(119,153,190,.14);border-radius:8px;background:rgba(12,30,48,.85)}
+.tf-academy-player-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tf-academy-player-head strong{display:block;color:#e9f4ff;font-size:11px;overflow-wrap:anywhere}
+.tf-academy-player-head small{display:block;margin-top:3px;color:#819ab7;font-size:8px}
+.tf-academy-prospect{flex:0 0 auto;padding:3px 6px;border-radius:20px;background:rgba(52,123,97,.16);color:#95d8b7;font-size:7px;font-weight:900}
+.tf-academy-player-progress{margin-top:9px}
+.tf-academy-player-progress>div{display:flex;justify-content:space-between;gap:8px;color:#849db8;font-size:8px}
+.tf-academy-player-progress b{color:#d7e8f8;font-size:8px}
+.tf-academy-player-progress i{display:block;height:5px;margin-top:5px;overflow:hidden;border-radius:8px;background:#1a3047}
+.tf-academy-player-progress i span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#4c9dbe,#57e39b)}
+.tf-academy-player-actions{display:flex;gap:6px;margin-top:9px}
+.tf-academy-player-actions button{min-height:29px;padding:5px 8px;border:1px solid rgba(119,153,190,.18);border-radius:6px;background:#17314a;color:#d9eaff;font-size:8px;font-weight:800}
+.tf-academy-player-actions button:last-child{border-color:rgba(87,227,155,.3);background:rgba(27,89,63,.38);color:#b4f2d0}
+.tf-academy-player-actions button:disabled{opacity:.45}
+.tf-academy-empty{padding:20px 10px;text-align:center;color:#7892ad;font-size:9px}
+.tf-academy-investments{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tf-academy-investments button{min-height:33px;padding:7px 10px;border:1px solid rgba(87,227,155,.2);border-radius:7px;background:rgba(25,77,59,.55);color:#c3f4dc;font-size:9px;font-weight:900}
+.tf-academy-investments button:disabled{opacity:.4}
+.tf-academy-investments small{color:#819ab7;font-size:8px}
+.tf-academy-finance-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;color:#839bb6;font-size:8px}
+.tf-academy-finance-line b{color:#d7e8f8}
+@media(max-width:850px){.tf-academy-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.tf-academy-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-academy-roster{grid-template-columns:1fr}.tf-academy-club-select{max-width:none;width:100%}.tf-academy-heading{display:grid;grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.tf-academy-page *{scroll-behavior:auto!important;transition:none!important}}

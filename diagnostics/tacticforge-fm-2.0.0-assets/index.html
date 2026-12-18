@@ -85,7 +85,7 @@
 <body><div class="app">
 <header class="top"><div class="brand">TACTIC<span>FORGE</span> FM</div><div class="topmeta"><span class="badge">WORLD DATABASE · 2.0.0</span><b id="topDate">01.07.2026</b><span id="topSeason">2026/27</span><button type="button" id="tfTopNextDay" aria-label="Следующий день">Следующий день ▶</button></div></header>
 <div class="layout"><nav class="nav" aria-label="Главная навигация">
-<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">📊 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
+<button class="active" data-page="home">🏠 Обзор</button><button data-page="clubs">🏟️ Клубы и лиги</button><button data-page="squad">👥 Футболисты</button><button data-page="academy">🌱 Академия</button><button data-page="training">🏃 Тренировки</button><button data-page="calendar">📅 Календарь</button><button data-page="table">📊 Турнирная таблица</button><button data-page="transfers">💶 Трансферы</button><button data-page="finance">💰 Финансы</button><button data-page="save">💾 Сохранение</button></nav>
 <main>
 <section class="page active" id="page-home">
  <div class="hero">
@@ -110,6 +110,53 @@
 </section>
 <section class="page" id="page-clubs"><div class="panel"><h2>Футбольные клубы · сезон 2026/27</h2><div class="toolbar"><select id="leagueFilter"><option value="all">Все чемпионаты</option></select><input id="clubSearch" placeholder="Поиск клуба, города, стадиона"></div><div id="clubsGrid" class="clubgrid"></div></div></section>
 <section class="page" id="page-squad"><div class="panel"><h2>База футболистов</h2><div class="toolbar"><select id="playerClubFilter"><option value="managed">Мой клуб</option><option value="all">Все игроки</option></select><input id="playerSearch" placeholder="Имя, позиция, национальность"></div><div class="notice">Реальные игроки отмечены значком ✓ и имеют источник проверки. Остальные записи в этой первой сборке являются сгенерированными игроками мира, а не выдаются за реальных футболистов.</div><div id="playerCount" class="muted"></div><div id="playersGrid" class="clubgrid"></div></div></section>
+
+<section class="page" id="page-academy">
+ <div class="tf-academy-page" id="academyPage">
+  <div class="tf-academy-heading">
+   <div><div class="tf-academy-kicker">YOUTH DEVELOPMENT · CLUB ACADEMY</div><h2>Молодёжная академия</h2><p>Развитие талантов, возрастные команды и путь воспитанников в первую команду.</p></div>
+   <select class="tf-academy-club-select" id="academyClubSelect" aria-label="Выбрать академию клуба"></select>
+  </div>
+  <div class="tf-academy-panel">
+   <div class="tf-academy-panel-head"><div><span class="tf-academy-section-kicker">ACADEMY PROFILE</span><h3 id="academyClubTitle">Академия клуба</h3></div><b id="academyLevel">Уровень</b></div>
+   <div class="tf-academy-summary">
+    <article class="tf-academy-metric"><span>Воспитанники</span><b id="academyYouthCount">—</b><small>В четырёх возрастных командах</small></article>
+    <article class="tf-academy-metric"><span>Годовой бюджет</span><b id="academyBudget">—</b><small>Операционные расходы</small></article>
+    <article class="tf-academy-metric"><span>База</span><b id="academyFacility">—</b><small>Инфраструктура · 20</small></article>
+    <article class="tf-academy-metric"><span>Тренеры</span><b id="academyCoaching">—</b><small>Качество подготовки · 20</small></article>
+    <article class="tf-academy-metric"><span>Воспитанники в основе</span><b id="academyPromotions">0</b><small>Продвижения за карьеру</small></article>
+   </div>
+   <div class="tf-academy-finance-line"><span>Директор академии</span><b id="academyDirector">—</b></div>
+   <div class="tf-academy-finance-line"><span>Радиус поиска талантов</span><b id="academyReach">—</b></div>
+   <div class="tf-academy-finance-line"><span>Расходы в текущем сезоне</span><b id="academySpent">—</b></div>
+   <div class="tf-academy-finance-line"><span id="academyLastIntake">Последний набор</span><b>Ежегодный набор молодёжи</b></div>
+  </div>
+  <div class="tf-academy-notice" id="academyNotice"></div>
+  <section class="tf-academy-panel">
+   <div class="tf-academy-panel-head"><div><span class="tf-academy-section-kicker">PLAYER PATHWAY</span><h3>Возрастные команды</h3></div></div>
+   <div class="tf-academy-tabs">
+    <button type="button" data-academy-band="u15" class="active">U15</button>
+    <button type="button" data-academy-band="u17">U17</button>
+    <button type="button" data-academy-band="u19">U19</button>
+    <button type="button" data-academy-band="u21">U21</button>
+   </div>
+   <div class="tf-academy-roster" id="academyRoster"></div>
+  </section>
+  <section class="tf-academy-panel">
+   <div class="tf-academy-panel-head"><div><span class="tf-academy-section-kicker">ACADEMY MANAGEMENT</span><h3>Управление развитием</h3></div></div>
+   <div class="tf-academy-control-row"><label>Фокус подготовки
+    <select id="academyFocus">
+     <option value="technical">Техника</option><option value="tactical">Тактика</option><option value="physical">Физическая подготовка</option><option value="attacking">Атака</option><option value="defending">Оборона</option><option value="goalkeeper">Вратари</option>
+    </select>
+   </label></div>
+   <div class="tf-academy-investments" style="margin-top:10px">
+    <button type="button" id="academyUpgradeFacility">Улучшить базу</button>
+    <button type="button" id="academyUpgradeRecruitment">Улучшить поиск</button>
+    <small>Инвестиции списываются с баланса клуба и отражаются в финансовой истории.</small>
+   </div>
+  </section>
+ </div>
+</section>
 <section class="page" id="page-training">
  <div class="tf-training-page">
   <div class="tf-training-heading">
@@ -253,4 +300,4 @@
 <section class="page" id="page-save"><div class="panel"><h2>Сохранение карьеры</h2><p class="muted">Автосохранение включено после каждого игрового дня. Можно экспортировать резервную копию JSON и импортировать её позже.</p><div class="row"><button id="exportSave">Экспортировать сохранение</button><label class="secondary" style="padding:10px;border-radius:10px;text-align:center;cursor:pointer">Импортировать JSON<input id="importSave" type="file" accept="application/json" style="display:none"></label></div><button class="secondary" id="resetCareer">Новая карьера / сброс</button><div id="saveInfo" class="notice"></div></div></section>
 </main></div><footer class="foot">TacticForge FM 2.0.0 · офлайн-режим · карьера без ограничения по году</footer></div>
 <div class="modal" id="modal"><div class="modalbox"><button class="secondary" id="modalClose" style="float:right">Закрыть</button><div id="modalContent"></div></div></div>
-<script src="./data/world.js"></script><script src="./app.js"></script></body></html>
+<script src="./data/world.js"></script><script src="./app.js"></script><script src="./tf-academy.js"></script></body></html>
