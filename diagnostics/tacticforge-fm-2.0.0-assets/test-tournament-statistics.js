@@ -30,6 +30,8 @@ function extractFunction(source, name) {
 const appPath = process.argv[2];
 if (!appPath) throw new Error('Expected production app.js path.');
 const app = fs.readFileSync(appPath, 'utf8');
+const htmlPath = require('node:path').join(__dirname, 'index.html');
+const indexHtml = fs.readFileSync(htmlPath, 'utf8');
 const names = [
   'ensureCompetitionStatsState',
   'recordCompetitionPlayerRows',
@@ -172,6 +174,29 @@ assert.ok(panel.includes('Бомбардиры'));
 assert.ok(panel.includes('Ассистенты'));
 assert.ok(panel.includes('Manager Striker'));
 assert.ok(panel.includes('Rival Striker'));
+
+const leaguePanelStart = indexHtml.indexOf('<section id="tableLeaguesPanel"');
+const cupPanelStart = indexHtml.indexOf('<section id="tableCupsPanel"');
+assert.ok(leaguePanelStart >= 0 && cupPanelStart > leaguePanelStart, 'League table panel must exist.');
+const leaguePanelHtml = indexHtml.slice(leaguePanelStart, cupPanelStart);
+const leagueStatsPosition = leaguePanelHtml.indexOf('<div id="leagueCompetitionStats"></div>');
+const leagueTablePosition = leaguePanelHtml.indexOf('<div class="tablewrap">');
+assert.ok(leagueStatsPosition >= 0 && leagueStatsPosition < leagueTablePosition,
+  'League tournament statistics must appear above the standings table.');
+
+const nationalRenderer = extractFunction(app, 'renderCompetitions');
+const nationalTitlePosition = nationalRenderer.indexOf("+'</h3>");
+const nationalStatsPosition = nationalRenderer.indexOf('renderCompetitionStatisticsPanel(cup.id)');
+const nationalDetailsPosition = nationalRenderer.indexOf('tf-competition-trophy');
+assert.ok(nationalTitlePosition >= 0 && nationalTitlePosition < nationalStatsPosition && nationalStatsPosition < nationalDetailsPosition,
+  'National cup statistics must appear near the top of each cup card.');
+
+const continentalRenderer = extractFunction(app, 'renderContinentalCompetitions');
+const continentalTitlePosition = continentalRenderer.indexOf("+'</h3>");
+const continentalStatsPosition = continentalRenderer.indexOf('renderCompetitionStatisticsPanel(cup.id)');
+const continentalDetailsPosition = continentalRenderer.indexOf('tf-competition-trophy');
+assert.ok(continentalTitlePosition >= 0 && continentalTitlePosition < continentalStatsPosition && continentalStatsPosition < continentalDetailsPosition,
+  'Continental cup statistics must appear near the top of each cup card.');
 
 const aiState = {
   managedClubId: 'not-involved', seasonYear: 2026,
