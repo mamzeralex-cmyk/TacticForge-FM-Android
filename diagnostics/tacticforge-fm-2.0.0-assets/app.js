@@ -639,7 +639,37 @@ function tfClubFinanceBaseRevenue(club){
     projectionNote:'Расчётная оценка, не опубликованная отчётность'
   };
 }
-function tfClubFinanceRosterMetrics(clubId){
+function tfClubFinanceBuildRosterIndex(players){
+  const index=new Map();
+  (Array.isArray(players)?players:[]).forEach(function(player){
+    if(!player||player.retired)return;
+    const id=String(player.clubId);
+    let account=index.get(id);
+    if(!account){
+      account={players:0,weeklyPayroll:0,squadMarketValue:0};
+      index.set(id,account);
+    }
+    account.players++;
+    account.weeklyPayroll+=Math.max(0,Number(player.weeklyWage)||0);
+    account.squadMarketValue+=Math.max(0,Number(player.marketValue)||0);
+  });
+  index.forEach(function(account){
+    account.weeklyPayroll=Math.round(account.weeklyPayroll);
+    account.annualPlayerWages=Math.round(account.weeklyPayroll*52);
+    account.squadMarketValue=Math.round(account.squadMarketValue);
+  });
+  return index;
+}
+function tfClubFinanceRosterMetrics(clubId,rosterIndex){
+  if(rosterIndex&&typeof rosterIndex.get==='function'){
+    const indexed=rosterIndex.get(String(clubId))||{players:0,weeklyPayroll:0,annualPlayerWages:0,squadMarketValue:0};
+    return{
+      players:indexed.players,
+      weeklyPayroll:indexed.weeklyPayroll,
+      annualPlayerWages:indexed.annualPlayerWages,
+      squadMarketValue:indexed.squadMarketValue
+    };
+  }
   const roster=state.players.filter(function(player){
     return player&&String(player.clubId)===String(clubId)&&!player.retired;
   });
@@ -659,8 +689,8 @@ function tfClubFinanceHealthLabel(expenseRatio,debtRatio,cashBalance,annualReven
   if(Number(expenseRatio)>.86||Number(debtRatio)>.37)return'Осторожно';
   return'Стабильно';
 }
-function tfClubFinanceBuildProfile(club){
-  const base=tfClubFinanceBaseRevenue(club),roster=tfClubFinanceRosterMetrics(club.id);
+function tfClubFinanceBuildProfile(club,rosterIndex){
+  const base=tfClubFinanceBaseRevenue(club),roster=tfClubFinanceRosterMetrics(club.id,rosterIndex);
   const seed=(hash(String(club.id)+':club-finance')%10000)/10000;
   const debtRatio=.08+seed*.24+(Number(club.tier)>=2?.035:0);
   const salaryAndBenefits=roster.annualPlayerWages*1.45;
@@ -697,8 +727,10 @@ function tfClubFinanceEnsureWorld(){
   const date=String(state.date||'2026-07-01'),year=Number(date.slice(0,4))||2026,month=Number(date.slice(5,7))||7;
   const season=String(month>=7?year:year-1),previousSeason=String(state.transferAI.budgetSeason||'');
   const isNewSeason=!!previousSeason&&previousSeason!==season;
+  // Aggregate all squads once rather than filtering the full player database for every club.
+  const rosterIndex=tfClubFinanceBuildRosterIndex(state.players);
   (W.clubs||[]).forEach(function(club){
-    const id=String(club.id),profile=tfClubFinanceBuildProfile(club);
+    const id=String(club.id),profile=tfClubFinanceBuildProfile(club,rosterIndex);
     let account=state.transferAI.clubFinances[id];
     if(!account){
       const legacyBudget=Number(state.transferAI.clubBudgets[id]);

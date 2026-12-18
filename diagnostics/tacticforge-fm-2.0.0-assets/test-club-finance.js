@@ -20,7 +20,7 @@ function extractFunction(source,name){
  throw new Error('Unbalanced '+name);
 }
 [
- 'function tfClubFinanceBaseRevenue','function tfClubFinanceBuildProfile','function tfClubFinanceEnsureWorld',
+ 'function tfClubFinanceBaseRevenue','function tfClubFinanceBuildRosterIndex','function tfClubFinanceBuildProfile','function tfClubFinanceEnsureWorld',
  'function tfClubFinanceSnapshot','function tfClubFinanceCanBuy','function tfClubFinanceRecordTransfer',
  'function tfClubFinanceRecordScoutingCost','function tfClubFinanceSettleWorldMonth',
  'function tfClubFinanceCompactMoney','function tfClubFinanceRenderWorld'
@@ -59,14 +59,18 @@ vm.createContext(context);
  vm.runInContext(app.slice(start,end+2),context,{timeout:1000});
 });
 [
- 'tfClubFinanceBaseRevenue','tfClubFinanceRosterMetrics','tfClubFinanceHealthLabel','tfClubFinanceBuildProfile',
+ 'tfClubFinanceBaseRevenue','tfClubFinanceBuildRosterIndex','tfClubFinanceRosterMetrics','tfClubFinanceHealthLabel','tfClubFinanceBuildProfile',
  'tfClubFinanceEnsureWorld','tfClubFinanceEnsureManagedAccount','tfClubFinanceSnapshot','tfClubFinanceCanBuy',
  'tfClubFinanceRecordTransfer','tfClubFinanceRecordScoutingCost','tfClubFinanceSettleWorldMonth','tfClubFinanceCompactMoney'
 ].forEach(name=>{
  const fn=extractFunction(app,name);
  vm.runInContext(fn+';this.'+name+'='+name,context,{timeout:2000});
 });
+let financeRosterIndexBuilds=0;
+const originalFinanceRosterIndexBuilder=context.tfClubFinanceBuildRosterIndex;
+context.tfClubFinanceBuildRosterIndex=function(players){financeRosterIndexBuilds++;return originalFinanceRosterIndexBuilder(players);};
 context.tfClubFinanceEnsureWorld();
+assert.equal(financeRosterIndexBuilds,1,'World finance refresh must aggregate all player rosters in one pass.');
 assert.equal(Object.keys(state.transferAI.clubFinances).length,world.clubs.length,'All world clubs need their own finance account.');
 const realCases=[
  ['esp-1-16',1161000000],['esp-1-07',974800000],['ger-1-01',860600000],
@@ -88,6 +92,14 @@ const westHam=world.clubs.find(c=>c.id==='eng-ch-22');
 assert(context.tfClubFinanceBaseRevenue(westHam).annualRevenue<276000000,'Second-tier revenue must be adjusted from its previous top-flight disclosure.');
 const city=world.clubs.find(c=>c.id==='eng-pl-15');
 const cityAccount=state.transferAI.clubFinances[city.id];
+const indexedRosters=context.tfClubFinanceBuildRosterIndex(state.players);
+const directRoster=context.tfClubFinanceRosterMetrics('eng-pl-15');
+const indexedRoster=context.tfClubFinanceRosterMetrics('eng-pl-15',indexedRosters);
+assert.equal(indexedRoster.players,directRoster.players,'Indexed roster count must match the original per-club calculation.');
+assert.equal(indexedRoster.weeklyPayroll,directRoster.weeklyPayroll,'Indexed weekly payroll must match the original calculation.');
+assert.equal(indexedRoster.annualPlayerWages,directRoster.annualPlayerWages,'Indexed annual wages must match the original calculation.');
+assert.equal(indexedRoster.squadMarketValue,directRoster.squadMarketValue,'Indexed squad value must match the original calculation.');
+
 assert(cityAccount.annualPlayerWages>=4160000,'Current player wage commitments must be included in annual payroll.');
 assert(cityAccount.cashBalance>0&&cityAccount.debtBalance>0,'AI club accounts need separate liquidity and debt.');
 assert.equal(state.transferAI.clubBudgets[city.id],cityAccount.transferBudget,'The world budget index must match the club-specific finance account.');
