@@ -52,12 +52,20 @@ assert(workflow.includes("source.count(bridge_registration) != 1"),
   "The production bridge must be registered exactly once.");
 assert(workflow.includes("class TacticForgeCareerStorage(context: Context)"),
   "The app-private career bridge must be generated.");
-assert(workflow.includes('private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))'),
-  "The career payload must use app-private AtomicFile storage.");
-assert(workflow.includes("stream.write(value.toByteArray(Charsets.UTF_8))"),
-  "The native save must write compressed payloads as UTF-8 bytes, not XML text.");
-assert(workflow.includes('if (!writeAtomic(value)) return@synchronized "ERR_VERIFY"'),
-  "The bridge must verify the AtomicFile write before returning success.");
+assert(workflow.includes('private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v3-utf16le.save"))'),
+  "The new career payload must use a versioned app-private UTF-16LE AtomicFile.");
+assert(workflow.includes('private val legacyCareerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))'),
+  "The previous UTF-8 AtomicFile must remain available as a one-time migration source.");
+assert(workflow.includes("stream.write(value)"),
+  "The native save must write the already encoded byte array without a lossy charset conversion.");
+assert(workflow.includes("Base64.decode(valueBase64, Base64.NO_WRAP)"),
+  "The Android bridge must decode the ASCII Base64 UTF-16LE payload.");
+assert(workflow.includes("Base64.encodeToString(current, Base64.NO_WRAP)"),
+  "The Android bridge must return the raw UTF-16LE bytes as Base64.");
+assert(workflow.includes("private fun utf16LeBytes(value: String): ByteArray"),
+  "Legacy text migration must preserve every UTF-16 code unit without a UTF-8 encoder.");
+assert(workflow.includes("readAtomicBytes()?.contentEquals(value) == true"),
+  "AtomicFile must verify the exact bytes that were written.");
 assert(workflow.includes('"OK"'),
   "The bridge must return a small acknowledgement rather than echoing the full career payload.");
 assert(!workflow.includes('preferences.edit().putString("career_v2", value)'),
@@ -65,28 +73,41 @@ assert(!workflow.includes('preferences.edit().putString("career_v2", value)'),
 
 // Storage reads explicitly record the backend so native restores are not rewritten
 // synchronously during every launch.
-const readSource = extractFunction(app, "tfCareerStorageRead");
+const nativeCodecSource = ["tfCareerNativeEncode", "tfCareerNativeDecode"]
+  .map(name => extractFunction(app, name)).join("\n");
+const readSource = nativeCodecSource + "\n" + extractFunction(app, "tfCareerStorageRead");
+function utf16LeBase64(value) {
+  const bytes = Buffer.alloc(value.length * 2);
+  for (let index = 0; index < value.length; index += 1) {
+    bytes.writeUInt16LE(value.charCodeAt(index), index * 2);
+  }
+  return bytes.toString("base64");
+}
 const readContext = vm.createContext({
   KEY: "tacticforge_career_v2",
   window: {
     TFNativeStorage: {
-      loadCareer() { return "native-career"; }
+      loadCareer() { return utf16LeBase64("native-career"); }
     }
   },
   localStorage: {
     getItem() { throw new Error("Browser storage must not be used when native data exists."); }
   },
+  atob,
+  btoa,
   console
 });
 vm.runInContext(readSource + "\nglobalThis.readCareer = tfCareerStorageRead;", readContext);
 assert.equal(readContext.readCareer(), "native-career");
 assert.equal(readContext.window.TFCareerStorageSource, "native",
-  "A successful Android bridge read must be identified as native storage.");
+  "A successful UTF-16LE Android bridge read must be identified as native storage.");
 
 const browserContext = vm.createContext({
   KEY: "tacticforge_career_v2",
   window: {},
   localStorage: { getItem() { return "browser-career"; } },
+  atob,
+  btoa,
   console
 });
 vm.runInContext(readSource + "\nglobalThis.readCareer = tfCareerStorageRead;", browserContext);

@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$GRADLE_DIR"
 
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
-EXPECTED_API="35"
+EXPECTED_API="${TF_EXPECTED_API_LEVEL:-35}"
 GRADLE_INIT="$RUNNER_TEMP/tf-maven-mirror.init.gradle"
 
 echo "Waiting for Android emulator $SERIAL to become fully responsive..."

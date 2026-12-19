@@ -1281,14 +1281,45 @@ function tfCareerUnpackSave(stored){
  if(typeof stored!=="string"||stored.slice(0,TF_CAREER_SAVE_PREFIX.length)!==TF_CAREER_SAVE_PREFIX)return stored;
  return tfCareerDecompressText(stored.slice(TF_CAREER_SAVE_PREFIX.length));
 }
+// The LZ compressor emits arbitrary UTF-16 code units, including isolated surrogates.
+// Encode each code unit explicitly as UTF-16LE before crossing the Android Java bridge.
+function tfCareerNativeEncode(value){
+ const text=String(value);
+ const bytes=[];
+ for(let index=0;index<text.length;index++){
+  const code=text.charCodeAt(index);
+  bytes.push(code&255,(code>>>8)&255);
+ }
+ let binary="";
+ for(let index=0;index<bytes.length;index+=8192){
+  binary+=String.fromCharCode.apply(null,bytes.slice(index,index+8192));
+ }
+ return btoa(binary);
+}
+function tfCareerNativeDecode(encoded){
+ const binary=atob(String(encoded||""));
+ if(binary.length%2!==0)throw new Error("Повреждено нативное сохранение: неверная длина UTF-16.");
+ const chunks=[];
+ let codes=[];
+ for(let index=0;index<binary.length;index+=2){
+  codes.push(binary.charCodeAt(index)|(binary.charCodeAt(index+1)<<8));
+  if(codes.length>=4096){
+   chunks.push(String.fromCharCode.apply(null,codes));
+   codes=[];
+  }
+ }
+ if(codes.length)chunks.push(String.fromCharCode.apply(null,codes));
+ return chunks.join("");
+}
 function tfCareerStorageRead(){
  const hostWindow=typeof window!=="undefined"?window:null;
  if(hostWindow)hostWindow.TFCareerStorageSource="none";
  try{
   const bridge=hostWindow?hostWindow.TFNativeStorage:null;
   if(bridge&&typeof bridge.loadCareer==="function"){
-   const nativeValue=bridge.loadCareer();
-   if(typeof nativeValue==="string"&&nativeValue.length){
+   const nativeEncoded=bridge.loadCareer();
+   if(typeof nativeEncoded==="string"&&nativeEncoded.length){
+    const nativeValue=tfCareerNativeDecode(nativeEncoded);
     if(hostWindow)hostWindow.TFCareerStorageSource="native";
     return nativeValue;
    }
@@ -1304,11 +1335,13 @@ function tfCareerStorageWrite(packed){
  const value=String(packed);
  const bridge=typeof window!=="undefined"?window.TFNativeStorage:null;
  if(bridge&&typeof bridge.saveCareer==="function"){
+  const nativeEncoded=tfCareerNativeEncode(value);
   let accepted;
-  try{accepted=bridge.saveCareer(value);}
+  try{accepted=bridge.saveCareer(nativeEncoded);}
   catch(error){throw new Error("Android storage write failed: "+String(error&&error.message||error));}
   if(accepted!=="OK")throw new Error("Android storage did not confirm the saved career data ("+String(accepted||"empty response") + ").");
-  if(typeof bridge.loadCareer!=="function"||bridge.loadCareer()!==value){
+  const persisted=typeof bridge.loadCareer==="function"?bridge.loadCareer():null;
+  if(typeof persisted!=="string"||persisted!==nativeEncoded||tfCareerNativeDecode(persisted)!==value){
    throw new Error("Android storage verification failed: saved data did not match.");
   }
   return true;

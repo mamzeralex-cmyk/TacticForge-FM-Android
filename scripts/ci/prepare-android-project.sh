@@ -42,40 +42,56 @@ helper_path = package_dir / "TacticForgeCareerStorage.kt"
 helper = f'''package {package_name}
 
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
-import android.os.SystemClock
-import android.view.View
-import android.view.ViewGroup
 import android.util.AtomicFile
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import java.io.File
 import java.io.FileOutputStream
 
-/** Synchronous app-private career storage exposed to the Android WebView. */
+/** Lossless app-private career storage for arbitrary UTF-16 code units from the JS LZ stream. */
 class TacticForgeCareerStorage(context: Context) {{
     private val lock = Any()
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences("tacticforge_career_storage", Context.MODE_PRIVATE)
-    // The compressed career payload contains arbitrary byte-valued characters,
-    // including XML-illegal control characters. Store it as UTF-8 bytes in AtomicFile,
-    // never as a SharedPreferences XML string.
-    private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))
 
-    private fun readAtomic(): String? = try {{
-        careerFile.openRead().bufferedReader(Charsets.UTF_8).use {{ it.readText() }}
+    // Version 3 stores raw UTF-16LE bytes, not UTF-8 text. The LZ token stream can contain
+    // isolated UTF-16 surrogates, which a UTF-8 encoder would replace and silently corrupt.
+    private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v3-utf16le.save"))
+    // Previous builds wrote UTF-8 text into this file. Keep it only as a one-time migration source.
+    private val legacyCareerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))
+
+    private fun readAtomicBytes(): ByteArray? = try {{
+        careerFile.openRead().use {{ it.readBytes() }}
     }} catch (_: Exception) {{
         null
     }}
 
-    private fun writeAtomic(value: String): Boolean {{
+    private fun readLegacyCareerFile(): String? = try {{
+        legacyCareerFile.openRead().bufferedReader(Charsets.UTF_8).use {{ it.readText() }}
+    }} catch (_: Exception) {{
+        null
+    }}
+
+    // Build UTF-16LE manually so even unpaired surrogate code units survive migration unchanged.
+    private fun utf16LeBytes(value: String): ByteArray {{
+        val bytes = ByteArray(value.length * 2)
+        for (index in value.indices) {{
+            val code = value[index].code
+            bytes[index * 2] = (code and 0xff).toByte()
+            bytes[index * 2 + 1] = ((code ushr 8) and 0xff).toByte()
+        }}
+        return bytes
+    }}
+
+    private fun writeAtomicBytes(value: ByteArray): Boolean {{
         var stream: FileOutputStream? = null
         return try {{
             stream = careerFile.startWrite()
-            stream.write(value.toByteArray(Charsets.UTF_8))
+            stream.write(value)
             careerFile.finishWrite(stream)
             stream = null
-            readAtomic() == value
+            readAtomicBytes()?.contentEquals(value) == true
         }} catch (_: Exception) {{
             stream?.let {{ careerFile.failWrite(it) }}
             false
@@ -84,29 +100,49 @@ class TacticForgeCareerStorage(context: Context) {{
 
     @JavascriptInterface
     fun loadCareer(): String? = synchronized(lock) {{
-        val current = readAtomic()
-        if (!current.isNullOrEmpty()) return@synchronized current
+        val current = readAtomicBytes()
+        if (current != null) return@synchronized Base64.encodeToString(current, Base64.NO_WRAP)
 
-        // Migrate any older XML-safe SharedPreferences save once.
-        val legacy = try {{ preferences.getString("career_v2", null) }} catch (_: Exception) {{ null }}
-        if (!legacy.isNullOrEmpty()) {{
-            if (writeAtomic(legacy)) {{
+        // Migrate the previous AtomicFile text representation without losing any readable data.
+        val legacyFileValue = readLegacyCareerFile()
+        if (!legacyFileValue.isNullOrEmpty()) {{
+            val legacyBytes = utf16LeBytes(legacyFileValue)
+            if (writeAtomicBytes(legacyBytes)) {{
+                legacyCareerFile.delete()
                 try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
             }}
-            return@synchronized legacy
+            return@synchronized Base64.encodeToString(legacyBytes, Base64.NO_WRAP)
+        }}
+
+        // Migrate older XML-safe SharedPreferences values once, also as explicit UTF-16LE.
+        val legacyPreferenceValue = try {{
+            preferences.getString("career_v2", null)
+        }} catch (_: Exception) {{
+            null
+        }}
+        if (!legacyPreferenceValue.isNullOrEmpty()) {{
+            val legacyBytes = utf16LeBytes(legacyPreferenceValue)
+            if (writeAtomicBytes(legacyBytes)) {{
+                try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
+            }}
+            return@synchronized Base64.encodeToString(legacyBytes, Base64.NO_WRAP)
         }}
         null
     }}
 
-    // Return a small acknowledgement; the JS side verifies the complete payload
-    // with loadCareer(). Never echo a large compressed save across the bridge.
+    // JS passes Base64(UTF-16LE), keeping the bridge payload ASCII-only and lossless.
     @JavascriptInterface
-    fun saveCareer(value: String): String = synchronized(lock) {{
+    fun saveCareer(valueBase64: String): String = synchronized(lock) {{
         try {{
-            if (value.isEmpty()) return@synchronized "ERR_EMPTY"
-            if (!writeAtomic(value)) return@synchronized "ERR_VERIFY"
+            val bytes = Base64.decode(valueBase64, Base64.NO_WRAP)
+            if (bytes.isEmpty()) return@synchronized "ERR_EMPTY"
+            if (bytes.size % 2 != 0) return@synchronized "ERR_FORMAT"
+            if (!writeAtomicBytes(bytes)) return@synchronized "ERR_VERIFY"
             try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
+            try {{ legacyCareerFile.delete() }} catch (_: Exception) {{}}
             "OK"
+        }} catch (_: IllegalArgumentException) {{
+            "ERR_BASE64"
         }} catch (_: Exception) {{
             "ERR_WRITE"
         }}
@@ -117,7 +153,9 @@ class TacticForgeCareerStorage(context: Context) {{
         try {{
             preferences.edit().remove("career_v2").commit()
             careerFile.delete()
-            preferences.getString("career_v2", null) == null && readAtomic() == null
+            legacyCareerFile.delete()
+            preferences.getString("career_v2", null) == null &&
+                readAtomicBytes() == null && readLegacyCareerFile() == null
         }} catch (_: Exception) {{
             false
         }}
@@ -197,6 +235,7 @@ test_source = f'''package {package_name}
 
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -227,9 +266,13 @@ class TacticForgeCareerStorageInstrumentedTest {{
             repeat(128) {{
                 for (character in 0..255) append(character.toChar())
             }}
+            // The LZ stream also emits arbitrary 16-bit dictionary tokens, including isolated surrogates.
+            for (character in 0xD800..0xDFFF) append(character.toChar())
         }}
         assertTrue("The regression payload must contain XML-illegal control characters.",
             payload.any {{ it.code < 0x20 }})
+        assertTrue("The regression payload must contain UTF-16 surrogate code units.",
+            payload.any {{ it.code in 0xD800..0xDFFF }})
         val result = AtomicReference<String?>()
         val latch = CountDownLatch(1)
 
@@ -242,8 +285,10 @@ class TacticForgeCareerStorageInstrumentedTest {{
                     if (view == null) return
                     val encodedPayload = JSONObject.quote(payload)
                     val script = "(function(){{var p=" + encodedPayload +
-                        ";var s=TFNativeStorage.saveCareer(p);" +
-                        "return s===\\"OK\\" && TFNativeStorage.loadCareer()===p;}})()"
+                        ";function enc(t){{var b='';for(var i=0;i<t.length;i++){{var c=t.charCodeAt(i);b+=String.fromCharCode(c&255,c>>>8);}}return btoa(b);}}" +
+                        "function dec(s){{var b=atob(s),o='';if(b.length%2)return null;for(var i=0;i<b.length;i+=2)o+=String.fromCharCode(b.charCodeAt(i)|(b.charCodeAt(i+1)<<8));return o;}}" +
+                        "var e=enc(p),s=TFNativeStorage.saveCareer(e);" +
+                        "return s===\\"OK\\" && dec(TFNativeStorage.loadCareer())===p;}})()"
                     view.evaluateJavascript(script) {{ value ->
                         result.set(value)
                         latch.countDown()
@@ -266,7 +311,16 @@ class TacticForgeCareerStorageInstrumentedTest {{
 
         // A new native storage instance must read the exact bytes committed by the first one.
         val reloadedStorage = TacticForgeCareerStorage(context)
-        assertEquals(payload, reloadedStorage.loadCareer())
+        val reloadedBase64 = reloadedStorage.loadCareer()
+        assertTrue("A new storage instance must read the UTF-16LE payload.", !reloadedBase64.isNullOrEmpty())
+        val reloadedBytes = Base64.decode(reloadedBase64, Base64.NO_WRAP)
+        assertEquals(payload, buildString {{
+            for (index in reloadedBytes.indices step 2) {{
+                val code = (reloadedBytes[index].toInt() and 0xff) or
+                    ((reloadedBytes[index + 1].toInt() and 0xff) shl 8)
+                append(code.toChar())
+            }}
+        }})
         assertTrue("Test cleanup could not clear the app-private save.", reloadedStorage.clearCareer())
     }}
 
@@ -339,6 +393,12 @@ class TacticForgeCareerStorageInstrumentedTest {{
         assertEquals("1", saved)
 
         instrumentation.runOnMainSync {{ firstActivity.finish() }}
+        SystemClock.sleep(500)
+        // Kill the production app process, not merely its Activity, to reproduce
+        // the user's close-game/reopen-game flow while the instrumentation process survives.
+        instrumentation.uiAutomation
+            .executeShellCommand("am force-stop ${context.packageName}")
+            .close()
         SystemClock.sleep(750)
 
         val (secondActivity, secondWebView) = launchAndFindWebView()

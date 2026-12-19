@@ -27,11 +27,11 @@ function extractFunction(source,name){
  throw new Error("Unclosed production function "+name);
 }
 
-const codecNames=["tfCareerCompressText","tfCareerDecompressText","tfCareerPackSave","tfCareerUnpackSave"];
+const codecNames=["tfCareerCompressText","tfCareerDecompressText","tfCareerPackSave","tfCareerUnpackSave","tfCareerNativeEncode","tfCareerNativeDecode"];
 const codecSource='const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";\n'+
  codecNames.map(name=>extractFunction(app,name)).join("\n")+
- '\nglobalThis.codec={tfCareerPackSave,tfCareerUnpackSave,tfCareerCompressText,tfCareerDecompressText};';
-const codecContext=vm.createContext({Map,String,Math,Error});
+ '\nglobalThis.codec={tfCareerPackSave,tfCareerUnpackSave,tfCareerCompressText,tfCareerDecompressText,tfCareerNativeEncode,tfCareerNativeDecode};';
+const codecContext=vm.createContext({Map,String,Math,Error,btoa,atob});
 vm.runInContext(codecSource,codecContext);
 const codec=codecContext.codec;
 
@@ -49,15 +49,22 @@ const serialized=JSON.stringify(state);
 const packed=codec.tfCareerPackSave(serialized);
 assert(packed.startsWith("TFCAREER-LZ1:"),"Large career saves must use the compact storage format.");
 assert(packed.length<serialized.length*0.6,"Career compression must substantially reduce storage usage.");
+const surrogateTokens=Array.from({length:packed.length},(_,index)=>packed.charCodeAt(index))
+ .filter(code=>code>=0xD800&&code<=0xDFFF).length;
+assert(surrogateTokens>0,"The compressed regression fixture must exercise UTF-16 surrogate tokens.");
 assert.equal(codec.tfCareerUnpackSave(packed),serialized,"Compressed save data must round-trip exactly.");
 assert.equal(codec.tfCareerUnpackSave(serialized),serialized,"Legacy uncompressed saves must remain readable.");
+const everyUtf16CodeUnit=Array.from({length:65536},(_,code)=>String.fromCharCode(code)).join("");
+const nativeEncodedProbe=codec.tfCareerNativeEncode(everyUtf16CodeUnit);
+assert.equal(codec.tfCareerNativeDecode(nativeEncodedProbe),everyUtf16CodeUnit,
+  "The Android transport encoding must preserve every UTF-16 code unit, including unpaired surrogates.");
 const restored=JSON.parse(codec.tfCareerUnpackSave(packed));
 assert.equal(restored.date,"2026-08-22","Restoring a career must keep the post-match day.");
 assert.equal(restored.schedule["league-a"][0].played,true,"Restoring a career must retain the played Sunderland fixture.");
 assert.equal(restored.schedule["league-a"][0].homeGoals,2);
 assert.equal(restored.schedule["league-a"][0].awayGoals,1);
 
-const storageNames=["tfCareerStorageRead","tfCareerStorageWrite","tfCareerStorageRemove"];
+const storageNames=["tfCareerNativeEncode","tfCareerNativeDecode","tfCareerStorageRead","tfCareerStorageWrite","tfCareerStorageRemove"];
 const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\n");
 const saveFn=extractFunction(app,"save");
 const safeLoadFn=extractFunction(app,"safeLoad");
@@ -79,14 +86,16 @@ function createLocalStorage(store){
 const store=new Map();
 const nativeContext=vm.createContext({
  KEY:"tacticforge_career_v2",state,window:{TFNativeStorage:createNativeBridge()},
- localStorage:{getItem(){throw new Error("localStorage unavailable");},setItem(){throw new Error("localStorage quota exceeded");},removeItem(){}},
+ localStorage:{getItem(){throw new Error("localStorage unavailable");},setItem(){throw new Error("localStorage quota exceeded");},removeItem(){}},btoa,atob,
  tfCareerPackSave:codec.tfCareerPackSave,
  tfCareerUnpackSave:codec.tfCareerUnpackSave,
  $:()=>({textContent:""}),Date,console,JSON
 });
 vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",nativeContext);
 assert.equal(nativeContext.saveCareer(),true,"Android native storage must save even when WebView localStorage is unavailable.");
-const stored=nativeStore.value;
+const storedBase64=nativeStore.value;
+assert.equal(typeof storedBase64,"string","Native storage must receive Base64 text only.");
+const stored=codec.tfCareerNativeDecode(storedBase64);
 assert(stored.startsWith("TFCAREER-LZ1:"),"Native save must write compressed content.");
 assert.equal(store.size,0,"Android save must not depend on browser localStorage.");
 assert.equal(codec.tfCareerUnpackSave(stored),serialized,"Stored native data must equal the exact career snapshot.");
@@ -97,7 +106,7 @@ assert.equal(nativeContext.window.TFLastSaveError,"","A successful save must cle
 const restartedLocalStorage=new Map();
 const restartContext=vm.createContext({
  KEY:"tacticforge_career_v2",window:{TFNativeStorage:createNativeBridge()},
- localStorage:createLocalStorage(restartedLocalStorage),
+ localStorage:createLocalStorage(restartedLocalStorage),btoa,atob,
  tfCareerUnpackSave:codec.tfCareerUnpackSave,
  clubById:new Map([["club-1",{}]]),
  ensureClubManagerData(){},ensureWorldClubData(){},ensureLeagueScheduleState(){},
@@ -131,7 +140,7 @@ assert.equal(browserStore.get("tacticforge_career_v2"),stored,"Browser-only stor
 const brokenBridge={loadCareer(){return null;},saveCareer(){return "ERR_WRITE";}};
 const failingWindow={TFNativeStorage:brokenBridge};
 const failingContext=vm.createContext({
- KEY:"tacticforge_career_v2",state,window:failingWindow,localStorage:createLocalStorage(new Map()),
+ KEY:"tacticforge_career_v2",state,window:failingWindow,localStorage:createLocalStorage(new Map()),btoa,atob,
  tfCareerPackSave:codec.tfCareerPackSave,tfCareerUnpackSave:codec.tfCareerUnpackSave,
  $:()=>({textContent:""}),Date,console,JSON
 });
