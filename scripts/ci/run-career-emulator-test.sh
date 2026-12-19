@@ -32,6 +32,9 @@ fi
 GRADLE_DIR="$(cd "$GRADLE_DIR" && pwd -P)"
 APP_DIR="$(cd "$APP_DIR" && pwd -P)"
 
+# Run Gradle from the actual Android project root, not the repository root.
+cd "$GRADLE_DIR"
+
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 EXPECTED_API="${TF_EXPECTED_API_LEVEL:-35}"
 GRADLE_INIT="$RUNNER_TEMP/tf-maven-mirror.init.gradle"
