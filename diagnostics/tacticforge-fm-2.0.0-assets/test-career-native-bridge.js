@@ -160,6 +160,17 @@ assert(safeLoadSource.includes('hostWindow.TFCareerLoadedFromNative=hostWindow.T
 assert(safeLoadSource.includes("TFCareerLoadedFromNative=false"),
   "A missing or invalid saved career must request an initial save.");
 
+// Preserve the same installed app between save and cold-restore phases. A second
+// connected-test Gradle invocation can reinstall the target APK and wipe private data.
+const emulatorScript = fs.readFileSync("scripts/ci/run-career-emulator-test.sh", "utf8");
+assert.equal((emulatorScript.match(/connectedDebugAndroidTest/g) || []).length, 1,
+  "The emulator sequence must install the target/test APKs only once.");
+assert(emulatorScript.includes('run_direct_instrumentation "productionMainActivitySavesCareer"'));
+assert(emulatorScript.includes('run_direct_instrumentation "productionMainActivityRestoresCareerAfterColdStart"'));
+assert(emulatorScript.includes("am force-stop") && emulatorScript.includes("run-as") &&
+  emulatorScript.includes("tacticforge-career-v3-utf16le.save"),
+  "The native save file must be checked after process stop and before cold restore.");
+
 const validCareerJson = JSON.stringify({
   schema: 2,
   players: Array.from({ length: 500 }, (_, index) => ({ id: "p" + index })),

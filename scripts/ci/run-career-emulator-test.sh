@@ -93,36 +93,66 @@ if [[ -z "$TEST_PACKAGE" ]]; then
   exit 1
 fi
 TEST_CLASS="${TEST_PACKAGE}.TacticForgeCareerStorageInstrumentedTest"
-echo "Running native career-storage instrumentation in isolated phases for $APP_PACKAGE."
+TEST_APK="$APP_DIR/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+if [[ ! -s "$TEST_APK" ]]; then
+  echo "::error::Android instrumentation APK is missing: $TEST_APK"
+  exit 1
+fi
+AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+TEST_APK_PACKAGE="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^package: name=/ {print $2; exit}')"
+TEST_RUNNER_NAME="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^instrumentation: name=/ {print $2; exit}')"
+if [[ -z "$TEST_APK_PACKAGE" || -z "$TEST_RUNNER_NAME" ]]; then
+  echo "::error::Could not determine the instrumentation APK package or runner."
+  exit 1
+fi
+TEST_COMPONENT="$TEST_APK_PACKAGE/$TEST_RUNNER_NAME"
+echo "Running native career-storage instrumentation for $APP_PACKAGE using $TEST_COMPONENT."
 
-run_instrumentation() {
+run_gradle_instrumentation() {
   local test_method="$1"
   local status=0
   local runner_filter="${TEST_CLASS}#${test_method}"
-  echo "Running instrumentation method: $runner_filter"
+  local gradle_bin="gradle"
+  echo "Installing the target and test APKs once, then running: $runner_filter"
 
   if [[ -f ./gradlew ]]; then
     chmod +x ./gradlew
-    ./gradlew --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" \
-      "-Pandroid.testInstrumentationRunnerArguments.class=$runner_filter" connectedDebugAndroidTest || status=$?
-  else
-    gradle --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" \
-      "-Pandroid.testInstrumentationRunnerArguments.class=$runner_filter" connectedDebugAndroidTest || status=$?
+    gradle_bin="./gradlew"
   fi
+  "$gradle_bin" --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" \
+    "-Pandroid.testInstrumentationRunnerArguments.class=$runner_filter" connectedDebugAndroidTest || status=$?
 
   if [[ "$status" != "0" ]]; then
-    echo "::error::Instrumentation method $test_method failed (exit $status). Recent emulator logcat follows."
+    echo "::error::Instrumentation method $test_method failed during the initial Gradle install (exit $status)."
     adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
     return "$status"
   fi
 }
 
-# These phases are deliberately separate instrumentation invocations. Force-stopping
-# the target package from inside an instrumentation method can also kill its runner.
-run_instrumentation "javascriptBridgeCommitsAndReloadsCareerSnapshot"
-run_instrumentation "productionMainActivitySavesCareer"
+# Later phases use the installed test runner directly. Do not invoke Gradle again:
+# its connected-test setup can reinstall the target app and erase app-private saves.
+run_direct_instrumentation() {
+  local test_method="$1"
+  local status=0
+  local runner_filter="${TEST_CLASS}#${test_method}"
+  local output=""
+  echo "Running without reinstalling either APK: $runner_filter"
 
-echo "Stopping the app process from the CI shell, after the save instrumentation runner has exited."
+  output="$(adb -s "$SERIAL" shell am instrument -w -r -e class "$runner_filter" "$TEST_COMPONENT" 2>&1)" || status=$?
+  printf '%s\\n' "$output"
+
+  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \\([0-9]+ test' <<<"$output"; then
+    echo "::error::Instrumentation method $test_method failed in the already-installed app (exit $status). Recent emulator logcat follows."
+    adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
+    return 1
+  fi
+}
+
+# One Gradle invocation builds/installs both APKs and runs the native bridge probe.
+run_gradle_instrumentation "javascriptBridgeCommitsAndReloadsCareerSnapshot"
+run_direct_instrumentation "productionMainActivitySavesCareer"
+
+echo "Stopping the app process from the CI shell after the save runner exits."
 adb -s "$SERIAL" shell am force-stop "$APP_PACKAGE"
 sleep 2
 if adb -s "$SERIAL" shell pidof "$APP_PACKAGE" 2>/dev/null | grep -q '[0-9]'; then
@@ -131,4 +161,12 @@ if adb -s "$SERIAL" shell pidof "$APP_PACKAGE" 2>/dev/null | grep -q '[0-9]'; th
   exit 1
 fi
 
-run_instrumentation "productionMainActivityRestoresCareerAfterColdStart"
+# Confirm persistence before launching the restore test, without reinstalling the app.
+if ! adb -s "$SERIAL" shell run-as "$APP_PACKAGE" sh -c 'test -s files/tacticforge-career-v3-utf16le.save'; then
+  echo "::error::Native career file missing immediately after force-stop, before cold-start test."
+  adb -s "$SERIAL" shell run-as "$APP_PACKAGE" ls -la files || true
+  exit 1
+fi
+echo "NATIVE CAREER FILE SURVIVED FORCE-STOP."
+
+run_direct_instrumentation "productionMainActivityRestoresCareerAfterColdStart"
