@@ -10,7 +10,7 @@ set -euo pipefail
 WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
 absolute_from_workspace() {
   case "$1" in
-    /*) printf '%s\\n' "$1" ;;
+    /*) printf '%s\n' "$1" ;;
     *)  printf '%s/%s\\n' "${WORKSPACE%/}" "${1#./}" ;;
   esac
 }
