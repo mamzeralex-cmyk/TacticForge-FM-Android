@@ -65,7 +65,7 @@ const nativeStore={value:null};
 function createNativeBridge(){
  return {
   loadCareer(){return nativeStore.value;},
-  saveCareer(value){nativeStore.value=String(value);return nativeStore.value;},
+  saveCareer(value){nativeStore.value=String(value);return "OK";},
   clearCareer(){nativeStore.value=null;return true;}
  };
 }
@@ -93,7 +93,7 @@ assert.equal(codec.tfCareerUnpackSave(stored),serialized,"Stored native data mus
 assert.equal(nativeContext.window.TFLastSaveError,"","A successful save must clear the last error.");
 
 // Simulate a full app process restart: new JS context, empty localStorage,
-// same app-private SharedPreferences value held by the native bridge.
+// same app-private AtomicFile value held by the native bridge.
 const restartedLocalStorage=new Map();
 const restartContext=vm.createContext({
  KEY:"tacticforge_career_v2",window:{TFNativeStorage:createNativeBridge()},
@@ -128,7 +128,7 @@ assert.equal(browserContext.saveCareer(),true,"Browser-only fallback should cont
 assert.equal(browserStore.get("tacticforge_career_v2"),stored,"Browser-only storage must retain exact compressed content.");
 
 // A broken Android bridge must report an explicit failure instead of claiming success.
-const brokenBridge={loadCareer(){return null;},saveCareer(){return "";}};
+const brokenBridge={loadCareer(){return null;},saveCareer(){return "ERR_WRITE";}};
 const failingWindow={TFNativeStorage:brokenBridge};
 const failingContext=vm.createContext({
  KEY:"tacticforge_career_v2",state,window:failingWindow,localStorage:createLocalStorage(new Map()),
@@ -144,7 +144,7 @@ console.log("CAREER SAVE TEST PASSED:",JSON.stringify({
  reductionPercent:Math.round((1-stored.length/serialized.length)*100),
  legacyFormat:"readable",postMatchDate:restarted.date,
  playedFixturePreserved:true,readAfterWrite:true,
- freshProcessRestore:true,nativeSharedPreferences:true,
+ freshProcessRestore:true,nativeAtomicFile:true,
  localStorageNotRequired:true,browserFallback:true,brokenBridgeReported:true
 }));
 
