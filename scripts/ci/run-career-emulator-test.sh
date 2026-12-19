@@ -51,12 +51,17 @@ if [[ ! -s "$APP_APK" ]]; then
   echo "::error::Built TacticForge APK is missing: $APP_APK"
   exit 1
 fi
-APP_PACKAGE="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APP_APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+APP_PACKAGE="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APP_APK" | awk -F"'" '/^package: name=/ {print $2; exit}')"
 if [[ -z "$APP_PACKAGE" ]]; then
   echo "::error::Could not determine the installed application package from the built APK."
   exit 1
+MAIN_ACTIVITY_SOURCE="$(find "$APP_DIR/src/main" -name MainActivity.kt -print -quit)"
+TEST_PACKAGE="$(awk '/^package[[:space:]]/ {print $2; exit}' "$MAIN_ACTIVITY_SOURCE")"
+if [[ -z "$TEST_PACKAGE" ]]; then
+  echo "::error::Could not determine the Kotlin test package from MainActivity.kt."
+  exit 1
 fi
-TEST_CLASS="${APP_PACKAGE}.TacticForgeCareerStorageInstrumentedTest"
+TEST_CLASS="\${TEST_PACKAGE}.TacticForgeCareerStorageInstrumentedTest"
 echo "Running native career-storage instrumentation in isolated phases for $APP_PACKAGE."
 
 run_instrumentation() {
