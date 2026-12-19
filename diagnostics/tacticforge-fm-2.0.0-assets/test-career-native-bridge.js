@@ -183,6 +183,77 @@ assert(startup.indexOf("renderAll();") < startup.indexOf("setTimeout(function(){
 assert(!startup.includes("calendarMonth=state.date.slice(0,7);save();renderAll();"),
   "Startup must not compress and rewrite a full career synchronously on every launch.");
 
+// Starting a new career must clear the Android-native copy as well as localStorage.
+const startScreenScript = fs.readFileSync("scripts/ci/add-tacticforge-start-screen.sh", "utf8");
+const newCareerSource = extractFunction(startScreenScript, "finishNewCareer");
+assert(newCareerSource.includes("window.TFNativeStorage"));
+assert(newCareerSource.includes("nativeStorage.clearCareer()"));
+assert(newCareerSource.includes("nativeStorage.loadCareer()"));
+assert(newCareerSource.includes("remainingCareer !== null && remainingCareer !== \"\""),
+  "The new-career flow must verify that the native save is actually gone.");
+
+function runNewCareer(nativeStorage) {
+  const values = new Map([
+    ["tacticforge_career_v2", "old-browser-career"],
+    ["tf_new_career_select_club", "old-club"]
+  ]);
+  let reloadCount = 0;
+  let dialog = null;
+  const localStorage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); }
+  };
+  const context = vm.createContext({
+    localStorage,
+    window: {
+      TFNativeStorage: nativeStorage || null,
+      location: { reload() { reloadCount += 1; } }
+    },
+    openDialog(heading, html) { dialog = { heading, html }; }
+  });
+  vm.runInContext(newCareerSource + "\\nglobalThis.startNewCareerNow = finishNewCareer;", context);
+  context.startNewCareerNow();
+  return { values, reloadCount, dialog };
+}
+
+const persistedNativeCareer = {
+  value: "old-native-career",
+  clearCareer() { this.value = null; return true; },
+  loadCareer() { return this.value; }
+};
+const nativeReset = runNewCareer(persistedNativeCareer);
+assert.equal(nativeReset.reloadCount, 1, "A verified native reset should start the new career.");
+assert.equal(persistedNativeCareer.value, null, "The old SharedPreferences career must be cleared.");
+assert.equal(nativeReset.values.get("tf_new_career_create_manager"), "1");
+assert.equal(nativeReset.values.has("tacticforge_career_v2"), false,
+  "The old browser fallback save must also be removed.");
+assert.equal(nativeReset.values.has("tf_new_career_select_club"), false);
+
+const browserReset = runNewCareer(null);
+assert.equal(browserReset.reloadCount, 1, "Browser-only mode must still be able to start a new career.");
+assert.equal(browserReset.values.has("tacticforge_career_v2"), false);
+assert.equal(browserReset.values.get("tf_new_career_create_manager"), "1");
+
+const preservedNativeCareer = {
+  value: "career-must-not-be-lost",
+  clearCareer() { return false; },
+  loadCareer() { return this.value; }
+};
+const failedNativeReset = runNewCareer(preservedNativeCareer);
+assert.equal(failedNativeReset.reloadCount, 0,
+  "The game must not reload into a new career until native reset is confirmed.");
+assert.equal(preservedNativeCareer.value, "career-must-not-be-lost",
+  "A failed clear must leave the existing native career intact.");
+assert.equal(failedNativeReset.values.has("tf_new_career_create_manager"), false,
+  "A failed native reset must roll back the new-manager onboarding flag.");
+assert.ok(failedNativeReset.dialog,
+  "A failed native reset must display a visible explanation.");
+
+const storageGenerator = fs.readFileSync("scripts/ci/prepare-android-project.sh", "utf8");
+assert(storageGenerator.includes('preferences.getString("career_v2", null) == null && loadCareer() == null'),
+  "The Android clearCareer implementation must verify both SharedPreferences and the legacy AtomicFile are empty.");
+
 console.log("CAREER NATIVE BRIDGE / STARTUP TEST PASSED:", JSON.stringify({
   productionWebViewBridge: "registered",
   nativeAndBrowserStorageDetection: "passed",
