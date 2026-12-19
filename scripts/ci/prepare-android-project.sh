@@ -163,7 +163,7 @@ class TacticForgeCareerStorage(context: Context) {{
 }}
 '''
 helper_path.write_text(helper, encoding="utf-8")
-print("Installed TacticForge AtomicFile career storage with control-character-safe UTF-8 writes:", helper_path)
+print("Installed lossless UTF-16LE AtomicFile career storage:", helper_path)
 
 # Register the native bridge on the production WebView (not only on the test WebView).
 bridge_registration = '        webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
@@ -397,7 +397,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         // Kill the production app process, not merely its Activity, to reproduce
         // the user's close-game/reopen-game flow while the instrumentation process survives.
         instrumentation.uiAutomation
-            .executeShellCommand("am force-stop ${context.packageName}")
+            .executeShellCommand("am force-stop ${{context.packageName}}")
             .close()
         SystemClock.sleep(750)
 
