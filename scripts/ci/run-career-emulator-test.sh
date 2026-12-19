@@ -125,7 +125,7 @@ except subprocess.TimeoutExpired as exc:
     raise SystemExit(124)
 PY
   )" || status=$?
-  printf '%s\\n' "$output"
+  printf '%s\n' "$output"
 
   if [[ "$status" == "124" ]]; then
     echo "Stopping app and instrumentation processes after the test timeout."
@@ -134,7 +134,7 @@ PY
     adb -s "$SERIAL" shell am force-stop "$runner_package" >/dev/null 2>&1 || true
   fi
 
-  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \\([0-9]+ test[s]?\\)' <<<"$output"; then
+  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \([0-9]+ test[s]?\)' <<<"$output"; then
     echo "::error::Instrumentation method $test_method failed in the already-installed app (exit $status). Recent emulator logcat follows."
     adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
     return 1
