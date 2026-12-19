@@ -1,43 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${GRADLE_DIR:?GRADLE_DIR was not exported by prepare-android-project.sh}"
 : "${APP_DIR:?APP_DIR was not exported by prepare-android-project.sh}"
-: "${RUNNER_TEMP:?RUNNER_TEMP is not available}"
 
 # The emulator-runner action may execute its script from a different
 # working directory. Resolve workspace-relative paths without printf escaping.
 WORKSPACE="${GITHUB_WORKSPACE:-$(pwd -P)}"
-case "$GRADLE_DIR" in
-  /*) ;;
-  *) GRADLE_DIR="$WORKSPACE/$GRADLE_DIR" ;;
-esac
 case "$APP_DIR" in
   /*) ;;
   *) APP_DIR="$WORKSPACE/$APP_DIR" ;;
 esac
 
-if [[ ! -d "$GRADLE_DIR" ]]; then
-  echo "::error::Gradle project directory does not exist: $GRADLE_DIR"
-  echo "Workspace: $WORKSPACE"
-  find "$WORKSPACE" -maxdepth 5 -type f -name gradlew -print 2>/dev/null || true
-  exit 1
-fi
 if [[ ! -d "$APP_DIR" ]]; then
   echo "::error::Android app directory does not exist: $APP_DIR"
   find "$WORKSPACE" -maxdepth 7 -type f -name app-debug.apk -print 2>/dev/null || true
   exit 1
 fi
 
-GRADLE_DIR="$(cd "$GRADLE_DIR" && pwd -P)"
 APP_DIR="$(cd "$APP_DIR" && pwd -P)"
-
-# Run Gradle from the actual Android project root, not the repository root.
-cd "$GRADLE_DIR"
 
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 EXPECTED_API="${TF_EXPECTED_API_LEVEL:-35}"
-GRADLE_INIT="$RUNNER_TEMP/tf-maven-mirror.init.gradle"
 
 echo "Waiting for Android emulator $SERIAL to become fully responsive..."
 adb start-server >/dev/null
@@ -93,29 +76,8 @@ if [[ -z "$TEST_PACKAGE" ]]; then
   exit 1
 fi
 TEST_CLASS="${TEST_PACKAGE}.TacticForgeCareerStorageInstrumentedTest"
-run_gradle_instrumentation() {
-  local test_method="$1"
-  local status=0
-  local runner_filter="${TEST_CLASS}#${test_method}"
-  local gradle_bin="gradle"
-  echo "Installing the target and test APKs once, then running: $runner_filter"
-
-  if [[ -f ./gradlew ]]; then
-    chmod +x ./gradlew
-    gradle_bin="./gradlew"
-  fi
-  "$gradle_bin" --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" \
-    "-Pandroid.testInstrumentationRunnerArguments.class=$runner_filter" connectedDebugAndroidTest || status=$?
-
-  if [[ "$status" != "0" ]]; then
-    echo "::error::Instrumentation method $test_method failed during the initial Gradle install (exit $status)."
-    adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
-    return "$status"
-  fi
-}
-
-# Later phases use the installed test runner directly. Do not invoke Gradle again:
-# its connected-test setup can reinstall the target app and erase app-private saves.
+# Install both APKs explicitly after the workflow's single Gradle build. No connected-test
+# task runs here, so Gradle cannot uninstall the target package between persistence phases.
 run_direct_instrumentation() {
   local test_method="$1"
   local status=0
@@ -133,28 +95,33 @@ run_direct_instrumentation() {
   fi
 }
 
-# One Gradle invocation builds/installs both APKs and runs the native bridge probe.
-run_gradle_instrumentation "javascriptBridgeCommitsAndReloadsCareerSnapshot"
-
-# connectedDebugAndroidTest creates and installs the androidTest APK; inspect it only afterwards.
+# Both APKs are produced by the single Gradle build step in build-apk.yml.
+# Install the production package first, then its instrumentation package. Keep this same
+# installation throughout the bridge, save, force-stop and cold-restore tests.
 TEST_APK="$APP_DIR/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 if [[ ! -s "$TEST_APK" ]]; then
   TEST_APK="$(find "$APP_DIR/build/outputs" -type f -name '*androidTest*.apk' -print -quit 2>/dev/null || true)"
 fi
 if [[ -z "$TEST_APK" || ! -s "$TEST_APK" ]]; then
-  echo "::error::Android instrumentation APK was not created by connectedDebugAndroidTest."
+  echo "::error::Built Android instrumentation APK is missing."
   echo "APK files currently present under $APP_DIR/build/outputs:"
   find "$APP_DIR/build/outputs" -type f -name '*.apk' -print 2>/dev/null || true
   exit 1
 fi
-# Resolve the installed instrumentation component from Package Manager.
-# aapt dump badging does not consistently expose the runner on all Android build-tools versions.
-# connectedDebugAndroidTest can finish after removing its temporary test package on some
-# emulator/AGP combinations. Reinstall only the androidTest APK; do not reinstall the
-# production APK, because its private career file must survive save -> force-stop -> restore.
-echo "Installing the instrumentation APK without touching the production application..."
+
+echo "Installing production application APK: $APP_APK"
+adb -s "$SERIAL" install -r -t "$APP_APK"
+if ! adb -s "$SERIAL" shell pm path "$APP_PACKAGE" | grep -q '^package:'; then
+  echo "::error::Production application package was not installed: $APP_PACKAGE"
+  adb -s "$SERIAL" shell pm list packages | grep -F "$APP_PACKAGE" || true
+  exit 1
+fi
+
+echo "Installing career instrumentation APK: $TEST_APK"
 adb -s "$SERIAL" install -r -t "$TEST_APK"
 
+# Resolve the installed instrumentation component from Package Manager.
+# aapt dump badging does not consistently expose the runner on all Android build-tools versions.
 TEST_COMPONENT="$(
   adb -s "$SERIAL" shell pm list instrumentation 2>/dev/null |
     tr -d '\r' |
@@ -174,6 +141,7 @@ if [[ -z "$TEST_COMPONENT" || "$TEST_COMPONENT" != */* ]]; then
   exit 1
 fi
 echo "Running native career-storage instrumentation for $APP_PACKAGE using $TEST_COMPONENT."
+run_direct_instrumentation "javascriptBridgeCommitsAndReloadsCareerSnapshot"
 run_direct_instrumentation "productionMainActivitySavesCareer"
 
 echo "Stopping the app process from the CI shell after the save runner exits."
