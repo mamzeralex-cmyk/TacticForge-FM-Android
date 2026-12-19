@@ -46,37 +46,65 @@ import android.content.SharedPreferences
 import android.util.AtomicFile
 import android.webkit.JavascriptInterface
 import java.io.File
+import java.io.FileOutputStream
 
 /** Synchronous app-private career storage exposed to the Android WebView. */
 class TacticForgeCareerStorage(context: Context) {{
     private val lock = Any()
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences("tacticforge_career_storage", Context.MODE_PRIVATE)
-    private val legacyFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))
+    // The compressed career payload contains arbitrary byte-valued characters,
+    // including XML-illegal control characters. Store it as UTF-8 bytes in AtomicFile,
+    // never as a SharedPreferences XML string.
+    private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))
 
-    @JavascriptInterface
-    fun loadCareer(): String? = synchronized(lock) {{
-        try {{
-            val stored = preferences.getString("career_v2", null)
-            if (!stored.isNullOrEmpty()) return@synchronized stored
-        }} catch (_: Exception) {{}}
-        try {{
-            legacyFile.openRead().bufferedReader(Charsets.UTF_8).use {{ reader -> reader.readText() }}
+    private fun readAtomic(): String? = try {{
+        careerFile.openRead().bufferedReader(Charsets.UTF_8).use {{ it.readText() }}
+    }} catch (_: Exception) {{
+        null
+    }}
+
+    private fun writeAtomic(value: String): Boolean {{
+        var stream: FileOutputStream? = null
+        return try {{
+            stream = careerFile.startWrite()
+            stream.write(value.toByteArray(Charsets.UTF_8))
+            careerFile.finishWrite(stream)
+            stream = null
+            readAtomic() == value
         }} catch (_: Exception) {{
-            null
+            stream?.let {{ careerFile.failWrite(it) }}
+            false
         }}
     }}
 
-    // Return the exact saved value rather than a Boolean. Android WebView's
-    // JavascriptInterface reliably marshals String results back into JS.
+    @JavascriptInterface
+    fun loadCareer(): String? = synchronized(lock) {{
+        val current = readAtomic()
+        if (!current.isNullOrEmpty()) return@synchronized current
+
+        // Migrate any older XML-safe SharedPreferences save once.
+        val legacy = try {{ preferences.getString("career_v2", null) }} catch (_: Exception) {{ null }}
+        if (!legacy.isNullOrEmpty()) {{
+            if (writeAtomic(legacy)) {{
+                try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
+            }}
+            return@synchronized legacy
+        }}
+        null
+    }}
+
+    // Return a small acknowledgement; the JS side verifies the complete payload
+    // with loadCareer(). Never echo a large compressed save across the bridge.
     @JavascriptInterface
     fun saveCareer(value: String): String = synchronized(lock) {{
         try {{
-            val committed = preferences.edit().putString("career_v2", value).commit()
-            val verified = preferences.getString("career_v2", null)
-            if (committed && verified == value) value else ""
+            if (value.isEmpty()) return@synchronized "ERR_EMPTY"
+            if (!writeAtomic(value)) return@synchronized "ERR_VERIFY"
+            try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
+            "OK"
         }} catch (_: Exception) {{
-            ""
+            "ERR_WRITE"
         }}
     }}
 
@@ -84,8 +112,8 @@ class TacticForgeCareerStorage(context: Context) {{
     fun clearCareer(): Boolean = synchronized(lock) {{
         try {{
             preferences.edit().remove("career_v2").commit()
-            legacyFile.delete()
-            preferences.getString("career_v2", null) == null && loadCareer() == null
+            careerFile.delete()
+            preferences.getString("career_v2", null) == null && readAtomic() == null
         }} catch (_: Exception) {{
             false
         }}
@@ -93,7 +121,7 @@ class TacticForgeCareerStorage(context: Context) {{
 }}
 '''
 helper_path.write_text(helper, encoding="utf-8")
-print("Installed TacticForge synchronous SharedPreferences career storage:", helper_path)
+print("Installed TacticForge AtomicFile career storage with control-character-safe UTF-8 writes:", helper_path)
 
 # Register the native bridge on the production WebView (not only on the test WebView).
 bridge_registration = '        webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
@@ -184,8 +212,16 @@ class TacticForgeCareerStorageInstrumentedTest {{
         val initialStorage = TacticForgeCareerStorage(context)
         initialStorage.clearCareer()
 
-        // Larger than a small preference to exercise the real compressed-career payload size.
-        val payload = "TFCAREER-LZ1:" + "career-snapshot|".repeat(4096)
+        // Include all byte-valued characters, including XML-illegal control characters.
+        // This reproduces the real LZ-compressed save payload that SharedPreferences XML rejects.
+        val payload = buildString {{
+            append("TFCAREER-LZ1:")
+            repeat(128) {{
+                for (character in 0..255) append(character.toChar())
+            }}
+        }}
+        assertTrue("The regression payload must contain XML-illegal control characters.",
+            payload.any {{ it.code < 0x20 }})
         val result = AtomicReference<String?>()
         val latch = CountDownLatch(1)
 
@@ -199,7 +235,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
                     val encodedPayload = JSONObject.quote(payload)
                     val script = "(function(){{var p=" + encodedPayload +
                         ";var s=TFNativeStorage.saveCareer(p);" +
-                        "return s===p && TFNativeStorage.loadCareer()===p;}})()"
+                        "return s===\\"OK\\" && TFNativeStorage.loadCareer()===p;}})()"
                     view.evaluateJavascript(script) {{ value ->
                         result.set(value)
                         latch.countDown()
