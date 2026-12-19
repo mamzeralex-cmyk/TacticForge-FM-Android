@@ -152,7 +152,7 @@ function verifyRestoreOrigin(storageSource, expectedNative) {
     JSON,
     console
   });
-  vm.runInContext(safeLoadSource + "\\nglobalThis.restoreCareer = safeLoad;", context);
+  vm.runInContext(safeLoadSource + "\nglobalThis.restoreCareer = safeLoad;", context);
   const restored = context.restoreCareer();
   assert.equal(restored.date, "2026-12-19");
   assert.equal(context.window.TFCareerLoadedFromNative, expectedNative,
@@ -170,7 +170,7 @@ const missingCareerContext = vm.createContext({
   JSON,
   console
 });
-vm.runInContext(safeLoadSource + "\\nglobalThis.restoreCareer = safeLoad;", missingCareerContext);
+vm.runInContext(safeLoadSource + "\nglobalThis.restoreCareer = safeLoad;", missingCareerContext);
 assert.equal(missingCareerContext.restoreCareer().freshCareer, true);
 assert.equal(missingCareerContext.window.TFCareerLoadedFromNative, false,
   "A new career must be marked for its first persistent write.");
