@@ -255,73 +255,69 @@ import java.util.concurrent.atomic.AtomicReference
 class TacticForgeCareerStorageInstrumentedTest {{
     @Test
     fun javascriptBridgeCommitsAndReloadsCareerSnapshot() {{
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val initialStorage = TacticForgeCareerStorage(context)
-        initialStorage.clearCareer()
+        assertTrue("Could not clear previous bridge-test career.", initialStorage.clearCareer())
 
-        // Include all byte-valued characters, including XML-illegal control characters.
-        // This reproduces the real LZ-compressed save payload that SharedPreferences XML rejects.
-        val payload = buildString {{
-            append("TFCAREER-LZ1:")
-            repeat(128) {{
-                for (character in 0..255) append(character.toChar())
+        // Exercise the same attached production WebView and JavascriptInterface used by the game.
+        // An unattached WebView built from applicationContext does not reliably deliver page callbacks
+        // on Android emulators, so it cannot prove that the real application bridge works.
+        val (activity, webView) = launchAndFindWebView(instrumentation, context)
+        try {{
+            val readyDeadline = System.currentTimeMillis() + 90000
+            var readyStatus = "0"
+            var bridgeReady = false
+            while (System.currentTimeMillis() < readyDeadline && !bridgeReady) {{
+                readyStatus = evaluate(instrumentation, webView,
+                    "(function(){{return document.readyState==='complete' && window.TFNativeStorage && typeof window.TFNativeStorage.saveCareer==='function' && typeof window.TFNativeStorage.loadCareer==='function' ? 1 : 0;}})()")
+                bridgeReady = readyStatus == "1"
+                if (!bridgeReady) SystemClock.sleep(250)
             }}
-            // The LZ stream also emits arbitrary 16-bit dictionary tokens, including isolated surrogates.
-            for (character in 0xD800..0xDFFF) append(character.toChar())
-        }}
-        assertTrue("The regression payload must contain XML-illegal control characters.",
-            payload.any {{ it.code < 0x20 }})
-        assertTrue("The regression payload must contain UTF-16 surrogate code units.",
-            payload.any {{ it.code in 0xD800..0xDFFF }})
-        val result = AtomicReference<String?>()
-        val latch = CountDownLatch(1)
+            assertTrue("The production WebView did not expose the native career bridge. Last probe: " + readyStatus,
+                bridgeReady)
 
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {{
-            val webView = WebView(context)
-            webView.settings.javaScriptEnabled = true
-            webView.addJavascriptInterface(TacticForgeCareerStorage(context), "TFNativeStorage")
-            webView.webViewClient = object : WebViewClient() {{
-                override fun onPageFinished(view: WebView?, url: String?) {{
-                    if (view == null) return
-                    val encodedPayload = JSONObject.quote(payload)
-                    val script = "(function(){{var p=" + encodedPayload +
-                        ";function enc(t){{var b='';for(var i=0;i<t.length;i++){{var c=t.charCodeAt(i);b+=String.fromCharCode(c&255,c>>>8);}}return btoa(b);}}" +
-                        "function dec(s){{var b=atob(s),o='';if(b.length%2)return null;for(var i=0;i<b.length;i+=2)o+=String.fromCharCode(b.charCodeAt(i)|(b.charCodeAt(i+1)<<8));return o;}}" +
-                        "var e=enc(p),s=TFNativeStorage.saveCareer(e);" +
-                        "return s===\\"OK\\" && dec(TFNativeStorage.loadCareer())===p;}})()"
-                    view.evaluateJavascript(script) {{ value ->
-                        result.set(value)
-                        latch.countDown()
-                        view.destroy()
-                    }}
+            // Include byte-valued characters, XML-illegal controls and isolated UTF-16 surrogates.
+            // These are all possible in the compressed career stream and must survive the native file.
+            val payload = buildString {{
+                append("TFCAREER-LZ1:")
+                repeat(128) {{
+                    for (character in 0..255) append(character.toChar())
                 }}
+                for (character in 0xD800..0xDFFF) append(character.toChar())
             }}
-            webView.loadDataWithBaseURL(
-                "https://tacticforge.invalid/",
-                "<html><body>storage-test</body></html>",
-                "text/html",
-                "UTF-8",
-                null
-            )
+            assertTrue("The regression payload must contain XML-illegal control characters.",
+                payload.any {{ it.code < 0x20 }})
+            assertTrue("The regression payload must contain UTF-16 surrogate code units.",
+                payload.any {{ it.code in 0xD800..0xDFFF }})
+
+            val encodedPayload = JSONObject.quote(payload)
+            val script = "(function(){{var p=" + encodedPayload +
+                ";function enc(t){{var b='';for(var i=0;i<t.length;i++){{var c=t.charCodeAt(i);b+=String.fromCharCode(c&255,c>>>8);}}return btoa(b);}}" +
+                "function dec(s){{var b=atob(s),o='';if(b.length%2)return null;for(var i=0;i<b.length;i+=2)o+=String.fromCharCode(b.charCodeAt(i)|(b.charCodeAt(i+1)<<8));return o;}}" +
+                "var e=enc(p),s=TFNativeStorage.saveCareer(e);" +
+                "return s===\"OK\" && dec(TFNativeStorage.loadCareer())===p;}})()"
+            val result = evaluate(instrumentation, webView, script)
+            assertEquals("The production JavascriptInterface must save and read the exact UTF-16 payload.",
+                "true", result)
+
+            // A fresh storage instance must read the exact bytes committed by the production bridge.
+            val reloadedBase64 = TacticForgeCareerStorage(context).loadCareer()
+            assertTrue("A new storage instance must read the UTF-16LE payload.", !reloadedBase64.isNullOrEmpty())
+            val reloadedBytes = Base64.decode(reloadedBase64, Base64.NO_WRAP)
+            assertEquals("The native payload must contain complete UTF-16 code units.", 0, reloadedBytes.size % 2)
+            assertEquals(payload, buildString {{
+                for (index in reloadedBytes.indices step 2) {{
+                    val code = (reloadedBytes[index].toInt() and 0xff) or
+                        ((reloadedBytes[index + 1].toInt() and 0xff) shl 8)
+                    append(code.toChar())
+                }}
+            }})
+            assertTrue("Test cleanup could not clear the app-private save.", TacticForgeCareerStorage(context).clearCareer())
+        }} finally {{
+            instrumentation.runOnMainSync {{ activity.finish() }}
+            SystemClock.sleep(500)
         }}
-
-        assertTrue("WebView JavascriptInterface did not complete the save probe.",
-            latch.await(20, TimeUnit.SECONDS))
-        assertEquals("true", result.get())
-
-        // A new native storage instance must read the exact bytes committed by the first one.
-        val reloadedStorage = TacticForgeCareerStorage(context)
-        val reloadedBase64 = reloadedStorage.loadCareer()
-        assertTrue("A new storage instance must read the UTF-16LE payload.", !reloadedBase64.isNullOrEmpty())
-        val reloadedBytes = Base64.decode(reloadedBase64, Base64.NO_WRAP)
-        assertEquals(payload, buildString {{
-            for (index in reloadedBytes.indices step 2) {{
-                val code = (reloadedBytes[index].toInt() and 0xff) or
-                    ((reloadedBytes[index + 1].toInt() and 0xff) shl 8)
-                append(code.toChar())
-            }}
-        }})
-        assertTrue("Test cleanup could not clear the app-private save.", reloadedStorage.clearCareer())
     }}
 
     @Test
