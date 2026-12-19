@@ -5,28 +5,32 @@ set -euo pipefail
 : "${APP_DIR:?APP_DIR was not exported by prepare-android-project.sh}"
 : "${RUNNER_TEMP:?RUNNER_TEMP is not available}"
 
-# The emulator-runner action may execute its script from a different working
-# directory. Resolve workspace-relative project paths before changing directory.
-WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
-absolute_from_workspace() {
-  case "$1" in
-    /*) printf '%s\n' "$1" ;;
-    *)  printf '%s/%s\\n' "${WORKSPACE%/}" "${1#./}" ;;
-  esac
-}
-GRADLE_DIR="$(absolute_from_workspace "$GRADLE_DIR")"
-APP_DIR="$(absolute_from_workspace "$APP_DIR")"
+# The emulator-runner action may execute its script from a different
+# working directory. Resolve workspace-relative paths without printf escaping.
+WORKSPACE="${GITHUB_WORKSPACE:-$(pwd -P)}"
+case "$GRADLE_DIR" in
+  /*) ;;
+  *) GRADLE_DIR="$WORKSPACE/$GRADLE_DIR" ;;
+esac
+case "$APP_DIR" in
+  /*) ;;
+  *) APP_DIR="$WORKSPACE/$APP_DIR" ;;
+esac
 
 if [[ ! -d "$GRADLE_DIR" ]]; then
   echo "::error::Gradle project directory does not exist: $GRADLE_DIR"
+  echo "Workspace: $WORKSPACE"
+  find "$WORKSPACE" -maxdepth 5 -type f -name gradlew -print 2>/dev/null || true
   exit 1
 fi
 if [[ ! -d "$APP_DIR" ]]; then
   echo "::error::Android app directory does not exist: $APP_DIR"
+  find "$WORKSPACE" -maxdepth 7 -type f -name app-debug.apk -print 2>/dev/null || true
   exit 1
 fi
 
-cd "$GRADLE_DIR"
+GRADLE_DIR="$(cd "$GRADLE_DIR" && pwd -P)"
+APP_DIR="$(cd "$APP_DIR" && pwd -P)"
 
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 EXPECTED_API="${TF_EXPECTED_API_LEVEL:-35}"
