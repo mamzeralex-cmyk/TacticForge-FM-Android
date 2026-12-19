@@ -68,6 +68,8 @@ const names = [
 ];
 const declarations = [
   'let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;',
+  'let tfManagedFixtureIndex=null;let tfManagedFixtureIndexSource=null;let tfManagedFixtureIndexArrays=null;let tfManagedFixtureIndexClubId=null;',
+  extractFunction(app, 'tfGetManagedFixturesForClub'),
   extractFunction(app, 'tfGetMatchesForDate'),
   extractFunction(app, 'tfBuildMatchdayRosterIndex')
 ].concat(names.map((name) => extractFunction(app, name))).join('\n');
