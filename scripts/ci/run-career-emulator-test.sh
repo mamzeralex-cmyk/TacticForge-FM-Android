@@ -93,21 +93,6 @@ if [[ -z "$TEST_PACKAGE" ]]; then
   exit 1
 fi
 TEST_CLASS="${TEST_PACKAGE}.TacticForgeCareerStorageInstrumentedTest"
-TEST_APK="$APP_DIR/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-if [[ ! -s "$TEST_APK" ]]; then
-  echo "::error::Android instrumentation APK is missing: $TEST_APK"
-  exit 1
-fi
-AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-TEST_APK_PACKAGE="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^package: name=/ {print $2; exit}')"
-TEST_RUNNER_NAME="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^instrumentation: name=/ {print $2; exit}')"
-if [[ -z "$TEST_APK_PACKAGE" || -z "$TEST_RUNNER_NAME" ]]; then
-  echo "::error::Could not determine the instrumentation APK package or runner."
-  exit 1
-fi
-TEST_COMPONENT="$TEST_APK_PACKAGE/$TEST_RUNNER_NAME"
-echo "Running native career-storage instrumentation for $APP_PACKAGE using $TEST_COMPONENT."
-
 run_gradle_instrumentation() {
   local test_method="$1"
   local status=0
@@ -139,9 +124,9 @@ run_direct_instrumentation() {
   echo "Running without reinstalling either APK: $runner_filter"
 
   output="$(adb -s "$SERIAL" shell am instrument -w -r -e class "$runner_filter" "$TEST_COMPONENT" 2>&1)" || status=$?
-  printf '%s\\n' "$output"
+  printf '%s\n' "$output"
 
-  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \\([0-9]+ test' <<<"$output"; then
+  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \([0-9]+ test[s]?\)' <<<"$output"; then
     echo "::error::Instrumentation method $test_method failed in the already-installed app (exit $status). Recent emulator logcat follows."
     adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
     return 1
@@ -150,6 +135,27 @@ run_direct_instrumentation() {
 
 # One Gradle invocation builds/installs both APKs and runs the native bridge probe.
 run_gradle_instrumentation "javascriptBridgeCommitsAndReloadsCareerSnapshot"
+
+# connectedDebugAndroidTest creates and installs the androidTest APK; inspect it only afterwards.
+TEST_APK="$APP_DIR/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+if [[ ! -s "$TEST_APK" ]]; then
+  TEST_APK="$(find "$APP_DIR/build/outputs" -type f -name '*androidTest*.apk' -print -quit 2>/dev/null || true)"
+fi
+if [[ -z "$TEST_APK" || ! -s "$TEST_APK" ]]; then
+  echo "::error::Android instrumentation APK was not created by connectedDebugAndroidTest."
+  echo "APK files currently present under $APP_DIR/build/outputs:"
+  find "$APP_DIR/build/outputs" -type f -name '*.apk' -print 2>/dev/null || true
+  exit 1
+fi
+AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+TEST_APK_PACKAGE="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^package: name=/ {print $2; exit}')"
+TEST_RUNNER_NAME="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^instrumentation: name=/ {print $2; exit}')"
+if [[ -z "$TEST_APK_PACKAGE" || -z "$TEST_RUNNER_NAME" ]]; then
+  echo "::error::Could not determine the instrumentation APK package or runner."
+  exit 1
+fi
+TEST_COMPONENT="$TEST_APK_PACKAGE/$TEST_RUNNER_NAME"
+echo "Running native career-storage instrumentation for $APP_PACKAGE using $TEST_COMPONENT."
 run_direct_instrumentation "productionMainActivitySavesCareer"
 
 echo "Stopping the app process from the CI shell after the save runner exits."
