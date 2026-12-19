@@ -129,6 +129,52 @@ assert(safeLoadSource.includes('window.TFCareerLoadedFromNative=window.TFCareerS
 assert(safeLoadSource.includes("TFCareerLoadedFromNative=false"),
   "A missing or invalid saved career must request an initial save.");
 
+const validCareerJson = JSON.stringify({
+  schema: 2,
+  players: Array.from({ length: 500 }, (_, index) => ({ id: "p" + index })),
+  schedule: { "league-1": [] },
+  standings: { "league-1": {} },
+  managedClubId: "club-1",
+  date: "2026-12-19"
+});
+function verifyRestoreOrigin(storageSource, expectedNative) {
+  const context = vm.createContext({
+    window: { TFCareerStorageSource: storageSource },
+    tfCareerStorageRead() { return "packed-career"; },
+    tfCareerUnpackSave() { return validCareerJson; },
+    clubById: new Map([["club-1", {}]]),
+    ensureClubManagerData() {},
+    ensureWorldClubData() {},
+    ensureLeagueScheduleState() {},
+    ensureNationalCupState() {},
+    ensureContinentalCupState() {},
+    makeInitial() { return { freshCareer: true }; },
+    JSON,
+    console
+  });
+  vm.runInContext(safeLoadSource + "\nglobalThis.restoreCareer = safeLoad;", context);
+  const restored = context.restoreCareer();
+  assert.equal(restored.date, "2026-12-19");
+  assert.equal(context.window.TFCareerLoadedFromNative, expectedNative,
+    "The restored career must retain the actual storage origin.");
+}
+verifyRestoreOrigin("native", true);
+verifyRestoreOrigin("browser", false);
+
+const missingCareerContext = vm.createContext({
+  window: { TFCareerStorageSource: "none" },
+  tfCareerStorageRead() { return null; },
+  tfCareerUnpackSave(value) { return value; },
+  clubById: new Map(),
+  makeInitial() { return { freshCareer: true }; },
+  JSON,
+  console
+});
+vm.runInContext(safeLoadSource + "\nglobalThis.restoreCareer = safeLoad;", missingCareerContext);
+assert.equal(missingCareerContext.restoreCareer().freshCareer, true);
+assert.equal(missingCareerContext.window.TFCareerLoadedFromNative, false,
+  "A new career must be marked for its first persistent write.");
+
 const startup = app.slice(app.lastIndexOf("tfInitBackNavigation();"));
 assert(startup.includes("const tfCareerNeedsInitialSave="),
   "Startup must decide whether this career needs a save or a browser-to-native migration.");
