@@ -82,13 +82,59 @@ run_direct_instrumentation() {
   local test_method="$1"
   local status=0
   local runner_filter="${TEST_CLASS}#${test_method}"
+  local timeout_seconds=300
   local output=""
-  echo "Running without reinstalling either APK: $runner_filter"
+  echo "Running without reinstalling either APK: $runner_filter (timeout: ${timeout_seconds}s)"
 
-  output="$(adb -s "$SERIAL" shell am instrument -w -r -e class "$runner_filter" "$TEST_COMPONENT" 2>&1)" || status=$?
-  printf '%s\n' "$output"
+  # Bound instrumentation execution. A stuck Android test must fail with diagnostics
+  # instead of leaving the single APK workflow active indefinitely.
+  output="$(python3 - "$SERIAL" "$runner_filter" "$TEST_COMPONENT" "$timeout_seconds" <<'PY'
+import subprocess
+import sys
 
-  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \([0-9]+ test[s]?\)' <<<"$output"; then
+serial, runner_filter, component, timeout_raw = sys.argv[1:5]
+timeout_seconds = int(timeout_raw)
+command = [
+    "adb", "-s", serial, "shell", "am", "instrument",
+    "-w", "-r", "-e", "class", runner_filter, component,
+]
+
+try:
+    result = subprocess.run(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=timeout_seconds,
+        check=False,
+    )
+    sys.stdout.write(result.stdout or "")
+    raise SystemExit(result.returncode)
+except subprocess.TimeoutExpired as exc:
+    partial_output = exc.stdout or ""
+    if isinstance(partial_output, bytes):
+        partial_output = partial_output.decode("utf-8", errors="replace")
+    sys.stdout.write(partial_output)
+    sys.stdout.write(
+        "\n::error::Instrumentation timed out after "
+        + str(timeout_seconds)
+        + " seconds: "
+        + runner_filter
+        + "\n"
+    )
+    raise SystemExit(124)
+PY
+  )" || status=$?
+  printf '%s\\n' "$output"
+
+  if [[ "$status" == "124" ]]; then
+    echo "Stopping app and instrumentation processes after the test timeout."
+    local runner_package="${TEST_COMPONENT%%/*}"
+    adb -s "$SERIAL" shell am force-stop "$APP_PACKAGE" >/dev/null 2>&1 || true
+    adb -s "$SERIAL" shell am force-stop "$runner_package" >/dev/null 2>&1 || true
+  fi
+
+  if [[ "$status" != "0" ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' <<<"$output" || ! grep -Eq 'OK \\([0-9]+ test[s]?\\)' <<<"$output"; then
     echo "::error::Instrumentation method $test_method failed in the already-installed app (exit $status). Recent emulator logcat follows."
     adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
     return 1
