@@ -44,7 +44,7 @@ assert(workflow.includes(productionRegistration),
   "Build preparation must register TacticForgeCareerStorage on the production MainActivity WebView.");
 assert(workflow.includes('webview_creation = "        webView = WebView(this)"'),
   "Production bridge registration must target the actual MainActivity WebView.");
-assert(workflow.includes('source = source.replace(webview_creation, webview_creation + "\\\\n" + bridge_registration, 1)'),
+assert(workflow.includes('source = source.replace(webview_creation, webview_creation + "\\n" + bridge_registration, 1)'),
   "The production bridge must be inserted on its own Kotlin source line.");
 assert(workflow.includes("activity_path.write_text(source, encoding=\"utf-8\")"),
   "Patched MainActivity source must be written back before Android compilation.");
