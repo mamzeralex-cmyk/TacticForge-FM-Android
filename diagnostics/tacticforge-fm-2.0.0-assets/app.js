@@ -626,15 +626,11 @@ let state;function safeLoad(){
    const s=JSON.parse(tfCareerUnpackSave(raw));
    if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){
     ensureClubManagerData(s);
-    ensureWorldClubData(s);
-    ensureLeagueScheduleState(s);
-    ensureNationalCupState(s);
-    ensureContinentalCupState(s);
     if(hostWindow)hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
-    return s;
+    ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;
    }
   }
- }catch(e){console.warn('Career save could not be loaded',e)}
+ }catch(e){if(hostWindow)hostWindow.TFCareerLoadedFromNative=false;console.warn('Career save could not be loaded',e)}
  return makeInitial();
 }
 
