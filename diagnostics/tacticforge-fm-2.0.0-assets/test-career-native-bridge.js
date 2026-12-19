@@ -258,7 +258,7 @@ const invalidNativeRestoreContext = vm.createContext({
   JSON,
   console
 });
-vm.runInContext(safeLoadSource + "\\nglobalThis.restoreCareer = safeLoad;", invalidNativeRestoreContext);
+vm.runInContext(safeLoadSource + "\nglobalThis.restoreCareer = safeLoad;", invalidNativeRestoreContext);
 assert.equal(invalidNativeRestoreContext.restoreCareer().freshCareer, true);
 assert.equal(invalidNativeRestoreContext.window.TFCareerRestoreFailed, true,
   "An existing but unreadable native save must be marked failed, not treated as an empty new career.");
