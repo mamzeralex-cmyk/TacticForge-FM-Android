@@ -785,7 +785,15 @@ jobs:
           grep -q "fun loadCareer()" "$STORAGE_HELPER"
           grep -q "fun saveCareer(value: String): String" "$STORAGE_HELPER"
           grep -q "getSharedPreferences" "$STORAGE_HELPER"
-          grep -q "preferences.edit().putString" "$STORAGE_HELPER"
+          if grep -q "preferences.edit().putString" "$STORAGE_HELPER"; then
+            echo "::error::Compressed career payloads must not be stored in SharedPreferences XML."
+            exit 1
+          fi
+          grep -q "careerFile.startWrite()" "$STORAGE_HELPER"
+          grep -q "careerFile.finishWrite(stream)" "$STORAGE_HELPER"
+          grep -q "stream.write(value.toByteArray(Charsets.UTF_8))" "$STORAGE_HELPER"
+          grep -q "readAtomic() == value" "$STORAGE_HELPER"
+          grep -q '"OK"' "$STORAGE_HELPER"
           grep -q ".commit()" "$STORAGE_HELPER"
           grep -q "AtomicFile" "$STORAGE_HELPER"
 
