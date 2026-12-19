@@ -235,6 +235,7 @@ test_source = f'''package {package_name}
 
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -265,9 +266,13 @@ class TacticForgeCareerStorageInstrumentedTest {{
             repeat(128) {{
                 for (character in 0..255) append(character.toChar())
             }}
+            // The LZ stream also emits arbitrary 16-bit dictionary tokens, including isolated surrogates.
+            for (character in 0xD800..0xDFFF) append(character.toChar())
         }}
         assertTrue("The regression payload must contain XML-illegal control characters.",
             payload.any {{ it.code < 0x20 }})
+        assertTrue("The regression payload must contain UTF-16 surrogate code units.",
+            payload.any {{ it.code in 0xD800..0xDFFF }})
         val result = AtomicReference<String?>()
         val latch = CountDownLatch(1)
 
@@ -280,8 +285,10 @@ class TacticForgeCareerStorageInstrumentedTest {{
                     if (view == null) return
                     val encodedPayload = JSONObject.quote(payload)
                     val script = "(function(){{var p=" + encodedPayload +
-                        ";var s=TFNativeStorage.saveCareer(p);" +
-                        "return s===\\"OK\\" && TFNativeStorage.loadCareer()===p;}})()"
+                        ";function enc(t){{var b='';for(var i=0;i<t.length;i++){{var c=t.charCodeAt(i);b+=String.fromCharCode(c&255,c>>>8);}}return btoa(b);}}" +
+                        "function dec(s){{var b=atob(s),o='';if(b.length%2)return null;for(var i=0;i<b.length;i+=2)o+=String.fromCharCode(b.charCodeAt(i)|(b.charCodeAt(i+1)<<8));return o;}}" +
+                        "var e=enc(p),s=TFNativeStorage.saveCareer(e);" +
+                        "return s===\\"OK\\" && dec(TFNativeStorage.loadCareer())===p;}})()"
                     view.evaluateJavascript(script) {{ value ->
                         result.set(value)
                         latch.countDown()
@@ -304,7 +311,16 @@ class TacticForgeCareerStorageInstrumentedTest {{
 
         // A new native storage instance must read the exact bytes committed by the first one.
         val reloadedStorage = TacticForgeCareerStorage(context)
-        assertEquals(payload, reloadedStorage.loadCareer())
+        val reloadedBase64 = reloadedStorage.loadCareer()
+        assertTrue("A new storage instance must read the UTF-16LE payload.", !reloadedBase64.isNullOrEmpty())
+        val reloadedBytes = Base64.decode(reloadedBase64, Base64.NO_WRAP)
+        assertEquals(payload, buildString {{
+            for (index in reloadedBytes.indices step 2) {{
+                val code = (reloadedBytes[index].toInt() and 0xff) or
+                    ((reloadedBytes[index + 1].toInt() and 0xff) shl 8)
+                append(code.toChar())
+            }}
+        }})
         assertTrue("Test cleanup could not clear the app-private save.", reloadedStorage.clearCareer())
     }}
 
