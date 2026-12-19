@@ -796,17 +796,26 @@ jobs:
           test -s "$STORAGE_HELPER"
           grep -q 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")' "$MAIN_ACTIVITY"
           grep -q "webView.settings.domStorageEnabled = true" "$MAIN_ACTIVITY"
-          grep -q "fun loadCareer()" "$STORAGE_HELPER"
-          grep -q "fun saveCareer(value: String): String" "$STORAGE_HELPER"
+          grep -q "fun loadCareer(): String?" "$STORAGE_HELPER"
+          grep -q "fun saveCareer(valueBase64: String): String" "$STORAGE_HELPER"
           grep -q "getSharedPreferences" "$STORAGE_HELPER"
+          grep -q "tacticforge-career-v3-utf16le.save" "$STORAGE_HELPER"
+          grep -q "tacticforge-career-v2.save" "$STORAGE_HELPER"
+          grep -q "Base64.decode(valueBase64, Base64.NO_WRAP)" "$STORAGE_HELPER"
+          grep -q "Base64.encodeToString(current, Base64.NO_WRAP)" "$STORAGE_HELPER"
+          grep -q "private fun utf16LeBytes(value: String): ByteArray" "$STORAGE_HELPER"
+          grep -q "readAtomicBytes()?.contentEquals(value) == true" "$STORAGE_HELPER"
           if grep -q "preferences.edit().putString" "$STORAGE_HELPER"; then
             echo "::error::Compressed career payloads must not be stored in SharedPreferences XML."
             exit 1
           fi
           grep -q "careerFile.startWrite()" "$STORAGE_HELPER"
           grep -q "careerFile.finishWrite(stream)" "$STORAGE_HELPER"
-          grep -q "stream.write(value.toByteArray(Charsets.UTF_8))" "$STORAGE_HELPER"
-          grep -q "readAtomic() == value" "$STORAGE_HELPER"
+          grep -q "stream.write(value)" "$STORAGE_HELPER"
+          if grep -q "Charsets.UTF_8" "$STORAGE_HELPER"; then
+            echo "::error::The v3 career save must not convert compressed UTF-16 code units through UTF-8."
+            exit 1
+          fi
           grep -q '"OK"' "$STORAGE_HELPER"
           grep -q ".commit()" "$STORAGE_HELPER"
           grep -q "AtomicFile" "$STORAGE_HELPER"
