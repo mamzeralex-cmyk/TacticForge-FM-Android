@@ -50,7 +50,7 @@ assert.ok(prepare.includes('topDateNode.textContent = matchDate[3] + "." + match
 
 // Execute the exact production regular expression. This catches accidental
 // double escaping that a simple source-presence assertion would miss.
-const dateParserLine = prepare.split("\\n").find(line => line.includes("var matchDate = dateText.match"));
+const dateParserLine = prepare.split(/\r?\n/).find(line => line.includes("var matchDate = dateText.match"));
 assert.ok(dateParserLine, "The match preparation date parser must be present.");
 const dateRegexStart = dateParserLine.indexOf("match(") + 6;
 const dateRegexEnd = dateParserLine.lastIndexOf(");");
