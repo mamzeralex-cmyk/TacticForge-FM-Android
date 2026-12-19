@@ -296,7 +296,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 ";function enc(t){{var b='';for(var i=0;i<t.length;i++){{var c=t.charCodeAt(i);b+=String.fromCharCode(c&255,c>>>8);}}return btoa(b);}}" +
                 "function dec(s){{var b=atob(s),o='';if(b.length%2)return null;for(var i=0;i<b.length;i+=2)o+=String.fromCharCode(b.charCodeAt(i)|(b.charCodeAt(i+1)<<8));return o;}}" +
                 "var e=enc(p),s=TFNativeStorage.saveCareer(e);" +
-                "return s===\"OK\" && dec(TFNativeStorage.loadCareer())===p;}})()"
+                "return s===\\"OK\\" && dec(TFNativeStorage.loadCareer())===p;}})()"
             val result = evaluate(instrumentation, webView, script)
             assertEquals("The production JavascriptInterface must save and read the exact UTF-16 payload.",
                 "true", result)
