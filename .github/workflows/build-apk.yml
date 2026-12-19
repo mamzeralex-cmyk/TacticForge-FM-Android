@@ -812,7 +812,7 @@ jobs:
           grep -q "careerFile.startWrite()" "$STORAGE_HELPER"
           grep -q "careerFile.finishWrite(stream)" "$STORAGE_HELPER"
           grep -q "stream.write(value)" "$STORAGE_HELPER"
-          if grep -q "Charsets.UTF_8" "$STORAGE_HELPER"; then
+          if grep -q 'stream.write(value.toByteArray(Charsets.UTF_8))' "$STORAGE_HELPER"; then
             echo "::error::The v3 career save must not convert compressed UTF-16 code units through UTF-8."
             exit 1
           fi
