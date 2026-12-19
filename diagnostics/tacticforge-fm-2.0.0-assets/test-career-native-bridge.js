@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+const workflow = fs.readFileSync("scripts/ci/prepare-android-project.sh", "utf8");
+const appPath = process.argv[2] || "diagnostics/tacticforge-fm-2.0.0-assets/app.js";
+const app = fs.readFileSync(appPath, "utf8");
+
+function extractFunction(source, name) {
+  const marker = "function " + name + "(";
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, "Missing production function " + name);
+  assert.equal(source.indexOf(marker, start + marker.length), -1,
+    "Duplicate production function " + name);
+  const open = source.indexOf("{", start + marker.length);
+  let depth = 0, quote = "", escaped = false, line = false, block = false;
+  for (let i = open; i < source.length; i++) {
+    const ch = source[i], next = source[i + 1];
+    if (line) { if (ch === "\n") line = false; continue; }
+    if (block) { if (ch === "*" && next === "/") { block = false; i++; } continue; }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === "/" && next === "/") { line = true; i++; continue; }
+    if (ch === "/" && next === "*") { block = true; i++; continue; }
+    if (ch === "'" || ch === '"' || ch === String.fromCharCode(96)) { quote = ch; continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error("Unclosed production function " + name);
+}
+
+// The bridge must be inserted into the real MainActivity, not just a dummy WebView
+// in the instrumentation test below the script.
+const productionRegistration =
+  "bridge_registration = '        webView.addJavascriptInterface(TacticForgeCareerStorage(this), \"TFNativeStorage\")'";
+assert(workflow.includes(productionRegistration),
+  "Build preparation must register TacticForgeCareerStorage on the production MainActivity WebView.");
+assert(workflow.includes('webview_creation = "        webView = WebView(this)"'),
+  "Production bridge registration must target the actual MainActivity WebView.");
+assert(workflow.includes('source = source.replace(webview_creation, webview_creation + "\\\\n" + bridge_registration, 1)'),
+  "The production bridge must be inserted on its own Kotlin source line.");
+assert(workflow.includes("activity_path.write_text(source, encoding=\"utf-8\")"),
+  "Patched MainActivity source must be written back before Android compilation.");
+assert(workflow.includes("source.count(bridge_registration) != 1"),
+  "The production bridge must be registered exactly once.");
+assert(workflow.includes("class TacticForgeCareerStorage(context: Context)"),
+  "The app-private SharedPreferences bridge must be generated.");
+
+// Storage reads explicitly record the backend so native restores are not rewritten
+// synchronously during every launch.
+const readSource = extractFunction(app, "tfCareerStorageRead");
+const readContext = vm.createContext({
+  KEY: "tacticforge_career_v2",
+  window: {
+    TFNativeStorage: {
+      loadCareer() { return "native-career"; }
+    }
+  },
+  localStorage: {
+    getItem() { throw new Error("Browser storage must not be used when native data exists."); }
+  },
+  console
+});
+vm.runInContext(readSource + "\nglobalThis.readCareer = tfCareerStorageRead;", readContext);
+assert.equal(readContext.readCareer(), "native-career");
+assert.equal(readContext.window.TFCareerStorageSource, "native",
+  "A successful Android bridge read must be identified as native storage.");
+
+const browserContext = vm.createContext({
+  KEY: "tacticforge_career_v2",
+  window: {},
+  localStorage: { getItem() { return "browser-career"; } },
+  console
+});
+vm.runInContext(readSource + "\nglobalThis.readCareer = tfCareerStorageRead;", browserContext);
+assert.equal(browserContext.readCareer(), "browser-career");
+assert.equal(browserContext.window.TFCareerStorageSource, "browser",
+  "Legacy browser saves must remain readable and identifiable for migration.");
+
+// Current saves should not normalize/re-price every player again on cold start.
+const worldSource = extractFunction(app, "ensureWorldClubData");
+const normalizedPlayers = [{ id: "p1", clubId: "club-1" }];
+const worldContext = vm.createContext({
+  W: {
+    clubs: [{ id: "club-1" }],
+    leagues: [{ id: "league-1" }]
+  },
+  completePlayerProfiles() {
+    throw new Error("A current career must not re-normalize the full world on startup.");
+  }
+});
+vm.runInContext(worldSource + "\nglobalThis.ensure = ensureWorldClubData;", worldContext);
+const currentState = { players: normalizedPlayers, scoutingVersion: 2 };
+assert.equal(worldContext.ensure(currentState), true);
+assert.equal(currentState.players.length, 1);
+assert.equal(currentState.clubs.length, 1);
+
+// When a club is missing from an otherwise current save, only newly added players
+// should be normalized.
+const newClubPlayers = [];
+const missingClubContext = vm.createContext({
+  W: {
+    clubs: [{ id: "club-1" }, { id: "club-2" }],
+    leagues: [{ id: "league-1" }]
+  },
+  seededPlayer(club, index) {
+    return { id: club.id + "-player-" + index, clubId: club.id };
+  },
+  completePlayerProfiles(players) { newClubPlayers.push(players.slice()); }
+});
+vm.runInContext(worldSource + "\nglobalThis.ensure = ensureWorldClubData;", missingClubContext);
+const partialState = { players: [{ id: "p1", clubId: "club-1" }], scoutingVersion: 2 };
+assert.equal(missingClubContext.ensure(partialState), true);
+assert.equal(partialState.players.length, 26);
+assert.equal(newClubPlayers.length, 1);
+assert.equal(newClubPlayers[0].length, 25,
+  "Only the new club's generated players should be normalized.");
+
+const safeLoadSource = extractFunction(app, "safeLoad");
+assert(safeLoadSource.includes('window.TFCareerLoadedFromNative=window.TFCareerStorageSource==="native"'),
+  "A restored career must remember whether it came from the Android bridge.");
+assert(safeLoadSource.includes("TFCareerLoadedFromNative=false"),
+  "A missing or invalid saved career must request an initial save.");
+
+const startup = app.slice(app.lastIndexOf("tfInitBackNavigation();"));
+assert(startup.includes("const tfCareerNeedsInitialSave="),
+  "Startup must decide whether this career needs a save or a browser-to-native migration.");
+assert(startup.indexOf("renderAll();") < startup.indexOf("setTimeout(function(){"),
+  "The first render must happen before the initial save/migration is scheduled.");
+assert(!startup.includes("calendarMonth=state.date.slice(0,7);save();renderAll();"),
+  "Startup must not compress and rewrite a full career synchronously on every launch.");
+
+console.log("CAREER NATIVE BRIDGE / STARTUP TEST PASSED:", JSON.stringify({
+  productionWebViewBridge: "registered",
+  nativeAndBrowserStorageDetection: "passed",
+  currentCareerPlayerNormalization: "skipped",
+  missingClubNormalization: "only-new-players",
+  firstRenderBeforeInitialSave: true
+}));

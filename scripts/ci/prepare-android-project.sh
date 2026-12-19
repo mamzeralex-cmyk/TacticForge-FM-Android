@@ -95,6 +95,18 @@ class TacticForgeCareerStorage(context: Context) {{
 helper_path.write_text(helper, encoding="utf-8")
 print("Installed TacticForge synchronous SharedPreferences career storage:", helper_path)
 
+# Register the native bridge on the production WebView (not only on the test WebView).
+bridge_registration = '        webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
+webview_creation = "        webView = WebView(this)"
+if source.count(webview_creation) != 1:
+    raise SystemExit("Expected exactly one production WebView creation point in MainActivity.kt.")
+if bridge_registration not in source:
+    source = source.replace(webview_creation, webview_creation + "\n" + bridge_registration, 1)
+if source.count(bridge_registration) != 1:
+    raise SystemExit("Android career storage bridge must be registered exactly once on the production WebView.")
+activity_path.write_text(source, encoding="utf-8")
+print("Connected TacticForgeCareerStorage to the production MainActivity WebView.")
+
 # Add a real Android instrumentation test that calls the bridge from WebView JS.
 app_dir = main_dir.parent.parent
 gradle_kts = app_dir / "build.gradle.kts"

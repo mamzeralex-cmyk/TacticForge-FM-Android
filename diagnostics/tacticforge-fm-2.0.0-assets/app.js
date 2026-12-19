@@ -586,22 +586,57 @@ function ensureWorldClubData(target){
  if(!target||!Array.isArray(target.players))return false;
  target.clubs=W.clubs;
  target.leagues=W.leagues;
- const present=new Set(target.players.map(function(player){return player&&player.clubId;}).filter(Boolean));
- (W.clubs||[]).forEach(function(club){
-  if(present.has(club.id))return;
+ const players=target.players;
+ const present=new Set(players.map(function(player){return player&&player.clubId;}).filter(Boolean));
+ const missingClubs=(W.clubs||[]).filter(function(club){return club&&club.id&&!present.has(club.id);});
+ const scoutingVersion=Number(target.scoutingVersion||0);
+ // Current saves already contain the anonymised scouting profiles and normalized
+ // attributes. Avoid walking every player and recalculating market values at boot.
+ if(scoutingVersion>=2&&missingClubs.length===0)return true;
+ const playerIds=new Set(players.map(function(player){return player&&String(player.id||"");}).filter(Boolean));
+ const addedPlayers=[];
+ missingClubs.forEach(function(club){
   for(let index=0;index<25;index++){
    const player=seededPlayer(club,index,Number(target.seasonYear)||2026);
-   if(!target.players.some(function(existing){return existing&&existing.id===player.id;}))target.players.push(player);
+   const id=String(player&&player.id||"");
+   if(!id||playerIds.has(id))continue;
+   players.push(player);
+   addedPlayers.push(player);
+   playerIds.add(id);
   }
   present.add(club.id);
  });
- if(typeof applyScoutedPlayerProfiles==="function")applyScoutedPlayerProfiles(target.players);
- else target.players=target.players.filter(function(player){return player&&player.isReal!==true&&!/^real-/i.test(String(player.id||""));});
- completePlayerProfiles(target.players);
+ if(scoutingVersion<2){
+  if(typeof applyScoutedPlayerProfiles==="function")applyScoutedPlayerProfiles(players);
+  else target.players=players.filter(function(player){return player&&player.isReal!==true&&!/^real-/i.test(String(player.id||""));});
+  completePlayerProfiles(target.players);
+ }else if(addedPlayers.length){
+  // Only newly-generated records need normalization in an otherwise current save.
+  completePlayerProfiles(addedPlayers);
+ }
  target.scoutingVersion=2;
  return true;
 }
-let state;function safeLoad(){try{const raw=tfCareerStorageRead();if(raw){const s=JSON.parse(tfCareerUnpackSave(raw));if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){ensureClubManagerData(s);ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;}}}catch(e){console.warn('Career save could not be loaded',e)}return makeInitial()}
+let state;function safeLoad(){
+ const hostWindow=typeof window!=="undefined"?window:null;
+ if(hostWindow)hostWindow.TFCareerLoadedFromNative=false;
+ try{
+  const raw=tfCareerStorageRead();
+  if(raw){
+   const s=JSON.parse(tfCareerUnpackSave(raw));
+   if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){
+    ensureClubManagerData(s);
+    ensureWorldClubData(s);
+    ensureLeagueScheduleState(s);
+    ensureNationalCupState(s);
+    ensureContinentalCupState(s);
+    if(hostWindow)hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
+    return s;
+   }
+  }
+ }catch(e){console.warn('Career save could not be loaded',e)}
+ return makeInitial();
+}
 
 const TF_CLUB_REVENUE_BENCHMARKS_2024_25={
  'esp-1-16':1161000000,'esp-1-07':974800000,'ger-1-01':860600000,'fra-1-14':837000000,
@@ -1251,14 +1286,23 @@ function tfCareerUnpackSave(stored){
  return tfCareerDecompressText(stored.slice(TF_CAREER_SAVE_PREFIX.length));
 }
 function tfCareerStorageRead(){
+ const hostWindow=typeof window!=="undefined"?window:null;
+ if(hostWindow)hostWindow.TFCareerStorageSource="none";
  try{
-  const bridge=typeof window!=="undefined"?window.TFNativeStorage:null;
+  const bridge=hostWindow?hostWindow.TFNativeStorage:null;
   if(bridge&&typeof bridge.loadCareer==="function"){
    const nativeValue=bridge.loadCareer();
-   if(typeof nativeValue==="string"&&nativeValue.length)return nativeValue;
+   if(typeof nativeValue==="string"&&nativeValue.length){
+    if(hostWindow)hostWindow.TFCareerStorageSource="native";
+    return nativeValue;
+   }
   }
  }catch(error){console.warn("TacticForge: Android career storage read failed.",error);}
- try{return localStorage.getItem(KEY);}catch(error){console.warn("TacticForge: browser career storage read failed.",error);return null;}
+ try{
+  const browserValue=localStorage.getItem(KEY);
+  if(hostWindow&&typeof browserValue==="string"&&browserValue.length)hostWindow.TFCareerStorageSource="browser";
+  return browserValue;
+ }catch(error){console.warn("TacticForge: browser career storage read failed.",error);return null;}
 }
 function tfCareerStorageWrite(packed){
  const value=String(packed);
@@ -4320,7 +4364,17 @@ if(tfTopNextDayButton){
   });
 }
 $('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('calendarCompetitionFilter').onchange=()=>{calendarSelectedDate='';renderCalendar()};document.querySelectorAll('[data-table-view]').forEach(button=>{button.addEventListener('click',()=>setTableView(button.dataset.tableView));button.addEventListener('keydown',handleTableTabKeydown)});$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;$('financeWorldSearch').oninput=tfClubFinanceRenderWorld;$('financeWorldSort').onchange=tfClubFinanceRenderWorld;$('financeWorldFilter').onchange=tfClubFinanceRenderWorld;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('currentMonth').onclick=()=>{calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');ensureClubManagerData(x);ensureWorldClubData(x);ensureLeagueScheduleState(x);ensureNationalCupState(x);ensureContinentalCupState(x);state=x;if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
-tfInitBackNavigation();ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);save();renderAll();
+tfInitBackNavigation();ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);
+const tfCareerNeedsInitialSave=typeof window==="undefined"||window.TFCareerLoadedFromNative!==true;
+renderAll();
+// Do not synchronously compress and rewrite a full world-sized save on every cold
+// start. First paint the loaded career, then save new careers and migrate browser
+// saves to Android's app-private storage after the UI is visible.
+if(tfCareerNeedsInitialSave){
+ setTimeout(function(){
+  if(!save())console.error("TacticForge: initial career save or storage migration failed.",window.TFLastSaveError||"");
+ },0);
+}
 // Small test surface for automated verification.
 window.TFGame={refreshHome:renderHome,refreshCompetitions:renderCompetitions,get state(){return state},getWorld:()=>W,openPlayerProfile:playerProfile,getFixtureCompetitionName:fixtureCompetitionName,getPlayer:id=>state.players.find(p=>p.id===id)||null,getWorldNews:()=>state.worldNews.slice(),recordMatchPerformance:recordMatchPerformance,ensurePlayerDynamics:ensurePlayerDynamics,advanceDay:processDay,advanceToDate:advanceToDate,advanceToDateAsync:advanceToDateAsync,nextMatch:nextMatch,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==137)errors.push(`Expected 137 clubs, got ${W.clubs.length}`);const continentalOnly=W.clubs.filter(c=>c.continentalOnly);if(continentalOnly.length!==17)errors.push(`Expected 17 European-only clubs, got ${continentalOnly.length}`);if(continentalOnly.some(c=>!state.players.some(p=>p.clubId===c.id)))errors.push('A continental-only club has no generated squad');if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');if(state.players.some(p=>p&&p.isReal===true))errors.push('Real-name player entries were not anonymised');if(!state.players.some(p=>p&&p.isScoutedStar))errors.push('Scouted player profiles were not migrated');if(window.TFAcademy&&Object.keys(state.academies||{}).length!==W.clubs.length)errors.push('Not every club has a youth academy');if(window.TFStaff&&W.clubs.some(function(club){return window.TFStaff.getMembers(club.id).length!==window.TFStaff.roles.length;}))errors.push('Every club must have a complete coaching staff');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<0||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,cups:(state.cups||[]).length,scoutedPlayers:state.players.filter(p=>p.isScoutedStar).length,date:state.date,careerLimit:'none'}}};
 })();

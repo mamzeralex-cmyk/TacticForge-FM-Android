@@ -44,6 +44,8 @@ jobs:
           node diagnostics/tacticforge-fm-2.0.0-assets/test-settings-save.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-career-save.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-career-save.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-career-native-bridge.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-career-native-bridge.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-career-performance.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-career-performance.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-calendar-date-index.js
