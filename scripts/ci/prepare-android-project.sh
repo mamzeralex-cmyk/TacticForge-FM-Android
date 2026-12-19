@@ -406,19 +406,28 @@ class TacticForgeCareerStorageInstrumentedTest {{
     }}
 
     private fun launchAndFindWebView(instrumentation: android.app.Instrumentation, context: android.content.Context): Pair<MainActivity, WebView> {{
-        val activity = instrumentation.startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ) as MainActivity
-        val deadline = System.currentTimeMillis() + 90000
-        var webView: WebView? = null
-        while (System.currentTimeMillis() < deadline && webView == null) {{
-            instrumentation.runOnMainSync {{
-                webView = findWebView(activity.window.decorView)
+        // Launch without startActivitySync: it waits for the entire main looper to become
+        // idle and can time out while WebView is still loading its first page.
+        val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+        try {{
+            context.startActivity(
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            val activity = instrumentation.waitForMonitorWithTimeout(monitor, 90000) as? MainActivity
+            assertTrue("Production MainActivity did not launch within 90 seconds.", activity != null)
+            val deadline = System.currentTimeMillis() + 90000
+            var webView: WebView? = null
+            while (System.currentTimeMillis() < deadline && webView == null) {{
+                instrumentation.runOnMainSync {{
+                    webView = findWebView(activity!!.window.decorView)
+                }}
+                if (webView == null) SystemClock.sleep(250)
             }}
-            if (webView == null) SystemClock.sleep(250)
+            assertTrue("Production MainActivity did not create its WebView.", webView != null)
+            return Pair(activity!!, webView!!)
+        }} finally {{
+            instrumentation.removeMonitor(monitor)
         }}
-        assertTrue("Production MainActivity did not create its WebView.", webView != null)
-        return Pair(activity, webView!!)
     }}
 
     private fun evaluate(instrumentation: android.app.Instrumentation, webView: WebView, javascript: String): String {{

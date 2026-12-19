@@ -1051,8 +1051,9 @@ function ensureFinanceState(){
   if(!Number.isFinite(Number(state.cash)))state.cash=0;
 }
 ensureFinanceState();
-tfClubFinanceEnsureWorld();
-tfClubFinanceEnsureManagedAccount();
+// Build the world-wide club finance model after the first screen is painted.
+// This work is derived data and can safely be initialized lazily by finance/transfer actions.
+
 function financePost(date,category,description,amount){
   ensureFinanceState();
   const value=Math.round(Number(amount)||0);
@@ -1393,6 +1394,11 @@ function save(){
    window.TFLastSaveError="";
    window.TFCareerLoadError="";
    window.TFCareerNeedsMigrationSave=false;
+   window.TFCareerInitialSaveComplete=true;
+   if(window.TFCareerInitialSaveTimer!==null&&window.TFCareerInitialSaveTimer!==undefined){
+    clearTimeout(window.TFCareerInitialSaveTimer);
+    window.TFCareerInitialSaveTimer=null;
+   }
   }
   return true;
  }catch(error){
@@ -4450,13 +4456,24 @@ tfInitBackNavigation();ensureWorldNewsState();initSelects();calendarMonth=state.
 const tfCareerNeedsInitialSave=typeof window==="undefined"||window.TFCareerLoadedFromNative!==true||
  (typeof window!=="undefined"&&window.TFCareerNeedsMigrationSave===true);
 renderAll();
-// Do not synchronously compress and rewrite a full world-sized save on every cold
-// start. First paint the loaded career, then save new careers and migrate browser
-// saves to Android's app-private storage after the UI is visible.
+// Defer derived club-finance calculations until the first game screen has painted.
+setTimeout(function(){
+ try{
+  tfClubFinanceEnsureWorld();
+  tfClubFinanceEnsureManagedAccount();
+ }catch(error){console.error("TacticForge: deferred club-finance initialization failed.",error);}
+},250);
+// A fresh/migrated career needs one persistent write, but compressing the entire world
+// immediately after render can make the first launch feel frozen. Give the UI time to
+// become interactive, and skip this task when the user has already saved manually.
+window.TFCareerInitialSaveComplete=false;
+window.TFCareerInitialSaveTimer=null;
 if(tfCareerNeedsInitialSave){
- setTimeout(function(){
+ window.TFCareerInitialSaveTimer=setTimeout(function(){
+  window.TFCareerInitialSaveTimer=null;
+  if(window.TFCareerInitialSaveComplete===true)return;
   if(!save())console.error("TacticForge: initial career save or storage migration failed.",window.TFLastSaveError||"");
- },0);
+ },2500);
 }
 // Small test surface for automated verification.
 window.TFGame={refreshHome:renderHome,refreshCompetitions:renderCompetitions,get state(){return state},getWorld:()=>W,openPlayerProfile:playerProfile,getFixtureCompetitionName:fixtureCompetitionName,getPlayer:id=>state.players.find(p=>p.id===id)||null,getWorldNews:()=>state.worldNews.slice(),recordMatchPerformance:recordMatchPerformance,ensurePlayerDynamics:ensurePlayerDynamics,advanceDay:processDay,advanceToDate:advanceToDate,advanceToDateAsync:advanceToDateAsync,nextMatch:nextMatch,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==137)errors.push(`Expected 137 clubs, got ${W.clubs.length}`);const continentalOnly=W.clubs.filter(c=>c.continentalOnly);if(continentalOnly.length!==17)errors.push(`Expected 17 European-only clubs, got ${continentalOnly.length}`);if(continentalOnly.some(c=>!state.players.some(p=>p.clubId===c.id)))errors.push('A continental-only club has no generated squad');if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');if(state.players.some(p=>p&&p.isReal===true))errors.push('Real-name player entries were not anonymised');if(!state.players.some(p=>p&&p.isScoutedStar))errors.push('Scouted player profiles were not migrated');if(window.TFAcademy&&Object.keys(state.academies||{}).length!==W.clubs.length)errors.push('Not every club has a youth academy');if(window.TFStaff&&W.clubs.some(function(club){return window.TFStaff.getMembers(club.id).length!==window.TFStaff.roles.length;}))errors.push('Every club must have a complete coaching staff');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<0||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,cups:(state.cups||[]).length,scoutedPlayers:state.players.filter(p=>p.isScoutedStar).length,date:state.date,careerLimit:'none'}}};

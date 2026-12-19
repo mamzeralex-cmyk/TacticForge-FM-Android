@@ -210,7 +210,13 @@ const startup = app.slice(app.lastIndexOf("tfInitBackNavigation();"));
 assert(startup.includes("const tfCareerNeedsInitialSave="),
   "Startup must decide whether this career needs a save or a browser-to-native migration.");
 assert(startup.indexOf("renderAll();") < startup.indexOf("setTimeout(function(){"),
-  "The first render must happen before the initial save/migration is scheduled.");
+  "The first render must happen before deferred startup work is scheduled.");
+assert(startup.includes("window.TFCareerInitialSaveTimer=setTimeout(function(){") && startup.includes("},2500);"),
+  "The first world-sized save must wait until the UI has had time to become interactive.");
+assert(startup.includes("window.TFCareerInitialSaveComplete===true"),
+  "A manual save must cancel the delayed first-save task instead of writing the career twice.");
+assert(startup.includes("tfClubFinanceEnsureWorld();") && startup.indexOf("tfClubFinanceEnsureWorld();") > startup.indexOf("renderAll();"),
+  "The full world finance model must be initialized only after the first render.");
 assert(!startup.includes("calendarMonth=state.date.slice(0,7);save();renderAll();"),
   "Startup must not compress and rewrite a full career synchronously on every launch.");
 
