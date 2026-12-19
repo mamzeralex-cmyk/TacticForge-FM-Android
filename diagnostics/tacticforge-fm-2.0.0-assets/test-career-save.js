@@ -27,7 +27,10 @@ function extractFunction(source,name){
  throw new Error("Unclosed production function "+name);
 }
 
-assert.match(app,/const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";[\\s\\S]*?let state;function safeLoad\\(\\)/,
+const prefixDeclarationIndex=app.indexOf('const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";');
+const safeLoadDeclarationIndex=app.indexOf("let state;function safeLoad(){");
+const startupRestoreCallIndex=app.indexOf("state=safeLoad();");
+assert(prefixDeclarationIndex>=0&&safeLoadDeclarationIndex>prefixDeclarationIndex&&startupRestoreCallIndex>safeLoadDeclarationIndex,
   "The career codec prefix must be initialized before safeLoad is invoked at startup.");
 const codecNames=["tfCareerCompressText","tfCareerDecompressText","tfCareerPackSave","tfCareerUnpackSave","tfCareerNativeEncode","tfCareerNativeDecode"];
 const codecSource='const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";\n'+
