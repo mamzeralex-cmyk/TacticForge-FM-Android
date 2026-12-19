@@ -994,12 +994,19 @@ jobs:
           set -euo pipefail
           rm -rf artifacts
           mkdir -p artifacts
-          APK="$(find project -type f -name "*.apk" ! -name "*-unsigned.apk" | head -n 1 || true)"
-          test -n "$APK"
-          test -s "$APK"
+          # Select the main app explicitly; the first APK can be the androidTest package.
+          APK="$APP_DIR/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -s "$APK" ]; then
+            echo "Main application APK is missing: $APK"
+            find "$APP_DIR/build/outputs/apk" -type f -name "*.apk" -print || true
+            exit 1
+          fi
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -x "$APKSIGNER"
+          test -x "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | grep -q "^launchable-activity:" || { echo "Refusing to publish APK: no launcher activity found."; exit 1; }
           cp "$APK" artifacts/TacticForge-FM-debug.apk
           ls -lh artifacts/
 
