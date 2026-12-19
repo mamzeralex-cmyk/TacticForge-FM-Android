@@ -322,11 +322,17 @@ class TacticForgeCareerStorageInstrumentedTest {{
         var ready = false
         while (System.currentTimeMillis() < readyDeadline && !ready) {{
             val status = evaluate(firstWebView,
-                "(function(){{return window.TFGame && window.TFGame.state && window.TFGame.getWorld && window.TFGame.getWorld().clubs.length && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()")
+                "(function(){{return document.readyState==='complete' && window.TFGame && window.TFGame.state && typeof window.TFGame.selfTest==='function' && window.TFGame.getWorld && window.TFGame.getWorld().clubs.length && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()")
             ready = status == "1"
             if (!ready) SystemClock.sleep(250)
         }}
-        assertTrue("The production game engine did not finish initializing.", ready)
+        assertTrue("The production game engine and Settings UI did not finish initializing.", ready)
+
+        val worldSelfTest = evaluate(firstWebView,
+            "(function(){{var g=window.TFGame;if(!g||typeof g.selfTest!=='function')return 0;window.__tfCareerSelfTest=g.selfTest();return window.__tfCareerSelfTest&&window.__tfCareerSelfTest.ok===true?1:0;}})()")
+        val worldSelfTestErrors = evaluate(firstWebView,
+            "(function(){{var t=window.__tfCareerSelfTest||{{}};return JSON.stringify(t.errors||[]);}})()")
+        assertEquals("The production career world failed integrity checks: " + worldSelfTestErrors, "1", worldSelfTest)
 
         val saved = evaluate(firstWebView,
             "(function(){{var g=window.TFGame;var clubs=g.getWorld().clubs;var id=g.state.managedClubId||clubs[0].id;g.state.managedClubId=id;g.state.date='2026-08-22';g.state.cash=123456789;var players=g.state.players;if(!Array.isArray(players)||players.length<500)return 0;g.state.persistenceProbePlayerCount=players.length;g.state.persistenceProbePlayerId=String(players[0].id);g.state.persistenceProbeManagedClubId=id;players[0].condition=41;var button=document.getElementById('tf-settings-save-career');if(!button)return 0;button.click();var feedback=document.getElementById('tf-settings-feedback');var message=feedback?String(feedback.textContent||''):'';var packed=window.TFNativeStorage&&window.TFNativeStorage.loadCareer?window.TFNativeStorage.loadCareer():null;return message.indexOf('Карьера сохранена')>=0&&typeof packed==='string'&&packed.length>0?1:0;}})()")
