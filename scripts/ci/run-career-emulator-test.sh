@@ -147,14 +147,26 @@ if [[ -z "$TEST_APK" || ! -s "$TEST_APK" ]]; then
   find "$APP_DIR/build/outputs" -type f -name '*.apk' -print 2>/dev/null || true
   exit 1
 fi
-AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-TEST_APK_PACKAGE="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^package: name=/ {print $2; exit}')"
-TEST_RUNNER_NAME="$("$AAPT" dump badging "$TEST_APK" | awk -F"'" '/^instrumentation: name=/ {print $2; exit}')"
-if [[ -z "$TEST_APK_PACKAGE" || -z "$TEST_RUNNER_NAME" ]]; then
-  echo "::error::Could not determine the instrumentation APK package or runner."
+# Resolve the installed instrumentation component from Package Manager.
+# aapt dump badging does not consistently expose the runner on all Android build-tools versions.
+TEST_COMPONENT="$(
+  adb -s "$SERIAL" shell pm list instrumentation 2>/dev/null |
+    tr -d '\r' |
+    awk -v target="$APP_PACKAGE" '
+      index($0, "(target=" target ")") {
+        sub(/^instrumentation:/, "")
+        sub(/[[:space:]].*$/, "")
+        print
+        exit
+      }
+    '
+)"
+if [[ -z "$TEST_COMPONENT" || "$TEST_COMPONENT" != */* ]]; then
+  echo "::error::Could not find the installed instrumentation runner targeting $APP_PACKAGE."
+  echo "Installed instrumentation entries:"
+  adb -s "$SERIAL" shell pm list instrumentation 2>/dev/null || true
   exit 1
 fi
-TEST_COMPONENT="$TEST_APK_PACKAGE/$TEST_RUNNER_NAME"
 echo "Running native career-storage instrumentation for $APP_PACKAGE using $TEST_COMPONENT."
 run_direct_instrumentation "productionMainActivitySavesCareer"
 
