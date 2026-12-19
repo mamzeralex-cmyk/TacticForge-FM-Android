@@ -17,7 +17,7 @@ assert.match(app, /PLAYER_ATTRIBUTE_KEYS\.forEach\(\(k,i\)=>attr\[k\]=clamp\(Mat
 assert.match(app, /function applyScoutedPlayerProfiles\(players\)[\s\S]*?Object\.assign\(\{\},base,profile,\{[\s\S]*?isScoutedStar:true/,
   'Scouted profiles must retain their supplied role-specific attributes when merged into career squads.');
 assert.match(app, /function completePlayerProfiles\(players\)/, 'The profile migration must exist.');
-assert.match(app, /ensureWorldClubData\(s\);[\\s\\S]*?ensureLeagueScheduleState\(s\);[\\s\\S]*?ensureNationalCupState\(s\);[\\s\\S]*?ensureContinentalCupState\(s\);[\\s\\S]*?return s;/, 'World, national cup, and continental cup migrations must run in order for saved careers.');
+assert.match(app, /ensureWorldClubData\(s\);[\s\S]*?ensureLeagueScheduleState\(s\);[\s\S]*?ensureNationalCupState\(s\);[\s\S]*?ensureContinentalCupState\(s\);[\s\S]*?return s;/, 'World, national cup, and continental cup migrations must run in order for saved careers.');
 assert.match(app, /function ensureWorldClubData\(target\)[\s\S]*?completePlayerProfiles\(target\.players\)/, 'World migration must also preserve the player-profile migration.');
 assert.match(app, /ensureNationalCupState\(state\);\s*ensureContinentalCupState\(state\);\s*return state;/, 'New careers must initialise both domestic and continental competitions.');
 assert.match(app, /function ensureContinentalCupState\(target\)/, 'The continental competition migration must be available for saved careers.');
