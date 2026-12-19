@@ -151,7 +151,7 @@ assert(!workflow.includes('onStateChange: syncHudSafely'),
 assert(workflow.includes('frameTime - lastHudSyncAt >= 100'),
   'The HUD must be throttled independently from the per-frame canvas simulation.');
 const movementStart = engineSource.indexOf('MatchEngine.prototype.updatePlayersMovement = function');
-const movementEnd = engineSource.indexOf('MatchEngine.prototype.updateBall = function', movementStart);
+const movementEnd = engineSource.indexOf('MatchEngine.prototype.drawPitch = function', movementStart);
 const movementBody = engineSource.slice(movementStart, movementEnd);
 const ballStart = engineSource.indexOf('MatchEngine.prototype.updateBall = function');
 const ballEnd = engineSource.indexOf('MatchEngine.prototype.performPass = function', ballStart);
