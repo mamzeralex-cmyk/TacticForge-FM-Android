@@ -29,7 +29,7 @@ function extractFunction(source, name) {
     }
     if (ch === "/" && next === "/") { line = true; i++; continue; }
     if (ch === "/" && next === "*") { block = true; i++; continue; }
-    if (ch === "'" || ch === '"' || ch === "\`") { quote = ch; continue; }
+    if (ch === "'" || ch === '"' || ch === String.fromCharCode(96)) { quote = ch; continue; }
     if (ch === "{") depth++;
     else if (ch === "}" && --depth === 0) return source.slice(start, i + 1);
   }
