@@ -154,11 +154,23 @@ if adb -s "$SERIAL" shell pidof "$APP_PACKAGE" 2>/dev/null | grep -q '[0-9]'; th
 fi
 
 # Confirm persistence before launching the restore test, without reinstalling the app.
-if ! adb -s "$SERIAL" shell run-as "$APP_PACKAGE" sh -c 'test -s files/tacticforge-career-v3-utf16le.save'; then
-  echo "::error::Native career file missing immediately after force-stop, before cold-start test."
+# Do not wrap this in "run-as ... sh -c": on the macOS API 35 emulator that
+# form returned failure even though the AtomicFile existed. Read its long-listing
+# directly and verify the actual byte-size reported by the app-private file.
+SAVE_FILE="files/tacticforge-career-v3-utf16le.save"
+SAVE_FILE_INFO="$(adb -s "$SERIAL" shell run-as "$APP_PACKAGE" ls -ln "$SAVE_FILE" 2>&1)" || {
+  echo "::error::Could not inspect the native career file after force-stop."
+  printf '%s\n' "$SAVE_FILE_INFO"
+  adb -s "$SERIAL" shell run-as "$APP_PACKAGE" ls -la files || true
+  exit 1
+}
+printf '%s\n' "$SAVE_FILE_INFO"
+SAVE_FILE_SIZE="$(awk '$1 ~ /^-/ && $5 ~ /^[0-9]+$/ { print $5; exit }' <<<"$SAVE_FILE_INFO")"
+if [[ ! "$SAVE_FILE_SIZE" =~ ^[0-9]+$ ]] || [[ "$SAVE_FILE_SIZE" -le 0 ]]; then
+  echo "::error::Native career file is missing or empty after force-stop (reported size: ${SAVE_FILE_SIZE:-unknown})."
   adb -s "$SERIAL" shell run-as "$APP_PACKAGE" ls -la files || true
   exit 1
 fi
-echo "NATIVE CAREER FILE SURVIVED FORCE-STOP."
+echo "NATIVE CAREER FILE SURVIVED FORCE-STOP: $SAVE_FILE_SIZE bytes."
 
 run_direct_instrumentation "productionMainActivityRestoresCareerAfterColdStart"
