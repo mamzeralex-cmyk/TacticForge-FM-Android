@@ -633,18 +633,17 @@ let state;function safeLoad(){
    if(!valid)throw new Error("Сохранение найдено, но не прошло проверку структуры карьеры.");
    const needsMigration=Number(s.scoutingVersion||0)<2;
    ensureClubManagerData(s);
-   ensureWorldClubData(s);ensureLeagueScheduleState(s);
-   ensureNationalCupState(s);ensureContinentalCupState(s);
    if(hostWindow){
     hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
     hostWindow.TFCareerNeedsMigrationSave=needsMigration;
    }
-   return s;
+   ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;
   }
   if(hostWindow)hostWindow.TFCareerLoadError="Сохранение карьеры не найдено в доступном хранилище.";
  }catch(e){
   if(hostWindow){
    hostWindow.TFCareerLoadedFromNative=false;
+   hostWindow.TFCareerNeedsMigrationSave=false;
    hostWindow.TFCareerLoadError=String(e&&e.message||e);
   }
   console.warn('Career save could not be loaded',e);
