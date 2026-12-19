@@ -1020,6 +1020,22 @@ jobs:
           script: |
             bash "$GITHUB_WORKSPACE/scripts/ci/run-career-emulator-test.sh"
 
+      - name: Verify native career save and cold restart on Android 10
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TF_EXPECTED_API_LEVEL: "29"
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          script: |
+            bash "$GITHUB_WORKSPACE/scripts/ci/run-career-emulator-test.sh"
+
       - name: Collect APK
         run: |
           set -euo pipefail
