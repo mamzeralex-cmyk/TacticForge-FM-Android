@@ -282,8 +282,11 @@ assert.ok(failedNativeReset.dialog,
   "A failed native reset must display a visible explanation.");
 
 const storageGenerator = fs.readFileSync("scripts/ci/prepare-android-project.sh", "utf8");
-assert(storageGenerator.includes('preferences.getString("career_v2", null) == null && readAtomic() == null'),
-  "The Android clearCareer implementation must verify both legacy preferences and AtomicFile are empty.");
+assert(storageGenerator.includes('preferences.getString("career_v2", null) == null &&') &&
+  storageGenerator.includes('readAtomicBytes() == null && readLegacyCareerFile() == null'),
+  "The Android clearCareer implementation must verify preferences, the v3 AtomicFile and the legacy v2 file are all empty.");
+assert(storageGenerator.includes("careerFile.delete()") && storageGenerator.includes("legacyCareerFile.delete()"),
+  "The Android clearCareer implementation must remove both current and legacy AtomicFiles.");
 
 console.log("CAREER NATIVE BRIDGE / STARTUP TEST PASSED:", JSON.stringify({
   productionWebViewBridge: "registered",
