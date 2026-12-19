@@ -329,7 +329,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         assertTrue("The production game engine did not finish initializing.", ready)
 
         val saved = evaluate(firstWebView,
-            "(function(){{var g=window.TFGame;var clubs=g.getWorld().clubs;var id=g.state.managedClubId||clubs[0].id;g.state.managedClubId=id;g.state.date='2026-08-22';g.state.cash=123456789;var players=g.state.players;if(!Array.isArray(players)||players.length<500)return 0;players[0].condition=41;var button=document.getElementById('tf-settings-save-career');if(!button)return 0;button.click();var feedback=document.getElementById('tf-settings-feedback');var message=feedback?String(feedback.textContent||''):'';var packed=window.TFNativeStorage&&window.TFNativeStorage.loadCareer?window.TFNativeStorage.loadCareer():null;return message.indexOf('Карьера сохранена')>=0&&typeof packed==='string'&&packed.length>0?1:0;}})()")
+            "(function(){{var g=window.TFGame;var clubs=g.getWorld().clubs;var id=g.state.managedClubId||clubs[0].id;g.state.managedClubId=id;g.state.date='2026-08-22';g.state.cash=123456789;var players=g.state.players;if(!Array.isArray(players)||players.length<500)return 0;g.state.persistenceProbePlayerCount=players.length;g.state.persistenceProbePlayerId=String(players[0].id);g.state.persistenceProbeManagedClubId=id;players[0].condition=41;var button=document.getElementById('tf-settings-save-career');if(!button)return 0;button.click();var feedback=document.getElementById('tf-settings-feedback');var message=feedback?String(feedback.textContent||''):'';var packed=window.TFNativeStorage&&window.TFNativeStorage.loadCareer?window.TFNativeStorage.loadCareer():null;return message.indexOf('Карьера сохранена')>=0&&typeof packed==='string'&&packed.length>0?1:0;}})()")
         assertEquals("1", saved)
 
         instrumentation.runOnMainSync {{ firstActivity.finish() }}
@@ -340,7 +340,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         var restored = "0"
         while (System.currentTimeMillis() < restoreDeadline && restored == "0") {{
             restored = evaluate(secondWebView,
-                "(function(){{var g=window.TFGame;if(!g||!g.state)return 0;var p=g.state.players||[];return g.state.date==='2026-08-22' && g.state.managedClubId && Number(g.state.cash)===123456789 && p.length>=500 && p[0] && Number(p[0].condition)===41 && window.TFCareerLoadedFromNative===true && window.TFCareerStorageSource==='native' ? 1 : 0;}})()")
+                "(function(){{var g=window.TFGame;if(!g||!g.state)return 0;var p=g.state.players||[];return g.state.date==='2026-08-22' && g.state.managedClubId && Number(g.state.cash)===123456789 && p.length===Number(g.state.persistenceProbePlayerCount) && p[0] && String(p[0].id)===String(g.state.persistenceProbePlayerId) && String(g.state.managedClubId)===String(g.state.persistenceProbeManagedClubId) && Number(p[0].condition)===41 && window.TFCareerLoadedFromNative===true && window.TFCareerStorageSource==='native' ? 1 : 0;}})()")
             if (restored == "0") SystemClock.sleep(250)
         }}
         assertEquals("1", restored)
