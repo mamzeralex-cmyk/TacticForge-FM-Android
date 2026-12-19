@@ -47,6 +47,8 @@ assert.ok(prepare.includes("window.TFMatchAdvanceInProgress === true"),
 
 const declarations = [
   "let tfScheduleDateIndex=null;let tfScheduleDateIndexSource=null;let tfScheduleDateIndexArrays=null;",
+  "let tfManagedFixtureIndex=null;let tfManagedFixtureIndexSource=null;let tfManagedFixtureIndexArrays=null;let tfManagedFixtureIndexClubId=null;",
+  extractFunction(app, "tfGetManagedFixturesForClub"),
   extractFunction(app, "tfGetMatchesForDate"),
   extractFunction(app, "getManagedFixtureOnDate"),
   extractFunction(app, "getNextManagedFixture"),
