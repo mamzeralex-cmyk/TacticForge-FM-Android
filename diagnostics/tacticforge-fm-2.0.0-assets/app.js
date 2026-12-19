@@ -617,6 +617,8 @@ function ensureWorldClubData(target){
  target.scoutingVersion=2;
  return true;
 }
+// Declare the save codec marker before safeLoad() executes during startup.
+const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";
 let state;function safeLoad(){
  const hostWindow=typeof window!=="undefined"?window:null;
  let restoreStage="read";
@@ -1268,7 +1270,7 @@ function renderFinance(){
   }).join(''):'<div class="tf-finance-empty">Операции появятся после первых трансферов и ежемесячного расчёта клуба.</div>';
   tfClubFinanceRenderWorld();
 }
-const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";
+
 function tfCareerCompressText(input){
  input=String(input||"");
  const output=[],dictionary=new Map(),limit=4095;
