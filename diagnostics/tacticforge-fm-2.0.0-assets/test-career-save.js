@@ -49,6 +49,9 @@ const serialized=JSON.stringify(state);
 const packed=codec.tfCareerPackSave(serialized);
 assert(packed.startsWith("TFCAREER-LZ1:"),"Large career saves must use the compact storage format.");
 assert(packed.length<serialized.length*0.6,"Career compression must substantially reduce storage usage.");
+const surrogateTokens=Array.from({length:packed.length},(_,index)=>packed.charCodeAt(index))
+ .filter(code=>code>=0xD800&&code<=0xDFFF).length;
+assert(surrogateTokens>0,"The compressed regression fixture must exercise UTF-16 surrogate tokens.");
 assert.equal(codec.tfCareerUnpackSave(packed),serialized,"Compressed save data must round-trip exactly.");
 assert.equal(codec.tfCareerUnpackSave(serialized),serialized,"Legacy uncompressed saves must remain readable.");
 const everyUtf16CodeUnit=Array.from({length:65536},(_,code)=>String.fromCharCode(code)).join("");
