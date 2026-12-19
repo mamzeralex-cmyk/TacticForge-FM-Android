@@ -195,6 +195,10 @@ test_dir.mkdir(parents=True, exist_ok=True)
 test_path = test_dir / "TacticForgeCareerStorageInstrumentedTest.kt"
 test_source = f'''package {package_name}
 
+import android.content.Intent
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -318,30 +322,28 @@ class TacticForgeCareerStorageInstrumentedTest {{
         var ready = false
         while (System.currentTimeMillis() < readyDeadline && !ready) {{
             val status = evaluate(firstWebView,
-                "(function(){{return window.TFGame && window.TFGame.state && window.TFGame.getWorld && window.TFGame.getWorld().clubs.length ? 'READY' : 'WAIT';}})()")
-            ready = status == "\"READY\""
+                "(function(){{return window.TFGame && window.TFGame.state && window.TFGame.getWorld && window.TFGame.getWorld().clubs.length ? 1 : 0;}})()")
+            ready = status == "1"
             if (!ready) SystemClock.sleep(250)
         }}
         assertTrue("The production game engine did not finish initializing.", ready)
 
         val saved = evaluate(firstWebView,
-            "(function(){{var g=window.TFGame;var clubs=g.getWorld().clubs;var id=g.state.managedClubId||clubs[0].id;g.state.managedClubId=id;g.state.date='2026-08-22';var ok=g.save();return ok===true && window.TFNativeStorage && window.TFNativeStorage.loadCareer() ? 'SAVED' : 'SAVE_FAILED:'+String(window.TFLastSaveError||'');}})()")
-        assertEquals("SAVED", saved.removeSurrounding("\"", "\""))
+            "(function(){{var g=window.TFGame;var clubs=g.getWorld().clubs;var id=g.state.managedClubId||clubs[0].id;g.state.managedClubId=id;g.state.date='2026-08-22';var ok=g.save();return ok===true && window.TFNativeStorage && window.TFNativeStorage.loadCareer() ? 1 : 0;}})()")
+        assertEquals("1", saved)
 
         instrumentation.runOnMainSync {{ firstActivity.finish() }}
         SystemClock.sleep(750)
 
         val (secondActivity, secondWebView) = launchAndFindWebView()
         val restoreDeadline = System.currentTimeMillis() + 90000
-        var restored = "WAIT"
-        while (System.currentTimeMillis() < restoreDeadline && restored == "WAIT") {{
+        var restored = "0"
+        while (System.currentTimeMillis() < restoreDeadline && restored == "0") {{
             restored = evaluate(secondWebView,
-                "(function(){{var g=window.TFGame;if(!g||!g.state)return 'WAIT';return String(g.state.date)+'|'+String(window.TFCareerLoadedFromNative)+'|'+String(window.TFCareerStorageSource);}})()")
-                .removeSurrounding("\"", "\"")
-            if (restored == "undefined|false|none" || restored == "null|false|none") restored = "WAIT"
-            if (restored == "WAIT") SystemClock.sleep(250)
+                "(function(){{var g=window.TFGame;if(!g||!g.state)return 0;return g.state.date==='2026-08-22' && window.TFCareerLoadedFromNative===true && window.TFCareerStorageSource==='native' ? 1 : 0;}})()")
+            if (restored == "0") SystemClock.sleep(250)
         }}
-        assertEquals("2026-08-22|true|native", restored)
+        assertEquals("1", restored)
 
         assertTrue("Production career cleanup failed.", TacticForgeCareerStorage(context).clearCareer())
         instrumentation.runOnMainSync {{ secondActivity.finish() }}
