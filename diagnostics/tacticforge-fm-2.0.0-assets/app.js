@@ -1307,7 +1307,7 @@ function tfCareerStorageWrite(packed){
   let accepted;
   try{accepted=bridge.saveCareer(value);}
   catch(error){throw new Error("Android storage write failed: "+String(error&&error.message||error));}
-  if(accepted!==value)throw new Error("Android storage did not confirm the saved career data.");
+  if(accepted!=="OK")throw new Error("Android storage did not confirm the saved career data ("+String(accepted||"empty response") + ").");
   if(typeof bridge.loadCareer!=="function"||bridge.loadCareer()!==value){
    throw new Error("Android storage verification failed: saved data did not match.");
   }
