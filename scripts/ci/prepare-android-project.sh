@@ -359,6 +359,19 @@ class TacticForgeCareerStorageInstrumentedTest {{
     fun productionMainActivityRestoresCareerAfterColdStart() {{
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val directSaveBase64 = TacticForgeCareerStorage(context).loadCareer()
+        assertTrue("The app-private AtomicFile is empty after the full process stop.", !directSaveBase64.isNullOrEmpty())
+        val directSaveBytes = Base64.decode(directSaveBase64!!, Base64.NO_WRAP)
+        assertEquals("The stored UTF-16LE payload must contain complete code units.", 0, directSaveBytes.size % 2)
+        val directPacked = buildString {{
+            for (index in directSaveBytes.indices step 2) {{
+                val code = (directSaveBytes[index].toInt() and 0xff) or
+                    ((directSaveBytes[index + 1].toInt() and 0xff) shl 8)
+                append(code.toChar())
+            }}
+        }}
+        assertTrue("The persisted career does not have the compressed save header.", directPacked.startsWith("TFCAREER-LZ1:"))
+
         val (activity, webView) = launchAndFindWebView(instrumentation, context)
 
         val restoreDeadline = System.currentTimeMillis() + 90000
@@ -368,7 +381,9 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 "(function(){{var g=window.TFGame;if(!g||!g.state)return 0;var p=g.state.players||[];return g.state.date==='2026-08-22' && g.state.managedClubId && Number(g.state.cash)===123456789 && p.length===Number(g.state.persistenceProbePlayerCount) && p[0] && String(p[0].id)===String(g.state.persistenceProbePlayerId) && String(g.state.managedClubId)===String(g.state.persistenceProbeManagedClubId) && Number(p[0].condition)===41 && window.TFCareerLoadedFromNative===true && window.TFCareerStorageSource==='native' ? 1 : 0;}})()")
             if (restored == "0") SystemClock.sleep(250)
         }}
-        assertEquals("Career did not survive a full Android process stop and cold relaunch.", "1", restored)
+        val diagnostics = evaluate(instrumentation, webView,
+            "(function(){{var d={{}};var g=window.TFGame;d.source=window.TFCareerStorageSource||'';d.loaded=window.TFCareerLoadedFromNative===true;d.loadError=window.TFCareerLoadError||'';d.actualDate=g&&g.state?g.state.date:null;d.actualCash=g&&g.state?g.state.cash:null;d.actualPlayers=g&&g.state&&g.state.players?g.state.players.length:0;d.actualClub=g&&g.state?g.state.managedClubId:null;try{{var encoded=window.TFNativeStorage&&window.TFNativeStorage.loadCareer?window.TFNativeStorage.loadCareer():null;d.encodedLength=encoded?encoded.length:0;if(encoded&&typeof tfCareerNativeDecode==='function'){{var packed=tfCareerNativeDecode(encoded);d.packedPrefix=packed.slice(0,14);if(typeof tfCareerUnpackSave==='function'){{var saved=JSON.parse(tfCareerUnpackSave(packed));d.savedDate=saved.date;d.savedCash=saved.cash;d.savedPlayers=saved.players?saved.players.length:0;d.savedClub=saved.managedClubId;d.scoutingVersion=saved.scoutingVersion||0;}}}}}}catch(error){{d.readError=String(error&&error.message||error);}}return JSON.stringify(d);}})()")
+        assertEquals("Career did not survive a full Android process stop and cold relaunch. Restore diagnostics: " + diagnostics, "1", restored)
 
         val worldSelfTest = evaluate(instrumentation, webView,
             "(function(){{var g=window.TFGame;if(!g||typeof g.selfTest!=='function')return 0;var r=g.selfTest();return r&&r.ok===true?1:0;}})()")
@@ -5861,6 +5876,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   var running = false;
   var speed = 1;
   var lastTs = 0;
+  var lastHudSyncAt = 0;
+  var lastHudStatus = "";
   var lastEventText = "";
   var matchCounter = 0;
   var currentRival = RIVALS[0];
@@ -7342,8 +7359,16 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       return;
     }
 
-    // A presentation error must never silently kill the simulation loop.
-    syncHudSafely(snapshot);
+    // Keep the 60 FPS canvas loop independent from the DOM-heavy HUD. The
+    // scoreboard, statistics and ticker need at most 10 updates per second.
+    // Always publish a status transition immediately (half-time/full-time).
+    var snapshotStatus = String(snapshot && snapshot.statusText || "");
+    if (lastHudSyncAt === 0 || frameTime - lastHudSyncAt >= 100 ||
+        snapshotStatus !== lastHudStatus) {
+      syncHudSafely(snapshot);
+      lastHudSyncAt = frameTime;
+      lastHudStatus = snapshotStatus;
+    }
     if (typeof replayPlaybackActive !== "undefined" && replayPlaybackActive && engine && engine.replayActive === false) {
       replayPlaybackActive = false; stopLoop();
       if (replayReturnToReport) {
@@ -8099,8 +8124,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       },
       onAfterDraw: function () {
         if (fx && typeof fx.draw === "function") fx.draw();
-      },
-      onStateChange: syncHudSafely
+      }
     }) : null;
     if (engine && typeof engine.assignInitialPossession === "function") {
       engine.assignInitialPossession(matchCounter % 2 === 0 ? "away" : "home");
@@ -8138,7 +8162,10 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
           window.console.error("Initial match draw failed; the live loop will report any engine error.", initialDrawError);
         }
       }
-      syncHudSafely(engine.getSnapshot());
+      var initialSnapshot = engine.getSnapshot();
+      syncHudSafely(initialSnapshot);
+      lastHudSyncAt = performance.now();
+      lastHudStatus = String(initialSnapshot && initialSnapshot.statusText || "");
     } else {
       pushLog("Ошибка загрузки движка матча");
     }

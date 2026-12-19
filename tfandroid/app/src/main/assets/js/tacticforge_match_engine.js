@@ -799,9 +799,15 @@
     this.ball.z = 0;
     var owner = this.getPlayerById(this.ball.ownerId);
     if (!owner) {
-      var nearest = this.players
-        .filter(function (p) { return p.role !== "GK"; })
-        .sort(function (a, b) { return dist(a, self.ball) - dist(b, self.ball); })[0];
+      var nearest = null, nearestDistance = Infinity;
+      this.players.forEach(function (player) {
+        if (player.role === "GK") return;
+        var distance = dist(player, self.ball);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = player;
+        }
+      });
       if (nearest) this.ball.ownerId = nearest.id;
       return;
     }
@@ -818,9 +824,15 @@
     var nx = dirX / len;
     var ny = dirY / len;
 
-    var closestOpp = this.players
-      .filter(function (p) { return p.side !== owner.side && p.role !== "GK"; })
-      .sort(function (a, b) { return dist(a, owner) - dist(b, owner); })[0];
+    var closestOpp = null, closestOppDistance = Infinity;
+    this.players.forEach(function (player) {
+      if (player.side === owner.side || player.role === "GK") return;
+      var distance = dist(player, owner);
+      if (distance < closestOppDistance) {
+        closestOppDistance = distance;
+        closestOpp = player;
+      }
+    });
 
     // Вратарь быстро вводит мяч в игру
     if (owner.role === "GK" && this.dribbleTimer > 0.22) {
@@ -1100,10 +1112,14 @@
     var ballOwnerSide = owner ? owner.side : null;
 
     var closestBySide = { home: null, away: null };
-    ["home", "away"].forEach(function (side) {
-      var fieldPlayers = self.players.filter(function (p) { return p.side === side && p.role !== "GK"; });
-      fieldPlayers.sort(function (a, b) { return dist(a, self.ball) - dist(b, self.ball); });
-      closestBySide[side] = fieldPlayers[0] || null;
+    var closestDistanceBySide = { home: Infinity, away: Infinity };
+    this.players.forEach(function (p) {
+      if (p.role === "GK") return;
+      var distance = dist(p, self.ball);
+      if (distance < closestDistanceBySide[p.side]) {
+        closestDistanceBySide[p.side] = distance;
+        closestBySide[p.side] = p;
+      }
     });
 
     this.players.forEach(function (p) {
@@ -1407,7 +1423,51 @@
     if (!ctx) return;
 
     ctx.clearRect(0, 0, this.width, this.height);
-    this.drawPitch(ctx);
+    var pitchKey = [
+      this.width, this.height, this.padX, this.padY,
+      this.pitchWidth, this.pitchHeight, this.goalHalfHeight
+    ].join(":");
+    var cache = this._tfPitchCache;
+    if (!cache || cache.key !== pitchKey) {
+      var cachedCanvas = null, cachedContext = null;
+      try {
+        var ownerDocument = ctx.canvas && ctx.canvas.ownerDocument;
+        if (ownerDocument && typeof ownerDocument.createElement === "function") {
+          cachedCanvas = ownerDocument.createElement("canvas");
+        } else if (typeof OffscreenCanvas !== "undefined") {
+          cachedCanvas = new OffscreenCanvas(
+            Math.max(1, Math.ceil(this.width)), Math.max(1, Math.ceil(this.height))
+          );
+        }
+        if (cachedCanvas) {
+          cachedCanvas.width = Math.max(1, Math.ceil(this.width));
+          cachedCanvas.height = Math.max(1, Math.ceil(this.height));
+          cachedContext = cachedCanvas.getContext("2d");
+        }
+        if (cachedContext) {
+          this.drawPitch(cachedContext);
+          cache = { key: pitchKey, canvas: cachedCanvas };
+          this._tfPitchCache = cache;
+        } else {
+          cache = null;
+          this._tfPitchCache = null;
+        }
+      } catch (cacheError) {
+        cache = null;
+        this._tfPitchCache = null;
+      }
+    }
+    if (cache) {
+      try {
+        ctx.drawImage(cache.canvas, 0, 0, this.width, this.height);
+      } catch (drawCacheError) {
+        this._tfPitchCache = null;
+        this.drawPitch(ctx);
+      }
+    } else {
+      this.drawPitch(ctx);
+    }
+
     this.drawPlayers(ctx);
     this.drawBall(ctx);
 

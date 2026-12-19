@@ -516,7 +516,7 @@ jobs:
           assert.ok(frameStart >= 0 && frameEnd > frameStart, "The live match animation loop is missing.");
           const frameTestMetrics = { hudFrames: 0 };
           const frameContext = {
-            rafId: 55, lastTs: 100, speed: 1, running: true,
+            rafId: 55, lastTs: 100, lastHudSyncAt: 0, lastHudStatus: "", speed: 1, running: true,
             modal: { classList: { contains: () => false } },
             engine: {
               statusText: "Матч идёт",
@@ -543,14 +543,16 @@ jobs:
             "The live simulation clock must consume successive animation frames.");
           assert.equal(frameContext.engine.getSnapshot().minute, 2,
             "The displayed match minute must advance after approximately 80 real-time frames at 1x.");
-          assert.equal(frameTestMetrics.hudFrames, 84,
-            "A HUD presentation update must be attempted without controlling the frame loop.");
+          assert.ok(frameTestMetrics.hudFrames >= 10 && frameTestMetrics.hudFrames <= 14,
+            "The HUD should update around 10 times per second while the canvas advances every frame.");
           assert.ok(!html.slice(frameStart, frameEnd).includes('modal.classList.contains("open")'),
             "The match animation loop must not stop solely because a presentation class changes.");
           assert.ok(html.includes("function syncHudSafely(snapshot)"),
             "HUD errors must be isolated from the match simulation.");
-          assert.ok(html.includes("onStateChange: syncHudSafely"),
-            "The engine state callback must use the guarded HUD updater.");
+          assert.ok(!html.includes("onStateChange: syncHudSafely"),
+            "Production match simulation must not update the DOM from every physics substep.");
+          assert.ok(html.includes("frameTime - lastHudSyncAt >= 100"),
+            "The HUD must be throttled independently from the per-frame canvas simulation.");
           frameContext.running = false;
           frameContext.rafId = 56;
           frameContext.__stepFrame(132);

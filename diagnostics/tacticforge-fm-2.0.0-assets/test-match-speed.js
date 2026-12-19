@@ -78,6 +78,8 @@ const frameContext = {
     getSnapshot() { return { statusText: 'Матч идёт' }; }
   },
   lastTs: 100,
+  lastHudSyncAt: 0,
+  lastHudStatus: "",
   speed: 1,
   performance: { now: () => 116 },
   syncHudSafely() {},
@@ -144,4 +146,46 @@ assert(normal.movement > 0 && double.movement > normal.movement &&
   quadruple.movement > double.movement,
   'Players must physically move faster as match speed increases, not only the match clock.');
 
-console.log('MATCH SPEED TEST PASSED: accessible 1x/2x/4x control, scaled frame deltas, match clock and player movement.');
+assert(!workflow.includes('onStateChange: syncHudSafely'),
+  'Production match simulation must not update the DOM from every physics substep.');
+assert(workflow.includes('frameTime - lastHudSyncAt >= 100'),
+  'The HUD must be throttled independently from the per-frame canvas simulation.');
+const movementStart = engineSource.indexOf('MatchEngine.prototype.updatePlayersMovement = function');
+const movementEnd = engineSource.indexOf('MatchEngine.prototype.updateBall = function', movementStart);
+const movementBody = engineSource.slice(movementStart, movementEnd);
+const ballStart = engineSource.indexOf('MatchEngine.prototype.updateBall = function');
+const ballEnd = engineSource.indexOf('MatchEngine.prototype.performPass = function', ballStart);
+const ballBody = engineSource.slice(ballStart, ballEnd);
+const drawStart = engineSource.indexOf('MatchEngine.prototype.draw = function');
+const drawEnd = engineSource.indexOf('MatchEngine.prototype.drawPitch = function', drawStart);
+const drawBody = engineSource.slice(drawStart, drawEnd);
+assert(movementStart >= 0 && movementEnd > movementStart &&
+  !movementBody.includes('.filter(') && !movementBody.includes('.sort('),
+  'Player movement must not allocate and sort nearest-player arrays every frame.');
+assert(ballStart >= 0 && ballEnd > ballStart &&
+  !ballBody.includes('.filter(') && !ballBody.includes('.sort('),
+  'Ball possession logic must locate nearby players in a single pass.');
+assert(drawBody.includes('_tfPitchCache') && drawBody.includes('ctx.drawImage'),
+  'Static stadium and pitch artwork must be cached instead of redrawn every frame.');
+
+const fakeCacheContext = {};
+const fakeCacheCanvas = {width:0,height:0,getContext(){return fakeCacheContext;}};
+let pitchPaints=0,cacheBlits=0;
+const mainCanvas = {
+ ownerDocument:{createElement(name){assert.equal(name,'canvas');return fakeCacheCanvas;}},
+ getContext(){return{canvas:mainCanvas,clearRect(){},drawImage(){cacheBlits++;}};}
+};
+const cacheProbe=Object.create(Engine.prototype);
+Object.assign(cacheProbe,{
+ canvas:mainCanvas,width:1050,height:500,padX:40,padY:30,pitchWidth:970,pitchHeight:440,goalHalfHeight:35,
+ drawPitch(){pitchPaints++;},drawPlayers(){},drawBall(){}
+});
+Engine.prototype.draw.call(cacheProbe);
+Engine.prototype.draw.call(cacheProbe);
+assert.equal(pitchPaints,1,'The static stadium and pitch must be painted once into an offscreen canvas.');
+assert.equal(cacheBlits,2,'The cached pitch must be reused for each subsequent frame.');
+cacheProbe.width+=20;
+Engine.prototype.draw.call(cacheProbe);
+assert.equal(pitchPaints,2,'A pitch dimension change must invalidate the offscreen cache.');
+
+console.log('MATCH SPEED TEST PASSED: accessible 1x/2x/4x speed, single-pass proximity scans, cached stadium and throttled HUD.');

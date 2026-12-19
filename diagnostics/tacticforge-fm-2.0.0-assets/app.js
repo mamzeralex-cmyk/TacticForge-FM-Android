@@ -576,7 +576,7 @@ function makeInitial(){
  let leagueSchedules={};
  for(const league of W.leagues)leagueSchedules[league.id]=makeSchedule(league,'2026-07-01');
  let startClub=clubByName.get('Arsenal')||W.clubs[0];
- let state={schema:2,version:'2.1.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:Math.round(tfClubFinanceBaseRevenue(startClub).annualRevenue*.14),week:1,lastProcessedDate:'2026-06-30',managers:{}};
+ let state={schema:2,scoutingVersion:2,version:'2.1.0',date:'2026-07-01',managedClubId:startClub.id,seasonYear:2026,players,leagues:W.leagues,clubs:W.clubs,schedule:leagueSchedules,leagueScheduleVersion:4,standings:makeStandings(),history:[],trophyCabinet:[],cups:[],competitionSeason:2026,cupScheduleVersion:2,continentalCups:[],continentalCompetitionSeason:0,continentalPreviousRankings:null,transferLog:[],calendarNotes:[],cash:Math.round(tfClubFinanceBaseRevenue(startClub).annualRevenue*.14),week:1,lastProcessedDate:'2026-06-30',managers:{}};
  ensureClubManagerData(state);
  ensureNationalCupState(state);
  ensureContinentalCupState(state);
@@ -619,18 +619,36 @@ function ensureWorldClubData(target){
 }
 let state;function safeLoad(){
  const hostWindow=typeof window!=="undefined"?window:null;
- if(hostWindow)hostWindow.TFCareerLoadedFromNative=false;
+ if(hostWindow){
+  hostWindow.TFCareerLoadedFromNative=false;
+  hostWindow.TFCareerNeedsMigrationSave=false;
+  hostWindow.TFCareerLoadError="";
+ }
  try{
   const raw=tfCareerStorageRead();
   if(raw){
    const s=JSON.parse(tfCareerUnpackSave(raw));
-   if(s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&s.schedule&&s.standings&&clubById.has(s.managedClubId)){
-    ensureClubManagerData(s);
-    if(hostWindow)hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
-    ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;
+   const valid=s&&s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&
+    s.schedule&&typeof s.schedule==="object"&&s.standings&&clubById.has(s.managedClubId);
+   if(!valid)throw new Error("Сохранение найдено, но не прошло проверку структуры карьеры.");
+   const needsMigration=Number(s.scoutingVersion||0)<2;
+   ensureClubManagerData(s);
+   ensureWorldClubData(s);ensureLeagueScheduleState(s);
+   ensureNationalCupState(s);ensureContinentalCupState(s);
+   if(hostWindow){
+    hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
+    hostWindow.TFCareerNeedsMigrationSave=needsMigration;
    }
+   return s;
   }
- }catch(e){if(hostWindow)hostWindow.TFCareerLoadedFromNative=false;console.warn('Career save could not be loaded',e)}
+  if(hostWindow)hostWindow.TFCareerLoadError="Сохранение карьеры не найдено в доступном хранилище.";
+ }catch(e){
+  if(hostWindow){
+   hostWindow.TFCareerLoadedFromNative=false;
+   hostWindow.TFCareerLoadError=String(e&&e.message||e);
+  }
+  console.warn('Career save could not be loaded',e);
+ }
  return makeInitial();
 }
 
@@ -1372,7 +1390,11 @@ function save(){
   if(restored!==serialized)throw new Error("Проверка сохранения не пройдена: данные не совпадают после записи.");
   const saveInfo=$("saveInfo");
   if(saveInfo)saveInfo.textContent=`Сохранено: ${new Date().toLocaleTimeString('ru-RU')} · ${state.players.length.toLocaleString('ru-RU')} футболистов · ${state.date}`;
-  if(typeof window!=="undefined")window.TFLastSaveError="";
+  if(typeof window!=="undefined"){
+   window.TFLastSaveError="";
+   window.TFCareerLoadError="";
+   window.TFCareerNeedsMigrationSave=false;
+  }
   return true;
  }catch(error){
   if(typeof window!=="undefined")window.TFLastSaveError=String(error&&error.message||error);
@@ -1391,13 +1413,49 @@ function getManagedFixtureOnDate(date){
     return match&&!match.played&&(match.homeId===managedId||match.awayId===managedId);
   })||null;
 }
+let tfManagedFixtureIndex=null;
+let tfManagedFixtureIndexSource=null;
+let tfManagedFixtureIndexArrays=null;
+let tfManagedFixtureIndexClubId=null;
+function tfGetManagedFixturesForClub(){
+  const schedule=state.schedule||{},keys=Object.keys(schedule),managedId=state.managedClubId;
+  let rebuild=!tfManagedFixtureIndex||tfManagedFixtureIndexSource!==schedule||
+    tfManagedFixtureIndexClubId!==managedId||!tfManagedFixtureIndexArrays||
+    tfManagedFixtureIndexArrays.size!==keys.length;
+  if(!rebuild){
+    for(const id of keys){
+      const fixtures=Array.isArray(schedule[id])?schedule[id]:[];
+      const indexed=tfManagedFixtureIndexArrays.get(id);
+      if(!indexed||indexed.source!==fixtures||indexed.length!==fixtures.length){rebuild=true;break;}
+    }
+  }
+  if(rebuild){
+    const fixtures=[],arrays=new Map();
+    for(const id of keys){
+      const source=Array.isArray(schedule[id])?schedule[id]:[];
+      arrays.set(id,{source:source,length:source.length});
+      for(let index=0;index<source.length;index++){
+        const match=source[index];
+        if(match&&(match.homeId===managedId||match.awayId===managedId))fixtures.push(match);
+      }
+    }
+    fixtures.sort(function(a,b){return String(a.date).localeCompare(String(b.date));});
+    tfManagedFixtureIndex=fixtures;
+    tfManagedFixtureIndexArrays=arrays;
+    tfManagedFixtureIndexSource=schedule;
+    tfManagedFixtureIndexClubId=managedId;
+  }
+  return tfManagedFixtureIndex||[];
+}
 function getNextManagedFixture(fromDate){
   const from=String(fromDate||state.date);
-  const managedId=state.managedClubId;
-  if(!managedId)return null;
-  return Object.values(state.schedule||{}).flat().filter(function(match){
-    return match&&!match.played&&(match.homeId===managedId||match.awayId===managedId)&&String(match.date)>=from;
-  }).sort(function(a,b){return String(a.date).localeCompare(String(b.date))})[0]||null;
+  if(!state.managedClubId)return null;
+  const fixtures=tfGetManagedFixturesForClub();
+  for(let index=0;index<fixtures.length;index++){
+    const match=fixtures[index];
+    if(match&&!match.played&&String(match.date)>=from)return match;
+  }
+  return null;
 }
 function scoreMatch(match,rosterIndex){
  if(!match||match.played||match.homeId===state.managedClubId||match.awayId===state.managedClubId)return false;
@@ -2526,11 +2584,7 @@ function renderHome(){
   const club=myClub();
   $('topDate').textContent=fmtDate(state.date);
   $('topSeason').textContent=seasonLabel();
-  const upcoming=Object.values(state.schedule||{}).flat()
-    .filter(function(match){
-      return (match.homeId===club.id||match.awayId===club.id)&&!match.played&&match.date>=state.date;
-    }).sort(function(a,b){return a.date.localeCompare(b.date)});
-  const fixture=upcoming[0]||null;
+  const fixture=getNextManagedFixture(state.date);
   const isMatchDay=!!fixture&&fixture.date===state.date;
   const matchButton=$('nextEvent');
   if(matchButton){
@@ -4394,7 +4448,8 @@ if(tfTopNextDayButton){
 }
 $('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('calendarCompetitionFilter').onchange=()=>{calendarSelectedDate='';renderCalendar()};document.querySelectorAll('[data-table-view]').forEach(button=>{button.addEventListener('click',()=>setTableView(button.dataset.tableView));button.addEventListener('keydown',handleTableTabKeydown)});$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;$('financeWorldSearch').oninput=tfClubFinanceRenderWorld;$('financeWorldSort').onchange=tfClubFinanceRenderWorld;$('financeWorldFilter').onchange=tfClubFinanceRenderWorld;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('currentMonth').onclick=()=>{calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');ensureClubManagerData(x);ensureWorldClubData(x);ensureLeagueScheduleState(x);ensureNationalCupState(x);ensureContinentalCupState(x);state=x;if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
 tfInitBackNavigation();ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);
-const tfCareerNeedsInitialSave=typeof window==="undefined"||window.TFCareerLoadedFromNative!==true;
+const tfCareerNeedsInitialSave=typeof window==="undefined"||window.TFCareerLoadedFromNative!==true||
+ (typeof window!=="undefined"&&window.TFCareerNeedsMigrationSave===true);
 renderAll();
 // Do not synchronously compress and rewrite a full world-sized save on every cold
 // start. First paint the loaded career, then save new careers and migrate browser

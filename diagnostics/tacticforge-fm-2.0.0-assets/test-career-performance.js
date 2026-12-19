@@ -26,6 +26,19 @@ function extractFunction(source,name){
  throw new Error("Unclosed production function "+name);
 }
 
+const makeInitialSource=extractFunction(app,"makeInitial");
+assert(makeInitialSource.includes("scoutingVersion:2"),
+ "New careers must be marked as fully normalized so they are not reprocessed on every launch.");
+const safeLoadSource=extractFunction(app,"safeLoad");
+assert(safeLoadSource.includes("TFCareerLoadError")&&safeLoadSource.includes("TFCareerNeedsMigrationSave"),
+ "A failed native restore must expose diagnostics and mark old saves for one-time migration.");
+const worldDataSource=extractFunction(app,"ensureWorldClubData");
+assert(worldDataSource.includes("scoutingVersion>=2&&missingClubs.length===0"),
+ "Current careers must bypass full player normalization after first successful migration.");
+const homeSource=extractFunction(app,"renderHome");
+assert(homeSource.includes("getNextManagedFixture(state.date)")&&!homeSource.includes("Object.values(state.schedule||{}).flat()"),
+ "Overview rendering must reuse the cached managed fixture index.");
+
 const batchSource=extractFunction(app,"processWorldDevelopmentAsync");
 assert(batchSource.includes("const batchSize=360"),
  "Weekly world development must process 360 players per UI yield.");
@@ -123,6 +136,33 @@ assert(aiRowsSource.includes("rosterIndex&&rosterIndex.get(String(clubId))") &&
   aiRowsSource.includes(":all.filter") ,
   "AI lineups must select players from the cached club roster instead of scanning the entire world database per fixture.");
 const dateIndexSource=extractFunction(app,"tfGetMatchesForDate");
+const managedIndexSource=extractFunction(app,"tfGetManagedFixturesForClub");
+const managedNextSource=extractFunction(app,"getNextManagedFixture");
+assert(managedIndexSource.includes("tfManagedFixtureIndexArrays")&&
+ managedIndexSource.includes("fixtures.sort")&&!managedIndexSource.includes("Object.values(state.schedule||{}).flat()"),
+ "Managed fixture list must be sorted once and cached until the schedule or managed club changes.");
+assert(managedNextSource.includes("tfGetManagedFixturesForClub()")&&!managedNextSource.includes(".filter(")&&
+ !managedNextSource.includes(".sort("),
+ "Repeated next-match lookups must scan the cached managed fixtures without flattening and sorting all competitions.");
+const managedState={managedClubId:"club-a",date:"2026-07-01",schedule:{
+ league:[{id:"m2",date:"2026-08-03",homeId:"club-a",awayId:"x",played:false},
+         {id:"m1",date:"2026-07-10",homeId:"x",awayId:"club-a",played:false},
+         {id:"other",date:"2026-07-02",homeId:"x",awayId:"y",played:false}]
+}};
+const managedContext=vm.createContext({state:managedState,Map,Object,String,Array});
+vm.runInContext("let tfManagedFixtureIndex=null;let tfManagedFixtureIndexSource=null;let tfManagedFixtureIndexArrays=null;let tfManagedFixtureIndexClubId=null;"+
+ managedIndexSource+"\n"+managedNextSource+"\nglobalThis.nextManaged=getNextManagedFixture;",managedContext);
+assert.equal(managedContext.nextManaged("2026-07-01").id,"m1");
+managedState.schedule.league[1].played=true;
+assert.equal(managedContext.nextManaged("2026-07-01").id,"m2",
+ "Match played-state changes must be observed without rebuilding the fixture index.");
+managedState.schedule.league.push({id:"m3",date:"2026-07-05",homeId:"club-a",awayId:"z",played:false});
+assert.equal(managedContext.nextManaged("2026-07-01").id,"m3",
+ "Appending a fixture must invalidate the cached schedule index.");
+managedState.managedClubId="club-b";
+managedState.schedule.league.push({id:"m4",date:"2026-07-04",homeId:"club-b",awayId:"z",played:false});
+assert.equal(managedContext.nextManaged("2026-07-01").id,"m4",
+ "Changing the managed club must invalidate the fixture index.");
 const runDateSource=extractFunction(app,"runDate");
 assert(runDateSource.includes("tfGetMatchesForDate(date)"));
 assert(!runDateSource.includes("Object.keys(state.schedule||{})"));
