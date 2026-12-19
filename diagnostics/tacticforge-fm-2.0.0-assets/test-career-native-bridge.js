@@ -200,6 +200,12 @@ assert(emulatorScript.includes('run_direct_instrumentation "productionMainActivi
 assert(emulatorScript.includes("am force-stop") && emulatorScript.includes("run-as") &&
   emulatorScript.includes("tacticforge-career-v3-utf16le.save"),
   "The native save file must be checked after process stop and before cold restore.");
+assert(emulatorScript.includes('ls -ln "$SAVE_FILE"') &&
+  emulatorScript.includes("SAVE_FILE_SIZE") &&
+  emulatorScript.includes("NATIVE CAREER FILE SURVIVED FORCE-STOP:"),
+  "The native save must be verified by the real app-private file size after force-stop.");
+assert(!emulatorScript.includes("sh -c 'test -s files/tacticforge-career-v3-utf16le.save'"),
+  "Do not use the unsupported run-as shell assertion that reported a false missing file.");
 assert(emulatorScript.split('adb -s "$SERIAL" install -r -t "$APP_APK"').length === 2);
 assert(emulatorScript.split('adb -s "$SERIAL" install -r -t "$TEST_APK"').length === 2);
 
