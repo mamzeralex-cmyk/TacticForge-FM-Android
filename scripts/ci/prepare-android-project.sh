@@ -165,17 +165,10 @@ class TacticForgeCareerStorage(context: Context) {{
 helper_path.write_text(helper, encoding="utf-8")
 print("Installed lossless UTF-16LE AtomicFile career storage:", helper_path)
 
-# Register the native bridge on the production WebView (not only on the test WebView).
-bridge_registration = '        webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
-webview_creation = "        webView = WebView(this)"
-if source.count(webview_creation) != 1:
-    raise SystemExit("Expected exactly one production WebView creation point in MainActivity.kt.")
-if bridge_registration not in source:
-    source = source.replace(webview_creation, webview_creation + "\n" + bridge_registration, 1)
-if source.count(bridge_registration) != 1:
-    raise SystemExit("Android career storage bridge must be registered exactly once on the production WebView.")
-activity_path.write_text(source, encoding="utf-8")
-print("Connected TacticForgeCareerStorage to the production MainActivity WebView.")
+# The durable bridge is attached by add-tacticforge-start-screen.sh after the
+# WebView settings, WebChromeClient and Activity view hierarchy are configured.
+# Keeping registration in one place prevents an early injection from suppressing
+# the final production registration.
 
 # Add a real Android instrumentation test that calls the bridge from WebView JS.
 app_dir = main_dir.parent.parent
@@ -270,12 +263,18 @@ class TacticForgeCareerStorageInstrumentedTest {{
             var bridgeReady = false
             while (System.currentTimeMillis() < readyDeadline && !bridgeReady) {{
                 readyStatus = evaluate(instrumentation, webView,
-                    "(function(){{return document.readyState==='complete' && window.TFNativeStorage && typeof window.TFNativeStorage.saveCareer==='function' && typeof window.TFNativeStorage.loadCareer==='function' ? 1 : 0;}})()")
+                    "(function(){{var b=window.TFNativeStorage;return b && typeof b.saveCareer==='function' && typeof b.loadCareer==='function' ? 1 : 0;}})()")
                 bridgeReady = readyStatus == "1"
                 if (!bridgeReady) SystemClock.sleep(250)
             }}
-            assertTrue("The production WebView did not expose the native career bridge. Last probe: " + readyStatus,
-                bridgeReady)
+            val bridgeDiagnostics = evaluate(instrumentation, webView,
+                "(function(){{var b=window.TFNativeStorage;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof window.TFGame;}})()")
+            assertTrue(
+                "The production WebView did not expose the native career bridge. Last probe: " +
+                    readyStatus + "; page diagnostics: " + bridgeDiagnostics +
+                    "; native URL: " + webView.url + "; load progress: " + webView.progress,
+                bridgeReady
+            )
 
             // Include byte-valued characters, XML-illegal controls and isolated UTF-16 surrogates.
             // These are all possible in the compressed career stream and must survive the native file.

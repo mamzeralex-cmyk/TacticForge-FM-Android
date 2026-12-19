@@ -1082,18 +1082,27 @@ if "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)" not in ac
     print("Connected Android WebView file chooser callback in MainActivity.kt.")
 
 
-# Attach the durable app-private career store only after the WebView and
-# custom WebChromeClient are installed by this script.
+# Attach the durable app-private career store after the WebView is fully
+# configured and attached to the Activity, but before its first page navigation.
+# Normalize any earlier registration so the bridge is installed exactly once.
 storage_bridge_line = 'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'
-if storage_bridge_line not in activity_source:
-    chooser_assignment = "tfFileChooserClient = TacticForgeFileChooserWebChromeClient(this)"
-    if chooser_assignment not in activity_source:
-        raise SystemExit("Cannot register career storage: file chooser WebChromeClient setup is missing.")
-    activity_source = activity_source.replace(
-        chooser_assignment,
-        chooser_assignment + "\n        " + storage_bridge_line,
-        1,
-    )
+activity_lines = [
+    line for line in activity_source.splitlines()
+    if line.strip() != storage_bridge_line
+]
+activity_source = "\n".join(activity_lines) + "\n"
+content_view_anchor = "setContentView(webView)"
+if activity_source.count(content_view_anchor) != 1:
+    raise SystemExit("Expected exactly one setContentView(webView) call before career bridge registration.")
+activity_source = activity_source.replace(
+    content_view_anchor,
+    content_view_anchor + "\n        " + storage_bridge_line,
+    1,
+)
+if activity_source.count(storage_bridge_line) != 1:
+    raise SystemExit("Android career storage bridge must be registered exactly once.")
+if activity_source.index(storage_bridge_line) < activity_source.index(content_view_anchor):
+    raise SystemExit("Career storage bridge must be registered after setContentView(webView).")
 
 if "webView.settings.domStorageEnabled = true" not in activity_source:
     javascript_setting = "webView.settings.javaScriptEnabled = true"
