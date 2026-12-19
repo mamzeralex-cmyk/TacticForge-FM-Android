@@ -393,6 +393,12 @@ class TacticForgeCareerStorageInstrumentedTest {{
         assertEquals("1", saved)
 
         instrumentation.runOnMainSync {{ firstActivity.finish() }}
+        SystemClock.sleep(500)
+        // Kill the production app process, not merely its Activity, to reproduce
+        // the user's close-game/reopen-game flow while the instrumentation process survives.
+        instrumentation.uiAutomation
+            .executeShellCommand("am force-stop ${context.packageName}")
+            .close()
         SystemClock.sleep(750)
 
         val (secondActivity, secondWebView) = launchAndFindWebView()
