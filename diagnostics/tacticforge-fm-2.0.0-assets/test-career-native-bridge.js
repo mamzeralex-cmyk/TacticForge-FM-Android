@@ -36,20 +36,28 @@ function extractFunction(source, name) {
   throw new Error("Unclosed production function " + name);
 }
 
-// The bridge must be inserted into the real MainActivity, not just a dummy WebView
-// in the instrumentation test below the script.
-const productionRegistration =
-  "bridge_registration = '        webView.addJavascriptInterface(TacticForgeCareerStorage(this), \"TFNativeStorage\")'";
-assert(workflow.includes(productionRegistration),
-  "Build preparation must register TacticForgeCareerStorage on the production MainActivity WebView.");
-assert(workflow.includes('webview_creation = "        webView = WebView(this)"'),
-  "Production bridge registration must target the actual MainActivity WebView.");
-assert(workflow.includes('source = source.replace(webview_creation, webview_creation + "\\n" + bridge_registration, 1)'),
-  "The production bridge must be inserted on its own Kotlin source line.");
-assert(workflow.includes("activity_path.write_text(source, encoding=\"utf-8\")"),
-  "Patched MainActivity source must be written back before Android compilation.");
-assert(workflow.includes("source.count(bridge_registration) != 1"),
+// The production bridge is installed by the final Activity integration step,
+// after the WebView has been configured and attached, not by the early project unpacker.
+assert(!workflow.includes("bridge_registration =") &&
+  !workflow.includes('webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")'),
+  "Project preparation must not attach the career bridge before the WebView is configured.");
+
+const androidIntegrationScript = fs.readFileSync("scripts/ci/add-tacticforge-start-screen.sh", "utf8");
+assert(androidIntegrationScript.includes('storage_bridge_line = \'webView.addJavascriptInterface(TacticForgeCareerStorage(this), "TFNativeStorage")\''),
+  "The final Android integration step must attach the production career bridge.");
+assert(androidIntegrationScript.includes('content_view_anchor = "setContentView(webView)"'),
+  "The career bridge must be attached after the production WebView is installed in the Activity.");
+assert(androidIntegrationScript.includes('content_view_anchor + "\\n        " + storage_bridge_line'),
+  "The bridge must be registered immediately after setContentView and before the first page load.");
+assert(androidIntegrationScript.includes("activity_source.count(storage_bridge_line) != 1"),
   "The production bridge must be registered exactly once.");
+assert(androidIntegrationScript.includes('activity_path.write_text(activity_source, encoding="utf-8")'),
+  "The final MainActivity bridge registration must be written before Android compilation.");
+
+assert(!workflow.includes("document.readyState==='complete' && window.TFNativeStorage"),
+  "Bridge availability must not depend on every game script finishing its first load.");
+assert(workflow.includes("page diagnostics: ") && workflow.includes("String(location.href)"),
+  "A missing bridge must report document readiness, URL, bridge methods and game bootstrap state.");
 assert(workflow.includes("class TacticForgeCareerStorage(context: Context)"),
   "The app-private career bridge must be generated.");
 assert(workflow.includes('private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v3-utf16le.save"))'),
