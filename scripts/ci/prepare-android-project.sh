@@ -248,7 +248,7 @@ test -s branding/tf-launcher.webp
 test -s branding/tf-splash.webp
 cp branding/tf-launcher.webp "$BRANDING_DIR/"
 cp branding/tf-splash.webp "$BRANDING_DIR/"
-printf '%s  %s\n' '54b77620ca0024b05dad2a746534d88b29579319429b94cb09a9c6cd2577fa5d' "$BRANDING_DIR/tf-splash.webp" | sha256sum --check -
+printf '%s  %s\n' '54b77620ca0024b05dad2a746534d88b29579319429b94cb09a9c6cd2577fa5d' "$BRANDING_DIR/tf-splash.webp" | shasum -a 256 -c -
 test "$(wc -c < "$BRANDING_DIR/tf-splash.webp")" -eq 8770
 cp branding/tf-launcher.webp "$MAIN_DIR/res/drawable-nodpi/tf_launcher.webp"
 python3 - "$MANIFEST" <<'PY_MANIFEST'
