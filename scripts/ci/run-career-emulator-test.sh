@@ -2,7 +2,30 @@
 set -euo pipefail
 
 : "${GRADLE_DIR:?GRADLE_DIR was not exported by prepare-android-project.sh}"
+: "${APP_DIR:?APP_DIR was not exported by prepare-android-project.sh}"
 : "${RUNNER_TEMP:?RUNNER_TEMP is not available}"
+
+# The emulator-runner action may execute its script from a different working
+# directory. Resolve workspace-relative project paths before changing directory.
+WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
+absolute_from_workspace() {
+  case "$1" in
+    /*) printf '%s\\n' "$1" ;;
+    *)  printf '%s/%s\\n' "${WORKSPACE%/}" "${1#./}" ;;
+  esac
+}
+GRADLE_DIR="$(absolute_from_workspace "$GRADLE_DIR")"
+APP_DIR="$(absolute_from_workspace "$APP_DIR")"
+
+if [[ ! -d "$GRADLE_DIR" ]]; then
+  echo "::error::Gradle project directory does not exist: $GRADLE_DIR"
+  exit 1
+fi
+if [[ ! -d "$APP_DIR" ]]; then
+  echo "::error::Android app directory does not exist: $APP_DIR"
+  exit 1
+fi
+
 cd "$GRADLE_DIR"
 
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
