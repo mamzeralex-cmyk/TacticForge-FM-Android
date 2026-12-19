@@ -82,13 +82,13 @@ class TacticForgeCareerStorage(context: Context) {{
 
     @JavascriptInterface
     fun clearCareer(): Boolean = synchronized(lock) {{
-        val preferencesCleared = try {{
+        try {{
             preferences.edit().remove("career_v2").commit()
+            legacyFile.delete()
+            preferences.getString("career_v2", null) == null && loadCareer() == null
         }} catch (_: Exception) {{
             false
         }}
-        try {{ legacyFile.delete() }} catch (_: Exception) {{}}
-        preferencesCleared
     }}
 }}
 '''

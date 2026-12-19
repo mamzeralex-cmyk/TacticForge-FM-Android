@@ -196,17 +196,41 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
     return clubName + " · " + season + " · " + String(state.date || "").split("-").reverse().join(".");
   }
   function finishNewCareer() {
-    try {
-      // Set the profile step first. If storage is unavailable, the old save remains intact.
-      localStorage.setItem("tf_new_career_create_manager", "1");
-      localStorage.removeItem("tf_new_career_select_club");
-      localStorage.removeItem("tacticforge_career_v2");
-    } catch (e) {
+    function rollbackCareerStart() {
       try {
         localStorage.removeItem("tf_new_career_create_manager");
         localStorage.removeItem("tf_new_career_select_club");
       } catch (rollbackError) {}
-      openDialog("Не удалось начать карьеру", "<p>Хранилище приложения недоступно. Текущее сохранение не было сброшено.</p>");
+    }
+    try {
+      // Store the profile step before clearing anything so a storage error cannot
+      // accidentally turn a failed "new career" request into a partial reset.
+      localStorage.setItem("tf_new_career_create_manager", "1");
+      localStorage.removeItem("tf_new_career_select_club");
+      localStorage.removeItem("tacticforge_career_v2");
+      if (localStorage.getItem("tacticforge_career_v2") !== null) {
+        throw new Error("Browser career storage did not confirm removal.");
+      }
+
+      // Android saves live in SharedPreferences, not localStorage. Clear that
+      // durable copy too, and verify it is empty before reloading the game.
+      var nativeStorage = window.TFNativeStorage;
+      if (nativeStorage && typeof nativeStorage.clearCareer === "function") {
+        if (nativeStorage.clearCareer() !== true) {
+          throw new Error("Android storage did not confirm career removal.");
+        }
+        if (typeof nativeStorage.loadCareer !== "function") {
+          throw new Error("Android storage cannot verify career removal.");
+        }
+        var remainingCareer = nativeStorage.loadCareer();
+        if (remainingCareer !== null && remainingCareer !== "") {
+          throw new Error("The previous Android career is still present.");
+        }
+      }
+    } catch (e) {
+      rollbackCareerStart();
+      openDialog("Не удалось начать карьеру",
+        "<p>Не удалось подтвердить очистку предыдущего сохранения. Новая карьера не запущена.</p>");
       return;
     }
     window.location.reload();
