@@ -174,8 +174,14 @@ assert(emulatorScript.includes("printf '%s\\n' \"$output\""),
 assert(emulatorScript.includes("grep -Eq 'OK \\([0-9]+ test[s]?\\)'"),
   "Direct instrumentation must recognize AndroidJUnitRunner's OK (N test[s]) success line.");
 
-assert.equal((emulatorScript.match(/connectedDebugAndroidTest/g) || []).length, 1,
-  "The emulator sequence must install the target/test APKs only once.");
+const gradleInstallCommandDefinitions = emulatorScript.split("\n").filter(line =>
+  line.trim().endsWith("connectedDebugAndroidTest || status=$?")
+);
+assert.equal(gradleInstallCommandDefinitions.length, 1,
+  "The emulator sequence must define exactly one Gradle connected-test install command.");
+const gradleInstallPhaseCalls = emulatorScript.match(/^\s*run_gradle_instrumentation\s+"/gm) || [];
+assert.equal(gradleInstallPhaseCalls.length, 1,
+  "The emulator sequence must invoke the APK install phase exactly once.");
 assert(emulatorScript.includes('run_direct_instrumentation "productionMainActivitySavesCareer"'));
 assert(emulatorScript.includes('run_direct_instrumentation "productionMainActivityRestoresCareerAfterColdStart"'));
 assert(emulatorScript.includes("am force-stop") && emulatorScript.includes("run-as") &&
