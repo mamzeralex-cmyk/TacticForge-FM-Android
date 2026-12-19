@@ -167,6 +167,15 @@ assert(safeLoadSource.includes('hostWindow.TFCareerLoadedFromNative=hostWindow.T
   "A restored career must remember whether it came from the Android bridge.");
 assert(safeLoadSource.includes("TFCareerLoadedFromNative=false"),
   "A missing or invalid saved career must request an initial save.");
+assert(safeLoadSource.includes("TFCareerRestoreFailed=restoreHasPayload") &&
+  safeLoadSource.includes("TFCareerRestoreStage=restoreStage") &&
+  safeLoadSource.includes("TFCareerRestoreError=reason"),
+  "A failed native restore must preserve the exact failure stage and reason.");
+const saveSource = extractFunction(app, "save");
+assert(saveSource.includes("window.TFCareerRestoreFailed===true") &&
+  saveSource.includes("Запись заблокирована"),
+  "A failed restore must block writes that would overwrite the existing career.");
+
 
 // The single Gradle build creates both APKs; the emulator script installs them explicitly
 // and keeps the production app installed while saving, force-stopping and restoring its career.
@@ -241,6 +250,21 @@ function verifyRestoreOrigin(storageSource, expectedNative) {
 verifyRestoreOrigin("native", true);
 verifyRestoreOrigin("browser", false);
 
+const invalidNativeRestoreContext = vm.createContext({
+  window: { TFCareerStorageSource: "native" },
+  tfCareerStorageRead() { return "{broken-native-save"; },
+  tfCareerUnpackSave(value) { return value; },
+  makeInitial() { return { freshCareer: true }; },
+  JSON,
+  console
+});
+vm.runInContext(safeLoadSource + "\\nglobalThis.restoreCareer = safeLoad;", invalidNativeRestoreContext);
+assert.equal(invalidNativeRestoreContext.restoreCareer().freshCareer, true);
+assert.equal(invalidNativeRestoreContext.window.TFCareerRestoreFailed, true,
+  "An existing but unreadable native save must be marked failed, not treated as an empty new career.");
+assert.equal(invalidNativeRestoreContext.window.TFCareerRestoreStage, "json-parse");
+assert.match(invalidNativeRestoreContext.window.TFCareerRestoreError, /JSON|position|property|Unexpected token/i);
+
 const missingCareerContext = vm.createContext({
   window: { TFCareerStorageSource: "none" },
   tfCareerStorageRead() { return null; },
@@ -254,10 +278,16 @@ vm.runInContext(safeLoadSource + "\nglobalThis.restoreCareer = safeLoad;", missi
 assert.equal(missingCareerContext.restoreCareer().freshCareer, true);
 assert.equal(missingCareerContext.window.TFCareerLoadedFromNative, false,
   "A new career must be marked for its first persistent write.");
+assert.equal(missingCareerContext.window.TFCareerRestoreFailed, false,
+  "A genuinely missing save must remain eligible for initial persistence.");
 
 const startup = app.slice(app.lastIndexOf("tfInitBackNavigation();"));
 assert(startup.includes("const tfCareerNeedsInitialSave="),
   "Startup must decide whether this career needs a save or a browser-to-native migration.");
+assert(startup.includes("const tfCareerRestoreBlocked=") &&
+  startup.includes("!tfCareerRestoreBlocked") &&
+  startup.includes("if(tfCareerRestoreBlocked)"),
+  "An existing career that failed restoration must not be overwritten by the delayed initial save.");
 assert(startup.indexOf("renderAll();") < startup.indexOf("setTimeout(function(){"),
   "The first render must happen before deferred startup work is scheduled.");
 assert(startup.includes("window.TFCareerInitialSaveTimer=setTimeout(function(){") && startup.includes("},2500);"),

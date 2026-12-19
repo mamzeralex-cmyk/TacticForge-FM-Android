@@ -619,34 +619,87 @@ function ensureWorldClubData(target){
 }
 let state;function safeLoad(){
  const hostWindow=typeof window!=="undefined"?window:null;
+ let restoreStage="read";
+ let restoreHasPayload=false;
  if(hostWindow){
   hostWindow.TFCareerLoadedFromNative=false;
   hostWindow.TFCareerNeedsMigrationSave=false;
   hostWindow.TFCareerLoadError="";
+  hostWindow.TFCareerRestoreFailed=false;
+  hostWindow.TFCareerRestoreHadPayload=false;
+  hostWindow.TFCareerRestoreStage="read";
+  hostWindow.TFCareerRestoreError="";
+  hostWindow.TFCareerRestoreSource="none";
  }
  try{
+  restoreStage="read";
   const raw=tfCareerStorageRead();
+  restoreHasPayload=typeof raw==="string"&&raw.length>0;
+  if(hostWindow){
+   hostWindow.TFCareerRestoreHadPayload=restoreHasPayload;
+   hostWindow.TFCareerRestoreSource=hostWindow.TFCareerStorageSource||"none";
+  }
   if(raw){
-   const s=JSON.parse(tfCareerUnpackSave(raw));
+   restoreStage="decompress";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   const unpacked=tfCareerUnpackSave(raw);
+   restoreStage="json-parse";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   const s=JSON.parse(unpacked);
+   restoreStage="validate";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   const hasSchedule=!!(s&&s.schedule&&typeof s.schedule==="object");
+   const hasStandings=!!(s&&s.standings&&typeof s.standings==="object");
+   const hasManagedClub=!!(s&&s.managedClubId&&clubById.has(s.managedClubId));
    const valid=s&&s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&
-    s.schedule&&typeof s.schedule==="object"&&s.standings&&clubById.has(s.managedClubId);
-   if(!valid)throw new Error("Сохранение найдено, но не прошло проверку структуры карьеры.");
+    hasSchedule&&hasStandings&&hasManagedClub;
+   if(!valid){
+    throw new Error("Сохранение найдено, но не прошло проверку структуры: schema="+String(s&&s.schema)+
+      ", players="+String(s&&Array.isArray(s.players)?s.players.length:"invalid")+
+      ", schedule="+String(hasSchedule)+", standings="+String(hasStandings)+
+      ", club="+String(s&&s.managedClubId||"missing")+", clubKnown="+String(hasManagedClub)+".");
+   }
    const needsMigration=Number(s.scoutingVersion||0)<2;
+   restoreStage="club-manager";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
    ensureClubManagerData(s);
+   restoreStage="world-normalization";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   ensureWorldClubData(s);
+   restoreStage="league-schedule";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   ensureLeagueScheduleState(s);
+   restoreStage="national-cups";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   ensureNationalCupState(s);
+   restoreStage="continental-cups";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   ensureContinentalCupState(s);
    if(hostWindow){
     hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
     hostWindow.TFCareerNeedsMigrationSave=needsMigration;
+    hostWindow.TFCareerRestoreFailed=false;
+    hostWindow.TFCareerRestoreStage="complete";
+    hostWindow.TFCareerRestoreError="";
    }
-   ensureWorldClubData(s);ensureLeagueScheduleState(s);ensureNationalCupState(s);ensureContinentalCupState(s);return s;
+   return s;
   }
-  if(hostWindow)hostWindow.TFCareerLoadError="Сохранение карьеры не найдено в доступном хранилище.";
+  if(hostWindow){
+   hostWindow.TFCareerLoadError="Сохранение карьеры не найдено в доступном хранилище.";
+   hostWindow.TFCareerRestoreStage="empty";
+  }
  }catch(e){
+  const reason=String(e&&e.message||e);
   if(hostWindow){
    hostWindow.TFCareerLoadedFromNative=false;
    hostWindow.TFCareerNeedsMigrationSave=false;
-   hostWindow.TFCareerLoadError=String(e&&e.message||e);
+   hostWindow.TFCareerLoadError=reason;
+   hostWindow.TFCareerRestoreFailed=restoreHasPayload;
+   hostWindow.TFCareerRestoreHadPayload=restoreHasPayload;
+   hostWindow.TFCareerRestoreStage=restoreStage;
+   hostWindow.TFCareerRestoreError=reason;
   }
-  console.warn('Career save could not be loaded',e);
+  console.warn("Career save could not be loaded at stage "+restoreStage,e);
  }
  return makeInitial();
 }
@@ -1382,6 +1435,11 @@ function tfCareerStorageRemove(){
 
 function save(){
  try{
+  if(typeof window!=="undefined"&&window.TFCareerRestoreFailed===true){
+   throw new Error("Найденное сохранение не удалось восстановить ("+
+    String(window.TFCareerRestoreError||window.TFCareerRestoreStage||"неизвестная ошибка")+
+    "). Запись заблокирована, чтобы не затереть данные. Для новой карьеры используй явный сброс.");
+  }
   const serialized=JSON.stringify(state);
   if(typeof serialized!=="string"||!serialized)throw new Error("Состояние карьеры пустое.");
   const packed=tfCareerPackSave(serialized);
@@ -4382,7 +4440,7 @@ if(typeof window!=='undefined')window.TFOpenScoutingForPlayer=tfTransferOpenScou
 function buyPlayer(id){tfTransferOpenOffer(id)}
 
 function renderAll(){renderHome();if($('page-clubs').classList.contains('active'))renderClubs();if($('page-squad').classList.contains('active'))renderPlayers();if($('page-academy')&&$('page-academy').classList.contains('active')&&window.TFAcademy)window.TFAcademy.render();if($('page-staff')&&$('page-staff').classList.contains('active')&&window.TFStaff)window.TFStaff.render();if($('page-training').classList.contains('active'))renderTraining();if($('page-calendar').classList.contains('active'))renderCalendar();if($('page-table').classList.contains('active'))renderTable();if($('page-transfers').classList.contains('active'))renderTransfers();if($('page-finance').classList.contains('active'))renderFinance();if($('page-opponent')&&$('page-opponent').classList.contains('active')&&window.TFOpponentAnalysis)window.TFOpponentAnalysis.render();if($('page-awards')&&$('page-awards').classList.contains('active')&&window.TFAwards)window.TFAwards.render()}
-function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;tfCareerStorageRemove();state=makeInitial();if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;save();location.reload()}
+function resetCareer(){if(!confirm('Сбросить текущую карьеру и начать заново? Сохранение будет заменено.'))return;tfCareerStorageRemove();window.TFCareerRestoreFailed=false;window.TFCareerRestoreHadPayload=false;window.TFCareerRestoreError='';window.TFCareerRestoreStage='reset';state=makeInitial();if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;save();location.reload()}
 // Wire UI.
 function handlePrimaryNavClick(event){
   const target=event&&event.target&&event.target.nodeType===1?event.target:(event&&event.target?event.target.parentElement:null);
@@ -4453,8 +4511,10 @@ if(tfTopNextDayButton){
 }
 $('leagueFilter').onchange=renderClubs;$('clubSearch').oninput=renderClubs;$('playerClubFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('tableLeague').onchange=renderTable;$('calendarCompetitionFilter').onchange=()=>{calendarSelectedDate='';renderCalendar()};document.querySelectorAll('[data-table-view]').forEach(button=>{button.addEventListener('click',()=>setTableView(button.dataset.tableView));button.addEventListener('keydown',handleTableTabKeydown)});$('transferSearch').oninput=renderTransfers;$('transferPosition').onchange=renderTransfers;$('transferFocus').onchange=renderTransfers;$('transferSort').onchange=renderTransfers;$('financeWorldSearch').oninput=tfClubFinanceRenderWorld;$('financeWorldSort').onchange=tfClubFinanceRenderWorld;$('financeWorldFilter').onchange=tfClubFinanceRenderWorld;document.querySelectorAll('.tf-transfer-tabs button').forEach(b=>b.addEventListener('click',()=>{transferViewMode=b.dataset.transferView;renderTransfers()}));$('prevMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m--;if(m<1){m=12;y--}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('nextMonth').onclick=()=>{calendarMonthManuallyChanged=true;let [y,m]=calendarMonth.split('-').map(Number);m++;if(m>12){m=1;y++}calendarMonth=`${y}-${String(m).padStart(2,'0')}`;renderCalendar()};$('currentMonth').onclick=()=>{calendarMonth=String(state.date||'2026-07-01').slice(0,7);calendarSelectedDate='';calendarMonthManuallyChanged=false;renderCalendar()};$('modalClose').onclick=()=>$('modal').classList.remove('open');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('open')};$('exportSave').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tacticforge-save-${state.date}.json`;a.click();URL.revokeObjectURL(url)};$('importSave').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.schema!==2||!Array.isArray(x.players)||!x.schedule||!x.standings||!clubById.has(x.managedClubId))throw Error('Неверный формат сохранения');ensureClubManagerData(x);ensureWorldClubData(x);ensureLeagueScheduleState(x);ensureNationalCupState(x);ensureContinentalCupState(x);state=x;if(window.TFAcademy)window.TFAcademy.ensure(state);if(window.TFStaff)window.TFStaff.ensure(state);save();renderAll();alert('Сохранение импортировано.')}catch(err){alert('Не удалось импортировать: '+err.message)}e.target.value=''};$('resetCareer').onclick=resetCareer;
 tfInitBackNavigation();ensureWorldNewsState();initSelects();calendarMonth=state.date.slice(0,7);
-const tfCareerNeedsInitialSave=typeof window==="undefined"||window.TFCareerLoadedFromNative!==true||
- (typeof window!=="undefined"&&window.TFCareerNeedsMigrationSave===true);
+const tfCareerRestoreBlocked=typeof window!=="undefined"&&window.TFCareerRestoreFailed===true;
+const tfCareerNeedsInitialSave=!tfCareerRestoreBlocked&&(
+ typeof window==="undefined"||window.TFCareerLoadedFromNative!==true||
+ (typeof window!=="undefined"&&window.TFCareerNeedsMigrationSave===true));
 renderAll();
 // Defer derived club-finance calculations until the first game screen has painted.
 setTimeout(function(){
@@ -4468,6 +4528,10 @@ setTimeout(function(){
 // become interactive, and skip this task when the user has already saved manually.
 window.TFCareerInitialSaveComplete=false;
 window.TFCareerInitialSaveTimer=null;
+if(tfCareerRestoreBlocked){
+ console.error("TacticForge: existing native career was not restored; automatic overwrite is blocked.",
+  window.TFCareerRestoreStage||"",window.TFCareerRestoreError||"");
+}
 if(tfCareerNeedsInitialSave){
  window.TFCareerInitialSaveTimer=setTimeout(function(){
   window.TFCareerInitialSaveTimer=null;
