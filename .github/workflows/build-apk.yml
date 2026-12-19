@@ -975,12 +975,16 @@ jobs:
           # so the emulator can boot instead of exiting before adb sees it.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
+          # Use the lighter 32-bit API 30 image: API 35 x86_64 never
+          # became ADB-online on GitHub's non-KVM TCG runner.
+          api-level: 30
           target: google_apis
-          arch: x86_64
+          arch: x86
           profile: pixel_2
+          cores: 2
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
           script: |
             set -euo pipefail
             cd "$GRADLE_DIR"
