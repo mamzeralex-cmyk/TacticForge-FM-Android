@@ -124,7 +124,7 @@ assert.equal(newClubPlayers[0].length, 25,
   "Only the new club's generated players should be normalized.");
 
 const safeLoadSource = extractFunction(app, "safeLoad");
-assert(safeLoadSource.includes('window.TFCareerLoadedFromNative=window.TFCareerStorageSource==="native"'),
+assert(safeLoadSource.includes('hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native"'),
   "A restored career must remember whether it came from the Android bridge.");
 assert(safeLoadSource.includes("TFCareerLoadedFromNative=false"),
   "A missing or invalid saved career must request an initial save.");
