@@ -148,10 +148,3 @@ console.log("CAREER SAVE TEST PASSED:",JSON.stringify({
  localStorageNotRequired:true,browserFallback:true,brokenBridgeReported:true
 }));
 
-console.log("CAREER SAVE TEST PASSED:",JSON.stringify({
- originalChars:serialized.length,packedChars:stored.length,
- reductionPercent:Math.round((1-stored.length/serialized.length)*100),
- legacyFormat:"readable",postMatchDate:restarted.date,
- playedFixturePreserved:true,readAfterWrite:true,
- freshProcessRestore:true,nativeFileBridge:true,quotaErrorReported:true
-}));
