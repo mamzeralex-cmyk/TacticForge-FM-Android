@@ -987,15 +987,10 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          # android-emulator-runner executes each script line in a separate sh process.
+          # Keep the conditional on one physical line so its if/fi stay together.
           script: |
-            set -euo pipefail
-            cd "$GRADLE_DIR"
-            if [ -f ./gradlew ]; then
-              chmod +x ./gradlew
-              ./gradlew --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest
-            else
-              gradle --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest
-            fi
+            cd "$GRADLE_DIR" && if [ -f ./gradlew ]; then chmod +x ./gradlew && ./gradlew --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest; else gradle --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest; fi
 
       - name: Collect APK
         run: |
