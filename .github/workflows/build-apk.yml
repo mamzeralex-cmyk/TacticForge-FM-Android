@@ -19,7 +19,8 @@ permissions:
 jobs:
   build:
     name: Build TacticForge FM APK
-    runs-on: ubuntu-latest
+    # Native Intel virtualization avoids QEMU TCG, which repeatedly left adb offline.
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout repository
@@ -970,27 +971,21 @@ jobs:
 
       - name: Verify native career storage in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub-hosted runners may not expose KVM. Explicitly allow QEMU TCG
-          # so the emulator can boot instead of exiting before adb sees it.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          # Use the lighter 32-bit API 30 image: API 35 x86_64 never
-          # became ADB-online on GitHub's non-KVM TCG runner.
-          api-level: 30
+          # The Linux standard runner has no /dev/kvm, so its x86 TCG emulator
+          # remains unstable. Use the Intel macOS runner's native Hypervisor.framework.
+          api-level: 35
           target: google_apis
-          arch: x86
+          arch: x86_64
           profile: pixel_2
-          cores: 2
-          # This WebView bridge test does not use Espresso; avoid the runner's
-          # post-boot settings writes, which hit Broken pipe on slow TCG emulators.
+          cores: 4
           disable-animations: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
-          # android-emulator-runner executes each script line in a separate sh process.
-          # Keep the conditional on one physical line so its if/fi stay together.
+          # Run a single bash script so the adb readiness checks and Gradle command
+          # execute in one shell, with actionable diagnostics if the device is offline.
           script: |
-            cd "$GRADLE_DIR" && if [ -f ./gradlew ]; then chmod +x ./gradlew && ./gradlew --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest; else gradle --no-daemon --init-script "$RUNNER_TEMP/tf-maven-mirror.init.gradle" connectedDebugAndroidTest; fi
+            bash "$GITHUB_WORKSPACE/scripts/ci/run-career-emulator-test.sh"
 
       - name: Collect APK
         run: |
