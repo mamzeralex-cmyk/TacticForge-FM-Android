@@ -269,10 +269,16 @@ class TacticForgeCareerStorageInstrumentedTest {{
             }}
             val bridgeDiagnostics = evaluate(instrumentation, webView,
                 "(function(){{var b=window.TFNativeStorage;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof window.TFGame;}})()")
+            var nativeUrl = ""
+            var loadProgress = -1
+            instrumentation.runOnMainSync {{
+                nativeUrl = webView.url ?: ""
+                loadProgress = webView.progress
+            }}
             assertTrue(
                 "The production WebView did not expose the native career bridge. Last probe: " +
                     readyStatus + "; page diagnostics: " + bridgeDiagnostics +
-                    "; native URL: " + webView.url + "; load progress: " + webView.progress,
+                    "; native URL: " + nativeUrl + "; load progress: " + loadProgress,
                 bridgeReady
             )
 
