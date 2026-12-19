@@ -181,8 +181,13 @@ assert(emulatorScript.includes("printf '%s\\n' \"$output\""),
   "Direct instrumentation output must end with a real newline.");
 assert(emulatorScript.includes("grep -Eq 'OK \\([0-9]+ test[s]?\\)'"),
   "Direct instrumentation must recognize AndroidJUnitRunner's OK (N test[s]) success line.");
+assert(emulatorScript.includes('adb -s "$SERIAL" install -r -t "$TEST_APK"'),
+  "The androidTest APK must be installed explicitly without reinstalling the production APK.");
 assert(emulatorScript.includes('adb -s "$SERIAL" shell pm list instrumentation'),
   "The installed instrumentation component must be resolved from Android Package Manager.");
+assert(emulatorScript.indexOf('adb -s "$SERIAL" install -r -t "$TEST_APK"') <
+  emulatorScript.indexOf('adb -s "$SERIAL" shell pm list instrumentation'),
+  "The test runner must be installed before Package Manager resolves its component.");
 assert(emulatorScript.includes('index($0, "(target=" target ")")') &&
   emulatorScript.includes('sub(/^instrumentation:/, "")'),
   "The package-manager lookup must select the runner targeting the production application.");
