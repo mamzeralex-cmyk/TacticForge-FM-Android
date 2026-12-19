@@ -212,7 +212,7 @@ function runNewCareer(nativeStorage) {
     },
     openDialog(heading, html) { dialog = { heading, html }; }
   });
-  vm.runInContext(newCareerSource + "\\nglobalThis.startNewCareerNow = finishNewCareer;", context);
+  vm.runInContext(newCareerSource + "\nglobalThis.startNewCareerNow = finishNewCareer;", context);
   context.startNewCareerNow();
   return { values, reloadCount, dialog };
 }
