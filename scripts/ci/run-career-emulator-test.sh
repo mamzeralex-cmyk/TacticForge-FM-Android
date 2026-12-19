@@ -149,6 +149,12 @@ if [[ -z "$TEST_APK" || ! -s "$TEST_APK" ]]; then
 fi
 # Resolve the installed instrumentation component from Package Manager.
 # aapt dump badging does not consistently expose the runner on all Android build-tools versions.
+# connectedDebugAndroidTest can finish after removing its temporary test package on some
+# emulator/AGP combinations. Reinstall only the androidTest APK; do not reinstall the
+# production APK, because its private career file must survive save -> force-stop -> restore.
+echo "Installing the instrumentation APK without touching the production application..."
+adb -s "$SERIAL" install -r -t "$TEST_APK"
+
 TEST_COMPONENT="$(
   adb -s "$SERIAL" shell pm list instrumentation 2>/dev/null |
     tr -d '\r' |
