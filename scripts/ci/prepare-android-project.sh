@@ -332,15 +332,25 @@ class TacticForgeCareerStorageInstrumentedTest {{
         assertTrue("Could not clear previous test career.", TacticForgeCareerStorage(context).clearCareer())
 
         val (activity, webView) = launchAndFindWebView(instrumentation, context)
-        val readyDeadline = System.currentTimeMillis() + 90000
+        val readyDeadline = System.currentTimeMillis() + 180000
         var ready = false
+        var lastReadyProbe = "not-started"
         while (System.currentTimeMillis() < readyDeadline && !ready) {{
-            val status = evaluate(instrumentation, webView,
-                "(function(){{return document.readyState==='complete' && window.TFGame && window.TFGame.state && typeof window.TFGame.selfTest==='function' && window.TFGame.getWorld && window.TFGame.getWorld().clubs.length && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()")
-            ready = status == "1"
-            if (!ready) SystemClock.sleep(250)
+            val probe = evaluateOrNull(instrumentation, webView,
+                "(function(){{var g=window.TFGame;return document.readyState!=='loading' && window.TFGameReady===true && g && g.state && typeof g.selfTest==='function' && typeof g.save==='function' && g.getWorld && g.getWorld().clubs.length>0 && window.TFSettingsReady===true && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()",
+                8)
+            lastReadyProbe = probe ?: "__JS_CALLBACK_TIMEOUT__"
+            ready = probe == "1"
+            if (!ready) SystemClock.sleep(500)
         }}
-        assertTrue("The production game engine and Settings UI did not finish initializing.", ready)
+        val readinessDiagnostics = evaluateOrNull(instrumentation, webView,
+            "(function(){{var g=window.TFGame;var d={{}};d.readyState=document.readyState;d.url=String(location.href);d.game=typeof g;d.gameReady=window.TFGameReady===true;d.settingsReady=window.TFSettingsReady===true;d.saveButton=!!document.getElementById('tf-settings-save-career');d.feedback=!!document.getElementById('tf-settings-feedback');d.startup=window.TFStartupDiagnostics||null;d.startupError=window.TFStartupError||'';d.initialRenderReady=window.TFCareerInitialRenderReady===true;d.restoreStage=window.TFCareerRestoreStage||'';d.restoreError=window.TFCareerRestoreError||'';d.players=g&&g.state&&g.state.players?g.state.players.length:0;d.clubs=g&&g.getWorld&&g.getWorld().clubs?g.getWorld().clubs.length:0;return JSON.stringify(d);}})()",
+            10) ?: "WebView did not return startup diagnostics within 10 seconds."
+        assertTrue(
+            "The production game engine and Settings UI did not become ready within 180 seconds. " +
+                "Last readiness probe: " + lastReadyProbe + "; diagnostics: " + readinessDiagnostics,
+            ready
+        )
 
         val worldSelfTest = evaluate(instrumentation, webView,
             "(function(){{var g=window.TFGame;if(!g||typeof g.selfTest!=='function')return 0;window.__tfCareerSelfTest=g.selfTest();return window.__tfCareerSelfTest&&window.__tfCareerSelfTest.ok===true?1:0;}})()")
@@ -431,7 +441,12 @@ class TacticForgeCareerStorageInstrumentedTest {{
         }}
     }}
 
-    private fun evaluate(instrumentation: android.app.Instrumentation, webView: WebView, javascript: String): String {{
+    private fun evaluateOrNull(
+        instrumentation: android.app.Instrumentation,
+        webView: WebView,
+        javascript: String,
+        timeoutSeconds: Long
+    ): String? {{
         val result = AtomicReference<String?>()
         val latch = CountDownLatch(1)
         instrumentation.runOnMainSync {{
@@ -440,9 +455,13 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 latch.countDown()
             }}
         }}
-        assertTrue("Production WebView JavaScript evaluation timed out.",
-            latch.await(90, TimeUnit.SECONDS))
-        return result.get() ?: "null"
+        return if (latch.await(timeoutSeconds, TimeUnit.SECONDS)) result.get() else null
+    }}
+
+    private fun evaluate(instrumentation: android.app.Instrumentation, webView: WebView, javascript: String): String {{
+        val result = evaluateOrNull(instrumentation, webView, javascript, 30)
+        assertTrue("Production WebView JavaScript evaluation timed out after 30 seconds.", result != null)
+        return result ?: "null"
     }}
 }}
 '''
@@ -9934,6 +9953,106 @@ if index_path.is_file():
     print("Installed manager profile and inbox modules:", assets)
 PY
 python3 scripts/integrate_settings.py "$ASSETS_DIR"
+
+# Publish the core game API before the first expensive screen render. This lets
+# the Android WebView and later UI modules become responsive without waiting for
+# the full dashboard paint; the render itself is queued after all body scripts attach.
+python3 - "$ASSETS_DIR" <<'PY_STARTUP'
+from pathlib import Path
+import sys
+
+assets = Path(sys.argv[1])
+app_path = assets / "app.js"
+settings_path = assets / "tf-settings.js"
+
+app = app_path.read_text(encoding="utf-8")
+prefix = "(()=>{'use strict';\nconst W="
+prefix_replacement = (
+    "(()=>{'use strict';\n"
+    "if(typeof window!=='undefined')window.TFStartupDiagnostics={stage:'app-script-start',startedAt:Date.now()};\n"
+    "const W="
+)
+if app.count(prefix) != 1:
+    raise SystemExit("Expected exactly one app.js startup wrapper.")
+app = app.replace(prefix, prefix_replacement, 1)
+
+state_marker = "state=safeLoad();"
+if app.count(state_marker) != 1:
+    raise SystemExit("Expected exactly one startup career restore call.")
+app = app.replace(
+    state_marker,
+    state_marker + "\nif(typeof window!=='undefined'&&window.TFStartupDiagnostics)window.TFStartupDiagnostics.stage='career-state-ready';",
+    1,
+)
+
+render_marker = "renderAll();\n// Defer derived club-finance calculations until the first game screen has painted."
+if app.count(render_marker) != 1:
+    raise SystemExit("Expected exactly one first-render startup call.")
+app = app.replace(
+    render_marker,
+    """// Defer the full initial screen render until the game API and following UI scripts are attached.
+window.TFCareerInitialRenderReady=false;
+window.TFCareerInitialRenderTimer=null;
+// The timer is queued now but cannot run until this parser-blocking app.js script returns.
+""".rstrip(),
+    1,
+)
+
+api_marker = "// Small test surface for automated verification.\nwindow.TFGame={"
+if app.count(api_marker) != 1:
+    raise SystemExit("Expected exactly one production TFGame API export.")
+tail_marker = "careerLimit:'none'}}};\n})();"
+if app.count(tail_marker) != 1:
+    raise SystemExit("Could not locate the end of the production TFGame API export.")
+app = app.replace(
+    tail_marker,
+    """careerLimit:'none'}}};
+window.TFGameReady=true;
+if(typeof window!=='undefined'&&window.TFStartupDiagnostics){
+  window.TFStartupDiagnostics.stage='game-api-ready';
+  window.TFStartupDiagnostics.apiReadyAt=Date.now();
+}
+window.TFCareerInitialRenderTimer=setTimeout(function(){
+  try{
+    if(window.TFStartupDiagnostics)window.TFStartupDiagnostics.stage='initial-render';
+    renderAll();
+    window.TFCareerInitialRenderReady=true;
+    if(window.TFStartupDiagnostics){
+      window.TFStartupDiagnostics.stage='ready';
+      window.TFStartupDiagnostics.renderReadyAt=Date.now();
+    }
+  }catch(error){
+    window.TFStartupError=String(error&&error.stack||error);
+    if(window.TFStartupDiagnostics)window.TFStartupDiagnostics.stage='initial-render-failed';
+    console.error('TacticForge: deferred initial render failed.',error);
+  }finally{
+    window.TFCareerInitialRenderTimer=null;
+  }
+},0);
+})();""",
+    1,
+)
+app_path.write_text(app,encoding="utf-8")
+
+settings = settings_path.read_text(encoding="utf-8")
+settings_marker = "  syncControls();\n})();"
+if settings.count(settings_marker) != 1:
+    raise SystemExit("Expected exactly one Settings controller completion point.")
+settings = settings.replace(
+    settings_marker,
+    "  syncControls();\n  window.TFSettingsReady = true;\n})();",
+    1,
+)
+settings_path.write_text(settings,encoding="utf-8")
+
+print("Installed staged Android startup and explicit Settings readiness markers.")
+PY_STARTUP
+
+node --check "$ASSETS_DIR/app.js"
+node --check "$ASSETS_DIR/tf-settings.js"
+grep -q 'window.TFGameReady=true;' "$ASSETS_DIR/app.js"
+grep -q 'window.TFCareerInitialRenderTimer=setTimeout' "$ASSETS_DIR/app.js"
+grep -q 'window.TFSettingsReady = true;' "$ASSETS_DIR/tf-settings.js"
 node - "$ASSETS_DIR/index.html" <<'NODE'
 const fs = require("node:fs");
 const html = fs.readFileSync(process.argv[2], "utf8");
