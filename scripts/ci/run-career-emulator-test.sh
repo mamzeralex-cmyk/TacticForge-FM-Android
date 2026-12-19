@@ -45,22 +45,54 @@ if [[ "$ready" != "1" ]]; then
 fi
 
 echo "Android emulator is ready: serial=$SERIAL API=$api_level."
-echo "Running native career-storage instrumentation test."
+
+APP_APK="$APP_DIR/build/outputs/apk/debug/app-debug.apk"
+if [[ ! -s "$APP_APK" ]]; then
+  echo "::error::Built TacticForge APK is missing: $APP_APK"
+  exit 1
+fi
+APP_PACKAGE="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APP_APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+if [[ -z "$APP_PACKAGE" ]]; then
+  echo "::error::Could not determine the installed application package from the built APK."
+  exit 1
+fi
+TEST_CLASS="${APP_PACKAGE}.TacticForgeCareerStorageInstrumentedTest"
+echo "Running native career-storage instrumentation in isolated phases for $APP_PACKAGE."
 
 run_instrumentation() {
+  local test_method="$1"
   local status=0
+  local runner_filter="${TEST_CLASS}#${test_method}"
+  echo "Running instrumentation method: $runner_filter"
+
   if [[ -f ./gradlew ]]; then
     chmod +x ./gradlew
-    ./gradlew --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" connectedDebugAndroidTest || status=$?
+    ./gradlew --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" \
+      "-Pandroid.testInstrumentationRunnerArguments.class=$runner_filter" connectedDebugAndroidTest || status=$?
   else
-    gradle --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" connectedDebugAndroidTest || status=$?
+    gradle --no-daemon --console=plain --stacktrace --init-script "$GRADLE_INIT" \
+      "-Pandroid.testInstrumentationRunnerArguments.class=$runner_filter" connectedDebugAndroidTest || status=$?
   fi
 
   if [[ "$status" != "0" ]]; then
-    echo "::error::Native career-storage instrumentation tests failed (exit $status). Recent emulator logcat follows."
+    echo "::error::Instrumentation method $test_method failed (exit $status). Recent emulator logcat follows."
     adb logcat -d -t 5000 2>/dev/null | tail -n 600 || true
     return "$status"
   fi
 }
 
-run_instrumentation
+# These phases are deliberately separate instrumentation invocations. Force-stopping
+# the target package from inside an instrumentation method can also kill its runner.
+run_instrumentation "javascriptBridgeCommitsAndReloadsCareerSnapshot"
+run_instrumentation "productionMainActivitySavesCareer"
+
+echo "Stopping the app process from the CI shell, after the save instrumentation runner has exited."
+adb -s "$SERIAL" shell am force-stop "$APP_PACKAGE"
+sleep 2
+if adb -s "$SERIAL" shell pidof "$APP_PACKAGE" 2>/dev/null | grep -q '[0-9]'; then
+  echo "::error::The application process is still running after am force-stop."
+  adb -s "$SERIAL" shell pidof "$APP_PACKAGE" || true
+  exit 1
+fi
+
+run_instrumentation "productionMainActivityRestoresCareerAfterColdStart"
