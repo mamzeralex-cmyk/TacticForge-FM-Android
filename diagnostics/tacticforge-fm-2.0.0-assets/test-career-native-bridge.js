@@ -51,7 +51,17 @@ assert(workflow.includes("activity_path.write_text(source, encoding=\"utf-8\")")
 assert(workflow.includes("source.count(bridge_registration) != 1"),
   "The production bridge must be registered exactly once.");
 assert(workflow.includes("class TacticForgeCareerStorage(context: Context)"),
-  "The app-private SharedPreferences bridge must be generated.");
+  "The app-private career bridge must be generated.");
+assert(workflow.includes('private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))'),
+  "The career payload must use app-private AtomicFile storage.");
+assert(workflow.includes("stream.write(value.toByteArray(Charsets.UTF_8))"),
+  "The native save must write compressed payloads as UTF-8 bytes, not XML text.");
+assert(workflow.includes('if (!writeAtomic(value)) return@synchronized "ERR_VERIFY"'),
+  "The bridge must verify the AtomicFile write before returning success.");
+assert(workflow.includes('"OK"'),
+  "The bridge must return a small acknowledgement rather than echoing the full career payload.");
+assert(!workflow.includes('preferences.edit().putString("career_v2", value)'),
+  "Compressed save data must never be written into SharedPreferences XML.");
 
 // Storage reads explicitly record the backend so native restores are not rewritten
 // synchronously during every launch.
@@ -251,8 +261,8 @@ assert.ok(failedNativeReset.dialog,
   "A failed native reset must display a visible explanation.");
 
 const storageGenerator = fs.readFileSync("scripts/ci/prepare-android-project.sh", "utf8");
-assert(storageGenerator.includes('preferences.getString("career_v2", null) == null && loadCareer() == null'),
-  "The Android clearCareer implementation must verify both SharedPreferences and the legacy AtomicFile are empty.");
+assert(storageGenerator.includes('preferences.getString("career_v2", null) == null && readAtomic() == null'),
+  "The Android clearCareer implementation must verify both legacy preferences and AtomicFile are empty.");
 
 console.log("CAREER NATIVE BRIDGE / STARTUP TEST PASSED:", JSON.stringify({
   productionWebViewBridge: "registered",
