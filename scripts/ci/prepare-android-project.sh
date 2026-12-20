@@ -114,7 +114,7 @@ class TacticForgeCareerStorage(context: Context) {{
     fun loadCareer(): String? = synchronized(lock) {{
         // Never migrate/delete a candidate merely because its bytes can be copied.
         // JavaScript must first decompress, parse, and validate the career structure.
-        val current = readAtomicBytes() ?: readLegacyCareerBytes()
+        val current = readAtomicBytes()
         current?.let {{ Base64.encodeToString(it, Base64.NO_WRAP) }}
     }}
 
