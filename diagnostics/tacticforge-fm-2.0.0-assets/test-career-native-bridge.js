@@ -112,13 +112,15 @@ assert(generatedBridgeTestStart >= 0 && generatedBridgeTestEnd > generatedBridge
   "The generated native bridge instrumentation method must exist exactly before the production save test.");
 const generatedBridgeTest = workflow.slice(generatedBridgeTestStart, generatedBridgeTestEnd);
 const pageReadyCheck = generatedBridgeTest.indexOf('nativeUrl.startsWith("file:///android_asset/") && webViewAttached');
-const bridgeProbeCall = generatedBridgeTest.indexOf("evaluateOrNull(instrumentation, webView, bridgeProbe, 90)");
-assert(pageReadyCheck >= 0 && bridgeProbeCall > pageReadyCheck,
-  "The production WebView must attach its local asset page before probing the JS bridge.");
+const renderReadyCheck = generatedBridgeTest.indexOf("window.TFCareerInitialRenderReady===true");
+const bridgePayloadCall = generatedBridgeTest.indexOf("evaluateOrNull(instrumentation, webView, script, 90)");
+assert(pageReadyCheck >= 0 && renderReadyCheck > pageReadyCheck && bridgePayloadCall > renderReadyCheck,
+  "The production bridge payload must run only after the attached asset page and deferred initial render are ready.");
 assert(generatedBridgeTest.includes("SystemClock.elapsedRealtime() + 90000") &&
-  generatedBridgeTest.includes("JS_CALLBACK_TIMEOUT_AFTER_90_SECONDS") &&
-  generatedBridgeTest.includes("JavaScript diagnostic callback did not return within 10 seconds."),
-  "The bridge test must use a bounded URL/attachment wait and preserve callback-timeout diagnostics.");
+  generatedBridgeTest.includes("SystemClock.elapsedRealtime() + 180000") &&
+  generatedBridgeTest.includes("__JS_CALLBACK_TIMEOUT__") &&
+  generatedBridgeTest.includes("JavaScript startup diagnostic callback did not return within 10 seconds."),
+  "The bridge test must use bounded page/render readiness waits and preserve callback-timeout diagnostics.");
 
 // Cold restore must wait for the real page and production game initialization before
 // checking the saved state. Poll with evaluateOrNull so an early callback cannot abort
@@ -128,15 +130,21 @@ const generatedColdRestoreEnd = workflow.indexOf("private fun findWebView", gene
 assert(generatedColdRestoreStart >= 0 && generatedColdRestoreEnd > generatedColdRestoreStart,
   "The generated cold-restore instrumentation method must exist.");
 const generatedColdRestoreTest = workflow.slice(generatedColdRestoreStart, generatedColdRestoreEnd);
-const coldRestorePageReady = generatedColdRestoreTest.indexOf("pageProgress >= 100 && webViewAttached");
+const generatedSaveTestStart = workflow.indexOf("fun productionMainActivitySavesCareer()");
+const generatedSaveTestEnd = workflow.indexOf("fun productionMainActivityRestoresCareerAfterColdStart()", generatedSaveTestStart);
+const generatedSaveTest = workflow.slice(generatedSaveTestStart, generatedSaveTestEnd);
+assert(generatedSaveTest.includes("window.TFCareerInitialRenderReady===true"),
+  "The production Settings save test must wait until the deferred first render is complete.");
+const coldRestorePageReady = generatedColdRestoreTest.indexOf('pageUrl.startsWith("file:///android_asset/") && webViewAttached');
 const coldRestoreStartupProbe = generatedColdRestoreTest.indexOf("evaluateOrNull(instrumentation, webView");
 const coldRestorePollingStart = generatedColdRestoreTest.indexOf("val restoreDeadline");
 const coldRestoreDiagnosticsStart = generatedColdRestoreTest.indexOf("val diagnostics", coldRestorePollingStart);
 const coldRestorePolling = generatedColdRestoreTest.slice(coldRestorePollingStart, coldRestoreDiagnosticsStart);
 assert(coldRestorePageReady >= 0 && coldRestoreStartupProbe > coldRestorePageReady &&
   generatedColdRestoreTest.includes("SystemClock.elapsedRealtime() + 180000") &&
-  generatedColdRestoreTest.includes("window.TFGameReady===true"),
-  "Cold restore must wait for page navigation and the production game readiness gate.");
+  generatedColdRestoreTest.includes("window.TFGameReady===true") &&
+  generatedColdRestoreTest.includes("window.TFCareerInitialRenderReady===true"),
+  "Cold restore must wait for the attached asset page, production game readiness, and completed initial render.");
 assert(coldRestorePolling.includes("evaluateOrNull(instrumentation, webView") &&
   !coldRestorePolling.includes("evaluate(instrumentation, webView"),
   "Cold restore polling must not use the blocking 30-second JavaScript helper.");
