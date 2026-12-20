@@ -58,12 +58,25 @@ assert(!workflow.includes("document.readyState==='complete' && window.TFNativeSt
   "Bridge availability must not depend on every game script finishing its first load.");
 assert(workflow.includes("page diagnostics: ") && workflow.includes("String(location.href)"),
   "A missing bridge must report document readiness, URL, bridge methods and game bootstrap state.");
+
+assert(app.includes("function tfCareerStorageReadCandidates()"),
+  "Career startup must collect independent native, legacy-native and browser candidates.");
+assert(app.includes('hostWindow.TFCareerRestoreSource=source;') &&
+  app.includes("candidates.length;candidateIndex++"),
+  "Restore diagnostics must identify the candidate that was actually selected.");
+
 assert(workflow.includes("class TacticForgeCareerStorage(context: Context)"),
   "The app-private career bridge must be generated.");
 assert(workflow.includes('private val careerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v3-utf16le.save"))'),
   "The new career payload must use a versioned app-private UTF-16LE AtomicFile.");
 assert(workflow.includes('private val legacyCareerFile = AtomicFile(File(context.filesDir, "tacticforge-career-v2.save"))'),
   "The previous UTF-8 AtomicFile must remain available as a one-time migration source.");
+
+assert(workflow.includes("fun loadLegacyCareer(): String?"),
+  "The Android bridge must expose the preserved legacy career as an independent fallback candidate.");
+assert(workflow.includes("private fun readLegacyCareerBytes(): ByteArray?"),
+  "Legacy Android data must remain readable without mutating its source during startup.");
+
 assert(workflow.includes("stream.write(value)"),
   "The native save must write the already encoded byte array without a lossy charset conversion.");
 assert(workflow.includes("Base64.decode(valueBase64, Base64.NO_WRAP)"),
