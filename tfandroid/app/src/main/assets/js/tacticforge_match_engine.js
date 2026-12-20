@@ -2420,6 +2420,9 @@
       if (wideOneOnOne || owner.role === "CAM" || owner.role === "ST") {
         dribbleRate += wideOneOnOne ? 0.0040 : 0.0030;
       }
+      var carryActionProfile = this.getBallActionProfile(owner, null, {
+        pressureDistance: dribblePressureDistance
+      });
       // Count defenders who actually obstruct the forward take-on lane, not markers
       // who happen to be close behind or wide of the carrier.
       var nearbyDefenderCount = opponents.reduce(function (count, defender) {
@@ -2449,6 +2452,7 @@
         : {};
       if (dribbleInstructions.dribbling === "more") dribbleRate *= 1.25;
       else if (dribbleInstructions.dribbling === "less") dribbleRate *= 0.60;
+      dribbleRate *= carryActionProfile.dribbleRateMultiplier;
       dribbleRate = clamp(dribbleRate, 0.0015, 0.032);
       var dribbleAttemptChance = 1 - Math.exp(-dribbleRate * dt * this.timeScale);
       if (Math.random() < dribbleAttemptChance) {
@@ -4087,7 +4091,8 @@
     if (!carrier) {
       return {
         preferredAction: "carry", shotScore: 0, passScore: 0, dribbleScore: 0,
-        shotThresholdAdjustment: 0, shotProbabilityMultiplier: 1
+        shotThresholdAdjustment: 0, shotProbabilityMultiplier: 1,
+        dribbleRateMultiplier: 1
       };
     }
     var data = situation || {};
@@ -4190,6 +4195,11 @@
       ((Number(carrier.composure) || 50) - 70) * 0.0012,
       0.78, 1.22
     );
+    var dribbleRateMultiplier = clamp(
+      0.82 + (dribbleScore - 45) * 0.007,
+      0.68, 1.20
+    );
+    if (preferredAction === "dribble") dribbleRateMultiplier = Math.min(1.24, dribbleRateMultiplier + 0.035);
     return {
       preferredAction: preferredAction,
       shotScore: shotScore,
@@ -4197,7 +4207,8 @@
       dribbleScore: dribbleScore,
       decisionQuality: decisionQuality,
       shotThresholdAdjustment: shotThresholdAdjustment,
-      shotProbabilityMultiplier: shotProbabilityMultiplier
+      shotProbabilityMultiplier: shotProbabilityMultiplier,
+      dribbleRateMultiplier: dribbleRateMultiplier
     };
   };
 

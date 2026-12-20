@@ -1685,6 +1685,8 @@ const takeOnDecision = actionDecisionProbe.getBallActionProfile(actionCarrier, n
 });
 assert.equal(takeOnDecision.preferredAction, 'dribble',
   'A technically dominant carrier with an isolated marker should prefer a take-on when the shot is poor.');
+assert(takeOnDecision.dribbleRateMultiplier > 1,
+  'A technically strong player in an isolated take-on should receive a positive dribble-rate bias.');
 
 actionCarrier.dribbling = 42;
 actionCarrier.technique = 45;
