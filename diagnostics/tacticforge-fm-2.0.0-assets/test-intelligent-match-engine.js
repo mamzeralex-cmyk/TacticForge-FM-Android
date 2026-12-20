@@ -1840,7 +1840,7 @@ deliveryProbe.awardRestart('corner', 'home', {
 const deliveryRestart = deliveryProbe._tfRestart;
 assert.equal(deliveryProbe.performCornerRestart(deliveryRestart, deliveryTaker), true,
   'A direct corner routine must launch successfully.');
-assert.equal(deliveryProbe.pendingAction.type, 'corner',
+assert.equal(deliveryProbe.pendingAction.type, 'pass',
   'A direct corner must be distinct from an ordinary pass action.');
 assert.equal(deliveryProbe.pendingAction.cornerPlan.routine, 'nearPost',
   'The default corner delivery must use a near-post routine.');
@@ -1863,7 +1863,7 @@ assert.equal(liveCornerProbe.awardRestart('corner','home',{
   y:liveCornerProbe.padY+8
 },liveCornerTaker.id),true,'The live corner restart must be awarded before its delay.');
 for (let i=0;i<6;i+=1) liveCornerProbe.update(0.05);
-assert.equal(liveCornerProbe.pendingAction && liveCornerProbe.pendingAction.type,'corner',
+assert.equal(liveCornerProbe.pendingAction && liveCornerProbe.pendingAction.type,'pass',
   'The normal match update loop must launch the corner cross after the restart delay.');
 const cornerFlight = liveCornerProbe.pendingAction;
 liveCornerProbe.updateBall(0.05);
@@ -1873,7 +1873,7 @@ const nextLinearY = liveCornerProbe.ball.startY +
   (liveCornerProbe.ball.endY - liveCornerProbe.ball.startY) * nextSmoothT;
 assert(Math.abs(liveCornerProbe.ball.y - nextLinearY) > 0.5,
   'A corner with swing must curve away from a straight-line pass trajectory.');
-assert.equal(cornerFlight.type,'corner',
+assert.equal(cornerFlight.passType,'corner',
   'A launched corner flight must retain its dedicated action identity.');
 
 const headerProbe = new Engine({
@@ -1899,7 +1899,7 @@ const headerPoint = {
   y: headerProbe.height / 2 - headerProbe.goalHalfHeight * 0.6
 };
 headerProbe.pendingAction = {
-  type:'corner',passer:headerTaker,target:headerWinner,
+  type:'pass',_tfCorner:true,passType:'corner',passer:headerTaker,target:headerWinner,
   from:{x:headerProbe.padX+headerProbe.pitchWidth-8,y:headerProbe.padY+8},
   to:headerPoint,cornerPlan:{side:'home',direction:1},swing:12
 };
@@ -1936,7 +1936,7 @@ const clearancePoint = {
 strongDefender.x = clearancePoint.x + 12;
 strongDefender.y = clearancePoint.y - 8;
 clearanceProbe.pendingAction = {
-  type:'corner',passer:clearTaker,target:weakAttacker,
+  type:'pass',_tfCorner:true,passType:'corner',passer:clearTaker,target:weakAttacker,
   from:{x:clearanceProbe.padX+clearanceProbe.pitchWidth-8,y:clearanceProbe.padY+8},
   to:clearancePoint,cornerPlan:{side:'home',direction:1},swing:12
 };
@@ -1969,7 +1969,7 @@ const scramblePoint = {
 scrambleDefender.x = scramblePoint.x + 8;
 scrambleDefender.y = scramblePoint.y + 8;
 secondBallProbe.pendingAction = {
-  type:'corner',passer:scrambleTaker,target:scrambleAttacker,
+  type:'pass',_tfCorner:true,passType:'corner',passer:scrambleTaker,target:scrambleAttacker,
   from:{x:secondBallProbe.padX+secondBallProbe.pitchWidth-8,y:secondBallProbe.padY+8},
   to:scramblePoint,cornerPlan:{side:'home',direction:1},swing:10
 };

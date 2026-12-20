@@ -2396,7 +2396,9 @@
       var smoothT = t * (2 - t);
       this.ball.x = this.ball.startX + (this.ball.endX - this.ball.startX) * smoothT;
       this.ball.y = this.ball.startY + (this.ball.endY - this.ball.startY) * smoothT;
-      if (this.pendingAction && this.pendingAction.type === "corner") {
+      if (this.pendingAction && (this.pendingAction.type === "corner" ||
+          this.pendingAction._tfCorner === true ||
+          this.pendingAction.passType === "corner")) {
         this.ball.y += Math.sin(t * Math.PI) * (Number(this.pendingAction.swing) || 0);
       }
       this.ball.z = Math.sin(t * Math.PI) * (this.ball.arcHeight || 0);
@@ -3802,9 +3804,9 @@
         (470 + this.getCornerDeliveryScore(taker) * 1.25) + 0.08, 0.28, 0.68
     );
     this.pendingAction = {
-      type: "corner", passer: taker, target: targetPlayer,
+      type: "pass", passer: taker, target: targetPlayer,
       from: from, to: to, passType: "corner",
-      cornerPlan: plan, swing: swing,
+      _tfCorner: true, cornerPlan: plan, swing: swing,
       flightDuration: this.ball.flightDuration
     };
     plan.expiresAt = this.matchSeconds + this.ball.flightDuration * this.timeScale + 0.8;
@@ -3824,7 +3826,8 @@
 
   MatchEngine.prototype.resolveCornerArrival = function (action) {
     action = action || this.pendingAction;
-    if (!action || action.type !== "corner") return false;
+    if (!action || !(action.type === "corner" || action._tfCorner === true ||
+        (action.type === "pass" && action.passType === "corner"))) return false;
     var plan = action.cornerPlan || {};
     var target = this.getPlayerById(action.target && action.target.id) || action.target;
     var point = action.to || this.ball;
@@ -4165,7 +4168,8 @@
   var tfRulesOriginalResolveBallArrival = MatchEngine.prototype.resolveBallArrival;
   MatchEngine.prototype.resolveBallArrival = function () {
     var action = this.pendingAction;
-    if (action && action.type === "corner") {
+    if (action && (action.type === "corner" || action._tfCorner === true ||
+        (action.type === "pass" && action.passType === "corner"))) {
       this.resolveCornerArrival(action);
       return;
     }
