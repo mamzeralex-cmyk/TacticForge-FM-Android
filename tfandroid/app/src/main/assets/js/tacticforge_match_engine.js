@@ -2511,6 +2511,13 @@
       var shotLaneQuality = this.getShotLaneQuality(owner);
       var shotQuality = this.getShotQuality(owner);
       var bestPass = this.getBestPassOption(owner);
+      var actionProfile = this.getBallActionProfile(owner, bestPass, {
+        shotQuality: shotQuality,
+        shotAngleQuality: shotAngleQuality,
+        shotLaneQuality: shotLaneQuality,
+        pressureDistance: pressureDistance,
+        distanceToGoal: distanceToGoal
+      });
       var attackInstructions = this.tactics[owner.side] &&
         this.tactics[owner.side].instructions
         ? this.tactics[owner.side].instructions.attack || {}
@@ -2532,6 +2539,9 @@
       // Demand a slightly better opening before attempting to finish; retain skill-based differences.
       shotThreshold += 0.05;
       shotThreshold = clamp(shotThreshold, 0.34, 0.61);
+      shotThreshold = clamp(
+        shotThreshold + actionProfile.shotThresholdAdjustment, 0.32, 0.64
+      );
 
       var hasShootingOpportunity = shotQuality >= shotThreshold &&
         shotAngleQuality >= 0.34 && shotLaneQuality >= 0.12;
@@ -2543,14 +2553,19 @@
         this.getShotQuality(bestPass.mate) > shotQuality + betterChanceMargin;
       // Prioritize shots in close range or when the carrier has an exceptional
       // shooting opportunity; preserve combinations from the edge of the final third.
-      var decisiveShotQuality = shotQuality >= 0.84;
-      var closeRangeFinishingQuality = shotQuality >= Math.max(0.62, shotThreshold + 0.18);
+      var decisiveShotQuality = shotQuality >= 0.84 ||
+        (actionProfile.preferredAction === "shot" && shotQuality >= 0.72);
+      var closeRangeFinishingQuality = shotQuality >= Math.max(0.62, shotThreshold + 0.18) ||
+        (actionProfile.preferredAction === "shot" && shotQuality >= 0.70);
       var prioritizeShot = hasShootingOpportunity &&
         (decisiveShotQuality || (closeRangeShot && closeRangeFinishingQuality)) &&
         !teammateHasClearlyBetterChance;
 
-      var clearForwardPass = bestPass && bestPass.forwardGain > 42 &&
-        bestPass.openSpace > 38 && bestPass.score > 120;
+      var clearForwardPass = bestPass && (
+        (bestPass.forwardGain > 42 && bestPass.openSpace > 38 && bestPass.score > 120) ||
+        (actionProfile.preferredAction === "pass" && bestPass.laneClear &&
+          bestPass.forwardGain > 18 && bestPass.openSpace > 25)
+      );
       if (!prioritizeShot && clearForwardPass &&
           this.dribbleTimer > passDelay * 0.62 && pressureDistance > 28) {
         this.performPass(owner);
@@ -2563,7 +2578,7 @@
         (0.45 + shotLaneQuality * 0.55) * 2.20;
       var shotUrgency = distanceToGoal < this.pitchWidth * 0.22 ? 1.55 :
         (distanceToGoal < this.pitchWidth * 0.30 ? 1.20 : 1);
-      var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency);
+      var shotProbability = 1 - Math.exp(-shotRate * dt * this.timeScale * shotUrgency * actionProfile.shotProbabilityMultiplier);
       if (hasShootingOpportunity && !teammateHasClearlyBetterChance &&
           Math.random() < shotProbability) {
         this.performShot(owner);
@@ -4065,8 +4080,130 @@
     return best;
   };
 
+  // On-ball decision profile: compare a viable shot, a teammate chance and a take-on
+  // using the carrier's technical and mental attributes. This returns small biases
+  // for the existing match loop rather than replacing its established action system.
+  MatchEngine.prototype.getBallActionProfile = function (carrier, bestPass, situation) {
+    if (!carrier) {
+      return {
+        preferredAction: "carry", shotScore: 0, passScore: 0, dribbleScore: 0,
+        shotThresholdAdjustment: 0, shotProbabilityMultiplier: 1
+      };
+    }
+    var data = situation || {};
+    var shotQuality = clamp(Number(data.shotQuality) || 0, 0, 1);
+    var angleQuality = clamp(Number(data.shotAngleQuality) || 0, 0, 1);
+    var laneQuality = clamp(Number(data.shotLaneQuality) || 0, 0, 1);
+    var pressureDistance = isFinite(Number(data.pressureDistance))
+      ? Number(data.pressureDistance) : 999;
+    var distanceToGoal = isFinite(Number(data.distanceToGoal))
+      ? Number(data.distanceToGoal) : dist(carrier, this.getGoalCenter(carrier.side));
+    var goal = this.getGoalCenter(carrier.side);
+    var direction = carrier.side === "home" ? 1 : -1;
+    var opponents = this.players.filter(function (player) {
+      return player.side !== carrier.side && player.role !== "GK";
+    });
+    var forwardMarkers = 0;
+    var nearestForwardSpace = this.pitchWidth;
+    opponents.forEach(function (opponent) {
+      var forwardGap = direction * (opponent.x - carrier.x);
+      var lateralGap = Math.abs(opponent.y - carrier.y);
+      if (forwardGap >= -20 && forwardGap <= 150 &&
+          lateralGap <= this.pitchHeight * 0.30) {
+        forwardMarkers += 1;
+      }
+      if (forwardGap > 0 && forwardGap <= 190 &&
+          lateralGap <= this.pitchHeight * 0.22) {
+        nearestForwardSpace = Math.min(nearestForwardSpace, forwardGap);
+      }
+    }, this);
+
+    var decisionQuality = clamp(
+      ((Number(carrier.decisions) || 50) * 0.42 +
+       (Number(carrier.vision) || 50) * 0.28 +
+       (Number(carrier.composure) || 50) * 0.30) / 100,
+      0.25, 1
+    );
+    var longShotSkill = Number(carrier.longShots) || 50;
+    var shotScore = shotQuality * 50 + angleQuality * 27 + laneQuality * 23;
+    if (distanceToGoal > this.pitchWidth * 0.25) {
+      shotScore += clamp((longShotSkill - 68) * 0.22, -9, 7);
+    }
+    if (carrier.role === "ST") shotScore += 3;
+    if (carrier.role === "LW" || carrier.role === "RW") shotScore += 1.5;
+    shotScore = clamp(shotScore, 0, 100);
+
+    var passScore = 0;
+    if (bestPass && bestPass.mate) {
+      passScore = clamp((Number(bestPass.score) + 30) * 0.42, 0, 76);
+      if (bestPass.laneClear) passScore += 12;
+      else passScore -= 28;
+      var forwardGain = Number(bestPass.forwardGain) || 0;
+      passScore += clamp(forwardGain / Math.max(1, this.pitchWidth * 0.10) * 8, -9, 12);
+      passScore += clamp((Number(bestPass.openSpace) || 0) * 0.12, 0, 9);
+      var receiver = bestPass.mate;
+      var receiverFinishing = (Number(receiver.shooting) || 50) * 0.62 +
+        (Number(receiver.composure) || 50) * 0.38;
+      if (receiverFinishing >= (Number(carrier.shooting) || 50) + 8) passScore += 4;
+      if (isAttackerRole(receiver.role) && forwardGain > 12) passScore += 3;
+      passScore *= 0.88 + decisionQuality * 0.12;
+    }
+
+    var dribbleSkill = (Number(carrier.dribbling) || 50) * 0.30 +
+      (Number(carrier.technique) || 50) * 0.18 +
+      (Number(carrier.agility) || 50) * 0.15 +
+      (Number(carrier.flair) || 50) * 0.12 +
+      (Number(carrier.balance) || 50) * 0.08 +
+      (Number(carrier.acceleration) || 50) * 0.07 +
+      (Number(carrier.decisions) || 50) * 0.10;
+    var isolationBonus = pressureDistance >= 28 && pressureDistance <= 118 ? 12 : 0;
+    var pressurePenalty = pressureDistance < 24 ? 16 :
+      (pressureDistance < 36 ? 8 : 0);
+    var crowdPenalty = Math.max(0, forwardMarkers - 1) * 10;
+    var runSpaceBonus = clamp((nearestForwardSpace - 22) / 5, 0, 16);
+    var dribbleScore = clamp(dribbleSkill * 0.62 + isolationBonus +
+      runSpaceBonus - pressurePenalty - crowdPenalty, 0, 100);
+
+    var preferredAction = "carry";
+    if (shotScore >= 70 && shotScore >= passScore + 5 &&
+        shotScore >= dribbleScore + 9) {
+      preferredAction = "shot";
+    } else if (bestPass && bestPass.laneClear && passScore >= 55 &&
+        passScore >= shotScore - 4 && passScore >= dribbleScore + 4) {
+      preferredAction = "pass";
+    } else if (dribbleScore >= 58 && dribbleScore >= passScore + 5 &&
+        dribbleScore >= shotScore + 4 && pressureDistance >= 24) {
+      preferredAction = "dribble";
+    } else if (bestPass && bestPass.laneClear && passScore >= 48 &&
+        passScore >= dribbleScore + 3) {
+      preferredAction = "pass";
+    }
+
+    var rivalScore = Math.max(passScore, dribbleScore);
+    var shotEdge = shotScore - rivalScore;
+    var shotThresholdAdjustment = clamp(
+      (passScore - shotScore) * 0.00032 * (0.72 + decisionQuality * 0.28),
+      -0.022, 0.022
+    );
+    var shotProbabilityMultiplier = clamp(
+      0.94 + shotEdge * 0.0042 +
+      ((Number(carrier.composure) || 50) - 70) * 0.0012,
+      0.78, 1.22
+    );
+    return {
+      preferredAction: preferredAction,
+      shotScore: shotScore,
+      passScore: clamp(passScore, 0, 100),
+      dribbleScore: dribbleScore,
+      decisionQuality: decisionQuality,
+      shotThresholdAdjustment: shotThresholdAdjustment,
+      shotProbabilityMultiplier: shotProbabilityMultiplier
+    };
+  };
+
   MatchEngine.prototype.attackAIversion = "0.31.0-box-takeon-window";
   MatchEngine.prototype.offBallAIversion = "0.32.0-dynamic-off-ball-space";
+  MatchEngine.prototype.onBallAIversion = "0.10.0-contextual-action-choice";
 
   
   // Goal presentation v2: a larger, faster-moving team huddle around the scorer.

@@ -17,6 +17,7 @@ const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchE
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
 assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.25.0-individual-dribble-skills', 'Match engine version marker is missing.');
 assert.equal(Engine.prototype.offBallAIversion, '0.32.0-dynamic-off-ball-space', 'Dynamic off-ball AI version marker is missing.');
+assert.equal(Engine.prototype.onBallAIversion, '0.10.0-contextual-action-choice', 'Contextual on-ball decision AI version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -1620,6 +1621,84 @@ function verifyOffBallSpace(side) {
 }
 verifyOffBallSpace('home');
 verifyOffBallSpace('away');
+
+// On-ball decisions should select the best football action for the situation,
+// while keeping the result deterministic and sensitive to individual attributes.
+const actionDecisionProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-3-3',
+  homePlayers: team('Action Decision Home', 78),
+  awayPlayers: team('Action Decision Away', 74)
+});
+const actionCarrier = actionDecisionProbe.players.find(player =>
+  player.side === 'home' && player.role === 'ST'
+);
+const actionReceiver = actionDecisionProbe.players.find(player =>
+  player.side === 'home' && player.role === 'CAM'
+);
+assert(actionCarrier && actionReceiver, 'The action-choice test requires a striker and a central support player.');
+actionCarrier.x = actionDecisionProbe.padX + actionDecisionProbe.pitchWidth * 0.78;
+actionCarrier.y = actionDecisionProbe.padY + actionDecisionProbe.pitchHeight * 0.50;
+actionReceiver.x = actionDecisionProbe.padX + actionDecisionProbe.pitchWidth * 0.70;
+actionReceiver.y = actionDecisionProbe.padY + actionDecisionProbe.pitchHeight * 0.36;
+actionCarrier.decisions = 88;
+actionCarrier.vision = 86;
+actionCarrier.composure = 90;
+actionCarrier.shooting = 92;
+actionCarrier.longShots = 88;
+actionCarrier.dribbling = 54;
+actionCarrier.technique = 58;
+actionCarrier.agility = 56;
+actionCarrier.flair = 48;
+const clearShotDecision = actionDecisionProbe.getBallActionProfile(actionCarrier, null, {
+  shotQuality: 0.94, shotAngleQuality: 0.96, shotLaneQuality: 0.95,
+  pressureDistance: 76,
+  distanceToGoal: actionDecisionProbe.pitchWidth * 0.19
+});
+assert.equal(clearShotDecision.preferredAction, 'shot',
+  'A striker with an excellent angle and open shooting lane should prefer the shot.');
+
+const betterReceiverOption = {
+  mate: actionReceiver, score: 146, distance: 94,
+  forwardGain: 68, openSpace: 76, laneClear: true
+};
+const betterPassDecision = actionDecisionProbe.getBallActionProfile(actionCarrier, betterReceiverOption, {
+  shotQuality: 0.63, shotAngleQuality: 0.56, shotLaneQuality: 0.60,
+  pressureDistance: 54,
+  distanceToGoal: actionDecisionProbe.pitchWidth * 0.27
+});
+assert.equal(betterPassDecision.preferredAction, 'pass',
+  'A clear forward pass to a free teammate with a better chance should be preferred.');
+
+actionCarrier.dribbling = 94;
+actionCarrier.technique = 92;
+actionCarrier.agility = 91;
+actionCarrier.flair = 90;
+actionCarrier.balance = 88;
+actionCarrier.acceleration = 89;
+actionCarrier.shooting = 52;
+actionCarrier.composure = 72;
+const takeOnDecision = actionDecisionProbe.getBallActionProfile(actionCarrier, null, {
+  shotQuality: 0.34, shotAngleQuality: 0.42, shotLaneQuality: 0.38,
+  pressureDistance: 66,
+  distanceToGoal: actionDecisionProbe.pitchWidth * 0.31
+});
+assert.equal(takeOnDecision.preferredAction, 'dribble',
+  'A technically dominant carrier with an isolated marker should prefer a take-on when the shot is poor.');
+
+actionCarrier.dribbling = 42;
+actionCarrier.technique = 45;
+actionCarrier.agility = 46;
+actionCarrier.flair = 40;
+actionCarrier.balance = 48;
+actionCarrier.acceleration = 50;
+const cautiousDecision = actionDecisionProbe.getBallActionProfile(actionCarrier, betterReceiverOption, {
+  shotQuality: 0.33, shotAngleQuality: 0.35, shotLaneQuality: 0.30,
+  pressureDistance: 18,
+  distanceToGoal: actionDecisionProbe.pitchWidth * 0.36
+});
+assert.equal(cautiousDecision.preferredAction, 'pass',
+  'A weaker dribbler under pressure should recycle possession through a clear passing lane.');
 
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
