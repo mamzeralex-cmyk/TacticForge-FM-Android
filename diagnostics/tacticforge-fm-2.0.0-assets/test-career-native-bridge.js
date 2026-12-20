@@ -59,7 +59,7 @@ assert(!workflow.includes("document.readyState==='complete' && window.TFNativeSt
 assert(workflow.includes("page diagnostics: ") && workflow.includes("String(location.href)"),
   "A missing bridge must report document readiness, URL, bridge methods and game bootstrap state.");
 
-assert(app.includes("function tfCareerStorageReadCandidates()"),
+assert(app.includes("function tfCareerStorageReadCandidates(deferFallbacks)"),
   "Career startup must collect independent native, legacy-native and browser candidates.");
 assert(app.includes('hostWindow.TFCareerRestoreSource=source;') &&
   app.includes("candidates.length;candidateIndex++"),
@@ -158,7 +158,7 @@ assert(coldRestorePolling.includes("__JS_CALLBACK_TIMEOUT__") &&
 const nativeCodecSource = ["tfCareerNativeEncode", "tfCareerNativeDecode"]
   .map(name => extractFunction(app, name)).join("\n");
 const readSource = nativeCodecSource + "\n" + extractFunction(app, "tfCareerStorageReadCandidates") + "\n" + extractFunction(app, "tfCareerStorageRead");
-assert(readSource.includes("function tfCareerStorageReadCandidates()"),
+assert(readSource.includes("function tfCareerStorageReadCandidates(deferFallbacks)"),
   "The storage read fixture must exercise the production multi-source fallback path.");
 function utf16LeBase64(value) {
   const bytes = Buffer.alloc(value.length * 2);
