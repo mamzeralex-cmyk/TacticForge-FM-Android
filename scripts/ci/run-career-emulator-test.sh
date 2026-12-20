@@ -124,6 +124,20 @@ fi
 
 echo "Android emulator is ready: serial=$SERIAL API=$api_level."
 
+# This is a disposable CI emulator. Disable Android's remote package-verifier
+# gate before adb installs: API 35 can otherwise wait for Play Protect integrity
+# verification and reject the instrumentation APK when the verifier has no network.
+echo "Disabling package verification on the disposable CI emulator..."
+adb -s "$SERIAL" shell settings put global package_verifier_enable 0
+adb -s "$SERIAL" shell settings put global verifier_verify_adb_installs 0
+PACKAGE_VERIFIER_ENABLED="$(adb -s "$SERIAL" shell settings get global package_verifier_enable | tr -d '\\r')"
+ADB_INSTALL_VERIFIER_ENABLED="$(adb -s "$SERIAL" shell settings get global verifier_verify_adb_installs | tr -d '\\r')"
+if [[ "$PACKAGE_VERIFIER_ENABLED" != "0" || "$ADB_INSTALL_VERIFIER_ENABLED" != "0" ]]; then
+  echo "::error::Could not disable package verification on the disposable CI emulator (package_verifier=$PACKAGE_VERIFIER_ENABLED, adb_install_verifier=$ADB_INSTALL_VERIFIER_ENABLED)."
+  exit 1
+fi
+echo "Package verification disabled for CI installs only."
+
 APP_APK="$APP_DIR/build/outputs/apk/debug/app-debug.apk"
 if [[ ! -s "$APP_APK" ]]; then
   echo "::error::Built TacticForge APK is missing: $APP_APK"
