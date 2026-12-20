@@ -604,7 +604,13 @@ body.tf-fm-has-rail .layout > main {
 .tft-role-dialog>p{display:flex;flex-direction:column;gap:3px;margin:0 0 11px;color:#eaf2ff;font-size:10px;font-weight:900}
 .tft-role-dialog>p>span{color:#8da5c2;font-size:8px;font-weight:600}
 .tft-role-field{display:flex;flex-direction:column;gap:5px;color:#a8bdd6;font-size:8px;font-weight:850}
-.tft-role-field select{width:100%;min-width:0;min-height:38px;padding:7px 9px;border:1px solid rgba(123,167,210,.3);border-radius:7px;background:#09172a;color:#eef6ff;font:inherit;font-size:10px}
+.tft-role-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:min(34vh,190px);overflow-y:auto;overscroll-behavior:contain;padding:2px 3px 2px 0;touch-action:pan-y}
+.tft-role-option{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;min-height:32px;padding:6px 7px;border:1px solid rgba(123,167,210,.22);border-radius:7px;background:#0c1b2e;color:#dcecff;font:inherit;font-size:8px;font-weight:850;line-height:1.15;text-align:left;cursor:pointer}
+.tft-role-option-name{flex:1;min-width:0}
+.tft-role-option-code{flex:0 0 auto;padding:3px 4px;border-radius:4px;background:rgba(97,133,173,.16);color:#91b8d7;font-size:7px;font-weight:950}
+.tft-role-option.selected{border-color:rgba(70,213,164,.75);background:linear-gradient(100deg,rgba(17,117,105,.65),rgba(22,76,91,.85));color:#f2fffb}
+.tft-role-option.selected .tft-role-option-code{background:rgba(53,208,157,.18);color:#9ff3d3}
+.tft-role-option:focus-visible{outline:2px solid #65d8b2;outline-offset:1px}
 .tft-role-dialog-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:12px}
 .tft-role-dialog-actions button{min-height:34px;padding:7px 11px;border:1px solid rgba(130,163,198,.24);border-radius:7px;background:#253b56;color:#dfeafa;font-size:8px;font-weight:900}
 .tft-role-dialog-actions .tft-role-save{border-color:rgba(72,196,155,.45);background:linear-gradient(100deg,#14846f,#28b68d);color:#fff}
@@ -628,6 +634,9 @@ body.tf-fm-has-rail .layout > main {
   body.tf-tactics-open #page-tactics .tft-role-dialog{width:min(100%,350px);padding:13px}
 }
 @media (orientation:landscape) and (max-height:520px){
+  .tft-role-options{max-height:clamp(72px,25vh,112px)}
+  .tft-role-option{min-height:29px;padding:5px 6px;font-size:7px}
+
   body.tf-tactics-open #page-tactics .tft-pitch{height:clamp(136px,31vh,158px)!important;min-height:136px!important}
   body.tf-tactics-open #page-tactics .tft-squad-card{max-height:calc(clamp(136px,31vh,158px) + 93px)!important}
   body.tf-tactics-open #page-tactics .tft-squad-content{grid-template-columns:minmax(0,1fr) minmax(92px,.88fr)!important;gap:3px!important}

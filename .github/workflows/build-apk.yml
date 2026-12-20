@@ -34,6 +34,8 @@ jobs:
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node --check tfandroid/app/src/main/assets/js/tacticforge_match_fx.js
           node --check diagnostics/recovered-2.5.1/assets/tf-tactics.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-tactical-role-picker.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-tactical-role-picker.js diagnostics/recovered-2.5.1/assets/tf-tactics.js diagnostics/recovered-2.5.1/assets/tf-tactics.css
           node --check diagnostics/tacticforge-fm-2.0.0-assets/test-navigation-delegation.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-navigation-delegation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-back-navigation.js diagnostics/tacticforge-fm-2.0.0-assets/app.js diagnostics/tacticforge-fm-2.0.0-assets/index.html

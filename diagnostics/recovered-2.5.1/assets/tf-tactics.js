@@ -92,6 +92,39 @@
     ST: 'Advanced Forward', ST1: 'Advanced Forward', ST2: 'Target Forward'
   };
 
+  // Roles are limited to the player's tactical position on the pitch.
+  // This prevents incompatible combinations such as a centre-back as an advanced playmaker.
+  const roleSlots = {
+    GK: ['Goalkeeper', 'Sweeper Keeper (Support)'],
+    LB: ['Full-Back (Defend)', 'Full-Back (Support)', 'Wing-Back (Support)', 'Wing-Back (Attack)', 'Inverted Wing-Back'],
+    RB: ['Full-Back (Defend)', 'Full-Back (Support)', 'Wing-Back (Support)', 'Wing-Back (Attack)', 'Inverted Wing-Back'],
+    LWB: ['Full-Back (Defend)', 'Full-Back (Support)', 'Wing-Back (Support)', 'Wing-Back (Attack)', 'Inverted Wing-Back'],
+    RWB: ['Full-Back (Defend)', 'Full-Back (Support)', 'Wing-Back (Support)', 'Wing-Back (Attack)', 'Inverted Wing-Back'],
+    LCB: ['Central Defender', 'Ball-Playing Defender', 'Stopper'],
+    RCB: ['Central Defender', 'Ball-Playing Defender', 'Stopper'],
+    CB: ['Central Defender', 'Ball-Playing Defender', 'Stopper'],
+    DM: ['Defensive Midfielder (Defend)', 'Anchor', 'Half Back', 'Deep-Lying Playmaker', 'Central Midfielder', 'Box-to-Box Midfielder'],
+    DM1: ['Defensive Midfielder (Defend)', 'Anchor', 'Half Back', 'Deep-Lying Playmaker', 'Central Midfielder', 'Box-to-Box Midfielder'],
+    DM2: ['Defensive Midfielder (Defend)', 'Anchor', 'Half Back', 'Deep-Lying Playmaker', 'Central Midfielder', 'Box-to-Box Midfielder'],
+    LCM: ['Deep-Lying Playmaker', 'Box-to-Box Midfielder', 'Central Midfielder', 'Advanced Playmaker', 'Mezzala', 'Defensive Midfielder (Defend)'],
+    RCM: ['Deep-Lying Playmaker', 'Box-to-Box Midfielder', 'Central Midfielder', 'Advanced Playmaker', 'Mezzala', 'Defensive Midfielder (Defend)'],
+    LM: ['Winger (Attack)', 'Winger (Support)', 'Inside Forward', 'Inverted Winger', 'Wide Playmaker'],
+    RM: ['Winger (Attack)', 'Winger (Support)', 'Inside Forward', 'Inverted Winger', 'Wide Playmaker'],
+    LW: ['Winger (Attack)', 'Winger (Support)', 'Inside Forward', 'Inverted Winger', 'Wide Playmaker'],
+    RW: ['Winger (Attack)', 'Winger (Support)', 'Inside Forward', 'Inverted Winger', 'Wide Playmaker'],
+    AM: ['Advanced Playmaker', 'Attacking Midfielder', 'Shadow Striker'],
+    LAM: ['Inside Forward', 'Inverted Winger', 'Winger (Attack)', 'Winger (Support)', 'Wide Playmaker', 'Attacking Midfielder', 'Advanced Playmaker', 'Shadow Striker'],
+    RAM: ['Inside Forward', 'Inverted Winger', 'Winger (Attack)', 'Winger (Support)', 'Wide Playmaker', 'Attacking Midfielder', 'Advanced Playmaker', 'Shadow Striker'],
+    ST: ['Pressing Forward', 'Advanced Forward', 'Complete Forward', 'Target Forward'],
+    ST1: ['Pressing Forward', 'Advanced Forward', 'Complete Forward', 'Target Forward'],
+    ST2: ['Pressing Forward', 'Advanced Forward', 'Complete Forward', 'Target Forward']
+  };
+
+  function getRoleOptionsForSlot(slot) {
+    const allowed = roleSlots[slot] || [];
+    return allowed.map((value) => roles.find((item) => item[0] === value)).filter(Boolean);
+  }
+
   let activeTab = 'formation';
   let selectedSlot = null;
   let dragging = null;
@@ -448,7 +481,14 @@
       showToast('Роль можно менять только у футболиста на зелёном поле.');
       return;
     }
-    const currentRole = t.roles[slot] || defaultRoles[slot] || 'Central Midfielder';
+    const availableRoles = getRoleOptionsForSlot(slot);
+    if (!availableRoles.length) {
+      showToast('Для этой позиции пока нет доступных тактических ролей.');
+      return;
+    }
+    const storedRole = t.roles[slot] || defaultRoles[slot] || '';
+    let selectedRole = availableRoles.some((item) => item[0] === storedRole)
+      ? storedRole : availableRoles[0][0];
     selectedSlot = slot;
     const previous = document.getElementById('tft-role-dialog');
     if (previous) previous.remove();
@@ -461,10 +501,13 @@
         '<div class="tft-role-dialog-top"><span>ТАКТИЧЕСКИЙ ЦЕНТР · ' + esc(slot) + '</span>' +
         '<button type="button" class="tft-role-close" aria-label="Закрыть">×</button></div>' +
         '<h3>Роль футболиста</h3>' +
-        '<p><b>' + esc(playerName(player)) + '</b><span>' + esc(player ? (player.primaryPosition || player.group || '—') + ' · CA ' + Number(player.ca || 0) : slot) + '</span></p>' +
-        '<label class="tft-role-field"><span>Выбери тактическую роль</span><select id="tft-role-value">' +
-        roles.map((item) => '<option value="' + esc(item[0]) + '"' + (item[0] === currentRole ? ' selected' : '') + '>' + esc(item[1]) + '</option>').join('') +
-        '</select></label>' +
+        '<p><b>' + esc(playerName(player)) + '</b><span>' + esc(player ? (player.primaryPosition || player.group || '—') + ' · роль для ' + slot + ' · CA ' + Number(player.ca || 0) : slot) + '</span></p>' +
+        '<div class="tft-role-field"><span>Подходящие роли для позиции на поле</span>' +
+          '<div class="tft-role-options" id="tft-role-options" role="group" aria-label="Доступные роли">' +
+          availableRoles.map((item) => '<button type="button" class="tft-role-option' + (item[0] === selectedRole ? ' selected' : '') +
+            '" data-tft-role-value="' + esc(item[0]) + '" aria-pressed="' + (item[0] === selectedRole ? 'true' : 'false') + '">' +
+            '<span class="tft-role-option-name">' + esc(item[1]) + '</span><span class="tft-role-option-code">' + esc(item[2]) + '</span></button>').join('') +
+          '</div></div>' +
         '<div class="tft-role-dialog-actions"><button type="button" class="tft-role-cancel">Отмена</button>' +
         '<button type="button" class="tft-role-save">Сохранить роль</button></div></section>';
 
@@ -473,15 +516,31 @@
     const closeButton = dialog.querySelector('.tft-role-close');
     const cancelButton = dialog.querySelector('.tft-role-cancel');
     const saveButton = dialog.querySelector('.tft-role-save');
+    const roleList = dialog.querySelector('#tft-role-options');
     if (closeButton) closeButton.addEventListener('click', close);
     if (cancelButton) cancelButton.addEventListener('click', close);
+    if (roleList) roleList.addEventListener('click', (event) => {
+      const option = event.target && event.target.closest
+        ? event.target.closest('[data-tft-role-value]') : null;
+      if (!option || !roleList.contains(option)) return;
+      const value = option.getAttribute('data-tft-role-value');
+      if (!availableRoles.some((item) => item[0] === value)) return;
+      selectedRole = value;
+      roleList.querySelectorAll('[data-tft-role-value]').forEach((button) => {
+        const isSelected = button.getAttribute('data-tft-role-value') === selectedRole;
+        button.classList.toggle('selected', isSelected);
+        button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      });
+    });
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) close();
     });
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') close();
+    });
     if (saveButton) saveButton.addEventListener('click', () => {
-      const value = dialog.querySelector('#tft-role-value').value;
-      if (!roles.some((item) => item[0] === value)) return;
-      t.roles[slot] = value;
+      if (!availableRoles.some((item) => item[0] === selectedRole)) return;
+      t.roles[slot] = selectedRole;
       selectedSlot = slot;
       dirty = true;
       lastReport = null;
@@ -489,10 +548,11 @@
       close();
       renderPitch();
       renderSquad();
-      showToast(saved ? 'Роль ' + playerName(player) + ' изменена: ' + roleInfo(value)[1] + '.' : 'Роль изменена, но сохранение не подтвердилось.');
+      showToast(saved ? 'Роль ' + playerName(player) + ' изменена: ' + roleInfo(selectedRole)[1] + '.' : 'Роль изменена, но сохранение не подтвердилось.');
     });
-    const picker = dialog.querySelector('#tft-role-value');
-    if (picker) picker.focus();
+    const selectedButton = Array.from(dialog.querySelectorAll('[data-tft-role-value]'))
+      .find((button) => button.getAttribute('data-tft-role-value') === selectedRole);
+    if (selectedButton) selectedButton.focus();
     renderPitch();
     renderSquad();
   }
