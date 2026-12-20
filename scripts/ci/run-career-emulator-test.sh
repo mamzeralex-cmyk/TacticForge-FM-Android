@@ -23,19 +23,35 @@ SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 EXPECTED_API="${TF_EXPECTED_API_LEVEL:-35}"
 
 # Bound every adb operation, not just the instrumentation subprocess. ADB can
-# otherwise hang during install, force-stop, Package Manager queries or run-as
-# after the per-test 300-second timeout has already fired.
+# otherwise hang during install, force-stop, Package Manager queries or run-as.
+# Force the non-streaming install path: the Android 10 emulator repeatedly stalled
+# while installing the instrumentation APK through streamed package installation.
 adb() {
   local timeout_seconds="${TF_ADB_COMMAND_TIMEOUT_SECONDS:-25}"
+  local install_index=-1
+  local index=0
   local argument
+  local -a adb_args
+  adb_args=("$@")
+
   for argument in "$@"; do
     if [[ "$argument" == "install" ]]; then
       timeout_seconds="${TF_ADB_INSTALL_TIMEOUT_SECONDS:-180}"
+      install_index="$index"
       break
     fi
+    index=$((index + 1))
   done
 
-  python3 - "$timeout_seconds" "$@" <<'PY_ADB'
+  if (( install_index >= 0 )); then
+    adb_args=(
+      "${adb_args[@]:0:$((install_index + 1))}"
+      "--no-streaming"
+      "${adb_args[@]:$((install_index + 1))}"
+    )
+  fi
+
+  python3 - "$timeout_seconds" "${adb_args[@]}" <<'PY_ADB'
 import os
 import signal
 import subprocess
@@ -43,35 +59,26 @@ import sys
 
 timeout_seconds = float(sys.argv[1])
 command = ["adb", *sys.argv[2:]]
-process = subprocess.Popen(
-    command,
-    stdout=subprocess.PIPE,
-    stderr=subprocess.STDOUT,
-    text=True,
-    start_new_session=True,
-)
+process = subprocess.Popen(command, start_new_session=True)
+
 try:
-    output, _ = process.communicate(timeout=timeout_seconds)
+    return_code = process.wait(timeout=timeout_seconds)
 except subprocess.TimeoutExpired:
     try:
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    output, _ = process.communicate()
-    if output:
-        sys.stdout.write(output)
+    process.wait()
     sys.stderr.write(
-        "\\n::error::ADB command timed out after "
+        "\n::error::ADB command timed out after "
         + str(timeout_seconds)
         + " seconds: "
         + " ".join(command)
-        + "\\n"
+        + "\n"
     )
     raise SystemExit(124)
 
-if output:
-    sys.stdout.write(output)
-raise SystemExit(process.returncode)
+raise SystemExit(return_code)
 PY_ADB
 }
 
@@ -213,16 +220,37 @@ if [[ -z "$TEST_APK" || ! -s "$TEST_APK" ]]; then
   exit 1
 fi
 
-echo "Installing production application APK: $APP_APK"
-adb -s "$SERIAL" install -r -t "$APP_APK"
+install_apk() {
+  local apk_path="$1"
+  local apk_label="$2"
+  local install_status=0
+
+  echo "Installing $apk_label APK with adb --no-streaming: $apk_path"
+  echo "APK size: $(wc -c < "$apk_path" | tr -d ' ') bytes"
+  adb -s "$SERIAL" install -r -t "$apk_path" || install_status=$?
+
+  if [[ "$install_status" != "0" ]]; then
+    echo "::error::$apk_label APK installation failed (exit $install_status). Android diagnostics follow."
+    echo "--- Emulator package-manager / dexopt log ---"
+    adb -s "$SERIAL" logcat -d -t 3000 2>/dev/null |
+      grep -Ei 'PackageManager|PackageInstaller|installd|dex2oat|artd|vold|FATAL EXCEPTION|fatal|exception|denied|no space' |
+      tail -n 250 || true
+    echo "--- Device storage ---"
+    adb -s "$SERIAL" shell df -h /data || true
+    echo "--- Package installer state ---"
+    adb -s "$SERIAL" shell dumpsys package 2>/dev/null | tail -n 120 || true
+    return "$install_status"
+  fi
+}
+
+install_apk "$APP_APK" "Production application"
 if ! adb -s "$SERIAL" shell pm path "$APP_PACKAGE" | grep -q '^package:'; then
   echo "::error::Production application package was not installed: $APP_PACKAGE"
   adb -s "$SERIAL" shell pm list packages | grep -F "$APP_PACKAGE" || true
   exit 1
 fi
 
-echo "Installing career instrumentation APK: $TEST_APK"
-adb -s "$SERIAL" install -r -t "$TEST_APK"
+install_apk "$TEST_APK" "Career instrumentation"
 
 # Resolve the installed instrumentation component from Package Manager.
 # aapt dump badging does not consistently expose the runner on all Android build-tools versions.
