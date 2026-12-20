@@ -149,7 +149,7 @@ assert(coldRestorePolling.includes("__JS_CALLBACK_TIMEOUT__") &&
 // synchronously during every launch.
 const nativeCodecSource = ["tfCareerNativeEncode", "tfCareerNativeDecode"]
   .map(name => extractFunction(app, name)).join("\n");
-const readSource = nativeCodecSource + "\n" + extractFunction(app, "tfCareerStorageRead");
+assert(readSource.includes("function tfCareerStorageReadCandidates()"),\n  "The storage read fixture must exercise the production multi-source fallback path.");\nconst readSource = nativeCodecSource + "\n" + extractFunction(app, "tfCareerStorageReadCandidates") + "\n" + extractFunction(app, "tfCareerStorageRead");
 function utf16LeBase64(value) {
   const bytes = Buffer.alloc(value.length * 2);
   for (let index = 0; index < value.length; index += 1) {
