@@ -271,19 +271,22 @@ class TacticForgeCareerStorageInstrumentedTest {{
                     loadProgress = webView.progress
                     webViewAttached = webView.isAttachedToWindow
                 }}
-                if (loadProgress >= 100 && webViewAttached) break
+                if (nativeUrl.startsWith("file:///android_asset/") && webViewAttached) break
                 SystemClock.sleep(250)
             }}
             assertTrue(
-                "The production WebView did not finish its initial navigation before the bridge probe. " +
+                "The production WebView did not attach its initial asset page before the bridge probe. " +
                     "URL: " + nativeUrl + "; progress: " + loadProgress +
                     "; attached: " + webViewAttached,
-                loadProgress >= 100 && webViewAttached
+                nativeUrl.startsWith("file:///android_asset/") && webViewAttached
             )
 
+            // A WebView can remain at progress 70 while a large local game script is executing.
+            // That does not mean the JavascriptInterface is unavailable. Probe the actual bridge
+            // with a bounded callback instead of requiring a 100% page-load progress event.
             val bridgeProbe = "(function(){{var b=window.TFNativeStorage;return b && typeof b.saveCareer==='function' && typeof b.loadCareer==='function' ? 1 : 0;}})()"
-            val readyStatus = evaluateOrNull(instrumentation, webView, bridgeProbe, 60)
-                ?: "__JS_CALLBACK_TIMEOUT_AFTER_60_SECONDS__"
+            val readyStatus = evaluateOrNull(instrumentation, webView, bridgeProbe, 90)
+                ?: "__JS_CALLBACK_TIMEOUT_AFTER_90_SECONDS__"
             val bridgeReady = readyStatus == "1"
             val bridgeDiagnostics = evaluateOrNull(instrumentation, webView,
                 "(function(){{var b=window.TFNativeStorage;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof window.TFGame;}})()",
