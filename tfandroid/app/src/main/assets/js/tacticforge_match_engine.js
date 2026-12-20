@@ -1792,6 +1792,44 @@
 
   MatchEngine.prototype.goalkeeperAIversion = "0.1.0-aware-positioning-and-sweeping";
 
+  MatchEngine.prototype.getFirstTouchProfile = function (player, action) {
+    if (!player) return { quality: 25, pressure: 1, heavyTouchChance: 0.24, outcome: "heavy" };
+    var pass = action || {};
+    var receivePoint = pass.to || this.ball;
+    var nearestOpponent = this.players.filter(function (candidate) {
+      return candidate.side !== player.side && candidate.role !== "GK";
+    }).reduce(function (nearest, opponent) {
+      return Math.min(nearest, Math.hypot(opponent.x - receivePoint.x, opponent.y - receivePoint.y));
+    }, 999);
+    var pressure = clamp((72 - nearestOpponent) / 72, 0, 1);
+    var passType = String(pass.passType || "short");
+    var touchSkill = (Number(player.firstTouch) || 25) * 0.54 +
+      (Number(player.technique) || 25) * 0.18 +
+      (Number(player.balance) || 25) * 0.10 +
+      (Number(player.decisions) || 25) * 0.10 +
+      (Number(player.composure) || 25) * 0.08;
+    var difficulty = passType === "cross" ? 11 :
+      (passType === "diagonal" || passType === "switch" ? 7 :
+        (passType === "through" ? 4 : 0));
+    if (pass.from && receivePoint) {
+      var deliveryDistance = Math.hypot(receivePoint.x - pass.from.x, receivePoint.y - pass.from.y);
+      if (deliveryDistance > this.pitchWidth * 0.30) difficulty += 3;
+    }
+    var quality = clamp(touchSkill - pressure * 17 - difficulty, 25, 100);
+    var heavyTouchChance = clamp(0.035 + (62 - quality) * 0.0024 +
+      pressure * 0.11 + (passType === "cross" ? 0.025 : 0), 0.02, 0.24);
+    var outcome = quality >= 80 && pressure <= 0.28 && passType !== "cross"
+      ? "oriented" : "clean";
+    return {
+      quality: quality,
+      pressure: pressure,
+      nearestOpponentDistance: nearestOpponent,
+      heavyTouchChance: heavyTouchChance,
+      outcome: outcome
+    };
+  };
+  MatchEngine.prototype.firstTouchAIversion = "0.1.0-pressure-aware-control";
+
 
   function tfDefaultRoleForSlot(slot) {
     var defaults = {GK:"Sweeper Keeper (Support)",LB:"Wing-Back (Support)",RB:"Wing-Back (Support)",LWB:"Wing-Back (Attack)",RWB:"Wing-Back (Support)",LCB:"Ball-Playing Defender",CB:"Central Defender",RCB:"Central Defender",DM:"Anchor",DM1:"Deep-Lying Playmaker",DM2:"Defensive Midfielder (Defend)",CDM:"Anchor",LCM:"Box-to-Box Midfielder",RCM:"Advanced Playmaker",CM:"Central Midfielder",CAM:"Attacking Midfielder",LM:"Winger (Support)",RM:"Winger (Attack)",LW:"Inside Forward",RW:"Winger (Attack)",LAM:"Inside Forward",RAM:"Attacking Midfielder",ST:"Advanced Forward",ST1:"Advanced Forward",ST2:"Target Forward",LST:"Advanced Forward",RST:"Target Forward"};
@@ -2255,6 +2293,10 @@
       (defender.workRate * 0.07) +
       (defender.balance * 0.06);
     var pressureModifier = clamp(((Number(pressureDistance) || 42) - 42) * 0.0012, -0.035, 0.035);
+    var attackerStamina = clamp((Number(carrier.stamina) || 70) / 100, 0.25, 1);
+    var defenderStamina = clamp((Number(defender.stamina) || 70) / 100, 0.25, 1);
+    attacking *= 0.88 + attackerStamina * 0.12;
+    defending *= 0.90 + defenderStamina * 0.10;
     var successChance = clamp(0.555 + (attacking - defending) * 0.0068 + pressureModifier, 0.18, 0.86);
     var moveName = "Финт корпусом";
     if (carrier.dribbling >= 88 && carrier.technique >= 86 && carrier.flair >= 86) {
@@ -2276,6 +2318,19 @@
       moveName = "Резкий рывок";
     }
 
+    var moveProfiles = {
+      "Эластико": { forward: 1.20, lateral: 0.76, escapeBonus: 10, success: 0.025, burst: 1.12 },
+      "Марсельская рулетка": { forward: 0.94, lateral: 1.28, escapeBonus: 20, success: 0.030, burst: 1.04 },
+      "Финт Кройфа": { forward: 0.82, lateral: 1.42, escapeBonus: 26, success: 0.018, burst: 1.02, reverseEscape: true },
+      "Двойной степовер": { forward: 1.12, lateral: 0.90, escapeBonus: 15, success: 0.012, burst: 1.10 },
+      "Рулетка": { forward: 0.98, lateral: 1.20, escapeBonus: 18, success: 0.022, burst: 1.06 },
+      "Степовер": { forward: 1.15, lateral: 0.94, escapeBonus: 13, success: 0.010, burst: 1.13 },
+      "Ложный замах": { forward: 0.88, lateral: 1.30, escapeBonus: 22, success: 0.008, burst: 1.01 },
+      "Резкий рывок": { forward: 1.32, lateral: 0.70, escapeBonus: 8, success: 0.006, burst: 1.18 },
+      "Финт корпусом": { forward: 1.00, lateral: 1.04, escapeBonus: 12, success: 0, burst: 1.05 }
+    };
+    var moveProfile = moveProfiles[moveName] || moveProfiles["Финт корпусом"];
+    successChance = clamp(successChance + moveProfile.success, 0.18, 0.88);
     var direction = carrier.side === "home" ? 1 : -1;
     var dribbleGoal = this.getGoalCenter(carrier.side);
     var goalwardDistance = direction * (dribbleGoal.x - carrier.x);
@@ -2284,8 +2339,10 @@
     var boxEntryApproach = goalwardDistance > penaltyBoxDepth * 0.55 &&
       goalwardDistance <= this.pitchWidth * 0.40 &&
       Math.abs(carrier.y - dribbleGoal.y) <= this.pitchHeight * 0.46;
-    var forwardDistance = clamp(31 + (carrier.acceleration - 55) * 0.28, 27, 46);
-    var lateralDistance = clamp(27 + (carrier.agility - 55) * 0.22, 24, 40);
+    var forwardDistance = clamp((31 + (carrier.acceleration - 55) * 0.28) *
+      moveProfile.forward, 24, 58);
+    var lateralDistance = clamp((27 + (carrier.agility - 55) * 0.22) *
+      moveProfile.lateral, 20, 52);
     var targetX = clamp(carrier.x + direction * forwardDistance *
       (boxEntryApproach ? 1.20 : 1),
       this.padX + 18, this.padX + this.pitchWidth - 18);
@@ -2302,6 +2359,7 @@
     var bestY = candidates[0];
     var bestSpace = -Infinity;
     var escapeSide = defender.y > carrier.y ? -1 : 1;
+    if (moveProfile.reverseEscape) escapeSide *= -1;
     for (var i = 0; i < candidates.length; i += 1) {
       var candidatePoint = { x: targetX, y: candidates[i] };
       var nearestSpace = this.players.filter(function (player) {
@@ -2312,7 +2370,7 @@
       var boundarySpace = Math.min(candidates[i] - this.padY,
         this.padY + this.pitchHeight - candidates[i]);
       var moveSide = candidates[i] < carrier.y ? -1 : 1;
-      var escapeBonus = moveSide === escapeSide ? 18 : 0;
+      var escapeBonus = moveSide === escapeSide ? 18 + moveProfile.escapeBonus : 0;
       var laneScore = nearestSpace + boundarySpace * 0.12 + escapeBonus;
       if (boxEntryApproach) {
         var currentOutsideBox = Math.max(0,
@@ -2345,7 +2403,8 @@
       carrier.dribbleMovesCompleted = (carrier.dribbleMovesCompleted || 0) + 1;
       carrier.dribbleTargetX = to.x;
       carrier.dribbleTargetY = to.y;
-      carrier.dribbleBurstUntil = this.matchSeconds + clamp(7.5 + carrier.acceleration * 0.025, 8, 10);
+      carrier.dribbleBurstUntil = this.matchSeconds +
+        clamp((7.5 + carrier.acceleration * 0.025) * moveProfile.burst, 8, 12);
       carrier.targetX = to.x;
       carrier.targetY = to.y;
       this.ball.x = from.x;
@@ -2482,6 +2541,56 @@
         this.recordEvent(this.getMinute() + "' Перехват: " + interceptor.name);
         return;
       }
+    }
+
+    var firstTouch = this.getFirstTouchProfile(intended, action);
+    if (Math.random() < firstTouch.heavyTouchChance) {
+      var incomingX = passTo.x - passFrom.x;
+      var incomingY = passTo.y - passFrom.y;
+      var incomingLength = Math.hypot(incomingX, incomingY) || 1;
+      var nearestPressure = this.players.filter(function (candidate) {
+        return candidate.side !== intended.side && candidate.role !== "GK";
+      }).reduce(function (best, candidate) {
+        var distance = Math.hypot(candidate.x - passTo.x, candidate.y - passTo.y);
+        return !best || distance < best.distance ? { player: candidate, distance: distance } : best;
+      }, null);
+      var looseX = passTo.x + incomingX / incomingLength * 12;
+      var looseY = passTo.y + incomingY / incomingLength * 12;
+      if (nearestPressure && nearestPressure.distance < 72) {
+        var awayX = passTo.x - nearestPressure.player.x;
+        var awayY = passTo.y - nearestPressure.player.y;
+        var awayLength = Math.hypot(awayX, awayY) || 1;
+        looseX += awayX / awayLength * 10;
+        looseY += awayY / awayLength * 10;
+      }
+      this.ball.x = clamp(looseX, this.padX + 16, this.padX + this.pitchWidth - 16);
+      this.ball.y = clamp(looseY, this.padY + 16, this.padY + this.pitchHeight - 16);
+      this.ball.ownerId = null;
+      this.ball.passToId = null;
+      this.dribbleTimer = 0;
+      this.actionCooldown = 0.16;
+      this.recordEvent(this.getMinute() + "' Тяжёлый приём: " + intended.name +
+        " не смог обработать передачу под давлением.");
+      return;
+    }
+    if (firstTouch.outcome === "oriented") {
+      var attackDirection = intended.side === "home" ? 1 : -1;
+      var touchLead = clamp((firstTouch.quality - 74) * 0.52, 4, 16);
+      var nearestOpponent = this.players.filter(function (candidate) {
+        return candidate.side !== intended.side && candidate.role !== "GK";
+      }).reduce(function (best, candidate) {
+        var distance = Math.hypot(candidate.x - passTo.x, candidate.y - passTo.y);
+        return !best || distance < best.distance ? { player: candidate, distance: distance } : best;
+      }, null);
+      var touchY = intended.y;
+      if (nearestOpponent && nearestOpponent.distance < 86) {
+        touchY += (intended.y <= nearestOpponent.player.y ? -1 : 1) *
+          clamp((firstTouch.quality - 70) * 0.20, 2, 9);
+      }
+      intended.targetX = clamp(intended.x + attackDirection * touchLead,
+        this.padX + 18, this.padX + this.pitchWidth - 18);
+      intended.targetY = clamp(touchY, this.padY + 18, this.padY + this.pitchHeight - 18);
+      intended.firstTouchControlUntil = this.matchSeconds + 3.5;
     }
     this.ball.ownerId = intended.id;
     this.dribbleTimer = 0;

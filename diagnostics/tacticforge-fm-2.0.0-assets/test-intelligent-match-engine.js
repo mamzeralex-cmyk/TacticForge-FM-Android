@@ -346,6 +346,122 @@ assert.equal(attackerRaceProbe.tryGoalkeeperInterception(), false,
 assert.notEqual(attackerRaceProbe.ball.ownerId, raceKeeper.id,
   'A goalkeeper without the race advantage must not take possession.');
 
+// Point 4: feint technique changes the exit lane and first-touch quality changes reception.
+assert.equal(typeof Engine.prototype.getFirstTouchProfile, 'function',
+  'The first-touch quality helper must be available.');
+assert.equal(Engine.prototype.firstTouchAIversion, '0.1.0-pressure-aware-control',
+  'The first-touch AI version marker is missing.');
+
+function makeFeintProbe(name, attrs) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homePlayers: team(name + ' Home', 78),
+    awayPlayers: team(name + ' Away', 74)
+  });
+  const carrier = probe.players.find((player) => player.side === 'home' && player.role === 'LW');
+  const defender = probe.players.find((player) => player.side === 'away' && player.role === 'RB');
+  Object.assign(carrier, attrs);
+  carrier.x = probe.padX + probe.pitchWidth * 0.54;
+  carrier.y = probe.height / 2;
+  defender.x = carrier.x + 54;
+  defender.y = carrier.y + 14;
+  probe.ball.ownerId = carrier.id;
+  probe.ball.x = carrier.x;
+  probe.ball.y = carrier.y;
+  probe.attemptDribbleMove(carrier, defender, 60);
+  return { move: probe.lastEvent, x: carrier.dribbleTargetX, y: carrier.dribbleTargetY };
+}
+const elasticoExit = makeFeintProbe('Elastico', {
+  dribbling:94,technique:92,flair:90,agility:88,acceleration:86,balance:88,decisions:84
+});
+const rouletteExit = makeFeintProbe('Roulette', {
+  dribbling:76,technique:85,flair:84,agility:95,acceleration:78,balance:86,decisions:82
+});
+const cruyffExit = makeFeintProbe('Cruyff', {
+  dribbling:80,technique:90,flair:80,agility:82,acceleration:77,balance:84,decisions:86
+});
+assert(elasticoExit.move.includes('Эластико'), 'Elite ball control should select the elastico.');
+assert(rouletteExit.move.includes('Марсельская рулетка'), 'Elite agility should select the roulette.');
+assert(cruyffExit.move.includes('Финт Кройфа'), 'Technique and decisions should select the Cruyff turn.');
+assert(Math.hypot(elasticoExit.x - rouletteExit.x, elasticoExit.y - rouletteExit.y) > 4,
+  'Elastico and roulette must create visibly different exit vectors.');
+assert(Math.hypot(cruyffExit.x - rouletteExit.x, cruyffExit.y - rouletteExit.y) > 4,
+  'The Cruyff turn and roulette must create visibly different exit vectors.');
+
+const touchProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Touch Home', 78),
+  awayPlayers: team('Touch Away', 74)
+});
+const touchReceiver = touchProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const touchPasser = touchProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+touchReceiver.x = touchProbe.padX + touchProbe.pitchWidth * 0.52;
+touchReceiver.y = touchProbe.height / 2;
+const eliteTouch = touchProbe.getFirstTouchProfile(touchReceiver, {
+  passType:'through',from:{x:touchReceiver.x-160,y:touchReceiver.y},to:{x:touchReceiver.x,y:touchReceiver.y}
+});
+const weakTouchReceiver = Object.assign({}, touchReceiver, {
+  firstTouch:25,technique:25,balance:25,decisions:25,composure:25
+});
+const weakTouch = touchProbe.getFirstTouchProfile(weakTouchReceiver, {
+  passType:'cross',from:{x:touchReceiver.x-260,y:touchReceiver.y},to:{x:touchReceiver.x,y:touchReceiver.y}
+});
+assert(eliteTouch.quality > weakTouch.quality,
+  'Elite first-touch technique must produce a cleaner reception profile than a weak receiver.');
+assert(weakTouch.heavyTouchChance > eliteTouch.heavyTouchChance,
+  'A weak first touch under pressure or on a difficult delivery must be more likely to spill the ball.');
+
+const heavyTouchProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Heavy Touch Home', 78),
+  awayPlayers: team('Heavy Touch Away', 74)
+});
+const heavyReceiver = heavyTouchProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const heavyPasser = heavyTouchProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+const pressureDefender = heavyTouchProbe.players.find((player) => player.side === 'away' && player.role === 'CB');
+heavyReceiver.x = heavyTouchProbe.padX + heavyTouchProbe.pitchWidth * 0.52;
+heavyReceiver.y = heavyTouchProbe.height / 2;
+Object.assign(heavyReceiver, {firstTouch:25,technique:25,balance:25,decisions:25,composure:25});
+pressureDefender.x = heavyReceiver.x;
+pressureDefender.y = heavyReceiver.y + 48;
+heavyTouchProbe.ball.passToId = heavyReceiver.id;
+heavyTouchProbe.ball.x = heavyReceiver.x;
+heavyTouchProbe.ball.y = heavyReceiver.y;
+heavyTouchProbe.pendingAction = {
+  type:'pass',passer:heavyPasser,target:heavyReceiver,
+  passType:'cross',from:{x:heavyReceiver.x-240,y:heavyReceiver.y},
+  to:{x:heavyReceiver.x,y:heavyReceiver.y}
+};
+const originalRandomForTouch = stableMath.random;
+stableMath.random = () => 0.01;
+heavyTouchProbe.resolveBallArrival();
+stableMath.random = originalRandomForTouch;
+assert.equal(heavyTouchProbe.ball.ownerId, null,
+  'A weak receiver under pressure must sometimes lose control after a difficult first touch.');
+assert(heavyTouchProbe.lastEvent.includes('Тяжёлый приём'),
+  'A heavy first touch should be recorded as a distinct match event.');
+
+const cleanTouchProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Clean Touch Home', 78),
+  awayPlayers: team('Clean Touch Away', 74)
+});
+const cleanReceiver = cleanTouchProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const cleanPasser = cleanTouchProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+cleanReceiver.x = cleanTouchProbe.padX + cleanTouchProbe.pitchWidth * 0.50;
+cleanReceiver.y = cleanTouchProbe.height / 2;
+cleanTouchProbe.pendingAction = {
+  type:'pass',passer:cleanPasser,target:cleanReceiver,
+  passType:'through',from:{x:cleanReceiver.x-150,y:cleanReceiver.y},
+  to:{x:cleanReceiver.x,y:cleanReceiver.y}
+};
+cleanTouchProbe.ball.passToId = cleanReceiver.id;
+cleanTouchProbe.ball.x = cleanReceiver.x;
+cleanTouchProbe.ball.y = cleanReceiver.y;
+cleanTouchProbe.resolveBallArrival();
+assert.equal(cleanTouchProbe.ball.ownerId, cleanReceiver.id,
+  'A clean first touch must preserve possession for the intended receiver.');
+
 const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');
 const away = engine.players.filter((player) => player.side === 'away');
