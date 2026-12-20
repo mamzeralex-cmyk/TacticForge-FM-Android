@@ -69,7 +69,7 @@ assert.equal(restored.schedule["league-a"][0].played,true,"Restoring a career mu
 assert.equal(restored.schedule["league-a"][0].homeGoals,2);
 assert.equal(restored.schedule["league-a"][0].awayGoals,1);
 
-const storageNames=["tfCareerNativeEncode","tfCareerNativeDecode","tfCareerStorageRead","tfCareerStorageWrite","tfCareerStorageRemove"];
+const storageNames=["tfCareerNativeEncode","tfCareerNativeDecode","tfCareerStorageRead","tfCareerStorageReadCandidates","tfCareerStorageWrite","tfCareerStorageRemove"];
 const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\n");
 const saveFn=extractFunction(app,"save");
 const safeLoadFn=extractFunction(app,"safeLoad");
@@ -140,6 +140,71 @@ vm.runInContext(storageSource+"\n"+saveFn+"\n"+safeLoadFn+"\nglobalThis.saveCare
 assert.equal(browserContext.restoreCareer().date,"2026-08-22","Browser localStorage fallback must remain readable.");
 assert.equal(browserContext.saveCareer(),true,"Browser-only fallback should continue to save.");
 assert.equal(browserStore.get("tacticforge_career_v2"),stored,"Browser-only storage must retain exact compressed content.");
+
+// A damaged Android primary record must not hide a valid browser backup.
+const corruptedPrimaryWindow={TFNativeStorage:{
+ loadCareer(){return codec.tfCareerNativeEncode("{broken-primary-save");},
+ loadLegacyCareer(){return null;}
+}};
+const browserBackupStore=new Map([["tacticforge_career_v2",stored]]);
+const browserFallbackContext=vm.createContext({
+ KEY:"tacticforge_career_v2",state,window:corruptedPrimaryWindow,
+ localStorage:createLocalStorage(browserBackupStore),btoa,atob,
+ tfCareerNativeDecode:codec.tfCareerNativeDecode,tfCareerUnpackSave:codec.tfCareerUnpackSave,
+ tfCareerStorageReadCandidates:undefined,
+ clubById:new Map([["club-1",{}]]),
+ ensureClubManagerData(){},ensureWorldClubData(){},ensureLeagueScheduleState(){},
+ ensureNationalCupState(){},ensureContinentalCupState(){},
+ makeInitial(){return{freshCareer:true};},JSON,console
+});
+vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",browserFallbackContext);
+const browserFallbackCareer=browserFallbackContext.restoreCareer();
+assert.equal(browserFallbackCareer.date,"2026-08-22","A broken native primary must fall back to a valid browser career.");
+assert.equal(corruptedPrimaryWindow.TFCareerRestoreSource,"browser","The selected fallback source must be diagnosed.");
+assert.equal(corruptedPrimaryWindow.TFCareerRestoreFailed,false,"A valid fallback must clear the restore-failed lock.");
+assert.equal(corruptedPrimaryWindow.TFCareerNeedsMigrationSave,true,"A fallback career must be rewritten to the primary native store.");
+
+// A damaged v3 primary must also fall back to the untouched native v2 copy.
+const validLegacyEncoded=codec.tfCareerNativeEncode(stored);
+const nativeLegacyWindow={TFNativeStorage:{
+ loadCareer(){return codec.tfCareerNativeEncode("{broken-v3-primary");},
+ loadLegacyCareer(){return validLegacyEncoded;}
+}};
+const nativeLegacyContext=vm.createContext({
+ KEY:"tacticforge_career_v2",state,window:nativeLegacyWindow,
+ localStorage:{getItem(){throw new Error("browser storage unavailable");}},
+ btoa,atob,tfCareerNativeDecode:codec.tfCareerNativeDecode,
+ tfCareerUnpackSave:codec.tfCareerUnpackSave,
+ clubById:new Map([["club-1",{}]]),
+ ensureClubManagerData(){},ensureWorldClubData(){},ensureLeagueScheduleState(){},
+ ensureNationalCupState(){},ensureContinentalCupState(){},
+ makeInitial(){return{freshCareer:true};},JSON,console
+});
+vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",nativeLegacyContext);
+const nativeLegacyCareer=nativeLegacyContext.restoreCareer();
+assert.equal(nativeLegacyCareer.date,"2026-08-22","A damaged v3 record must not hide a valid legacy Android copy.");
+assert.equal(nativeLegacyWindow.TFCareerRestoreSource,"native-legacy","The legacy native source must be reported.");
+assert.equal(nativeLegacyWindow.TFCareerRestoreFailed,false,"A valid legacy copy must unlock saving.");
+
+// If every available copy is invalid, preserve the fail-safe write lock.
+const allBrokenWindow={TFNativeStorage:{
+ loadCareer(){return codec.tfCareerNativeEncode("{broken-v3");},
+ loadLegacyCareer(){return codec.tfCareerNativeEncode("{broken-v2");;}
+}};
+const allBrokenContext=vm.createContext({
+ KEY:"tacticforge_career_v2",state,window:allBrokenWindow,
+ localStorage:{getItem(){return "{broken-browser";}},
+ btoa,atob,tfCareerNativeDecode:codec.tfCareerNativeDecode,
+ tfCareerUnpackSave:codec.tfCareerUnpackSave,
+ clubById:new Map([["club-1",{}]]),
+ ensureClubManagerData(){},ensureWorldClubData(){},ensureLeagueScheduleState(){},
+ ensureNationalCupState(){},ensureContinentalCupState(){},
+ makeInitial(){return{freshCareer:true};},JSON,console
+});
+vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",allBrokenContext);
+assert.equal(allBrokenContext.restoreCareer().freshCareer,true,"All-invalid candidates must not be loaded as a career.");
+assert.equal(allBrokenWindow.TFCareerRestoreFailed,true,"All-invalid candidates must continue to block destructive overwrite.");
+assert.match(allBrokenWindow.TFCareerRestoreError,/native-legacy.*json-parse/,"The final restore diagnostics must identify the failing source and stage.");
 
 // A broken Android bridge must report an explicit failure instead of claiming success.
 const brokenBridge={loadCareer(){return null;},saveCareer(){return "ERR_WRITE";}};
