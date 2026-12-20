@@ -85,11 +85,19 @@ assert.notEqual(
 assert.equal(matchPlayers[8].role, "LW", "The 2D engine role must remain position-aware.");
 assert.equal(matchPlayers[8].tacticalRole, "Inside Forward", "The selected FM role label must be retained.");
 
-const opponentStart = source.indexOf("function buildCareerOpponentMatchPlayers(");
-const opponentEnd = source.indexOf("function positionList(player)", opponentStart);
-assert(opponentStart >= 0 && opponentEnd > opponentStart, "The opponent XI builder must remain available.");
-const opponentBuilder = source.slice(opponentStart, opponentEnd);
-for (const field of ["attributes.offTheBall", "attributes.acceleration", "attributes.agility", "attributes.balance", "attributes.anticipation"]) {
-  assert(opponentBuilder.includes(field), "The opponent player builder must import " + field + ".");
+const correctedMappings = {
+  offBall: "attributes.offTheBall",
+  acceleration: "attributes.acceleration",
+  agility: "attributes.agility",
+  balance: "attributes.balance",
+  anticipation: "attributes.anticipation"
+};
+for (const [engineField, careerField] of Object.entries(correctedMappings)) {
+  const marker = engineField + ": tfCareerMatchAttribute(player, " + careerField + ", rating),";
+  assert.equal(
+    source.split(marker).length - 1,
+    2,
+    "Both the managed XI and opponent XI builders must import " + careerField + "."
+  );
 }
 console.log("MATCH PLAYER ATTRIBUTE BRIDGE PASSED: managed XI and opponent XI import distinct player skills.");
