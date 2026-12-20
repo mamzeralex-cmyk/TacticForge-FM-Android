@@ -3938,7 +3938,7 @@
             : (type === "corner" ? this.getCornerDeliveryScore(b)
               : (Number(b.passing) || 0) * 0.72 + (Number(b.vision) || 0) * 0.28));
         return scoreB - scoreA;
-      });
+      }.bind(this));
       taker = candidates[0];
     }
     var top = this.padY, bottom = this.padY + this.pitchHeight;
