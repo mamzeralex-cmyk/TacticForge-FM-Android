@@ -275,22 +275,29 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 nativeUrl.startsWith("file:///android_asset/") && webViewAttached
             )
 
-            // A WebView can remain at progress 70 while a large local game script is executing.
-            // That does not mean the JavascriptInterface is unavailable. Probe the actual bridge
-            // with a bounded callback instead of requiring a 100% page-load progress event.
-            val bridgeProbe = "(function(){{var b=window.TFNativeStorage;return b && typeof b.saveCareer==='function' && typeof b.loadCareer==='function' ? 1 : 0;}})()"
-            val readyStatus = evaluateOrNull(instrumentation, webView, bridgeProbe, 90)
-                ?: "__JS_CALLBACK_TIMEOUT_AFTER_90_SECONDS__"
-            val bridgeReady = readyStatus == "1"
+            // The game API is exported before the deferred renderAll() timer runs.
+            // Wait for that expensive first render to finish before sending a large JS-to-native
+            // payload, otherwise evaluateJavascript can queue behind renderAll() and time out.
+            val startupReadyDeadline = SystemClock.elapsedRealtime() + 180000
+            var startupReady = false
+            var lastStartupProbe = "not-started"
+            while (SystemClock.elapsedRealtime() < startupReadyDeadline && !startupReady) {{
+                val probe = evaluateOrNull(instrumentation, webView,
+                    "(function(){{var g=window.TFGame;var b=window.TFNativeStorage;return document.readyState!=='loading' && window.TFGameReady===true && window.TFCareerInitialRenderReady===true && g && g.state && typeof g.save==='function' && b && typeof b.saveCareer==='function' && typeof b.loadCareer==='function' ? 1 : 0;}})()",
+                    8)
+                lastStartupProbe = probe ?: "__JS_CALLBACK_TIMEOUT__"
+                startupReady = probe == "1"
+                if (!startupReady) SystemClock.sleep(500)
+            }}
             val bridgeDiagnostics = evaluateOrNull(instrumentation, webView,
-                "(function(){{var b=window.TFNativeStorage;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof window.TFGame;}})()",
-                10) ?: "JavaScript diagnostic callback did not return within 10 seconds."
+                "(function(){{var b=window.TFNativeStorage;var g=window.TFGame;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof g+';gameReady='+(window.TFGameReady===true)+';initialRenderReady='+(window.TFCareerInitialRenderReady===true)+';startup='+JSON.stringify(window.TFStartupDiagnostics||{{}})+';startupError='+String(window.TFStartupError||'');}})()",
+                10) ?: "JavaScript startup diagnostic callback did not return within 10 seconds."
             assertTrue(
-                "The production WebView did not expose the native career bridge. Last probe: " +
-                    readyStatus + "; page diagnostics: " + bridgeDiagnostics +
+                "The production game did not finish its deferred initial render and expose the native career bridge within 180 seconds. " +
+                    "Last startup probe: " + lastStartupProbe + "; page diagnostics: " + bridgeDiagnostics +
                     "; native URL: " + nativeUrl + "; load progress: " + loadProgress +
                     "; attached: " + webViewAttached,
-                bridgeReady
+                startupReady
             )
 
             // Include byte-valued characters, XML-illegal controls and isolated UTF-16 surrogates.
@@ -313,7 +320,9 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 "function dec(s){{var b=atob(s),o='';if(b.length%2)return null;for(var i=0;i<b.length;i+=2)o+=String.fromCharCode(b.charCodeAt(i)|(b.charCodeAt(i+1)<<8));return o;}}" +
                 "var e=enc(p),s=TFNativeStorage.saveCareer(e);" +
                 "return s===\\"OK\\" && dec(TFNativeStorage.loadCareer())===p;}})()"
-            val result = evaluate(instrumentation, webView, script)
+            val result = evaluateOrNull(instrumentation, webView, script, 90)
+            assertTrue("Production WebView JavaScript evaluation timed out after 90 seconds while verifying the UTF-16 career bridge.",
+                result != null)
             assertEquals("The production JavascriptInterface must save and read the exact UTF-16 payload.",
                 "true", result)
 
@@ -348,7 +357,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         var lastReadyProbe = "not-started"
         while (System.currentTimeMillis() < readyDeadline && !ready) {{
             val probe = evaluateOrNull(instrumentation, webView,
-                "(function(){{var g=window.TFGame;return document.readyState!=='loading' && window.TFGameReady===true && g && g.state && typeof g.selfTest==='function' && typeof g.save==='function' && g.getWorld && g.getWorld().clubs.length>0 && window.TFSettingsReady===true && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()",
+                "(function(){{var g=window.TFGame;return document.readyState!=='loading' && window.TFGameReady===true && window.TFCareerInitialRenderReady===true && g && g.state && typeof g.selfTest==='function' && typeof g.save==='function' && g.getWorld && g.getWorld().clubs.length>0 && window.TFSettingsReady===true && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()",
                 8)
             lastReadyProbe = probe ?: "__JS_CALLBACK_TIMEOUT__"
             ready = probe == "1"
@@ -408,14 +417,14 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 pageProgress = webView.progress
                 webViewAttached = webView.isAttachedToWindow
             }}
-            if (pageProgress >= 100 && webViewAttached) break
+            if (pageUrl.startsWith("file:///android_asset/") && webViewAttached) break
             SystemClock.sleep(250)
         }}
         assertTrue(
-            "The cold-start WebView did not finish its initial navigation before career restoration. " +
+            "The cold-start WebView did not attach its initial asset page before career restoration. " +
                 "URL: " + pageUrl + "; progress: " + pageProgress +
                 "; attached: " + webViewAttached,
-            pageProgress >= 100 && webViewAttached
+            pageUrl.startsWith("file:///android_asset/") && webViewAttached
         )
 
         // Do not block on a synchronous 30-second JS call while the game is still
@@ -425,7 +434,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         var lastStartupProbe = "not-started"
         while (SystemClock.elapsedRealtime() < startupDeadline && !gameReady) {{
             val probe = evaluateOrNull(instrumentation, webView,
-                "(function(){{var g=window.TFGame;return document.readyState!=='loading' && window.TFGameReady===true && g && g.state && typeof g.selfTest==='function' && typeof g.save==='function' && g.getWorld && g.getWorld().clubs.length>0 && window.TFSettingsReady===true && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()",
+                "(function(){{var g=window.TFGame;return document.readyState!=='loading' && window.TFGameReady===true && window.TFCareerInitialRenderReady===true && g && g.state && typeof g.selfTest==='function' && typeof g.save==='function' && g.getWorld && g.getWorld().clubs.length>0 && window.TFSettingsReady===true && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()",
                 8)
             lastStartupProbe = probe ?: "__JS_CALLBACK_TIMEOUT__"
             gameReady = probe == "1"
