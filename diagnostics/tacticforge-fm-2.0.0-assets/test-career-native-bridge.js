@@ -480,7 +480,7 @@ assert(storageGenerator.includes("private fun hasAtomicFileArtifacts(fileName: S
 assert(androidIntegrationScript.includes('var clearResult = nativeStorage.clearCareer();') &&
   androidIntegrationScript.includes('remainingCareer != null && remainingCareer !== ""'),
   "New-career reset must validate both the native clear result and a nullable load result.");
-assert(storageGenerator.includes("var clearThroughWebView = evaluateOrNull(instrumentation, webView,") &&
+assert(storageGenerator.includes("val clearThroughWebView = evaluateOrNull(instrumentation, webView,") &&
   storageGenerator.includes("remaining==null ? 1 : 0") &&
   storageGenerator.includes("The production JavascriptInterface must clear and verify the native career."),
   "The real Android WebView instrumentation test must exercise native career deletion.");
