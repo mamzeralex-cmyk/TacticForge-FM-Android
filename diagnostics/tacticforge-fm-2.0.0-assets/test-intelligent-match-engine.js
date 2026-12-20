@@ -1755,6 +1755,198 @@ const cautiousDecision = actionDecisionProbe.getBallActionProfile(actionCarrier,
 assert.equal(cautiousDecision.preferredAction, 'pass',
   'A weaker dribbler under pressure should recycle possession through a clear passing lane.');
 
+// Corner-kick system: delivery taker, set-piece shape, swing, aerial contest, clearances and short routine.
+assert.equal(typeof Engine.prototype.getCornerAerialScore, 'function',
+  'Corner routines must evaluate aerial ability.');
+assert.equal(typeof Engine.prototype.getCornerDeliveryScore, 'function',
+  'Corner takers must be selected by crossing and delivery quality.');
+assert.equal(typeof Engine.prototype.performCornerRestart, 'function',
+  'Corner restarts must have a dedicated execution path.');
+assert.equal(typeof Engine.prototype.resolveCornerArrival, 'function',
+  'Corner arrivals must resolve through a dedicated aerial duel.');
+
+const cornerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Corner Home', 78),
+  awayPlayers: team('Corner Away', 74)
+});
+const cornerCandidates = cornerProbe.players.filter((player) =>
+  player.side === 'home' && player.role !== 'GK');
+cornerCandidates.forEach((player) => {
+  player.crossing = 45;
+  player.heading = 56;
+  player.jumping = 58;
+});
+const cornerDeliverer = cornerCandidates.find((player) => player.role === 'LW');
+cornerDeliverer.crossing = 97;
+cornerDeliverer.passing = 82;
+cornerDeliverer.vision = 86;
+cornerDeliverer.technique = 88;
+const cornerAerialTarget = cornerCandidates.find((player) => player.role === 'ST');
+cornerAerialTarget.heading = 96;
+cornerAerialTarget.jumping = 94;
+cornerAerialTarget.strength = 92;
+cornerAerialTarget.anticipation = 88;
+cornerAerialTarget.positioning = 86;
+const cornerSpot = {
+  x: cornerProbe.padX + cornerProbe.pitchWidth - 8,
+  y: cornerProbe.padY + 8
+};
+assert.equal(cornerProbe.awardRestart('corner', 'home', cornerSpot), true,
+  'A valid home corner must start a restart.');
+assert.equal(cornerProbe.stats.home.corners, 1,
+  'The awarded corner must increment the attacking team corner count.');
+assert.equal(cornerProbe._tfRestart.takerId, cornerDeliverer.id,
+  'The best crosser must take the corner rather than a generic high-passing player.');
+assert.equal(cornerProbe._tfRestart.cornerPlan.primaryTarget.id, cornerAerialTarget.id,
+  'The strongest aerial attacker must be selected as the primary corner target.');
+assert(cornerAerialTarget.x >= cornerProbe.padX + cornerProbe.pitchWidth * 0.75,
+  'The primary aerial target must be positioned inside the attacking penalty area.');
+assert(cornerProbe._tfRestart.cornerPlan.delivery === 'inswing' ||
+  cornerProbe._tfRestart.cornerPlan.delivery === 'outswing',
+  'The corner plan must select a defined delivery direction.');
+
+const awayCornerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Away Corner Home', 78),
+  awayPlayers: team('Away Corner Away', 74)
+});
+awayCornerProbe.tactics.away.instructions = {
+  attack: { cornerRoutine: 'farPost', cornerDelivery: 'inswing' }
+};
+assert.equal(awayCornerProbe.awardRestart('corner', 'away', {
+  x: awayCornerProbe.padX + 8,
+  y: awayCornerProbe.padY + awayCornerProbe.pitchHeight - 8
+}), true, 'An away-side lower-corner restart must be awarded.');
+assert.equal(awayCornerProbe._tfRestart.cornerPlan.routine, 'farPost',
+  'The configured far-post routine must be respected.');
+assert.equal(awayCornerProbe._tfRestart.cornerPlan.delivery, 'inswing',
+  'The configured inswing delivery must be respected.');
+assert(awayCornerProbe._tfRestart.spot.x < awayCornerProbe.padX + awayCornerProbe.pitchWidth * 0.12,
+  'The away corner must be placed at the mirrored attacking goal line.');
+
+const deliveryProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Delivery Home', 78),
+  awayPlayers: team('Delivery Away', 74)
+});
+const deliveryTaker = deliveryProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+deliveryTaker.crossing = 94;
+deliveryProbe.awardRestart('corner', 'home', {
+  x: deliveryProbe.padX + deliveryProbe.pitchWidth - 8,
+  y: deliveryProbe.padY + 8
+}, deliveryTaker.id);
+const deliveryRestart = deliveryProbe._tfRestart;
+assert.equal(deliveryProbe.performCornerRestart(deliveryRestart, deliveryTaker), true,
+  'A direct corner routine must launch successfully.');
+assert.equal(deliveryProbe.pendingAction.type, 'corner',
+  'A direct corner must be distinct from an ordinary pass action.');
+assert.equal(deliveryProbe.pendingAction.cornerPlan.routine, 'nearPost',
+  'The default corner delivery must use a near-post routine.');
+assert.notEqual(deliveryProbe.pendingAction.swing, 0,
+  'A direct corner delivery must carry a curved swing offset.');
+assert(deliveryProbe.ball.arcHeight >= 27,
+  'A direct corner delivery must use an aerial flight arc.');
+assert(deliveryProbe._tfCornerRoutineActive,
+  'The attacking and defending set-piece shape must remain active during the cross.');
+
+const headerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Header Home', 78),
+  awayPlayers: team('Header Away', 74)
+});
+const headerTaker = headerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+const headerWinner = headerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
+const headerOpponent = headerProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'CB');
+Object.assign(headerWinner, {
+  heading: 99,jumping:98,strength:96,anticipation:95,
+  positioning:94,decisions:92,shooting:91,composure:92
+});
+Object.assign(headerOpponent, {
+  heading:28,jumping:30,strength:32,anticipation:35,positioning:34
+});
+const headerPoint = {
+  x: headerProbe.padX + headerProbe.pitchWidth * 0.89,
+  y: headerProbe.height / 2 - headerProbe.goalHalfHeight * 0.6
+};
+headerProbe.pendingAction = {
+  type:'corner',passer:headerTaker,target:headerWinner,
+  from:{x:headerProbe.padX+headerProbe.pitchWidth-8,y:headerProbe.padY+8},
+  to:headerPoint,cornerPlan:{side:'home',direction:1},swing:12
+};
+headerProbe.ball.inFlight = true;
+headerProbe.ball.ownerId = null;
+const originalCornerRandom = stableMath.random;
+stableMath.random = () => 0.01;
+headerProbe.resolveCornerArrival(headerProbe.pendingAction);
+stableMath.random = originalCornerRandom;
+assert.equal(headerProbe.pendingAction && headerProbe.pendingAction.type, 'shot',
+  'A won attacking aerial duel should produce a genuine header attempt.');
+assert.equal(headerProbe.pendingAction && headerProbe.pendingAction._tfHeader, true,
+  'The resulting shot must be marked as a header rather than a generic shot.');
+assert(headerProbe.matchEvents.some((event) => event.type === 'header'),
+  'A header attempt must appear as a distinct match event.');
+
+const clearanceProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Clear Home', 78),
+  awayPlayers: team('Clear Away', 74)
+});
+const clearTaker = clearanceProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+const weakAttacker = clearanceProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
+const strongDefender = clearanceProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'CB');
+Object.assign(weakAttacker, {heading:28,jumping:30,strength:32,anticipation:35,positioning:34});
+Object.assign(strongDefender, {heading:99,jumping:98,strength:96,anticipation:95,positioning:94});
+const clearancePoint = {
+  x: clearanceProbe.padX + clearanceProbe.pitchWidth * 0.89,
+  y: clearanceProbe.height / 2
+};
+clearanceProbe.pendingAction = {
+  type:'corner',passer:clearTaker,target:weakAttacker,
+  from:{x:clearanceProbe.padX+clearanceProbe.pitchWidth-8,y:clearanceProbe.padY+8},
+  to:clearancePoint,cornerPlan:{side:'home',direction:1},swing:12
+};
+clearanceProbe.ball.inFlight = true;
+stableMath.random = () => 0.99;
+clearanceProbe.resolveCornerArrival(clearanceProbe.pendingAction);
+stableMath.random = originalCornerRandom;
+assert.equal(clearanceProbe.ball.ownerId, strongDefender.id,
+  'A defender who wins the aerial contest must gain possession after the clearance.');
+assert(clearanceProbe.matchEvents.some((event) => event.type === 'cornerClearance'),
+  'A defensive clearance must be recorded as its own corner outcome.');
+
+const shortCornerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Short Home', 78),
+  awayPlayers: team('Short Away', 74)
+});
+shortCornerProbe.tactics.home.instructions = {
+  attack: { cornerRoutine:'short', cornerDelivery:'outswing' }
+};
+const shortTaker = shortCornerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+assert.equal(shortCornerProbe.awardRestart('corner','home',{
+  x:shortCornerProbe.padX+shortCornerProbe.pitchWidth-8,
+  y:shortCornerProbe.padY+shortCornerProbe.pitchHeight-8
+},shortTaker.id),true,'A short-corner routine must be awardable.');
+assert.equal(shortCornerProbe._tfRestart.cornerPlan.routine,'short',
+  'The configured short corner routine must be used.');
+assert.equal(shortCornerProbe.performCornerRestart(shortCornerProbe._tfRestart,shortTaker),true,
+  'A short corner must be started by its own restart handler.');
+assert.equal(shortCornerProbe.pendingAction.type,'pass',
+  'A short corner must use a short passing combination rather than a high cross.');
+assert.equal(shortCornerProbe.pendingAction.passType,'shortCorner',
+  'A short corner must be identifiable as a distinct pass type.');
+assert.equal(shortCornerProbe.stats.home.passes,1,
+  'A short-corner combination must count its pass.');
+
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
   players: engine.players.length,

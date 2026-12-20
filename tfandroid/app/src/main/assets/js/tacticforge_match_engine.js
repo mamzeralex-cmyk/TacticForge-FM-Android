@@ -337,7 +337,11 @@
       stamina: normalizeSkillAttribute(incoming.stamina, 82),
       workRate: normalizeSkillAttribute(incoming.workRate, rating),
       strength: normalizeSkillAttribute(incoming.strength, rating),
-      longShots: normalizeSkillAttribute(incoming.longShots, shooting)
+      longShots: normalizeSkillAttribute(incoming.longShots, shooting),
+      crossing: normalizeSkillAttribute(incoming.crossing, passing * 0.72 + rating * 0.28),
+      heading: normalizeSkillAttribute(incoming.heading, rating),
+      jumping: normalizeSkillAttribute(incoming.jumping, rating),
+      preferredFoot: String(incoming.preferredFoot || incoming.foot || "right").toLowerCase()
     };
 
     if (this.ball.ownerId === outgoing.id) this.ball.ownerId = replacement.id;
@@ -467,7 +471,11 @@
           stamina: normalizeSkillAttribute(tpl.stamina, 82),
           workRate: normalizeSkillAttribute(tpl.workRate, rating),
           strength: normalizeSkillAttribute(tpl.strength, rating),
-          longShots: normalizeSkillAttribute(tpl.longShots, shooting)
+          longShots: normalizeSkillAttribute(tpl.longShots, shooting),
+          crossing: normalizeSkillAttribute(tpl.crossing, passing * 0.72 + rating * 0.28),
+          heading: normalizeSkillAttribute(tpl.heading, rating),
+          jumping: normalizeSkillAttribute(tpl.jumping, rating),
+          preferredFoot: String(tpl.preferredFoot || tpl.foot || "right").toLowerCase()
         });
       });
     }
@@ -1588,6 +1596,11 @@
     replacement.workRate = tfSkill(incoming.workRate, oldProfile.workRate);
     replacement.strength = tfSkill(incoming.strength, oldProfile.strength);
     replacement.longShots = tfSkill(incoming.longShots, oldProfile.longShots);
+    replacement.crossing = tfSkill(incoming.crossing, oldProfile.crossing || oldProfile.passing);
+    replacement.heading = tfSkill(incoming.heading, oldProfile.heading || oldProfile.rating);
+    replacement.jumping = tfSkill(incoming.jumping, oldProfile.jumping || oldProfile.rating);
+    replacement.preferredFoot = String(incoming.preferredFoot || incoming.foot ||
+      oldProfile.preferredFoot || "right").toLowerCase();
     replacement.pace = tfSkill(incoming.pace || incoming.speed, oldProfile.pace);
     replacement.passing = tfSkill(incoming.passing || incoming.pass, oldProfile.passing);
     replacement.shooting = tfSkill(incoming.shooting || incoming.shot, oldProfile.shooting);
@@ -2383,6 +2396,9 @@
       var smoothT = t * (2 - t);
       this.ball.x = this.ball.startX + (this.ball.endX - this.ball.startX) * smoothT;
       this.ball.y = this.ball.startY + (this.ball.endY - this.ball.startY) * smoothT;
+      if (this.pendingAction && this.pendingAction.type === "corner") {
+        this.ball.y += Math.sin(t * Math.PI) * (Number(this.pendingAction.swing) || 0);
+      }
       this.ball.z = Math.sin(t * Math.PI) * (this.ball.arcHeight || 0);
       if (t >= 1) this.resolveBallArrival();
       return;
@@ -2670,7 +2686,8 @@
     var ballNormY = clamp((this.ball.y - this.padY) / this.pitchHeight, 0, 1);
     var owner = this.getPlayerById(this.ball.ownerId);
     var pendingPasser = this.ball.inFlight && this.pendingAction &&
-      this.pendingAction.type === "pass" ? this.pendingAction.passer : null;
+      (this.pendingAction.type === "pass" || this.pendingAction.type === "corner")
+      ? this.pendingAction.passer : null;
     var ballOwnerSide = owner ? owner.side : (pendingPasser ? pendingPasser.side : null);
     var attackCarrier = owner || pendingPasser;
     var attackPattern = attackCarrier
@@ -3073,6 +3090,12 @@
           var offBallTarget = self.getOffBallSpaceTarget(player, owner, targetXWorld, targetYWorld);
           targetXWorld = offBallTarget.x;
           targetYWorld = offBallTarget.y;
+        }
+        var activeCornerPlan = self._tfCornerRoutineActive;
+        if (activeCornerPlan && self.matchSeconds <= activeCornerPlan.expiresAt &&
+            player._tfCornerSetPieceTarget) {
+          targetXWorld = player._tfCornerSetPieceTarget.x;
+          targetYWorld = player._tfCornerSetPieceTarget.y;
         }
         player.targetX = clamp(targetXWorld, self.padX + 18, self.padX + self.pitchWidth - 18);
         player.targetY = clamp(targetYWorld, self.padY + 18, self.padY + self.pitchHeight - 18);
@@ -3529,6 +3552,7 @@
     (this.matchPlayers || this.players || []).forEach(tfRulesEnsurePlayerStats);
     this.matchEvents = [];
     this._tfRestart = null;
+    this._tfCornerRoutineActive = null;
     this._tfLastFoulAt = -100000;
   };
 
@@ -3557,6 +3581,333 @@
     }
   };
 
+  MatchEngine.prototype.getCornerAerialScore = function (player) {
+    if (!player) return 0;
+    var heading = Number(player.heading) || Number(player.rating) || 60;
+    var jumping = Number(player.jumping) || Number(player.rating) || 60;
+    var strength = Number(player.strength) || Number(player.rating) || 60;
+    var anticipation = Number(player.anticipation) || Number(player.rating) || 60;
+    var positioning = Number(player.positioning) || Number(player.rating) || 60;
+    return heading * 0.34 + jumping * 0.28 + strength * 0.18 +
+      anticipation * 0.12 + positioning * 0.08;
+  };
+
+  MatchEngine.prototype.getCornerDeliveryScore = function (player) {
+    if (!player) return 0;
+    var crossing = Number(player.crossing) || Number(player.passing) || 60;
+    var passing = Number(player.passing) || 60;
+    var vision = Number(player.vision) || 60;
+    var technique = Number(player.technique) || 60;
+    return crossing * 0.58 + passing * 0.18 + vision * 0.14 + technique * 0.10;
+  };
+
+  MatchEngine.prototype.createCornerRoutine = function (side, spot, taker) {
+    if ((side !== "home" && side !== "away") || !taker) return null;
+    var attack = this.tactics[side] && this.tactics[side].instructions
+      ? this.tactics[side].instructions.attack || {} : {};
+    var allowedRoutines = ["nearPost", "farPost", "penaltySpot", "short"];
+    var routine = allowedRoutines.indexOf(String(attack.cornerRoutine || "")) >= 0
+      ? String(attack.cornerRoutine) : "nearPost";
+    var requestedDelivery = String(attack.cornerDelivery || "auto").toLowerCase();
+    if (requestedDelivery !== "inswing" && requestedDelivery !== "outswing") {
+      requestedDelivery = "auto";
+    }
+    var upperCorner = Number(spot.y) < this.height / 2;
+    var foot = String(taker.preferredFoot || "right").toLowerCase();
+    var delivery = requestedDelivery === "auto"
+      ? (((upperCorner && foot === "right") || (!upperCorner && foot === "left"))
+        ? "inswing" : "outswing")
+      : requestedDelivery;
+    var direction = side === "home" ? 1 : -1;
+    var goal = this.getGoalCenter(side);
+    var midY = this.height / 2;
+    var laneSign = upperCorner ? -1 : 1;
+    var nearY = clamp(midY + laneSign * this.goalHalfHeight * 1.05,
+      this.padY + 28, this.padY + this.pitchHeight - 28);
+    var farY = clamp(midY - laneSign * this.goalHalfHeight * 1.05,
+      this.padY + 28, this.padY + this.pitchHeight - 28);
+    var targetX = goal.x - direction * this.pitchWidth *
+      (routine === "nearPost" ? 0.085 :
+        (routine === "farPost" ? 0.145 : 0.115));
+    var targetY = routine === "nearPost" ? nearY :
+      (routine === "farPost" ? farY : midY);
+    var targetPoint = {
+      x: clamp(targetX, this.padX + 26, this.padX + this.pitchWidth - 26),
+      y: targetY
+    };
+    var attackers = this.players.filter(function (player) {
+      return player.side === side && player.role !== "GK" &&
+        player.id !== taker.id && !player.sentOff;
+    }).sort(function (a, b) {
+      return this.getCornerAerialScore(b) - this.getCornerAerialScore(a);
+    }.bind(this));
+    var defenders = this.players.filter(function (player) {
+      return player.side !== side && player.role !== "GK" && !player.sentOff;
+    }).sort(function (a, b) {
+      return this.getCornerAerialScore(b) - this.getCornerAerialScore(a);
+    }.bind(this));
+    var shortPoint = {
+      x: clamp(spot.x - direction * this.pitchWidth * 0.055,
+        this.padX + 20, this.padX + this.pitchWidth - 20),
+      y: clamp(spot.y + (upperCorner ? 1 : -1) * this.pitchHeight * 0.085,
+        this.padY + 20, this.padY + this.pitchHeight - 20)
+    };
+    var shortTarget = attackers.slice().sort(function (a, b) {
+      var scoreA = Math.hypot(a.x - shortPoint.x, a.y - shortPoint.y) -
+        (Number(a.passing) || 60) * 0.12 - (Number(a.firstTouch) || 60) * 0.08;
+      var scoreB = Math.hypot(b.x - shortPoint.x, b.y - shortPoint.y) -
+        (Number(b.passing) || 60) * 0.12 - (Number(b.firstTouch) || 60) * 0.08;
+      return scoreA - scoreB;
+    })[0] || null;
+    return {
+      side: side,
+      takerId: taker.id,
+      cornerSide: upperCorner ? "upper" : "lower",
+      routine: routine,
+      delivery: delivery,
+      direction: direction,
+      targetPoint: targetPoint,
+      shortPoint: shortPoint,
+      primaryTarget: attackers[0] || null,
+      shortTarget: shortTarget,
+      attackers: attackers,
+      defenders: defenders,
+      createdAt: this.matchSeconds,
+      expiresAt: this.matchSeconds + 8
+    };
+  };
+
+  MatchEngine.prototype.positionCornerRoutine = function (plan, taker, spot) {
+    if (!plan || !taker || !spot) return false;
+    var self = this;
+    var side = plan.side;
+    var direction = plan.direction;
+    var goal = this.getGoalCenter(side);
+    function place(player, point) {
+      if (!player || !point) return;
+      var x = clamp(point.x, self.padX + 18, self.padX + self.pitchWidth - 18);
+      var y = clamp(point.y, self.padY + 18, self.padY + self.pitchHeight - 18);
+      player.x = x;
+      player.y = y;
+      player.targetX = x;
+      player.targetY = y;
+      player._tfCornerSetPieceTarget = { x: x, y: y };
+    }
+    place(taker, spot);
+    var target = plan.targetPoint;
+    var nearY = plan.cornerSide === "upper"
+      ? this.height / 2 - this.goalHalfHeight * 1.05
+      : this.height / 2 + this.goalHalfHeight * 1.05;
+    var farY = this.height / 2 * 2 - nearY;
+    var attackingSlots = [
+      target,
+      { x: goal.x - direction * this.pitchWidth * 0.075, y: nearY },
+      { x: goal.x - direction * this.pitchWidth * 0.145, y: farY },
+      { x: goal.x - direction * this.pitchWidth * 0.135, y: this.height / 2 },
+      { x: goal.x - direction * this.pitchWidth * 0.245, y: this.height / 2 - this.pitchHeight * 0.12 },
+      { x: goal.x - direction * this.pitchWidth * 0.245, y: this.height / 2 + this.pitchHeight * 0.12 },
+      { x: goal.x - direction * this.pitchWidth * 0.30, y: this.height / 2 }
+    ];
+    var attackerIndex = 0;
+    plan.attackers.forEach(function (player) {
+      var slot = player.id === (plan.shortTarget && plan.shortTarget.id) && plan.routine === "short"
+        ? plan.shortPoint : attackingSlots[Math.min(attackerIndex++, attackingSlots.length - 1)];
+      place(player, slot);
+    });
+    var defendingGoal = this.getOwnGoalCenter(tfRulesOtherSide(side));
+    plan.defenders.forEach(function (player, index) {
+      var marked = plan.attackers[index] || plan.attackers[plan.attackers.length - 1];
+      var point = marked && marked._tfCornerSetPieceTarget
+        ? marked._tfCornerSetPieceTarget
+        : { x: target.x, y: target.y };
+      place(player, {
+        x: point.x + direction * 16,
+        y: point.y + (index % 2 === 0 ? -9 : 9)
+      });
+    });
+    var keeper = this.players.find(function (player) {
+      return player.side !== side && player.role === "GK";
+    });
+    if (keeper) {
+      place(keeper, {
+        x: defendingGoal.x + (side === "home" ? 1 : -1) * 18,
+        y: this.height / 2
+      });
+    }
+    plan.attackingSlots = attackingSlots;
+    return true;
+  };
+
+  MatchEngine.prototype.performCornerRestart = function (restart, taker) {
+    if (!restart || !taker || restart.type !== "corner") return false;
+    var plan = restart.cornerPlan || this.createCornerRoutine(restart.side, restart.spot, taker);
+    if (!plan) return false;
+    this.ball.x = restart.spot.x;
+    this.ball.y = restart.spot.y;
+    this.ball.z = 0;
+    this.ball.ownerId = null;
+    this.ball.passToId = null;
+    this.ball.inFlight = true;
+    this.ball.flightTime = 0;
+    this.ball.startX = restart.spot.x;
+    this.ball.startY = restart.spot.y;
+    this.dribbleTimer = 0;
+    this.actionCooldown = 0;
+    var from = { x: restart.spot.x, y: restart.spot.y };
+    if (plan.routine === "short" && plan.shortTarget) {
+      var shortTarget = plan.shortTarget;
+      var shortTo = { x: plan.shortPoint.x, y: plan.shortPoint.y };
+      this.ball.passToId = shortTarget.id;
+      this.ball.endX = shortTo.x;
+      this.ball.endY = shortTo.y;
+      this.ball.arcHeight = 3;
+      this.ball.flightDuration = clamp(
+        Math.hypot(shortTo.x - from.x, shortTo.y - from.y) /
+          (570 + (Number(taker.passing) || 65)), 0.13, 0.28
+      );
+      this.stats[restart.side].passes += 1;
+      this.pendingAction = {
+        type: "pass", passer: taker, target: shortTarget,
+        from: from, to: shortTo, passType: "shortCorner",
+        cornerRoutine: plan.routine
+      };
+      this._tfCornerRoutineActive = null;
+      this.recordMatchEvent("cornerShort", restart.side, taker,
+        this.getMinute() + "' Короткий розыгрыш углового: " +
+        taker.name + " → " + shortTarget.name);
+      this.emitFx({
+        type: "pass", from: from, to: shortTo,
+        player: taker, target: shortTarget,
+        passType: "shortCorner", moveName: "Короткий угловой"
+      });
+      return true;
+    }
+
+    var targetPlayer = plan.primaryTarget;
+    if (!targetPlayer) {
+      targetPlayer = this.players.find(function (player) {
+        return player.side === restart.side && player.role !== "GK" && player.id !== taker.id;
+      }) || taker;
+    }
+    var to = { x: plan.targetPoint.x, y: plan.targetPoint.y };
+    var inward = plan.cornerSide === "upper" ? 1 : -1;
+    var swing = (plan.delivery === "inswing" ? inward : -inward) *
+      clamp(9 + (this.getCornerDeliveryScore(taker) - 60) * 0.16, 7, 17);
+    this.ball.passToId = targetPlayer.id;
+    this.ball.endX = to.x;
+    this.ball.endY = to.y;
+    this.ball.arcHeight = clamp(24 + (Number(taker.crossing) || taker.passing || 60) * 0.065, 27, 35);
+    this.ball.flightDuration = clamp(
+      Math.hypot(to.x - from.x, to.y - from.y) /
+        (470 + this.getCornerDeliveryScore(taker) * 1.25) + 0.08, 0.28, 0.68
+    );
+    this.pendingAction = {
+      type: "corner", passer: taker, target: targetPlayer,
+      from: from, to: to, passType: "corner",
+      cornerPlan: plan, swing: swing,
+      flightDuration: this.ball.flightDuration
+    };
+    plan.expiresAt = this.matchSeconds + this.ball.flightDuration * this.timeScale + 0.8;
+    this._tfCornerRoutineActive = plan;
+    this.recordMatchEvent("cornerDelivery", restart.side, taker,
+      this.getMinute() + "' Подача углового (" +
+      (plan.delivery === "inswing" ? "с подкруткой к воротам" : "с подкруткой от ворот") +
+      "): " + taker.name);
+    this.emitFx({
+      type: "corner", from: from, to: to,
+      player: taker, target: targetPlayer,
+      delivery: plan.delivery, routine: plan.routine,
+      moveName: "Подача углового"
+    });
+    return true;
+  };
+
+  MatchEngine.prototype.resolveCornerArrival = function (action) {
+    action = action || this.pendingAction;
+    if (!action || action.type !== "corner") return false;
+    var plan = action.cornerPlan || {};
+    var target = this.getPlayerById(action.target && action.target.id) || action.target;
+    var point = action.to || this.ball;
+    var attackingSide = action.passer ? action.passer.side : plan.side;
+    var defendingSide = tfRulesOtherSide(attackingSide);
+    this.pendingAction = null;
+    this.ball.inFlight = false;
+    this.ball.z = 0;
+    this.ball.arcHeight = 0;
+    this.ball.passToId = null;
+    this._tfCornerRoutineActive = null;
+    this.players.forEach(function (player) {
+      player._tfCornerSetPieceTarget = null;
+    });
+    this.ball.x = point.x;
+    this.ball.y = point.y;
+    if (!target || target.side !== attackingSide) {
+      this.ball.ownerId = null;
+      this.actionCooldown = 0.12;
+      return true;
+    }
+    target.x = point.x;
+    target.y = point.y;
+    var defender = this.players.filter(function (player) {
+      return player.side === defendingSide && player.role !== "GK" && !player.sentOff;
+    }).sort(function (a, b) {
+      return Math.hypot(a.x - point.x, a.y - point.y) -
+        Math.hypot(b.x - point.x, b.y - point.y);
+    })[0] || null;
+    var attackerAerial = this.getCornerAerialScore(target);
+    var defenderAerial = defender ? this.getCornerAerialScore(defender) : 35;
+    var deliveryQuality = this.getCornerDeliveryScore(action.passer);
+    var contestChance = clamp(0.52 + (attackerAerial - defenderAerial) * 0.0065 +
+      (deliveryQuality - 65) * 0.0015, 0.18, 0.82);
+    var tightContest = Math.abs(attackerAerial - defenderAerial) < 5;
+    if (tightContest && Math.random() < 0.28) {
+      this.ball.ownerId = null;
+      this.ball.x = clamp(point.x - plan.direction * 16,
+        this.padX + 18, this.padX + this.pitchWidth - 18);
+      this.ball.y = clamp(point.y + (Math.random() < 0.5 ? -1 : 1) * 18,
+        this.padY + 18, this.padY + this.pitchHeight - 18);
+      this.actionCooldown = 0.08;
+      this.dribbleTimer = 0;
+      this.recordMatchEvent("cornerSecondBall", attackingSide, target,
+        this.getMinute() + "' Борьба за угловой: свободный мяч после верховой дуэли");
+      return true;
+    }
+    if (Math.random() < contestChance) {
+      this.ball.ownerId = target.id;
+      this.dribbleTimer = 0;
+      this.actionCooldown = 0;
+      var headerChance = clamp(0.62 + (Number(target.decisions || 60) - 60) * 0.002 +
+        (Number(target.heading || 60) - 65) * 0.0015, 0.42, 0.82);
+      if (Math.random() < headerChance) {
+        this.performShot(target);
+        if (this.pendingAction && this.pendingAction.type === "shot") {
+          this.pendingAction._tfHeader = true;
+          this.pendingAction.headerPlayerId = target.id;
+          this.recordMatchEvent("header", attackingSide, target,
+            this.getMinute() + "' Удар головой после углового: " + target.name);
+        }
+      } else {
+        this.recordMatchEvent("cornerLayoff", attackingSide, target,
+          this.getMinute() + "' Скидка головой после углового: " + target.name);
+      }
+      return true;
+    }
+    if (defender && Math.hypot(defender.x - point.x, defender.y - point.y) < 78) {
+      this.ball.ownerId = defender.id;
+      this.actionCooldown = 0.2;
+      this.dribbleTimer = 0;
+      this.recordMatchEvent("cornerClearance", defendingSide, defender,
+        this.getMinute() + "' Вынос после углового: " + defender.name);
+      return true;
+    }
+    this.ball.ownerId = null;
+    this.actionCooldown = 0.08;
+    this.dribbleTimer = 0;
+    this.recordMatchEvent("cornerSecondBall", attackingSide, target,
+      this.getMinute() + "' Подбор после углового: свободный мяч в штрафной");
+    return true;
+  };
+
   MatchEngine.prototype.awardRestart = function (type, side, spot, takerId) {
     var statKeys = {
       corner: "corners",
@@ -3578,12 +3929,14 @@
           ? (Number(a.shooting) || 0) * 0.72 + (Number(a.composure) || 0) * 0.28
           : (type === "freeKick"
             ? (Number(a.longShots) || 0) * 0.36 + (Number(a.passing) || 0) * 0.34 + (Number(a.shooting) || 0) * 0.30
-            : (Number(a.passing) || 0) * 0.72 + (Number(a.vision) || 0) * 0.28);
+            : (type === "corner" ? this.getCornerDeliveryScore(a)
+              : (Number(a.passing) || 0) * 0.72 + (Number(a.vision) || 0) * 0.28));
         var scoreB = type === "penalty"
           ? (Number(b.shooting) || 0) * 0.72 + (Number(b.composure) || 0) * 0.28
           : (type === "freeKick"
             ? (Number(b.longShots) || 0) * 0.36 + (Number(b.passing) || 0) * 0.34 + (Number(b.shooting) || 0) * 0.30
-            : (Number(b.passing) || 0) * 0.72 + (Number(b.vision) || 0) * 0.28);
+            : (type === "corner" ? this.getCornerDeliveryScore(b)
+              : (Number(b.passing) || 0) * 0.72 + (Number(b.vision) || 0) * 0.28));
         return scoreB - scoreA;
       });
       taker = candidates[0];
@@ -3643,6 +3996,10 @@
       spot: restartSpot,
       waitRemaining: 0.28
     };
+    if (type === "corner") {
+      this._tfRestart.cornerPlan = this.createCornerRoutine(side, restartSpot, taker);
+      this.positionCornerRoutine(this._tfRestart.cornerPlan, taker, restartSpot);
+    }
     var labels = {
       corner: "Угловой",
       freeKick: "Штрафной",
@@ -3800,6 +4157,10 @@
   var tfRulesOriginalResolveBallArrival = MatchEngine.prototype.resolveBallArrival;
   MatchEngine.prototype.resolveBallArrival = function () {
     var action = this.pendingAction;
+    if (action && action.type === "corner") {
+      this.resolveCornerArrival(action);
+      return;
+    }
     if (action && action.type === "pass" && action._tfThrowIn) {
       this.lastAssistCandidate = null;
       this.pendingAction = null;
@@ -3835,12 +4196,24 @@
     }
     var savesAfter = this.stats.home.saves + this.stats.away.saves;
     if (action && action.type === "shot" && action.shooter && savesAfter > savesBefore &&
-        Math.random() < 0.30 && this.statusText === "Матч идёт") {
+        this.statusText === "Матч идёт") {
+      var keeper = action.gk || this.players.find(function (player) {
+        return player.side === action.defendingSide && player.role === "GK";
+      });
+      var keeperSkill = keeper
+        ? (Number(keeper.gkSkill) || 65) * 0.58 + (Number(keeper.positioning) || 60) * 0.22 +
+          (Number(keeper.decisions) || 60) * 0.20
+        : 60;
+      var parryChance = clamp(0.12 + (Number(action.quality) || 0.4) * 0.36 +
+        (Number(action.pressure) || 0) * 0.08 - (keeperSkill - 65) * 0.0015,
+        0.08, 0.52);
+      if (Math.random() < parryChance) {
       var cornerSide = action.shooter.side;
       this.awardRestart("corner", cornerSide, {
         x: this.getGoalCenter(cornerSide).x,
         y: Math.random() < 0.5 ? this.padY + 8 : this.padY + this.pitchHeight - 8
       });
+      }
     }
     return result;
   };
@@ -3865,6 +4238,10 @@
       this.ball.y = restart.spot.y;
       this.actionCooldown = 0;
       this.dribbleTimer = 0;
+      if (restart.type === "corner") {
+        this.performCornerRestart(restart, taker);
+        return;
+      }
       if (restart.type === "penalty") {
         var sideOnTargetBefore = this.stats[restart.side].onTarget;
         this.performShot(taker);
