@@ -1584,7 +1584,7 @@
     replacement.offBall = tfSkill(incoming.offBall, oldProfile.offBall);
     replacement.firstTouch = tfSkill(incoming.firstTouch, oldProfile.firstTouch);
     replacement.composure = tfSkill(incoming.composure, oldProfile.composure);
-    replacement.stamina = tfSkill(incoming.stamina, oldProfile.stamina);
+    replacement.stamina = tfSkill(incoming.stamina, 82);
     replacement.workRate = tfSkill(incoming.workRate, oldProfile.workRate);
     replacement.strength = tfSkill(incoming.strength, oldProfile.strength);
     replacement.longShots = tfSkill(incoming.longShots, oldProfile.longShots);
@@ -1815,6 +1815,7 @@
       var deliveryDistance = Math.hypot(receivePoint.x - pass.from.x, receivePoint.y - pass.from.y);
       if (deliveryDistance > this.pitchWidth * 0.30) difficulty += 3;
     }
+    touchSkill *= this.getPlayerFatigueProfile(player).technicalMultiplier;
     var quality = clamp(touchSkill - pressure * 17 - difficulty, 25, 100);
     var heavyTouchChance = clamp(0.035 + (62 - quality) * 0.0024 +
       pressure * 0.11 + (passType === "cross" ? 0.025 : 0), 0.02, 0.24);
@@ -1829,6 +1830,20 @@
     };
   };
   MatchEngine.prototype.firstTouchAIversion = "0.1.0-pressure-aware-control";
+
+  MatchEngine.prototype.getPlayerFatigueProfile = function (player) {
+    var stamina = clamp(Number(player && player.stamina) || 75, 25, 100);
+    var fatigue = clamp((78 - stamina) / 53, 0, 1);
+    return {
+      stamina: stamina,
+      fatigue: fatigue,
+      movementMultiplier: clamp(1 - fatigue * 0.10, 0.90, 1),
+      technicalMultiplier: clamp(1 - fatigue * 0.12, 0.88, 1),
+      duelMultiplier: clamp(1 - fatigue * 0.10, 0.90, 1),
+      passErrorBonus: fatigue * 0.015
+    };
+  };
+  MatchEngine.prototype.fatigueAIversion = "0.1.0-condition-linked-performance";
 
 
   function tfDefaultRoleForSlot(slot) {
@@ -2293,10 +2308,10 @@
       (defender.workRate * 0.07) +
       (defender.balance * 0.06);
     var pressureModifier = clamp(((Number(pressureDistance) || 42) - 42) * 0.0012, -0.035, 0.035);
-    var attackerStamina = clamp((Number(carrier.stamina) || 70) / 100, 0.25, 1);
-    var defenderStamina = clamp((Number(defender.stamina) || 70) / 100, 0.25, 1);
-    attacking *= 0.88 + attackerStamina * 0.12;
-    defending *= 0.90 + defenderStamina * 0.10;
+    var attackerCondition = this.getPlayerFatigueProfile(carrier);
+    var defenderCondition = this.getPlayerFatigueProfile(defender);
+    attacking *= attackerCondition.technicalMultiplier;
+    defending *= defenderCondition.duelMultiplier;
     var successChance = clamp(0.555 + (attacking - defending) * 0.0068 + pressureModifier, 0.18, 0.86);
     var moveName = "Финт корпусом";
     if (carrier.dribbling >= 88 && carrier.technique >= 86 && carrier.flair >= 86) {
@@ -2868,8 +2883,10 @@
     if (closestOpponent && pressureDistance < 44) {
       var defensiveSkill = closestOpponent.tackling * 0.58 +
         closestOpponent.workRate * 0.24 + closestOpponent.positioning * 0.18;
+      defensiveSkill *= this.getPlayerFatigueProfile(closestOpponent).duelMultiplier;
       var protectionSkill = owner.dribbling * 0.42 +
         owner.firstTouch * 0.30 + owner.strength * 0.16 + owner.decisions * 0.12;
+      protectionSkill *= this.getPlayerFatigueProfile(owner).technicalMultiplier;
       var defensiveInstructions = this.tactics[closestOpponent.side] &&
         this.tactics[closestOpponent.side].instructions;
       var tackleStyle = defensiveInstructions && defensiveInstructions.defence
@@ -3343,7 +3360,8 @@
         var workRateFactor=clamp(0.88+(player.workRate-50)*0.0024,0.82,1.10);
         var matchProgress=clamp(self.matchSeconds/Math.max(1,self.durationSeconds),0,1);
         var endurance=clamp((player.stamina||70)/100,0.25,1);
-        var fatigueFactor=clamp(1-matchProgress*(1-endurance)*0.85,0.72,1);
+        var fatigueFactor=clamp(1-matchProgress*(1-endurance)*0.85,0.72,1) *
+          self.getPlayerFatigueProfile(player).movementMultiplier;
         var pressSpeedFactor = pressIndex === 0 && !hasTeamBall ? 1.18 : 1;
         var keeperReactionFactor = player.role === "GK"
           ? clamp(0.88 + (player.anticipation - 60) * 0.002 +
@@ -4018,8 +4036,10 @@
       }, 999);
       var nearTouchline = Math.min(action.target.y - this.padY,
         this.padY + this.pitchHeight - action.target.y) < this.pitchHeight * 0.22;
+      var fatigue = this.getPlayerFatigueProfile(passer);
       var errorChance = clamp(0.022 + Math.max(0, 72 - skill) * 0.00040 +
-        (pressure < 38 ? 0.008 : 0) + (nearTouchline ? 0.006 : 0), 0.015, 0.052);
+        (pressure < 38 ? 0.008 : 0) + (nearTouchline ? 0.006 : 0) +
+        fatigue.passErrorBonus, 0.015, 0.070);
       if (Math.random() < errorChance) {
         var upperLine = action.target.y < this.height / 2;
         var edgeY = upperLine ? this.padY - 7 : this.padY + this.pitchHeight + 7;

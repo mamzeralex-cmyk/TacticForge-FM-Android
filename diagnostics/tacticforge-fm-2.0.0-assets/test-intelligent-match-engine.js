@@ -467,6 +467,68 @@ cleanTouchProbe.resolveBallArrival();
 assert.equal(cleanTouchProbe.ball.ownerId, cleanReceiver.id,
   'A clean first touch must preserve possession for the intended receiver.');
 
+// Point 5: match fatigue changes movement and technical execution; substitutes arrive with their own stamina.
+assert.equal(typeof Engine.prototype.getPlayerFatigueProfile, 'function',
+  'The shared player-fatigue profile must be available.');
+assert.equal(Engine.prototype.fatigueAIversion, '0.1.0-condition-linked-performance',
+  'The fatigue AI version marker is missing.');
+const freshCondition = touchProbe.getPlayerFatigueProfile({stamina:96});
+const tiredCondition = touchProbe.getPlayerFatigueProfile({stamina:28});
+assert(freshCondition.movementMultiplier > tiredCondition.movementMultiplier,
+  'A fresh player must retain more movement capacity than an exhausted player.');
+assert(freshCondition.technicalMultiplier > tiredCondition.technicalMultiplier,
+  'A fresh player must control and execute technical actions more reliably.');
+assert(freshCondition.passErrorBonus < tiredCondition.passErrorBonus,
+  'Fatigue must increase the risk of a misplaced pass.');
+
+function goalkeeperMovementDistance(stamina) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homePlayers: team('Fatigue Home', 78),
+    awayPlayers: team('Fatigue Away', 74)
+  });
+  const goalkeeper = probe.players.find((player) => player.side === 'home' && player.role === 'GK');
+  goalkeeper.stamina = stamina;
+  goalkeeper.y = probe.height / 2 - 72;
+  probe.ball.y = probe.height / 2 + probe.goalHalfHeight * 0.9;
+  probe.matchSeconds = probe.durationSeconds * 0.75;
+  const before = {x: goalkeeper.x, y: goalkeeper.y};
+  probe.updatePlayersMovement(0.05);
+  return Math.hypot(goalkeeper.x - before.x, goalkeeper.y - before.y);
+}
+assert(goalkeeperMovementDistance(96) > goalkeeperMovementDistance(28),
+  'An exhausted player must physically cover less ground than a fresh player late in the match.');
+
+const substitutionProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Sub Home', 78),
+  awayPlayers: team('Sub Away', 74)
+});
+const tiredStarter = substitutionProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM');
+tiredStarter.stamina = 27;
+assert.equal(substitutionProbe.substitutePlayer('home', tiredStarter.id, {
+  name:'Fresh Bench Midfielder',number:12,rating:78,stamina:94,
+  pace:82,passing:84,shooting:72,dribbling:76,technique:82,
+  agility:80,balance:79,flair:74,decisions:83,vision:82,
+  offBall:80,firstTouch:84,composure:82,workRate:86,strength:76
+}), true, 'A valid substitution must replace the selected player.');
+const freshSubstitute = substitutionProbe.players.find((player) =>
+  player.name === 'Fresh Bench Midfielder');
+assert.equal(freshSubstitute.stamina, 94,
+  'The substitute must enter with their own current stamina, not the outgoing starter condition.');
+
+const secondTiredStarter = substitutionProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CDM');
+secondTiredStarter.stamina = 29;
+assert.equal(substitutionProbe.substitutePlayer('home', secondTiredStarter.id, {
+  name:'Unspecified Condition Sub',number:13,rating:76,pace:77,passing:78
+}), true, 'A substitute without an explicit stamina field must still enter correctly.');
+const defaultConditionSub = substitutionProbe.players.find((player) =>
+  player.name === 'Unspecified Condition Sub');
+assert.equal(defaultConditionSub.stamina, 82,
+  'A substitute with no supplied condition must use the normal fresh-entry default, not inherit the tired starter.');
+
 const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');
 const away = engine.players.filter((player) => player.side === 'away');
