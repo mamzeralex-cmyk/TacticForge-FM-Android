@@ -22,13 +22,71 @@ APP_DIR="$(cd "$APP_DIR" && pwd -P)"
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 EXPECTED_API="${TF_EXPECTED_API_LEVEL:-35}"
 
+# Bound every adb operation, not just the instrumentation subprocess. ADB can
+# otherwise hang during install, force-stop, Package Manager queries or run-as
+# after the per-test 300-second timeout has already fired.
+adb() {
+  local timeout_seconds="${TF_ADB_COMMAND_TIMEOUT_SECONDS:-25}"
+  local argument
+  for argument in "$@"; do
+    if [[ "$argument" == "install" ]]; then
+      timeout_seconds="${TF_ADB_INSTALL_TIMEOUT_SECONDS:-180}"
+      break
+    fi
+  done
+
+  python3 - "$timeout_seconds" "$@" <<'PY_ADB'
+import os
+import signal
+import subprocess
+import sys
+
+timeout_seconds = float(sys.argv[1])
+command = ["adb", *sys.argv[2:]]
+process = subprocess.Popen(
+    command,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    text=True,
+    start_new_session=True,
+)
+try:
+    output, _ = process.communicate(timeout=timeout_seconds)
+except subprocess.TimeoutExpired:
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    output, _ = process.communicate()
+    if output:
+        sys.stdout.write(output)
+    sys.stderr.write(
+        "\\n::error::ADB command timed out after "
+        + str(timeout_seconds)
+        + " seconds: "
+        + " ".join(command)
+        + "\\n"
+    )
+    raise SystemExit(124)
+
+if output:
+    sys.stdout.write(output)
+raise SystemExit(process.returncode)
+PY_ADB
+}
+
 echo "Waiting for Android emulator $SERIAL to become fully responsive..."
 adb start-server >/dev/null
 
 # Do not use an unbounded 'adb wait-for-device': a device stuck in OFFLINE
 # would otherwise keep this CI job alive without reaching the diagnostics below.
 ready=0
+readiness_deadline=$((SECONDS + 300))
 for attempt in $(seq 1 60); do
+  if (( SECONDS >= readiness_deadline )); then
+    echo "Emulator readiness deadline reached (300 seconds)."
+    break
+  fi
   device_state="$(adb -s "$SERIAL" get-state 2>/dev/null || true)"
   api_level=""
   boot_completed=""

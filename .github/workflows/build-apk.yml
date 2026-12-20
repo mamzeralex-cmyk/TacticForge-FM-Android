@@ -1005,6 +1005,7 @@ jobs:
           fi
 
       - name: Verify native career storage in Android emulator
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           # The Linux standard runner has no /dev/kvm, so its x86 TCG emulator
@@ -1023,6 +1024,7 @@ jobs:
             bash "$GITHUB_WORKSPACE/scripts/ci/run-career-emulator-test.sh"
 
       - name: Verify native career save and cold restart on Android 10
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         env:
           TF_EXPECTED_API_LEVEL: "29"
