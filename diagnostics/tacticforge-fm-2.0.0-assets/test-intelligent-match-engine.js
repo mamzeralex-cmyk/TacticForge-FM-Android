@@ -2015,6 +2015,8 @@ assert(parryCornerProbe.stats.away.saves > 0,
   'The test shot must be saved by the goalkeeper before checking a corner award.');
 assert.equal(parryCornerProbe.stats.home.corners,1,
   'A goalkeeper parry that sends a saved shot behind the goal must award a corner.');
+assert(parryCornerProbe.matchEvents.some((event) => event.type === 'keeperParry'),
+  'A keeper parry over the goal line must be recorded separately from a clean catch.');
 assert.equal(parryCornerProbe._tfRestart && parryCornerProbe._tfRestart.type,'corner',
   'The saved-shot parry must enter the corner restart state.');
 

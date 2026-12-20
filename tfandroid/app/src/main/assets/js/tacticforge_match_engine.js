@@ -3881,6 +3881,14 @@
       if (Math.random() < headerChance) {
         this.performShot(target);
         if (this.pendingAction && this.pendingAction.type === "shot") {
+          var headerSkill = (Number(target.heading) || 60) * 0.58 +
+            (Number(target.jumping) || 60) * 0.22 +
+            (Number(target.composure) || 60) * 0.12 +
+            (Number(target.decisions) || 60) * 0.08;
+          var headerAccuracy = clamp(0.82 + (headerSkill - 65) * 0.0035, 0.72, 1.08);
+          this.pendingAction.quality = clamp(
+            (Number(this.pendingAction.quality) || 0.35) * headerAccuracy, 0.08, 1
+          );
           this.pendingAction._tfHeader = true;
           this.pendingAction.headerPlayerId = target.id;
           this.recordMatchEvent("header", attackingSide, target,
@@ -4209,6 +4217,8 @@
         0.08, 0.52);
       if (Math.random() < parryChance) {
       var cornerSide = action.shooter.side;
+      this.recordMatchEvent("keeperParry", action.defendingSide, keeper,
+        this.getMinute() + "' Вратарь отбивает мяч за лицевую линию: угловой.");
       this.awardRestart("corner", cornerSide, {
         x: this.getGoalCenter(cornerSide).x,
         y: Math.random() < 0.5 ? this.padY + 8 : this.padY + this.pitchHeight - 8
