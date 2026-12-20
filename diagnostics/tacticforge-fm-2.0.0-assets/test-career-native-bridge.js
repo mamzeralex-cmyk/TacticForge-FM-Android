@@ -213,6 +213,13 @@ assert(sharedInstall >= 0 &&
   emulatorScript.includes('"--no-streaming"'),
   "Both APKs must use the shared bounded, non-streaming adb install helper.");
 const productionInstall = emulatorScript.indexOf('install_apk "$APP_APK" "Production application"');
+const packageVerifierDisable = emulatorScript.indexOf('settings put global package_verifier_enable 0');
+const adbInstallVerifierDisable = emulatorScript.indexOf('settings put global verifier_verify_adb_installs 0');
+assert(packageVerifierDisable >= 0 && adbInstallVerifierDisable > packageVerifierDisable &&
+  packageVerifierDisable < productionInstall &&
+  emulatorScript.includes('PACKAGE_VERIFIER_ENABLED') &&
+  emulatorScript.includes('ADB_INSTALL_VERIFIER_ENABLED'),
+  "The disposable API 35 emulator must disable and verify remote APK verification before installing either APK.");
 const testInstall = emulatorScript.indexOf('install_apk "$TEST_APK" "Career instrumentation"');
 const instrumentationLookup = emulatorScript.indexOf('adb -s "$SERIAL" shell pm list instrumentation');
 assert(productionInstall >= 0 && testInstall > productionInstall && instrumentationLookup > testInstall,
