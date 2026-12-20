@@ -397,8 +397,8 @@ const newCareerSource = extractFunction(startScreenScript, "finishNewCareer");
 assert(newCareerSource.includes("window.TFNativeStorage"));
 assert(newCareerSource.includes("nativeStorage.clearCareer()"));
 assert(newCareerSource.includes("nativeStorage.loadCareer()"));
-assert(newCareerSource.includes("remainingCareer !== null && remainingCareer !== \"\""),
-  "The new-career flow must verify that the native save is actually gone.");
+assert(newCareerSource.includes("remainingCareer != null && remainingCareer !== \"\""),
+  "The new-career flow must treat both null and undefined as an empty Android save.");
 
 function runNewCareer(nativeStorage) {
   const values = new Map([
@@ -433,6 +433,15 @@ const persistedNativeCareer = {
 const nativeReset = runNewCareer(persistedNativeCareer);
 assert.equal(nativeReset.reloadCount, 1, "A verified native reset should start the new career.");
 assert.equal(persistedNativeCareer.value, null, "The old SharedPreferences career must be cleared.");
+
+const nullableBridgeCareer = {
+  value: "old-native-career",
+  clearCareer() { this.value = undefined; return true; },
+  loadCareer() { return this.value; }
+};
+const nullableBridgeReset = runNewCareer(nullableBridgeCareer);
+assert.equal(nullableBridgeReset.reloadCount, 1,
+  "A cleared Kotlin nullable String returned as JavaScript undefined must be accepted as empty.");
 assert.equal(nativeReset.values.get("tf_new_career_create_manager"), "1");
 assert.equal(nativeReset.values.has("tacticforge_career_v2"), false,
   "The old browser fallback save must also be removed.");
@@ -455,13 +464,26 @@ assert.equal(preservedNativeCareer.value, "career-must-not-be-lost",
   "A failed clear must leave the existing native career intact.");
 assert.equal(failedNativeReset.values.has("tf_new_career_create_manager"), false,
   "A failed native reset must roll back the new-manager onboarding flag.");
+assert.equal(failedNativeReset.values.get("tacticforge_career_v2"), "old-browser-career",
+  "A failed native reset must restore the browser fallback save.");
 assert.ok(failedNativeReset.dialog,
   "A failed native reset must display a visible explanation.");
 
 const storageGenerator = fs.readFileSync("scripts/ci/prepare-android-project.sh", "utf8");
-assert(storageGenerator.includes('preferences.getString("career_v2", null) == null &&') &&
-  storageGenerator.includes('readAtomicBytes() == null && readLegacyCareerFile() == null'),
-  "The Android clearCareer implementation must verify preferences, the v3 AtomicFile and the legacy v2 file are all empty.");
+assert(storageGenerator.includes('val preferencesCleared = preferences.edit().remove("career_v2").commit()') &&
+  storageGenerator.includes('!preferences.contains("career_v2")') &&
+  storageGenerator.includes('!hasAtomicFileArtifacts("tacticforge-career-v3-utf16le.save")') &&
+  storageGenerator.includes('!hasAtomicFileArtifacts("tacticforge-career-v2.save")'),
+  "The Android clearCareer implementation must verify SharedPreferences and both AtomicFile base/backup/temp files are gone.");
+assert(storageGenerator.includes("private fun hasAtomicFileArtifacts(fileName: String): Boolean"),
+  "Career deletion must verify the AtomicFile base, backup and temporary files directly.");
+assert(storageGenerator.includes('var clearResult = nativeStorage.clearCareer();') &&
+  storageGenerator.includes('remainingCareer != null && remainingCareer !== ""'),
+  "New-career reset must validate both the native clear result and a nullable load result.");
+assert(storageGenerator.includes("var clearThroughWebView = evaluateOrNull(instrumentation, webView,") &&
+  storageGenerator.includes("remaining==null ? 1 : 0") &&
+  storageGenerator.includes("The production JavascriptInterface must clear and verify the native career."),
+  "The real Android WebView instrumentation test must exercise native career deletion.");
 assert(storageGenerator.includes("careerFile.delete()") && storageGenerator.includes("legacyCareerFile.delete()"),
   "The Android clearCareer implementation must remove both current and legacy AtomicFiles.");
 

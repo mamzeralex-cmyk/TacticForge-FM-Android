@@ -196,13 +196,35 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
     return clubName + " · " + season + " · " + String(state.date || "").split("-").reverse().join(".");
   }
   function finishNewCareer() {
+    var previousBrowserCareer = null;
+    var previousCreateManager = null;
+    var previousSelectClub = null;
+    var browserSnapshotReady = false;
+
+    function restoreBrowserItem(key, value) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
     function rollbackCareerStart() {
       try {
-        localStorage.removeItem("tf_new_career_create_manager");
-        localStorage.removeItem("tf_new_career_select_club");
+        if (browserSnapshotReady) {
+          restoreBrowserItem("tacticforge_career_v2", previousBrowserCareer);
+          restoreBrowserItem("tf_new_career_create_manager", previousCreateManager);
+          restoreBrowserItem("tf_new_career_select_club", previousSelectClub);
+        } else {
+          localStorage.removeItem("tf_new_career_create_manager");
+          localStorage.removeItem("tf_new_career_select_club");
+        }
       } catch (rollbackError) {}
     }
     try {
+      // Snapshot the browser fallback before changing any storage. If Android
+      // cannot confirm the reset, restore the previous browser copy and flags.
+      previousBrowserCareer = localStorage.getItem("tacticforge_career_v2");
+      previousCreateManager = localStorage.getItem("tf_new_career_create_manager");
+      previousSelectClub = localStorage.getItem("tf_new_career_select_club");
+      browserSnapshotReady = true;
+
       // Store the profile step before clearing anything so a storage error cannot
       // accidentally turn a failed "new career" request into a partial reset.
       localStorage.setItem("tf_new_career_create_manager", "1");
@@ -212,18 +234,20 @@ cat <<'EOF' > /tmp/tf_start_menu_block.html
         throw new Error("Browser career storage did not confirm removal.");
       }
 
-      // Android saves live in SharedPreferences, not localStorage. Clear that
-      // durable copy too, and verify it is empty before reloading the game.
+      // Android saves live in SharedPreferences/AtomicFile, not localStorage.
+      // Verify the native copy as well. Android WebView may surface a nullable
+      // Kotlin String as either null or undefined, so both mean "no saved data".
       var nativeStorage = window.TFNativeStorage;
       if (nativeStorage && typeof nativeStorage.clearCareer === "function") {
-        if (nativeStorage.clearCareer() !== true) {
+        var clearResult = nativeStorage.clearCareer();
+        if (clearResult !== true && clearResult !== "OK") {
           throw new Error("Android storage did not confirm career removal.");
         }
         if (typeof nativeStorage.loadCareer !== "function") {
           throw new Error("Android storage cannot verify career removal.");
         }
         var remainingCareer = nativeStorage.loadCareer();
-        if (remainingCareer !== null && remainingCareer !== "") {
+        if (remainingCareer != null && remainingCareer !== "") {
           throw new Error("The previous Android career is still present.");
         }
       }

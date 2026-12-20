@@ -54,6 +54,7 @@ class TacticForgeCareerStorage(context: Context) {{
     private val lock = Any()
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences("tacticforge_career_storage", Context.MODE_PRIVATE)
+    private val storageFilesDir: File = context.filesDir
 
     // Version 3 stores raw UTF-16LE bytes, not UTF-8 text. The LZ token stream can contain
     // isolated UTF-16 surrogates, which a UTF-8 encoder would replace and silently corrupt.
@@ -71,6 +72,15 @@ class TacticForgeCareerStorage(context: Context) {{
         legacyCareerFile.openRead().bufferedReader(Charsets.UTF_8).use {{ it.readText() }}
     }} catch (_: Exception) {{
         null
+    }}
+
+    // Check AtomicFile's base, backup and in-progress files directly. openRead()
+    // can restore a backup as a side effect, which is not an appropriate delete check.
+    private fun hasAtomicFileArtifacts(fileName: String): Boolean {{
+        val base = File(storageFilesDir, fileName)
+        return base.exists() ||
+            File(base.path + ".bak").exists() ||
+            File(base.path + ".new").exists()
     }}
 
     // Build UTF-16LE manually so even unpaired surrogate code units survive migration unchanged.
@@ -145,11 +155,13 @@ class TacticForgeCareerStorage(context: Context) {{
     @JavascriptInterface
     fun clearCareer(): Boolean = synchronized(lock) {{
         try {{
-            preferences.edit().remove("career_v2").commit()
+            val preferencesCleared = preferences.edit().remove("career_v2").commit()
             careerFile.delete()
             legacyCareerFile.delete()
-            preferences.getString("career_v2", null) == null &&
-                readAtomicBytes() == null && readLegacyCareerFile() == null
+            preferencesCleared &&
+                !preferences.contains("career_v2") &&
+                !hasAtomicFileArtifacts("tacticforge-career-v3-utf16le.save") &&
+                !hasAtomicFileArtifacts("tacticforge-career-v2.save")
         }} catch (_: Exception) {{
             false
         }}
@@ -338,6 +350,13 @@ class TacticForgeCareerStorageInstrumentedTest {{
                     append(code.toChar())
                 }}
             }})
+            val clearThroughWebView = evaluateOrNull(instrumentation, webView,
+                "(function(){var cleared=TFNativeStorage.clearCareer();var remaining=TFNativeStorage.loadCareer();return cleared===true && remaining==null ? 1 : 0;})()",
+                15)
+            assertEquals("The production JavascriptInterface must clear and verify the native career.",
+                "1", clearThroughWebView)
+            assertTrue("A new storage instance must observe that the career file was deleted.",
+                TacticForgeCareerStorage(context).loadCareer().isNullOrEmpty())
             assertTrue("Test cleanup could not clear the app-private save.", TacticForgeCareerStorage(context).clearCareer())
         }} finally {{
             instrumentation.runOnMainSync {{ activity.finish() }}
