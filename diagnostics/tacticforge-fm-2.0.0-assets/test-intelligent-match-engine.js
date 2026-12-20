@@ -1908,6 +1908,8 @@ const clearancePoint = {
   x: clearanceProbe.padX + clearanceProbe.pitchWidth * 0.89,
   y: clearanceProbe.height / 2
 };
+strongDefender.x = clearancePoint.x + 12;
+strongDefender.y = clearancePoint.y - 8;
 clearanceProbe.pendingAction = {
   type:'corner',passer:clearTaker,target:weakAttacker,
   from:{x:clearanceProbe.padX+clearanceProbe.pitchWidth-8,y:clearanceProbe.padY+8},
