@@ -1223,8 +1223,14 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     pointer-events:auto !important;
     cursor:pointer !important;
     z-index:20 !important;
+    position:absolute !important;
+    top:50% !important;
+    left:auto !important;
+    right:14px !important;
+    margin:0 !important;
+    transform:translateY(-50%) !important;
   }
-  .top .topmeta #tfTopNextDay:active { transform:translateY(1px); }
+  .top .topmeta #tfTopNextDay:active { transform:translateY(calc(-50% + 1px)) !important; }
   @media (max-width:860px) {
     .top .topmeta #tfTopNextDay {
       flex:0 0 auto !important;
@@ -4296,7 +4302,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     grid-column:auto !important;
     grid-row:auto !important;
     top:7px !important;
-    right:7px !important;
+    left:7px !important;
+    right:auto !important;
     bottom:auto !important;
     display:flex !important;
     flex-direction:column !important;
@@ -4340,7 +4347,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   #tf-live-stage #tfLiveControlDrawer[open] {
     position:absolute !important;
     top:0 !important;
-    right:0 !important;
+    left:0 !important;
+    right:auto !important;
     width:clamp(250px,40vw,370px) !important;
     max-width:calc(100vw - 90px) !important;
     max-height:calc(100% - 76px) !important;

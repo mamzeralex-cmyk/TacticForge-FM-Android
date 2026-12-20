@@ -32,6 +32,14 @@ if (!appPath) throw new Error('Expected production app.js path.');
 const app = fs.readFileSync(appPath, 'utf8');
 const htmlPath = require('node:path').join(__dirname, 'index.html');
 const indexHtml = fs.readFileSync(htmlPath, 'utf8');
+
+const leaguePanelStart = indexHtml.indexOf('<section id="tableLeaguesPanel"');
+const standingsTableStart = indexHtml.indexOf('<div class="tablewrap"><table>', leaguePanelStart);
+const tournamentStatsMount = indexHtml.indexOf('<div id="leagueCompetitionStats"></div>', leaguePanelStart);
+assert(leaguePanelStart >= 0 && standingsTableStart > leaguePanelStart &&
+  tournamentStatsMount > standingsTableStart,
+  'The standings table must appear before the tournament statistics panel.');
+
 const names = [
   'ensureCompetitionStatsState',
   'recordCompetitionPlayerRows',

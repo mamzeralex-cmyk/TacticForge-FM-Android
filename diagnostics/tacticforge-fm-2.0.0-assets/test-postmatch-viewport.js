@@ -88,4 +88,27 @@ assert(workflow.includes('.tf-postmatch-actions {') &&
   workflow.includes('bottom:0 !important;'),
   'The post-match action buttons must remain reachable at the bottom of the report.');
 
+
+const nextDayRuleStart = workflow.indexOf('.top .topmeta #tfTopNextDay {');
+const nextDayRule = workflow.slice(nextDayRuleStart, workflow.indexOf('}', nextDayRuleStart) + 1);
+assert(nextDayRuleStart >= 0 &&
+  nextDayRule.includes('position:absolute !important;') &&
+  nextDayRule.includes('top:50% !important;') &&
+  nextDayRule.includes('right:14px !important;'),
+  'The Next Day action must stay at the top-right and not push the date/season.');
+
+const liveDockStart = workflow.indexOf('#tf-live-stage #tfLiveSidePanel {', 170000);
+const liveDockRule = workflow.slice(liveDockStart, workflow.indexOf('}', liveDockStart) + 1);
+assert(liveDockStart >= 0 &&
+  liveDockRule.includes('left:7px !important;') &&
+  liveDockRule.includes('right:auto !important;'),
+  'The live-match side tab must be docked on the left side of the pitch.');
+
+const tacticsDrawerStart = workflow.indexOf('#tf-live-stage #tfLiveControlDrawer[open] {', liveDockStart);
+const tacticsDrawerRule = workflow.slice(tacticsDrawerStart, workflow.indexOf('}', tacticsDrawerStart) + 1);
+assert(tacticsDrawerStart >= 0 &&
+  tacticsDrawerRule.includes('left:0 !important;') &&
+  tacticsDrawerRule.includes('right:auto !important;'),
+  'The expanded live tactics drawer must open inward from the left edge.');
+
 console.log('POST-MATCH VIEWPORT TEST PASSED: compact live tactics, one report scroll root, visible tabs and sticky actions.');
