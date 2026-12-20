@@ -4196,10 +4196,12 @@
       0.78, 1.22
     );
     var dribbleRateMultiplier = clamp(
-      0.82 + (dribbleScore - 45) * 0.007,
+      0.90 + (dribbleScore - 45) * 0.008,
       0.68, 1.20
     );
-    if (preferredAction === "dribble") dribbleRateMultiplier = Math.min(1.24, dribbleRateMultiplier + 0.035);
+    if (preferredAction === "dribble") {
+      dribbleRateMultiplier = Math.min(1.24, dribbleRateMultiplier + 0.045);
+    }
     return {
       preferredAction: preferredAction,
       shotScore: shotScore,
