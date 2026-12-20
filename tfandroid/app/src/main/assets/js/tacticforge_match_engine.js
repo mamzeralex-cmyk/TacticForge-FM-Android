@@ -4328,7 +4328,7 @@
   };
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.26.0-dynamic-off-ball-space";
+  global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
