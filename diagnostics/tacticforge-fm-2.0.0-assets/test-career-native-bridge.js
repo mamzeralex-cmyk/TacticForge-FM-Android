@@ -477,8 +477,8 @@ assert(storageGenerator.includes('val preferencesCleared = preferences.edit().re
   "The Android clearCareer implementation must verify SharedPreferences and both AtomicFile base/backup/temp files are gone.");
 assert(storageGenerator.includes("private fun hasAtomicFileArtifacts(fileName: String): Boolean"),
   "Career deletion must verify the AtomicFile base, backup and temporary files directly.");
-assert(storageGenerator.includes('var clearResult = nativeStorage.clearCareer();') &&
-  storageGenerator.includes('remainingCareer != null && remainingCareer !== ""'),
+assert(androidIntegrationScript.includes('var clearResult = nativeStorage.clearCareer();') &&
+  androidIntegrationScript.includes('remainingCareer != null && remainingCareer !== ""'),
   "New-career reset must validate both the native clear result and a nullable load result.");
 assert(storageGenerator.includes("var clearThroughWebView = evaluateOrNull(instrumentation, webView,") &&
   storageGenerator.includes("remaining==null ? 1 : 0") &&
