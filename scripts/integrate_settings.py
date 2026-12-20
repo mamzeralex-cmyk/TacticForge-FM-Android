@@ -266,6 +266,7 @@ SETTINGS_PAGE = r'''<section class="page" id="page-settings" aria-label="Нас�
           <button type="button" class="secondary" id="tf-settings-export">Экспортировать копию</button>
           <button type="button" class="secondary" id="tf-settings-import">Импортировать копию</button>
         </div>
+        <div id="tf-settings-feedback" aria-live="polite"></div>
         <p class="tf-settings-note">«Сохранить карьеру» записывает текущее состояние на устройстве. Экспорт создаёт отдельную резервную копию файлом.</p>
       </section>
       <section class="tf-settings-card">
@@ -287,7 +288,7 @@ SETTINGS_PAGE = r'''<section class="page" id="page-settings" aria-label="Нас�
           <div class="tf-settings-info"><span>Сброс карьеры</span><b>Отдельно в «Сохранении»</b></div>
         </div>
         <button type="button" id="tf-settings-reset">Сбросить только настройки интерфейса</button>
-        <div id="tf-settings-feedback" aria-live="polite"></div>
+
       </section>
     </div>
   </div>
