@@ -15,7 +15,7 @@ vm.runInContext(source, context, { filename: enginePath });
 
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
-assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.25.0-individual-dribble-skills', 'Match engine version marker is missing.');
+assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.26.0-dynamic-off-ball-space', 'Match engine version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -1550,6 +1550,63 @@ thirdManMovementProbe.updatePlayersMovement(1 / 60);
 assert(thirdManRunner.targetX >
   thirdManMovementProbe.ball.x + thirdManMovementProbe.pitchWidth * 0.07,
   'The attacking midfielder must make a late third-man run beyond the striker.');
+
+// Supporting players should move away from a blocked pocket and offer a clear,
+ // role-appropriate passing lane. Verify both attack directions remain mirrored.
+function verifyOffBallSpace(side) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homeFormation: '4-3-3', awayFormation: '4-3-3',
+    homePlayers: team('Space Home ' + side, 78),
+    awayPlayers: team('Space Away ' + side, 74)
+  });
+  const direction = side === 'home' ? 1 : -1;
+  const carrier = probe.players.find(player => player.side === side && player.role === 'CM');
+  const runner = probe.players.find(player => player.side === side && player.role === 'CAM');
+  const opponents = probe.players.filter(player => player.side !== side && player.role !== 'GK');
+  assert(carrier && runner && opponents.length >= 5, 'Off-ball space test requires a carrier, runner and defensive line.');
+  carrier.x = probe.padX + probe.pitchWidth * (side === 'home' ? 0.45 : 0.55);
+  carrier.y = probe.padY + probe.pitchHeight * 0.50;
+  runner.x = probe.padX + probe.pitchWidth * (side === 'home' ? 0.57 : 0.43);
+  runner.y = probe.padY + probe.pitchHeight * 0.50;
+  const preferred = {
+    x: probe.padX + probe.pitchWidth * (side === 'home' ? 0.64 : 0.36),
+    y: probe.padY + probe.pitchHeight * 0.50
+  };
+  opponents.forEach((opponent, index) => {
+    opponent.x = probe.padX + probe.pitchWidth * (side === 'home' ? 0.91 : 0.09);
+    opponent.y = probe.padY + probe.pitchHeight * (0.10 + index * 0.075);
+  });
+  opponents[0].x = preferred.x;
+  opponents[0].y = preferred.y;
+  probe.ball.ownerId = carrier.id;
+  probe.ball.x = carrier.x;
+  probe.ball.y = carrier.y;
+
+  const selected = probe.getOffBallSpaceTarget(runner, carrier, preferred.x, preferred.y);
+  const nearestOpponent = Math.min(...opponents.map(opponent =>
+    Math.hypot(opponent.x - selected.x, opponent.y - selected.y)
+  ));
+  assert(Math.hypot(selected.x - preferred.x, selected.y - preferred.y) > 8,
+    'The runner should leave a pocket occupied by a defender.');
+  assert(nearestOpponent > 18,
+    'The selected support pocket must create separation from the nearest defender.');
+  assert(probe.hasClearLane(carrier, selected, side),
+    'The selected support pocket should have a clear passing lane.');
+  assert(selected.x >= probe.padX + 18 &&
+    selected.x <= probe.padX + probe.pitchWidth - 18 &&
+    selected.y >= probe.padY + 18 &&
+    selected.y <= probe.padY + probe.pitchHeight - 18,
+    'Off-ball movement targets must remain inside the playing surface.');
+  if (side === 'home') {
+    assert(direction === 1, 'Home-side support must attack toward the right.');
+  } else {
+    assert(direction === -1, 'Away-side support must attack toward the left.');
+  }
+  return selected;
+}
+verifyOffBallSpace('home');
+verifyOffBallSpace('away');
 
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,

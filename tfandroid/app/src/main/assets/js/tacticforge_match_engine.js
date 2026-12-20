@@ -2991,6 +2991,13 @@
             }
           }
         }
+        // Once the team has possession, let each supporting player make a small,
+        // attribute-aware adjustment toward a safer and more useful passing pocket.
+        if (hasTeamBall && owner && player.role !== "GK") {
+          var offBallTarget = self.getOffBallSpaceTarget(player, owner, targetXWorld, targetYWorld);
+          targetXWorld = offBallTarget.x;
+          targetYWorld = offBallTarget.y;
+        }
         player.targetX = clamp(targetXWorld, self.padX + 18, self.padX + self.pitchWidth - 18);
         player.targetY = clamp(targetYWorld, self.padY + 18, self.padY + self.pitchHeight - 18);
       }
@@ -3917,7 +3924,121 @@
     return this._tfAttackPattern;
   };
 
-  MatchEngine.prototype.attackAIversion = "0.31.0-box-takeon-window";
+  // Off-ball support movement: choose a nearby pocket using pressure, passing-lane,
+  // teammate spacing and role-specific forward support. The search is deterministic
+  // and bounded so it does not create frame-to-frame target jitter or abrupt runs.
+  MatchEngine.prototype.getOffBallSpaceTarget = function (player, carrier, preferredX, preferredY) {
+    var fallback = {
+      x: clamp(Number(preferredX) || this.padX + this.pitchWidth * 0.5,
+        this.padX + 18, this.padX + this.pitchWidth - 18),
+      y: clamp(Number(preferredY) || this.padY + this.pitchHeight * 0.5,
+        this.padY + 18, this.padY + this.pitchHeight - 18)
+    };
+    if (!player || !carrier || player.id === carrier.id || player.side !== carrier.side) {
+      return fallback;
+    }
+
+    var self = this;
+    var side = player.side;
+    var direction = side === "home" ? 1 : -1;
+    var width = Math.max(1, this.pitchWidth);
+    var height = Math.max(1, this.pitchHeight);
+    var opponents = this.players.filter(function (candidate) {
+      return candidate.side !== side && candidate.role !== "GK";
+    });
+    if (!opponents.length) return fallback;
+
+    var teammates = this.players.filter(function (candidate) {
+      return candidate.side === side && candidate.role !== "GK" &&
+        candidate.id !== player.id && candidate.id !== carrier.id;
+    });
+    var rawOffBall = Number(player.offBall);
+    var rawDecisions = Number(player.decisions);
+    if (!isFinite(rawOffBall)) rawOffBall = 50;
+    if (!isFinite(rawDecisions)) rawDecisions = 50;
+    var awareness = clamp((rawOffBall * 0.72 + rawDecisions * 0.28) / 100, 0.25, 1);
+    var idealLead = player.role === "ST" ? 0.16 :
+      ((player.role === "LW" || player.role === "RW" || player.role === "LM" || player.role === "RM")
+        ? 0.13 : (isMidfielderRole(player.role) ? 0.075 : 0.035));
+
+    var choices = [
+      { dx: 0, dy: 0 },
+      { dx: 0.035, dy: 0 },
+      { dx: 0.035, dy: -0.055 },
+      { dx: 0.035, dy: 0.055 },
+      { dx: -0.025, dy: -0.055 },
+      { dx: -0.025, dy: 0.055 },
+      { dx: 0, dy: -0.085 },
+      { dx: 0, dy: 0.085 }
+    ];
+    var held = player._tfOffBallSpaceTarget;
+    if (held && held.carrierId === carrier.id &&
+        Number(this.matchSeconds) <= Number(held.expiresAt)) {
+      choices.push({ worldX: held.x, worldY: held.y, held: true });
+    }
+
+    var offsideLine = isAttackerRole(player.role) ? this.getOffsideLine(side) : null;
+    var best = fallback;
+    var bestScore = -Infinity;
+    choices.forEach(function (choice, index) {
+      var x = choice.worldX !== undefined
+        ? Number(choice.worldX)
+        : fallback.x + choice.dx * width * direction;
+      var y = choice.worldY !== undefined
+        ? Number(choice.worldY)
+        : fallback.y + choice.dy * height;
+      x = clamp(x, self.padX + 18, self.padX + self.pitchWidth - 18);
+      y = clamp(y, self.padY + 18, self.padY + self.pitchHeight - 18);
+
+      // Supporting attackers must stay onside while moving toward the next pocket.
+      if (offsideLine !== null) {
+        var safeForwardLimit = offsideLine - direction * 22;
+        if (direction * (x - safeForwardLimit) > 0) x = safeForwardLimit;
+        x = clamp(x, self.padX + 18, self.padX + self.pitchWidth - 18);
+      }
+
+      var nearestOpponent = opponents.reduce(function (nearest, opponent) {
+        return Math.min(nearest, Math.hypot(opponent.x - x, opponent.y - y));
+      }, width);
+      var nearestTeammate = teammates.reduce(function (nearest, mate) {
+        return Math.min(nearest, Math.hypot(mate.x - x, mate.y - y));
+      }, 150);
+      var passingDistance = Math.hypot(carrier.x - x, carrier.y - y);
+      var laneClear = self.hasClearLane(carrier, { x: x, y: y }, side);
+      var spaceScore = clamp((nearestOpponent - 22) / 105, 0, 1) * 32;
+      var laneScore = laneClear ? 25 : -20;
+      var preferredPassingDistance = width * (isAttackerRole(player.role) ? 0.19 : 0.16);
+      var passingRangeScore = clamp(
+        1 - Math.abs(passingDistance - preferredPassingDistance) / (width * 0.30),
+        0, 1
+      ) * 18;
+      var teammateSpacingScore = clamp((nearestTeammate - 46) / 105, 0, 1) * 12;
+      var forwardLead = direction * (x - carrier.x) / width;
+      var leadScore = clamp(18 - Math.abs(forwardLead - idealLead) * 110, -8, 18);
+      var pocketBonus = isMidfielderRole(player.role) &&
+        forwardLead >= 0.035 && forwardLead <= 0.16 ? 6 : 0;
+      var movementCost = Math.hypot(x - fallback.x, y - fallback.y) / width * 26;
+      var awarenessWeight = 0.72 + awareness * 0.28;
+      var score = spaceScore * awarenessWeight + laneScore * awarenessWeight +
+        passingRangeScore + teammateSpacingScore + leadScore + pocketBonus - movementCost;
+      if (index === 0) score += 4; // Prefer the tactical slot unless another pocket is clearly better.
+      if (choice.held) score += 5; // Brief hysteresis prevents small target oscillations.
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: x, y: y };
+      }
+    });
+
+    player._tfOffBallSpaceTarget = {
+      x: best.x,
+      y: best.y,
+      carrierId: carrier.id,
+      expiresAt: (Number(this.matchSeconds) || 0) + 1.5
+    };
+    return best;
+  };
+
+  MatchEngine.prototype.attackAIversion = "0.32.0-dynamic-off-ball-space";
 
   
   // Goal presentation v2: a larger, faster-moving team huddle around the scorer.
@@ -4207,7 +4328,7 @@
   };
 
   global.TacticForgeMatchEngine = MatchEngine;
-  global.TacticForgeMatchEngine.version = "0.25.0-individual-dribble-skills";
+  global.TacticForgeMatchEngine.version = "0.26.0-dynamic-off-ball-space";
   global.TacticForgeMatchEngine.MatchEngine = MatchEngine;
   global.TacticForgeMatchEngine.clampSideNormX = clampSideNormX;
   global.TacticForgeMatchEngine.getPressCoverTarget = getPressCoverTarget;
