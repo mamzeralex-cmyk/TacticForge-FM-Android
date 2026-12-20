@@ -636,7 +636,7 @@ let state;function safeLoad(){
   hostWindow.TFCareerRestoreSource="none";
  }
  try{
-  candidates=tfCareerStorageReadCandidates();
+  candidates=tfCareerStorageReadCandidates(true);
   restoreHasPayload=candidates.some(function(candidate){
    return candidate&&(candidate.hadPayload===true||
     typeof candidate.value==="string"&&candidate.value.length>0);
@@ -647,15 +647,24 @@ let state;function safeLoad(){
  for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
   const candidate=candidates[candidateIndex];
   const source=String(candidate&&candidate.source||"unknown");
-  const raw=candidate&&candidate.value;
-  let candidateStage=candidate&&candidate.readError?"native-decode":"decompress";
+  let candidateStage=candidate&&candidate.readError?"native-decode":
+   candidate&&candidate.readStage||"decompress";
+  let raw=null;
   if(hostWindow){
    hostWindow.TFCareerRestoreStage=candidateStage;
    hostWindow.TFCareerRestoreSource=source;
   }
   try{
    if(candidate&&candidate.readError)throw new Error(candidate.readError);
-   if(typeof raw!=="string"||!raw.length)throw new Error("Пустая запись сохранения.");
+   raw=candidate&&typeof candidate.read==="function"?candidate.read.call(candidate):candidate&&candidate.value;
+   candidateStage=candidate&&candidate.readStage||candidateStage;
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
+   if(candidate&&candidate.hadPayload===true)restoreHasPayload=true;
+   if(typeof raw!=="string"||!raw.length){
+    if(candidate&&candidate.lazy===true&&!candidate.hadPayload)continue;
+    throw new Error("Пустая запись сохранения.");
+   }
+   restoreHasPayload=true;
    const unpacked=tfCareerUnpackSave(raw);
    candidateStage="json-parse";
    if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
@@ -701,6 +710,7 @@ let state;function safeLoad(){
    }
    return s;
   }catch(error){
+   if(candidate&&candidate.hadPayload===true)restoreHasPayload=true;
    const reason=String(error&&error.message||error);
    failures.push(source+" ["+candidateStage+"]: "+reason);
    restoreStage=candidateStage;
@@ -1341,23 +1351,55 @@ function tfCareerCompressText(input){
  return chunks.join("");
 }
 function tfCareerDecompressText(input){
- const output=[];
- let cursor=0;
+ input=String(input||"");
+ const maxOutputLength=64*1024*1024;
+ let cursor=0,outputLength=0;
+ // Validate the stream and count its exact decoded size before allocating output.
+ // This also rejects corrupt offsets and oversized payloads without a large heap spike.
  while(cursor<input.length){
   const flags=input.charCodeAt(cursor++);
   for(let bit=0;bit<8&&cursor<input.length;bit++){
    const token=input.charCodeAt(cursor++);
    if(flags&(1<<bit)){
     const offset=token>>>4,length=(token&15)+3;
-    if(!offset||offset>output.length)throw new Error("Повреждено сжатое сохранение карьеры.");
-    for(let index=0;index<length;index++)output.push(output[output.length-offset]);
-   }else output.push(token);
+    if(!offset||offset>outputLength)throw new Error("Повреждено сжатое сохранение карьеры.");
+    outputLength+=length;
+   }else outputLength++;
+   if(outputLength>maxOutputLength)throw new Error("Сохранение карьеры слишком большое или повреждено.");
   }
  }
+ if(!outputLength)return "";
+ // The LZ1 format uses a maximum back-reference distance of 4095 UTF-16 units.
+ // A fixed ring buffer replaces the old multi-million-element JavaScript number array.
+ const history=new Uint16Array(4096);
+ const chunk=new Uint16Array(8192);
  const chunks=[];
- for(let index=0;index<output.length;index+=8192){
-  chunks.push(String.fromCharCode.apply(null,output.slice(index,index+8192)));
+ let position=0,chunkLength=0;
+ function flush(){
+  if(!chunkLength)return;
+  chunks.push(String.fromCharCode.apply(null,chunk.subarray(0,chunkLength)));
+  chunkLength=0;
  }
+ function append(code){
+  history[position&4095]=code;
+  chunk[chunkLength++]=code;
+  position++;
+  if(chunkLength===chunk.length)flush();
+ }
+ cursor=0;
+ while(cursor<input.length){
+  const flags=input.charCodeAt(cursor++);
+  for(let bit=0;bit<8&&cursor<input.length;bit++){
+   const token=input.charCodeAt(cursor++);
+   if(flags&(1<<bit)){
+    const offset=token>>>4,length=(token&15)+3;
+    if(!offset||offset>position)throw new Error("Повреждено сжатое сохранение карьеры.");
+    for(let index=0;index<length;index++)append(history[(position-offset)&4095]);
+   }else append(token);
+  }
+ }
+ if(position!==outputLength)throw new Error("Повреждено сжатое сохранение карьеры: неверная длина.");
+ flush();
  return chunks.join("");
 }
 function tfCareerPackSave(serialized){
@@ -1399,7 +1441,8 @@ function tfCareerNativeDecode(encoded){
  if(codes.length)chunks.push(String.fromCharCode.apply(null,codes));
  return chunks.join("");
 }
-function tfCareerStorageReadCandidates(){
+function tfCareerStorageReadCandidates(deferFallbacks){
+ const lazy=deferFallbacks===true||!!(deferFallbacks&&deferFallbacks.deferFallbacks);
  const hostWindow=typeof window!=="undefined"?window:null;
  const candidates=[];
  const seen=new Set();
@@ -1415,21 +1458,48 @@ function tfCareerStorageReadCandidates(){
    candidates.push({source:source,value:null,hadPayload:true,readError:String(error&&error.message||error)});
   }
  }
+ function addLazy(source,read,readStage){
+  candidates.push({source:source,value:null,hadPayload:false,lazy:true,readStage:readStage,read:read});
+ }
  const bridge=hostWindow?hostWindow.TFNativeStorage:null;
+ // The current native save is the primary source and is read immediately.
  if(bridge&&typeof bridge.loadCareer==="function"){
   try{addEncoded("native",bridge.loadCareer());}
   catch(error){candidates.push({source:"native",value:null,hadPayload:true,readError:String(error&&error.message||error)});}
  }
- // Read the legacy Android copy separately. A broken v3 file must never hide
- // a still-readable v2 backup, and loading must not delete either source.
+ // Legacy and browser copies are backups. Do not copy/decode multi-megabyte data
+ // unless the primary native save fails validation.
  if(bridge&&typeof bridge.loadLegacyCareer==="function"){
-  try{addEncoded("native-legacy",bridge.loadLegacyCareer());}
-  catch(error){candidates.push({source:"native-legacy",value:null,hadPayload:true,readError:String(error&&error.message||error)});}
+  if(lazy){
+   addLazy("native-legacy",function(){
+    this.readStage="native-decode";
+    try{
+     const encoded=bridge.loadLegacyCareer();
+     if(typeof encoded!=="string"||!encoded.length){this.readStage="decompress";return null;}
+     this.hadPayload=true;
+     const decoded=tfCareerNativeDecode(encoded);
+     this.readStage="decompress";
+     return decoded;
+    }catch(error){this.hadPayload=true;throw error;}
+   },"native-decode");
+  }else{
+   try{addEncoded("native-legacy",bridge.loadLegacyCareer());}
+   catch(error){candidates.push({source:"native-legacy",value:null,hadPayload:true,readError:String(error&&error.message||error)});}
+  }
  }
- try{
-  const browserValue=localStorage.getItem(KEY);
-  add("browser",browserValue);
- }catch(error){console.warn("TacticForge: browser career storage read failed.",error);}
+ if(lazy){
+  addLazy("browser",function(){
+   this.readStage="decompress";
+   try{
+    const browserValue=localStorage.getItem(KEY);
+    if(typeof browserValue==="string"&&browserValue.length)this.hadPayload=true;
+    return browserValue;
+   }catch(error){console.warn("TacticForge: browser career storage read failed.",error);return null;}
+  },"decompress");
+ }else{
+  try{add("browser",localStorage.getItem(KEY));}
+  catch(error){console.warn("TacticForge: browser career storage read failed.",error);}
+ }
  if(hostWindow)hostWindow.TFCareerStorageSource=candidates.length?candidates[0].source:"none";
  return candidates;
 }
@@ -1479,8 +1549,7 @@ function save(){
   if(typeof serialized!=="string"||!serialized)throw new Error("Состояние карьеры пустое.");
   const packed=tfCareerPackSave(serialized);
   tfCareerStorageWrite(packed);
-  const restored=tfCareerUnpackSave(tfCareerStorageRead());
-  if(restored!==serialized)throw new Error("Проверка сохранения не пройдена: данные не совпадают после записи.");
+  // tfCareerStorageWrite verifies the exact native/browser bytes after every write.
   const saveInfo=$("saveInfo");
   if(saveInfo)saveInfo.textContent=`Сохранено: ${new Date().toLocaleTimeString('ru-RU')} · ${state.players.length.toLocaleString('ru-RU')} футболистов · ${state.date}`;
   if(typeof window!=="undefined"){

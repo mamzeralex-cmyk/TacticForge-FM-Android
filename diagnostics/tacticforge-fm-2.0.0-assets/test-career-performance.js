@@ -30,6 +30,13 @@ const makeInitialSource=extractFunction(app,"makeInitial");
 assert(makeInitialSource.includes("scoutingVersion:2"),
  "New careers must be marked as fully normalized so they are not reprocessed on every launch.");
 const safeLoadSource=extractFunction(app,"safeLoad");
+const decompressorSource=extractFunction(app,"tfCareerDecompressText");
+assert(decompressorSource.includes("new Uint16Array(4096)") &&
+  decompressorSource.includes("history[(position-offset)&4095]") &&
+  !decompressorSource.includes("const output=[]"),
+  "Career decompression must use a bounded UTF-16 ring buffer, not a huge boxed-number array.");
+assert(safeLoadSource.includes("tfCareerStorageReadCandidates(true)"),
+  "The cold-start restore must lazily read fallback copies.");
 assert(safeLoadSource.includes("TFCareerLoadError")&&safeLoadSource.includes("TFCareerNeedsMigrationSave"),
  "A failed native restore must expose diagnostics and mark old saves for one-time migration.");
 const worldDataSource=extractFunction(app,"ensureWorldClubData");

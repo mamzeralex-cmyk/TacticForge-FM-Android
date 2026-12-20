@@ -40,6 +40,14 @@ const codecContext=vm.createContext({Map,String,Math,Error,btoa,atob});
 vm.runInContext(codecSource,codecContext);
 const codec=codecContext.codec;
 
+const stressGroups=24000;
+const stressPattern=String.fromCharCode(0x00FE,65)+String.fromCharCode(31).repeat(7);
+const stressDecoded=codec.tfCareerDecompressText(stressPattern.repeat(stressGroups));
+assert.equal(stressDecoded.length,stressGroups*127,
+  "The streaming LZ decoder must expand large careers without changing the decoded length.");
+assert.equal(stressDecoded.charCodeAt(0),65);
+assert.equal(stressDecoded.charCodeAt(stressDecoded.length-1),65);
+
 const players=Array.from({length:900},(_,index)=>({
  id:"player-"+index,clubId:index%20,age:18+(index%17),ca:42+(index%53),pa:60+(index%80),
  condition:76.25,sharpness:68.5,morale:71,fatigue:12,
@@ -73,6 +81,11 @@ const storageNames=["tfCareerNativeEncode","tfCareerNativeDecode","tfCareerStora
 const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\n");
 const saveFn=extractFunction(app,"save");
 const safeLoadFn=extractFunction(app,"safeLoad");
+assert(safeLoadFn.includes("tfCareerStorageReadCandidates(true)"),
+  "Cold restore must defer legacy and browser backup reads until the primary save fails.");
+assert(!saveFn.includes("tfCareerUnpackSave(tfCareerStorageRead())") &&
+  saveFn.includes("tfCareerStorageWrite(packed)"),
+  "A verified write must not trigger a second full career read and decompression.");
 const nativeStore={value:null};
 function createNativeBridge(){
  return {
