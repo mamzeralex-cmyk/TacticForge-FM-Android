@@ -86,10 +86,10 @@ assert(safeLoadFn.includes("tfCareerStorageReadCandidates(true)"),
 assert(!saveFn.includes("tfCareerUnpackSave(tfCareerStorageRead())") &&
   saveFn.includes("tfCareerStorageWrite(packed)"),
   "A verified write must not trigger a second full career read and decompression.");
-const nativeStore={value:null};
+const nativeStore={value:null,reads:0};
 function createNativeBridge(){
  return {
-  loadCareer(){return nativeStore.value;},
+  loadCareer(){nativeStore.reads++;return nativeStore.value;},
   saveCareer(value){nativeStore.value=String(value);return "OK";},
   clearCareer(){nativeStore.value=null;return true;}
  };
@@ -111,6 +111,11 @@ const nativeContext=vm.createContext({
 });
 vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",nativeContext);
 assert.equal(nativeContext.saveCareer(),true,"Android native storage must save even when WebView localStorage is unavailable.");
+assert.equal(nativeStore.reads,0,
+ "A verified Android write must not trigger a second full WebView read-back.");
+assert(fastWrite.includes("Android returns OK only after AtomicFile") &&
+ !fastWrite.includes("bridge.loadCareer"),
+ "Native JavaScript storage must trust the Android byte-verification acknowledgement instead of transferring the whole save twice.");
 const storedBase64=nativeStore.value;
 assert.equal(typeof storedBase64,"string","Native storage must receive Base64 text only.");
 const stored=codec.tfCareerNativeDecode(storedBase64);
@@ -134,6 +139,7 @@ const restartContext=vm.createContext({
 vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",restartContext);
 const restarted=restartContext.restoreCareer();
 assert.equal(restarted.date,"2026-08-22","A new app process must restore the saved post-match date.");
+assert.equal(nativeStore.reads,1,"A cold restart must load the native career exactly once.");
 assert.equal(restarted.schedule["league-a"][0].played,true,"A new app process must retain the played fixture.");
 assert.equal(restarted.schedule["league-a"][0].homeGoals,2);
 assert.equal(restarted.schedule["league-a"][0].awayGoals,1);

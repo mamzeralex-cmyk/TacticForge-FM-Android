@@ -1298,17 +1298,24 @@ function renderFinance(){
 
 function tfCareerCompressText(input){
  input=String(input||"");
- const output=[],dictionary=new Map(),limit=4095;
- let position=0;
+ const output=[];
+ const hashSize=1<<18,hashMask=hashSize-1,limit=4095;
+ // A bounded hash-chain index avoids millions of temporary three-character strings.
+ const heads=new Int32Array(hashSize);
+ heads.fill(-1);
+ const previous=new Int32Array(4096);
+ previous.fill(-1);
+ function hashAt(at){
+  return ((((input.charCodeAt(at)*251)+input.charCodeAt(at+1))*251)+input.charCodeAt(at+2))&hashMask;
+ }
  function remember(from,to){
   for(let at=from;at<to&&at+2<input.length;at++){
-   const key=input.slice(at,at+3);
-   let entries=dictionary.get(key);
-   if(!entries){entries=[];dictionary.set(key,entries);}
-   entries.push(at);
-   if(entries.length>16)entries.shift();
+   const hash=hashAt(at);
+   previous[at&4095]=heads[hash];
+   heads[hash]=at;
   }
  }
+ let position=0;
  while(position<input.length){
   const flagIndex=output.length;
   output.push(0);
@@ -1316,17 +1323,21 @@ function tfCareerCompressText(input){
   for(let bit=0;bit<8&&position<input.length;bit++){
    let bestLength=0,bestOffset=0;
    if(position+2<input.length){
-    const entries=dictionary.get(input.slice(position,position+3));
-    if(entries){
-     for(let candidateIndex=entries.length-1;candidateIndex>=0;candidateIndex--){
-      const offset=position-entries[candidateIndex];
-      if(offset>limit)break;
+    const hash=hashAt(position);
+    let candidate=heads[hash],searched=0;
+    while(candidate>=0&&position-candidate<=limit&&searched<16){
+     if(input.charCodeAt(candidate)===input.charCodeAt(position)&&
+        input.charCodeAt(candidate+1)===input.charCodeAt(position+1)&&
+        input.charCodeAt(candidate+2)===input.charCodeAt(position+2)){
+      const offset=position-candidate;
       let length=3;
       while(length<18&&position+length<input.length&&
         input.charCodeAt(position+length)===input.charCodeAt(position+length-offset))length++;
       if(length>bestLength){bestLength=length;bestOffset=offset;}
       if(bestLength===18)break;
      }
+     candidate=previous[candidate&4095];
+     searched++;
     }
    }
    if(bestLength>=4){
@@ -1415,30 +1426,36 @@ function tfCareerUnpackSave(stored){
 // Encode each code unit explicitly as UTF-16LE before crossing the Android Java bridge.
 function tfCareerNativeEncode(value){
  const text=String(value);
- const bytes=[];
- for(let index=0;index<text.length;index++){
-  const code=text.charCodeAt(index);
-  bytes.push(code&255,(code>>>8)&255);
+ const chunks=[];
+ // 4095 UTF-16 units produce 8190 bytes, an exact multiple of 3,
+ // so independently encoded Base64 chunks can be safely concatenated.
+ const chunkUnits=4095;
+ for(let offset=0;offset<text.length;offset+=chunkUnits){
+  const count=Math.min(chunkUnits,text.length-offset);
+  const bytes=new Uint8Array(count*2);
+  for(let index=0;index<count;index++){
+   const code=text.charCodeAt(offset+index),byteIndex=index*2;
+   bytes[byteIndex]=code&255;
+   bytes[byteIndex+1]=(code>>>8)&255;
+  }
+  chunks.push(btoa(String.fromCharCode.apply(null,bytes)));
  }
- let binary="";
- for(let index=0;index<bytes.length;index+=8192){
-  binary+=String.fromCharCode.apply(null,bytes.slice(index,index+8192));
- }
- return btoa(binary);
+ return chunks.join("");
 }
 function tfCareerNativeDecode(encoded){
  const binary=atob(String(encoded||""));
  if(binary.length%2!==0)throw new Error("Повреждено нативное сохранение: неверная длина UTF-16.");
  const chunks=[];
- let codes=[];
+ const codes=new Uint16Array(4096);
+ let count=0;
  for(let index=0;index<binary.length;index+=2){
-  codes.push(binary.charCodeAt(index)|(binary.charCodeAt(index+1)<<8));
-  if(codes.length>=4096){
+  codes[count++]=binary.charCodeAt(index)|(binary.charCodeAt(index+1)<<8);
+  if(count===codes.length){
    chunks.push(String.fromCharCode.apply(null,codes));
-   codes=[];
+   count=0;
   }
  }
- if(codes.length)chunks.push(String.fromCharCode.apply(null,codes));
+ if(count)chunks.push(String.fromCharCode.apply(null,codes.subarray(0,count)));
  return chunks.join("");
 }
 function tfCareerStorageReadCandidates(deferFallbacks){
@@ -1515,11 +1532,10 @@ function tfCareerStorageWrite(packed){
   let accepted;
   try{accepted=bridge.saveCareer(nativeEncoded);}
   catch(error){throw new Error("Android storage write failed: "+String(error&&error.message||error));}
+  // Android returns OK only after AtomicFile has been re-read and byte-compared.
+  // Do not call loadCareer here: that would Base64-encode and transfer the entire
+  // multi-megabyte save back through WebView immediately after writing it.
   if(accepted!=="OK")throw new Error("Android storage did not confirm the saved career data ("+String(accepted||"empty response") + ").");
-  const persisted=typeof bridge.loadCareer==="function"?bridge.loadCareer():null;
-  if(typeof persisted!=="string"||persisted!==nativeEncoded||tfCareerNativeDecode(persisted)!==value){
-   throw new Error("Android storage verification failed: saved data did not match.");
-  }
   return true;
  }
  try{

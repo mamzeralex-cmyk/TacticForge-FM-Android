@@ -96,6 +96,11 @@ assert(primaryLoadBlock.includes("readAtomicBytes()") && !primaryLoadBlock.inclu
   "The primary native read must not mislabel legacy data as current v3 storage.");
 assert(workflow.includes("private fun utf16LeBytes(value: String): ByteArray"),
   "Legacy text migration must preserve every UTF-16 code unit without a UTF-8 encoder.");
+const nativeWriteSource=extractFunction(app,"tfCareerStorageWrite");
+assert(!nativeWriteSource.includes("bridge.loadCareer"),
+  "A successful native save must not re-read and decode its entire payload through the JavaScript bridge.");
+assert(nativeWriteSource.includes('accepted!=="OK"'),
+  "The native save must require the Android byte-verification acknowledgement.");
 assert(workflow.includes("readAtomicBytes()?.contentEquals(value) == true"),
   "AtomicFile must verify the exact bytes that were written.");
 assert(workflow.includes('"OK"'),

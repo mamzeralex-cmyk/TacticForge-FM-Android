@@ -30,6 +30,12 @@ const makeInitialSource=extractFunction(app,"makeInitial");
 assert(makeInitialSource.includes("scoutingVersion:2"),
  "New careers must be marked as fully normalized so they are not reprocessed on every launch.");
 const safeLoadSource=extractFunction(app,"safeLoad");
+const compressorSource=extractFunction(app,"tfCareerCompressText");
+assert(compressorSource.includes("new Int32Array(hashSize)") &&
+  compressorSource.includes("new Int32Array(4096)") &&
+  !compressorSource.includes("new Map()") &&
+  !compressorSource.includes("input.slice(at,at+3)"),
+  "Large saves must use a bounded hash-chain compressor instead of allocating a Map of temporary substring keys.");
 const decompressorSource=extractFunction(app,"tfCareerDecompressText");
 assert(decompressorSource.includes("new Uint16Array(4096)") &&
   decompressorSource.includes("history[(position-offset)&4095]") &&
