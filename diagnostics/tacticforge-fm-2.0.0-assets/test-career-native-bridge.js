@@ -190,14 +190,20 @@ assert(emulatorScript.includes("printf '%s\\n' \"$output\""),
   "Direct instrumentation output must end with a real newline.");
 assert(emulatorScript.includes("grep -Eq 'OK \\([0-9]+ test[s]?\\)'"),
   "Direct instrumentation must recognize AndroidJUnitRunner's OK (N test[s]) success line.");
-assert(emulatorScript.includes('adb -s "$SERIAL" install -r -t "$APP_APK"') &&
-  emulatorScript.includes('adb -s "$SERIAL" install -r -t "$TEST_APK"'),
-  "The production and androidTest APKs must both be installed explicitly.");
-const productionInstall = emulatorScript.indexOf('adb -s "$SERIAL" install -r -t "$APP_APK"');
-const testInstall = emulatorScript.indexOf('adb -s "$SERIAL" install -r -t "$TEST_APK"');
+const sharedInstall = emulatorScript.indexOf("install_apk() {");
+assert(sharedInstall >= 0 &&
+  emulatorScript.includes('adb -s "$SERIAL" install -r -t "$apk_path"') &&
+  emulatorScript.includes('"--no-streaming"'),
+  "Both APKs must use the shared bounded, non-streaming adb install helper.");
+const productionInstall = emulatorScript.indexOf('install_apk "$APP_APK" "Production application"');
+const testInstall = emulatorScript.indexOf('install_apk "$TEST_APK" "Career instrumentation"');
 const instrumentationLookup = emulatorScript.indexOf('adb -s "$SERIAL" shell pm list instrumentation');
 assert(productionInstall >= 0 && testInstall > productionInstall && instrumentationLookup > testInstall,
   "The production package must be installed before the test APK and runner lookup.");
+assert(emulatorScript.includes("TF_ADB_INSTALL_TIMEOUT_SECONDS") &&
+  emulatorScript.includes("ADB command timed out after") &&
+  emulatorScript.includes("dumpsys package"),
+  "APK installation must be bounded and emit Package Manager diagnostics on failure.");
 assert(emulatorScript.includes('adb -s "$SERIAL" shell pm path "$APP_PACKAGE"'),
   "The production target package must be verified installed before instrumentation starts.");
 assert(emulatorScript.includes('index($0, "(target=" target ")")') &&
@@ -215,8 +221,8 @@ assert(emulatorScript.includes('ls -ln "$SAVE_FILE"') &&
   "The native save must be verified by the real app-private file size after force-stop.");
 assert(!emulatorScript.includes("sh -c 'test -s files/tacticforge-career-v3-utf16le.save'"),
   "Do not use the unsupported run-as shell assertion that reported a false missing file.");
-assert(emulatorScript.split('adb -s "$SERIAL" install -r -t "$APP_APK"').length === 2);
-assert(emulatorScript.split('adb -s "$SERIAL" install -r -t "$TEST_APK"').length === 2);
+assert(emulatorScript.split('install_apk "$APP_APK" "Production application"').length === 2);
+assert(emulatorScript.split('install_apk "$TEST_APK" "Career instrumentation"').length === 2);
 
 const validCareerJson = JSON.stringify({
   schema: 2,
