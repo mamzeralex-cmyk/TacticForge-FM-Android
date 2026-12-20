@@ -79,6 +79,23 @@ assert(workflow.includes('"OK"'),
 assert(!workflow.includes('preferences.edit().putString("career_v2", value)'),
   "Compressed save data must never be written into SharedPreferences XML.");
 
+// The bridge instrumentation must wait for the real production document navigation
+// to finish before invoking evaluateJavascript. A WebView View can exist while its first
+// asset page is still loading; probing it too early creates a flaky 30-second timeout.
+const generatedBridgeTestStart = workflow.indexOf("fun javascriptBridgeCommitsAndReloadsCareerSnapshot()");
+const generatedBridgeTestEnd = workflow.indexOf("fun productionMainActivitySavesCareer()", generatedBridgeTestStart);
+assert(generatedBridgeTestStart >= 0 && generatedBridgeTestEnd > generatedBridgeTestStart,
+  "The generated native bridge instrumentation method must exist exactly before the production save test.");
+const generatedBridgeTest = workflow.slice(generatedBridgeTestStart, generatedBridgeTestEnd);
+const pageReadyCheck = generatedBridgeTest.indexOf("loadProgress >= 100 && webViewAttached");
+const bridgeProbeCall = generatedBridgeTest.indexOf("evaluateOrNull(instrumentation, webView, bridgeProbe, 60)");
+assert(pageReadyCheck >= 0 && bridgeProbeCall > pageReadyCheck,
+  "The production WebView must finish its first navigation before the JS bridge is probed.");
+assert(generatedBridgeTest.includes("SystemClock.elapsedRealtime() + 90000") &&
+  generatedBridgeTest.includes("JS_CALLBACK_TIMEOUT_AFTER_60_SECONDS") &&
+  generatedBridgeTest.includes("JavaScript diagnostic callback did not return within 10 seconds."),
+  "The bridge test must use bounded readiness waits and preserve timeout diagnostics.");
+
 // Storage reads explicitly record the backend so native restores are not rewritten
 // synchronously during every launch.
 const nativeCodecSource = ["tfCareerNativeEncode", "tfCareerNativeDecode"]

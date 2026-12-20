@@ -258,27 +258,41 @@ class TacticForgeCareerStorageInstrumentedTest {{
         // on Android emulators, so it cannot prove that the real application bridge works.
         val (activity, webView) = launchAndFindWebView(instrumentation, context)
         try {{
-            val readyDeadline = System.currentTimeMillis() + 90000
-            var readyStatus = "0"
-            var bridgeReady = false
-            while (System.currentTimeMillis() < readyDeadline && !bridgeReady) {{
-                readyStatus = evaluate(instrumentation, webView,
-                    "(function(){{var b=window.TFNativeStorage;return b && typeof b.saveCareer==='function' && typeof b.loadCareer==='function' ? 1 : 0;}})()")
-                bridgeReady = readyStatus == "1"
-                if (!bridgeReady) SystemClock.sleep(250)
-            }}
-            val bridgeDiagnostics = evaluate(instrumentation, webView,
-                "(function(){{var b=window.TFNativeStorage;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof window.TFGame;}})()")
+            // The Activity can contain an attached WebView before its initial asset navigation
+            // has finished. Do not send evaluateJavascript into a page that is still loading:
+            // slow emulator boots can otherwise leave the first callback pending indefinitely.
+            val pageReadyDeadline = SystemClock.elapsedRealtime() + 90000
             var nativeUrl = ""
             var loadProgress = -1
-            instrumentation.runOnMainSync {{
-                nativeUrl = webView.url ?: ""
-                loadProgress = webView.progress
+            var webViewAttached = false
+            while (SystemClock.elapsedRealtime() < pageReadyDeadline) {{
+                instrumentation.runOnMainSync {{
+                    nativeUrl = webView.url ?: ""
+                    loadProgress = webView.progress
+                    webViewAttached = webView.isAttachedToWindow
+                }}
+                if (loadProgress >= 100 && webViewAttached) break
+                SystemClock.sleep(250)
             }}
+            assertTrue(
+                "The production WebView did not finish its initial navigation before the bridge probe. " +
+                    "URL: " + nativeUrl + "; progress: " + loadProgress +
+                    "; attached: " + webViewAttached,
+                loadProgress >= 100 && webViewAttached
+            )
+
+            val bridgeProbe = "(function(){{var b=window.TFNativeStorage;return b && typeof b.saveCareer==='function' && typeof b.loadCareer==='function' ? 1 : 0;}})()"
+            val readyStatus = evaluateOrNull(instrumentation, webView, bridgeProbe, 60)
+                ?: "__JS_CALLBACK_TIMEOUT_AFTER_60_SECONDS__"
+            val bridgeReady = readyStatus == "1"
+            val bridgeDiagnostics = evaluateOrNull(instrumentation, webView,
+                "(function(){{var b=window.TFNativeStorage;return 'ready='+document.readyState+';url='+String(location.href)+';bridge='+typeof b+';save='+(b?typeof b.saveCareer:'missing')+';load='+(b?typeof b.loadCareer:'missing')+';game='+typeof window.TFGame;}})()",
+                10) ?: "JavaScript diagnostic callback did not return within 10 seconds."
             assertTrue(
                 "The production WebView did not expose the native career bridge. Last probe: " +
                     readyStatus + "; page diagnostics: " + bridgeDiagnostics +
-                    "; native URL: " + nativeUrl + "; load progress: " + loadProgress,
+                    "; native URL: " + nativeUrl + "; load progress: " + loadProgress +
+                    "; attached: " + webViewAttached,
                 bridgeReady
             )
 
