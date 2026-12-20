@@ -3943,6 +3943,15 @@
     var direction = side === "home" ? 1 : -1;
     var width = Math.max(1, this.pitchWidth);
     var height = Math.max(1, this.pitchHeight);
+    var held = player._tfOffBallSpaceTarget;
+    var matchTime = Number(this.matchSeconds) || 0;
+    if (held && held.carrierId === carrier.id &&
+        matchTime < Number(held.refreshAt) &&
+        Math.hypot(carrier.x - Number(held.carrierX), carrier.y - Number(held.carrierY)) < 34 &&
+        Math.hypot(this.ball.x - Number(held.ballX), this.ball.y - Number(held.ballY)) < 34 &&
+        Math.hypot(fallback.x - Number(held.preferredX), fallback.y - Number(held.preferredY)) < 42) {
+      return { x: held.x, y: held.y };
+    }
     var opponents = this.players.filter(function (candidate) {
       return candidate.side !== side && candidate.role !== "GK";
     });
@@ -3971,20 +3980,19 @@
       { dx: 0, dy: -0.085 },
       { dx: 0, dy: 0.085 }
     ];
-    var held = player._tfOffBallSpaceTarget;
-    var matchTime = Number(this.matchSeconds) || 0;
-    if (held && held.carrierId === carrier.id &&
-        matchTime < Number(held.refreshAt) &&
-        Math.hypot(carrier.x - Number(held.carrierX), carrier.y - Number(held.carrierY)) < 34 &&
-        Math.hypot(this.ball.x - Number(held.ballX), this.ball.y - Number(held.ballY)) < 34) {
-      return { x: held.x, y: held.y };
-    }
     if (held && held.carrierId === carrier.id &&
         matchTime <= Number(held.expiresAt)) {
       choices.push({ worldX: held.x, worldY: held.y, held: true });
     }
 
     var offsideLine = isAttackerRole(player.role) ? this.getOffsideLine(side) : null;
+    var activePattern = self._tfAttackPattern &&
+      self._tfAttackPattern.side === side &&
+      matchTime <= Number(self._tfAttackPattern.expiresAt);
+    var baseLaneY = self.padY + clamp(Number(player.baseNormY) || 0.5, 0, 1) * height;
+    var patternLaneIntent = fallback.y - baseLaneY;
+    var preservePatternLane = !!activePattern &&
+      Math.abs(patternLaneIntent) > height * 0.025;
     var best = fallback;
     var bestScore = -Infinity;
     choices.forEach(function (choice, index) {
@@ -3996,6 +4004,11 @@
         : fallback.y + choice.dy * height;
       x = clamp(x, self.padX + 18, self.padX + self.pitchWidth - 18);
       y = clamp(y, self.padY + 18, self.padY + self.pitchHeight - 18);
+
+      // A space search may refine a coordinated run, but must not reverse its
+      // deliberate inward/outward lane movement selected by the team pattern.
+      if (preservePatternLane &&
+          (y - fallback.y) * patternLaneIntent < -0.5) return;
 
       // Supporting attackers must stay onside while moving toward the next pocket.
       if (offsideLine !== null) {
@@ -4044,6 +4057,8 @@
       carrierY: carrier.y,
       ballX: this.ball.x,
       ballY: this.ball.y,
+      preferredX: fallback.x,
+      preferredY: fallback.y,
       refreshAt: matchTime + 4.5,
       expiresAt: matchTime + 7.5
     };
