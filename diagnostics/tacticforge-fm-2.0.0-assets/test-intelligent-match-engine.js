@@ -1851,6 +1851,35 @@ assert(deliveryProbe.ball.arcHeight >= 27,
 assert(deliveryProbe._tfCornerRoutineActive,
   'The attacking and defending set-piece shape must remain active during the cross.');
 
+const liveCornerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Live Corner Home', 78),
+  awayPlayers: team('Live Corner Away', 74)
+});
+const liveCornerTaker = liveCornerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+assert.equal(liveCornerProbe.awardRestart('corner','home',{
+  x:liveCornerProbe.padX+liveCornerProbe.pitchWidth-8,
+  y:liveCornerProbe.padY+8
+},liveCornerTaker.id),true,'The live corner restart must be awarded before its delay.');
+for (let i=0;i<6;i+=1) liveCornerProbe.update(0.05);
+assert.equal(liveCornerProbe.pendingAction && liveCornerProbe.pendingAction.type,'corner',
+  'The normal match update loop must launch the corner cross after the restart delay.');
+const cornerFlight = liveCornerProbe.pendingAction;
+const expectedLinearY = liveCornerProbe.ball.startY +
+  (liveCornerProbe.ball.endY - liveCornerProbe.ball.startY) *
+  ((liveCornerProbe.ball.flightTime / liveCornerProbe.ball.flightDuration) *
+   (2 - liveCornerProbe.ball.flightTime / liveCornerProbe.ball.flightDuration));
+liveCornerProbe.updateBall(0.05);
+const nextT = liveCornerProbe.ball.flightTime / liveCornerProbe.ball.flightDuration;
+const nextSmoothT = nextT * (2 - nextT);
+const nextLinearY = liveCornerProbe.ball.startY +
+  (liveCornerProbe.ball.endY - liveCornerProbe.ball.startY) * nextSmoothT;
+assert(Math.abs(liveCornerProbe.ball.y - nextLinearY) > 0.5,
+  'A corner with swing must curve away from a straight-line pass trajectory.');
+assert.equal(cornerFlight.type,'corner',
+  'A launched corner flight must retain its dedicated action identity.');
+
 const headerProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Header Home', 78),
