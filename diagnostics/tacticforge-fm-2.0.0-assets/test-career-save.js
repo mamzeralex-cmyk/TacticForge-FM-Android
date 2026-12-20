@@ -80,6 +80,7 @@ assert.equal(restored.schedule["league-a"][0].awayGoals,1);
 const storageNames=["tfCareerNativeEncode","tfCareerNativeDecode","tfCareerStorageRead","tfCareerStorageReadCandidates","tfCareerStorageWrite","tfCareerStorageRemove"];
 const storageSource=storageNames.map(name=>extractFunction(app,name)).join("\n");
 const saveFn=extractFunction(app,"save");
+const storageWriteFn=extractFunction(app,"tfCareerStorageWrite");
 const safeLoadFn=extractFunction(app,"safeLoad");
 assert(safeLoadFn.includes("tfCareerStorageReadCandidates(true)"),
   "Cold restore must defer legacy and browser backup reads until the primary save fails.");
@@ -113,8 +114,8 @@ vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",native
 assert.equal(nativeContext.saveCareer(),true,"Android native storage must save even when WebView localStorage is unavailable.");
 assert.equal(nativeStore.reads,0,
  "A verified Android write must not trigger a second full WebView read-back.");
-assert(fastWrite.includes("Android returns OK only after AtomicFile") &&
- !fastWrite.includes("bridge.loadCareer"),
+assert(storageWriteFn.includes("Android returns OK only after AtomicFile") &&
+ !storageWriteFn.includes("bridge.loadCareer"),
  "Native JavaScript storage must trust the Android byte-verification acknowledgement instead of transferring the whole save twice.");
 const storedBase64=nativeStore.value;
 assert.equal(typeof storedBase64,"string","Native storage must receive Base64 text only.");
