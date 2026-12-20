@@ -98,36 +98,30 @@ class TacticForgeCareerStorage(context: Context) {{
         }}
     }}
 
-    @JavascriptInterface
-    fun loadCareer(): String? = synchronized(lock) {{
-        val current = readAtomicBytes()
-        if (current != null) return@synchronized Base64.encodeToString(current, Base64.NO_WRAP)
-
-        // Migrate the previous AtomicFile text representation without losing any readable data.
+    private fun readLegacyCareerBytes(): ByteArray? {{
         val legacyFileValue = readLegacyCareerFile()
-        if (!legacyFileValue.isNullOrEmpty()) {{
-            val legacyBytes = utf16LeBytes(legacyFileValue)
-            if (writeAtomicBytes(legacyBytes)) {{
-                legacyCareerFile.delete()
-                try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
-            }}
-            return@synchronized Base64.encodeToString(legacyBytes, Base64.NO_WRAP)
-        }}
+        if (!legacyFileValue.isNullOrEmpty()) return utf16LeBytes(legacyFileValue)
 
-        // Migrate older XML-safe SharedPreferences values once, also as explicit UTF-16LE.
         val legacyPreferenceValue = try {{
             preferences.getString("career_v2", null)
         }} catch (_: Exception) {{
             null
         }}
-        if (!legacyPreferenceValue.isNullOrEmpty()) {{
-            val legacyBytes = utf16LeBytes(legacyPreferenceValue)
-            if (writeAtomicBytes(legacyBytes)) {{
-                try {{ preferences.edit().remove("career_v2").apply() }} catch (_: Exception) {{}}
-            }}
-            return@synchronized Base64.encodeToString(legacyBytes, Base64.NO_WRAP)
-        }}
-        null
+        return if (!legacyPreferenceValue.isNullOrEmpty()) utf16LeBytes(legacyPreferenceValue) else null
+    }}
+
+    @JavascriptInterface
+    fun loadCareer(): String? = synchronized(lock) {{
+        // Never migrate/delete a candidate merely because its bytes can be copied.
+        // JavaScript must first decompress, parse, and validate the career structure.
+        val current = readAtomicBytes() ?: readLegacyCareerBytes()
+        current?.let {{ Base64.encodeToString(it, Base64.NO_WRAP) }}
+    }}
+
+    @JavascriptInterface
+    fun loadLegacyCareer(): String? = synchronized(lock) {{
+        val legacy = readLegacyCareerBytes()
+        legacy?.let {{ Base64.encodeToString(it, Base64.NO_WRAP) }}
     }}
 
     // JS passes Base64(UTF-16LE), keeping the bridge payload ASCII-only and lossless.
