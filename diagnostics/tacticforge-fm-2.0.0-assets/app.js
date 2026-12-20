@@ -621,6 +621,8 @@ function ensureWorldClubData(target){
 const TF_CAREER_SAVE_PREFIX="TFCAREER-LZ1:";
 let state;function safeLoad(){
  const hostWindow=typeof window!=="undefined"?window:null;
+ const failures=[];
+ let candidates=[];
  let restoreStage="read";
  let restoreHasPayload=false;
  if(hostWindow){
@@ -634,75 +636,86 @@ let state;function safeLoad(){
   hostWindow.TFCareerRestoreSource="none";
  }
  try{
-  restoreStage="read";
-  const raw=tfCareerStorageRead();
-  restoreHasPayload=typeof raw==="string"&&raw.length>0;
+  candidates=tfCareerStorageReadCandidates();
+  restoreHasPayload=candidates.some(function(candidate){
+   return candidate&&typeof candidate.value==="string"&&candidate.value.length>0;
+  });
+ }catch(error){
+  failures.push("storage read: "+String(error&&error.message||error));
+ }
+ for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
+  const candidate=candidates[candidateIndex];
+  const source=String(candidate&&candidate.source||"unknown");
+  const raw=candidate&&candidate.value;
+  let candidateStage="decompress";
   if(hostWindow){
-   hostWindow.TFCareerRestoreHadPayload=restoreHasPayload;
-   hostWindow.TFCareerRestoreSource=hostWindow.TFCareerStorageSource||"none";
+   hostWindow.TFCareerRestoreStage=candidateStage;
+   hostWindow.TFCareerRestoreSource=source;
   }
-  if(raw){
-   restoreStage="decompress";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+  try{
+   if(typeof raw!=="string"||!raw.length)throw new Error("Пустая запись сохранения.");
    const unpacked=tfCareerUnpackSave(raw);
-   restoreStage="json-parse";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="json-parse";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    const s=JSON.parse(unpacked);
-   restoreStage="validate";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="validate";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    const hasSchedule=!!(s&&s.schedule&&typeof s.schedule==="object");
    const hasStandings=!!(s&&s.standings&&typeof s.standings==="object");
    const hasManagedClub=!!(s&&s.managedClubId&&clubById.has(s.managedClubId));
    const valid=s&&s.schema===2&&Array.isArray(s.players)&&s.players.length>=500&&
     hasSchedule&&hasStandings&&hasManagedClub;
    if(!valid){
-    throw new Error("Сохранение найдено, но не прошло проверку структуры: schema="+String(s&&s.schema)+
+    throw new Error("Сохранение не прошло проверку структуры: schema="+String(s&&s.schema)+
       ", players="+String(s&&Array.isArray(s.players)?s.players.length:"invalid")+
       ", schedule="+String(hasSchedule)+", standings="+String(hasStandings)+
       ", club="+String(s&&s.managedClubId||"missing")+", clubKnown="+String(hasManagedClub)+".");
    }
    const needsMigration=Number(s.scoutingVersion||0)<2;
-   restoreStage="club-manager";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="club-manager";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    ensureClubManagerData(s);
-   restoreStage="world-normalization";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="world-normalization";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    ensureWorldClubData(s);
-   restoreStage="league-schedule";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="league-schedule";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    ensureLeagueScheduleState(s);
-   restoreStage="national-cups";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="national-cups";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    ensureNationalCupState(s);
-   restoreStage="continental-cups";
-   if(hostWindow)hostWindow.TFCareerRestoreStage=restoreStage;
+   candidateStage="continental-cups";
+   if(hostWindow)hostWindow.TFCareerRestoreStage=candidateStage;
    ensureContinentalCupState(s);
    if(hostWindow){
-    hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native";
-    hostWindow.TFCareerNeedsMigrationSave=needsMigration;
+    hostWindow.TFCareerLoadedFromNative=source==="native";
+    hostWindow.TFCareerNeedsMigrationSave=needsMigration||source!=="native";
+    hostWindow.TFCareerLoadError="";
     hostWindow.TFCareerRestoreFailed=false;
+    hostWindow.TFCareerRestoreHadPayload=true;
     hostWindow.TFCareerRestoreStage="complete";
     hostWindow.TFCareerRestoreError="";
+    hostWindow.TFCareerRestoreSource=source;
    }
    return s;
+  }catch(error){
+   const reason=String(error&&error.message||error);
+   failures.push(source+" ["+candidateStage+"]: "+reason);
+   restoreStage=candidateStage;
   }
-  if(hostWindow){
-   hostWindow.TFCareerLoadError="Сохранение карьеры не найдено в доступном хранилище.";
-   hostWindow.TFCareerRestoreStage="empty";
-  }
- }catch(e){
-  const reason=String(e&&e.message||e);
-  if(hostWindow){
-   hostWindow.TFCareerLoadedFromNative=false;
-   hostWindow.TFCareerNeedsMigrationSave=false;
-   hostWindow.TFCareerLoadError=reason;
-   hostWindow.TFCareerRestoreFailed=restoreHasPayload;
-   hostWindow.TFCareerRestoreHadPayload=restoreHasPayload;
-   hostWindow.TFCareerRestoreStage=restoreStage;
-   hostWindow.TFCareerRestoreError=reason;
-  }
-  console.warn("Career save could not be loaded at stage "+restoreStage,e);
  }
+ if(hostWindow){
+  const reason=failures.length?failures.join(" | "):"Сохранение карьеры не найдено в доступном хранилище.";
+  hostWindow.TFCareerLoadedFromNative=false;
+  hostWindow.TFCareerNeedsMigrationSave=false;
+  hostWindow.TFCareerLoadError=reason;
+  hostWindow.TFCareerRestoreFailed=restoreHasPayload;
+  hostWindow.TFCareerRestoreHadPayload=restoreHasPayload;
+  hostWindow.TFCareerRestoreStage=restoreHasPayload?restoreStage:"empty";
+  hostWindow.TFCareerRestoreError=restoreHasPayload?reason:"";
+  hostWindow.TFCareerRestoreSource="none";
+ }
+ if(failures.length)console.warn("Career save candidates could not be restored; original data was left untouched.",failures);
  return makeInitial();
 }
 
@@ -1384,25 +1397,40 @@ function tfCareerNativeDecode(encoded){
  if(codes.length)chunks.push(String.fromCharCode.apply(null,codes));
  return chunks.join("");
 }
-function tfCareerStorageRead(){
+function tfCareerStorageReadCandidates(){
  const hostWindow=typeof window!=="undefined"?window:null;
- if(hostWindow)hostWindow.TFCareerStorageSource="none";
- try{
-  const bridge=hostWindow?hostWindow.TFNativeStorage:null;
-  if(bridge&&typeof bridge.loadCareer==="function"){
-   const nativeEncoded=bridge.loadCareer();
-   if(typeof nativeEncoded==="string"&&nativeEncoded.length){
-    const nativeValue=tfCareerNativeDecode(nativeEncoded);
-    if(hostWindow)hostWindow.TFCareerStorageSource="native";
-    return nativeValue;
-   }
-  }
- }catch(error){console.warn("TacticForge: Android career storage read failed.",error);}
+ const candidates=[];
+ const seen=new Set();
+ function add(source,value){
+  if(typeof value!=="string"||!value.length||seen.has(value))return;
+  seen.add(value);
+  candidates.push({source:source,value:value});
+ }
+ const bridge=hostWindow?hostWindow.TFNativeStorage:null;
+ if(bridge&&typeof bridge.loadCareer==="function"){
+  try{
+   const encoded=bridge.loadCareer();
+   if(typeof encoded==="string"&&encoded.length)add("native",tfCareerNativeDecode(encoded));
+  }catch(error){console.warn("TacticForge: primary Android career read failed.",error);}
+ }
+ // Read the legacy Android copy separately. A broken v3 file must never hide
+ // a still-readable v2 backup, and loading must not delete either source.
+ if(bridge&&typeof bridge.loadLegacyCareer==="function"){
+  try{
+   const encoded=bridge.loadLegacyCareer();
+   if(typeof encoded==="string"&&encoded.length)add("native-legacy",tfCareerNativeDecode(encoded));
+  }catch(error){console.warn("TacticForge: legacy Android career read failed.",error);}
+ }
  try{
   const browserValue=localStorage.getItem(KEY);
-  if(hostWindow&&typeof browserValue==="string"&&browserValue.length)hostWindow.TFCareerStorageSource="browser";
-  return browserValue;
- }catch(error){console.warn("TacticForge: browser career storage read failed.",error);return null;}
+  add("browser",browserValue);
+ }catch(error){console.warn("TacticForge: browser career storage read failed.",error);}
+ if(hostWindow)hostWindow.TFCareerStorageSource=candidates.length?candidates[0].source:"none";
+ return candidates;
+}
+function tfCareerStorageRead(){
+ const candidates=tfCareerStorageReadCandidates();
+ return candidates.length?candidates[0].value:null;
 }
 function tfCareerStorageWrite(packed){
  const value=String(packed);
