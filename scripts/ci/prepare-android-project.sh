@@ -351,7 +351,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
                 }}
             }})
             val clearThroughWebView = evaluateOrNull(instrumentation, webView,
-                "(function(){var cleared=TFNativeStorage.clearCareer();var remaining=TFNativeStorage.loadCareer();return cleared===true && remaining==null ? 1 : 0;})()",
+                "(function(){{var cleared=TFNativeStorage.clearCareer();var remaining=TFNativeStorage.loadCareer();return cleared===true && remaining==null ? 1 : 0;}})()",
                 15)
             assertEquals("The production JavascriptInterface must clear and verify the native career.",
                 "1", clearThroughWebView)
