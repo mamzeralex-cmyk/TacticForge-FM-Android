@@ -4050,7 +4050,8 @@
     return best;
   };
 
-  MatchEngine.prototype.attackAIversion = "0.32.0-dynamic-off-ball-space";
+  MatchEngine.prototype.attackAIversion = "0.31.0-box-takeon-window";
+  MatchEngine.prototype.offBallAIversion = "0.32.0-dynamic-off-ball-space";
 
   
   // Goal presentation v2: a larger, faster-moving team huddle around the scorer.
