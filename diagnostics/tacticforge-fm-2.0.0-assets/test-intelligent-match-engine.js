@@ -1999,6 +1999,26 @@ const parryProbeSetup = (probe, shooter, keeper, target) => {
 };
 const parryShooter = parryCornerProbe.players.find((player) =>
   player.side === 'home' && player.role === 'ST');
+const parryKeeper = parryCornerProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'GK');
+parryShooter.shooting = 90;
+parryKeeper.y = parryCornerProbe.height / 2;
+const parryTarget = {
+  x:parryCornerProbe.padX+parryCornerProbe.pitchWidth,
+  y:parryCornerProbe.height/2+12
+};
+parryProbeSetup(parryCornerProbe,parryShooter,parryKeeper,parryTarget);
+stableMath.random = () => 0.01;
+parryCornerProbe.resolveBallArrival();
+stableMath.random = originalCornerRandom;
+assert(parryCornerProbe.stats.away.saves > 0,
+  'The test shot must be saved by the goalkeeper before checking a corner award.');
+assert.equal(parryCornerProbe.stats.home.corners,1,
+  'A goalkeeper parry that sends a saved shot behind the goal must award a corner.');
+assert.equal(parryCornerProbe._tfRestart && parryCornerProbe._tfRestart.type,'corner',
+  'The saved-shot parry must enter the corner restart state.');
+
+const shortCornerProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Short Home', 78),
   awayPlayers: team('Short Away', 74)
