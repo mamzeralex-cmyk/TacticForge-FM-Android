@@ -4297,7 +4297,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     max-height:100% !important;
     object-fit:fill !important;
   }
-  #tf-live-stage #tfLiveSidePanel {
+  #tf-live-stage .tf-live-side-panel {
     position:absolute !important;
     grid-column:auto !important;
     grid-row:auto !important;
@@ -9837,6 +9837,26 @@ if index_path.is_file():
 
     landscape_polish_css = r"""
   /* TacticForge landscape readability pass: compact tactics, useful half-time and a single report scroll root. */
+  /* Final control docking: target the actual live sidebar class, not a non-existent ID. */
+  #tf-live-stage .tf-live-side-panel {
+    left:7px !important;
+    right:auto !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer[open] {
+    left:0 !important;
+    right:auto !important;
+  }
+  .top .topmeta {
+    position:relative !important;
+  }
+  .top .topmeta #tfTopNextDay {
+    position:absolute !important;
+    top:50% !important;
+    left:auto !important;
+    right:12px !important;
+    margin:0 !important;
+    transform:translateY(-50%) !important;
+  }
   #tf-postmatch-stage:not(.hidden) {
     min-height:0 !important;
     overflow-x:hidden !important;

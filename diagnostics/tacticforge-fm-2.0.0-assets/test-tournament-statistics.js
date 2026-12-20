@@ -33,13 +33,6 @@ const app = fs.readFileSync(appPath, 'utf8');
 const htmlPath = require('node:path').join(__dirname, 'index.html');
 const indexHtml = fs.readFileSync(htmlPath, 'utf8');
 
-const leaguePanelStart = indexHtml.indexOf('<section id="tableLeaguesPanel"');
-const standingsTableStart = indexHtml.indexOf('<div class="tablewrap"><table>', leaguePanelStart);
-const tournamentStatsMount = indexHtml.indexOf('<div id="leagueCompetitionStats"></div>', leaguePanelStart);
-assert(leaguePanelStart >= 0 && standingsTableStart > leaguePanelStart &&
-  tournamentStatsMount > standingsTableStart,
-  'The standings table must appear before the tournament statistics panel.');
-
 const names = [
   'ensureCompetitionStatsState',
   'recordCompetitionPlayerRows',
@@ -189,8 +182,8 @@ assert.ok(leaguePanelStart >= 0 && cupPanelStart > leaguePanelStart, 'League tab
 const leaguePanelHtml = indexHtml.slice(leaguePanelStart, cupPanelStart);
 const leagueStatsPosition = leaguePanelHtml.indexOf('<div id="leagueCompetitionStats"></div>');
 const leagueTablePosition = leaguePanelHtml.indexOf('<div class="tablewrap">');
-assert.ok(leagueStatsPosition >= 0 && leagueStatsPosition < leagueTablePosition,
-  'League tournament statistics must appear above the standings table.');
+assert.ok(leagueTablePosition >= 0 && leagueStatsPosition > leagueTablePosition,
+  'League standings must appear before the expanded tournament statistics panel.');
 
 const nationalRenderer = extractFunction(app, 'renderCompetitions');
 const nationalTitlePosition = nationalRenderer.indexOf("+'</h3>");
