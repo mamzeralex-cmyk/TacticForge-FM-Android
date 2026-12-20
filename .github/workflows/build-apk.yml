@@ -57,6 +57,8 @@ jobs:
           test -s scripts/ci/run-career-emulator-test.sh
           bash -n scripts/ci/run-career-emulator-test.sh
           node diagnostics/tacticforge-fm-2.0.0-assets/test-individual-dribbling.js tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
+          node --check diagnostics/tacticforge-fm-2.0.0-assets/test-match-player-attributes.js
+          node diagnostics/tacticforge-fm-2.0.0-assets/test-match-player-attributes.js scripts/ci/prepare-android-project.sh
           test -s diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-match-speed.js scripts/ci/prepare-android-project.sh tfandroid/app/src/main/assets/js/tacticforge_match_engine.js
           node diagnostics/tacticforge-fm-2.0.0-assets/test-postmatch-viewport.js scripts/ci/prepare-android-project.sh
