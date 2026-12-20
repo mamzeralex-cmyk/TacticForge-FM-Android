@@ -1866,10 +1866,6 @@ for (let i=0;i<6;i+=1) liveCornerProbe.update(0.05);
 assert.equal(liveCornerProbe.pendingAction && liveCornerProbe.pendingAction.type,'corner',
   'The normal match update loop must launch the corner cross after the restart delay.');
 const cornerFlight = liveCornerProbe.pendingAction;
-const expectedLinearY = liveCornerProbe.ball.startY +
-  (liveCornerProbe.ball.endY - liveCornerProbe.ball.startY) *
-  ((liveCornerProbe.ball.flightTime / liveCornerProbe.ball.flightDuration) *
-   (2 - liveCornerProbe.ball.flightTime / liveCornerProbe.ball.flightDuration));
 liveCornerProbe.updateBall(0.05);
 const nextT = liveCornerProbe.ball.flightTime / liveCornerProbe.ball.flightDuration;
 const nextSmoothT = nextT * (2 - nextT);
@@ -1953,7 +1949,56 @@ assert.equal(clearanceProbe.ball.ownerId, strongDefender.id,
 assert(clearanceProbe.matchEvents.some((event) => event.type === 'cornerClearance'),
   'A defensive clearance must be recorded as its own corner outcome.');
 
-const shortCornerProbe = new Engine({
+const secondBallProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Scramble Home', 78),
+  awayPlayers: team('Scramble Away', 74)
+});
+const scrambleTaker = secondBallProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+const scrambleAttacker = secondBallProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
+const scrambleDefender = secondBallProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'CB');
+Object.assign(scrambleAttacker, {heading:78,jumping:78,strength:78,anticipation:78,positioning:78});
+Object.assign(scrambleDefender, {heading:78,jumping:78,strength:78,anticipation:78,positioning:78});
+const scramblePoint = {
+  x:secondBallProbe.padX+secondBallProbe.pitchWidth*0.89,
+  y:secondBallProbe.height/2
+};
+scrambleDefender.x = scramblePoint.x + 8;
+scrambleDefender.y = scramblePoint.y + 8;
+secondBallProbe.pendingAction = {
+  type:'corner',passer:scrambleTaker,target:scrambleAttacker,
+  from:{x:secondBallProbe.padX+secondBallProbe.pitchWidth-8,y:secondBallProbe.padY+8},
+  to:scramblePoint,cornerPlan:{side:'home',direction:1},swing:10
+};
+secondBallProbe.ball.inFlight = true;
+stableMath.random = () => 0.01;
+secondBallProbe.resolveCornerArrival(secondBallProbe.pendingAction);
+stableMath.random = originalCornerRandom;
+assert.equal(secondBallProbe.ball.ownerId, null,
+  'A close aerial contest can spill into a loose second ball rather than guaranteeing a winner.');
+assert(secondBallProbe.matchEvents.some((event) => event.type === 'cornerSecondBall'),
+  'The second-ball phase after a contested corner must be recorded.');
+
+const parryCornerProbe = new Engine({
+  width:1050,height:500,
+  homePlayers:team('Parry Home',78),
+  awayPlayers:team('Parry Away',74)
+});
+const parryProbeSetup = (probe, shooter, keeper, target) => {
+  probe.pendingAction = {
+    type:'shot',shooter,defendingSide:'away',gk:keeper,to:target,
+    onTarget:true,quality:0.98,pressure:0.9
+  };
+  probe.ball.inFlight = true;
+  probe.ball.ownerId = null;
+  probe.ball.x = target.x;
+  probe.ball.y = target.y;
+};
+const parryShooter = parryCornerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
   width: 1050, height: 500,
   homePlayers: team('Short Home', 78),
   awayPlayers: team('Short Away', 74)
