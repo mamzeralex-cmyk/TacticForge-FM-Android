@@ -1698,9 +1698,9 @@
     var action = this.pendingAction;
     if (this.ball.inFlight && action && action.type === "shot" &&
         action.defendingSide === side && action.to) {
-      var reaction = clamp(0.42 + (keeper.anticipation - 60) * 0.0022 +
-        (keeper.decisions - 60) * 0.0012 + (keeper.agility - 60) * 0.0010,
-        0.36, 0.72);
+      var reaction = clamp(0.30 + (keeper.anticipation - 60) * 0.0015 +
+        (keeper.decisions - 60) * 0.0008 + (keeper.agility - 60) * 0.0007,
+        0.24, 0.48);
       keeperY = clamp(keeperY + (action.to.y - keeperY) * reaction,
         this.height / 2 - this.goalHalfHeight * 0.98,
         this.height / 2 + this.goalHalfHeight * 0.98);
