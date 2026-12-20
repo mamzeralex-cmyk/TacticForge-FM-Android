@@ -74,6 +74,11 @@ assert(workflow.includes('private val legacyCareerFile = AtomicFile(File(context
 
 assert(workflow.includes("fun loadLegacyCareer(): String?"),
   "The Android bridge must expose the preserved legacy career as an independent fallback candidate.");
+const generatedLoadStart=workflow.indexOf("fun loadCareer(): String?");
+const generatedSaveStart=workflow.indexOf("fun saveCareer(valueBase64: String): String",generatedLoadStart);
+assert(generatedLoadStart>=0 && generatedSaveStart>generatedLoadStart &&
+  !workflow.slice(generatedLoadStart,generatedSaveStart).includes("legacyCareerFile.delete()"),
+  "Reading legacy Android storage must not delete its source before JavaScript validates it.");
 assert(workflow.includes("private fun readLegacyCareerBytes(): ByteArray?"),
   "Legacy Android data must remain readable without mutating its source during startup.");
 
@@ -81,8 +86,8 @@ assert(workflow.includes("stream.write(value)"),
   "The native save must write the already encoded byte array without a lossy charset conversion.");
 assert(workflow.includes("Base64.decode(valueBase64, Base64.NO_WRAP)"),
   "The Android bridge must decode the ASCII Base64 UTF-16LE payload.");
-assert(workflow.includes("Base64.encodeToString(current, Base64.NO_WRAP)"),
-  "The Android bridge must return the raw UTF-16LE bytes as Base64.");
+assert(workflow.includes("Base64.encodeToString(it, Base64.NO_WRAP)"),
+  "The Android bridge must return selected raw UTF-16LE bytes as Base64.");
 assert(workflow.includes("private fun utf16LeBytes(value: String): ByteArray"),
   "Legacy text migration must preserve every UTF-16 code unit without a UTF-8 encoder.");
 assert(workflow.includes("readAtomicBytes()?.contentEquals(value) == true"),
@@ -218,14 +223,14 @@ assert.equal(newClubPlayers[0].length, 25,
   "Only the new club's generated players should be normalized.");
 
 const safeLoadSource = extractFunction(app, "safeLoad");
-assert(safeLoadSource.includes('hostWindow.TFCareerLoadedFromNative=hostWindow.TFCareerStorageSource==="native"'),
-  "A restored career must remember whether it came from the Android bridge.");
+assert(safeLoadSource.includes('hostWindow.TFCareerLoadedFromNative=source==="native"'),
+  "A restored career must remember whether it came from the selected native candidate.");
 assert(safeLoadSource.includes("TFCareerLoadedFromNative=false"),
   "A missing or invalid saved career must request an initial save.");
 assert(safeLoadSource.includes("TFCareerRestoreFailed=restoreHasPayload") &&
-  safeLoadSource.includes("TFCareerRestoreStage=restoreStage") &&
-  safeLoadSource.includes("TFCareerRestoreError=reason"),
-  "A failed native restore must preserve the exact failure stage and reason.");
+  safeLoadSource.includes("TFCareerRestoreStage=restoreHasPayload?restoreStage:\"empty\"") &&
+  safeLoadSource.includes("TFCareerRestoreError=restoreHasPayload?reason:\"\""),
+  "A failed restore must preserve the source-specific failure stage and reason.");
 const saveSource = extractFunction(app, "save");
 assert(saveSource.includes("window.TFCareerRestoreFailed===true") &&
   saveSource.includes("Запись заблокирована"),
@@ -300,7 +305,7 @@ const validCareerJson = JSON.stringify({
 function verifyRestoreOrigin(storageSource, expectedNative) {
   const context = vm.createContext({
     window: { TFCareerStorageSource: storageSource },
-    tfCareerStorageRead() { return "packed-career"; },
+    tfCareerStorageReadCandidates() { return [{ source: storageSource, value: "packed-career" }]; },
     tfCareerUnpackSave() { return validCareerJson; },
     clubById: new Map([["club-1", {}]]),
     ensureClubManagerData() {},
@@ -323,7 +328,7 @@ verifyRestoreOrigin("browser", false);
 
 const invalidNativeRestoreContext = vm.createContext({
   window: { TFCareerStorageSource: "native" },
-  tfCareerStorageRead() { return "{broken-native-save"; },
+  tfCareerStorageReadCandidates() { return [{ source: "native", value: "{broken-native-save" }]; },
   tfCareerUnpackSave(value) { return value; },
   makeInitial() { return { freshCareer: true }; },
   JSON,
@@ -338,7 +343,7 @@ assert.match(invalidNativeRestoreContext.window.TFCareerRestoreError, /JSON|posi
 
 const missingCareerContext = vm.createContext({
   window: { TFCareerStorageSource: "none" },
-  tfCareerStorageRead() { return null; },
+  tfCareerStorageReadCandidates() { return []; },
   tfCareerUnpackSave(value) { return value; },
   clubById: new Map(),
   makeInitial() { return { freshCareer: true }; },
