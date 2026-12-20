@@ -186,6 +186,26 @@ assert.equal(nativeLegacyCareer.date,"2026-08-22","A damaged v3 record must not 
 assert.equal(nativeLegacyWindow.TFCareerRestoreSource,"native-legacy","The legacy native source must be reported.");
 assert.equal(nativeLegacyWindow.TFCareerRestoreFailed,false,"A valid legacy copy must unlock saving.");
 
+// An unreadable native encoding is still an existing payload and must not unlock a destructive fresh save.
+const invalidEncodingWindow={TFNativeStorage:{
+ loadCareer(){return "%%not-valid-base64%%";},
+ loadLegacyCareer(){return null;}
+}};
+const invalidEncodingContext=vm.createContext({
+ KEY:"tacticforge_career_v2",state,window:invalidEncodingWindow,
+ localStorage:{getItem(){return null;}},
+ btoa,atob,tfCareerNativeDecode:codec.tfCareerNativeDecode,
+ tfCareerUnpackSave:codec.tfCareerUnpackSave,
+ clubById:new Map([["club-1",{}]]),
+ ensureClubManagerData(){},ensureWorldClubData(){},ensureLeagueScheduleState(){},
+ ensureNationalCupState(){},ensureContinentalCupState(){},
+ makeInitial(){return{freshCareer:true};},JSON,console
+});
+vm.runInContext(storageSource+"\n"+safeLoadFn+"\nglobalThis.restoreCareer=safeLoad;",invalidEncodingContext);
+assert.equal(invalidEncodingContext.restoreCareer().freshCareer,true,"An unreadable native payload must not be loaded.");
+assert.equal(invalidEncodingWindow.TFCareerRestoreFailed,true,"A malformed native encoding must preserve the overwrite lock.");
+assert.equal(invalidEncodingWindow.TFCareerRestoreStage,"native-decode","Decode errors must be reported before JSON parsing.");
+
 // If every available copy is invalid, preserve the fail-safe write lock.
 const allBrokenWindow={TFNativeStorage:{
  loadCareer(){return codec.tfCareerNativeEncode("{broken-v3");},
