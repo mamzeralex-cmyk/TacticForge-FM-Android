@@ -804,7 +804,8 @@ jobs:
           grep -q "tacticforge-career-v3-utf16le.save" "$STORAGE_HELPER"
           grep -q "tacticforge-career-v2.save" "$STORAGE_HELPER"
           grep -q "Base64.decode(valueBase64, Base64.NO_WRAP)" "$STORAGE_HELPER"
-          grep -q "Base64.encodeToString(current, Base64.NO_WRAP)" "$STORAGE_HELPER"
+          grep -q "Base64.encodeToString(it, Base64.NO_WRAP)" "$STORAGE_HELPER"
+          grep -q "fun loadLegacyCareer(): String?" "$STORAGE_HELPER"
           grep -q "private fun utf16LeBytes(value: String): ByteArray" "$STORAGE_HELPER"
           grep -q "readAtomicBytes()?.contentEquals(value) == true" "$STORAGE_HELPER"
           if grep -q "preferences.edit().putString" "$STORAGE_HELPER"; then
