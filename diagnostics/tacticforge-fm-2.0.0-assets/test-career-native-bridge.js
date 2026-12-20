@@ -88,6 +88,12 @@ assert(workflow.includes("Base64.decode(valueBase64, Base64.NO_WRAP)"),
   "The Android bridge must decode the ASCII Base64 UTF-16LE payload.");
 assert(workflow.includes("Base64.encodeToString(it, Base64.NO_WRAP)"),
   "The Android bridge must return selected raw UTF-16LE bytes as Base64.");
+const primaryLoadBlock=workflow.slice(
+  workflow.indexOf("fun loadCareer(): String?"),
+  workflow.indexOf("fun loadLegacyCareer(): String?")
+);
+assert(primaryLoadBlock.includes("readAtomicBytes()") && !primaryLoadBlock.includes("readLegacyCareerBytes()"),
+  "The primary native read must not mislabel legacy data as current v3 storage.");
 assert(workflow.includes("private fun utf16LeBytes(value: String): ByteArray"),
   "Legacy text migration must preserve every UTF-16 code unit without a UTF-8 encoder.");
 assert(workflow.includes("readAtomicBytes()?.contentEquals(value) == true"),
