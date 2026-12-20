@@ -155,6 +155,13 @@ assert.match(failingWindow.TFLastSaveError,/Android storage did not confirm/,"A 
 
 
 const backgroundSaveFunction=extractFunction(app,"tfSaveCareerOnBackground");
+const backgroundHookIndex=app.indexOf("function tfSaveCareerOnBackground(reason){");
+const gameApiIndex=app.indexOf("// Small test surface for automated verification.\\nwindow.TFGame={");
+assert(backgroundHookIndex>=0 && gameApiIndex>backgroundHookIndex,
+  "The background-save hook must stay before the production TFGame API export.");
+assert(app.endsWith("careerLimit:'none'}}};\\n})();"),
+  "The production TFGame API export must remain the final app.js block for Android integration.");
+
 assert(app.includes('document.addEventListener("visibilitychange"'),
   "The WebView must save the career when the app becomes hidden.");
 assert(app.includes('window.addEventListener("pagehide"'),
