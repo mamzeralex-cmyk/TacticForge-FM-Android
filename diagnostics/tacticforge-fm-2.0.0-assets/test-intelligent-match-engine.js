@@ -424,6 +424,11 @@ heavyReceiver.y = heavyTouchProbe.height / 2;
 Object.assign(heavyReceiver, {firstTouch:25,technique:25,balance:25,decisions:25,composure:25});
 pressureDefender.x = heavyReceiver.x;
 pressureDefender.y = heavyReceiver.y + 48;
+heavyTouchProbe.players.filter((player) => player.side === 'away' &&
+  player.role !== 'GK' && player.id !== pressureDefender.id).forEach((player, index) => {
+  player.x = heavyTouchProbe.padX + heavyTouchProbe.pitchWidth * 0.10;
+  player.y = heavyTouchProbe.padY + heavyTouchProbe.pitchHeight * (index % 2 ? 0.12 : 0.88);
+});
 heavyTouchProbe.ball.passToId = heavyReceiver.id;
 heavyTouchProbe.ball.x = heavyReceiver.x;
 heavyTouchProbe.ball.y = heavyReceiver.y;
