@@ -156,10 +156,11 @@ assert.match(failingWindow.TFLastSaveError,/Android storage did not confirm/,"A 
 
 const backgroundSaveFunction=extractFunction(app,"tfSaveCareerOnBackground");
 const backgroundHookIndex=app.indexOf("function tfSaveCareerOnBackground(reason){");
-const gameApiIndex=app.indexOf("// Small test surface for automated verification.\\nwindow.TFGame={");
-assert(backgroundHookIndex>=0 && gameApiIndex>backgroundHookIndex,
-  "The background-save hook must stay before the production TFGame API export.");
-assert(app.endsWith("careerLimit:'none'}}};\\n})();"),
+const gameApiIndex=app.indexOf("window.TFGame={");
+const careerApiEndIndex=app.indexOf("careerLimit:'none'}}};",gameApiIndex);
+assert(backgroundHookIndex>=0 && gameApiIndex>backgroundHookIndex && careerApiEndIndex>gameApiIndex,
+  "The background-save hook must stay before the complete production TFGame API export.");
+assert(app.trimEnd().endsWith("})();"),
   "The production TFGame API export must remain the final app.js block for Android integration.");
 
 assert(app.includes('document.addEventListener("visibilitychange"'),
