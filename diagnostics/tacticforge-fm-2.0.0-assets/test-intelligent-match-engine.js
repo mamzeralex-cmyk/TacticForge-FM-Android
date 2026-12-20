@@ -169,6 +169,59 @@ assert.equal(homePlaymaker.decisions, 75, 'Decision-making attribute was not tra
 assert.equal(homePlaymaker.offBall, 80, 'Off-ball movement attribute was not transferred.');
 assert.equal(engine.getProfile('away').pressPlayers, 3, 'Very high press should coordinate three pressers.');
 assert(engine.getProfile('away').defensiveCompactness > 0.4, 'High defensive block should keep a compact structure.');
+assert.equal(typeof Engine.prototype.getDefensiveLineTarget, 'function',
+  'The ball-relative defensive line helper must be available.');
+assert.equal(Engine.prototype.defensiveLineAIversion, '0.1.0-ball-relative-backline',
+  'The coordinated defensive-line AI version marker is missing.');
+
+function defensiveLineProbe(side, line, ballNormX) {
+  const probe = new Engine({
+    width: 1050, height: 500,
+    homePlayers: team('Line Home', 78),
+    awayPlayers: team('Line Away', 74)
+  });
+  probe.tactics[side].instructions = { defence: { line } };
+  probe.ball.x = probe.padX + probe.pitchWidth * ballNormX;
+  return probe.getDefensiveLineTarget(side);
+}
+const highLineAtOwnHalf = defensiveLineProbe('home', 'high', 0.34);
+const highLineAtOpponentHalf = defensiveLineProbe('home', 'high', 0.78);
+const standardLine = defensiveLineProbe('home', 'standard', 0.55);
+const deepLine = defensiveLineProbe('home', 'deep', 0.55);
+assert(highLineAtOpponentHalf.depth > highLineAtOwnHalf.depth,
+  'A high defensive line must step up when play moves away from its own goal.');
+assert(highLineAtOwnHalf.depth > standardLine.depth,
+  'A high line must hold a higher position than a standard line in the same game state.');
+assert(standardLine.depth > deepLine.depth,
+  'A deep defensive line must protect space closer to its own goal than a standard line.');
+const mirroredHomeLine = defensiveLineProbe('home', 'high', 0.36);
+const mirroredAwayLine = defensiveLineProbe('away', 'high', 0.64);
+assert(Math.abs(mirroredHomeLine.normX + mirroredAwayLine.normX - 1) < 1e-9,
+  'Home and away defensive-line targets must be exact horizontal mirrors.');
+
+const defendedShape = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Shape Home', 78),
+  awayPlayers: team('Shape Away', 74)
+});
+defendedShape.tactics.away.instructions = { defence: { press: 'low', line: 'high', block: 'high' } };
+const shapeCarrier = defendedShape.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
+defendedShape.ball.ownerId = shapeCarrier.id;
+defendedShape.ball.x = defendedShape.padX + defendedShape.pitchWidth * 0.42;
+defendedShape.ball.y = defendedShape.height / 2;
+defendedShape.updatePlayersMovement(0.05);
+const awayLineShape = defendedShape.getDefensiveLineTarget('away');
+const awayCentreBacks = defendedShape.players.filter((player) =>
+  player.side === 'away' && player.role === 'CB');
+assert.equal(awayCentreBacks.length, 2, 'The defensive-line fixture must contain two centre-backs.');
+awayCentreBacks.forEach((player) => {
+  const actualOwnDepth = 1 - (player.targetX - defendedShape.padX) / defendedShape.pitchWidth;
+  const slotOffset = (1 - player.baseNormX) - awayLineShape.baseDepth;
+  const expectedOwnDepth = Math.max(0.10, Math.min(0.49, awayLineShape.depth + slotOffset));
+  assert(Math.abs(actualOwnDepth - expectedOwnDepth) < 1e-9,
+    'Centre-backs must hold a coordinated line target rather than independently chase the ball.');
+});
 
 const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');

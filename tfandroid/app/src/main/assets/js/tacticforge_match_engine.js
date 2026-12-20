@@ -1620,11 +1620,51 @@
       (shape.creativity === "disciplined" ? 0.08 : 0),
       0.25, 0.85
     );
-    profile.lineHeight = defence.line === "high" ? 0.72 :
-      (defence.line === "deep" ? 0.30 : 0.50);
+    profile.defensiveLineStyle = defence.line === "high" ? "high" :
+      ((defence.line === "deep" || defence.line === "low") ? "deep" : "standard");
+    profile.lineHeight = profile.defensiveLineStyle === "high" ? 0.72 :
+      (profile.defensiveLineStyle === "deep" ? 0.30 : 0.50);
     profile.overlap = attack.overlap || "none";
     return profile;
   };
+
+  // A real defensive line moves as a unit relative to the ball, rather than
+  // applying one fixed positional nudge regardless of where the attack is.
+  MatchEngine.prototype.getDefensiveLineTarget = function (side) {
+    if (side !== "home" && side !== "away") return null;
+    var profile = this.getProfile(side);
+    var ballNormX = clamp((this.ball.x - this.padX) / this.pitchWidth, 0, 1);
+    var ownGoalProgress = side === "home" ? ballNormX : 1 - ballNormX;
+    var style = profile.defensiveLineStyle || "standard";
+    var depth;
+    if (style === "high") {
+      depth = clamp(0.38 + (ownGoalProgress - 0.5) * 0.18, 0.27, 0.47);
+    } else if (style === "deep") {
+      depth = clamp(0.19 + (ownGoalProgress - 0.5) * 0.10, 0.14, 0.24);
+    } else {
+      depth = clamp(0.285 + (ownGoalProgress - 0.5) * 0.15, 0.20, 0.37);
+    }
+    var defenders = this.players.filter(function (player) {
+      return player.side === side &&
+        (player.role === "CB" || player.role === "LB" || player.role === "RB");
+    });
+    var baseDepth = defenders.length
+      ? defenders.reduce(function (total, player) {
+          return total + (side === "home" ? player.baseNormX : 1 - player.baseNormX);
+        }, 0) / defenders.length
+      : 0.21;
+    var normX = side === "home" ? depth : 1 - depth;
+    return {
+      side: side,
+      style: style,
+      progress: ownGoalProgress,
+      depth: depth,
+      baseDepth: baseDepth,
+      normX: normX,
+      worldX: this.padX + normX * this.pitchWidth
+    };
+  };
+  MatchEngine.prototype.defensiveLineAIversion = "0.1.0-ball-relative-backline";
 
 
   function tfDefaultRoleForSlot(slot) {
@@ -2645,6 +2685,10 @@
       home: this.getProfile("home"),
       away: this.getProfile("away")
     };
+    var defensiveLines = {
+      home: this.getDefensiveLineTarget("home"),
+      away: this.getDefensiveLineTarget("away")
+    };
     var pressersBySide = { home: {}, away: {} };
     var pressCoverTargetsBySide = { home: {}, away: {} };
 
@@ -3008,6 +3052,19 @@
               var verticalOffset=player.y<=self.ball.y?-34:34;
               targetXWorld=self.ball.x-direction*laneOffset;targetYWorld=self.ball.y+verticalOffset;
             }
+          }
+        }
+        // Keep the centre-backs connected as the reference line. Full-backs may
+        // still step out to press, but otherwise hold the same ball-relative line.
+        if (!hasTeamBall && (player.role === "CB" ||
+            ((player.role === "LB" || player.role === "RB") && pressIndex === undefined))) {
+          var lineShape = defensiveLines[side];
+          if (lineShape) {
+            var playerDepth = side === "home" ? player.baseNormX : 1 - player.baseNormX;
+            var slotOffset = playerDepth - lineShape.baseDepth;
+            var alignedDepth = clamp(lineShape.depth + slotOffset, 0.10, 0.49);
+            var alignedNormX = side === "home" ? alignedDepth : 1 - alignedDepth;
+            targetXWorld = self.padX + alignedNormX * self.pitchWidth;
           }
         }
         // Once the team has possession, let each supporting player make a small,
