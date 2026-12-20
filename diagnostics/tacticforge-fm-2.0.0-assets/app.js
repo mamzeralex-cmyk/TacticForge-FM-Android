@@ -638,7 +638,8 @@ let state;function safeLoad(){
  try{
   candidates=tfCareerStorageReadCandidates();
   restoreHasPayload=candidates.some(function(candidate){
-   return candidate&&typeof candidate.value==="string"&&candidate.value.length>0;
+   return candidate&&(candidate.hadPayload===true||
+    typeof candidate.value==="string"&&candidate.value.length>0);
   });
  }catch(error){
   failures.push("storage read: "+String(error&&error.message||error));
@@ -647,12 +648,13 @@ let state;function safeLoad(){
   const candidate=candidates[candidateIndex];
   const source=String(candidate&&candidate.source||"unknown");
   const raw=candidate&&candidate.value;
-  let candidateStage="decompress";
+  let candidateStage=candidate&&candidate.readError?"native-decode":"decompress";
   if(hostWindow){
    hostWindow.TFCareerRestoreStage=candidateStage;
    hostWindow.TFCareerRestoreSource=source;
   }
   try{
+   if(candidate&&candidate.readError)throw new Error(candidate.readError);
    if(typeof raw!=="string"||!raw.length)throw new Error("Пустая запись сохранения.");
    const unpacked=tfCareerUnpackSave(raw);
    candidateStage="json-parse";
@@ -1404,22 +1406,25 @@ function tfCareerStorageReadCandidates(){
  function add(source,value){
   if(typeof value!=="string"||!value.length||seen.has(value))return;
   seen.add(value);
-  candidates.push({source:source,value:value});
+  candidates.push({source:source,value:value,hadPayload:true});
+ }
+ function addEncoded(source,encoded){
+  if(typeof encoded!=="string"||!encoded.length)return;
+  try{add(source,tfCareerNativeDecode(encoded));}
+  catch(error){
+   candidates.push({source:source,value:null,hadPayload:true,readError:String(error&&error.message||error)});
+  }
  }
  const bridge=hostWindow?hostWindow.TFNativeStorage:null;
  if(bridge&&typeof bridge.loadCareer==="function"){
-  try{
-   const encoded=bridge.loadCareer();
-   if(typeof encoded==="string"&&encoded.length)add("native",tfCareerNativeDecode(encoded));
-  }catch(error){console.warn("TacticForge: primary Android career read failed.",error);}
+  try{addEncoded("native",bridge.loadCareer());}
+  catch(error){candidates.push({source:"native",value:null,hadPayload:true,readError:String(error&&error.message||error)});}
  }
  // Read the legacy Android copy separately. A broken v3 file must never hide
  // a still-readable v2 backup, and loading must not delete either source.
  if(bridge&&typeof bridge.loadLegacyCareer==="function"){
-  try{
-   const encoded=bridge.loadLegacyCareer();
-   if(typeof encoded==="string"&&encoded.length)add("native-legacy",tfCareerNativeDecode(encoded));
-  }catch(error){console.warn("TacticForge: legacy Android career read failed.",error);}
+  try{addEncoded("native-legacy",bridge.loadLegacyCareer());}
+  catch(error){candidates.push({source:"native-legacy",value:null,hadPayload:true,readError:String(error&&error.message||error)});}
  }
  try{
   const browserValue=localStorage.getItem(KEY);
