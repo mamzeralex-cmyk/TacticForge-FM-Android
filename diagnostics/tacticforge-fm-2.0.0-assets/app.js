@@ -4543,4 +4543,39 @@ if(tfCareerNeedsInitialSave){
 }
 // Small test surface for automated verification.
 window.TFGame={refreshHome:renderHome,refreshCompetitions:renderCompetitions,get state(){return state},getWorld:()=>W,openPlayerProfile:playerProfile,getFixtureCompetitionName:fixtureCompetitionName,getPlayer:id=>state.players.find(p=>p.id===id)||null,getWorldNews:()=>state.worldNews.slice(),recordMatchPerformance:recordMatchPerformance,ensurePlayerDynamics:ensurePlayerDynamics,advanceDay:processDay,advanceToDate:advanceToDate,advanceToDateAsync:advanceToDateAsync,nextMatch:nextMatch,sortedTable,makeSchedule,save,isTransferWindowOpen:isWindowOpen,selfTest(){let errors=[];if(W.clubs.length!==137)errors.push(`Expected 137 clubs, got ${W.clubs.length}`);const continentalOnly=W.clubs.filter(c=>c.continentalOnly);if(continentalOnly.length!==17)errors.push(`Expected 17 European-only clubs, got ${continentalOnly.length}`);if(continentalOnly.some(c=>!state.players.some(p=>p.clubId===c.id)))errors.push('A continental-only club has no generated squad');if(new Set(state.players.map(p=>p.id)).size!==state.players.length)errors.push('Player IDs are not unique');if(state.players.length<3000)errors.push('Fewer than 3000 player records');if(state.players.some(p=>p&&p.isReal===true))errors.push('Real-name player entries were not anonymised');if(!state.players.some(p=>p&&p.isScoutedStar))errors.push('Scouted player profiles were not migrated');if(window.TFAcademy&&Object.keys(state.academies||{}).length!==W.clubs.length)errors.push('Not every club has a youth academy');if(window.TFStaff&&W.clubs.some(function(club){return window.TFStaff.getMembers(club.id).length!==window.TFStaff.roles.length;}))errors.push('Every club must have a complete coaching staff');for(const l of W.leagues){let n=W.clubs.filter(c=>c.leagueId===l.id).length;if(!n)errors.push('Empty league: '+l.id);let played=Object.values(state.standings[l.id]).every(s=>s.played>=0);if(!played)errors.push('Invalid standings: '+l.id);let matches=state.schedule[l.id]||[];if(matches.length!==n*(n-1))errors.push(`Wrong fixture count in ${l.name}: ${matches.length}`);let appearances={};for(const m of matches){appearances[m.homeId]=(appearances[m.homeId]||0)+1;appearances[m.awayId]=(appearances[m.awayId]||0)+1}if(Object.values(appearances).some(v=>v!==2*(n-1)))errors.push('Unequal matches per club: '+l.name)}for(const p of state.players.slice(0,200)){if(!Number.isInteger(p.ca)||p.ca<1||p.ca>200||!Number.isInteger(p.pa)||p.pa<p.ca||p.pa>200)errors.push('Invalid CA/PA: '+p.id);if(!Array.isArray(p.positions)||!p.positions.length)errors.push('Missing position: '+p.id);for(const v of Object.values(p.attributes||{})){if(!Number.isInteger(v)||v<0||v>20){errors.push('Invalid attribute: '+p.id);break}}}return{ok:errors.length===0,errors,clubs:W.clubs.length,players:state.players.length,leagues:W.leagues.length,cups:(state.cups||[]).length,scoutedPlayers:state.players.filter(p=>p.isScoutedStar).length,date:state.date,careerLimit:'none'}}};
+/* Persist the current career when Android backgrounds or hides the WebView.
+ * The explicit Settings save remains available; this is a final safety net,
+ * not a substitute for saving after a game-state change.
+ */
+let tfLastBackgroundSaveAt=0;
+function tfSaveCareerOnBackground(reason){
+ const hostWindow=typeof window!=="undefined"?window:null;
+ if(!hostWindow)return false;
+ const game=hostWindow.TFGame;
+ if(!game||!game.state||!game.state.managedClubId||typeof game.save!=="function")return false;
+ const now=Date.now();
+ // Android may dispatch visibilitychange and pagehide for the same backgrounding.
+ if(tfLastBackgroundSaveAt&&now-tfLastBackgroundSaveAt<1500)
+  return hostWindow.TFCareerBackgroundSaveResult===true;
+ tfLastBackgroundSaveAt=now;
+ let saved=false;
+ try{saved=game.save()===true;}
+ catch(error){hostWindow.TFLastSaveError=String(error&&error.message||error);}
+ hostWindow.TFCareerBackgroundSaveResult=saved;
+ hostWindow.TFCareerBackgroundSaveReason=String(reason||"background");
+ hostWindow.TFCareerBackgroundSaveAt=now;
+ hostWindow.TFCareerBackgroundSaveError=saved?"":String(hostWindow.TFLastSaveError||"Career save returned false.");
+ if(!saved)console.error("TacticForge: background career save failed.",hostWindow.TFCareerBackgroundSaveError);
+ return saved;
+}
+if(typeof document!=="undefined"&&document.addEventListener){
+ document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden"||document.hidden===true)
+   tfSaveCareerOnBackground("visibilitychange");
+ });
+}
+if(typeof window!=="undefined"&&window.addEventListener){
+ window.addEventListener("pagehide",function(){tfSaveCareerOnBackground("pagehide");});
+}
+
 })();

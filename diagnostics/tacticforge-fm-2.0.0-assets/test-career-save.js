@@ -153,6 +153,29 @@ vm.runInContext(storageSource+"\n"+saveFn+"\nglobalThis.saveCareer=save;",failin
 assert.equal(failingContext.saveCareer(),false,"A bridge that does not confirm the exact write must fail.");
 assert.match(failingWindow.TFLastSaveError,/Android storage did not confirm/,"A broken bridge must expose a diagnostic reason.");
 
+
+const backgroundSaveFunction=extractFunction(app,"tfSaveCareerOnBackground");
+assert(app.includes('document.addEventListener("visibilitychange"'),
+  "The WebView must save the career when the app becomes hidden.");
+assert(app.includes('window.addEventListener("pagehide"'),
+  "The WebView must save the career when its page is being hidden.");
+let backgroundClock=10000,backgroundSaveCalls=0;
+const backgroundContext=vm.createContext({
+ window:{TFGame:{state:{managedClubId:"club-1"},save(){backgroundSaveCalls++;return true;}}},
+ Date:{now(){return backgroundClock;}},
+ console
+});
+vm.runInContext(backgroundSaveFunction+"\nglobalThis.runBackgroundSave=tfSaveCareerOnBackground;",backgroundContext);
+assert.equal(backgroundContext.runBackgroundSave("visibilitychange"),true,
+  "Backgrounding an active career must invoke the production save function.");
+assert.equal(backgroundSaveCalls,1,"The first background event must save exactly once.");
+assert.equal(backgroundContext.runBackgroundSave("pagehide"),true,
+  "The paired pagehide event must reuse the successful save result.");
+assert.equal(backgroundSaveCalls,1,"visibilitychange and pagehide must not duplicate the same save.");
+backgroundClock+=1600;
+assert.equal(backgroundContext.runBackgroundSave("pagehide"),true);
+assert.equal(backgroundSaveCalls,2,"A later background event must save again.");
+
 console.log("CAREER SAVE TEST PASSED:",JSON.stringify({
  originalChars:serialized.length,packedChars:stored.length,
  reductionPercent:Math.round((1-stored.length/serialized.length)*100),

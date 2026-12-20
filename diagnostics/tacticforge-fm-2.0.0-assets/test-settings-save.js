@@ -12,6 +12,11 @@ assert(pageMatch[1].includes('id="tf-settings-save-career"'),
   'Settings page must expose the Save Career button.');
 assert(pageMatch[1].includes('Сохранить карьеру'),
   'The button must have a clear Russian label.');
+const saveSectionStart=pageMatch[1].indexOf('<h2>Сохранение и данные</h2>');
+const saveSectionEnd=pageMatch[1].indexOf('</section>', saveSectionStart);
+assert(saveSectionStart >= 0 && saveSectionEnd > saveSectionStart &&
+  pageMatch[1].slice(saveSectionStart, saveSectionEnd).includes('id="tf-settings-feedback"'),
+  'Save status must be directly inside the Save and Data card, beside the save button.');
 
 function runSettings(game) {
   const elements = Object.create(null);
