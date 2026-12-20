@@ -310,12 +310,41 @@ assert.equal(sweepTarget.mode, 'sweep',
   'A goalkeeper with a clear race advantage should attack a through ball inside the penalty area.');
 sweepProbe.ball.x = sweepPoint.x - 12;
 sweepProbe.ball.y = sweepPoint.y - 5;
-assert.equal(sweepProbe.tryGoalkeeperInterception(), true,
-  'A goalkeeper who reaches the ball first must claim the through pass.');
+sweepProbe.updateBall(0.01);
 assert.equal(sweepProbe.ball.ownerId, sweepKeeper.id,
-  'A successful goalkeeper sweep must give the keeper possession.');
+  'A goalkeeper who reaches the ball first must claim the through pass through the live update loop.');
 assert.equal(sweepProbe.ball.inFlight, false,
   'A successful goalkeeper sweep must end the travelling pass.');
+
+const attackerRaceProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Race Home', 78),
+  awayPlayers: team('Race Away', 74)
+});
+const raceKeeper = attackerRaceProbe.players.find((player) => player.side === 'away' && player.role === 'GK');
+const racePasser = attackerRaceProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+const raceRunner = attackerRaceProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+const racePoint = { x: attackerRaceProbe.padX + attackerRaceProbe.pitchWidth * 0.91,
+  y: attackerRaceProbe.height / 2 + 18 };
+attackerRaceProbe.ball.inFlight = true;
+attackerRaceProbe.ball.flightDuration = 1.0;
+attackerRaceProbe.ball.flightTime = 0.1;
+attackerRaceProbe.ball.x = racePoint.x - 24;
+attackerRaceProbe.ball.y = racePoint.y - 5;
+attackerRaceProbe.pendingAction = {
+  type: 'pass', passer: racePasser, target: raceRunner,
+  passType: 'through', to: racePoint
+};
+raceKeeper.x = racePoint.x - 145;
+raceKeeper.y = racePoint.y - 90;
+raceRunner.x = racePoint.x - 6;
+raceRunner.y = racePoint.y - 3;
+assert.notEqual(attackerRaceProbe.getGoalkeeperTarget('away').mode, 'sweep',
+  'The goalkeeper must stay in position when the attacker is clearly first to a through ball.');
+assert.equal(attackerRaceProbe.tryGoalkeeperInterception(), false,
+  'A goalkeeper must not claim a through ball that an attacker can reach first.');
+assert.notEqual(attackerRaceProbe.ball.ownerId, raceKeeper.id,
+  'A goalkeeper without the race advantage must not take possession.');
 
 const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');
