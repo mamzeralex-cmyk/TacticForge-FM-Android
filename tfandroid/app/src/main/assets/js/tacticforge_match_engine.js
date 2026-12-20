@@ -1666,6 +1666,132 @@
   };
   MatchEngine.prototype.defensiveLineAIversion = "0.1.0-ball-relative-backline";
 
+  MatchEngine.prototype.getGoalkeeperTarget = function (side) {
+    if (side !== "home" && side !== "away") return null;
+    var self = this;
+    var keeper = this.players.find(function (player) {
+      return player.side === side && player.role === "GK";
+    });
+    if (!keeper) return null;
+    var direction = side === "home" ? 1 : -1;
+    var ownGoal = this.getOwnGoalCenter(side);
+    var profile = this.getProfile(side);
+    var role = String(keeper.tacticalRole || "").toLowerCase();
+    var isSweeperKeeper = /sweeper keeper|либеро/.test(role);
+    var line = this.getDefensiveLineTarget(side);
+    var ballProgress = direction * (this.ball.x - ownGoal.x) / this.pitchWidth;
+    var stepOut = profile.defensiveLineStyle === "high"
+      ? clamp((ballProgress - 0.18) * 52, 0, 28)
+      : (profile.defensiveLineStyle === "standard"
+        ? clamp((ballProgress - 0.30) * 18, 0, 9)
+        : 0);
+    if (isSweeperKeeper) stepOut = Math.min(42, stepOut + 10);
+    var keeperX = ownGoal.x + direction * (26 + stepOut);
+    var tracking = clamp(0.38 + (keeper.positioning - 60) * 0.0022 +
+      (keeper.anticipation - 60) * 0.0014, 0.40, 0.66);
+    var keeperY = clamp(this.height / 2 +
+      (this.ball.y - this.height / 2) * tracking,
+      this.height / 2 - this.goalHalfHeight * 0.96,
+      this.height / 2 + this.goalHalfHeight * 0.96);
+    var mode = "position";
+
+    var action = this.pendingAction;
+    if (this.ball.inFlight && action && action.type === "shot" &&
+        action.defendingSide === side && action.to) {
+      var reaction = clamp(0.42 + (keeper.anticipation - 60) * 0.0022 +
+        (keeper.decisions - 60) * 0.0012 + (keeper.agility - 60) * 0.0010,
+        0.36, 0.72);
+      keeperY = clamp(keeperY + (action.to.y - keeperY) * reaction,
+        this.height / 2 - this.goalHalfHeight * 0.98,
+        this.height / 2 + this.goalHalfHeight * 0.98);
+      mode = "react";
+    } else if (this.ball.inFlight && action && action.type === "pass" &&
+        action.passer && action.passer.side !== side && !action._tfThrowIn &&
+        action.to && ["through", "cross", "diagonal"].indexOf(action.passType) >= 0) {
+      var targetProgress = direction * (action.to.x - ownGoal.x) / this.pitchWidth;
+      var targetLateral = Math.abs(action.to.y - this.height / 2);
+      var inOwnPenaltyArea = targetProgress >= 0 && targetProgress <= 0.205 &&
+        targetLateral <= this.pitchHeight * 0.255;
+      if (inOwnPenaltyArea) {
+        var keeperDistance = Math.hypot(keeper.x - action.to.x, keeper.y - action.to.y);
+        var attackers = this.players.filter(function (player) {
+          return player.side !== side && player.role !== "GK";
+        });
+        var nearestAttackerDistance = attackers.reduce(function (nearest, player) {
+          return Math.min(nearest, Math.hypot(player.x - action.to.x, player.y - action.to.y));
+        }, 999);
+        var keeperSpeed = Math.max(130, keeper.speed * profile.speedMult *
+          clamp(0.92 + (keeper.agility - 60) * 0.0015, 0.86, 1.18));
+        var remainingFlight = Math.max(0,
+          Number(this.ball.flightDuration || 0) - Number(this.ball.flightTime || 0));
+        var keeperEta = keeperDistance / keeperSpeed;
+        var nearestAttackerSpeed = attackers.reduce(function (speed, player) {
+          return Math.max(speed, Number(player.speed) || 140);
+        }, 140);
+        var attackerEta = nearestAttackerDistance / nearestAttackerSpeed;
+        var catchRadius = clamp(20 + keeper.anticipation * 0.085 +
+          keeper.gkSkill * 0.035, 27, 38);
+        var canReachBeforeBall = keeperDistance <= keeperSpeed * remainingFlight + catchRadius;
+        var winsRace = keeperEta <= attackerEta + 0.12 &&
+          keeperDistance + 7 < nearestAttackerDistance;
+        if (canReachBeforeBall && winsRace) {
+          keeperX = action.to.x;
+          keeperY = action.to.y;
+          mode = "sweep";
+        }
+      }
+    }
+
+    return {
+      x: clamp(keeperX, this.padX + 16, this.padX + this.pitchWidth - 16),
+      y: clamp(keeperY, this.padY + 16, this.padY + this.pitchHeight - 16),
+      mode: mode,
+      lineStyle: line.style,
+      stepOut: stepOut
+    };
+  };
+
+  MatchEngine.prototype.tryGoalkeeperInterception = function () {
+    if (!this.ball.inFlight || !this.pendingAction ||
+        this.pendingAction.type !== "pass" || this.pendingAction._tfThrowIn) return false;
+    var action = this.pendingAction;
+    if (!action.passer || !action.to ||
+        ["through", "cross", "diagonal"].indexOf(action.passType) < 0) return false;
+    var defendingSide = action.passer.side === "home" ? "away" : "home";
+    var target = this.getGoalkeeperTarget(defendingSide);
+    if (!target || target.mode !== "sweep") return false;
+    var keeper = this.players.find(function (player) {
+      return player.side === defendingSide && player.role === "GK";
+    });
+    if (!keeper) return false;
+    var keeperDistance = Math.hypot(keeper.x - this.ball.x, keeper.y - this.ball.y);
+    var keeperSkill = (keeper.gkSkill || 70) * 0.55 +
+      (keeper.anticipation || 60) * 0.25 + (keeper.positioning || 60) * 0.20;
+    var catchRadius = clamp(18 + keeperSkill * 0.105, 27, 36);
+    var nearestAttackerDistance = this.players.filter(function (player) {
+      return player.side !== defendingSide && player.role !== "GK";
+    }).reduce(function (nearest, player) {
+      return Math.min(nearest, Math.hypot(player.x - this.ball.x, player.y - this.ball.y));
+    }.bind(this), 999);
+    if (keeperDistance > catchRadius || keeperDistance + 7 >= nearestAttackerDistance) return false;
+
+    this.ball.ownerId = keeper.id;
+    this.ball.inFlight = false;
+    this.ball.passToId = null;
+    this.ball.z = 0;
+    this.ball.vx = 0;
+    this.ball.vy = 0;
+    this.ball.vz = 0;
+    this.pendingAction = null;
+    this.dribbleTimer = 0;
+    this.actionCooldown = 0.44;
+    this.recordEvent(this.getMinute() + "' Вратарь " + keeper.name +
+      " выходит и перехватывает передачу!");
+    return true;
+  };
+
+  MatchEngine.prototype.goalkeeperAIversion = "0.1.0-aware-positioning-and-sweeping";
+
 
   function tfDefaultRoleForSlot(slot) {
     var defaults = {GK:"Sweeper Keeper (Support)",LB:"Wing-Back (Support)",RB:"Wing-Back (Support)",LWB:"Wing-Back (Attack)",RWB:"Wing-Back (Support)",LCB:"Ball-Playing Defender",CB:"Central Defender",RCB:"Central Defender",DM:"Anchor",DM1:"Deep-Lying Playmaker",DM2:"Defensive Midfielder (Defend)",CDM:"Anchor",LCM:"Box-to-Box Midfielder",RCM:"Advanced Playmaker",CM:"Central Midfielder",CAM:"Attacking Midfielder",LM:"Winger (Support)",RM:"Winger (Attack)",LW:"Inside Forward",RW:"Winger (Attack)",LAM:"Inside Forward",RAM:"Attacking Midfielder",ST:"Advanced Forward",ST1:"Advanced Forward",ST2:"Target Forward",LST:"Advanced Forward",RST:"Target Forward"};
@@ -2748,12 +2874,12 @@
       var shiftY = (ballNormY - 0.5) * profile.lateralShiftY * profile.widthFactor;
 
       if (player.role === "GK") {
-        var ownGoal = self.getOwnGoalCenter(side);
-        var keeperX = ownGoal.x + (side === "home" ? 26 : -26);
-        var keeperY = clamp(self.height / 2 + (self.ball.y - self.height / 2) * 0.42,
-          self.height / 2 - self.goalHalfHeight, self.height / 2 + self.goalHalfHeight);
-        player.targetX = keeperX;
-        player.targetY = keeperY;
+        var goalkeeperTarget = self.getGoalkeeperTarget(side);
+        if (goalkeeperTarget) {
+          player.targetX = goalkeeperTarget.x;
+          player.targetY = goalkeeperTarget.y;
+          player.goalkeeperMode = goalkeeperTarget.mode;
+        }
       } else if (player.id !== self.ball.ownerId) {
         var zoneNormX = clampSideNormX(player.baseNormX + (hasTeamBall
           ? profile.attackShiftX * direction
@@ -3110,10 +3236,14 @@
         var endurance=clamp((player.stamina||70)/100,0.25,1);
         var fatigueFactor=clamp(1-matchProgress*(1-endurance)*0.85,0.72,1);
         var pressSpeedFactor = pressIndex === 0 && !hasTeamBall ? 1.18 : 1;
+        var keeperReactionFactor = player.role === "GK"
+          ? clamp(0.88 + (player.anticipation - 60) * 0.002 +
+            (player.agility - 60) * 0.0015 + (player.gkSkill - 60) * 0.001, 0.82, 1.18)
+          : 1;
         var dribbleBurstFactor = player.id === self.ball.ownerId &&
           player.dribbleBurstUntil > self.matchSeconds
           ? clamp(1 + ((player.acceleration || 65) - 65) * 0.0025, 1, 1.13) : 1;
-        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*pressSpeedFactor*dribbleBurstFactor*dt);
+        var stepDistance=Math.min(moveDistance,player.speed*profile.speedMult*workRateFactor*fatigueFactor*pressSpeedFactor*keeperReactionFactor*dribbleBurstFactor*dt);
         player.x+=(moveX/moveDistance)*stepDistance;player.y+=(moveY/moveDistance)*stepDistance;
       }
     });
@@ -4560,6 +4690,14 @@
       snapshot.matchIntro = null;
     }
     return snapshot;
+  };
+
+  var tfGoalkeeperOriginalUpdateBall = MatchEngine.prototype.updateBall;
+  MatchEngine.prototype.updateBall = function (dt) {
+    if (this.tryGoalkeeperInterception()) return;
+    var result = tfGoalkeeperOriginalUpdateBall.call(this, dt);
+    if (this.tryGoalkeeperInterception()) return result;
+    return result;
   };
 
   global.TacticForgeMatchEngine = MatchEngine;

@@ -223,6 +223,100 @@ awayCentreBacks.forEach((player) => {
     'Centre-backs must hold a coordinated line target rather than independently chase the ball.');
 });
 
+// Point 3: goalkeepers read the tactical line, react to shots, and sweep reachable balls.
+assert.equal(typeof Engine.prototype.getGoalkeeperTarget, 'function',
+  'The goalkeeper decision helper must be available.');
+assert.equal(typeof Engine.prototype.tryGoalkeeperInterception, 'function',
+  'The goalkeeper interception helper must be available.');
+assert.equal(Engine.prototype.goalkeeperAIversion, '0.1.0-aware-positioning-and-sweeping',
+  'The goalkeeper AI version marker is missing.');
+
+const keeperLineProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Keeper Home', 78),
+  awayPlayers: team('Keeper Away', 74)
+});
+const awayKeeper = keeperLineProbe.players.find((player) => player.side === 'away' && player.role === 'GK');
+keeperLineProbe.ball.x = keeperLineProbe.padX + keeperLineProbe.pitchWidth * 0.60;
+keeperLineProbe.ball.y = keeperLineProbe.height / 2;
+keeperLineProbe.tactics.away.instructions = { defence: { line: 'high' } };
+const highKeeperTarget = keeperLineProbe.getGoalkeeperTarget('away');
+keeperLineProbe.tactics.away.instructions = { defence: { line: 'deep' } };
+const deepKeeperTarget = keeperLineProbe.getGoalkeeperTarget('away');
+assert(highKeeperTarget.x < deepKeeperTarget.x,
+  'A high-line sweeper keeper must start higher than a deep-line keeper.');
+
+keeperLineProbe.tactics.away.instructions = { defence: { line: 'high' } };
+const mirroredKeeperProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Keeper Home Mirror', 78),
+  awayPlayers: team('Keeper Away Mirror', 74)
+});
+keeperLineProbe.ball.x = keeperLineProbe.padX + keeperLineProbe.pitchWidth * 0.34;
+mirroredKeeperProbe.ball.x = mirroredKeeperProbe.padX + mirroredKeeperProbe.pitchWidth * 0.66;
+const homeKeeperTarget = keeperLineProbe.getGoalkeeperTarget('home');
+const mirroredAwayKeeperTarget = mirroredKeeperProbe.getGoalkeeperTarget('away');
+assert(Math.abs(homeKeeperTarget.x + mirroredAwayKeeperTarget.x -
+  (keeperLineProbe.padX * 2 + keeperLineProbe.pitchWidth)) < 1e-9,
+  'Home and away goalkeeper starting targets must mirror horizontally.');
+
+const shotKeeperProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Shot Home', 78),
+  awayPlayers: team('Shot Away', 74)
+});
+const shotKeeper = shotKeeperProbe.players.find((player) => player.side === 'away' && player.role === 'GK');
+shotKeeper.y = shotKeeperProbe.height / 2;
+shotKeeperProbe.ball.inFlight = true;
+shotKeeperProbe.pendingAction = {
+  type: 'shot', defendingSide: 'away',
+  to: { x: shotKeeperProbe.padX + shotKeeperProbe.pitchWidth, y: shotKeeperProbe.height / 2 + 46 }
+};
+const shotReactionTarget = shotKeeperProbe.getGoalkeeperTarget('away');
+assert.equal(shotReactionTarget.mode, 'react',
+  'The goalkeeper should enter a shot-reaction state while an opponent shot is travelling.');
+assert(shotReactionTarget.y > shotKeeper.y,
+  'A goalkeeper should shift toward the anticipated shot placement.');
+
+const sweepProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Sweep Home', 78),
+  awayPlayers: team('Sweep Away', 74)
+});
+const sweepKeeper = sweepProbe.players.find((player) => player.side === 'away' && player.role === 'GK');
+const throughPasser = sweepProbe.players.find((player) => player.side === 'home' && player.role === 'CM');
+const sweepRunner = sweepProbe.players.find((player) => player.side === 'home' && player.role === 'ST');
+sweepProbe.ball.inFlight = true;
+sweepProbe.ball.flightDuration = 1.2;
+sweepProbe.ball.flightTime = 0.1;
+sweepProbe.ball.x = sweepProbe.padX + sweepProbe.pitchWidth * 0.83;
+sweepProbe.ball.y = sweepProbe.height / 2;
+const sweepPoint = { x: sweepProbe.padX + sweepProbe.pitchWidth * 0.91, y: sweepProbe.height / 2 + 18 };
+sweepKeeper.x = sweepProbe.padX + sweepProbe.pitchWidth * 0.90;
+sweepKeeper.y = sweepProbe.height / 2 + 12;
+sweepRunner.x = sweepProbe.padX + sweepProbe.pitchWidth * 0.75;
+sweepRunner.y = sweepProbe.height / 2 + 52;
+sweepProbe.players.filter((player) => player.side === 'home' && player.role !== 'GK' &&
+  player.id !== sweepRunner.id).forEach((player, index) => {
+  player.x = sweepProbe.padX + sweepProbe.pitchWidth * (0.25 + index * 0.035);
+  player.y = sweepProbe.height / 2 - 100;
+});
+sweepProbe.pendingAction = {
+  type: 'pass', passer: throughPasser, target: sweepRunner,
+  passType: 'through', to: sweepPoint
+};
+const sweepTarget = sweepProbe.getGoalkeeperTarget('away');
+assert.equal(sweepTarget.mode, 'sweep',
+  'A goalkeeper with a clear race advantage should attack a through ball inside the penalty area.');
+sweepProbe.ball.x = sweepPoint.x - 12;
+sweepProbe.ball.y = sweepPoint.y - 5;
+assert.equal(sweepProbe.tryGoalkeeperInterception(), true,
+  'A goalkeeper who reaches the ball first must claim the through pass.');
+assert.equal(sweepProbe.ball.ownerId, sweepKeeper.id,
+  'A successful goalkeeper sweep must give the keeper possession.');
+assert.equal(sweepProbe.ball.inFlight, false,
+  'A successful goalkeeper sweep must end the travelling pass.');
+
 const passer = engine.players.find((player) => player.side === 'home' && player.role === 'CM');
 const receiver = engine.players.find((player) => player.side === 'home' && player.role === 'ST');
 const away = engine.players.filter((player) => player.side === 'away');
