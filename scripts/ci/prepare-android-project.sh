@@ -399,16 +399,70 @@ class TacticForgeCareerStorageInstrumentedTest {{
 
         val (activity, webView) = launchAndFindWebView(instrumentation, context)
 
-        val restoreDeadline = System.currentTimeMillis() + 90000
-        var restored = "0"
-        while (System.currentTimeMillis() < restoreDeadline && restored == "0") {{
-            restored = evaluate(instrumentation, webView,
-                "(function(){{var g=window.TFGame;if(!g||!g.state)return 0;var p=g.state.players||[];return g.state.date==='2026-08-22' && g.state.managedClubId && Number(g.state.cash)===123456789 && p.length===Number(g.state.persistenceProbePlayerCount) && p[0] && String(p[0].id)===String(g.state.persistenceProbePlayerId) && String(g.state.managedClubId)===String(g.state.persistenceProbeManagedClubId) && Number(p[0].condition)===41 && window.TFCareerLoadedFromNative===true && window.TFCareerStorageSource==='native' ? 1 : 0;}})()")
-            if (restored == "0") SystemClock.sleep(250)
+        // The Activity exposes its WebView before the first asset page has necessarily
+        // finished navigating. Wait for the production document before sending JS probes.
+        val pageReadyDeadline = SystemClock.elapsedRealtime() + 90000
+        var pageUrl = ""
+        var pageProgress = -1
+        var webViewAttached = false
+        while (SystemClock.elapsedRealtime() < pageReadyDeadline) {{
+            instrumentation.runOnMainSync {{
+                pageUrl = webView.url ?: ""
+                pageProgress = webView.progress
+                webViewAttached = webView.isAttachedToWindow
+            }}
+            if (pageProgress >= 100 && webViewAttached) break
+            SystemClock.sleep(250)
         }}
-        val diagnostics = evaluate(instrumentation, webView,
-            "(function(){{var d={{}};var g=window.TFGame;d.source=window.TFCareerStorageSource||'';d.loaded=window.TFCareerLoadedFromNative===true;d.loadError=window.TFCareerLoadError||'';d.restoreFailed=window.TFCareerRestoreFailed===true;d.restoreHadPayload=window.TFCareerRestoreHadPayload===true;d.restoreStage=window.TFCareerRestoreStage||'';d.restoreError=window.TFCareerRestoreError||'';d.actualDate=g&&g.state?g.state.date:null;d.actualCash=g&&g.state?g.state.cash:null;d.actualPlayers=g&&g.state&&g.state.players?g.state.players.length:0;d.actualClub=g&&g.state?g.state.managedClubId:null;try{{var encoded=window.TFNativeStorage&&window.TFNativeStorage.loadCareer?window.TFNativeStorage.loadCareer():null;d.encodedLength=encoded?encoded.length:0;if(encoded&&typeof tfCareerNativeDecode==='function'){{var packed=tfCareerNativeDecode(encoded);d.packedPrefix=packed.slice(0,14);if(typeof tfCareerUnpackSave==='function'){{var saved=JSON.parse(tfCareerUnpackSave(packed));d.savedDate=saved.date;d.savedCash=saved.cash;d.savedPlayers=saved.players?saved.players.length:0;d.savedClub=saved.managedClubId;d.scoutingVersion=saved.scoutingVersion||0;}}}}}}catch(error){{d.readError=String(error&&error.message||error);}}return JSON.stringify(d);}})()")
-        assertEquals("Career did not survive a full Android process stop and cold relaunch. Restore diagnostics: " + diagnostics, "1", restored)
+        assertTrue(
+            "The cold-start WebView did not finish its initial navigation before career restoration. " +
+                "URL: " + pageUrl + "; progress: " + pageProgress +
+                "; attached: " + webViewAttached,
+            pageProgress >= 100 && webViewAttached
+        )
+
+        // Do not block on a synchronous 30-second JS call while the game is still
+        // bootstrapping. Use the same bounded readiness probe as the successful save test.
+        val startupDeadline = SystemClock.elapsedRealtime() + 180000
+        var gameReady = false
+        var lastStartupProbe = "not-started"
+        while (SystemClock.elapsedRealtime() < startupDeadline && !gameReady) {{
+            val probe = evaluateOrNull(instrumentation, webView,
+                "(function(){{var g=window.TFGame;return document.readyState!=='loading' && window.TFGameReady===true && g && g.state && typeof g.selfTest==='function' && typeof g.save==='function' && g.getWorld && g.getWorld().clubs.length>0 && window.TFSettingsReady===true && document.getElementById('tf-settings-save-career') && document.getElementById('tf-settings-feedback') ? 1 : 0;}})()",
+                8)
+            lastStartupProbe = probe ?: "__JS_CALLBACK_TIMEOUT__"
+            gameReady = probe == "1"
+            if (!gameReady) SystemClock.sleep(500)
+        }}
+        val startupDiagnostics = evaluateOrNull(instrumentation, webView,
+            "(function(){{var g=window.TFGame;var d={{}};d.readyState=document.readyState;d.url=String(location.href);d.game=typeof g;d.gameReady=window.TFGameReady===true;d.settingsReady=window.TFSettingsReady===true;d.initialRenderReady=window.TFCareerInitialRenderReady===true;d.restoreStage=window.TFCareerRestoreStage||'';d.restoreError=window.TFCareerRestoreError||'';d.players=g&&g.state&&g.state.players?g.state.players.length:0;d.clubs=g&&g.getWorld&&g.getWorld().clubs?g.getWorld().clubs.length:0;return JSON.stringify(d);}})()",
+            10) ?: "WebView did not return startup diagnostics within 10 seconds."
+        assertTrue(
+            "The production game did not become ready after the cold launch within 180 seconds. " +
+                "Last startup probe: " + lastStartupProbe + "; diagnostics: " + startupDiagnostics,
+            gameReady
+        )
+
+        val restoreDeadline = SystemClock.elapsedRealtime() + 90000
+        var restored = "0"
+        var lastRestoreProbe = "not-started"
+        while (SystemClock.elapsedRealtime() < restoreDeadline && restored == "0") {{
+            val restoreProbe = evaluateOrNull(instrumentation, webView,
+                "(function(){{var g=window.TFGame;if(!g||!g.state)return 0;var p=g.state.players||[];return g.state.date==='2026-08-22' && g.state.managedClubId && Number(g.state.cash)===123456789 && p.length===Number(g.state.persistenceProbePlayerCount) && p[0] && String(p[0].id)===String(g.state.persistenceProbePlayerId) && String(g.state.managedClubId)===String(g.state.persistenceProbeManagedClubId) && Number(p[0].condition)===41 && window.TFCareerLoadedFromNative===true && window.TFCareerStorageSource==='native' ? 1 : 0;}})()",
+                8)
+            lastRestoreProbe = restoreProbe ?: "__JS_CALLBACK_TIMEOUT__"
+            restored = restoreProbe ?: "0"
+            if (restored == "0") SystemClock.sleep(500)
+        }}
+        val diagnostics = evaluateOrNull(instrumentation, webView,
+            "(function(){{var d={{}};var g=window.TFGame;d.source=window.TFCareerStorageSource||'';d.loaded=window.TFCareerLoadedFromNative===true;d.loadError=window.TFCareerLoadError||'';d.restoreFailed=window.TFCareerRestoreFailed===true;d.restoreHadPayload=window.TFCareerRestoreHadPayload===true;d.restoreStage=window.TFCareerRestoreStage||'';d.restoreError=window.TFCareerRestoreError||'';d.actualDate=g&&g.state?g.state.date:null;d.actualCash=g&&g.state?g.state.cash:null;d.actualPlayers=g&&g.state&&g.state.players?g.state.players.length:0;d.actualClub=g&&g.state?g.state.managedClubId:null;try{{var encoded=window.TFNativeStorage&&window.TFNativeStorage.loadCareer?window.TFNativeStorage.loadCareer():null;d.encodedLength=encoded?encoded.length:0;if(encoded&&typeof tfCareerNativeDecode==='function'){{var packed=tfCareerNativeDecode(encoded);d.packedPrefix=packed.slice(0,14);if(typeof tfCareerUnpackSave==='function'){{var saved=JSON.parse(tfCareerUnpackSave(packed));d.savedDate=saved.date;d.savedCash=saved.cash;d.savedPlayers=saved.players?saved.players.length:0;d.savedClub=saved.managedClubId;d.scoutingVersion=saved.scoutingVersion||0;}}}}}}catch(error){{d.readError=String(error&&error.message||error);}}return JSON.stringify(d);}})()",
+            10) ?: "WebView did not return career restore diagnostics within 10 seconds."
+        assertEquals(
+            "Career did not survive a full Android process stop and cold relaunch. Last restore probe: " +
+                lastRestoreProbe + "; diagnostics: " + diagnostics,
+            "1",
+            restored
+        )
 
         val worldSelfTest = evaluate(instrumentation, webView,
             "(function(){{var g=window.TFGame;if(!g||typeof g.selfTest!=='function')return 0;var r=g.selfTest();return r&&r.ok===true?1:0;}})()")

@@ -96,6 +96,31 @@ assert(generatedBridgeTest.includes("SystemClock.elapsedRealtime() + 90000") &&
   generatedBridgeTest.includes("JavaScript diagnostic callback did not return within 10 seconds."),
   "The bridge test must use bounded readiness waits and preserve timeout diagnostics.");
 
+// Cold restore must wait for the real page and production game initialization before
+// checking the saved state. Poll with evaluateOrNull so an early callback cannot abort
+// the only test that proves data survives an Android process restart.
+const generatedColdRestoreStart = workflow.indexOf("fun productionMainActivityRestoresCareerAfterColdStart()");
+const generatedColdRestoreEnd = workflow.indexOf("private fun findWebView", generatedColdRestoreStart);
+assert(generatedColdRestoreStart >= 0 && generatedColdRestoreEnd > generatedColdRestoreStart,
+  "The generated cold-restore instrumentation method must exist.");
+const generatedColdRestoreTest = workflow.slice(generatedColdRestoreStart, generatedColdRestoreEnd);
+const coldRestorePageReady = generatedColdRestoreTest.indexOf("pageProgress >= 100 && webViewAttached");
+const coldRestoreStartupProbe = generatedColdRestoreTest.indexOf("evaluateOrNull(instrumentation, webView");
+const coldRestorePollingStart = generatedColdRestoreTest.indexOf("val restoreDeadline");
+const coldRestoreDiagnosticsStart = generatedColdRestoreTest.indexOf("val diagnostics", coldRestorePollingStart);
+const coldRestorePolling = generatedColdRestoreTest.slice(coldRestorePollingStart, coldRestoreDiagnosticsStart);
+assert(coldRestorePageReady >= 0 && coldRestoreStartupProbe > coldRestorePageReady &&
+  generatedColdRestoreTest.includes("SystemClock.elapsedRealtime() + 180000") &&
+  generatedColdRestoreTest.includes("window.TFGameReady===true"),
+  "Cold restore must wait for page navigation and the production game readiness gate.");
+assert(coldRestorePolling.includes("evaluateOrNull(instrumentation, webView") &&
+  !coldRestorePolling.includes("evaluate(instrumentation, webView"),
+  "Cold restore polling must not use the blocking 30-second JavaScript helper.");
+assert(coldRestorePolling.includes("__JS_CALLBACK_TIMEOUT__") &&
+  generatedColdRestoreTest.includes("window.TFCareerLoadedFromNative===true") &&
+  generatedColdRestoreTest.includes("WebView did not return career restore diagnostics"),
+  "Cold restore failures must retain callback-timeout and native-restore diagnostics.");
+
 // Storage reads explicitly record the backend so native restores are not rewritten
 // synchronously during every launch.
 const nativeCodecSource = ["tfCareerNativeEncode", "tfCareerNativeDecode"]
@@ -197,6 +222,9 @@ assert(saveSource.includes("window.TFCareerRestoreFailed===true") &&
 // The single Gradle build creates both APKs; the emulator script installs them explicitly
 // and keeps the production app installed while saving, force-stopping and restoring its career.
 const emulatorScript = fs.readFileSync("scripts/ci/run-career-emulator-test.sh", "utf8");
+assert(emulatorScript.includes('if [[ "$test_method" == "productionMainActivityRestoresCareerAfterColdStart" ]]') &&
+  emulatorScript.includes("timeout_seconds=480"),
+  "Cold-restore instrumentation must have enough time for first-load WebView initialization.");
 const instrumentationApkCheck = emulatorScript.indexOf('if [[ -z "$TEST_APK" || ! -s "$TEST_APK" ]]');
 assert(instrumentationApkCheck >= 0,
   "The built instrumentation APK must be checked before either package is installed.");

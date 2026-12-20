@@ -162,6 +162,9 @@ run_direct_instrumentation() {
   local status=0
   local runner_filter="${TEST_CLASS}#${test_method}"
   local timeout_seconds=300
+  if [[ "$test_method" == "productionMainActivityRestoresCareerAfterColdStart" ]]; then
+    timeout_seconds=480
+  fi
   local output=""
   echo "Running without reinstalling either APK: $runner_filter (timeout: ${timeout_seconds}s)"
 
