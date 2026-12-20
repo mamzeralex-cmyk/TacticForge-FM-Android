@@ -165,7 +165,7 @@ const backgroundContext=vm.createContext({
  Date:{now(){return backgroundClock;}},
  console
 });
-vm.runInContext(backgroundSaveFunction+"\nglobalThis.runBackgroundSave=tfSaveCareerOnBackground;",backgroundContext);
+vm.runInContext("let tfLastBackgroundSaveAt=0;\n"+backgroundSaveFunction+"\nglobalThis.runBackgroundSave=tfSaveCareerOnBackground;",backgroundContext);
 assert.equal(backgroundContext.runBackgroundSave("visibilitychange"),true,
   "Backgrounding an active career must invoke the production save function.");
 assert.equal(backgroundSaveCalls,1,"The first background event must save exactly once.");
