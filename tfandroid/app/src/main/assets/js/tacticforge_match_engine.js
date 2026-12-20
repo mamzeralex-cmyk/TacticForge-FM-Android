@@ -3972,8 +3972,15 @@
       { dx: 0, dy: 0.085 }
     ];
     var held = player._tfOffBallSpaceTarget;
+    var matchTime = Number(this.matchSeconds) || 0;
     if (held && held.carrierId === carrier.id &&
-        Number(this.matchSeconds) <= Number(held.expiresAt)) {
+        matchTime < Number(held.refreshAt) &&
+        Math.hypot(carrier.x - Number(held.carrierX), carrier.y - Number(held.carrierY)) < 34 &&
+        Math.hypot(this.ball.x - Number(held.ballX), this.ball.y - Number(held.ballY)) < 34) {
+      return { x: held.x, y: held.y };
+    }
+    if (held && held.carrierId === carrier.id &&
+        matchTime <= Number(held.expiresAt)) {
       choices.push({ worldX: held.x, worldY: held.y, held: true });
     }
 
@@ -4033,7 +4040,12 @@
       x: best.x,
       y: best.y,
       carrierId: carrier.id,
-      expiresAt: (Number(this.matchSeconds) || 0) + 1.5
+      carrierX: carrier.x,
+      carrierY: carrier.y,
+      ballX: this.ball.x,
+      ballY: this.ball.y,
+      refreshAt: matchTime + 4.5,
+      expiresAt: matchTime + 7.5
     };
     return best;
   };

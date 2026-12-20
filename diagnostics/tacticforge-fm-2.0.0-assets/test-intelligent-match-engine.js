@@ -1585,19 +1585,31 @@ function verifyOffBallSpace(side) {
   probe.ball.y = carrier.y;
 
   const selected = probe.getOffBallSpaceTarget(runner, carrier, preferred.x, preferred.y);
+  probe.matchSeconds += 1;
+  const cached = probe.getOffBallSpaceTarget(runner, carrier, preferred.x + 30, preferred.y + 20);
+  assert.equal(cached.x, selected.x,
+    'Off-ball support target should be cached between tactical re-evaluations.');
+  assert.equal(cached.y, selected.y,
+    'Cached off-ball movement should not jitter when the formation slot shifts slightly.');
+  carrier.x += 42;
+  probe.ball.x = carrier.x;
+  probe.matchSeconds += 0.1;
+  const refreshed = probe.getOffBallSpaceTarget(runner, carrier, preferred.x + 30, preferred.y + 20);
+  assert(Number.isFinite(refreshed.x) && Number.isFinite(refreshed.y),
+    'A meaningful carrier movement must trigger a valid off-ball target refresh.');
   const nearestOpponent = Math.min(...opponents.map(opponent =>
-    Math.hypot(opponent.x - selected.x, opponent.y - selected.y)
+    Math.hypot(opponent.x - refreshed.x, opponent.y - refreshed.y)
   ));
-  assert(Math.hypot(selected.x - preferred.x, selected.y - preferred.y) > 8,
+  assert(Math.hypot(refreshed.x - (preferred.x + 30), refreshed.y - (preferred.y + 20)) > 8,
     'The runner should leave a pocket occupied by a defender.');
   assert(nearestOpponent > 18,
     'The selected support pocket must create separation from the nearest defender.');
-  assert(probe.hasClearLane(carrier, selected, side),
+  assert(probe.hasClearLane(carrier, refreshed, side),
     'The selected support pocket should have a clear passing lane.');
-  assert(selected.x >= probe.padX + 18 &&
-    selected.x <= probe.padX + probe.pitchWidth - 18 &&
-    selected.y >= probe.padY + 18 &&
-    selected.y <= probe.padY + probe.pitchHeight - 18,
+  assert(refreshed.x >= probe.padX + 18 &&
+    refreshed.x <= probe.padX + probe.pitchWidth - 18 &&
+    refreshed.y >= probe.padY + 18 &&
+    refreshed.y <= probe.padY + probe.pitchHeight - 18,
     'Off-ball movement targets must remain inside the playing surface.');
   if (side === 'home') {
     assert(direction === 1, 'Home-side support must attack toward the right.');
