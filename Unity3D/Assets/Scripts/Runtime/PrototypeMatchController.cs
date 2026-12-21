@@ -44,6 +44,16 @@ namespace TacticForge.Unity3D
         private GUIStyle hudClockStyle;
         private string startupError;
 
+        private void Awake()
+        {
+            // Lock the runtime player to landscape before the first rendered frame.
+            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = true;
+            Screen.autorotateToLandscapeRight = true;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+        }
+
         private void Start()
         {
             try
@@ -55,7 +65,7 @@ namespace TacticForge.Unity3D
                 Screen.orientation = ScreenOrientation.LandscapeLeft;
 
                 RenderSettings.fog = false;
-                RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.62f);
+                RenderSettings.ambientLight = new Color(0.62f, 0.65f, 0.69f);
 
                 CreateMaterials();
                 staticGeometryRoot = new GameObject("Static Stadium Geometry").transform;
@@ -96,15 +106,17 @@ namespace TacticForge.Unity3D
                     StartCoroutine(PlayNextPass());
             }
 
-            // A restrained broadcast-camera pan keeps the ball in view without losing the pitch.
+            // Side-line broadcast camera: the long axis of the pitch runs across
+            // the screen, like a televised football match. Pan gently along that axis.
             if (broadcastCamera != null && ball != null)
             {
-                float focusX = Mathf.Clamp(ball.position.x * 0.24f, -10f, 10f);
-                float focusZ = Mathf.Clamp(ball.position.z * 0.20f, -18f, 18f);
-                Vector3 desiredPosition = new Vector3(focusX, 90f, -100f + focusZ);
+                float focusX = Mathf.Clamp(ball.position.x * 0.14f, -4f, 4f);
+                float focusZ = Mathf.Clamp(ball.position.z * 0.22f, -20f, 20f);
+                Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
+                Vector3 desiredPosition = new Vector3(88f + focusX, 64f, focusZ);
                 broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
-                    desiredPosition, 1.6f * Time.deltaTime);
-                broadcastCamera.LookAt(new Vector3(focusX, 0f, focusZ));
+                    desiredPosition, 1.35f * Time.deltaTime);
+                broadcastCamera.LookAt(focusPoint);
             }
         }
 
@@ -117,7 +129,7 @@ namespace TacticForge.Unity3D
             skinMaterial = MakeMaterial(new Color(0.82f, 0.63f, 0.48f));
             ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
-            standMaterial = MakeMaterial(new Color(0.075f, 0.095f, 0.14f));
+            standMaterial = MakeMaterial(new Color(0.12f, 0.15f, 0.22f));
         }
 
         private Material MakeMaterial(Color color)
@@ -175,8 +187,8 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Cube, "South Stand", new Vector3(0f, 7f, -59f),
                 new Vector3(92f, 13f, 13f), standMaterial);
 
-            Material seatBlue = MakeMaterial(new Color(0.08f, 0.22f, 0.42f));
-            Material seatRed = MakeMaterial(new Color(0.39f, 0.09f, 0.13f));
+            Material seatBlue = MakeMaterial(new Color(0.10f, 0.27f, 0.48f));
+            Material seatRed = MakeMaterial(new Color(0.48f, 0.12f, 0.17f));
             for (int row = 0; row < 4; row++)
             {
                 float y = 2.0f + row * 2.1f;
@@ -186,13 +198,31 @@ namespace TacticForge.Unity3D
                 MakePrimitive(PrimitiveType.Cube, "East Stand Seating " + row,
                     new Vector3(43f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
                     row % 2 == 0 ? seatRed : seatBlue);
+                MakePrimitive(PrimitiveType.Cube, "North Stand Seating " + row,
+                    new Vector3(0f, y, 59f), new Vector3(86f, 0.48f, 13.2f),
+                    row % 2 == 0 ? seatBlue : seatRed);
+                MakePrimitive(PrimitiveType.Cube, "South Stand Seating " + row,
+                    new Vector3(0f, y, -59f), new Vector3(86f, 0.48f, 13.2f),
+                    row % 2 == 0 ? seatRed : seatBlue);
             }
         }
 
         private void BuildPitch()
         {
-            MakePrimitive(PrimitiveType.Plane, "105 x 68 metre pitch", Vector3.zero,
+            MakePrimitive(PrimitiveType.Plane, "105 x 68 metre pitch base", Vector3.zero,
                 new Vector3(PitchWidth / 10f, 1f, PitchLength / 10f), grassMaterial);
+
+            // Alternating mow bands make the pitch readable from a distant TV camera.
+            Material alternateGrass = MakeMaterial(new Color(0.075f, 0.36f, 0.19f));
+            const int stripeCount = 10;
+            float stripeLength = PitchLength / stripeCount;
+            for (int i = 0; i < stripeCount; i++)
+            {
+                MakePrimitive(PrimitiveType.Cube, "Pitch Mow Stripe " + i,
+                    new Vector3(0f, 0.018f, -PitchLength * 0.5f + stripeLength * (i + 0.5f)),
+                    new Vector3(PitchWidth, 0.02f, stripeLength + 0.015f),
+                    i % 2 == 0 ? grassMaterial : alternateGrass);
+            }
 
             float halfW = PitchWidth * 0.5f;
             float halfL = PitchLength * 0.5f;
@@ -417,14 +447,14 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            camera.fieldOfView = 58f;
+            camera.fieldOfView = 38f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
             camera.allowMSAA = false;
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
-            broadcastCamera.position = new Vector3(0f, 90f, -100f);
+            broadcastCamera.position = new Vector3(88f, 64f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
@@ -469,6 +499,14 @@ namespace TacticForge.Unity3D
             GUI.Box(new Rect(barLeft, barTop, barWidth, barHeight), GUIContent.none, hudBoxStyle);
             GUI.Label(new Rect(barLeft + 12f, barTop + 4f, barWidth - 24f, barHeight - 8f),
                 lastActionLabel, hudTextStyle);
+
+            if (Screen.width < Screen.height)
+            {
+                GUI.Label(new Rect(Screen.width * 0.05f, Screen.height * 0.42f,
+                    Screen.width * 0.90f, Screen.height * 0.16f),
+                    "LANDSCAPE MODE NOT ACTIVE — " + Screen.width + "x" + Screen.height,
+                    hudTextStyle);
+            }
 
             if (!string.IsNullOrEmpty(startupError))
             {
