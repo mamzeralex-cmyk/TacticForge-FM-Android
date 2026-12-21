@@ -531,11 +531,11 @@ namespace TacticForge.Unity3D
             }
         }
 
-        private bool ShouldAttemptShot(PrototypeFootballerAgent receiver, int direction)
+        private bool ShouldAttemptShot(Vector3 receiverTarget, int direction)
         {
-            // Shots are considered only after a short build-up and once the attack enters range.
+            // Use the receiver's planned lane, not only their current position during the pass.
             return passesInCurrentPossession >= 2 &&
-                direction * receiver.transform.position.z >= 8f &&
+                direction * receiverTarget.z >= 8f &&
                 Random.value < 0.42f;
         }
 
@@ -690,7 +690,7 @@ namespace TacticForge.Unity3D
             ballOwner = receiver;
             lastActionLabel = AttackPatternLabel();
             passesInCurrentPossession++;
-            if (ShouldAttemptShot(receiver, direction))
+            if (ShouldAttemptShot(receiverTarget, direction))
             {
                 yield return StartCoroutine(AttemptShot(receiver, direction));
                 passInProgress = false;
