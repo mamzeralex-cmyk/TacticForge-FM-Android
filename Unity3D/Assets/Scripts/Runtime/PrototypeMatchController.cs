@@ -29,6 +29,8 @@ namespace TacticForge.Unity3D
         private bool homePossession = true;
         private bool passInProgress;
         private int attackPatternIndex;
+        private int passesInCurrentPossession;
+        private int possessionPassLimit = 4;
         private float nextPassTime;
 
         private void Start()
@@ -320,7 +322,6 @@ namespace TacticForge.Unity3D
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
             RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.61f);
-            Camera.main?.GetComponent<AudioListener>();
         }
 
         private void BuildBroadcastCamera()
@@ -350,12 +351,13 @@ namespace TacticForge.Unity3D
             passInProgress = true;
             List<PrototypeFootballerAgent> team = homePossession ? homeTeam : awayTeam;
             int direction = homePossession ? 1 : -1;
-            int fromIndex = Random.Range(5, 11);
             int toIndex = Random.Range(5, 11);
-            if (toIndex == fromIndex) toIndex = (toIndex + 2) % 6 + 5;
-
-            PrototypeFootballerAgent passer = team[fromIndex];
+            PrototypeFootballerAgent passer = ballOwner;
+            if (passer == null)
+                passer = homePossession ? homeTeam[6] : awayTeam[6];
             PrototypeFootballerAgent receiver = team[toIndex];
+            if (receiver == passer)
+                receiver = team[(toIndex == 10) ? 8 : toIndex + 1];
             ballOwner = null;
 
             attackPatternIndex = (attackPatternIndex + 1) % 4;
@@ -384,7 +386,14 @@ namespace TacticForge.Unity3D
             }
 
             ballOwner = receiver;
-            homePossession = !homePossession;
+            passesInCurrentPossession++;
+            if (passesInCurrentPossession >= possessionPassLimit)
+            {
+                // A simple possession turnover keeps both sides involved in the prototype loop.
+                homePossession = !homePossession;
+                passesInCurrentPossession = 0;
+                possessionPassLimit = Random.Range(3, 6);
+            }
             nextPassTime = Time.time + Random.Range(2.2f, 3.8f);
             passInProgress = false;
         }
