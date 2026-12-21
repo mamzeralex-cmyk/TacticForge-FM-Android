@@ -2,6 +2,11 @@ name: TacticForge FM 3D Prototype APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - unity3d-prototype
+    paths:
+      - 'Unity3D/BUILD_3D_APK_ONCE.txt'
 
 permissions:
   contents: read
