@@ -4949,10 +4949,10 @@
       { type: "underlapRuns", weight: 1.3 },
       { type: "thirdManCombination", weight: 1.45 },
       { type: "diagonalRuns", weight: 1.35 },
-      { type: "falseNineRotation", weight: 1.65 },
-      { type: "overlapCutback", weight: 1.80 },
-      { type: "wideIsolation", weight: 1.75 },
-      { type: "earlyCrossing", weight: 1.60 }
+      { type: "falseNineRotation", weight: 1.35 },
+      { type: "overlapCutback", weight: 1.25 },
+      { type: "wideIsolation", weight: 1.40 },
+      { type: "earlyCrossing", weight: 1.15 }
     ];
     function addAttackWeight(type, amount) {
       var choice = choices.find(function (entry) { return entry.type === type; });
@@ -5138,7 +5138,7 @@
     var awareness = clamp((rawOffBall * 0.72 + rawDecisions * 0.28) / 100, 0.25, 1);
     var idealLead = player.role === "ST" ? 0.16 :
       ((player.role === "LW" || player.role === "RW" || player.role === "LM" || player.role === "RM")
-        ? 0.13 : (isMidfielderRole(player.role) ? 0.075 : 0.035));
+        ? 0.13 : (isMidfielderRole(player.role) ? 0.12 : 0.035));
 
     var choices = [
       { dx: 0, dy: 0 },
