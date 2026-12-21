@@ -119,7 +119,7 @@ namespace TacticForge.Unity3D
                     float focusX = Mathf.Clamp(ball.position.x * 0.06f, -1.5f, 1.5f);
                     float focusZ = Mathf.Clamp(ball.position.z * 0.08f, -4f, 4f);
                     Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
-                    Vector3 desiredPosition = new Vector3(88f + focusX, 60f, focusZ);
+                    Vector3 desiredPosition = new Vector3(88f + focusX, 82f, focusZ);
                     broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
                         desiredPosition, 1.35f * Time.deltaTime);
                     broadcastCamera.LookAt(focusPoint);
