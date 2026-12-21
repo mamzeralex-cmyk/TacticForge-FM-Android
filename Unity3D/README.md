@@ -29,7 +29,7 @@ This is a first technical/visual milestone, not a finished football game:
 1. Landscape camera with a broadcast-style elevated angle.
 2. Correct pitch proportions, markings, and goals.
 3. Two visually distinct teams with 11 players each.
-4. Player movement with basic leg-cycle animation, forward-carrying passing patterns, and a soft-follow broadcast camera.
+4. Player movement with basic leg-cycle animation, seven varied non-repeating attack patterns, forward-carrying passes, and a soft-follow broadcast camera.
 5. Shot attempts, goalkeeper reactions, saves, misses, live score, and centre restarts after goals.
 6. Runtime static batching for the procedural pitch/stadium geometry to reduce rendering overhead on mobile.
 
