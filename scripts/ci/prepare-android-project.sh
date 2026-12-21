@@ -516,7 +516,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         // MainActivity while its task stays behind the launcher; then WebView progress reaches
         // 100 even though its view never attaches to a foreground window.
         val component = "${{context.packageName}}/${{MainActivity::class.java.name}}"
-        // Do not use am start -W: its wait-for-drawn timeout is ~10s on API 35,
+        // Do not request synchronous wait-for-drawn: its timeout is ~10s on API 35,
         // shorter than this WebView app's first cold start on a loaded emulator.
         // Fire the launch request and let the strict RESUMED+attached checks below
         // decide whether the production Activity actually reached the foreground.
