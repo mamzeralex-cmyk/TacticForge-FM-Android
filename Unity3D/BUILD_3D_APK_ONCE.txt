@@ -11,4 +11,4 @@ Improve TV framing, clear near sideline, enlarge player silhouettes and increase
 Show the complete 105x68m pitch and all 22 players in frame; improve penalty markings and sideline camera; trigger one controlled APK build.
 Rebuild TV match scene with clearer full-pitch markings, goals, corner flags, and readable 11v11 player models; trigger one controlled APK build.
 Finalize full-pitch camera framing with all field corners visible; build APK containing latest readable 11v11 player models and complete markings.
-Fix portrait launch: explicitly enforce landscape on the Android MAIN/LAUNCHER activity and fail the build if it is not patched.
+Improve regulation pitch marking visibility and rebuild footballer body proportions for readable 3D silhouettes; preserve verified camera and screen orientation.
