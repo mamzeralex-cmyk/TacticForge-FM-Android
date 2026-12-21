@@ -15,6 +15,8 @@ namespace TacticForge.Unity3D
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
+        private readonly List<Vector3> pitchMarkingVertices = new List<Vector3>();
+        private readonly List<int> pitchMarkingTriangles = new List<int>();
 
         private Material grassMaterial;
         private Material lineMaterial;
@@ -121,12 +123,8 @@ namespace TacticForge.Unity3D
                     broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
                         desiredPosition, 1.35f * Time.deltaTime);
                     broadcastCamera.LookAt(focusPoint);
-                }
-
-                // Re-fit after Android applies the requested landscape resolution.
-                if (broadcastCameraComponent != null &&
-                    Mathf.Abs(broadcastCameraComponent.aspect - lastBroadcastAspect) > 0.01f)
                     ApplyBroadcastCameraFraming();
+                }
             }
         }
 
@@ -188,11 +186,11 @@ namespace TacticForge.Unity3D
                 new Vector3(150f, 0.8f, 150f), darkMaterial);
 
             // Simplified stands and roof bands: a readable stadium silhouette without a heavy crowd mesh.
-            MakePrimitive(PrimitiveType.Cube, "West Stand", new Vector3(-43f, 7f, 0f),
+            MakePrimitive(PrimitiveType.Cube, "West Stand", new Vector3(-51f, 7f, 0f),
                 new Vector3(13f, 13f, 116f), standMaterial);
-            MakePrimitive(PrimitiveType.Cube, "North Stand", new Vector3(0f, 7f, 59f),
+            MakePrimitive(PrimitiveType.Cube, "North Stand", new Vector3(0f, 7f, 68.5f),
                 new Vector3(92f, 13f, 13f), standMaterial);
-            MakePrimitive(PrimitiveType.Cube, "South Stand", new Vector3(0f, 7f, -59f),
+            MakePrimitive(PrimitiveType.Cube, "South Stand", new Vector3(0f, 7f, -68.5f),
                 new Vector3(92f, 13f, 13f), standMaterial);
 
             Material seatBlue = MakeMaterial(new Color(0.10f, 0.27f, 0.48f));
@@ -201,20 +199,20 @@ namespace TacticForge.Unity3D
             {
                 float y = 2.0f + row * 2.1f;
                 MakePrimitive(PrimitiveType.Cube, "West Stand Seating " + row,
-                    new Vector3(-43f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
+                    new Vector3(-51f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
                     row % 2 == 0 ? seatBlue : seatRed);
                 MakePrimitive(PrimitiveType.Cube, "North Stand Seating " + row,
-                    new Vector3(0f, y, 59f), new Vector3(86f, 0.48f, 13.2f),
+                    new Vector3(0f, y, 68.5f), new Vector3(86f, 0.48f, 13.2f),
                     row % 2 == 0 ? seatBlue : seatRed);
                 MakePrimitive(PrimitiveType.Cube, "South Stand Seating " + row,
-                    new Vector3(0f, y, -59f), new Vector3(86f, 0.48f, 13.2f),
+                    new Vector3(0f, y, -68.5f), new Vector3(86f, 0.48f, 13.2f),
                     row % 2 == 0 ? seatRed : seatBlue);
             }
 
             // Keep the broadcast sideline clear: the near-side grandstand previously
             // filled the lower third of the picture. Use a low LED barrier instead.
             MakePrimitive(PrimitiveType.Cube, "Near Touchline LED Board",
-                new Vector3(36.8f, 0.62f, 0f), new Vector3(0.55f, 1.24f, 98f), seatBlue);
+                new Vector3(39f, 0.42f, 0f), new Vector3(0.5f, 0.84f, 98f), seatBlue);
             MakePrimitive(PrimitiveType.Cube, "Home Dugout",
                 new Vector3(40.5f, 1.15f, -24f), new Vector3(3.0f, 2.3f, 8.5f), darkMaterial);
             MakePrimitive(PrimitiveType.Cube, "Away Dugout",
@@ -273,6 +271,10 @@ namespace TacticForge.Unity3D
             CreateCornerFlag(1f, -1f);
             CreateCornerFlag(-1f, 1f);
             CreateCornerFlag(1f, 1f);
+
+            // All field markings are emitted as one upward-facing ground mesh.
+            // This avoids per-segment cube rotations and prevents missing arc halves.
+            FinalizePitchMarkings();
         }
 
         private void CreateCornerFlag(float xSign, float zSign)
@@ -287,12 +289,11 @@ namespace TacticForge.Unity3D
                 new Vector3(0.44f, 0.24f, 0.055f), flag);
         }
 
-        private const float MarkingY = 0.055f;
-        private const float MarkingWidth = 0.22f;
-        private const float MarkingThickness = 0.055f;
+        private const float MarkingY = 0.045f;
+        private const float MarkingWidth = 0.25f;
 
-        // Creates a flat, consistently sized marking between two exact pitch coordinates.
-        // Using endpoint-based strips avoids the old mix of axis-sized cubes and rotated arcs.
+        // Add one flat quad per line segment. All triangles face upward, independent
+        // of segment direction, so the complete 360-degree arcs remain visible.
         private void CreateGroundStrip(string lineName, Vector3 start, Vector3 end)
         {
             start.y = MarkingY;
@@ -303,18 +304,81 @@ namespace TacticForge.Unity3D
             if (length < 0.001f)
                 return;
 
-            GameObject strip = MakePrimitive(PrimitiveType.Cube, lineName,
-                (start + end) * 0.5f,
-                new Vector3(MarkingWidth, MarkingThickness, length + MarkingWidth * 0.12f),
-                lineMaterial);
-            strip.transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+            Vector3 along = direction / length;
+            Vector3 side = new Vector3(-along.z, 0f, along.x) * (MarkingWidth * 0.5f);
+            Vector3 extension = along * (MarkingWidth * 0.04f);
+            start -= extension;
+            end += extension;
+
+            int first = pitchMarkingVertices.Count;
+            pitchMarkingVertices.Add(start - side);
+            pitchMarkingVertices.Add(start + side);
+            pitchMarkingVertices.Add(end + side);
+            pitchMarkingVertices.Add(end - side);
+
+            // Winding is explicitly counter-clockwise when viewed from above.
+            pitchMarkingTriangles.Add(first);
+            pitchMarkingTriangles.Add(first + 1);
+            pitchMarkingTriangles.Add(first + 2);
+            pitchMarkingTriangles.Add(first);
+            pitchMarkingTriangles.Add(first + 2);
+            pitchMarkingTriangles.Add(first + 3);
         }
 
         private void CreateGroundDisc(string discName, Vector3 position, float diameter)
         {
             position.y = MarkingY;
-            MakePrimitive(PrimitiveType.Cylinder, discName, position,
-                new Vector3(diameter, 0.018f, diameter), lineMaterial);
+            float radius = diameter * 0.5f;
+            const int segments = 24;
+            int center = pitchMarkingVertices.Count;
+            pitchMarkingVertices.Add(position);
+
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = (i / (float)segments) * Mathf.PI * 2f;
+                pitchMarkingVertices.Add(position + new Vector3(
+                    Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+            }
+
+            for (int i = 0; i < segments; i++)
+            {
+                int current = center + 1 + i;
+                int next = center + 1 + ((i + 1) % segments);
+                pitchMarkingTriangles.Add(center);
+                pitchMarkingTriangles.Add(next);
+                pitchMarkingTriangles.Add(current);
+            }
+        }
+
+        private void FinalizePitchMarkings()
+        {
+            if (pitchMarkingVertices.Count == 0 || pitchMarkingTriangles.Count == 0)
+                throw new System.InvalidOperationException("Pitch marking mesh is empty.");
+
+            Mesh mesh = new Mesh();
+            mesh.name = "Complete Pitch Markings";
+            if (pitchMarkingVertices.Count > 65535)
+                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+
+            mesh.SetVertices(pitchMarkingVertices);
+            mesh.SetTriangles(pitchMarkingTriangles, 0, false);
+
+            List<Vector3> normals = new List<Vector3>(pitchMarkingVertices.Count);
+            for (int i = 0; i < pitchMarkingVertices.Count; i++)
+                normals.Add(Vector3.up);
+            mesh.SetNormals(normals);
+            mesh.RecalculateBounds();
+
+            GameObject markings = new GameObject("Complete Pitch Markings Mesh");
+            if (useStaticGeometryRoot && staticGeometryRoot != null)
+                markings.transform.SetParent(staticGeometryRoot, false);
+
+            MeshFilter filter = markings.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer renderer = markings.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = lineMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private void CreateGroundArc(string arcName, Vector3 center, float radius,
@@ -638,7 +702,7 @@ namespace TacticForge.Unity3D
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
             broadcastCameraComponent = camera;
-            broadcastCamera.position = new Vector3(88f, 60f, 0f);
+            broadcastCamera.position = new Vector3(88f, 82f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
@@ -659,7 +723,7 @@ namespace TacticForge.Unity3D
             Vector3 up = cameraTransform.up;
             float halfPitchWidth = PitchWidth * 0.5f;
             float halfPitchLengthWithGoals = PitchLength * 0.5f + 2.5f;
-            const float maxReadableObjectHeight = 2.8f;
+            const float maxReadableObjectHeight = 3.0f;
 
             float horizontalHalfExtent =
                 Mathf.Abs(Vector3.Dot(right, Vector3.right)) * halfPitchWidth +
@@ -673,8 +737,8 @@ namespace TacticForge.Unity3D
             float aspect = Mathf.Max(0.1f, broadcastCameraComponent.aspect);
             float requiredHalfHeight = Mathf.Max(verticalHalfExtent, horizontalHalfExtent / aspect);
 
-            // 12% safe margin also leaves room for the camera's small ball-follow pan.
-            broadcastCameraComponent.orthographicSize = Mathf.Max(20f, requiredHalfHeight * 1.12f);
+            // Wider safety margin keeps both touchlines and end lines clear in landscape.
+            broadcastCameraComponent.orthographicSize = Mathf.Max(20f, requiredHalfHeight * 1.16f);
             lastBroadcastAspect = aspect;
         }
 
