@@ -3123,6 +3123,12 @@
           targetXWorld = player._tfCornerSetPieceTarget.x;
           targetYWorld = player._tfCornerSetPieceTarget.y;
         }
+        var activeFreeKickPlan = self._tfFreeKickRoutineActive;
+        if (activeFreeKickPlan && self.matchSeconds <= activeFreeKickPlan.expiresAt &&
+            player._tfFreeKickSetPieceTarget) {
+          targetXWorld = player._tfFreeKickSetPieceTarget.x;
+          targetYWorld = player._tfFreeKickSetPieceTarget.y;
+        }
         player.targetX = clamp(targetXWorld, self.padX + 18, self.padX + self.pitchWidth - 18);
         player.targetY = clamp(targetYWorld, self.padY + 18, self.padY + self.pitchHeight - 18);
       }
@@ -3584,6 +3590,7 @@
     this.matchEvents = [];
     this._tfRestart = null;
     this._tfCornerRoutineActive = null;
+    this._tfFreeKickRoutineActive = null;
     this._tfLastFoulAt = -100000;
   };
 
@@ -4000,6 +4007,7 @@
     var plan = restart.freeKickPlan || this.createFreeKickRoutine(restart.side, restart.spot, taker);
     if (!plan) return false;
     var from = { x: restart.spot.x, y: restart.spot.y };
+    this._tfFreeKickRoutineActive = plan;
     this.ball.x = from.x; this.ball.y = from.y; this.ball.z = 0;
     this.ball.ownerId = null; this.ball.passToId = null;
     this.ball.inFlight = false; this.dribbleTimer = 0; this.actionCooldown = 0;
@@ -4015,6 +4023,10 @@
         shot.freeKickPlan = plan;
         shot.quality = clamp((Number(shot.quality) || 0.35) *
           clamp(0.78 + (kickSkill - 65) * 0.0045, 0.68, 1.16), 0.08, 1);
+        plan.expiresAt = this.matchSeconds + this.ball.flightDuration * this.timeScale + 0.8;
+      } else {
+        this._tfFreeKickRoutineActive = null;
+        this.players.forEach(function (player) { player._tfFreeKickSetPieceTarget = null; });
       }
       this.recordMatchEvent("freeKickDirect", restart.side, taker,
         this.getMinute() + "' Прямой штрафной: " + taker.name);
@@ -4069,6 +4081,7 @@
     action = action || this.pendingAction;
     if (!action || action._tfFreeKickCross !== true) return false;
     var plan = action.freeKickPlan || {};
+    this._tfFreeKickRoutineActive = null;
     var target = this.getPlayerById(action.target && action.target.id) || action.target;
     var point = action.to || this.ball;
     var attackingSide = action.passer ? action.passer.side : plan.side;
@@ -4484,6 +4497,12 @@
       this.resolveFreeKickCrossArrival(action);
       return;
     }
+    if (action && action.passType === "freeKickShort") {
+      var shortFreeKickResult = tfRulesOriginalResolveBallArrival.call(this);
+      this._tfFreeKickRoutineActive = null;
+      this.players.forEach(function (player) { player._tfFreeKickSetPieceTarget = null; });
+      return shortFreeKickResult;
+    }
     if (action && (action.type === "corner" || action._tfCorner === true ||
         (action.type === "pass" && action.passType === "corner"))) {
       this.resolveCornerArrival(action);
@@ -4521,6 +4540,10 @@
         penaltyKeeper.gkSkill = oldKeeperSkill;
         penaltyKeeper.positioning = oldKeeperPositioning;
       }
+    }
+    if (action && action._tfDirectFreeKick === true) {
+      this._tfFreeKickRoutineActive = null;
+      this.players.forEach(function (player) { player._tfFreeKickSetPieceTarget = null; });
     }
     var savesAfter = this.stats.home.saves + this.stats.away.saves;
     if (action && action.type === "shot" && action.shooter && savesAfter > savesBefore &&
