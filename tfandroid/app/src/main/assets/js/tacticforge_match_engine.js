@@ -489,6 +489,13 @@
           strength: normalizeSkillAttribute(tpl.strength, rating),
           longShots: normalizeSkillAttribute(tpl.longShots, shooting),
           crossing: normalizeSkillAttribute(tpl.crossing, passing * 0.72 + rating * 0.28),
+          corners: normalizeSkillAttribute(tpl.corners, tpl.crossing !== undefined ? tpl.crossing : passing),
+          freeKickTaking: normalizeSkillAttribute(
+            tpl.freeKickTaking !== undefined ? tpl.freeKickTaking : tpl.freeKicks, tpl.longShots !== undefined ? tpl.longShots : shooting
+          ),
+          penaltyTaking: normalizeSkillAttribute(
+            tpl.penaltyTaking !== undefined ? tpl.penaltyTaking : tpl.penalties, shooting
+          ),
           heading: normalizeSkillAttribute(tpl.heading, rating),
           jumping: normalizeSkillAttribute(tpl.jumping, rating),
           preferredFoot: String(tpl.preferredFoot || tpl.foot || "right").toLowerCase()
@@ -3618,11 +3625,13 @@
 
   MatchEngine.prototype.getCornerDeliveryScore = function (player) {
     if (!player) return 0;
+    var corners = Number(player.corners) || Number(player.crossing) || 60;
     var crossing = Number(player.crossing) || Number(player.passing) || 60;
     var passing = Number(player.passing) || 60;
     var vision = Number(player.vision) || 60;
     var technique = Number(player.technique) || 60;
-    return crossing * 0.58 + passing * 0.18 + vision * 0.14 + technique * 0.10;
+    return corners * 0.42 + crossing * 0.28 + passing * 0.13 +
+      vision * 0.10 + technique * 0.07;
   };
 
   MatchEngine.prototype.createCornerRoutine = function (side, spot, taker) {
