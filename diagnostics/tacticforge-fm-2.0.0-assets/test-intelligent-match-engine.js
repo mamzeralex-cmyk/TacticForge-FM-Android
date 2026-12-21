@@ -1402,7 +1402,8 @@ const patternReceiver = attackPatternProbe.players.find((player) =>
 );
 const firstAttackPattern = attackPatternProbe.getAttackPattern('home', patternCarrier);
 assert(['wingOverload','channelRuns','centralCombination','switchPlay','counterAttack',
-  'underlapRuns','thirdManCombination','diagonalRuns'].includes(firstAttackPattern.type),
+  'underlapRuns','thirdManCombination','diagonalRuns','falseNineRotation',
+  'overlapCutback','wideIsolation','earlyCrossing'].includes(firstAttackPattern.type),
   'The attacking planner must select a supported team pattern.');
 assert.equal(attackPatternProbe.getAttackPattern('home', patternReceiver).type,
   firstAttackPattern.type, 'A pattern must persist when the ball moves to a teammate.');
@@ -1410,6 +1411,12 @@ attackPatternProbe.matchSeconds = firstAttackPattern.expiresAt + 1;
 const nextAttackPattern = attackPatternProbe.getAttackPattern('home', patternReceiver);
 assert.notEqual(nextAttackPattern.type, firstAttackPattern.type,
   'The attacking planner must rotate to another pattern after its possession phase expires.');
+attackPatternProbe.matchSeconds = nextAttackPattern.expiresAt + 1;
+const thirdAttackPattern = attackPatternProbe.getAttackPattern('home', patternCarrier);
+assert.notEqual(thirdAttackPattern.type, firstAttackPattern.type,
+  'The planner must not repeat the pattern from two possessions ago.');
+assert.notEqual(thirdAttackPattern.type, nextAttackPattern.type,
+  'The planner must not repeat the immediately previous attack pattern.');
 
 // Build controlled pass situations to verify that different spaces produce different deliveries.
 function buildAttackingPassProbe(config) {
@@ -1497,6 +1504,28 @@ const diagonalPassProbe = buildAttackingPassProbe({
 });
 assert.equal(diagonalPassProbe.probe.pendingAction.passType, 'diagonal',
   'A central player must be able to release a diagonal channel run.');
+
+const falseNinePassProbe = buildAttackingPassProbe({
+  passerRole: 'ST', targetRole: 'RW', fromX: 0.58, fromY: 0.50,
+  toX: 0.76, toY: 0.16, forwardGain: 0.18, pattern: 'falseNineRotation',
+  runAheadX: 58, runAheadY: -18
+});
+assert.equal(falseNinePassProbe.probe.pendingAction.passType, 'thirdMan',
+  'A dropping false nine must be able to release a wide runner beyond the striker.');
+
+const overlapCutbackProbe = buildAttackingPassProbe({
+  passerRole: 'LB', targetRole: 'ST', fromX: 0.78, fromY: 0.13,
+  toX: 0.70, toY: 0.50, forwardGain: 0.12, pattern: 'overlapCutback'
+});
+assert.equal(overlapCutbackProbe.probe.pendingAction.passType, 'cutback',
+  'An overlapping full-back near the byline must choose a cutback instead of an automatic cross.');
+
+const earlyCrossingProbe = buildAttackingPassProbe({
+  passerRole: 'LW', targetRole: 'ST', fromX: 0.53, fromY: 0.13,
+  toX: 0.72, toY: 0.50, forwardGain: 0.10, pattern: 'earlyCrossing'
+});
+assert.equal(earlyCrossingProbe.probe.pendingAction.passType, 'cross',
+  'The early-crossing pattern must allow a delivery before the winger reaches the byline.');
 
 const wallPassProbe = buildAttackingPassProbe({
   passerRole: 'CM', targetRole: 'CAM', fromX: 0.48, fromY: 0.45,
@@ -1605,6 +1634,82 @@ thirdManMovementProbe.updatePlayersMovement(1 / 60);
 assert(thirdManRunner.targetX >
   thirdManMovementProbe.ball.x + thirdManMovementProbe.pitchWidth * 0.07,
   'The attacking midfielder must make a late third-man run beyond the striker.');
+
+const falseNineMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('False Nine Home', 78), awayPlayers: team('False Nine Away', 74)
+});
+const falseNineCarrier = falseNineMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const falseNineStriker = falseNineMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+falseNineMovementProbe.ball.ownerId = falseNineCarrier.id;
+falseNineMovementProbe.ball.x = falseNineMovementProbe.padX + falseNineMovementProbe.pitchWidth * 0.54;
+falseNineMovementProbe.ball.y = falseNineMovementProbe.padY + falseNineMovementProbe.pitchHeight * 0.28;
+falseNineCarrier.x = falseNineMovementProbe.ball.x;
+falseNineCarrier.y = falseNineMovementProbe.ball.y;
+falseNineMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'falseNineRotation', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+falseNineMovementProbe.updatePlayersMovement(1 / 60);
+assert(falseNineStriker.targetX <
+  falseNineMovementProbe.ball.x + falseNineMovementProbe.pitchWidth * 0.10,
+  'The false nine must check toward the ball instead of always pinning the defensive line.');
+
+const overlapMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Overlap Cutback Home', 78), awayPlayers: team('Overlap Cutback Away', 74)
+});
+const overlapCarrier = overlapMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const overlapFullback = overlapMovementProbe.players.find((player) =>
+  player.side === 'home' && (player.role === 'LB' || player.role === 'RB') &&
+  player.baseNormY < 0.5
+);
+overlapMovementProbe.ball.ownerId = overlapCarrier.id;
+overlapMovementProbe.ball.x = overlapMovementProbe.padX + overlapMovementProbe.pitchWidth * 0.62;
+overlapMovementProbe.ball.y = overlapMovementProbe.padY + overlapMovementProbe.pitchHeight * 0.28;
+overlapCarrier.x = overlapMovementProbe.ball.x;
+overlapCarrier.y = overlapMovementProbe.ball.y;
+overlapMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'overlapCutback', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+overlapMovementProbe.updatePlayersMovement(1 / 60);
+assert(overlapFullback && overlapFullback.targetY <
+  overlapMovementProbe.padY + overlapMovementProbe.pitchHeight * 0.20,
+  'The ball-side full-back must provide the outside overlap lane for a cutback attack.');
+
+const isolationMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Wide Isolation Home', 78), awayPlayers: team('Wide Isolation Away', 74)
+});
+const isolationCarrier = isolationMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const isolationWinger = isolationMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW' && player.baseNormY < 0.5
+);
+isolationMovementProbe.ball.ownerId = isolationCarrier.id;
+isolationMovementProbe.ball.x = isolationMovementProbe.padX + isolationMovementProbe.pitchWidth * 0.58;
+isolationMovementProbe.ball.y = isolationMovementProbe.padY + isolationMovementProbe.pitchHeight * 0.28;
+isolationCarrier.x = isolationMovementProbe.ball.x;
+isolationCarrier.y = isolationMovementProbe.ball.y;
+isolationMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'wideIsolation', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+isolationMovementProbe.updatePlayersMovement(1 / 60);
+assert(isolationWinger && isolationWinger.targetY <
+  isolationMovementProbe.padY + isolationMovementProbe.pitchHeight * 0.20,
+  'The isolated winger must preserve the touchline lane for a one-versus-one attack.');
 
 // Supporting players should move away from a blocked pocket and offer a clear,
  // role-appropriate passing lane. Verify both attack directions remain mirrored.
