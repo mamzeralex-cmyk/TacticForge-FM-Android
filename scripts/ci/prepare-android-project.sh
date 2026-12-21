@@ -232,7 +232,7 @@ test_dir.mkdir(parents=True, exist_ok=True)
 test_path = test_dir / "TacticForgeCareerStorageInstrumentedTest.kt"
 test_source = f'''package {package_name}
 
-import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Base64
 import android.view.View
@@ -510,24 +510,50 @@ class TacticForgeCareerStorageInstrumentedTest {{
     }}
 
     private fun launchAndFindWebView(instrumentation: android.app.Instrumentation, context: android.content.Context): Pair<MainActivity, WebView> {{
-        // Launch without startActivitySync: it waits for the entire main looper to become
-        // idle and can time out while WebView is still loading its first page.
+        // Launch through Android's system Activity Manager. A background Context can create
+        // MainActivity while its task stays behind the launcher; then WebView progress reaches
+        // 100 even though its view never attaches to a foreground window.
         val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
         try {{
-            context.startActivity(
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val component = "${{context.packageName}}/${{MainActivity::class.java.name}}"
+            val startOutput = ParcelFileDescriptor.AutoCloseInputStream(
+                instrumentation.uiAutomation.executeShellCommand(
+                    "am start -W -n " + component + " -f 0x10008000"
+                )
+            ).bufferedReader().use {{ it.readText() }}
+            assertTrue(
+                "Android Activity Manager could not bring MainActivity to the foreground. Output: " + startOutput,
+                startOutput.contains("Status: ok") || startOutput.contains("Activity:")
             )
+
             val activity = instrumentation.waitForMonitorWithTimeout(monitor, 90000) as? MainActivity
-            assertTrue("Production MainActivity did not launch within 90 seconds.", activity != null)
-            val deadline = System.currentTimeMillis() + 90000
+            assertTrue("Production MainActivity did not launch within 90 seconds. am start output: " + startOutput,
+                activity != null)
+            val deadline = SystemClock.elapsedRealtime() + 120000
             var webView: WebView? = null
-            while (System.currentTimeMillis() < deadline && webView == null) {{
+            var attachmentDiagnostics = "not-checked"
+            while (SystemClock.elapsedRealtime() < deadline && webView == null) {{
                 instrumentation.runOnMainSync {{
-                    webView = findWebView(activity!!.window.decorView)
+                    val decor = activity!!.window.decorView
+                    val candidate = findWebView(decor)
+                    attachmentDiagnostics =
+                        "activityFinishing=${{activity.isFinishing}};activityDestroyed=${{activity.isDestroyed}}" +
+                        ";decorAttached=${{decor.isAttachedToWindow}}" +
+                        ";webViewFound=${{candidate != null}}" +
+                        ";webViewAttached=${{candidate?.isAttachedToWindow}}" +
+                        ";url=${{candidate?.url ?: ""}};progress=${{candidate?.progress ?: -1}}"
+                    if (!activity.isFinishing && !activity.isDestroyed &&
+                        decor.isAttachedToWindow && candidate?.isAttachedToWindow == true) {{
+                        webView = candidate
+                    }}
                 }}
                 if (webView == null) SystemClock.sleep(250)
             }}
-            assertTrue("Production MainActivity did not create its WebView.", webView != null)
+            assertTrue(
+                "Production MainActivity's WebView did not attach to its foreground window within 120 seconds. " +
+                    "Last state: " + attachmentDiagnostics,
+                webView != null
+            )
             return Pair(activity!!, webView!!)
         }} finally {{
             instrumentation.removeMonitor(monitor)
