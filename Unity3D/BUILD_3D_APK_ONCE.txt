@@ -16,3 +16,5 @@ Improve regulation pitch marking visibility and rebuild footballer body proporti
 Replace low-detail capsule players with segmented torso, head, arms, thighs, lower legs and boots; animate arms and legs; reinforce full pitch markings and arcs in the FIFA 13 visual direction. Preserve camera and screen orientation.
 Correct full-pitch visibility: use aspect-aware orthographic broadcast framing with complete touchlines, goal lines, centre circle and both penalty areas; keep a safe margin for ball-follow camera motion.
 Rebuild regulation pitch markings from exact world-space endpoints; restore complete touchlines, penalty and six-yard boxes, centre circle, penalty Ds and corner arcs.
+
+Replace cube-based pitch markings with one upward-facing mesh; raise and refit broadcast camera; move stands and LED board outside regulation pitch margins. One controlled Android build.
