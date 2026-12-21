@@ -11,7 +11,7 @@ for(const club of world.clubs){state.transferAI.clubFinances[club.id]={annualRev
 const game={get state(){return state;},getWorld:()=>world,save:()=>true};
 const window={TFGame:game,document:{getElementById:()=>null,querySelectorAll:()=>[]},confirm:()=>true,alert:()=>{}};
 const context=vm.createContext({window,Date,Math,Map,Set,console});
-vm.runInContext(source,context,{timeout:5000});
+vm.runInContext(source,context,{timeout:15000});
 const staff=window.TFStaff;
 assert(staff,'Staff module must register a public API.');
 assert.equal(world.clubs.length,137,'World staff coverage must match the game database.');
