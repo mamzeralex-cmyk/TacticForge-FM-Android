@@ -31,11 +31,17 @@ adb() {
   local install_index=-1
   local index=0
   local argument
+  local shell_seen=0
   local -a adb_args
   adb_args=("$@")
 
   for argument in "$@"; do
-    if [[ "$argument" == "install" ]]; then
+    if [[ "$argument" == "shell" ]]; then
+      shell_seen=1
+    fi
+    # Only rewrite the host-side "adb install" command. A device-side
+    # "adb shell pm install" must retain Package Manager's own arguments.
+    if [[ "$argument" == "install" && "$shell_seen" == "0" ]]; then
       timeout_seconds="${TF_ADB_INSTALL_TIMEOUT_SECONDS:-180}"
       install_index="$index"
       break
@@ -241,16 +247,49 @@ install_apk() {
   local apk_path="$1"
   local apk_label="$2"
   local install_status=0
+  local install_output=""
+  local fallback_status=0
+  local fallback_output=""
+  local device_apk=""
 
   echo "Installing $apk_label APK with adb --no-streaming: $apk_path"
   echo "APK size: $(wc -c < "$apk_path" | tr -d ' ') bytes"
-  adb -s "$SERIAL" install -r -t "$apk_path" || install_status=$?
+  install_output="$(adb -s "$SERIAL" install -r -t "$apk_path" 2>&1)" || install_status=$?
+  printf '%s\\n' "$install_output"
+
+  # Android 15 can intermittently time out its remote integrity verifier even
+  # on this disposable CI emulator, despite the ADB verifier settings above.
+  # Retry only that specific failure by pushing the exact same signed APK to
+  # /data/local/tmp and asking Package Manager to install it locally. This
+  # avoids the flaky ADB install verification hand-off; it does not skip
+  # package parsing, signature checks, or any career instrumentation test.
+  if [[ "$install_status" != "0" ]] &&
+      grep -Eqi 'INSTALL_FAILED_VERIFICATION_FAILURE|Integrity verification timed out' <<<"$install_output"; then
+    device_apk="/data/local/tmp/tf-$(basename "$apk_path")"
+    echo "ADB integrity verification timed out; retrying the same APK via $device_apk."
+    adb -s "$SERIAL" push "$apk_path" "$device_apk"
+    fallback_output="$(TF_ADB_COMMAND_TIMEOUT_SECONDS=180 adb -s "$SERIAL" shell pm install -r -t "$device_apk" 2>&1)" || fallback_status=$?
+    printf '%s\\n' "$fallback_output"
+    adb -s "$SERIAL" shell rm -f "$device_apk" >/dev/null 2>&1 || true
+
+    if [[ "$fallback_status" == "0" ]] && grep -Eq '(^|[[:space:]])Success([[:space:]]|$)' <<<"$fallback_output"; then
+      echo "$apk_label APK installed through the local Package Manager fallback."
+      install_status=0
+    else
+      echo "Local Package Manager fallback also failed (exit $fallback_status)."
+      install_status="$fallback_status"
+    fi
+  fi
 
   if [[ "$install_status" != "0" ]]; then
     echo "::error::$apk_label APK installation failed (exit $install_status). Android diagnostics follow."
+    echo "--- Initial adb install output ---"
+    printf '%s\\n' "$install_output"
+    echo "--- Local Package Manager fallback output ---"
+    printf '%s\\n' "$fallback_output"
     echo "--- Emulator package-manager / dexopt log ---"
     adb -s "$SERIAL" logcat -d -t 3000 2>/dev/null |
-      grep -Ei 'PackageManager|PackageInstaller|installd|dex2oat|artd|vold|FATAL EXCEPTION|fatal|exception|denied|no space' |
+      grep -Ei 'PackageManager|PackageInstaller|installd|dex2oat|artd|vold|FATAL EXCEPTION|fatal|exception|denied|no space|integrity verification' |
       tail -n 250 || true
     echo "--- Device storage ---"
     adb -s "$SERIAL" shell df -h /data || true
