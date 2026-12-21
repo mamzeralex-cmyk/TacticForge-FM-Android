@@ -492,8 +492,8 @@ namespace TacticForge.Unity3D
         {
             // Shots are considered only after a short build-up and once the attack enters range.
             return passesInCurrentPossession >= 2 &&
-                direction * receiver.transform.position.z >= 12f &&
-                Random.value < 0.46f;
+                direction * receiver.transform.position.z >= 8f &&
+                Random.value < 0.42f;
         }
 
         private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
@@ -592,6 +592,9 @@ namespace TacticForge.Unity3D
                 receiverTarget.x = Mathf.Clamp(receiverTarget.x + (receiverTarget.x >= 0f ? -6f : 6f), -29f, 29f); // inside run
             else
                 receiverTarget.z += direction * 3f; // support combination
+
+            // Every pattern carries the attack forward; pattern-specific movement adds variety.
+            receiverTarget.z = Mathf.Clamp(receiverTarget.z + direction * 5.5f, -47f, 47f);
 
             receiver.SetTarget(receiverTarget);
             MoveAttackingSupportRunners(team, receiver, direction, receiverTarget);
