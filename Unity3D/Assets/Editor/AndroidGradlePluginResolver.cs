@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEngine;
@@ -65,6 +66,64 @@ namespace TacticForge.Unity3D.Editor
 
             File.WriteAllText(settingsPath, settings);
             Debug.Log("[TF3D] Patched generated settings.gradle to resolve Android Gradle plugins from Google's AGP module.");
+
+            // Make the final merged Android app launch in landscape. PlayerSettings and
+            // Screen.orientation are also configured, but the manifest is the OS-level lock.
+            int landscapeActivities = 0;
+            string[] manifests =
+            {
+                Path.Combine(gradleRoot.FullName, "launcher", "src", "main", "AndroidManifest.xml"),
+                Path.Combine(gradleRoot.FullName, "unityLibrary", "src", "main", "AndroidManifest.xml")
+            };
+
+            foreach (string manifestPath in manifests)
+                landscapeActivities += ForceUnityActivityLandscape(manifestPath);
+
+            if (landscapeActivities == 0)
+                throw new InvalidOperationException(
+                    "Could not find UnityPlayerActivity in generated Android manifests; landscape lock was not applied.");
+
+            Debug.Log("[TF3D] Forced " + landscapeActivities +
+                " Unity Android activity declaration(s) to landscape.");
+        }
+
+        private static int ForceUnityActivityLandscape(string manifestPath)
+        {
+            if (!File.Exists(manifestPath))
+                return 0;
+
+            string source = File.ReadAllText(manifestPath);
+            int matchedActivities = 0;
+            Regex activityTag = new Regex("<activity\\b[^>]*>", RegexOptions.Singleline);
+            Regex activityName = new Regex("android:name\\s*=\\s*[\"'](?<name>[^\"']+)[\"']");
+            Regex orientationAttribute = new Regex("android:screenOrientation\\s*=\\s*[\"'][^\"']*[\"']");
+
+            string updated = activityTag.Replace(source, delegate (Match match)
+            {
+                string tag = match.Value;
+                Match name = activityName.Match(tag);
+                if (!name.Success)
+                    return tag;
+
+                string className = name.Groups["name"].Value;
+                if (className.IndexOf("UnityPlayerActivity", StringComparison.Ordinal) < 0 &&
+                    className.IndexOf("UnityPlayerGameActivity", StringComparison.Ordinal) < 0)
+                    return tag;
+
+                matchedActivities++;
+                if (orientationAttribute.IsMatch(tag))
+                    return orientationAttribute.Replace(tag, "android:screenOrientation=\"landscape\"", 1);
+
+                int close = tag.LastIndexOf('>');
+                return close >= 0
+                    ? tag.Insert(close, " android:screenOrientation=\"landscape\"")
+                    : tag;
+            });
+
+            if (updated != source)
+                File.WriteAllText(manifestPath, updated);
+
+            return matchedActivities;
         }
     }
 }
