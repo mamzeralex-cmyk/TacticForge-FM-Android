@@ -3,3 +3,4 @@ This file is intentionally separate from the 2D project and should not be edited
 License secret name corrected; trigger one controlled build.
 Use GameCI Android image version 4.0; trigger one controlled build.
 Enable Unity Audio module for AudioListener compile fix; trigger one controlled build.
+Fix runtime black screen: mobile-safe unlit materials, explicit camera viewport and no static batching.
