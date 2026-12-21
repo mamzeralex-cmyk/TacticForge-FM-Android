@@ -32,7 +32,9 @@ const attributes = {
   technique: 16, dribbling: 17, tackling: 8, positioning: 5, offTheBall: 19,
   acceleration: 18, agility: 17, balance: 16, anticipation: 14,
   firstTouch: 12, composure: 13, stamina: 15, workRate: 14,
-  strength: 12, longShots: 11, reflexes: 16
+  strength: 12, longShots: 11, reflexes: 16,
+  crossing: 15, corners: 18, freeKicks: 17, penalties: 16,
+  heading: 14, jumping: 13
 };
 const players = slots.map((slot, index) => ({
   id: "player-" + index,
@@ -45,6 +47,7 @@ const players = slots.map((slot, index) => ({
   form: 1,
   fatigue: 7,
   primaryPosition: slot,
+  preferredFoot: "left",
   attributes: Object.assign({}, attributes)
 }));
 context.window.TFGame.state.players = players;
@@ -68,7 +71,13 @@ const expected = {
   acceleration: "acceleration",
   agility: "agility",
   balance: "balance",
-  anticipation: "anticipation"
+  anticipation: "anticipation",
+  crossing: "crossing",
+  corners: "corners",
+  freeKickTaking: "freeKicks",
+  penaltyTaking: "penalties",
+  heading: "heading",
+  jumping: "jumping"
 };
 for (const [engineField, careerField] of Object.entries(expected)) {
   assert.equal(
@@ -82,6 +91,8 @@ assert.notEqual(
   context.tfCareerMatchAttribute(sourcePlayer, attributes.positioning, first.rating),
   "Off-ball movement must not silently reuse the separate positioning attribute."
 );
+assert.equal(first.preferredFoot, "left",
+  "The player's preferred foot must reach the set-piece delivery engine.");
 assert.equal(matchPlayers[8].role, "LW", "The 2D engine role must remain position-aware.");
 assert.equal(matchPlayers[8].tacticalRole, "Inside Forward", "The selected FM role label must be retained.");
 
@@ -90,7 +101,13 @@ const correctedMappings = {
   acceleration: "attributes.acceleration",
   agility: "attributes.agility",
   balance: "attributes.balance",
-  anticipation: "attributes.anticipation"
+  anticipation: "attributes.anticipation",
+  crossing: "attributes.crossing",
+  corners: "attributes.corners",
+  freeKickTaking: "attributes.freeKicks !== undefined ? attributes.freeKicks : attributes.freeKickTaking",
+  penaltyTaking: "attributes.penalties !== undefined ? attributes.penalties : attributes.penaltyTaking",
+  heading: "attributes.heading",
+  jumping: "attributes.jumping"
 };
 for (const [engineField, careerField] of Object.entries(correctedMappings)) {
   const marker = engineField + ": tfCareerMatchAttribute(player, " + careerField + ", rating),";
@@ -100,4 +117,11 @@ for (const [engineField, careerField] of Object.entries(correctedMappings)) {
     "Both the managed XI and opponent XI builders must import " + careerField + "."
   );
 }
+assert(source.includes("var selectedSetPieces = selectedTacticalPlan && selectedTacticalPlan.setPieces"),
+  "The selected tactical-centre set-piece options must be read before the match starts.");
+assert(source.includes("homeSetPieces: selectedSetPieces,"),
+  "The initial managed match must receive the selected set-piece options.");
+assert.equal(source.split("setPieces: plan.setPieces || undefined").length - 1, 2,
+  "Both live tactical-application paths must pass updated set-piece options into the engine.");
+
 console.log("MATCH PLAYER ATTRIBUTE BRIDGE PASSED: managed XI and opponent XI import distinct player skills.");

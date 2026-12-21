@@ -2045,6 +2045,119 @@ assert.equal(shortCornerProbe.pendingAction.passType,'shortCorner',
 assert.equal(shortCornerProbe.stats.home.passes,1,
   'A short-corner combination must count its pass.');
 
+// The settings saved in TFTactics must reach the match engine, including career IDs.
+const configuredCornerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Configured Corner', 78),
+  awayPlayers: team('Corner Opponent', 74),
+  homeSetPieces: { cornerRoutine: 'far', cornerTaker: 'career-corner-8' }
+});
+const configuredCornerTaker = configuredCornerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+configuredCornerTaker.playerId = 'career-corner-8';
+assert.equal(configuredCornerProbe.awardRestart('corner', 'home', {
+  x: configuredCornerProbe.padX + configuredCornerProbe.pitchWidth - 8,
+  y: configuredCornerProbe.padY + 8
+}), true, 'A corner with tactical-centre set-piece settings must be awarded.');
+assert.equal(configuredCornerProbe._tfRestart.takerId, configuredCornerTaker.id,
+  'The configured corner taker must resolve against the persistent career player ID.');
+assert.equal(configuredCornerProbe._tfRestart.cornerPlan.routine, 'farPost',
+  'The UI value "far" must map to the far-post routine in the match engine.');
+
+assert.equal(typeof Engine.prototype.getFreeKickSkillScore, 'function',
+  'Free-kick selection must evaluate dedicated free-kick ability.');
+assert.equal(typeof Engine.prototype.createFreeKickRoutine, 'function',
+  'Free kicks must have a dedicated set-piece plan.');
+assert.equal(typeof Engine.prototype.performFreeKickRestart, 'function',
+  'Free kicks must have a dedicated delivery handler.');
+assert.equal(typeof Engine.prototype.resolveFreeKickCrossArrival, 'function',
+  'Free-kick crosses must resolve through an aerial contest.');
+
+const directFreeKickProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Direct Free Kick', 78),
+  awayPlayers: team('Direct Wall', 74),
+  homeSetPieces: { freeKickStyle: 'direct', freeKickTaker: 'career-free-kick-8' }
+});
+const directFreeKickTaker = directFreeKickProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM');
+directFreeKickTaker.playerId = 'career-free-kick-8';
+directFreeKickTaker.freeKickTaking = 96;
+directFreeKickTaker.longShots = 94;
+const directFreeKickGoal = directFreeKickProbe.getGoalCenter('home');
+assert.equal(directFreeKickProbe.awardRestart('freeKick', 'home', {
+  x: directFreeKickGoal.x - directFreeKickProbe.pitchWidth * 0.22,
+  y: directFreeKickGoal.y
+}), true, 'A direct free kick must be awarded.');
+assert.equal(directFreeKickProbe._tfRestart.takerId, directFreeKickTaker.id,
+  'The configured free-kick taker must resolve against the career player ID.');
+assert.equal(directFreeKickProbe._tfRestart.freeKickPlan.style, 'direct',
+  'The direct free-kick setting must be retained inside a suitable shooting range.');
+assert(directFreeKickProbe._tfRestart.freeKickPlan.wallPlayers.length >= 3,
+  'A direct free kick must arrange a defensive wall.');
+for (let frame = 0; frame < 8 && directFreeKickProbe._tfRestart; frame += 1) {
+  directFreeKickProbe.update(0.05);
+}
+assert(directFreeKickProbe.pendingAction && directFreeKickProbe.pendingAction.type === 'shot' &&
+  directFreeKickProbe.pendingAction._tfDirectFreeKick === true,
+  'A direct free kick must create a marked shot rather than a generic pass.');
+
+const crossedFreeKickProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Cross Free Kick', 78),
+  awayPlayers: team('Cross Defenders', 74),
+  homeSetPieces: { freeKickStyle: 'cross' }
+});
+const crossGoal = crossedFreeKickProbe.getGoalCenter('home');
+assert.equal(crossedFreeKickProbe.awardRestart('freeKick', 'home', {
+  x: crossGoal.x - crossedFreeKickProbe.pitchWidth * 0.38,
+  y: crossGoal.y - crossedFreeKickProbe.pitchHeight * 0.18
+}), true, 'A delivery free kick must be awarded.');
+assert.equal(crossedFreeKickProbe._tfRestart.freeKickPlan.style, 'cross',
+  'The cross routine must be selected when configured.');
+for (let frame = 0; frame < 8 && crossedFreeKickProbe._tfRestart; frame += 1) {
+  crossedFreeKickProbe.update(0.05);
+}
+assert(crossedFreeKickProbe.pendingAction &&
+  crossedFreeKickProbe.pendingAction.passType === 'freeKickCross' &&
+  crossedFreeKickProbe.pendingAction._tfFreeKickCross === true,
+  'A free-kick cross must create a distinct curved delivery action.');
+
+const shortFreeKickProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Short Free Kick', 78),
+  awayPlayers: team('Short Defenders', 74),
+  homeSetPieces: { freeKickStyle: 'short' }
+});
+const shortGoal = shortFreeKickProbe.getGoalCenter('home');
+assert.equal(shortFreeKickProbe.awardRestart('freeKick', 'home', {
+  x: shortGoal.x - shortFreeKickProbe.pitchWidth * 0.35,
+  y: shortGoal.y + shortFreeKickProbe.pitchHeight * 0.12
+}), true, 'A short free kick must be awarded.');
+assert.equal(shortFreeKickProbe._tfRestart.freeKickPlan.style, 'short',
+  'The short free-kick routine must be selected when configured.');
+assert.equal(shortFreeKickProbe.performFreeKickRestart(
+  shortFreeKickProbe._tfRestart,
+  shortFreeKickProbe.getPlayerById(shortFreeKickProbe._tfRestart.takerId)
+), true, 'A short free-kick routine must start successfully.');
+assert.equal(shortFreeKickProbe.pendingAction.passType, 'freeKickShort',
+  'A short free kick must be distinguishable from a normal pass.');
+
+const configuredPenaltyProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Configured Penalty', 78),
+  awayPlayers: team('Penalty Opponent', 74),
+  homeSetPieces: { penaltyTaker: 'career-penalty-9' }
+});
+const configuredPenaltyTaker = configuredPenaltyProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
+configuredPenaltyTaker.playerId = 'career-penalty-9';
+assert.equal(configuredPenaltyProbe.awardRestart('penalty', 'home', {
+  x: configuredPenaltyProbe.width / 2, y: configuredPenaltyProbe.height / 2
+}), true, 'A penalty with a configured taker must be awarded.');
+assert.equal(configuredPenaltyProbe._tfRestart.takerId, configuredPenaltyTaker.id,
+  'The configured penalty taker must resolve against the career player ID.');
+
 console.log('INTELLIGENT MATCH ENGINE TESTS PASSED', JSON.stringify({
   version: fakeWindow.TacticForgeMatchEngine.version,
   players: engine.players.length,
