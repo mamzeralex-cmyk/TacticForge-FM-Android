@@ -26,6 +26,7 @@ namespace TacticForge.Unity3D
         private Material standMaterial;
         private Transform ball;
         private Transform broadcastCamera;
+        private Transform staticGeometryRoot;
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
@@ -51,9 +52,11 @@ namespace TacticForge.Unity3D
             Screen.orientation = ScreenOrientation.LandscapeLeft;
 
             CreateMaterials();
+            staticGeometryRoot = new GameObject("Static Stadium Geometry").transform;
             BuildStadium();
             BuildPitch();
             BuildGoals();
+            StaticBatchingUtility.Combine(staticGeometryRoot.gameObject);
             BuildTeams();
             BuildBall();
             BuildLighting();
@@ -110,8 +113,12 @@ namespace TacticForge.Unity3D
         private GameObject MakePrimitive(PrimitiveType type, string objectName, Vector3 position,
             Vector3 scale, Material material, Transform parent = null)
         {
+            if (parent == null && staticGeometryRoot != null)
+                parent = staticGeometryRoot;
+
             GameObject item = GameObject.CreatePrimitive(type);
             item.name = objectName;
+            item.isStatic = parent == staticGeometryRoot;
             item.transform.SetParent(parent, false);
             item.transform.position = position;
             item.transform.localScale = scale;
@@ -319,7 +326,27 @@ namespace TacticForge.Unity3D
                 new Vector3(0.55f, 0.34f, 0.58f), numberTrim, root.transform)
                 .transform.localPosition = new Vector3(0f, 0.43f, 0f);
 
+            Transform leftLeg = CreatePivot(root.transform, "Left Leg Pivot",
+                new Vector3(-0.18f, 0.54f, 0f));
+            Transform rightLeg = CreatePivot(root.transform, "Right Leg Pivot",
+                new Vector3(0.18f, 0.54f, 0f));
+            MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
+                new Vector3(0.18f, 0.30f, 0.18f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.28f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
+                new Vector3(0.18f, 0.30f, 0.18f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.28f, 0f);
+            agent.ConfigureLegAnimation(leftLeg, rightLeg);
+
             return agent;
+        }
+
+        private Transform CreatePivot(Transform parent, string pivotName, Vector3 localPosition)
+        {
+            GameObject pivot = new GameObject(pivotName);
+            pivot.transform.SetParent(parent, false);
+            pivot.transform.localPosition = localPosition;
+            return pivot.transform;
         }
 
         private void BuildBall()
@@ -502,7 +529,8 @@ namespace TacticForge.Unity3D
             List<PrototypeFootballerAgent> attackingTeam = homePossession ? homeTeam : awayTeam;
             PrototypeFootballerAgent goalkeeper = defendingTeam[0];
 
-            Vector3 start = ball.position;
+            Vector3 start = BallPositionFor(shooter);
+            ball.position = start;
             float shotX = Random.Range(-4.25f, 4.25f);
             float shotY = Random.Range(0.45f, 2.75f);
             Vector3 target = new Vector3(shotX, shotY, direction * 54f);
@@ -646,6 +674,9 @@ namespace TacticForge.Unity3D
         private Vector3 homePosition;
         private Vector3 targetPosition;
         private float movementSpeed;
+        private Transform leftLegPivot;
+        private Transform rightLegPivot;
+        private float gaitPhase;
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
@@ -660,6 +691,12 @@ namespace TacticForge.Unity3D
             movementSpeed = speed;
         }
 
+        public void ConfigureLegAnimation(Transform leftLeg, Transform rightLeg)
+        {
+            leftLegPivot = leftLeg;
+            rightLegPivot = rightLeg;
+        }
+
         public void SetTarget(Vector3 target)
         {
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
@@ -669,6 +706,14 @@ namespace TacticForge.Unity3D
         {
             transform.position = Vector3.MoveTowards(transform.position, targetPosition,
                 movementSpeed * Time.deltaTime);
+
+            bool moving = (targetPosition - transform.position).sqrMagnitude > 0.08f;
+            gaitPhase += Time.deltaTime * 10f;
+            float legSwing = moving ? Mathf.Sin(gaitPhase) * 25f : 0f;
+            if (leftLegPivot != null)
+                leftLegPivot.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
+            if (rightLegPivot != null)
+                rightLegPivot.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
 
             Vector3 direction = targetPosition - transform.position;
             direction.y = 0f;
