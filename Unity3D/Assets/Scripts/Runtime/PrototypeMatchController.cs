@@ -253,6 +253,22 @@ namespace TacticForge.Unity3D
             CreateCornerArc(1f, -1f);
             CreateCornerArc(-1f, 1f);
             CreateCornerArc(1f, 1f);
+            CreateCornerFlag(-1f, -1f);
+            CreateCornerFlag(1f, -1f);
+            CreateCornerFlag(-1f, 1f);
+            CreateCornerFlag(1f, 1f);
+        }
+
+        private void CreateCornerFlag(float xSign, float zSign)
+        {
+            float x = xSign * 33.25f;
+            float z = zSign * 51.75f;
+            MakePrimitive(PrimitiveType.Cylinder, "Corner Flag Pole",
+                new Vector3(x, 0.85f, z), new Vector3(0.045f, 0.85f, 0.045f), lineMaterial);
+            Material flag = xSign * zSign > 0f ? homeMaterial : awayMaterial;
+            MakePrimitive(PrimitiveType.Cube, "Corner Flag",
+                new Vector3(x + xSign * 0.22f, 1.58f, z),
+                new Vector3(0.44f, 0.24f, 0.055f), flag);
         }
 
         private void CreateLine(string lineName, Vector3 center, Vector3 size, Material material)
@@ -378,10 +394,37 @@ namespace TacticForge.Unity3D
                 new Vector3(postWidth, postHeight, postWidth), lineMaterial);
             MakePrimitive(PrimitiveType.Cube, "Goal Crossbar", new Vector3(0f, postHeight, z),
                 new Vector3(7.45f, postWidth, postWidth), lineMaterial);
-            MakePrimitive(PrimitiveType.Cube, "Goal Net Roof", new Vector3(0f, postHeight, z + goalDepth * 0.5f),
-                new Vector3(7.3f, 0.08f, 5f), lineMaterial);
-            MakePrimitive(PrimitiveType.Cube, "Goal Net Back", new Vector3(0f, postHeight * 0.5f, z + goalDepth),
-                new Vector3(7.3f, postHeight, 0.08f), lineMaterial);
+
+            // Wire-style net geometry stays readable instead of looking like a solid white box.
+            float backZ = z + goalDepth;
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Back Top", new Vector3(0f, postHeight, backZ),
+                new Vector3(7.3f, 0.08f, 0.08f), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Side Top Left",
+                new Vector3(-3.66f, postHeight, z + goalDepth * 0.5f),
+                new Vector3(0.08f, 0.08f, 5f), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Side Top Right",
+                new Vector3(3.66f, postHeight, z + goalDepth * 0.5f),
+                new Vector3(0.08f, 0.08f, 5f), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Side Left",
+                new Vector3(-3.66f, postHeight * 0.5f, z + goalDepth * 0.5f),
+                new Vector3(0.06f, postHeight, 5f), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Side Right",
+                new Vector3(3.66f, postHeight * 0.5f, z + goalDepth * 0.5f),
+                new Vector3(0.06f, postHeight, 5f), lineMaterial);
+
+            for (int row = 1; row <= 3; row++)
+            {
+                float y = postHeight * row * 0.25f;
+                MakePrimitive(PrimitiveType.Cube, "Goal Net Back Horizontal",
+                    new Vector3(0f, y, backZ),
+                    new Vector3(7.25f, 0.045f, 0.045f), lineMaterial);
+            }
+            for (int column = -2; column <= 2; column++)
+            {
+                MakePrimitive(PrimitiveType.Cube, "Goal Net Back Vertical",
+                    new Vector3(column * 1.2f, postHeight * 0.5f, backZ),
+                    new Vector3(0.045f, postHeight, 0.045f), lineMaterial);
+            }
         }
 
         private void BuildTeams()
