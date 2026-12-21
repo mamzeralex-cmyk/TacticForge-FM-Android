@@ -2095,12 +2095,17 @@ assert.equal(directFreeKickProbe._tfRestart.freeKickPlan.style, 'direct',
   'The direct free-kick setting must be retained inside a suitable shooting range.');
 assert(directFreeKickProbe._tfRestart.freeKickPlan.wallPlayers.length >= 3,
   'A direct free kick must arrange a defensive wall.');
+assert(directFreeKickTaker._tfFreeKickSetPieceTarget,
+  'The configured free-kick taker must hold a set-piece position target.');
 for (let frame = 0; frame < 8 && directFreeKickProbe._tfRestart; frame += 1) {
   directFreeKickProbe.update(0.05);
 }
 assert(directFreeKickProbe.pendingAction && directFreeKickProbe.pendingAction.type === 'shot' &&
   directFreeKickProbe.pendingAction._tfDirectFreeKick === true,
   'A direct free kick must create a marked shot rather than a generic pass.');
+assert.equal(directFreeKickProbe._tfFreeKickRoutineActive,
+  directFreeKickProbe.pendingAction.freeKickPlan,
+  'The free-kick formation must remain active until the direct shot resolves.');
 
 const crossedFreeKickProbe = new Engine({
   width: 1050, height: 500,
@@ -2122,6 +2127,9 @@ assert(crossedFreeKickProbe.pendingAction &&
   crossedFreeKickProbe.pendingAction.passType === 'freeKickCross' &&
   crossedFreeKickProbe.pendingAction._tfFreeKickCross === true,
   'A free-kick cross must create a distinct curved delivery action.');
+assert.equal(crossedFreeKickProbe._tfFreeKickRoutineActive,
+  crossedFreeKickProbe.pendingAction.freeKickPlan,
+  'The attacking and defending free-kick positions must remain fixed through the cross.');
 
 const shortFreeKickProbe = new Engine({
   width: 1050, height: 500,
@@ -2142,6 +2150,11 @@ assert.equal(shortFreeKickProbe.performFreeKickRestart(
 ), true, 'A short free-kick routine must start successfully.');
 assert.equal(shortFreeKickProbe.pendingAction.passType, 'freeKickShort',
   'A short free kick must be distinguishable from a normal pass.');
+assert.equal(shortFreeKickProbe._tfFreeKickRoutineActive,
+  shortFreeKickProbe.pendingAction.freeKickPlan,
+  'The short-pass receiver must keep the intended position until the ball arrives.');
+assert(source.includes('var activeFreeKickPlan = self._tfFreeKickRoutineActive;'),
+  'The live player-positioning AI must respect the active free-kick plan.');
 
 const configuredPenaltyProbe = new Engine({
   width: 1050, height: 500,

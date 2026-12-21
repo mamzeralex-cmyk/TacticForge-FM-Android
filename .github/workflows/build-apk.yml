@@ -700,7 +700,11 @@ jobs:
             "The match controls must use a narrow tactical shortcut instead of a wide panel over the pitch.");
           assert.ok(html.includes('<span>ТАКТИКА</span>') &&
             html.includes("#tf-live-stage #tfLiveControlDrawer summary small {"),
-            "The visible live control must be a compact, clearly labelled tactics shortcut.");
+            "The legacy tactical drawer markup must remain wired for compatibility.");
+          assert.ok(html.includes("#tf-live-stage #tfLiveSidePanel {\\n    display:none !important;\\n  }") &&
+            html.includes("#tf-live-stage #tfLiveControlDrawer {\\n    display:none !important;\\n  }") &&
+            html.includes('<button id="tfSwitchHubBtn" type="button" title="Открыть тактический центр">Тактика</button>'),
+            "The left tactical dock must be hidden while the right-side tactics button remains available.");
           assert.ok(html.includes("#tf-live-stage #tfLiveBench { display:none !important; }"), "Legacy live-bench styling must remain hidden.");
           assert.ok(!html.includes('id="tfLiveBench"'), "The live match markup must not contain a substitute bench.");
           assert.ok(!html.includes('id="tfOpenHalftimeTactics"'), "The separate halftime tactics button must be removed.");

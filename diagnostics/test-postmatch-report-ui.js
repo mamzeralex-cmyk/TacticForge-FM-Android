@@ -20,6 +20,9 @@ assert.ok(matchHeaderStart >= 0 && matchHeaderEnd > matchHeaderStart,
 const matchHeader = html.slice(matchHeaderStart, matchHeaderEnd);
 assert.ok(matchHeader.includes('<button id="tfSwitchHubBtn" type="button" title="Открыть тактический центр">Тактика</button>'),
   "The right-side action must be labelled Тактика because it opens the tactical workspace.");
+assert.ok(html.includes('#tf-live-stage #tfLiveSidePanel {\n    display:none !important;\n  }') &&
+  html.includes('#tf-live-stage #tfLiveControlDrawer {\n    display:none !important;\n  }'),
+  "The duplicate left-side tactics dock must be hidden while the right-side top-bar action remains available.");
 assert.ok(html.includes('<button id="tfCmToggle" type="button">Пауза</button>'),
   "The left-side clock control must remain labelled Пауза.");
 assert.ok(html.includes('class="tf-cm-status tf-sr-only-status"') &&

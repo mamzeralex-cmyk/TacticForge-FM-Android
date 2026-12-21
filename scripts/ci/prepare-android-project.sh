@@ -10094,6 +10094,14 @@ if index_path.is_file():
     white-space:nowrap !important;
     border:0 !important;
   }
+
+  /* Keep the single right-side tactics entry in the match header; remove the duplicate left dock. */
+  #tf-live-stage #tfLiveSidePanel {
+    display:none !important;
+  }
+  #tf-live-stage #tfLiveControlDrawer {
+    display:none !important;
+  }
 """
     if "/* TacticForge landscape readability pass:" not in html:
         if "</style>" not in html:
