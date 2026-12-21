@@ -18,11 +18,11 @@ namespace TacticForge.Unity3D.Editor
             DirectoryInfo moduleDirectory = new DirectoryInfo(path);
             DirectoryInfo gradleRoot = moduleDirectory.Parent;
             if (gradleRoot == null)
-                throw new BuildFailedException("Could not locate generated Gradle project root from: " + path);
+                throw new InvalidOperationException("Could not locate generated Gradle project root from: " + path);
 
             string settingsPath = Path.Combine(gradleRoot.FullName, "settings.gradle");
             if (!File.Exists(settingsPath))
-                throw new BuildFailedException("Generated settings.gradle was not found: " + settingsPath);
+                throw new InvalidOperationException("Generated settings.gradle was not found: " + settingsPath);
 
             string settings = File.ReadAllText(settingsPath);
             const string pluginManagementHeader = "pluginManagement {";
