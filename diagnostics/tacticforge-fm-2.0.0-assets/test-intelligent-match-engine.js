@@ -16,9 +16,9 @@ vm.runInContext(source, context, { filename: enginePath });
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
 assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.25.0-individual-dribble-skills', 'Match engine version marker is missing.');
-assert.equal(Engine.prototype.offBallAIversion, '0.33.0-coordinated-player-spacing', 'Coordinated player-spacing AI version marker is missing.');
-assert.equal(Engine.prototype.onBallAIversion, '0.11.0-wide-isolation-decisions', 'Wide-isolation decision AI version marker is missing.');
-assert.equal(Engine.prototype.attackAIversion, '0.32.0-pattern-execution-variation', 'Attacking-pattern execution version marker is missing.');
+assert.equal(Engine.prototype.offBallAIversion, '0.34.0-pattern-aware-support-runs', 'Pattern-aware support movement version marker is missing.');
+assert.equal(Engine.prototype.onBallAIversion, '0.12.0-wide-isolation-execution', 'Wide-isolation execution version marker is missing.');
+assert.equal(Engine.prototype.attackAIversion, '0.33.0-signature-pattern-execution', 'Signature attacking-pattern execution version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -1451,10 +1451,13 @@ const featuredPatternCount = featuredPatternTypes.reduce((sum, type) =>
   sum + (patternDistribution[type] || 0), 0);
 const featuredPatternVariety = featuredPatternTypes.filter(type =>
   (patternDistribution[type] || 0) > 0).length;
-assert(featuredPatternCount >= 24,
-  'Signature attacking patterns must be selected often enough to be visible in normal play.');
-assert(featuredPatternVariety >= 3,
-  'At least three of the four signature attacking patterns must appear in a controlled match sample.');
+assert(featuredPatternCount >= 72,
+  'At least 60% of attacking plans must use one of the four signature patterns.');
+assert.equal(featuredPatternVariety, 4,
+  'All four signature attacking patterns must appear in a controlled match sample.');
+const lastPlannedType = patternDistributionProbe._tfAttackPattern.type;
+assert(signaturePatternTypes.indexOf(lastPlannedType) >= 0,
+  'A legacy pattern must be followed by a visible signature attack plan.');
 
 // Build controlled pass situations to verify that different spaces produce different deliveries.
 function buildAttackingPassProbe(config) {
@@ -1695,8 +1698,8 @@ falseNineMovementProbe._tfAttackPattern = {
 };
 falseNineMovementProbe.updatePlayersMovement(1 / 60);
 assert(falseNineStriker.targetX <
-  falseNineMovementProbe.ball.x + falseNineMovementProbe.pitchWidth * 0.10,
-  'The false nine must check toward the ball instead of always pinning the defensive line.');
+  falseNineMovementProbe.ball.x - falseNineMovementProbe.pitchWidth * 0.05,
+  'The false nine must visibly drop behind the ball; staying level with the defensive line is not a false-nine rotation.');
 
 const overlapMovementProbe = new Engine({
   width: 1050, height: 500,
@@ -1721,8 +1724,10 @@ overlapMovementProbe._tfAttackPattern = {
 };
 overlapMovementProbe.updatePlayersMovement(1 / 60);
 assert(overlapFullback && overlapFullback.targetY <
-  overlapMovementProbe.padY + overlapMovementProbe.pitchHeight * 0.20,
-  'The ball-side full-back must provide the outside overlap lane for a cutback attack.');
+  overlapMovementProbe.padY + overlapMovementProbe.pitchHeight * 0.20 &&
+  overlapFullback.targetX > overlapMovementProbe.ball.x +
+    overlapMovementProbe.pitchWidth * 0.12,
+  'The ball-side full-back must make a forward outside overlap, not merely hold a wide defensive position.');
 
 const isolationMovementProbe = new Engine({
   width: 1050, height: 500,
@@ -1734,6 +1739,9 @@ const isolationCarrier = isolationMovementProbe.players.find((player) =>
 );
 const isolationWinger = isolationMovementProbe.players.find((player) =>
   player.side === 'home' && player.role === 'LW' && player.baseNormY < 0.5
+);
+const isolationFarWinger = isolationMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'RW'
 );
 isolationMovementProbe.ball.ownerId = isolationCarrier.id;
 isolationMovementProbe.ball.x = isolationMovementProbe.padX + isolationMovementProbe.pitchWidth * 0.58;
@@ -1748,6 +1756,56 @@ isolationMovementProbe.updatePlayersMovement(1 / 60);
 assert(isolationWinger && isolationWinger.targetY <
   isolationMovementProbe.padY + isolationMovementProbe.pitchHeight * 0.20,
   'The isolated winger must preserve the touchline lane for a one-versus-one attack.');
+assert(isolationFarWinger &&
+  isolationFarWinger.targetY > isolationMovementProbe.padY + isolationMovementProbe.pitchHeight * 0.38 &&
+  isolationFarWinger.targetY < isolationMovementProbe.padY + isolationMovementProbe.pitchHeight * 0.66 &&
+  isolationFarWinger.targetX > isolationMovementProbe.ball.x +
+    isolationMovementProbe.pitchWidth * 0.08,
+  'The far-side winger must attack the inside channel while the ball-side winger stays wide.');
+
+const earlyCrossingMovementProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Early Crossing Home', 78), awayPlayers: team('Early Crossing Away', 74)
+});
+const earlyCrossingCarrier = earlyCrossingMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+const earlyCrossingFullback = earlyCrossingMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LB' && player.baseNormY < 0.5
+);
+const earlyCrossingStriker = earlyCrossingMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST'
+);
+const earlyCrossingFarWinger = earlyCrossingMovementProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'RW'
+);
+earlyCrossingMovementProbe.ball.ownerId = earlyCrossingCarrier.id;
+earlyCrossingMovementProbe.ball.x = earlyCrossingMovementProbe.padX +
+  earlyCrossingMovementProbe.pitchWidth * 0.55;
+earlyCrossingMovementProbe.ball.y = earlyCrossingMovementProbe.padY +
+  earlyCrossingMovementProbe.pitchHeight * 0.28;
+earlyCrossingCarrier.x = earlyCrossingMovementProbe.ball.x;
+earlyCrossingCarrier.y = earlyCrossingMovementProbe.ball.y;
+earlyCrossingMovementProbe._tfAttackPattern = {
+  side: 'home', type: 'earlyCrossing', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+earlyCrossingMovementProbe.updatePlayersMovement(1 / 60);
+assert(earlyCrossingFullback &&
+  earlyCrossingFullback.targetX > earlyCrossingMovementProbe.ball.x +
+    earlyCrossingMovementProbe.pitchWidth * 0.05,
+  'The early-crossing pattern must provide a forward wide outlet for the delivery.');
+assert(earlyCrossingStriker &&
+  earlyCrossingStriker.targetX > earlyCrossingMovementProbe.ball.x +
+    earlyCrossingMovementProbe.pitchWidth * 0.12 &&
+  earlyCrossingStriker.targetY <
+    earlyCrossingMovementProbe.padY + earlyCrossingMovementProbe.pitchHeight * 0.36,
+  'The striker must attack the near-post channel for the early cross.');
+assert(earlyCrossingFarWinger &&
+  earlyCrossingFarWinger.targetY >
+    earlyCrossingMovementProbe.padY + earlyCrossingMovementProbe.pitchHeight * 0.55,
+  'The far-side winger must attack a separate far-post lane for the early cross.');
 
 // Supporting players should move away from a blocked pocket and offer a clear,
  // role-appropriate passing lane. Verify both attack directions remain mirrored.
