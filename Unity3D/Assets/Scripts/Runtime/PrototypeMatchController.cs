@@ -25,12 +25,15 @@ namespace TacticForge.Unity3D
         private Material darkMaterial;
         private Material standMaterial;
         private Transform ball;
+        private Transform broadcastCamera;
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
         private int attackPatternIndex;
         private int passesInCurrentPossession;
         private int possessionPassLimit = 4;
+        private int homeScore;
+        private int awayScore;
         private float nextPassTime;
         private float matchSeconds;
         private string lastActionLabel = "KICK-OFF";
@@ -69,6 +72,17 @@ namespace TacticForge.Unity3D
                 ball.position = BallPositionFor(ballOwner);
                 if (Time.time >= nextPassTime)
                     StartCoroutine(PlayNextPass());
+            }
+
+            // A restrained broadcast-camera pan keeps the ball in view without losing the pitch.
+            if (broadcastCamera != null && ball != null)
+            {
+                float focusX = Mathf.Clamp(ball.position.x * 0.24f, -10f, 10f);
+                float focusZ = Mathf.Clamp(ball.position.z * 0.20f, -18f, 18f);
+                Vector3 desiredPosition = new Vector3(focusX, 74f, -98f + focusZ);
+                broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
+                    desiredPosition, 1.6f * Time.deltaTime);
+                broadcastCamera.LookAt(new Vector3(focusX, 0f, focusZ));
             }
         }
 
@@ -347,8 +361,9 @@ namespace TacticForge.Unity3D
             camera.farClipPlane = 250f;
             camera.allowHDR = false;
             camera.allowMSAA = true;
-            cameraObject.transform.position = new Vector3(0f, 74f, -98f);
-            cameraObject.transform.LookAt(new Vector3(0f, 0f, 0f));
+            broadcastCamera = cameraObject.transform;
+            broadcastCamera.position = new Vector3(0f, 74f, -98f);
+            broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
             camera.backgroundColor = new Color(0.015f, 0.025f, 0.045f);
@@ -381,7 +396,7 @@ namespace TacticForge.Unity3D
             GUI.Label(new Rect(left + 12f, top + 5f, panelWidth * 0.28f, panelHeight - 10f),
                 "TFM", hudClockStyle);
             GUI.Label(new Rect(left + panelWidth * 0.30f, top + 7f, panelWidth * 0.47f, panelHeight - 12f),
-                "BLUE  0 - 0  RED", hudBoxStyle);
+                "BLUE  " + homeScore + " - " + awayScore + "  RED", hudBoxStyle);
             GUI.Label(new Rect(left + panelWidth * 0.80f, top + 8f, panelWidth * 0.18f, panelHeight - 12f),
                 clock, hudTextStyle);
 
@@ -442,9 +457,27 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private PrototypeFootballerAgent FindNearestOutfieldPlayer(
+            List<PrototypeFootballerAgent> team, Vector3 point)
+        {
+            // Index 0 is the goalkeeper; keep the press line out of the goalmouth.
+            PrototypeFootballerAgent nearest = team[Mathf.Min(1, team.Count - 1)];
+            float bestDistance = float.MaxValue;
+            for (int i = 1; i < team.Count; i++)
+            {
+                float distance = (team[i].transform.position - point).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    nearest = team[i];
+                }
+            }
+            return nearest;
+        }
+
         private void MoveDefensivePress(List<PrototypeFootballerAgent> defenders, Vector3 target)
         {
-            PrototypeFootballerAgent presser = FindNearestPlayer(defenders, target);
+            PrototypeFootballerAgent presser = FindNearestOutfieldPlayer(defenders, target);
             Vector3 pressTarget = Vector3.MoveTowards(target, presser.transform.position, 2.2f);
             presser.SetTarget(pressTarget);
         }
@@ -453,6 +486,86 @@ namespace TacticForge.Unity3D
         {
             for (int i = 0; i < team.Count; i++)
                 team[i].SetTarget(team[i].HomePosition);
+        }
+
+        private bool ShouldAttemptShot(PrototypeFootballerAgent receiver, int direction)
+        {
+            // Shots are considered only after a short build-up and once the attack enters range.
+            return passesInCurrentPossession >= 2 &&
+                direction * receiver.transform.position.z >= 12f &&
+                Random.value < 0.46f;
+        }
+
+        private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
+        {
+            List<PrototypeFootballerAgent> defendingTeam = homePossession ? awayTeam : homeTeam;
+            List<PrototypeFootballerAgent> attackingTeam = homePossession ? homeTeam : awayTeam;
+            PrototypeFootballerAgent goalkeeper = defendingTeam[0];
+
+            Vector3 start = ball.position;
+            float shotX = Random.Range(-4.25f, 4.25f);
+            float shotY = Random.Range(0.45f, 2.75f);
+            Vector3 target = new Vector3(shotX, shotY, direction * 54f);
+
+            // The keeper reacts toward the projected shot lane while the ball travels.
+            float keeperAimX = Mathf.Clamp(shotX + Random.Range(-2.0f, 2.0f), -3.2f, 3.2f);
+            goalkeeper.SetTarget(new Vector3(keeperAimX, 0f, direction * 48.5f));
+
+            lastActionLabel = "SHOT";
+            const float shotDuration = 0.95f;
+            float elapsed = 0f;
+            while (elapsed < shotDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / shotDuration);
+                ball.position = Vector3.Lerp(start, target, t) +
+                    Vector3.up * (Mathf.Sin(t * Mathf.PI) * 1.15f);
+                ball.Rotate(620f * Time.deltaTime, 0f, 260f * Time.deltaTime, Space.World);
+                yield return null;
+            }
+            ball.position = target;
+
+            bool onTarget = Mathf.Abs(shotX) <= 3.66f && shotY <= 2.44f && shotY >= 0.18f;
+            bool saved = false;
+            if (onTarget)
+            {
+                float keeperGap = Mathf.Abs(goalkeeper.transform.position.x - shotX);
+                float saveChance = keeperGap < 1.1f ? 0.72f :
+                    keeperGap < 2.25f ? 0.43f : 0.16f;
+                saved = Random.value < saveChance;
+            }
+
+            passesInCurrentPossession = 0;
+            possessionPassLimit = Random.Range(3, 6);
+
+            if (saved || !onTarget)
+            {
+                homePossession = !homePossession;
+                ResetTeamShape(homeTeam);
+                ResetTeamShape(awayTeam);
+                ballOwner = goalkeeper;
+                ball.position = BallPositionFor(goalkeeper);
+                lastActionLabel = saved ? "GOALKEEPER SAVE" : "SHOT WIDE — GOAL KICK";
+            }
+            else
+            {
+                if (homePossession) homeScore++;
+                else awayScore++;
+
+                lastActionLabel = homePossession ? "GOAL — BLUE" : "GOAL — RED";
+                yield return new WaitForSeconds(1.15f);
+
+                // Restart from the centre with the team that conceded the goal.
+                homePossession = !homePossession;
+                ResetTeamShape(homeTeam);
+                ResetTeamShape(awayTeam);
+                ballOwner = homePossession ? homeTeam[9] : awayTeam[9];
+                ballOwner.transform.position = Vector3.zero;
+                ballOwner.SetTarget(Vector3.zero);
+                ball.position = BallPositionFor(ballOwner);
+            }
+
+            nextPassTime = Time.time + 1.8f;
         }
 
         private IEnumerator PlayNextPass()
@@ -501,6 +614,13 @@ namespace TacticForge.Unity3D
                 attackPatternIndex == 1 ? "THROUGH BALL" :
                 attackPatternIndex == 2 ? "INSIDE RUN" : "SHORT COMBINATION";
             passesInCurrentPossession++;
+            if (ShouldAttemptShot(receiver, direction))
+            {
+                yield return StartCoroutine(AttemptShot(receiver, direction));
+                passInProgress = false;
+                yield break;
+            }
+
             if (passesInCurrentPossession >= possessionPassLimit)
             {
                 // Change possession to a real player on the opposing team, never to the previous receiver.
