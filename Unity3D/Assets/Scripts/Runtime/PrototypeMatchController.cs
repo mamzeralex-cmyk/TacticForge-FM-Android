@@ -124,8 +124,8 @@ namespace TacticForge.Unity3D
         {
             grassMaterial = MakeMaterial(new Color(0.055f, 0.31f, 0.16f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
-            homeMaterial = MakeMaterial(new Color(0.07f, 0.20f, 0.63f));
-            awayMaterial = MakeMaterial(new Color(0.72f, 0.10f, 0.12f));
+            homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
+            awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
             skinMaterial = MakeMaterial(new Color(0.82f, 0.63f, 0.48f));
             ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
@@ -180,8 +180,6 @@ namespace TacticForge.Unity3D
             // Simplified stands and roof bands: a readable stadium silhouette without a heavy crowd mesh.
             MakePrimitive(PrimitiveType.Cube, "West Stand", new Vector3(-43f, 7f, 0f),
                 new Vector3(13f, 13f, 116f), standMaterial);
-            MakePrimitive(PrimitiveType.Cube, "East Stand", new Vector3(43f, 7f, 0f),
-                new Vector3(13f, 13f, 116f), standMaterial);
             MakePrimitive(PrimitiveType.Cube, "North Stand", new Vector3(0f, 7f, 59f),
                 new Vector3(92f, 13f, 13f), standMaterial);
             MakePrimitive(PrimitiveType.Cube, "South Stand", new Vector3(0f, 7f, -59f),
@@ -195,9 +193,6 @@ namespace TacticForge.Unity3D
                 MakePrimitive(PrimitiveType.Cube, "West Stand Seating " + row,
                     new Vector3(-43f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
                     row % 2 == 0 ? seatBlue : seatRed);
-                MakePrimitive(PrimitiveType.Cube, "East Stand Seating " + row,
-                    new Vector3(43f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
-                    row % 2 == 0 ? seatRed : seatBlue);
                 MakePrimitive(PrimitiveType.Cube, "North Stand Seating " + row,
                     new Vector3(0f, y, 59f), new Vector3(86f, 0.48f, 13.2f),
                     row % 2 == 0 ? seatBlue : seatRed);
@@ -205,6 +200,15 @@ namespace TacticForge.Unity3D
                     new Vector3(0f, y, -59f), new Vector3(86f, 0.48f, 13.2f),
                     row % 2 == 0 ? seatRed : seatBlue);
             }
+
+            // Keep the broadcast sideline clear: the near-side grandstand previously
+            // filled the lower third of the picture. Use a low LED barrier instead.
+            MakePrimitive(PrimitiveType.Cube, "Near Touchline LED Board",
+                new Vector3(36.8f, 0.62f, 0f), new Vector3(0.55f, 1.24f, 98f), seatBlue);
+            MakePrimitive(PrimitiveType.Cube, "Home Dugout",
+                new Vector3(40.5f, 1.15f, -24f), new Vector3(3.0f, 2.3f, 8.5f), darkMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Away Dugout",
+                new Vector3(40.5f, 1.15f, 24f), new Vector3(3.0f, 2.3f, 8.5f), darkMaterial);
         }
 
         private void BuildPitch()
@@ -367,6 +371,9 @@ namespace TacticForge.Unity3D
         {
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
+            // A modest visual scale-up keeps players distinguishable on phone screens
+            // without changing their tactical movement coordinates.
+            root.transform.localScale = Vector3.one * 1.16f;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
@@ -447,7 +454,7 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            camera.fieldOfView = 38f;
+            camera.fieldOfView = 32f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
