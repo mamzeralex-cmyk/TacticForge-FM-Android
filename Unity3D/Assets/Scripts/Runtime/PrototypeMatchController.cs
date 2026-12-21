@@ -226,35 +226,41 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Plane, "105 x 68 metre pitch base", Vector3.zero,
                 new Vector3(PitchWidth / 10f, 1f, PitchLength / 10f), grassMaterial);
 
-            // Alternating mow bands make the pitch readable from a distant TV camera.
+            // Mow bands sit just above the pitch mesh; the white markings are
+            // drawn on top of them with a consistent world-space line width.
             Material alternateGrass = MakeMaterial(new Color(0.095f, 0.43f, 0.22f));
             const int stripeCount = 10;
             float stripeLength = PitchLength / stripeCount;
             for (int i = 0; i < stripeCount; i++)
             {
                 MakePrimitive(PrimitiveType.Cube, "Pitch Mow Stripe " + i,
-                    new Vector3(0f, 0.03f, -PitchLength * 0.5f + stripeLength * (i + 0.5f)),
-                    new Vector3(PitchWidth, 0.03f, stripeLength + 0.015f),
+                    new Vector3(0f, 0.012f, -PitchLength * 0.5f + stripeLength * (i + 0.5f)),
+                    new Vector3(PitchWidth, 0.024f, stripeLength + 0.015f),
                     i % 2 == 0 ? grassMaterial : alternateGrass);
             }
 
             float halfW = PitchWidth * 0.5f;
             float halfL = PitchLength * 0.5f;
+            float y = MarkingY;
 
-            CreateLine("Touchline West", new Vector3(-halfW, 0.035f, 0f),
-                new Vector3(0.12f, 0.035f, PitchLength), lineMaterial);
-            CreateLine("Touchline East", new Vector3(halfW, 0.035f, 0f),
-                new Vector3(0.12f, 0.035f, PitchLength), lineMaterial);
-            CreateLine("Goal Line South", new Vector3(0f, 0.035f, -halfL),
-                new Vector3(PitchWidth, 0.035f, 0.12f), lineMaterial);
-            CreateLine("Goal Line North", new Vector3(0f, 0.035f, halfL),
-                new Vector3(PitchWidth, 0.035f, 0.12f), lineMaterial);
-            CreateLine("Halfway Line", new Vector3(0f, 0.04f, 0f),
-                new Vector3(PitchWidth, 0.04f, 0.12f), lineMaterial);
-            CreateRing("Centre Circle", new Vector3(0f, 0.05f, 0f), 9.15f, 0.11f, lineMaterial);
-            MakePrimitive(PrimitiveType.Cylinder, "Centre Spot", new Vector3(0f, 0.075f, 0f),
-                new Vector3(0.30f, 0.035f, 0.30f), lineMaterial);
+            // Complete outer rectangle and halfway line.
+            CreateGroundStrip("Touchline West", new Vector3(-halfW, y, -halfL),
+                new Vector3(-halfW, y, halfL));
+            CreateGroundStrip("Touchline East", new Vector3(halfW, y, -halfL),
+                new Vector3(halfW, y, halfL));
+            CreateGroundStrip("Goal Line South", new Vector3(-halfW, y, -halfL),
+                new Vector3(halfW, y, -halfL));
+            CreateGroundStrip("Goal Line North", new Vector3(-halfW, y, halfL),
+                new Vector3(halfW, y, halfL));
+            CreateGroundStrip("Halfway Line", new Vector3(-halfW, y, 0f),
+                new Vector3(halfW, y, 0f));
 
+            // Centre mark and full 9.15 m centre circle.
+            CreateGroundDisc("Centre Spot", new Vector3(0f, y, 0f), 0.16f);
+            CreateGroundArc("Centre Circle", new Vector3(0f, y, 0f),
+                9.15f, 0f, 360f, 96);
+
+            // Regulation penalty areas, six-yard boxes, penalty marks and Ds.
             CreatePenaltyArea(-1f);
             CreatePenaltyArea(1f);
             CreateGoalArea(-1f);
@@ -271,8 +277,8 @@ namespace TacticForge.Unity3D
 
         private void CreateCornerFlag(float xSign, float zSign)
         {
-            float x = xSign * 33.25f;
-            float z = zSign * 51.75f;
+            float x = xSign * (PitchWidth * 0.5f);
+            float z = zSign * (PitchLength * 0.5f);
             MakePrimitive(PrimitiveType.Cylinder, "Corner Flag Pole",
                 new Vector3(x, 0.85f, z), new Vector3(0.045f, 0.85f, 0.045f), lineMaterial);
             Material flag = xSign * zSign > 0f ? homeMaterial : awayMaterial;
@@ -281,109 +287,125 @@ namespace TacticForge.Unity3D
                 new Vector3(0.44f, 0.24f, 0.055f), flag);
         }
 
-        private void CreateLine(string lineName, Vector3 center, Vector3 size, Material material)
+        private const float MarkingY = 0.055f;
+        private const float MarkingWidth = 0.22f;
+        private const float MarkingThickness = 0.055f;
+
+        // Creates a flat, consistently sized marking between two exact pitch coordinates.
+        // Using endpoint-based strips avoids the old mix of axis-sized cubes and rotated arcs.
+        private void CreateGroundStrip(string lineName, Vector3 start, Vector3 end)
         {
-            // Slightly exaggerated broadcast line width keeps regulation markings
-            // readable on a small phone display without moving their field coordinates.
-            Vector3 visibleSize = size;
-            if (visibleSize.x <= 0.30f) visibleSize.x = 0.46f;
-            if (visibleSize.z <= 0.30f) visibleSize.z = 0.46f;
-            visibleSize.y = 0.12f;
-            center.y = Mathf.Max(center.y, 0.12f);
-            MakePrimitive(PrimitiveType.Cube, lineName, center, visibleSize, material);
+            start.y = MarkingY;
+            end.y = MarkingY;
+            Vector3 direction = end - start;
+            direction.y = 0f;
+            float length = direction.magnitude;
+            if (length < 0.001f)
+                return;
+
+            GameObject strip = MakePrimitive(PrimitiveType.Cube, lineName,
+                (start + end) * 0.5f,
+                new Vector3(MarkingWidth, MarkingThickness, length + MarkingWidth * 0.12f),
+                lineMaterial);
+            strip.transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
         }
 
-        private void CreateRing(string ringName, Vector3 center, float radius, float width, Material material)
+        private void CreateGroundDisc(string discName, Vector3 position, float diameter)
         {
-            const int segments = 96;
-            for (int i = 0; i < segments; i++)
+            position.y = MarkingY;
+            MakePrimitive(PrimitiveType.Cylinder, discName, position,
+                new Vector3(diameter, 0.018f, diameter), lineMaterial);
+        }
+
+        private void CreateGroundArc(string arcName, Vector3 center, float radius,
+            float startDegrees, float sweepDegrees, int segments)
+        {
+            Vector3 previous = center + new Vector3(
+                Mathf.Cos(startDegrees * Mathf.Deg2Rad) * radius, 0f,
+                Mathf.Sin(startDegrees * Mathf.Deg2Rad) * radius);
+
+            for (int i = 1; i <= segments; i++)
             {
-                float a0 = (i / (float)segments) * Mathf.PI * 2f;
-                float a1 = ((i + 1) / (float)segments) * Mathf.PI * 2f;
-                Vector3 p0 = center + new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
-                Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
-                Vector3 midpoint = (p0 + p1) * 0.5f;
-                Vector3 delta = p1 - p0;
-                midpoint.y = Mathf.Max(midpoint.y, 0.145f);
-                GameObject segment = MakePrimitive(PrimitiveType.Cube, ringName + " Segment " + i,
-                    midpoint, new Vector3(Mathf.Max(width, 0.46f), 0.10f, delta.magnitude + 0.08f), material);
-                segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
+                float angle = (startDegrees + sweepDegrees * (i / (float)segments)) * Mathf.Deg2Rad;
+                Vector3 next = center + new Vector3(
+                    Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                CreateGroundStrip(arcName + " Segment " + i, previous, next);
+                previous = next;
             }
         }
 
         private void CreatePenaltyArea(float sign)
         {
-            float z = sign * 52.5f;
-            float innerZ = sign * 36.0f;
-            CreateLine("Penalty Area Front", new Vector3(0f, 0.04f, innerZ),
-                new Vector3(40.3f, 0.04f, 0.12f), lineMaterial);
-            CreateLine("Penalty Area Left", new Vector3(-20.15f, 0.04f, (z + innerZ) * 0.5f),
-                new Vector3(0.12f, 0.04f, 16.5f), lineMaterial);
-            CreateLine("Penalty Area Right", new Vector3(20.15f, 0.04f, (z + innerZ) * 0.5f),
-                new Vector3(0.12f, 0.04f, 16.5f), lineMaterial);
+            // Standard dimensions: 40.32 m wide and 16.5 m deep from the goal line.
+            float halfAreaWidth = 20.16f;
+            float goalLineZ = sign * (PitchLength * 0.5f);
+            float frontZ = sign * 36.0f;
+
+            CreateGroundStrip("Penalty Area Front",
+                new Vector3(-halfAreaWidth, MarkingY, frontZ),
+                new Vector3(halfAreaWidth, MarkingY, frontZ));
+            CreateGroundStrip("Penalty Area Left",
+                new Vector3(-halfAreaWidth, MarkingY, goalLineZ),
+                new Vector3(-halfAreaWidth, MarkingY, frontZ));
+            CreateGroundStrip("Penalty Area Right",
+                new Vector3(halfAreaWidth, MarkingY, goalLineZ),
+                new Vector3(halfAreaWidth, MarkingY, frontZ));
+
             CreatePenaltySpot(sign);
             CreatePenaltyArc(sign);
         }
 
         private void CreatePenaltySpot(float sign)
         {
-            MakePrimitive(PrimitiveType.Cylinder, "Penalty Spot",
-                new Vector3(0f, 0.075f, sign * 41.5f),
-                new Vector3(0.34f, 0.035f, 0.34f), lineMaterial);
+            CreateGroundDisc("Penalty Spot",
+                new Vector3(0f, MarkingY, sign * 41.5f), 0.28f);
         }
 
         private void CreatePenaltyArc(float sign)
         {
-            // The D is painted only outside the penalty area, not as a full circle.
-            Vector3 center = new Vector3(0f, 0.05f, sign * 41.5f);
-            const int segments = 64;
-            const float radius = 9.15f;
-            for (int i = 0; i < segments; i++)
-            {
-                float a0 = (i / (float)segments) * Mathf.PI * 2f;
-                float a1 = ((i + 1) / (float)segments) * Mathf.PI * 2f;
-                Vector3 p0 = center + new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
-                Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
-                Vector3 midpoint = (p0 + p1) * 0.5f;
-                if (sign * (midpoint.z - center.z) >= -5.5f) continue;
-                Vector3 delta = p1 - p0;
-                midpoint.y = 0.145f;
-                GameObject segment = MakePrimitive(PrimitiveType.Cube, "Penalty D Arc",
-                    midpoint, new Vector3(0.46f, 0.10f, delta.magnitude + 0.08f), lineMaterial);
-                segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
-            }
+            // The 9.15 m D is the half-circle on the field side of the penalty mark.
+            float startAngle = sign > 0f ? 180f : 0f;
+            CreateGroundArc("Penalty D Arc",
+                new Vector3(0f, MarkingY, sign * 41.5f),
+                9.15f, startAngle, 180f, 48);
         }
 
         private void CreateGoalArea(float sign)
         {
-            float z = sign * 52.5f;
-            float innerZ = sign * 47.0f;
-            CreateLine("Six Yard Front", new Vector3(0f, 0.045f, innerZ),
-                new Vector3(18.3f, 0.04f, 0.11f), lineMaterial);
-            CreateLine("Six Yard Left", new Vector3(-9.15f, 0.045f, (z + innerZ) * 0.5f),
-                new Vector3(0.11f, 0.04f, 5.5f), lineMaterial);
-            CreateLine("Six Yard Right", new Vector3(9.15f, 0.045f, (z + innerZ) * 0.5f),
-                new Vector3(0.11f, 0.04f, 5.5f), lineMaterial);
+            // Standard six-yard box: 18.32 m wide and 5.5 m deep.
+            const float halfGoalAreaWidth = 9.16f;
+            float goalLineZ = sign * (PitchLength * 0.5f);
+            float frontZ = sign * 47.0f;
+
+            CreateGroundStrip("Six Yard Front",
+                new Vector3(-halfGoalAreaWidth, MarkingY, frontZ),
+                new Vector3(halfGoalAreaWidth, MarkingY, frontZ));
+            CreateGroundStrip("Six Yard Left",
+                new Vector3(-halfGoalAreaWidth, MarkingY, goalLineZ),
+                new Vector3(-halfGoalAreaWidth, MarkingY, frontZ));
+            CreateGroundStrip("Six Yard Right",
+                new Vector3(halfGoalAreaWidth, MarkingY, goalLineZ),
+                new Vector3(halfGoalAreaWidth, MarkingY, frontZ));
         }
 
         private void CreateCornerArc(float xSign, float zSign)
         {
-            Vector3 corner = new Vector3(xSign * 34f, 0.05f, zSign * 52.5f);
+            // A true quarter-circle, centred exactly on the pitch corner and curving inward.
+            Vector3 corner = new Vector3(
+                xSign * (PitchWidth * 0.5f), MarkingY,
+                zSign * (PitchLength * 0.5f));
+            const float radius = 1f;
             const int segments = 16;
-            float start = xSign > 0f ? 0f : Mathf.PI * 0.5f;
-            if (zSign < 0f) start += Mathf.PI;
-            for (int i = 0; i < segments; i++)
+            Vector3 previous = corner + new Vector3(-xSign * radius, 0f, 0f);
+
+            for (int i = 1; i <= segments; i++)
             {
-                float a = start + (i / (float)segments) * Mathf.PI * 0.5f;
-                float b = start + ((i + 1) / (float)segments) * Mathf.PI * 0.5f;
-                Vector3 p0 = corner + new Vector3(Mathf.Cos(a) * 1f, 0f, Mathf.Sin(a) * 1f);
-                Vector3 p1 = corner + new Vector3(Mathf.Cos(b) * 1f, 0f, Mathf.Sin(b) * 1f);
-                Vector3 d = p1 - p0;
-                Vector3 midpoint = (p0 + p1) * 0.5f;
-                midpoint.y = 0.145f;
-                GameObject piece = MakePrimitive(PrimitiveType.Cube, "Corner Arc",
-                    midpoint, new Vector3(0.42f, 0.10f, d.magnitude + 0.07f), lineMaterial);
-                piece.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
+                float angle = (Mathf.PI * 0.5f) * (i / (float)segments);
+                Vector3 next = corner + new Vector3(
+                    -xSign * Mathf.Cos(angle) * radius, 0f,
+                    -zSign * Mathf.Sin(angle) * radius);
+                CreateGroundStrip("Corner Arc", previous, next);
+                previous = next;
             }
         }
 
