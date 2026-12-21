@@ -6,3 +6,4 @@ Enable Unity Audio module for AudioListener compile fix; trigger one controlled 
 Fix runtime black screen: mobile-safe unlit materials, explicit camera viewport and no static batching.
 Resolve Android Gradle plugin IDs directly to Google's com.android.tools.build:gradle artifact.
 Use AndroidGradlePluginResolver post-generation callback; remove unsupported PlayerSettings template toggle.
+Fix landscape lock in Android manifests; move camera to side-line broadcast view; improve pitch stripes and stadium contrast.
