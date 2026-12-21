@@ -22,7 +22,7 @@ namespace TacticForge.Unity3D.Editor
             matchRoot.AddComponent<PrototypeMatchController>();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
-                throw new BuildFailedException("Could not save the 3D prototype scene: " + ScenePath);
+                throw new System.Exception("Could not save the 3D prototype scene: " + ScenePath);
 
             EditorBuildSettings.scenes = new[]
             {
@@ -42,7 +42,7 @@ namespace TacticForge.Unity3D.Editor
                 bool switched = EditorUserBuildSettings.SwitchActiveBuildTarget(
                     BuildTargetGroup.Android, BuildTarget.Android);
                 if (!switched)
-                    throw new BuildFailedException("Unity could not switch the active build target to Android.");
+                    throw new System.Exception("Unity could not switch the active build target to Android.");
 
                 PlayerSettings.productName = "TacticForge FM 3D Prototype";
                 PlayerSettings.SetApplicationIdentifier(
