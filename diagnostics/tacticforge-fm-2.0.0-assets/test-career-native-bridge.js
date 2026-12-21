@@ -122,6 +122,8 @@ const launchHelper = workflow.slice(launchHelperStart, launchHelperEnd);
 assert(launchHelperStart >= 0 && launchHelperEnd > launchHelperStart &&
   launchHelper.includes("instrumentation.uiAutomation.executeShellCommand") &&
   launchHelper.includes("am start -W -n") &&
+  launchHelper.includes("ActivityLifecycleMonitorRegistry.getInstance()") &&
+  launchHelper.includes("getActivitiesInStage(Stage.RESUMED)") &&
   launchHelper.includes("candidate?.isAttachedToWindow == true"),
   "The production Activity must start through Android Activity Manager and the WebView must attach to its foreground window.");
 const pageReadyCheck = generatedBridgeTest.indexOf('nativeUrl.startsWith("file:///android_asset/") && webViewAttached');
