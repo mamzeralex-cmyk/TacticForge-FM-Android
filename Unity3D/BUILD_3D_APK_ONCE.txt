@@ -12,3 +12,5 @@ Show the complete 105x68m pitch and all 22 players in frame; improve penalty mar
 Rebuild TV match scene with clearer full-pitch markings, goals, corner flags, and readable 11v11 player models; trigger one controlled APK build.
 Finalize full-pitch camera framing with all field corners visible; build APK containing latest readable 11v11 player models and complete markings.
 Improve regulation pitch marking visibility and rebuild footballer body proportions for readable 3D silhouettes; preserve verified camera and screen orientation.
+
+Replace low-detail capsule players with segmented torso, head, arms, thighs, lower legs and boots; animate arms and legs; reinforce full pitch markings and arcs in the FIFA 13 visual direction. Preserve camera and screen orientation.
