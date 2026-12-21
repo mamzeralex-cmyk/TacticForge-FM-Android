@@ -45,6 +45,7 @@ jobs:
           targetPlatform: Android
           androidExportType: androidPackage
           unityVersion: auto
+          containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
 
       - name: Upload standalone 3D APK
