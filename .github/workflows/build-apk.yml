@@ -1015,8 +1015,12 @@ jobs:
         with:
           # The Linux standard runner has no /dev/kvm, so its x86 TCG emulator
           # remains unstable. Use the Intel macOS runner's native Hypervisor.framework.
+          # The career test needs Android WebView, not Google Play services. The
+          # Google APIs image intermittently aborts in WebView's service-disconnect
+          # callback during cold restore; use the lean AOSP image to remove that
+          # unrelated GMS background layer while keeping the real WebView test.
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
           cores: 4
