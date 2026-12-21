@@ -132,9 +132,9 @@ echo "Android emulator is ready: serial=$SERIAL API=$api_level."
 
 # Keep the disposable emulator awake/unlocked during long WebView first-load and
 # cold-restore instrumentation. These settings affect only this temporary CI device.
-adb -s "$SERIAL" shell settings put system screen_off_timeout 1800000
-adb -s "$SERIAL" shell svc power stayon true
-adb -s "$SERIAL" shell input keyevent KEYCODE_WAKEUP
+adb -s "$SERIAL" shell settings put system screen_off_timeout 1800000 || true
+adb -s "$SERIAL" shell svc power stayon true || true
+adb -s "$SERIAL" shell input keyevent KEYCODE_WAKEUP || true
 adb -s "$SERIAL" shell wm dismiss-keyguard >/dev/null 2>&1 || true
 echo "Emulator screen is held awake for career instrumentation."
 
