@@ -4949,10 +4949,10 @@
       { type: "underlapRuns", weight: 1.3 },
       { type: "thirdManCombination", weight: 1.45 },
       { type: "diagonalRuns", weight: 1.35 },
-      { type: "falseNineRotation", weight: 1.65 },
-      { type: "overlapCutback", weight: 1.80 },
-      { type: "wideIsolation", weight: 1.75 },
-      { type: "earlyCrossing", weight: 1.60 }
+      { type: "falseNineRotation", weight: 1.35 },
+      { type: "overlapCutback", weight: 1.25 },
+      { type: "wideIsolation", weight: 1.40 },
+      { type: "earlyCrossing", weight: 1.15 }
     ];
     function addAttackWeight(type, amount) {
       var choice = choices.find(function (entry) { return entry.type === type; });
