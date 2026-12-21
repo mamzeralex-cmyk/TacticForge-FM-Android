@@ -647,6 +647,12 @@ function makePassLabelProbe(targetProgress) {
   probe.ball.ownerId = passer.id;
   probe.ball.x = passer.x;
   probe.ball.y = passer.y;
+  // This fixture tests the generic final-third pass label, not a random attack
+  // pattern's specialist delivery (e.g. third-man or early-crossing).
+  probe._tfAttackPattern = {
+    side: 'home', type: 'counterAttack', laneNormY: 0.5,
+    createdAt: 0, expiresAt: 100
+  };
   probe.getBestPassOption = () => ({
     mate: target, distance: 180, forwardGain: 110,
     openSpace: 60, score: 140, laneClear: true
