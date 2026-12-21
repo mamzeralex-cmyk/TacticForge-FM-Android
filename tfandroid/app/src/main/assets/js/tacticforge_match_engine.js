@@ -196,12 +196,16 @@
       home: {
         formation: FORMATIONS[opts.homeFormation] ? opts.homeFormation : "4-3-3",
         mentality: TACTIC_PROFILES[opts.homeMentality] ? opts.homeMentality : "balanced",
-        instructions: opts.homeInstructions || null
+        instructions: opts.homeInstructions || null,
+        setPieces: opts.homeSetPieces && typeof opts.homeSetPieces === "object"
+          ? Object.assign({}, opts.homeSetPieces) : {}
       },
       away: {
         formation: FORMATIONS[opts.awayFormation] ? opts.awayFormation : "4-3-3",
         mentality: TACTIC_PROFILES[opts.awayMentality] ? opts.awayMentality : "balanced",
-        instructions: opts.awayInstructions || null
+        instructions: opts.awayInstructions || null,
+        setPieces: opts.awaySetPieces && typeof opts.awaySetPieces === "object"
+          ? Object.assign({}, opts.awaySetPieces) : {}
       }
     };
 
@@ -277,6 +281,11 @@
     if (tacticCfg.instructions && typeof tacticCfg.instructions === "object") {
       this.tactics[side].instructions = tacticCfg.instructions;
     }
+    if (tacticCfg.setPieces && typeof tacticCfg.setPieces === "object") {
+      this.tactics[side].setPieces = Object.assign(
+        {}, this.tactics[side].setPieces || {}, tacticCfg.setPieces
+      );
+    }
     this.recordEvent(
       this.getMinute() + "' Тактика (" + (side === "home" ? "ХОЗ" : "ГОС") + "): " +
       this.tactics[side].formation + " · " + TACTIC_PROFILES[this.tactics[side].mentality].label
@@ -339,6 +348,13 @@
       strength: normalizeSkillAttribute(incoming.strength, rating),
       longShots: normalizeSkillAttribute(incoming.longShots, shooting),
       crossing: normalizeSkillAttribute(incoming.crossing, passing * 0.72 + rating * 0.28),
+      corners: normalizeSkillAttribute(incoming.corners, passing),
+      freeKickTaking: normalizeSkillAttribute(
+        incoming.freeKickTaking !== undefined ? incoming.freeKickTaking : incoming.freeKicks, shooting
+      ),
+      penaltyTaking: normalizeSkillAttribute(
+        incoming.penaltyTaking !== undefined ? incoming.penaltyTaking : incoming.penalties, shooting
+      ),
       heading: normalizeSkillAttribute(incoming.heading, rating),
       jumping: normalizeSkillAttribute(incoming.jumping, rating),
       preferredFoot: String(incoming.preferredFoot || incoming.foot || "right").toLowerCase()
@@ -2398,7 +2414,8 @@
       this.ball.y = this.ball.startY + (this.ball.endY - this.ball.startY) * smoothT;
       if (this.pendingAction && (this.pendingAction.type === "corner" ||
           this.pendingAction._tfCorner === true ||
-          this.pendingAction.passType === "corner")) {
+          this.pendingAction.passType === "corner" ||
+          this.pendingAction._tfFreeKickCross === true)) {
         this.ball.y += Math.sin(t * Math.PI) * (Number(this.pendingAction.swing) || 0);
       }
       this.ball.z = Math.sin(t * Math.PI) * (this.ball.arcHeight || 0);
@@ -3506,6 +3523,11 @@
   function tfRulesOtherSide(side) {
     return side === "home" ? "away" : "home";
   }
+  function tfRulesGetSetPieceConfig(engine, side) {
+    var tactics = engine && engine.tactics && engine.tactics[side] || {};
+    var instructions = tactics.instructions || {};
+    return Object.assign({}, instructions.setPieces || {}, tactics.setPieces || {});
+  }
   function tfRulesEnsureSideStats(engine) {
     ["home", "away"].forEach(function (side) {
       if (!engine.stats[side]) return;
@@ -3607,10 +3629,14 @@
     if ((side !== "home" && side !== "away") || !taker) return null;
     var attack = this.tactics[side] && this.tactics[side].instructions
       ? this.tactics[side].instructions.attack || {} : {};
-    var allowedRoutines = ["nearPost", "farPost", "penaltySpot", "short"];
-    var routine = allowedRoutines.indexOf(String(attack.cornerRoutine || "")) >= 0
-      ? String(attack.cornerRoutine) : "nearPost";
-    var requestedDelivery = String(attack.cornerDelivery || "auto").toLowerCase();
+    var setPieces = tfRulesGetSetPieceConfig(this, side);
+    var routineAliases = {
+      near: "nearPost", far: "farPost", penalty: "penaltySpot",
+      nearPost: "nearPost", farPost: "farPost", penaltySpot: "penaltySpot", short: "short"
+    };
+    var requestedRoutine = String(setPieces.cornerRoutine || attack.cornerRoutine || "near");
+    var routine = routineAliases[requestedRoutine] || "nearPost";
+    var requestedDelivery = String(setPieces.cornerDelivery || attack.cornerDelivery || "auto").toLowerCase();
     if (requestedDelivery !== "inswing" && requestedDelivery !== "outswing") {
       requestedDelivery = "auto";
     }
@@ -3824,6 +3850,273 @@
     return true;
   };
 
+  MatchEngine.prototype.getFreeKickSkillScore = function (player) {
+    if (!player) return 0;
+    var taking = Number(player.freeKickTaking) || Number(player.freeKicks) ||
+      Number(player.longShots) || Number(player.shooting) || 60;
+    var longShots = Number(player.longShots) || Number(player.shooting) || 60;
+    var technique = Number(player.technique) || 60;
+    var passing = Number(player.passing) || 60;
+    var composure = Number(player.composure) || 60;
+    return taking * 0.48 + longShots * 0.20 + technique * 0.16 +
+      composure * 0.10 + passing * 0.06;
+  };
+
+  MatchEngine.prototype.createFreeKickRoutine = function (side, spot, taker) {
+    if ((side !== "home" && side !== "away") || !spot || !taker) return null;
+    var config = tfRulesGetSetPieceConfig(this, side);
+    var requestedStyle = String(config.freeKickStyle || "cross").toLowerCase();
+    if (["direct", "cross", "short"].indexOf(requestedStyle) < 0) requestedStyle = "cross";
+    var goal = this.getGoalCenter(side);
+    var direction = side === "home" ? 1 : -1;
+    var distance = dist(spot, goal);
+    var centrality = Math.abs(Number(spot.y) - goal.y);
+    var directRange = distance <= this.pitchWidth * 0.32 &&
+      centrality <= this.pitchHeight * 0.36;
+    var style = requestedStyle === "direct" && !directRange ? "cross" : requestedStyle;
+    var attackers = this.players.filter(function (player) {
+      return player.side === side && player.role !== "GK" &&
+        player.id !== taker.id && !player.sentOff;
+    }).sort(function (a, b) {
+      return this.getCornerAerialScore(b) - this.getCornerAerialScore(a);
+    }.bind(this));
+    var defenders = this.players.filter(function (player) {
+      return player.side !== side && player.role !== "GK" && !player.sentOff;
+    }).sort(function (a, b) {
+      return this.getCornerAerialScore(b) - this.getCornerAerialScore(a);
+    }.bind(this));
+    var shortPoint = {
+      x: clamp(spot.x + direction * this.pitchWidth * 0.075,
+        this.padX + 20, this.padX + this.pitchWidth - 20),
+      y: clamp(spot.y + (spot.y < this.height / 2 ? 1 : -1) *
+        this.pitchHeight * 0.045, this.padY + 20, this.padY + this.pitchHeight - 20)
+    };
+    var shortTarget = attackers.slice().sort(function (a, b) {
+      var scoreA = Math.hypot(a.x - shortPoint.x, a.y - shortPoint.y) -
+        (Number(a.passing) || 60) * 0.10 - (Number(a.decisions) || 60) * 0.06;
+      var scoreB = Math.hypot(b.x - shortPoint.x, b.y - shortPoint.y) -
+        (Number(b.passing) || 60) * 0.10 - (Number(b.decisions) || 60) * 0.06;
+      return scoreA - scoreB;
+    })[0] || null;
+    var targetPoint = {
+      x: clamp(goal.x - direction * this.pitchWidth * 0.12,
+        this.padX + 24, this.padX + this.pitchWidth - 24),
+      y: clamp(goal.y + (spot.y < goal.y ? -1 : 1) * this.pitchHeight * 0.055,
+        this.padY + this.pitchHeight * 0.28,
+        this.padY + this.pitchHeight * 0.72)
+    };
+    var wallCount = clamp(Math.round(3 + (distance / this.pitchWidth) * 4), 3, 5);
+    var wallPlayers = defenders.slice(0, wallCount);
+    var lineX = goal.x - spot.x;
+    var lineY = goal.y - spot.y;
+    var lineLength = Math.hypot(lineX, lineY) || 1;
+    var unitX = lineX / lineLength, unitY = lineY / lineLength;
+    var perpendicularX = -unitY, perpendicularY = unitX;
+    var wallCenterDistance = Math.min(this.pitchWidth * 0.082, distance * 0.38);
+    var wallGap = clamp(this.pitchHeight * 0.036, 13, 21);
+    var wallSlots = wallPlayers.map(function (_, index) {
+      var offset = (index - (wallPlayers.length - 1) / 2) * wallGap;
+      return {
+        x: clamp(spot.x + unitX * wallCenterDistance + perpendicularX * offset,
+          this.padX + 18, this.padX + this.pitchWidth - 18),
+        y: clamp(spot.y + unitY * wallCenterDistance + perpendicularY * offset,
+          this.padY + 18, this.padY + this.pitchHeight - 18)
+      };
+    }, this);
+    return {
+      side: side, takerId: taker.id, style: style, requestedStyle: requestedStyle,
+      direction: direction, spot: { x: spot.x, y: spot.y }, goal: goal,
+      targetPoint: targetPoint, shortPoint: shortPoint, shortTarget: shortTarget,
+      primaryTarget: attackers[0] || null, attackers: attackers,
+      defenders: defenders, wallPlayers: wallPlayers, wallSlots: wallSlots,
+      createdAt: this.matchSeconds, expiresAt: this.matchSeconds + 8
+    };
+  };
+
+  MatchEngine.prototype.positionFreeKickRoutine = function (plan, taker, spot) {
+    if (!plan || !taker || !spot) return false;
+    var self = this;
+    function place(player, point) {
+      if (!player || !point) return;
+      var x = clamp(point.x, self.padX + 18, self.padX + self.pitchWidth - 18);
+      var y = clamp(point.y, self.padY + 18, self.padY + self.pitchHeight - 18);
+      player.x = x; player.y = y; player.targetX = x; player.targetY = y;
+      player._tfFreeKickSetPieceTarget = { x: x, y: y };
+    }
+    place(taker, spot);
+    if (plan.style === "direct") {
+      plan.wallPlayers.forEach(function (player, index) {
+        place(player, plan.wallSlots[index]);
+      });
+      return true;
+    }
+    if (plan.style === "short") {
+      if (plan.shortTarget) place(plan.shortTarget, plan.shortPoint);
+      return true;
+    }
+    var goal = plan.goal;
+    var direction = plan.direction;
+    var midY = this.height / 2;
+    var attackingSlots = [
+      plan.targetPoint,
+      { x: goal.x - direction * this.pitchWidth * 0.075, y: midY - this.pitchHeight * 0.075 },
+      { x: goal.x - direction * this.pitchWidth * 0.145, y: midY + this.pitchHeight * 0.075 },
+      { x: goal.x - direction * this.pitchWidth * 0.22, y: midY },
+      { x: goal.x - direction * this.pitchWidth * 0.28, y: midY - this.pitchHeight * 0.13 },
+      { x: goal.x - direction * this.pitchWidth * 0.28, y: midY + this.pitchHeight * 0.13 }
+    ];
+    plan.attackers.forEach(function (player, index) {
+      place(player, attackingSlots[Math.min(index, attackingSlots.length - 1)]);
+    });
+    plan.defenders.forEach(function (player, index) {
+      var marked = plan.attackers[index] || plan.primaryTarget;
+      var point = marked && marked._tfFreeKickSetPieceTarget
+        ? marked._tfFreeKickSetPieceTarget : plan.targetPoint;
+      place(player, {
+        x: point.x + direction * 14,
+        y: point.y + (index % 2 === 0 ? -8 : 8)
+      });
+    });
+    var keeper = this.players.find(function (player) {
+      return player.side !== plan.side && player.role === "GK";
+    });
+    if (keeper) place(keeper, {
+      x: goal.x + (plan.side === "home" ? 1 : -1) * 16, y: midY
+    });
+    return true;
+  };
+
+  MatchEngine.prototype.performFreeKickRestart = function (restart, taker) {
+    if (!restart || !taker || restart.type !== "freeKick") return false;
+    var plan = restart.freeKickPlan || this.createFreeKickRoutine(restart.side, restart.spot, taker);
+    if (!plan) return false;
+    var from = { x: restart.spot.x, y: restart.spot.y };
+    this.ball.x = from.x; this.ball.y = from.y; this.ball.z = 0;
+    this.ball.ownerId = null; this.ball.passToId = null;
+    this.ball.inFlight = false; this.dribbleTimer = 0; this.actionCooldown = 0;
+
+    if (plan.style === "direct") {
+      this.ball.ownerId = taker.id;
+      this.performShot(taker);
+      var shot = this.pendingAction;
+      if (shot && shot.type === "shot") {
+        var kickSkill = this.getFreeKickSkillScore(taker);
+        shot._tfDirectFreeKick = true;
+        shot.freeKickSkill = kickSkill;
+        shot.freeKickPlan = plan;
+        shot.quality = clamp((Number(shot.quality) || 0.35) *
+          clamp(0.78 + (kickSkill - 65) * 0.0045, 0.68, 1.16), 0.08, 1);
+      }
+      this.recordMatchEvent("freeKickDirect", restart.side, taker,
+        this.getMinute() + "' Прямой штрафной: " + taker.name);
+      return true;
+    }
+
+    var targetPlayer = plan.style === "short" ? plan.shortTarget : plan.primaryTarget;
+    if (!targetPlayer) {
+      targetPlayer = this.players.find(function (player) {
+        return player.side === restart.side && player.role !== "GK" &&
+          player.id !== taker.id && !player.sentOff;
+      }) || taker;
+    }
+    var to = plan.style === "short" ? plan.shortPoint : plan.targetPoint;
+    this.ball.inFlight = true;
+    this.ball.flightTime = 0;
+    this.ball.startX = from.x; this.ball.startY = from.y;
+    this.ball.endX = to.x; this.ball.endY = to.y;
+    this.ball.passToId = targetPlayer.id;
+    this.ball.arcHeight = plan.style === "short" ? 3 :
+      clamp(25 + (Number(taker.crossing) || Number(taker.passing) || 60) * 0.075, 28, 36);
+    this.ball.flightDuration = clamp(
+      Math.hypot(to.x - from.x, to.y - from.y) /
+        (plan.style === "short" ? 610 : 475 + this.getFreeKickSkillScore(taker) * 1.15),
+      plan.style === "short" ? 0.13 : 0.28,
+      plan.style === "short" ? 0.30 : 0.72
+    );
+    this.stats[restart.side].passes += 1;
+    this.pendingAction = {
+      type: "pass", passer: taker, target: targetPlayer,
+      from: from, to: { x: to.x, y: to.y },
+      passType: plan.style === "short" ? "freeKickShort" : "freeKickCross",
+      _tfFreeKickCross: plan.style === "cross",
+      freeKickPlan: plan,
+      swing: plan.style === "cross" ? (taker.preferredFoot === "left" ? -9 : 9) : 0,
+      flightDuration: this.ball.flightDuration
+    };
+    plan.expiresAt = this.matchSeconds + this.ball.flightDuration * this.timeScale + 0.8;
+    this.recordMatchEvent(plan.style === "short" ? "freeKickShort" : "freeKickCross",
+      restart.side, taker, this.getMinute() + (plan.style === "short"
+        ? "' Короткий розыгрыш штрафного: " : "' Подача со штрафного: ") +
+        taker.name + " → " + targetPlayer.name);
+    this.emitFx({
+      type: "pass", from: from, to: to, player: taker, target: targetPlayer,
+      passType: plan.style === "short" ? "freeKickShort" : "freeKickCross",
+      moveName: plan.style === "short" ? "Короткий штрафной" : "Подача со штрафного"
+    });
+    return true;
+  };
+
+  MatchEngine.prototype.resolveFreeKickCrossArrival = function (action) {
+    action = action || this.pendingAction;
+    if (!action || action._tfFreeKickCross !== true) return false;
+    var plan = action.freeKickPlan || {};
+    var target = this.getPlayerById(action.target && action.target.id) || action.target;
+    var point = action.to || this.ball;
+    var attackingSide = action.passer ? action.passer.side : plan.side;
+    var defendingSide = tfRulesOtherSide(attackingSide);
+    this.pendingAction = null;
+    this.ball.inFlight = false; this.ball.z = 0; this.ball.arcHeight = 0;
+    this.ball.passToId = null;
+    this.players.forEach(function (player) { player._tfFreeKickSetPieceTarget = null; });
+    this.ball.x = point.x; this.ball.y = point.y;
+    if (!target || target.side !== attackingSide) {
+      this.ball.ownerId = null; this.actionCooldown = 0.12;
+      return true;
+    }
+    target.x = point.x; target.y = point.y;
+    var defender = this.players.filter(function (player) {
+      return player.side === defendingSide && player.role !== "GK" && !player.sentOff;
+    }).sort(function (a, b) {
+      return Math.hypot(a.x - point.x, a.y - point.y) -
+        Math.hypot(b.x - point.x, b.y - point.y);
+    })[0] || null;
+    var attackerAerial = this.getCornerAerialScore(target);
+    var defenderAerial = defender ? this.getCornerAerialScore(defender) : 35;
+    var deliveryQuality = this.getFreeKickSkillScore(action.passer);
+    var contestChance = clamp(0.49 + (attackerAerial - defenderAerial) * 0.006 +
+      (deliveryQuality - 65) * 0.0015, 0.18, 0.80);
+    if (Math.random() < contestChance) {
+      this.ball.ownerId = target.id; this.dribbleTimer = 0; this.actionCooldown = 0;
+      var headerChance = clamp(0.58 + (Number(target.heading) - 65) * 0.002 +
+        (Number(target.decisions) - 60) * 0.0015, 0.38, 0.80);
+      if (Math.random() < headerChance) {
+        this.performShot(target);
+        if (this.pendingAction && this.pendingAction.type === "shot") {
+          this.pendingAction._tfHeader = true;
+          this.pendingAction.headerPlayerId = target.id;
+          this.pendingAction.quality = clamp((Number(this.pendingAction.quality) || 0.35) *
+            clamp(0.80 + (attackerAerial - 65) * 0.003, 0.68, 1.08), 0.08, 1);
+          this.recordMatchEvent("header", attackingSide, target,
+            this.getMinute() + "' Удар головой после штрафного: " + target.name);
+        }
+      } else {
+        this.recordMatchEvent("freeKickLayoff", attackingSide, target,
+          this.getMinute() + "' Скидка после штрафного: " + target.name);
+      }
+      return true;
+    }
+    if (defender && Math.hypot(defender.x - point.x, defender.y - point.y) < 86) {
+      this.ball.ownerId = defender.id; this.actionCooldown = 0.2; this.dribbleTimer = 0;
+      this.recordMatchEvent("freeKickClearance", defendingSide, defender,
+        this.getMinute() + "' Вынос после штрафного: " + defender.name);
+      return true;
+    }
+    this.ball.ownerId = null; this.actionCooldown = 0.08; this.dribbleTimer = 0;
+    this.recordMatchEvent("freeKickSecondBall", attackingSide, target,
+      this.getMinute() + "' Подбор после штрафного: свободный мяч в штрафной");
+    return true;
+  };
+
   MatchEngine.prototype.resolveCornerArrival = function (action) {
     action = action || this.pendingAction;
     if (!action || !(action.type === "corner" || action._tfCorner === true ||
@@ -3933,22 +4226,29 @@
       return player.side === side && player.role !== "GK" && !player.sentOff;
     });
     if (!candidates.length) return false;
-    var taker = candidates.find(function (player) { return player.id === takerId; }) || null;
+    var setPieceConfig = tfRulesGetSetPieceConfig(this, side);
+    var configuredTakerId = type === "corner" ? setPieceConfig.cornerTaker
+      : (type === "freeKick" ? setPieceConfig.freeKickTaker
+        : (type === "penalty" ? setPieceConfig.penaltyTaker : ""));
+    var requestedTakerId = takerId || configuredTakerId;
+    var taker = candidates.find(function (player) {
+      return requestedTakerId != null && requestedTakerId !== "" &&
+        (String(player.id) === String(requestedTakerId) ||
+         (player.playerId != null && String(player.playerId) === String(requestedTakerId)));
+    }) || null;
     if (!taker) {
       candidates.sort(function (a, b) {
-        var scoreA = type === "penalty"
-          ? (Number(a.shooting) || 0) * 0.72 + (Number(a.composure) || 0) * 0.28
-          : (type === "freeKick"
-            ? (Number(a.longShots) || 0) * 0.36 + (Number(a.passing) || 0) * 0.34 + (Number(a.shooting) || 0) * 0.30
-            : (type === "corner" ? this.getCornerDeliveryScore(a)
-              : (Number(a.passing) || 0) * 0.72 + (Number(a.vision) || 0) * 0.28));
-        var scoreB = type === "penalty"
-          ? (Number(b.shooting) || 0) * 0.72 + (Number(b.composure) || 0) * 0.28
-          : (type === "freeKick"
-            ? (Number(b.longShots) || 0) * 0.36 + (Number(b.passing) || 0) * 0.34 + (Number(b.shooting) || 0) * 0.30
-            : (type === "corner" ? this.getCornerDeliveryScore(b)
-              : (Number(b.passing) || 0) * 0.72 + (Number(b.vision) || 0) * 0.28));
-        return scoreB - scoreA;
+        function score(player) {
+          if (type === "penalty") {
+            return (Number(player.penaltyTaking) || Number(player.shooting) || 60) * 0.46 +
+              (Number(player.composure) || 60) * 0.30 +
+              (Number(player.shooting) || 60) * 0.24;
+          }
+          if (type === "freeKick") return this.getFreeKickSkillScore(player);
+          if (type === "corner") return this.getCornerDeliveryScore(player);
+          return (Number(player.passing) || 0) * 0.72 + (Number(player.vision) || 0) * 0.28;
+        }
+        return score.call(this, b) - score.call(this, a);
       }.bind(this));
       taker = candidates[0];
     }
@@ -4010,6 +4310,9 @@
     if (type === "corner") {
       this._tfRestart.cornerPlan = this.createCornerRoutine(side, restartSpot, taker);
       this.positionCornerRoutine(this._tfRestart.cornerPlan, taker, restartSpot);
+    } else if (type === "freeKick") {
+      this._tfRestart.freeKickPlan = this.createFreeKickRoutine(side, restartSpot, taker);
+      this.positionFreeKickRoutine(this._tfRestart.freeKickPlan, taker, restartSpot);
     }
     var labels = {
       corner: "Угловой",
@@ -4168,6 +4471,10 @@
   var tfRulesOriginalResolveBallArrival = MatchEngine.prototype.resolveBallArrival;
   MatchEngine.prototype.resolveBallArrival = function () {
     var action = this.pendingAction;
+    if (action && action._tfFreeKickCross === true) {
+      this.resolveFreeKickCrossArrival(action);
+      return;
+    }
     if (action && (action.type === "corner" || action._tfCorner === true ||
         (action.type === "pass" && action.passType === "corner"))) {
       this.resolveCornerArrival(action);
@@ -4282,10 +4589,8 @@
         }
         return;
       }
-      if (restart.type === "freeKick" &&
-          dist(taker, this.getGoalCenter(restart.side)) < this.pitchWidth * 0.27 &&
-          Math.random() < 0.28) {
-        this.performShot(taker);
+      if (restart.type === "freeKick") {
+        this.performFreeKickRestart(restart, taker);
         return;
       }
       this.performPass(taker);
