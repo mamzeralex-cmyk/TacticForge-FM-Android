@@ -5188,6 +5188,7 @@
       self._tfAttackPattern.side === side &&
       matchTime <= Number(self._tfAttackPattern.expiresAt)
       ? self._tfAttackPattern : null;
+    var baseLaneY = self.padY + clamp(Number(player.baseNormY) || 0.5, 0, 1) * height;
     var patternLaneUpper = activePattern ? activePattern.laneNormY < 0.5 : false;
     var playerOnPatternLane = !!activePattern &&
       (player.baseNormY < 0.5) === patternLaneUpper;
