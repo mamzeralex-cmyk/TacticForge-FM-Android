@@ -116,6 +116,14 @@ const generatedBridgeTestEnd = workflow.indexOf("fun productionMainActivitySaves
 assert(generatedBridgeTestStart >= 0 && generatedBridgeTestEnd > generatedBridgeTestStart,
   "The generated native bridge instrumentation method must exist exactly before the production save test.");
 const generatedBridgeTest = workflow.slice(generatedBridgeTestStart, generatedBridgeTestEnd);
+const launchHelperStart = workflow.indexOf("private fun launchAndFindWebView");
+const launchHelperEnd = workflow.indexOf("private fun evaluateOrNull", launchHelperStart);
+const launchHelper = workflow.slice(launchHelperStart, launchHelperEnd);
+assert(launchHelperStart >= 0 && launchHelperEnd > launchHelperStart &&
+  launchHelper.includes("instrumentation.uiAutomation.executeShellCommand") &&
+  launchHelper.includes("am start -W -n") &&
+  launchHelper.includes("candidate?.isAttachedToWindow == true"),
+  "The production Activity must start through Android Activity Manager and the WebView must attach to its foreground window.");
 const pageReadyCheck = generatedBridgeTest.indexOf('nativeUrl.startsWith("file:///android_asset/") && webViewAttached');
 const renderReadyCheck = generatedBridgeTest.indexOf("window.TFCareerInitialRenderReady===true");
 const bridgePayloadCall = generatedBridgeTest.indexOf("evaluateOrNull(instrumentation, webView, script, 90)");
@@ -261,6 +269,9 @@ assert(saveSource.includes("window.TFCareerRestoreFailed===true") &&
 // The single Gradle build creates both APKs; the emulator script installs them explicitly
 // and keeps the production app installed while saving, force-stopping and restoring its career.
 const emulatorScript = fs.readFileSync("scripts/ci/run-career-emulator-test.sh", "utf8");
+assert(emulatorScript.includes('settings put system screen_off_timeout 1800000') &&
+  emulatorScript.includes("svc power stayon true"),
+  "The disposable emulator must remain awake throughout native career instrumentation.");
 assert(emulatorScript.includes('if [[ "$test_method" == "productionMainActivityRestoresCareerAfterColdStart" ]]') &&
   emulatorScript.includes("timeout_seconds=480"),
   "Cold-restore instrumentation must have enough time for first-load WebView initialization.");
