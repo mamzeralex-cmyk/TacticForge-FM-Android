@@ -31,7 +31,7 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
-        private int attackPatternIndex;
+        private int attackPatternIndex = -1;
         private int passesInCurrentPossession;
         private int possessionPassLimit = 4;
         private int homeScore;
@@ -517,6 +517,20 @@ namespace TacticForge.Unity3D
                 team[i].SetTarget(team[i].HomePosition);
         }
 
+        private string AttackPatternLabel()
+        {
+            switch (attackPatternIndex)
+            {
+                case 0: return "SWITCH OF PLAY";
+                case 1: return "THROUGH BALL";
+                case 2: return "INSIDE RUN";
+                case 3: return "SHORT COMBINATION";
+                case 4: return "OVERLAP RUN";
+                case 5: return "COUNTER ATTACK";
+                default: return "CUTBACK";
+            }
+        }
+
         private bool ShouldAttemptShot(PrototypeFootballerAgent receiver, int direction)
         {
             // Shots are considered only after a short build-up and once the attack enters range.
@@ -611,16 +625,48 @@ namespace TacticForge.Unity3D
                 receiver = team[(toIndex == 10) ? 8 : toIndex + 1];
             ballOwner = null;
 
-            attackPatternIndex = (attackPatternIndex + 1) % 4;
+            int previousPattern = attackPatternIndex;
+            do
+            {
+                attackPatternIndex = Random.Range(0, 7);
+            }
+            while (attackPatternIndex == previousPattern);
+
             Vector3 receiverTarget = receiver.transform.position;
             if (attackPatternIndex == 0)
+            {
                 receiverTarget.x = Mathf.Clamp(receiverTarget.x * -0.85f, -27f, 27f); // diagonal switch
+            }
             else if (attackPatternIndex == 1)
-                receiverTarget.z += direction * 7f; // through-ball run
+            {
+                receiverTarget.z += direction * 10f; // through-ball run
+            }
             else if (attackPatternIndex == 2)
-                receiverTarget.x = Mathf.Clamp(receiverTarget.x + (receiverTarget.x >= 0f ? -6f : 6f), -29f, 29f); // inside run
+            {
+                receiverTarget.x = Mathf.Clamp(receiverTarget.x +
+                    (receiverTarget.x >= 0f ? -6f : 6f), -29f, 29f); // inside run
+            }
+            else if (attackPatternIndex == 3)
+            {
+                receiverTarget.z += direction * 3f; // short combination
+            }
+            else if (attackPatternIndex == 4)
+            {
+                float wideSide = receiverTarget.x >= 0f ? 1f : -1f;
+                receiverTarget.x = Mathf.Clamp(receiverTarget.x + wideSide * 11f, -30f, 30f);
+                receiverTarget.z += direction * 4f; // overlap
+            }
+            else if (attackPatternIndex == 5)
+            {
+                receiverTarget.x = Mathf.Clamp(receiverTarget.x +
+                    Random.Range(-5f, 5f), -29f, 29f);
+                receiverTarget.z += direction * 12f; // quick counter
+            }
             else
-                receiverTarget.z += direction * 3f; // support combination
+            {
+                receiverTarget.x = Mathf.Lerp(receiverTarget.x, 0f, 0.28f);
+                receiverTarget.z -= direction * 2f; // cutback into the central lane
+            }
 
             // Every pattern carries the attack forward; pattern-specific movement adds variety.
             receiverTarget.z = Mathf.Clamp(receiverTarget.z + direction * 5.5f, -47f, 47f);
@@ -642,9 +688,7 @@ namespace TacticForge.Unity3D
             }
 
             ballOwner = receiver;
-            lastActionLabel = attackPatternIndex == 0 ? "SWITCH OF PLAY" :
-                attackPatternIndex == 1 ? "THROUGH BALL" :
-                attackPatternIndex == 2 ? "INSIDE RUN" : "SHORT COMBINATION";
+            lastActionLabel = AttackPatternLabel();
             passesInCurrentPossession++;
             if (ShouldAttemptShot(receiver, direction))
             {
