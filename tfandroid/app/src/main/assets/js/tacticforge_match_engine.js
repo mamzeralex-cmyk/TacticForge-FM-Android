@@ -3154,8 +3154,9 @@
                 var earlyFarPostY = player.baseNormY < 0.5 ? 0.42 : 0.58;
                 zoneNormY = zoneNormY * 0.22 + earlyFarPostY * 0.78;
                 patternRunAhead = 0.16;
-              } else if (isFullBack && playerOnPatternLane &&
-                  profile.overlap !== "none") {
+              } else if (isFullBack && playerOnPatternLane) {
+                // A selected early-crossing pattern needs an outlet overlapping
+                // the wide carrier even when the static team overlap toggle is off.
                 zoneNormY = patternWideY;
                 patternRunAhead = 0.13;
               } else if (player.role === "ST") {
@@ -4940,19 +4941,21 @@
       ? this.tactics[side].instructions : {};
     var attack = instructions.attack || {};
     var shape = instructions.shape || {};
+    // Signature patterns deliberately have enough weight to become visible in
+    // normal matches; legacy patterns remain in the rotation for tactical variety.
     var choices = [
-      { type: "wingOverload", weight: 1.9 },
-      { type: "channelRuns", weight: 1.9 },
-      { type: "centralCombination", weight: 1.8 },
-      { type: "switchPlay", weight: 1.25 },
-      { type: "counterAttack", weight: 1.35 },
-      { type: "underlapRuns", weight: 1.3 },
-      { type: "thirdManCombination", weight: 1.45 },
-      { type: "diagonalRuns", weight: 1.35 },
-      { type: "falseNineRotation", weight: 1.35 },
-      { type: "overlapCutback", weight: 1.25 },
-      { type: "wideIsolation", weight: 1.40 },
-      { type: "earlyCrossing", weight: 1.15 }
+      { type: "wingOverload", weight: 1.05 },
+      { type: "channelRuns", weight: 0.95 },
+      { type: "centralCombination", weight: 0.95 },
+      { type: "switchPlay", weight: 0.75 },
+      { type: "counterAttack", weight: 0.80 },
+      { type: "underlapRuns", weight: 0.70 },
+      { type: "thirdManCombination", weight: 0.90 },
+      { type: "diagonalRuns", weight: 0.80 },
+      { type: "falseNineRotation", weight: 1.65 },
+      { type: "overlapCutback", weight: 1.85 },
+      { type: "wideIsolation", weight: 1.70 },
+      { type: "earlyCrossing", weight: 1.65 }
     ];
     function addAttackWeight(type, amount) {
       var choice = choices.find(function (entry) { return entry.type === type; });
@@ -5053,11 +5056,27 @@
     var historyBySide = this._tfAttackPatternHistory ||
       (this._tfAttackPatternHistory = {});
     var sideHistory = historyBySide[side] || (historyBySide[side] = []);
+    var signaturePatternTypes = [
+      "falseNineRotation", "overlapCutback", "wideIsolation", "earlyCrossing"
+    ];
+    var previousPatternType = sideHistory.length
+      ? sideHistory[sideHistory.length - 1] : null;
+    // Do not let the four signature attacks disappear behind the eight older
+    // patterns: after a legacy pattern, the next attacking plan must be one of
+    // the signature set. This guarantees a visible signature action at least
+    // every second plan without repeating the same pattern.
+    if (previousPatternType &&
+        signaturePatternTypes.indexOf(previousPatternType) < 0) {
+      var signatureChoices = choices.filter(function (choice) {
+        return signaturePatternTypes.indexOf(choice.type) >= 0;
+      });
+      if (signatureChoices.length) choices = signatureChoices;
+    }
     var recentPatternTypes = sideHistory.slice(-2);
     var variedChoices = choices.filter(function (choice) {
       return recentPatternTypes.indexOf(choice.type) < 0;
     });
-    if (variedChoices.length >= 3) choices = variedChoices;
+    if (variedChoices.length) choices = variedChoices;
     var totalWeight = choices.reduce(function (sum, choice) {
       return sum + choice.weight;
     }, 0);
@@ -5136,9 +5155,10 @@
     if (!isFinite(rawOffBall)) rawOffBall = 50;
     if (!isFinite(rawDecisions)) rawDecisions = 50;
     var awareness = clamp((rawOffBall * 0.72 + rawDecisions * 0.28) / 100, 0.25, 1);
+    var isWidePlayer = ["LW", "RW", "LM", "RM"].indexOf(player.role) >= 0;
+    var isFullBackPlayer = ["LB", "RB", "LWB", "RWB"].indexOf(player.role) >= 0;
     var idealLead = player.role === "ST" ? 0.16 :
-      ((player.role === "LW" || player.role === "RW" || player.role === "LM" || player.role === "RM")
-        ? 0.13 : (isMidfielderRole(player.role) ? 0.12 : 0.035));
+      (isWidePlayer ? 0.13 : (isMidfielderRole(player.role) ? 0.12 : 0.035));
 
     var choices = [
       { dx: 0, dy: 0 },
@@ -5166,8 +5186,48 @@
     var offsideLine = isAttackerRole(player.role) ? this.getOffsideLine(side) : null;
     var activePattern = self._tfAttackPattern &&
       self._tfAttackPattern.side === side &&
-      matchTime <= Number(self._tfAttackPattern.expiresAt);
-    var baseLaneY = self.padY + clamp(Number(player.baseNormY) || 0.5, 0, 1) * height;
+      matchTime <= Number(self._tfAttackPattern.expiresAt)
+      ? self._tfAttackPattern : null;
+    var patternLaneUpper = activePattern ? activePattern.laneNormY < 0.5 : false;
+    var playerOnPatternLane = !!activePattern &&
+      (player.baseNormY < 0.5) === patternLaneUpper;
+    var patternRoleLead = null;
+    if (activePattern) {
+      if (activePattern.type === "falseNineRotation") {
+        // The striker must check toward the ball; generic support logic used to
+        // pull him back onto the offside line, cancelling the false-nine drop.
+        if (player.role === "ST") patternRoleLead = -0.075;
+        else if (isWidePlayer) patternRoleLead = playerOnPatternLane ? 0.055 : 0.18;
+        else if (player.role === "CAM" || player.role === "LAM" ||
+            player.role === "RAM") patternRoleLead = 0.11;
+      } else if (activePattern.type === "overlapCutback") {
+        if (isFullBackPlayer) patternRoleLead = playerOnPatternLane ? 0.21 : 0.04;
+        else if (player.role === "ST") patternRoleLead = 0.19;
+        else if (isWidePlayer) patternRoleLead = playerOnPatternLane ? 0.09 : 0.16;
+        else if (player.role === "CAM" || isMidfielderRole(player.role)) patternRoleLead = 0.11;
+      } else if (activePattern.type === "wideIsolation") {
+        if (isWidePlayer) patternRoleLead = playerOnPatternLane ? 0.10 : 0.17;
+        else if (player.role === "ST") patternRoleLead = 0.16;
+        else if (isFullBackPlayer) patternRoleLead = playerOnPatternLane ? 0.08 : 0.04;
+      } else if (activePattern.type === "earlyCrossing") {
+        if (player.role === "ST") patternRoleLead = 0.20;
+        else if (isWidePlayer) patternRoleLead = playerOnPatternLane ? 0.10 : 0.18;
+        else if (isFullBackPlayer) patternRoleLead = playerOnPatternLane ? 0.13 : 0.04;
+        else if (player.role === "CAM" || isMidfielderRole(player.role)) patternRoleLead = 0.12;
+      }
+    }
+    // The local pocket search normally only moves a few metres around its
+    // formation-derived target. A false nine needs a deliberate backward check,
+    // so add genuine deeper pockets rather than letting the generic search erase it.
+    if (activePattern && activePattern.type === "falseNineRotation" &&
+        player.role === "ST") {
+      choices.push(
+        { dx: -0.12, dy: 0 },
+        { dx: -0.16, dy: -0.035 },
+        { dx: -0.16, dy: 0.035 }
+      );
+    }
+    var preferredLead = patternRoleLead === null ? idealLead : patternRoleLead;
     var patternLaneIntent = fallback.y - baseLaneY;
     var preservePatternLane = !!activePattern &&
       Math.abs(patternLaneIntent) > height * 0.025;
@@ -5220,7 +5280,11 @@
       ) * 34;
       var crowdPenalty = Math.max(0, spacingFloor - nearestTeammate) * 0.42;
       var forwardLead = direction * (x - carrier.x) / width;
-      var leadScore = clamp(18 - Math.abs(forwardLead - idealLead) * 110, -8, 18);
+      var leadScore = clamp(
+        22 - Math.abs(forwardLead - preferredLead) *
+          (patternRoleLead === null ? 110 : 150),
+        patternRoleLead === null ? -8 : -22, 22
+      );
       var pocketBonus = isMidfielderRole(player.role) &&
         forwardLead >= 0.035 && forwardLead <= 0.16 ? 6 : 0;
       var movementCost = Math.hypot(x - fallback.x, y - fallback.y) / width * 26;
@@ -5391,9 +5455,9 @@
     };
   };
 
-  MatchEngine.prototype.attackAIversion = "0.32.0-pattern-execution-variation";
-  MatchEngine.prototype.offBallAIversion = "0.33.0-coordinated-player-spacing";
-  MatchEngine.prototype.onBallAIversion = "0.11.0-wide-isolation-decisions";
+  MatchEngine.prototype.attackAIversion = "0.33.0-signature-pattern-execution";
+  MatchEngine.prototype.offBallAIversion = "0.34.0-pattern-aware-support-runs";
+  MatchEngine.prototype.onBallAIversion = "0.12.0-wide-isolation-execution";
 
   
   // Goal presentation v2: a larger, faster-moving team huddle around the scorer.
