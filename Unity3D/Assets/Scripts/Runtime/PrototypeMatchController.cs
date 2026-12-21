@@ -37,7 +37,9 @@ namespace TacticForge.Unity3D
         {
             Application.targetFrameRate = 60;
             QualitySettings.vSyncCount = 0;
-            QualitySettings.shadowDistance = 65f;
+            QualitySettings.shadowDistance = 32f;
+            QualitySettings.shadows = ShadowQuality.HardOnly;
+            QualitySettings.shadowResolution = ShadowResolution.Low;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
 
             CreateMaterials();
@@ -94,7 +96,12 @@ namespace TacticForge.Unity3D
             item.transform.position = position;
             item.transform.localScale = scale;
             Renderer renderer = item.GetComponent<Renderer>();
-            if (renderer != null) renderer.sharedMaterial = material;
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
             Collider collider = item.GetComponent<Collider>();
             if (collider != null) Destroy(collider);
             return item;
@@ -168,7 +175,7 @@ namespace TacticForge.Unity3D
 
         private void CreateRing(string ringName, Vector3 center, float radius, float width, Material material)
         {
-            const int segments = 64;
+            const int segments = 32;
             for (int i = 0; i < segments; i++)
             {
                 float a0 = (i / (float)segments) * Mathf.PI * 2f;
@@ -318,7 +325,7 @@ namespace TacticForge.Unity3D
             directional.type = LightType.Directional;
             directional.intensity = 1.1f;
             directional.color = new Color(0.88f, 0.92f, 1f);
-            directional.shadows = LightShadows.Soft;
+            directional.shadows = LightShadows.None;
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
             RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.61f);
@@ -344,6 +351,62 @@ namespace TacticForge.Unity3D
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
         {
             return owner.transform.position + owner.transform.forward * 0.65f + Vector3.up * 0.23f;
+        }
+
+        private PrototypeFootballerAgent FindNearestPlayer(List<PrototypeFootballerAgent> team, Vector3 point)
+        {
+            PrototypeFootballerAgent nearest = team[0];
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < team.Count; i++)
+            {
+                float distance = (team[i].transform.position - point).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    nearest = team[i];
+                }
+            }
+            return nearest;
+        }
+
+        private void MoveAttackingSupportRunners(List<PrototypeFootballerAgent> team,
+            PrototypeFootballerAgent receiver, int direction, Vector3 target)
+        {
+            // Give nearby teammates separate lanes: width, depth and a trailing support option.
+            int moved = 0;
+            for (int i = 5; i < team.Count && moved < 3; i++)
+            {
+                PrototypeFootballerAgent support = team[i];
+                if (support == receiver) continue;
+
+                Vector3 supportTarget = support.transform.position;
+                float side = supportTarget.x >= target.x ? 1f : -1f;
+                if (moved == 0)
+                    supportTarget = new Vector3(Mathf.Clamp(target.x + side * 13f, -29f, 29f),
+                        0f, Mathf.Clamp(target.z + direction * 5f, -47f, 47f));
+                else if (moved == 1)
+                    supportTarget = new Vector3(Mathf.Clamp(target.x - side * 10f, -29f, 29f),
+                        0f, Mathf.Clamp(target.z - direction * 8f, -47f, 47f));
+                else
+                    supportTarget = new Vector3(Mathf.Clamp(target.x + side * 19f, -30f, 30f),
+                        0f, Mathf.Clamp(target.z, -47f, 47f));
+
+                support.SetTarget(supportTarget);
+                moved++;
+            }
+        }
+
+        private void MoveDefensivePress(List<PrototypeFootballerAgent> defenders, Vector3 target)
+        {
+            PrototypeFootballerAgent presser = FindNearestPlayer(defenders, target);
+            Vector3 pressTarget = Vector3.MoveTowards(target, presser.transform.position, 2.2f);
+            presser.SetTarget(pressTarget);
+        }
+
+        private void ResetTeamShape(List<PrototypeFootballerAgent> team)
+        {
+            for (int i = 0; i < team.Count; i++)
+                team[i].SetTarget(team[i].HomePosition);
         }
 
         private IEnumerator PlayNextPass()
@@ -372,6 +435,8 @@ namespace TacticForge.Unity3D
                 receiverTarget.z += direction * 3f; // support combination
 
             receiver.SetTarget(receiverTarget);
+            MoveAttackingSupportRunners(team, receiver, direction, receiverTarget);
+            MoveDefensivePress(homePossession ? awayTeam : homeTeam, receiverTarget);
             Vector3 start = BallPositionFor(passer);
             Vector3 end = receiverTarget + receiver.transform.forward * 0.45f + Vector3.up * 0.23f;
             float elapsed = 0f;
@@ -389,10 +454,14 @@ namespace TacticForge.Unity3D
             passesInCurrentPossession++;
             if (passesInCurrentPossession >= possessionPassLimit)
             {
-                // A simple possession turnover keeps both sides involved in the prototype loop.
+                // Change possession to a real player on the opposing team, never to the previous receiver.
                 homePossession = !homePossession;
+                List<PrototypeFootballerAgent> newTeam = homePossession ? homeTeam : awayTeam;
+                ballOwner = FindNearestPlayer(newTeam, ball.position);
+                ball.position = BallPositionFor(ballOwner);
                 passesInCurrentPossession = 0;
                 possessionPassLimit = Random.Range(3, 6);
+                ResetTeamShape(homePossession ? awayTeam : homeTeam);
             }
             nextPassTime = Time.time + Random.Range(2.2f, 3.8f);
             passInProgress = false;
@@ -407,6 +476,7 @@ namespace TacticForge.Unity3D
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
+        public Vector3 HomePosition { get { return homePosition; } }
 
         public void Configure(Vector3 startPosition, bool isHome, int shirtNumber, float speed)
         {
