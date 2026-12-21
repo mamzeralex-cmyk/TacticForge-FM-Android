@@ -7744,6 +7744,16 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         workRate: tfCareerMatchAttribute(player, attributes.workRate, rating),
         strength: tfCareerMatchAttribute(player, attributes.strength, rating),
         longShots: tfCareerMatchAttribute(player, attributes.longShots, rating),
+        crossing: tfCareerMatchAttribute(player, attributes.crossing, rating),
+        corners: tfCareerMatchAttribute(player, attributes.corners, rating),
+        freeKickTaking: tfCareerMatchAttribute(player,
+          attributes.freeKicks !== undefined ? attributes.freeKicks : attributes.freeKickTaking, rating),
+        penaltyTaking: tfCareerMatchAttribute(player,
+          attributes.penalties !== undefined ? attributes.penalties : attributes.penaltyTaking, rating),
+        heading: tfCareerMatchAttribute(player, attributes.heading, rating),
+        jumping: tfCareerMatchAttribute(player, attributes.jumping, rating),
+        preferredFoot: String(player.preferredFoot || player.foot ||
+          attributes.preferredFoot || "right").toLowerCase(),
         gk: slot === "GK" ? Math.max(rating, tfCareerMatchAttribute(player, attributes.reflexes, rating)) : 52
       };
       var savedPosition = tacticalPlan.positions && tacticalPlan.positions[slot];
@@ -7959,6 +7969,16 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
         workRate: tfCareerMatchAttribute(player, attributes.workRate, rating),
         strength: tfCareerMatchAttribute(player, attributes.strength, rating),
         longShots: tfCareerMatchAttribute(player, attributes.longShots, rating),
+        crossing: tfCareerMatchAttribute(player, attributes.crossing, rating),
+        corners: tfCareerMatchAttribute(player, attributes.corners, rating),
+        freeKickTaking: tfCareerMatchAttribute(player,
+          attributes.freeKicks !== undefined ? attributes.freeKicks : attributes.freeKickTaking, rating),
+        penaltyTaking: tfCareerMatchAttribute(player,
+          attributes.penalties !== undefined ? attributes.penalties : attributes.penaltyTaking, rating),
+        heading: tfCareerMatchAttribute(player, attributes.heading, rating),
+        jumping: tfCareerMatchAttribute(player, attributes.jumping, rating),
+        preferredFoot: String(player.preferredFoot || player.foot ||
+          attributes.preferredFoot || "right").toLowerCase(),
         gk: slot === "GK" ? Math.max(rating, tfCareerMatchAttribute(player, attributes.reflexes, rating)) : 52
       };
     });
@@ -8190,6 +8210,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       defence: selectedTacticalPlan.defence,
       attack: selectedTacticalPlan.attack
     } : null;
+    var selectedSetPieces = selectedTacticalPlan && selectedTacticalPlan.setPieces
+      ? selectedTacticalPlan.setPieces : null;
     var managerStartingXI = buildTacticalMatchPlayers(selectedTacticalPlan, selectedFormation);
     var uniqueManagerIds = [];
     var validManagerXI = !!(managerStartingXI && managerStartingXI.length === 11 &&
@@ -8246,6 +8268,7 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
       homeMentality: selectedMentality,
       awayMentality: opponentTacticalPlan.mentality,
       homeInstructions: selectedInstructions,
+      homeSetPieces: selectedSetPieces,
       awayInstructions: opponentTacticalPlan.instructions,
       homePlayers: managerStartingXI || undefined,
       awayPlayers: opponentStartingXI || undefined,
@@ -9573,7 +9596,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     if (!plan.lineup || typeof buildTacticalMatchPlayers !== "function") {
       engine.setTeamTactic("home", {
         formation: selectedFormation, mentality: selectedMentality,
-        instructions: plan.instructions || undefined
+        instructions: plan.instructions || undefined,
+        setPieces: plan.setPieces || undefined
       });
       if (!running && typeof engine.draw === "function") engine.draw();
       return true;
@@ -9653,7 +9677,8 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
     engine.players = orderedHome.concat(awayPlayers);
     engine.setTeamTactic("home", {
       formation: selectedFormation, mentality: selectedMentality,
-      instructions: plan.instructions || undefined
+      instructions: plan.instructions || undefined,
+      setPieces: plan.setPieces || undefined
     });
     activePlan.forEach(function(planned, index){
       var player = orderedHome[index];
