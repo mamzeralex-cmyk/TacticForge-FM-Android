@@ -121,7 +121,8 @@ const launchHelperEnd = workflow.indexOf("private fun evaluateOrNull", launchHel
 const launchHelper = workflow.slice(launchHelperStart, launchHelperEnd);
 assert(launchHelperStart >= 0 && launchHelperEnd > launchHelperStart &&
   launchHelper.includes("instrumentation.uiAutomation.executeShellCommand") &&
-  launchHelper.includes("am start -W -n") &&
+  launchHelper.includes("am start -n") &&
+  !launchHelper.includes("am start -W") &&
   launchHelper.includes("ActivityLifecycleMonitorRegistry.getInstance()") &&
   launchHelper.includes("getActivitiesInStage(Stage.RESUMED)") &&
   launchHelper.includes("candidate?.isAttachedToWindow == true"),
