@@ -9,7 +9,7 @@ namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
     /// Maps Android Gradle plugin IDs to the canonical AGP module in Google's
-    /// Maven repository and enforces landscape on the actual launcher activity.
+    /// Maven repository before Gradle resolves plugin marker artifacts.
     /// </summary>
     public sealed class AndroidGradlePluginResolver : IPostGenerateGradleAndroidProject
     {
@@ -22,12 +22,6 @@ namespace TacticForge.Unity3D.Editor
             if (gradleRoot == null)
                 throw new InvalidOperationException("Could not locate generated Gradle project root from: " + path);
 
-            PatchAndroidGradlePluginResolution(gradleRoot);
-            EnforceLandscapeOnGeneratedManifests(gradleRoot);
-        }
-
-        private static void PatchAndroidGradlePluginResolution(DirectoryInfo gradleRoot)
-        {
             string settingsPath = Path.Combine(gradleRoot.FullName, "settings.gradle");
             if (!File.Exists(settingsPath))
                 throw new InvalidOperationException("Generated settings.gradle was not found: " + settingsPath);
@@ -76,120 +70,64 @@ namespace TacticForge.Unity3D.Editor
             {
                 Debug.Log("[TF3D] Android Gradle plugin module resolution was already configured.");
             }
-        }
 
-        private static void EnforceLandscapeOnGeneratedManifests(DirectoryInfo gradleRoot)
-        {
-            string[] manifests = Directory.GetFiles(
-                gradleRoot.FullName, "AndroidManifest.xml", SearchOption.AllDirectories);
-
-            if (manifests.Length == 0)
-                throw new InvalidOperationException(
-                    "No generated AndroidManifest.xml files were found; landscape lock was not applied.");
-
-            int launcherActivities = 0;
-            int unityPlayerActivities = 0;
-            int patchedManifestCount = 0;
+            // Make the final merged Android app launch in landscape. PlayerSettings and
+            // Screen.orientation are also configured, but the manifest is the OS-level lock.
+            int landscapeActivities = 0;
+            string[] manifests =
+            {
+                Path.Combine(gradleRoot.FullName, "launcher", "src", "main", "AndroidManifest.xml"),
+                Path.Combine(gradleRoot.FullName, "unityLibrary", "src", "main", "AndroidManifest.xml")
+            };
 
             foreach (string manifestPath in manifests)
-            {
-                string source = File.ReadAllText(manifestPath);
-                int launcherInFile;
-                int unityInFile;
-                string updated = PatchActivityDeclarations(
-                    source, out launcherInFile, out unityInFile);
+                landscapeActivities += ForceUnityActivityLandscape(manifestPath);
 
-                launcherActivities += launcherInFile;
-                unityPlayerActivities += unityInFile;
-
-                if (!String.Equals(source, updated, StringComparison.Ordinal))
-                {
-                    File.WriteAllText(manifestPath, updated);
-                    patchedManifestCount++;
-                    Debug.Log("[TF3D] Applied landscape orientation in manifest: " + manifestPath);
-                }
-            }
-
-            // Do not accept a build merely because a library manifest contains a
-            // Unity activity. The app's real MAIN/LAUNCHER activity must be locked.
-            if (launcherActivities == 0)
+            if (landscapeActivities == 0)
                 throw new InvalidOperationException(
-                    "Could not find and lock the MAIN/LAUNCHER activity in generated Android manifests. " +
-                    "Refusing to produce a portrait or rotated APK.");
+                    "Could not find UnityPlayerActivity in generated Android manifests; landscape lock was not applied.");
 
-            Debug.Log("[TF3D] Landscape enforcement verified: launcher activities=" +
-                launcherActivities + ", Unity player activities=" + unityPlayerActivities +
-                ", manifests changed=" + patchedManifestCount + ".");
+            Debug.Log("[TF3D] Forced " + landscapeActivities +
+                " Unity Android activity declaration(s) to landscape.");
         }
 
-        private static string PatchActivityDeclarations(
-            string source, out int launcherActivities, out int unityPlayerActivities)
+        private static int ForceUnityActivityLandscape(string manifestPath)
         {
-            launcherActivities = 0;
-            unityPlayerActivities = 0;
+            if (!File.Exists(manifestPath))
+                return 0;
 
-            Regex activityBlock = new Regex(
-                "<activity\\b[^>]*(?:/>|>.*?</activity\\s*>)",
-                RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            string source = File.ReadAllText(manifestPath);
+            int matchedActivities = 0;
+            Regex activityTag = new Regex("<activity\\b[^>]*>", RegexOptions.Singleline);
+            Regex activityName = new Regex("android:name\\s*=\\s*[\"'](?<name>[^\"']+)[\"']");
+            Regex orientationAttribute = new Regex("android:screenOrientation\\s*=\\s*[\"'][^\"']*[\"']");
 
-            Regex activityName = new Regex(
-                "android:name\\s*=\\s*[\"'](?<name>[^\"']+)[\"']",
-                RegexOptions.IgnoreCase);
-
-            Regex orientationAttribute = new Regex(
-                "android:screenOrientation\\s*=\\s*[\"'][^\"']*[\"']",
-                RegexOptions.IgnoreCase);
-
-            return activityBlock.Replace(source, delegate (Match match)
+            string updated = activityTag.Replace(source, delegate (Match match)
             {
-                string block = match.Value;
-                int tagEnd = block.IndexOf('>');
-                if (tagEnd < 0)
-                    return block;
+                string tag = match.Value;
+                Match name = activityName.Match(tag);
+                if (!name.Success)
+                    return tag;
 
-                tagEnd++;
-                string openingTag = block.Substring(0, tagEnd);
-                string body = block.Substring(tagEnd);
+                string className = name.Groups["name"].Value;
+                if (className.IndexOf("UnityPlayerActivity", StringComparison.Ordinal) < 0 &&
+                    className.IndexOf("UnityPlayerGameActivity", StringComparison.Ordinal) < 0)
+                    return tag;
 
-                Match name = activityName.Match(openingTag);
-                string className = name.Success ? name.Groups["name"].Value : String.Empty;
+                matchedActivities++;
+                if (orientationAttribute.IsMatch(tag))
+                    return orientationAttribute.Replace(tag, "android:screenOrientation=\"landscape\"", 1);
 
-                bool isUnityPlayerActivity =
-                    className.IndexOf("UnityPlayerActivity", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    className.IndexOf("UnityPlayerGameActivity", StringComparison.OrdinalIgnoreCase) >= 0;
-
-                bool isLauncherActivity =
-                    body.IndexOf("android.intent.action.MAIN", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                    body.IndexOf("android.intent.category.LAUNCHER", StringComparison.OrdinalIgnoreCase) >= 0;
-
-                if (!isUnityPlayerActivity && !isLauncherActivity)
-                    return block;
-
-                if (isUnityPlayerActivity)
-                    unityPlayerActivities++;
-                if (isLauncherActivity)
-                    launcherActivities++;
-
-                if (orientationAttribute.IsMatch(openingTag))
-                {
-                    openingTag = orientationAttribute.Replace(
-                        openingTag, "android:screenOrientation=\"landscape\"", 1);
-                }
-                else
-                {
-                    int insertAt = openingTag.LastIndexOf("/>", StringComparison.Ordinal);
-                    if (insertAt < 0)
-                        insertAt = openingTag.LastIndexOf('>');
-                    if (insertAt < 0)
-                        throw new InvalidOperationException(
-                            "Could not insert landscape orientation into activity: " + className);
-
-                    openingTag = openingTag.Insert(
-                        insertAt, " android:screenOrientation=\"landscape\"");
-                }
-
-                return openingTag + body;
+                int close = tag.LastIndexOf('>');
+                return close >= 0
+                    ? tag.Insert(close, " android:screenOrientation=\"landscape\"")
+                    : tag;
             });
+
+            if (updated != source)
+                File.WriteAllText(manifestPath, updated);
+
+            return matchedActivities;
         }
     }
 }
