@@ -16,8 +16,9 @@ vm.runInContext(source, context, { filename: enginePath });
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
 assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.25.0-individual-dribble-skills', 'Match engine version marker is missing.');
-assert.equal(Engine.prototype.offBallAIversion, '0.32.0-dynamic-off-ball-space', 'Dynamic off-ball AI version marker is missing.');
-assert.equal(Engine.prototype.onBallAIversion, '0.10.0-contextual-action-choice', 'Contextual on-ball decision AI version marker is missing.');
+assert.equal(Engine.prototype.offBallAIversion, '0.33.0-coordinated-player-spacing', 'Coordinated player-spacing AI version marker is missing.');
+assert.equal(Engine.prototype.onBallAIversion, '0.11.0-wide-isolation-decisions', 'Wide-isolation decision AI version marker is missing.');
+assert.equal(Engine.prototype.attackAIversion, '0.32.0-pattern-execution-variation', 'Attacking-pattern execution version marker is missing.');
 const clampSideNormX = fakeWindow.TacticForgeMatchEngine.clampSideNormX;
 assert.equal(typeof clampSideNormX, 'function', 'The side-aware movement clamp must be available for regression checks.');
 for (const [minimum, maximum] of [[0.12,0.90],[0.13,0.91],[0.14,0.88],[0.11,0.83],[0.10,0.82]]) {
@@ -337,7 +338,7 @@ engine.updatePlayersMovement(1 / 60);
 assert(Math.hypot(
   spacingPair[0].targetX - spacingPair[1].targetX,
   spacingPair[0].targetY - spacingPair[1].targetY
-) > 34, 'Teammates sharing the same space must receive separated movement targets.');
+) > 46, 'Teammates sharing a pocket must receive clearly separated movement targets.');
 
 spacingPair[0].x = engine.padX + engine.pitchWidth * 0.56; spacingPair[0].y = engine.padY + engine.pitchHeight * 0.68;
 spacingPair[1].x = engine.padX + engine.pitchWidth * 0.56; spacingPair[1].y = engine.padY + engine.pitchHeight * 0.68;
@@ -345,7 +346,7 @@ engine.resolvePlayerOverlaps();
 assert(Math.hypot(
   spacingPair[0].x - spacingPair[1].x,
   spacingPair[0].y - spacingPair[1].y
-) >= 24, 'Live player coordinates must be separated; target-only repulsion is insufficient.');
+) >= 45, 'Live player coordinates must keep a visible gap; target-only repulsion is insufficient.');
 
 const crossHome = engine.players.find((player) => player.side === 'home' && player.role !== 'GK' && player.id !== spacingPair[0].id);
 const crossAway = engine.players.find((player) => player.side === 'away' && player.role !== 'GK');
@@ -361,8 +362,8 @@ crossHome.targetX = crossHome.x; crossHome.targetY = crossHome.y;
 crossAway.targetX = crossHome.x; crossAway.targetY = crossHome.y;
 engine.ball.ownerId = crossHome.id;
 engine.resolvePlayerOverlaps();
-assert(Math.hypot(crossHome.x - crossAway.x, crossHome.y - crossAway.y) >= 25,
-  'Opposing players must not share the same marker coordinates.');
+assert(Math.hypot(crossHome.x - crossAway.x, crossHome.y - crossAway.y) >= 34,
+  'Opposing players must keep visible separation when contesting the ball.');
 assert(Math.hypot(crossHome.x - (engine.padX + engine.pitchWidth * 0.50), crossHome.y - (engine.padY + engine.pitchHeight * 0.68)) <
   Math.hypot(crossAway.x - (engine.padX + engine.pitchWidth * 0.50), crossAway.y - (engine.padY + engine.pitchHeight * 0.68)),
   'The ball carrier should retain more of their position during contact resolution.');
@@ -1418,6 +1419,43 @@ assert.notEqual(thirdAttackPattern.type, firstAttackPattern.type,
 assert.notEqual(thirdAttackPattern.type, nextAttackPattern.type,
   'The planner must not repeat the immediately previous attack pattern.');
 
+// The four newer patterns must be frequent enough to appear in ordinary matches,
+// not merely exist as rarely selected branches in the planner.
+const patternDistributionProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Pattern Distribution Home', 78),
+  awayPlayers: team('Pattern Distribution Away', 74)
+});
+const distributionCarrier = patternDistributionProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM'
+);
+patternDistributionProbe.ball.x = patternDistributionProbe.padX +
+  patternDistributionProbe.pitchWidth * 0.55;
+patternDistributionProbe.ball.y = patternDistributionProbe.padY +
+  patternDistributionProbe.pitchHeight * 0.22;
+const originalPatternRandom = stableMath.random;
+let patternRandomIndex = 0;
+stableMath.random = () => ((patternRandomIndex++ % 20) / 20) + 0.001;
+const patternDistribution = {};
+for (let sample = 0; sample < 120; sample += 1) {
+  patternDistributionProbe.matchSeconds = sample * 30;
+  const pattern = patternDistributionProbe.getAttackPattern('home', distributionCarrier);
+  patternDistribution[pattern.type] = (patternDistribution[pattern.type] || 0) + 1;
+}
+stableMath.random = originalPatternRandom;
+const featuredPatternTypes = [
+  'falseNineRotation', 'overlapCutback', 'wideIsolation', 'earlyCrossing'
+];
+const featuredPatternCount = featuredPatternTypes.reduce((sum, type) =>
+  sum + (patternDistribution[type] || 0), 0);
+const featuredPatternVariety = featuredPatternTypes.filter(type =>
+  (patternDistribution[type] || 0) > 0).length;
+assert(featuredPatternCount >= 24,
+  'Signature attacking patterns must be selected often enough to be visible in normal play.');
+assert(featuredPatternVariety >= 3,
+  'At least three of the four signature attacking patterns must appear in a controlled match sample.');
+
 // Build controlled pass situations to verify that different spaces produce different deliveries.
 function buildAttackingPassProbe(config) {
   const probe = new Engine({
@@ -1779,6 +1817,35 @@ function verifyOffBallSpace(side) {
 }
 verifyOffBallSpace('home');
 verifyOffBallSpace('away');
+
+// A wide-isolation pattern must change the actual ball-carrier decision toward a
+// take-on, rather than only changing the winger's off-ball coordinate.
+const wideIsolationDecisionProbe = new Engine({
+  width: 1050, height: 500,
+  homeFormation: '4-3-3', awayFormation: '4-4-2',
+  homePlayers: team('Isolation Decision Home', 78),
+  awayPlayers: team('Isolation Decision Away', 74)
+});
+const isolationDecisionCarrier = wideIsolationDecisionProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW'
+);
+const baselineIsolationDecision = wideIsolationDecisionProbe.getBallActionProfile(
+  isolationDecisionCarrier, null, { pressureDistance: 64,
+    distanceToGoal: wideIsolationDecisionProbe.pitchWidth * 0.34 }
+);
+wideIsolationDecisionProbe._tfAttackPattern = {
+  side: 'home', type: 'wideIsolation', laneNormY: 0.27,
+  createdAt: 0, expiresAt: 100
+};
+const plannedIsolationDecision = wideIsolationDecisionProbe.getBallActionProfile(
+  isolationDecisionCarrier, null, { pressureDistance: 64,
+    distanceToGoal: wideIsolationDecisionProbe.pitchWidth * 0.34 }
+);
+assert(plannedIsolationDecision.dribbleScore >= baselineIsolationDecision.dribbleScore + 12,
+  'A wide-isolation pattern must materially increase the winger take-on score.');
+assert(plannedIsolationDecision.dribbleRateMultiplier >
+  baselineIsolationDecision.dribbleRateMultiplier + 0.05,
+  'A wide-isolation pattern must increase the actual dribble attempt rate.');
 
 // On-ball decisions should select the best football action for the situation,
 // while keeping the result deterministic and sensitive to individual attributes.
