@@ -461,7 +461,7 @@ namespace TacticForge.Unity3D
             root.transform.position = position;
             // Slightly larger broadcast-scale silhouettes make every player readable
             // without changing the tactical coordinates used by the match simulation.
-            root.transform.localScale = Vector3.one * 1.50f;
+            root.transform.localScale = Vector3.one * 1.12f;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
