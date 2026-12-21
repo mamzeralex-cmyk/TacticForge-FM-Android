@@ -1178,8 +1178,8 @@ assert.equal(finishingProbe.score.home, 0,
 assert.equal(finishingProbe.lastAssistCandidate, null,
   'A saved shot must clear the prior assist candidate before a new possession.');
 
-assert.equal(Engine.prototype.attackAIversion, '0.32.0-pattern-execution-variation',
-  'The attacking pattern execution AI version marker must be present.');
+assert.equal(Engine.prototype.attackAIversion, '0.33.0-signature-pattern-execution',
+  'The signature attacking-pattern execution version marker must be present.');
 
 const oneOnOneProbe = new Engine({
   width: 1050, height: 500,
