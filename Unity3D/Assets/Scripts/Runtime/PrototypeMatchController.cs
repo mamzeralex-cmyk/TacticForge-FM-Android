@@ -113,7 +113,7 @@ namespace TacticForge.Unity3D
                 float focusX = Mathf.Clamp(ball.position.x * 0.06f, -1.5f, 1.5f);
                 float focusZ = Mathf.Clamp(ball.position.z * 0.08f, -4f, 4f);
                 Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
-                Vector3 desiredPosition = new Vector3(88f + focusX, 48f, focusZ);
+                Vector3 desiredPosition = new Vector3(88f + focusX, 60f, focusZ);
                 broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
                     desiredPosition, 1.35f * Time.deltaTime);
                 broadcastCamera.LookAt(focusPoint);
@@ -559,14 +559,14 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            camera.fieldOfView = 36f;
+            camera.fieldOfView = 40f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
             camera.allowMSAA = false;
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
-            broadcastCamera.position = new Vector3(88f, 48f, 0f);
+            broadcastCamera.position = new Vector3(88f, 60f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
