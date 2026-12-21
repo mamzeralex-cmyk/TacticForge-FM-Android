@@ -6,7 +6,7 @@ This is a separate Unity project in the `unity3d-prototype` branch. It does not 
 
 - Unity **6000.7.1f1** (Unity 6.7 LTS patch).
 - Android target: ARM64, landscape.
-- First rendering pass: lightweight 3D materials and procedural geometry.
+- First rendering pass: mobile-safe 3D materials, a locked landscape side-line broadcast camera, striped pitch and procedural stadium geometry.
 - First milestone: elevated television-broadcast camera, full-size pitch, markings, goals, simplified stands, two 11-player teams, and a moving ball with passing sequences.
 
 ## Open in Unity
@@ -26,13 +26,13 @@ After the secrets are configured, the Unity workflow can be enabled for the `uni
 ## Prototype scope
 
 This is a first technical/visual milestone, not a finished football game:
-1. Landscape camera with a broadcast-style elevated angle.
+1. Android landscape lock at both PlayerSettings and generated manifest level, with a side-line broadcast camera.
 2. Correct pitch proportions, markings, and goals.
 3. Two visually distinct teams with 11 players each.
 4. Player movement with basic leg-cycle animation, seven varied non-repeating attack patterns, forward-carrying passes, and a soft-follow broadcast camera.
 5. Shot attempts, goalkeeper reactions, saves, misses, live score, and centre restarts after goals.
-6. Runtime static batching for the procedural pitch/stadium geometry to reduce rendering overhead on mobile.
+6. Lightweight procedural geometry with shadows disabled for predictable mobile rendering; static batching is intentionally not used for runtime-created objects.
 
-This remains a prototype: player motion is procedural rather than skeletal animation; there are no referees, substitutions, full match rules, crowd animation, or advanced tactical AI yet.
+This remains a prototype: player motion is procedural rather than skeletal animation; there are no referees, substitutions, full match rules, crowd animation, or advanced tactical AI yet. The standalone Unity APK is not yet integrated into the 2D manager app.
 
 No assets from third-party football games are included. Player and stadium geometry is generated from Unity primitives.
