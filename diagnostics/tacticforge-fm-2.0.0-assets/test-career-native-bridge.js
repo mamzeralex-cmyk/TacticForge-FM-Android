@@ -126,6 +126,8 @@ assert(launchHelperStart >= 0 && launchHelperEnd > launchHelperStart &&
   launchHelper.includes("getActivitiesInStage(Stage.RESUMED)") &&
   launchHelper.includes("candidate?.isAttachedToWindow == true"),
   "The production Activity must start through Android Activity Manager and the WebView must attach to its foreground window.");
+assert(!launchHelper.includes("\n    }\n"),
+  "The generated Kotlin Activity helper must use escaped braces in the Python template.");
 const pageReadyCheck = generatedBridgeTest.indexOf('nativeUrl.startsWith("file:///android_asset/") && webViewAttached');
 const renderReadyCheck = generatedBridgeTest.indexOf("window.TFCareerInitialRenderReady===true");
 const bridgePayloadCall = generatedBridgeTest.indexOf("evaluateOrNull(instrumentation, webView, script, 90)");
