@@ -29,11 +29,8 @@ namespace TacticForge.Unity3D.Editor
             string settings = File.ReadAllText(settingsPath);
             const string pluginManagementHeader = "pluginManagement {";
 
-            if (settings.IndexOf("useModule(\"com.android.tools.build:gradle:", StringComparison.Ordinal) >= 0)
-            {
-                Debug.Log("[TF3D] Android Gradle plugin module resolution is already configured.");
-                return;
-            }
+            bool hasAndroidPluginResolution =
+                settings.IndexOf("useModule(\"com.android.tools.build:gradle:", StringComparison.Ordinal) >= 0;
 
             string resolutionStrategy =
                 "\n    resolutionStrategy {\n" +
@@ -44,28 +41,35 @@ namespace TacticForge.Unity3D.Editor
                 "        }\n" +
                 "    }\n";
 
-            int headerIndex = settings.IndexOf(pluginManagementHeader, StringComparison.Ordinal);
-            if (headerIndex >= 0)
+            if (!hasAndroidPluginResolution)
             {
-                int insertIndex = headerIndex + pluginManagementHeader.Length;
-                settings = settings.Insert(insertIndex, resolutionStrategy);
+                int headerIndex = settings.IndexOf(pluginManagementHeader, StringComparison.Ordinal);
+                if (headerIndex >= 0)
+                {
+                    int insertIndex = headerIndex + pluginManagementHeader.Length;
+                    settings = settings.Insert(insertIndex, resolutionStrategy);
+                }
+                else
+                {
+                    string pluginManagement =
+                        "pluginManagement {\n" +
+                        "    repositories {\n" +
+                        "        google()\n" +
+                        "        mavenCentral()\n" +
+                        "        gradlePluginPortal()\n" +
+                        "    }" +
+                        resolutionStrategy +
+                        "}\n\n";
+                    settings = pluginManagement + settings;
+                }
+
+                File.WriteAllText(settingsPath, settings);
+                Debug.Log("[TF3D] Patched generated settings.gradle to resolve Android Gradle plugins from Google's AGP module.");
             }
             else
             {
-                string pluginManagement =
-                    "pluginManagement {\n" +
-                    "    repositories {\n" +
-                    "        google()\n" +
-                    "        mavenCentral()\n" +
-                    "        gradlePluginPortal()\n" +
-                    "    }" +
-                    resolutionStrategy +
-                    "}\n\n";
-                settings = pluginManagement + settings;
+                Debug.Log("[TF3D] Android Gradle plugin module resolution was already configured.");
             }
-
-            File.WriteAllText(settingsPath, settings);
-            Debug.Log("[TF3D] Patched generated settings.gradle to resolve Android Gradle plugins from Google's AGP module.");
 
             // Make the final merged Android app launch in landscape. PlayerSettings and
             // Screen.orientation are also configured, but the manifest is the OS-level lock.
