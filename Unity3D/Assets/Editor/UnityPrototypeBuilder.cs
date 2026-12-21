@@ -51,6 +51,7 @@ namespace TacticForge.Unity3D.Editor
                 PlayerSettings.SetScriptingBackend(
                     BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+                PlayerSettings.Android.useCustomGradleSettingsTemplate = true;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.stripEngineCode = true;
                 PlayerSettings.SetManagedStrippingLevel(
