@@ -32,6 +32,11 @@ namespace TacticForge.Unity3D
         private int passesInCurrentPossession;
         private int possessionPassLimit = 4;
         private float nextPassTime;
+        private float matchSeconds;
+        private string lastActionLabel = "KICK-OFF";
+        private GUIStyle hudBoxStyle;
+        private GUIStyle hudTextStyle;
+        private GUIStyle hudClockStyle;
 
         private void Start()
         {
@@ -58,6 +63,7 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
+            matchSeconds += Time.deltaTime;
             if (ballOwner != null && !passInProgress)
             {
                 ball.position = BallPositionFor(ballOwner);
@@ -348,6 +354,46 @@ namespace TacticForge.Unity3D
             camera.backgroundColor = new Color(0.015f, 0.025f, 0.045f);
         }
 
+        private void OnGUI()
+        {
+            if (hudBoxStyle == null)
+            {
+                hudBoxStyle = new GUIStyle(GUI.skin.box);
+                hudBoxStyle.normal.textColor = Color.white;
+                hudBoxStyle.fontSize = Mathf.Clamp(Screen.width / 58, 15, 25);
+                hudBoxStyle.fontStyle = FontStyle.Bold;
+                hudTextStyle = new GUIStyle(GUI.skin.label);
+                hudTextStyle.normal.textColor = Color.white;
+                hudTextStyle.fontSize = Mathf.Clamp(Screen.width / 76, 12, 19);
+                hudClockStyle = new GUIStyle(hudTextStyle);
+                hudClockStyle.fontSize = Mathf.Clamp(Screen.width / 48, 18, 30);
+            }
+
+            float left = Screen.width * 0.035f;
+            float top = Screen.height * 0.035f;
+            float panelWidth = Screen.width * 0.29f;
+            float panelHeight = Screen.height * 0.105f;
+            GUI.Box(new Rect(left, top, panelWidth, panelHeight), GUIContent.none, hudBoxStyle);
+
+            int minutes = Mathf.FloorToInt(matchSeconds / 60f);
+            int seconds = Mathf.FloorToInt(matchSeconds % 60f);
+            string clock = minutes.ToString("00") + ":" + seconds.ToString("00");
+            GUI.Label(new Rect(left + 12f, top + 5f, panelWidth * 0.28f, panelHeight - 10f),
+                "TFM", hudClockStyle);
+            GUI.Label(new Rect(left + panelWidth * 0.30f, top + 7f, panelWidth * 0.47f, panelHeight - 12f),
+                "BLUE  0 - 0  RED", hudBoxStyle);
+            GUI.Label(new Rect(left + panelWidth * 0.80f, top + 8f, panelWidth * 0.18f, panelHeight - 12f),
+                clock, hudTextStyle);
+
+            float barWidth = Screen.width * 0.34f;
+            float barHeight = Screen.height * 0.052f;
+            float barLeft = (Screen.width - barWidth) * 0.5f;
+            float barTop = Screen.height - barHeight - Screen.height * 0.035f;
+            GUI.Box(new Rect(barLeft, barTop, barWidth, barHeight), GUIContent.none, hudBoxStyle);
+            GUI.Label(new Rect(barLeft + 12f, barTop + 4f, barWidth - 24f, barHeight - 8f),
+                lastActionLabel, hudTextStyle);
+        }
+
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
         {
             return owner.transform.position + owner.transform.forward * 0.65f + Vector3.up * 0.23f;
@@ -451,6 +497,9 @@ namespace TacticForge.Unity3D
             }
 
             ballOwner = receiver;
+            lastActionLabel = attackPatternIndex == 0 ? "SWITCH OF PLAY" :
+                attackPatternIndex == 1 ? "THROUGH BALL" :
+                attackPatternIndex == 2 ? "INSIDE RUN" : "SHORT COMBINATION";
             passesInCurrentPossession++;
             if (passesInCurrentPossession >= possessionPassLimit)
             {
@@ -461,6 +510,7 @@ namespace TacticForge.Unity3D
                 ball.position = BallPositionFor(ballOwner);
                 passesInCurrentPossession = 0;
                 possessionPassLimit = Random.Range(3, 6);
+                lastActionLabel = "POSSESSION TURNOVER";
                 ResetTeamShape(homePossession ? awayTeam : homeTeam);
             }
             nextPassTime = Time.time + Random.Range(2.2f, 3.8f);
