@@ -1861,26 +1861,6 @@ assert(awayCornerProbe._tfRestart.spot.x < awayCornerProbe.padX + awayCornerProb
 verifyCornerPlayerSpacing(awayCornerProbe, 'away', 'Away lower far-post corner');
 
 
-const shortCornerProbe = new Engine({
-  width: 1050, height: 500,
-  homePlayers: team('Short Corner Home', 78),
-  awayPlayers: team('Short Corner Away', 74)
-});
-shortCornerProbe.tactics.home.instructions = {
-  attack: { cornerRoutine: 'short' }
-};
-const shortCornerTaker = shortCornerProbe.players.find((player) =>
-  player.side === 'home' && player.role === 'LW');
-assert.equal(shortCornerProbe.awardRestart('corner', 'home', {
-  x: shortCornerProbe.padX + shortCornerProbe.pitchWidth - 8,
-  y: shortCornerProbe.padY + shortCornerProbe.pitchHeight - 8
-}, shortCornerTaker.id), true, 'A lower-side short corner must be awarded.');
-assert.equal(shortCornerProbe._tfRestart.cornerPlan.routine, 'short',
-  'The configured short corner routine must be respected.');
-assert(shortCornerProbe._tfRestart.cornerPlan.shortTarget._tfCornerSetPieceTarget,
-  'The short-corner receiver must have a dedicated short-pass target.');
-verifyCornerPlayerSpacing(shortCornerProbe, 'home', 'Home lower short corner');
-
 const deliveryProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Delivery Home', 78),
@@ -2091,6 +2071,7 @@ assert.equal(shortCornerProbe.awardRestart('corner','home',{
   x:shortCornerProbe.padX+shortCornerProbe.pitchWidth-8,
   y:shortCornerProbe.padY+shortCornerProbe.pitchHeight-8
 },shortTaker.id),true,'A short-corner routine must be awardable.');
+verifyCornerPlayerSpacing(shortCornerProbe, 'home', 'Existing home short-corner routine');
 assert.equal(shortCornerProbe._tfRestart.cornerPlan.routine,'short',
   'The configured short corner routine must be used.');
 assert.equal(shortCornerProbe.performCornerRestart(shortCornerProbe._tfRestart,shortTaker),true,
