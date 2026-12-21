@@ -1765,6 +1765,39 @@ assert.equal(typeof Engine.prototype.performCornerRestart, 'function',
 assert.equal(typeof Engine.prototype.resolveCornerArrival, 'function',
   'Corner arrivals must resolve through a dedicated aerial duel.');
 
+function verifyCornerPlayerSpacing(probe, attackingSide, label) {
+  const plan = probe._tfRestart && probe._tfRestart.cornerPlan;
+  assert(plan, label + ': a corner routine plan must exist.');
+  assert(plan.minPlayerSpacing >= 28 && plan.minPlayerSpacing <= 34,
+    label + ': the routine must publish a visible minimum player spacing.');
+  const positioned = probe.players.filter((player) => player._tfCornerSetPieceTarget);
+  assert.equal(positioned.length, probe.players.length - 1,
+    label + ': every outfield player and the defending goalkeeper must receive a set-piece target.');
+  const ids = new Set(positioned.map((player) => player.id));
+  assert.equal(ids.size, positioned.length,
+    label + ': each set-piece target must belong to a different player.');
+  for (let i = 0; i < positioned.length; i += 1) {
+    const player = positioned[i];
+    assert(player.x >= probe.padX + 18 && player.x <= probe.padX + probe.pitchWidth - 18,
+      label + ': every player target must remain inside the pitch width.');
+    assert(player.y >= probe.padY + 18 && player.y <= probe.padY + probe.pitchHeight - 18,
+      label + ': every player target must remain inside the pitch height.');
+    for (let j = i + 1; j < positioned.length; j += 1) {
+      const other = positioned[j];
+      const spacing = Math.hypot(player.x - other.x, player.y - other.y);
+      assert(spacing >= plan.minPlayerSpacing - 0.01,
+        label + ': players ' + player.name + ' and ' + other.name +
+        ' overlap at set-piece spacing ' + spacing.toFixed(1) + 'px.');
+    }
+  }
+  assert(plan.attackers.every((player) => !!player._tfCornerSetPieceTarget),
+    label + ': all attacking outfield players must have individual targets.');
+  assert(plan.defenders.every((player) => !!player._tfCornerSetPieceTarget),
+    label + ': all defending outfield players must have individual marking targets.');
+  assert.equal(plan.side, attackingSide,
+    label + ': the attacking side must be retained by the corner plan.');
+}
+
 const cornerProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Corner Home', 78),
@@ -1805,6 +1838,7 @@ assert(cornerAerialTarget.x >= cornerProbe.padX + cornerProbe.pitchWidth * 0.75,
 assert(cornerProbe._tfRestart.cornerPlan.delivery === 'inswing' ||
   cornerProbe._tfRestart.cornerPlan.delivery === 'outswing',
   'The corner plan must select a defined delivery direction.');
+verifyCornerPlayerSpacing(cornerProbe, 'home', 'Home upper near-post corner');
 
 const awayCornerProbe = new Engine({
   width: 1050, height: 500,
@@ -1824,6 +1858,28 @@ assert.equal(awayCornerProbe._tfRestart.cornerPlan.delivery, 'inswing',
   'The configured inswing delivery must be respected.');
 assert(awayCornerProbe._tfRestart.spot.x < awayCornerProbe.padX + awayCornerProbe.pitchWidth * 0.12,
   'The away corner must be placed at the mirrored attacking goal line.');
+verifyCornerPlayerSpacing(awayCornerProbe, 'away', 'Away lower far-post corner');
+
+
+const shortCornerProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Short Corner Home', 78),
+  awayPlayers: team('Short Corner Away', 74)
+});
+shortCornerProbe.tactics.home.instructions = {
+  attack: { cornerRoutine: 'short' }
+};
+const shortCornerTaker = shortCornerProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'LW');
+assert.equal(shortCornerProbe.awardRestart('corner', 'home', {
+  x: shortCornerProbe.padX + shortCornerProbe.pitchWidth - 8,
+  y: shortCornerProbe.padY + shortCornerProbe.pitchHeight - 8
+}, shortCornerTaker.id), true, 'A lower-side short corner must be awarded.');
+assert.equal(shortCornerProbe._tfRestart.cornerPlan.routine, 'short',
+  'The configured short corner routine must be respected.');
+assert(shortCornerProbe._tfRestart.cornerPlan.shortTarget._tfCornerSetPieceTarget,
+  'The short-corner receiver must have a dedicated short-pass target.');
+verifyCornerPlayerSpacing(shortCornerProbe, 'home', 'Home lower short corner');
 
 const deliveryProbe = new Engine({
   width: 1050, height: 500,
@@ -1850,6 +1906,7 @@ assert(deliveryProbe.ball.arcHeight >= 27,
   'A direct corner delivery must use an aerial flight arc.');
 assert(deliveryProbe._tfCornerRoutineActive,
   'The attacking and defending set-piece shape must remain active during the cross.');
+verifyCornerPlayerSpacing(deliveryProbe, 'home', 'Home corner during live delivery');
 
 const liveCornerProbe = new Engine({
   width: 1050, height: 500,

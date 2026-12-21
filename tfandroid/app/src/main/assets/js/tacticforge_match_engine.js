@@ -3727,8 +3727,32 @@
     var side = plan.side;
     var direction = plan.direction;
     var goal = this.getGoalCenter(side);
+    var midY = this.padY + this.pitchHeight / 2;
+    var minPlayerSpacing = Math.max(28, Math.min(34, this.pitchHeight * 0.066));
+    var occupied = [];
+    var attackingPositions = [];
+    var defendingPositions = [];
+
+    // A set-piece routine owns every target until the delivery resolves. Clear
+    // stale assignments first so a second corner cannot inherit the previous shape.
+    this.players.forEach(function (player) {
+      player._tfCornerSetPieceTarget = null;
+    });
+
+    function distanceBetween(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function isClear(point, minimumDistance) {
+      var required = Number(minimumDistance) || minPlayerSpacing;
+      for (var i = 0; i < occupied.length; i += 1) {
+        if (distanceBetween(point, occupied[i]) < required) return false;
+      }
+      return true;
+    }
+
     function place(player, point) {
-      if (!player || !point) return;
+      if (!player || !point) return false;
       var x = clamp(point.x, self.padX + 18, self.padX + self.pitchWidth - 18);
       var y = clamp(point.y, self.padY + 18, self.padY + self.pitchHeight - 18);
       player.x = x;
@@ -3736,50 +3760,176 @@
       player.targetX = x;
       player.targetY = y;
       player._tfCornerSetPieceTarget = { x: x, y: y };
+      occupied.push({ x: x, y: y, player: player });
+      return true;
     }
-    place(taker, spot);
-    var target = plan.targetPoint;
-    var nearY = plan.cornerSide === "upper"
-      ? this.height / 2 - this.goalHalfHeight * 1.05
-      : this.height / 2 + this.goalHalfHeight * 1.05;
-    var farY = this.height / 2 * 2 - nearY;
-    var attackingSlots = [
-      target,
-      { x: goal.x - direction * this.pitchWidth * 0.075, y: nearY },
-      { x: goal.x - direction * this.pitchWidth * 0.145, y: farY },
-      { x: goal.x - direction * this.pitchWidth * 0.135, y: this.height / 2 },
-      { x: goal.x - direction * this.pitchWidth * 0.245, y: this.height / 2 - this.pitchHeight * 0.12 },
-      { x: goal.x - direction * this.pitchWidth * 0.245, y: this.height / 2 + this.pitchHeight * 0.12 },
-      { x: goal.x - direction * this.pitchWidth * 0.30, y: this.height / 2 }
-    ];
-    var attackerIndex = 0;
-    plan.attackers.forEach(function (player) {
-      var slot = player.id === (plan.shortTarget && plan.shortTarget.id) && plan.routine === "short"
-        ? plan.shortPoint : attackingSlots[Math.min(attackerIndex++, attackingSlots.length - 1)];
-      place(player, slot);
-    });
-    var defendingGoal = this.getOwnGoalCenter(tfRulesOtherSide(side));
-    plan.defenders.forEach(function (player, index) {
-      var marked = plan.attackers[index] || plan.attackers[plan.attackers.length - 1];
-      var point = marked && marked._tfCornerSetPieceTarget
-        ? marked._tfCornerSetPieceTarget
-        : { x: target.x, y: target.y };
-      place(player, {
-        x: point.x + direction * 16,
-        y: point.y + (index % 2 === 0 ? -9 : 9)
+
+    function createSlotGrid(depthFractions, lateralFractions, rowStagger) {
+      var slots = [];
+      depthFractions.forEach(function (depth, rowIndex) {
+        lateralFractions.forEach(function (lateral) {
+          var stagger = rowIndex % 2 === 0 ? 0 : rowStagger;
+          slots.push({
+            x: clamp(
+              goal.x - direction * self.pitchWidth * depth,
+              self.padX + 24,
+              self.padX + self.pitchWidth - 24
+            ),
+            y: clamp(
+              midY + self.pitchHeight * lateral + stagger,
+              self.padY + 24,
+              self.padY + self.pitchHeight - 24
+            ),
+            row: rowIndex
+          });
+        });
       });
-    });
+      return slots;
+    }
+
+    // The goalkeeper and corner taker are fixed reference points. All other
+    // players must receive a target at least one visible token-width away.
+    place(taker, spot);
+    var defendingGoal = this.getOwnGoalCenter(tfRulesOtherSide(side));
     var keeper = this.players.find(function (player) {
       return player.side !== side && player.role === "GK";
     });
     if (keeper) {
       place(keeper, {
         x: defendingGoal.x + (side === "home" ? 1 : -1) * 18,
-        y: this.height / 2
+        y: midY
       });
     }
+
+    var target = plan.targetPoint;
+    var shortTarget = plan.shortTarget;
+    if (plan.routine === "short" && shortTarget && plan.shortPoint) {
+      place(shortTarget, plan.shortPoint);
+    } else if (plan.primaryTarget) {
+      place(plan.primaryTarget, target);
+    }
+
+    // Five lanes across the penalty area and several staggered depth lines
+    // replace the old seven fixed positions. The third and later lines are
+    // deliberate reserve-ball / edge-of-box positions, not duplicate fallbacks.
+    var attackingSlots = createSlotGrid(
+      [0.065, 0.145, 0.225, 0.305, 0.385],
+      [-0.20, -0.10, 0, 0.10, 0.20],
+      this.pitchHeight * 0.035
+    );
+    plan.attackers.forEach(function (player) {
+      if (!player || player._tfCornerSetPieceTarget) return;
+      var slot = null;
+      for (var i = 0; i < attackingSlots.length; i += 1) {
+        if (isClear(attackingSlots[i])) {
+          slot = attackingSlots[i];
+          break;
+        }
+      }
+      if (!slot) {
+        // Extremely narrow custom pitches still get a deterministic fallback
+        // grid with more lateral lanes rather than stacking players on one point.
+        var fallbackSlots = createSlotGrid(
+          [0.42, 0.48, 0.54, 0.60],
+          [-0.30, -0.225, -0.15, -0.075, 0, 0.075, 0.15, 0.225, 0.30],
+          self.pitchHeight * 0.025
+        );
+        for (var fallbackIndex = 0; fallbackIndex < fallbackSlots.length; fallbackIndex += 1) {
+          if (isClear(fallbackSlots[fallbackIndex])) {
+            slot = fallbackSlots[fallbackIndex];
+            break;
+          }
+        }
+      }
+      if (slot && place(player, slot)) {
+        attackingPositions.push({ x: player.x, y: player.y, player: player });
+      }
+    });
+    if (plan.primaryTarget && plan.primaryTarget._tfCornerSetPieceTarget &&
+        !attackingPositions.some(function (entry) { return entry.player === plan.primaryTarget; })) {
+      attackingPositions.unshift({
+        x: plan.primaryTarget.x,
+        y: plan.primaryTarget.y,
+        player: plan.primaryTarget
+      });
+    }
+    if (plan.routine === "short" && shortTarget && shortTarget._tfCornerSetPieceTarget &&
+        !attackingPositions.some(function (entry) { return entry.player === shortTarget; })) {
+      attackingPositions.unshift({ x: shortTarget.x, y: shortTarget.y, player: shortTarget });
+    }
+
+    // Defenders use a finer, interleaved grid. Candidate points are ranked by
+    // distance to the nearest attacker, then rejected if they would overlap any
+    // already-positioned attacker, goalkeeper, taker or defender.
+    var defendingSlots = createSlotGrid(
+      [0.105, 0.185, 0.265, 0.345, 0.425],
+      [-0.24, -0.16, -0.08, 0, 0.08, 0.16, 0.24],
+      this.pitchHeight * 0.04
+    );
+    var rowLimit = Math.max(4, Math.ceil(plan.defenders.length / 2));
+    var defendersPlaced = 0;
+    for (var row = 0; row < 5 && defendersPlaced < plan.defenders.length; row += 1) {
+      var rowCandidates = defendingSlots.filter(function (candidate) {
+        return candidate.row === row;
+      }).map(function (candidate) {
+        var nearest = Infinity;
+        attackingPositions.forEach(function (attacker) {
+          nearest = Math.min(nearest, distanceBetween(candidate, attacker));
+        });
+        return { point: candidate, nearestAttacker: nearest };
+      }).sort(function (a, b) {
+        return a.nearestAttacker - b.nearestAttacker;
+      });
+      var placedInRow = 0;
+      for (var candidateIndex = 0;
+           candidateIndex < rowCandidates.length &&
+           placedInRow < rowLimit &&
+           defendersPlaced < plan.defenders.length;
+           candidateIndex += 1) {
+        var candidate = rowCandidates[candidateIndex].point;
+        if (!isClear(candidate)) continue;
+        var defender = plan.defenders[defendersPlaced];
+        if (place(defender, candidate)) {
+          defendingPositions.push({ x: defender.x, y: defender.y, player: defender });
+          defendersPlaced += 1;
+          placedInRow += 1;
+        }
+      }
+    }
+
+    // Keep an emergency fallback for unusual custom team sizes. It searches
+    // progressively deeper rows and never reuses a coordinate.
+    if (defendersPlaced < plan.defenders.length) {
+      var emergencySlots = createSlotGrid(
+        [0.49, 0.55, 0.61, 0.67, 0.73],
+        [-0.30, -0.225, -0.15, -0.075, 0, 0.075, 0.15, 0.225, 0.30],
+        this.pitchHeight * 0.025
+      );
+      for (var emergencyIndex = 0;
+           emergencyIndex < emergencySlots.length &&
+           defendersPlaced < plan.defenders.length;
+           emergencyIndex += 1) {
+        var emergencyPoint = emergencySlots[emergencyIndex];
+        if (!isClear(emergencyPoint)) continue;
+        var emergencyDefender = plan.defenders[defendersPlaced];
+        if (place(emergencyDefender, emergencyPoint)) {
+          defendingPositions.push({
+            x: emergencyDefender.x,
+            y: emergencyDefender.y,
+            player: emergencyDefender
+          });
+          defendersPlaced += 1;
+        }
+      }
+    }
+
     plan.attackingSlots = attackingSlots;
-    return true;
+    plan.defendingSlots = defendingSlots;
+    plan.attackingPositions = attackingPositions;
+    plan.defendingPositions = defendingPositions;
+    plan.minPlayerSpacing = minPlayerSpacing;
+    return defendersPlaced === plan.defenders.length &&
+      plan.attackers.every(function (player) { return !!player._tfCornerSetPieceTarget; });
   };
 
   MatchEngine.prototype.performCornerRestart = function (restart, taker) {
