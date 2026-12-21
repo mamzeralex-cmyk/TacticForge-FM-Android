@@ -110,10 +110,10 @@ namespace TacticForge.Unity3D
             // the screen, like a televised football match. Pan gently along that axis.
             if (broadcastCamera != null && ball != null)
             {
-                float focusX = Mathf.Clamp(ball.position.x * 0.08f, -2f, 2f);
-                float focusZ = Mathf.Clamp(ball.position.z * 0.10f, -5f, 5f);
+                float focusX = Mathf.Clamp(ball.position.x * 0.06f, -1.5f, 1.5f);
+                float focusZ = Mathf.Clamp(ball.position.z * 0.08f, -4f, 4f);
                 Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
-                Vector3 desiredPosition = new Vector3(88f + focusX, 64f, focusZ);
+                Vector3 desiredPosition = new Vector3(88f + focusX, 48f, focusZ);
                 broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
                     desiredPosition, 1.35f * Time.deltaTime);
                 broadcastCamera.LookAt(focusPoint);
@@ -122,14 +122,14 @@ namespace TacticForge.Unity3D
 
         private void CreateMaterials()
         {
-            grassMaterial = MakeMaterial(new Color(0.055f, 0.31f, 0.16f));
+            grassMaterial = MakeMaterial(new Color(0.065f, 0.34f, 0.17f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
             homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
             awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
             skinMaterial = MakeMaterial(new Color(0.82f, 0.63f, 0.48f));
             ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
-            standMaterial = MakeMaterial(new Color(0.12f, 0.15f, 0.22f));
+            standMaterial = MakeMaterial(new Color(0.16f, 0.20f, 0.29f));
         }
 
         private Material MakeMaterial(Color color)
@@ -217,14 +217,14 @@ namespace TacticForge.Unity3D
                 new Vector3(PitchWidth / 10f, 1f, PitchLength / 10f), grassMaterial);
 
             // Alternating mow bands make the pitch readable from a distant TV camera.
-            Material alternateGrass = MakeMaterial(new Color(0.075f, 0.36f, 0.19f));
+            Material alternateGrass = MakeMaterial(new Color(0.095f, 0.43f, 0.22f));
             const int stripeCount = 10;
             float stripeLength = PitchLength / stripeCount;
             for (int i = 0; i < stripeCount; i++)
             {
                 MakePrimitive(PrimitiveType.Cube, "Pitch Mow Stripe " + i,
-                    new Vector3(0f, 0.018f, -PitchLength * 0.5f + stripeLength * (i + 0.5f)),
-                    new Vector3(PitchWidth, 0.02f, stripeLength + 0.015f),
+                    new Vector3(0f, 0.03f, -PitchLength * 0.5f + stripeLength * (i + 0.5f)),
+                    new Vector3(PitchWidth, 0.03f, stripeLength + 0.015f),
                     i % 2 == 0 ? grassMaterial : alternateGrass);
             }
 
@@ -257,11 +257,12 @@ namespace TacticForge.Unity3D
 
         private void CreateLine(string lineName, Vector3 center, Vector3 size, Material material)
         {
-            // Keep painted markings readable at the wider full-pitch broadcast framing.
+            // Raised, brighter markings remain visible above the mowing bands on mobile.
             Vector3 visibleSize = size;
-            if (visibleSize.x <= 0.2f) visibleSize.x = Mathf.Max(visibleSize.x, 0.16f);
-            if (visibleSize.z <= 0.2f) visibleSize.z = Mathf.Max(visibleSize.z, 0.16f);
-            if (visibleSize.y <= 0.06f) visibleSize.y = 0.045f;
+            if (visibleSize.x <= 0.30f) visibleSize.x = 0.24f;
+            if (visibleSize.z <= 0.30f) visibleSize.z = 0.24f;
+            visibleSize.y = 0.065f;
+            center.y = Mathf.Max(center.y, 0.065f);
             MakePrimitive(PrimitiveType.Cube, lineName, center, visibleSize, material);
         }
 
@@ -276,8 +277,9 @@ namespace TacticForge.Unity3D
                 Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
                 Vector3 midpoint = (p0 + p1) * 0.5f;
                 Vector3 delta = p1 - p0;
+                midpoint.y = Mathf.Max(midpoint.y, 0.07f);
                 GameObject segment = MakePrimitive(PrimitiveType.Cube, ringName + " Segment " + i,
-                    midpoint, new Vector3(width, 0.035f, delta.magnitude + 0.04f), material);
+                    midpoint, new Vector3(Mathf.Max(width, 0.22f), 0.06f, delta.magnitude + 0.05f), material);
                 segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
             }
         }
@@ -318,8 +320,9 @@ namespace TacticForge.Unity3D
                 Vector3 midpoint = (p0 + p1) * 0.5f;
                 if (sign * (midpoint.z - center.z) >= -5.5f) continue;
                 Vector3 delta = p1 - p0;
+                midpoint.y = 0.07f;
                 GameObject segment = MakePrimitive(PrimitiveType.Cube, "Penalty D Arc",
-                    midpoint, new Vector3(0.16f, 0.045f, delta.magnitude + 0.025f), lineMaterial);
+                    midpoint, new Vector3(0.22f, 0.06f, delta.magnitude + 0.04f), lineMaterial);
                 segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
             }
         }
@@ -349,8 +352,10 @@ namespace TacticForge.Unity3D
                 Vector3 p0 = corner + new Vector3(Mathf.Cos(a) * 1f, 0f, Mathf.Sin(a) * 1f);
                 Vector3 p1 = corner + new Vector3(Mathf.Cos(b) * 1f, 0f, Mathf.Sin(b) * 1f);
                 Vector3 d = p1 - p0;
+                Vector3 midpoint = (p0 + p1) * 0.5f;
+                midpoint.y = 0.07f;
                 GameObject piece = MakePrimitive(PrimitiveType.Cube, "Corner Arc",
-                    (p0 + p1) * 0.5f, new Vector3(0.08f, 0.03f, d.magnitude + 0.03f), lineMaterial);
+                    midpoint, new Vector3(0.18f, 0.06f, d.magnitude + 0.04f), lineMaterial);
                 piece.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
             }
         }
@@ -410,34 +415,51 @@ namespace TacticForge.Unity3D
         {
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
-            // A modest visual scale-up keeps players distinguishable on phone screens
-            // without changing their tactical movement coordinates.
-            root.transform.localScale = Vector3.one * 1.16f;
+            // Slightly larger broadcast-scale silhouettes make every player readable
+            // without changing the tactical coordinates used by the match simulation.
+            root.transform.localScale = Vector3.one * 1.35f;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
             GameObject body = MakePrimitive(PrimitiveType.Capsule, "Shirt and Body",
-                position + Vector3.up * 1.0f, new Vector3(0.62f, 0.88f, 0.62f), shirt, root.transform);
+                position + Vector3.up * 1.0f, new Vector3(0.76f, 0.92f, 0.68f), shirt, root.transform);
             body.transform.localPosition = new Vector3(0f, 1.0f, 0f);
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                position + Vector3.up * 1.95f, new Vector3(0.34f, 0.34f, 0.34f), skinMaterial, root.transform);
-            head.transform.localPosition = new Vector3(0f, 1.92f, 0f);
+                position + Vector3.up * 1.95f, new Vector3(0.42f, 0.42f, 0.42f), skinMaterial, root.transform);
+            head.transform.localPosition = new Vector3(0f, 1.96f, 0f);
 
             Material numberTrim = isHome ? lineMaterial : darkMaterial;
             MakePrimitive(PrimitiveType.Cube, "Shorts", position + Vector3.up * 0.43f,
-                new Vector3(0.55f, 0.34f, 0.58f), numberTrim, root.transform)
+                new Vector3(0.64f, 0.36f, 0.66f), numberTrim, root.transform)
                 .transform.localPosition = new Vector3(0f, 0.43f, 0f);
 
+            // Arms are separate shirt-coloured capsules so the players read as footballers,
+            // not flat coloured dots, from the elevated TV camera.
+            GameObject leftArm = MakePrimitive(PrimitiveType.Capsule, "Left Arm", Vector3.zero,
+                new Vector3(0.22f, 0.58f, 0.22f), shirt, root.transform);
+            leftArm.transform.localPosition = new Vector3(-0.49f, 1.20f, 0f);
+            leftArm.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            GameObject rightArm = MakePrimitive(PrimitiveType.Capsule, "Right Arm", Vector3.zero,
+                new Vector3(0.22f, 0.58f, 0.22f), shirt, root.transform);
+            rightArm.transform.localPosition = new Vector3(0.49f, 1.20f, 0f);
+            rightArm.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+
             Transform leftLeg = CreatePivot(root.transform, "Left Leg Pivot",
-                new Vector3(-0.18f, 0.54f, 0f));
+                new Vector3(-0.20f, 0.54f, 0f));
             Transform rightLeg = CreatePivot(root.transform, "Right Leg Pivot",
-                new Vector3(0.18f, 0.54f, 0f));
+                new Vector3(0.20f, 0.54f, 0f));
             MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
-                new Vector3(0.18f, 0.30f, 0.18f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.28f, 0f);
+                new Vector3(0.22f, 0.34f, 0.22f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.27f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
-                new Vector3(0.18f, 0.30f, 0.18f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.28f, 0f);
+                new Vector3(0.22f, 0.34f, 0.22f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.27f, 0f);
+            MakePrimitive(PrimitiveType.Cube, "Left Boot", Vector3.zero,
+                new Vector3(0.30f, 0.16f, 0.42f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.51f, 0.10f);
+            MakePrimitive(PrimitiveType.Cube, "Right Boot", Vector3.zero,
+                new Vector3(0.30f, 0.16f, 0.42f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.51f, 0.10f);
             agent.ConfigureLegAnimation(leftLeg, rightLeg);
 
             return agent;
@@ -493,14 +515,14 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            camera.fieldOfView = 42f;
+            camera.fieldOfView = 36f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
             camera.allowMSAA = false;
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
-            broadcastCamera.position = new Vector3(88f, 64f, 0f);
+            broadcastCamera.position = new Vector3(88f, 48f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
