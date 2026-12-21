@@ -564,7 +564,6 @@ class TacticForgeCareerStorageInstrumentedTest {{
             activity != null && webView != null
         )
         return Pair(activity!!, webView!!)
-    }
     }}
 
     private fun evaluateOrNull(
