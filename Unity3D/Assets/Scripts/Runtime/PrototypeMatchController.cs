@@ -396,21 +396,22 @@ namespace TacticForge.Unity3D
                 new Vector3(7.45f, postWidth, postWidth), lineMaterial);
 
             // Wire-style net geometry stays readable instead of looking like a solid white box.
+            float netDepth = Mathf.Abs(goalDepth);
             float backZ = z + goalDepth;
             MakePrimitive(PrimitiveType.Cube, "Goal Net Back Top", new Vector3(0f, postHeight, backZ),
                 new Vector3(7.3f, 0.08f, 0.08f), lineMaterial);
             MakePrimitive(PrimitiveType.Cube, "Goal Net Side Top Left",
                 new Vector3(-3.66f, postHeight, z + goalDepth * 0.5f),
-                new Vector3(0.08f, 0.08f, 5f), lineMaterial);
+                new Vector3(0.08f, 0.08f, netDepth), lineMaterial);
             MakePrimitive(PrimitiveType.Cube, "Goal Net Side Top Right",
                 new Vector3(3.66f, postHeight, z + goalDepth * 0.5f),
-                new Vector3(0.08f, 0.08f, 5f), lineMaterial);
+                new Vector3(0.08f, 0.08f, netDepth), lineMaterial);
             MakePrimitive(PrimitiveType.Cube, "Goal Net Side Left",
                 new Vector3(-3.66f, postHeight * 0.5f, z + goalDepth * 0.5f),
-                new Vector3(0.06f, postHeight, 5f), lineMaterial);
+                new Vector3(0.06f, postHeight, netDepth), lineMaterial);
             MakePrimitive(PrimitiveType.Cube, "Goal Net Side Right",
                 new Vector3(3.66f, postHeight * 0.5f, z + goalDepth * 0.5f),
-                new Vector3(0.06f, postHeight, 5f), lineMaterial);
+                new Vector3(0.06f, postHeight, netDepth), lineMaterial);
 
             for (int row = 1; row <= 3; row++)
             {
@@ -460,15 +461,15 @@ namespace TacticForge.Unity3D
             root.transform.position = position;
             // Slightly larger broadcast-scale silhouettes make every player readable
             // without changing the tactical coordinates used by the match simulation.
-            root.transform.localScale = Vector3.one * 1.35f;
+            root.transform.localScale = Vector3.one * 1.50f;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
             GameObject body = MakePrimitive(PrimitiveType.Capsule, "Shirt and Body",
-                position + Vector3.up * 1.0f, new Vector3(0.76f, 0.92f, 0.68f), shirt, root.transform);
+                position + Vector3.up * 1.0f, new Vector3(0.82f, 0.96f, 0.72f), shirt, root.transform);
             body.transform.localPosition = new Vector3(0f, 1.0f, 0f);
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                position + Vector3.up * 1.95f, new Vector3(0.42f, 0.42f, 0.42f), skinMaterial, root.transform);
+                position + Vector3.up * 1.95f, new Vector3(0.44f, 0.44f, 0.44f), skinMaterial, root.transform);
             head.transform.localPosition = new Vector3(0f, 1.96f, 0f);
 
             Material numberTrim = isHome ? lineMaterial : darkMaterial;
@@ -479,7 +480,7 @@ namespace TacticForge.Unity3D
             // Arms are separate shirt-coloured capsules so the players read as footballers,
             // not flat coloured dots, from the elevated TV camera.
             GameObject leftArm = MakePrimitive(PrimitiveType.Capsule, "Left Arm", Vector3.zero,
-                new Vector3(0.22f, 0.58f, 0.22f), shirt, root.transform);
+                new Vector3(0.24f, 0.62f, 0.24f), shirt, root.transform);
             leftArm.transform.localPosition = new Vector3(-0.49f, 1.20f, 0f);
             leftArm.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
             GameObject rightArm = MakePrimitive(PrimitiveType.Capsule, "Right Arm", Vector3.zero,
