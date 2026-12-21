@@ -42,32 +42,48 @@ namespace TacticForge.Unity3D
         private GUIStyle hudBoxStyle;
         private GUIStyle hudTextStyle;
         private GUIStyle hudClockStyle;
+        private string startupError;
 
         private void Start()
         {
-            Application.targetFrameRate = 60;
-            QualitySettings.vSyncCount = 0;
-            QualitySettings.shadowDistance = 32f;
-            QualitySettings.shadows = ShadowQuality.HardOnly;
-            QualitySettings.shadowResolution = ShadowResolution.Low;
-            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            try
+            {
+                Application.targetFrameRate = 60;
+                QualitySettings.vSyncCount = 0;
+                QualitySettings.shadowDistance = 24f;
+                QualitySettings.shadows = ShadowQuality.Disable;
+                Screen.orientation = ScreenOrientation.LandscapeLeft;
 
-            CreateMaterials();
-            staticGeometryRoot = new GameObject("Static Stadium Geometry").transform;
-            useStaticGeometryRoot = true;
-            BuildStadium();
-            BuildPitch();
-            BuildGoals();
-            useStaticGeometryRoot = false;
-            StaticBatchingUtility.Combine(staticGeometryRoot.gameObject);
-            BuildTeams();
-            BuildBall();
-            BuildLighting();
-            BuildBroadcastCamera();
+                RenderSettings.fog = false;
+                RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.62f);
 
-            ballOwner = homeTeam[9];
-            ball.position = BallPositionFor(ballOwner);
-            nextPassTime = Time.time + 2.5f;
+                CreateMaterials();
+                staticGeometryRoot = new GameObject("Static Stadium Geometry").transform;
+                useStaticGeometryRoot = true;
+                BuildStadium();
+                BuildPitch();
+                BuildGoals();
+                useStaticGeometryRoot = false;
+
+                // Runtime-created primitives are not marked Static. Avoid combining them
+                // into a static batch on mobile; leave their renderers independently visible.
+                BuildTeams();
+                BuildBall();
+                BuildLighting();
+                BuildBroadcastCamera();
+
+                ballOwner = homeTeam[9];
+                ball.position = BallPositionFor(ballOwner);
+                nextPassTime = Time.time + 2.5f;
+
+                Debug.Log("[TF3D] Match scene initialized: pitch, goals, 22 players, ball and broadcast camera.");
+            }
+            catch (System.Exception exception)
+            {
+                startupError = exception.GetType().Name + ": " + exception.Message;
+                lastActionLabel = "SCENE INIT ERROR";
+                Debug.LogError("[TF3D] Runtime scene initialization failed: " + exception);
+            }
         }
 
         private void Update()
@@ -85,7 +101,7 @@ namespace TacticForge.Unity3D
             {
                 float focusX = Mathf.Clamp(ball.position.x * 0.24f, -10f, 10f);
                 float focusZ = Mathf.Clamp(ball.position.z * 0.20f, -18f, 18f);
-                Vector3 desiredPosition = new Vector3(focusX, 74f, -98f + focusZ);
+                Vector3 desiredPosition = new Vector3(focusX, 90f, -100f + focusZ);
                 broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
                     desiredPosition, 1.6f * Time.deltaTime);
                 broadcastCamera.LookAt(new Vector3(focusX, 0f, focusZ));
@@ -106,10 +122,18 @@ namespace TacticForge.Unity3D
 
         private Material MakeMaterial(Color color)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            // Use an unlit mobile-safe shader first. The prototype uses flat colours,
+            // so it must remain visible even if a device has no URP renderer configured.
+            Shader shader = Shader.Find("Unlit/Color");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Standard");
+            if (shader == null)
+                throw new System.Exception("No supported built-in or URP shader was found for match materials.");
+
             Material material = new Material(shader);
             material.color = color;
+            material.enableInstancing = true;
             return material;
         }
 
@@ -385,13 +409,22 @@ namespace TacticForge.Unity3D
             GameObject cameraObject = new GameObject("TV Broadcast Camera");
             Camera camera = cameraObject.AddComponent<Camera>();
             cameraObject.tag = "MainCamera";
-            camera.fieldOfView = 47f;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 250f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.035f, 0.045f, 0.060f);
+            camera.cullingMask = ~0;
+            camera.targetDisplay = 0;
+            camera.rect = new Rect(0f, 0f, 1f, 1f);
+            camera.depth = 0f;
+            camera.useOcclusionCulling = false;
+            camera.renderingPath = RenderingPath.Forward;
+            camera.fieldOfView = 58f;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 400f;
             camera.allowHDR = false;
-            camera.allowMSAA = true;
+            camera.allowMSAA = false;
+            camera.enabled = true;
             broadcastCamera = cameraObject.transform;
-            broadcastCamera.position = new Vector3(0f, 74f, -98f);
+            broadcastCamera.position = new Vector3(0f, 90f, -100f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
@@ -436,6 +469,13 @@ namespace TacticForge.Unity3D
             GUI.Box(new Rect(barLeft, barTop, barWidth, barHeight), GUIContent.none, hudBoxStyle);
             GUI.Label(new Rect(barLeft + 12f, barTop + 4f, barWidth - 24f, barHeight - 8f),
                 lastActionLabel, hudTextStyle);
+
+            if (!string.IsNullOrEmpty(startupError))
+            {
+                GUI.Label(new Rect(Screen.width * 0.08f, Screen.height * 0.42f,
+                    Screen.width * 0.84f, Screen.height * 0.16f),
+                    "3D SCENE ERROR: " + startupError, hudTextStyle);
+            }
         }
 
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
