@@ -27,6 +27,7 @@ namespace TacticForge.Unity3D
         private Transform ball;
         private Transform broadcastCamera;
         private Transform staticGeometryRoot;
+        private bool useStaticGeometryRoot;
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
@@ -53,9 +54,11 @@ namespace TacticForge.Unity3D
 
             CreateMaterials();
             staticGeometryRoot = new GameObject("Static Stadium Geometry").transform;
+            useStaticGeometryRoot = true;
             BuildStadium();
             BuildPitch();
             BuildGoals();
+            useStaticGeometryRoot = false;
             StaticBatchingUtility.Combine(staticGeometryRoot.gameObject);
             BuildTeams();
             BuildBall();
@@ -113,12 +116,11 @@ namespace TacticForge.Unity3D
         private GameObject MakePrimitive(PrimitiveType type, string objectName, Vector3 position,
             Vector3 scale, Material material, Transform parent = null)
         {
-            if (parent == null && staticGeometryRoot != null)
+            if (parent == null && useStaticGeometryRoot)
                 parent = staticGeometryRoot;
 
             GameObject item = GameObject.CreatePrimitive(type);
             item.name = objectName;
-            item.isStatic = parent == staticGeometryRoot;
             item.transform.SetParent(parent, false);
             item.transform.position = position;
             item.transform.localScale = scale;
@@ -526,7 +528,6 @@ namespace TacticForge.Unity3D
         private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
         {
             List<PrototypeFootballerAgent> defendingTeam = homePossession ? awayTeam : homeTeam;
-            List<PrototypeFootballerAgent> attackingTeam = homePossession ? homeTeam : awayTeam;
             PrototypeFootballerAgent goalkeeper = defendingTeam[0];
 
             Vector3 start = BallPositionFor(shooter);
