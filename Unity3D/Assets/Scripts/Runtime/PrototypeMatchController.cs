@@ -110,8 +110,8 @@ namespace TacticForge.Unity3D
             // the screen, like a televised football match. Pan gently along that axis.
             if (broadcastCamera != null && ball != null)
             {
-                float focusX = Mathf.Clamp(ball.position.x * 0.14f, -4f, 4f);
-                float focusZ = Mathf.Clamp(ball.position.z * 0.22f, -20f, 20f);
+                float focusX = Mathf.Clamp(ball.position.x * 0.08f, -2f, 2f);
+                float focusZ = Mathf.Clamp(ball.position.z * 0.10f, -5f, 5f);
                 Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
                 Vector3 desiredPosition = new Vector3(88f + focusX, 64f, focusZ);
                 broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
@@ -257,7 +257,12 @@ namespace TacticForge.Unity3D
 
         private void CreateLine(string lineName, Vector3 center, Vector3 size, Material material)
         {
-            MakePrimitive(PrimitiveType.Cube, lineName, center, size, material);
+            // Keep painted markings readable at the wider full-pitch broadcast framing.
+            Vector3 visibleSize = size;
+            if (visibleSize.x <= 0.2f) visibleSize.x = Mathf.Max(visibleSize.x, 0.16f);
+            if (visibleSize.z <= 0.2f) visibleSize.z = Mathf.Max(visibleSize.z, 0.16f);
+            if (visibleSize.y <= 0.06f) visibleSize.y = 0.045f;
+            MakePrimitive(PrimitiveType.Cube, lineName, center, visibleSize, material);
         }
 
         private void CreateRing(string ringName, Vector3 center, float radius, float width, Material material)
@@ -287,7 +292,36 @@ namespace TacticForge.Unity3D
                 new Vector3(0.12f, 0.04f, 16.5f), lineMaterial);
             CreateLine("Penalty Area Right", new Vector3(20.15f, 0.04f, (z + innerZ) * 0.5f),
                 new Vector3(0.12f, 0.04f, 16.5f), lineMaterial);
-            CreateRing("Penalty Arc", new Vector3(0f, 0.045f, sign * 41.5f), 9.15f, 0.10f, lineMaterial);
+            CreatePenaltySpot(sign);
+            CreatePenaltyArc(sign);
+        }
+
+        private void CreatePenaltySpot(float sign)
+        {
+            MakePrimitive(PrimitiveType.Cylinder, "Penalty Spot",
+                new Vector3(0f, 0.065f, sign * 41.5f),
+                new Vector3(0.28f, 0.025f, 0.28f), lineMaterial);
+        }
+
+        private void CreatePenaltyArc(float sign)
+        {
+            // The D is painted only outside the penalty area, not as a full circle.
+            Vector3 center = new Vector3(0f, 0.05f, sign * 41.5f);
+            const int segments = 48;
+            const float radius = 9.15f;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = (i / (float)segments) * Mathf.PI * 2f;
+                float a1 = ((i + 1) / (float)segments) * Mathf.PI * 2f;
+                Vector3 p0 = center + new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
+                Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
+                Vector3 midpoint = (p0 + p1) * 0.5f;
+                if (sign * (midpoint.z - center.z) >= -5.5f) continue;
+                Vector3 delta = p1 - p0;
+                GameObject segment = MakePrimitive(PrimitiveType.Cube, "Penalty D Arc",
+                    midpoint, new Vector3(0.16f, 0.045f, delta.magnitude + 0.025f), lineMaterial);
+                segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
+            }
         }
 
         private void CreateGoalArea(float sign)
@@ -364,6 +398,11 @@ namespace TacticForge.Unity3D
                 Vector3 awayPosition = new Vector3(homeFormation[i].x, 0f, -homeFormation[i].z);
                 awayTeam.Add(CreatePlayer("AWAY", i + 1, awayPosition, awayMaterial, false));
             }
+
+            if (homeTeam.Count != 11 || awayTeam.Count != 11)
+                throw new System.InvalidOperationException(
+                    "A full match requires 11 players per team; home=" +
+                    homeTeam.Count + ", away=" + awayTeam.Count);
         }
 
         private PrototypeFootballerAgent CreatePlayer(string side, int number, Vector3 position,
@@ -454,7 +493,7 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            camera.fieldOfView = 32f;
+            camera.fieldOfView = 42f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
