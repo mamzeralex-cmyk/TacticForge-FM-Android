@@ -516,16 +516,15 @@ class TacticForgeCareerStorageInstrumentedTest {{
         // MainActivity while its task stays behind the launcher; then WebView progress reaches
         // 100 even though its view never attaches to a foreground window.
         val component = "${{context.packageName}}/${{MainActivity::class.java.name}}"
+        // Do not use am start -W: its wait-for-drawn timeout is ~10s on API 35,
+        // shorter than this WebView app's first cold start on a loaded emulator.
+        // Fire the launch request and let the strict RESUMED+attached checks below
+        // decide whether the production Activity actually reached the foreground.
         val startOutput = ParcelFileDescriptor.AutoCloseInputStream(
             instrumentation.uiAutomation.executeShellCommand(
-                "am start -W -n " + component + " -f 0x10008000"
+                "am start -n " + component + " -f 0x10008000"
             )
         ).bufferedReader().use {{ it.readText() }}
-        assertTrue(
-            "Android Activity Manager could not bring MainActivity to the foreground. Output: " + startOutput,
-            startOutput.contains("Status: ok")
-        )
-
         val deadline = SystemClock.elapsedRealtime() + 120000
         var activity: MainActivity? = null
         var webView: WebView? = null
@@ -560,7 +559,7 @@ class TacticForgeCareerStorageInstrumentedTest {{
         }}
         assertTrue(
             "Production MainActivity's WebView did not attach to the foreground window within 120 seconds. " +
-                "Last state: " + attachmentDiagnostics,
+                "Last state: " + attachmentDiagnostics + "; am start output: " + startOutput,
             activity != null && webView != null
         )
         return Pair(activity!!, webView!!)
