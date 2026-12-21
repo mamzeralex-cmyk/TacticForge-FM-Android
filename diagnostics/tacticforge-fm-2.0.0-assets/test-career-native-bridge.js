@@ -279,6 +279,15 @@ assert(sharedInstall >= 0 &&
   emulatorScript.includes('adb -s "$SERIAL" install -r -t "$apk_path"') &&
   emulatorScript.includes('"--no-streaming"'),
   "Both APKs must use the shared bounded, non-streaming adb install helper.");
+assert(emulatorScript.includes('if [[ "$argument" == "shell" ]]') &&
+  emulatorScript.includes('if [[ "$argument" == "install" && "$shell_seen" == "0" ]]'),
+  "The adb wrapper must not inject host adb flags into device-side pm install commands.");
+assert(emulatorScript.includes("INSTALL_FAILED_VERIFICATION_FAILURE") &&
+  emulatorScript.includes("Integrity verification timed out") &&
+  emulatorScript.includes("/data/local/tmp/tf-") &&
+  emulatorScript.includes('shell pm install -r -t "$device_apk"') &&
+  emulatorScript.includes("Local Package Manager fallback also failed"),
+  "An API 35 integrity-verifier timeout must retry the exact APK from local storage without skipping tests.");
 const productionInstall = emulatorScript.indexOf('install_apk "$APP_APK" "Production application"');
 const packageVerifierDisable = emulatorScript.indexOf('settings put global package_verifier_enable 0');
 const adbInstallVerifierDisable = emulatorScript.indexOf('settings put global verifier_verify_adb_installs 0');
