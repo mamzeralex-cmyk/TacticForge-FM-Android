@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Android;
+using UnityEngine;
 
 namespace TacticForge.Unity3D.Editor
 {
