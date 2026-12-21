@@ -1,3 +1,4 @@
 One-shot trigger for the standalone Unity 3D Android APK workflow.
 This file is intentionally separate from the 2D project and should not be edited for routine builds.
 License secret name corrected; trigger one controlled build.
+Use GameCI Android image version 4.0; trigger one controlled build.
