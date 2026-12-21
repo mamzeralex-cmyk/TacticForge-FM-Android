@@ -29,7 +29,10 @@ This is a first technical/visual milestone, not a finished football game:
 1. Landscape camera with a broadcast-style elevated angle.
 2. Correct pitch proportions, markings, and goals.
 3. Two visually distinct teams with 11 players each.
-4. Simple player movement, possession sequences, and passing patterns to test scale and camera readability.
-5. Android performance baseline before adding detailed player models, crowd animation, advanced lighting, and full tactical AI.
+4. Player movement with basic leg-cycle animation, forward-carrying passing patterns, and a soft-follow broadcast camera.
+5. Shot attempts, goalkeeper reactions, saves, misses, live score, and centre restarts after goals.
+6. Runtime static batching for the procedural pitch/stadium geometry to reduce rendering overhead on mobile.
+
+This remains a prototype: player motion is procedural rather than skeletal animation; there are no referees, substitutions, full match rules, crowd animation, or advanced tactical AI yet.
 
 No assets from third-party football games are included. Player and stadium geometry is generated from Unity primitives.
