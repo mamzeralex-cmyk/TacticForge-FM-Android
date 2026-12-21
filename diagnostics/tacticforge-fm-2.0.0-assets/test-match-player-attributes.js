@@ -117,4 +117,11 @@ for (const [engineField, careerField] of Object.entries(correctedMappings)) {
     "Both the managed XI and opponent XI builders must import " + careerField + "."
   );
 }
+assert(source.includes("var selectedSetPieces = selectedTacticalPlan && selectedTacticalPlan.setPieces"),
+  "The selected tactical-centre set-piece options must be read before the match starts.");
+assert(source.includes("homeSetPieces: selectedSetPieces,"),
+  "The initial managed match must receive the selected set-piece options.");
+assert.equal(source.split("setPieces: plan.setPieces || undefined").length - 1, 2,
+  "Both live tactical-application paths must pass updated set-piece options into the engine.");
+
 console.log("MATCH PLAYER ATTRIBUTE BRIDGE PASSED: managed XI and opponent XI import distinct player skills.");
