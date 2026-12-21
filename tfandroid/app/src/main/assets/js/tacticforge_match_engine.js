@@ -5138,7 +5138,7 @@
     var awareness = clamp((rawOffBall * 0.72 + rawDecisions * 0.28) / 100, 0.25, 1);
     var idealLead = player.role === "ST" ? 0.16 :
       ((player.role === "LW" || player.role === "RW" || player.role === "LM" || player.role === "RM")
-        ? 0.13 : (isMidfielderRole(player.role) ? 0.075 : 0.035));
+        ? 0.13 : (isMidfielderRole(player.role) ? 0.09 : 0.035));
 
     var choices = [
       { dx: 0, dy: 0 },
