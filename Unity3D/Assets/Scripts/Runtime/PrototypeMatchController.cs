@@ -1,0 +1,430 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TacticForge.Unity3D
+{
+    /// <summary>
+    /// Builds a lightweight, self-contained 3D football broadcast prototype at runtime.
+    /// Geometry is procedural so the first APK does not depend on licensed third-party assets.
+    /// </summary>
+    public sealed class PrototypeMatchController : MonoBehaviour
+    {
+        private const float PitchLength = 105f;
+        private const float PitchWidth = 68f;
+
+        private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
+        private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
+
+        private Material grassMaterial;
+        private Material lineMaterial;
+        private Material homeMaterial;
+        private Material awayMaterial;
+        private Material skinMaterial;
+        private Material ballMaterial;
+        private Material darkMaterial;
+        private Material standMaterial;
+        private Transform ball;
+        private PrototypeFootballerAgent ballOwner;
+        private bool homePossession = true;
+        private bool passInProgress;
+        private int attackPatternIndex;
+        private float nextPassTime;
+
+        private void Start()
+        {
+            Application.targetFrameRate = 60;
+            QualitySettings.vSyncCount = 0;
+            QualitySettings.shadowDistance = 65f;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+
+            CreateMaterials();
+            BuildStadium();
+            BuildPitch();
+            BuildGoals();
+            BuildTeams();
+            BuildBall();
+            BuildLighting();
+            BuildBroadcastCamera();
+
+            ballOwner = homeTeam[9];
+            ball.position = BallPositionFor(ballOwner);
+            nextPassTime = Time.time + 2.5f;
+        }
+
+        private void Update()
+        {
+            if (ballOwner != null && !passInProgress)
+            {
+                ball.position = BallPositionFor(ballOwner);
+                if (Time.time >= nextPassTime)
+                    StartCoroutine(PlayNextPass());
+            }
+        }
+
+        private void CreateMaterials()
+        {
+            grassMaterial = MakeMaterial(new Color(0.055f, 0.31f, 0.16f));
+            lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
+            homeMaterial = MakeMaterial(new Color(0.07f, 0.20f, 0.63f));
+            awayMaterial = MakeMaterial(new Color(0.72f, 0.10f, 0.12f));
+            skinMaterial = MakeMaterial(new Color(0.82f, 0.63f, 0.48f));
+            ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
+            darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
+            standMaterial = MakeMaterial(new Color(0.075f, 0.095f, 0.14f));
+        }
+
+        private Material MakeMaterial(Color color)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            Material material = new Material(shader);
+            material.color = color;
+            return material;
+        }
+
+        private GameObject MakePrimitive(PrimitiveType type, string objectName, Vector3 position,
+            Vector3 scale, Material material, Transform parent = null)
+        {
+            GameObject item = GameObject.CreatePrimitive(type);
+            item.name = objectName;
+            item.transform.SetParent(parent, false);
+            item.transform.position = position;
+            item.transform.localScale = scale;
+            Renderer renderer = item.GetComponent<Renderer>();
+            if (renderer != null) renderer.sharedMaterial = material;
+            Collider collider = item.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            return item;
+        }
+
+        private void BuildStadium()
+        {
+            MakePrimitive(PrimitiveType.Cube, "Stadium Ground", new Vector3(0f, -0.65f, 0f),
+                new Vector3(150f, 0.8f, 150f), darkMaterial);
+
+            // Simplified stands and roof bands: a readable stadium silhouette without a heavy crowd mesh.
+            MakePrimitive(PrimitiveType.Cube, "West Stand", new Vector3(-43f, 7f, 0f),
+                new Vector3(13f, 13f, 116f), standMaterial);
+            MakePrimitive(PrimitiveType.Cube, "East Stand", new Vector3(43f, 7f, 0f),
+                new Vector3(13f, 13f, 116f), standMaterial);
+            MakePrimitive(PrimitiveType.Cube, "North Stand", new Vector3(0f, 7f, 59f),
+                new Vector3(92f, 13f, 13f), standMaterial);
+            MakePrimitive(PrimitiveType.Cube, "South Stand", new Vector3(0f, 7f, -59f),
+                new Vector3(92f, 13f, 13f), standMaterial);
+
+            Material seatBlue = MakeMaterial(new Color(0.08f, 0.22f, 0.42f));
+            Material seatRed = MakeMaterial(new Color(0.39f, 0.09f, 0.13f));
+            for (int row = 0; row < 4; row++)
+            {
+                float y = 2.0f + row * 2.1f;
+                MakePrimitive(PrimitiveType.Cube, "West Stand Seating " + row,
+                    new Vector3(-43f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
+                    row % 2 == 0 ? seatBlue : seatRed);
+                MakePrimitive(PrimitiveType.Cube, "East Stand Seating " + row,
+                    new Vector3(43f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
+                    row % 2 == 0 ? seatRed : seatBlue);
+            }
+        }
+
+        private void BuildPitch()
+        {
+            MakePrimitive(PrimitiveType.Plane, "105 x 68 metre pitch", Vector3.zero,
+                new Vector3(PitchWidth / 10f, 1f, PitchLength / 10f), grassMaterial);
+
+            float halfW = PitchWidth * 0.5f;
+            float halfL = PitchLength * 0.5f;
+
+            CreateLine("Touchline West", new Vector3(-halfW, 0.035f, 0f),
+                new Vector3(0.12f, 0.035f, PitchLength), lineMaterial);
+            CreateLine("Touchline East", new Vector3(halfW, 0.035f, 0f),
+                new Vector3(0.12f, 0.035f, PitchLength), lineMaterial);
+            CreateLine("Goal Line South", new Vector3(0f, 0.035f, -halfL),
+                new Vector3(PitchWidth, 0.035f, 0.12f), lineMaterial);
+            CreateLine("Goal Line North", new Vector3(0f, 0.035f, halfL),
+                new Vector3(PitchWidth, 0.035f, 0.12f), lineMaterial);
+            CreateLine("Halfway Line", new Vector3(0f, 0.04f, 0f),
+                new Vector3(PitchWidth, 0.04f, 0.12f), lineMaterial);
+            CreateRing("Centre Circle", new Vector3(0f, 0.05f, 0f), 9.15f, 0.11f, lineMaterial);
+            MakePrimitive(PrimitiveType.Cylinder, "Centre Spot", new Vector3(0f, 0.055f, 0f),
+                new Vector3(0.20f, 0.025f, 0.20f), lineMaterial);
+
+            CreatePenaltyArea(-1f);
+            CreatePenaltyArea(1f);
+            CreateGoalArea(-1f);
+            CreateGoalArea(1f);
+            CreateCornerArc(-1f, -1f);
+            CreateCornerArc(1f, -1f);
+            CreateCornerArc(-1f, 1f);
+            CreateCornerArc(1f, 1f);
+        }
+
+        private void CreateLine(string lineName, Vector3 center, Vector3 size, Material material)
+        {
+            MakePrimitive(PrimitiveType.Cube, lineName, center, size, material);
+        }
+
+        private void CreateRing(string ringName, Vector3 center, float radius, float width, Material material)
+        {
+            const int segments = 64;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = (i / (float)segments) * Mathf.PI * 2f;
+                float a1 = ((i + 1) / (float)segments) * Mathf.PI * 2f;
+                Vector3 p0 = center + new Vector3(Mathf.Cos(a0) * radius, 0f, Mathf.Sin(a0) * radius);
+                Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
+                Vector3 midpoint = (p0 + p1) * 0.5f;
+                Vector3 delta = p1 - p0;
+                GameObject segment = MakePrimitive(PrimitiveType.Cube, ringName + " Segment " + i,
+                    midpoint, new Vector3(width, 0.035f, delta.magnitude + 0.04f), material);
+                segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
+            }
+        }
+
+        private void CreatePenaltyArea(float sign)
+        {
+            float z = sign * 52.5f;
+            float innerZ = sign * 36.0f;
+            CreateLine("Penalty Area Front", new Vector3(0f, 0.04f, innerZ),
+                new Vector3(40.3f, 0.04f, 0.12f), lineMaterial);
+            CreateLine("Penalty Area Left", new Vector3(-20.15f, 0.04f, (z + innerZ) * 0.5f),
+                new Vector3(0.12f, 0.04f, 16.5f), lineMaterial);
+            CreateLine("Penalty Area Right", new Vector3(20.15f, 0.04f, (z + innerZ) * 0.5f),
+                new Vector3(0.12f, 0.04f, 16.5f), lineMaterial);
+            CreateRing("Penalty Arc", new Vector3(0f, 0.045f, sign * 41.5f), 9.15f, 0.10f, lineMaterial);
+        }
+
+        private void CreateGoalArea(float sign)
+        {
+            float z = sign * 52.5f;
+            float innerZ = sign * 47.0f;
+            CreateLine("Six Yard Front", new Vector3(0f, 0.045f, innerZ),
+                new Vector3(18.3f, 0.04f, 0.11f), lineMaterial);
+            CreateLine("Six Yard Left", new Vector3(-9.15f, 0.045f, (z + innerZ) * 0.5f),
+                new Vector3(0.11f, 0.04f, 5.5f), lineMaterial);
+            CreateLine("Six Yard Right", new Vector3(9.15f, 0.045f, (z + innerZ) * 0.5f),
+                new Vector3(0.11f, 0.04f, 5.5f), lineMaterial);
+        }
+
+        private void CreateCornerArc(float xSign, float zSign)
+        {
+            Vector3 corner = new Vector3(xSign * 34f, 0.05f, zSign * 52.5f);
+            const int segments = 10;
+            float start = xSign > 0f ? 0f : Mathf.PI * 0.5f;
+            if (zSign < 0f) start += Mathf.PI;
+            for (int i = 0; i < segments; i++)
+            {
+                float a = start + (i / (float)segments) * Mathf.PI * 0.5f;
+                float b = start + ((i + 1) / (float)segments) * Mathf.PI * 0.5f;
+                Vector3 p0 = corner + new Vector3(Mathf.Cos(a) * 1f, 0f, Mathf.Sin(a) * 1f);
+                Vector3 p1 = corner + new Vector3(Mathf.Cos(b) * 1f, 0f, Mathf.Sin(b) * 1f);
+                Vector3 d = p1 - p0;
+                GameObject piece = MakePrimitive(PrimitiveType.Cube, "Corner Arc",
+                    (p0 + p1) * 0.5f, new Vector3(0.08f, 0.03f, d.magnitude + 0.03f), lineMaterial);
+                piece.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
+            }
+        }
+
+        private void BuildGoals()
+        {
+            BuildGoal(-1f);
+            BuildGoal(1f);
+        }
+
+        private void BuildGoal(float sign)
+        {
+            float z = sign * 52.5f;
+            float goalDepth = sign * 2.5f;
+            float postHeight = 2.44f;
+            float postWidth = 0.16f;
+            MakePrimitive(PrimitiveType.Cube, "Goal Post", new Vector3(-3.66f, postHeight * 0.5f, z),
+                new Vector3(postWidth, postHeight, postWidth), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Post", new Vector3(3.66f, postHeight * 0.5f, z),
+                new Vector3(postWidth, postHeight, postWidth), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Crossbar", new Vector3(0f, postHeight, z),
+                new Vector3(7.45f, postWidth, postWidth), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Roof", new Vector3(0f, postHeight, z + goalDepth * 0.5f),
+                new Vector3(7.3f, 0.08f, 5f), lineMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Goal Net Back", new Vector3(0f, postHeight * 0.5f, z + goalDepth),
+                new Vector3(7.3f, postHeight, 0.08f), lineMaterial);
+        }
+
+        private void BuildTeams()
+        {
+            Vector3[] homeFormation =
+            {
+                new Vector3(0f, 0f, -48f),
+                new Vector3(-24f, 0f, -33f), new Vector3(-8f, 0f, -35f),
+                new Vector3(8f, 0f, -35f), new Vector3(24f, 0f, -33f),
+                new Vector3(-17f, 0f, -16f), new Vector3(0f, 0f, -19f),
+                new Vector3(17f, 0f, -16f),
+                new Vector3(-20f, 0f, -4f), new Vector3(0f, 0f, -5f),
+                new Vector3(20f, 0f, -4f)
+            };
+
+            for (int i = 0; i < homeFormation.Length; i++)
+            {
+                homeTeam.Add(CreatePlayer("HOME", i + 1, homeFormation[i], homeMaterial, true));
+                Vector3 awayPosition = new Vector3(homeFormation[i].x, 0f, -homeFormation[i].z);
+                awayTeam.Add(CreatePlayer("AWAY", i + 1, awayPosition, awayMaterial, false));
+            }
+        }
+
+        private PrototypeFootballerAgent CreatePlayer(string side, int number, Vector3 position,
+            Material shirt, bool isHome)
+        {
+            GameObject root = new GameObject(side + " Player " + number.ToString("00"));
+            root.transform.position = position;
+            PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
+            agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
+
+            GameObject body = MakePrimitive(PrimitiveType.Capsule, "Shirt and Body",
+                position + Vector3.up * 1.0f, new Vector3(0.62f, 0.88f, 0.62f), shirt, root.transform);
+            body.transform.localPosition = new Vector3(0f, 1.0f, 0f);
+            GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
+                position + Vector3.up * 1.95f, new Vector3(0.34f, 0.34f, 0.34f), skinMaterial, root.transform);
+            head.transform.localPosition = new Vector3(0f, 1.92f, 0f);
+
+            Material numberTrim = isHome ? lineMaterial : darkMaterial;
+            MakePrimitive(PrimitiveType.Cube, "Shorts", position + Vector3.up * 0.43f,
+                new Vector3(0.55f, 0.34f, 0.58f), numberTrim, root.transform)
+                .transform.localPosition = new Vector3(0f, 0.43f, 0f);
+
+            return agent;
+        }
+
+        private void BuildBall()
+        {
+            GameObject ballObject = MakePrimitive(PrimitiveType.Sphere, "Match Ball",
+                new Vector3(0f, 0.22f, -5f), new Vector3(0.44f, 0.44f, 0.44f), ballMaterial);
+            ball = ballObject.transform;
+            Material spotMaterial = MakeMaterial(new Color(0.08f, 0.09f, 0.11f));
+            for (int i = 0; i < 5; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 5f;
+                GameObject spot = MakePrimitive(PrimitiveType.Sphere, "Ball Pattern",
+                    ball.position + new Vector3(Mathf.Cos(angle) * 0.19f, 0.08f, Mathf.Sin(angle) * 0.19f),
+                    new Vector3(0.09f, 0.05f, 0.09f), spotMaterial, ball);
+                spot.transform.localPosition = new Vector3(Mathf.Cos(angle) * 0.42f, 0.18f, Mathf.Sin(angle) * 0.42f);
+            }
+        }
+
+        private void BuildLighting()
+        {
+            GameObject sun = new GameObject("Stadium Key Light");
+            Light directional = sun.AddComponent<Light>();
+            directional.type = LightType.Directional;
+            directional.intensity = 1.1f;
+            directional.color = new Color(0.88f, 0.92f, 1f);
+            directional.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
+
+            RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.61f);
+            Camera.main?.GetComponent<AudioListener>();
+        }
+
+        private void BuildBroadcastCamera()
+        {
+            GameObject cameraObject = new GameObject("TV Broadcast Camera");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            cameraObject.tag = "MainCamera";
+            camera.fieldOfView = 47f;
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 250f;
+            camera.allowHDR = false;
+            camera.allowMSAA = true;
+            cameraObject.transform.position = new Vector3(0f, 74f, -98f);
+            cameraObject.transform.LookAt(new Vector3(0f, 0f, 0f));
+            cameraObject.AddComponent<AudioListener>();
+            RenderSettings.skybox = null;
+            camera.backgroundColor = new Color(0.015f, 0.025f, 0.045f);
+        }
+
+        private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
+        {
+            return owner.transform.position + owner.transform.forward * 0.65f + Vector3.up * 0.23f;
+        }
+
+        private IEnumerator PlayNextPass()
+        {
+            passInProgress = true;
+            List<PrototypeFootballerAgent> team = homePossession ? homeTeam : awayTeam;
+            int direction = homePossession ? 1 : -1;
+            int fromIndex = Random.Range(5, 11);
+            int toIndex = Random.Range(5, 11);
+            if (toIndex == fromIndex) toIndex = (toIndex + 2) % 6 + 5;
+
+            PrototypeFootballerAgent passer = team[fromIndex];
+            PrototypeFootballerAgent receiver = team[toIndex];
+            ballOwner = null;
+
+            attackPatternIndex = (attackPatternIndex + 1) % 4;
+            Vector3 receiverTarget = receiver.transform.position;
+            if (attackPatternIndex == 0)
+                receiverTarget.x = Mathf.Clamp(receiverTarget.x * -0.85f, -27f, 27f); // diagonal switch
+            else if (attackPatternIndex == 1)
+                receiverTarget.z += direction * 7f; // through-ball run
+            else if (attackPatternIndex == 2)
+                receiverTarget.x = Mathf.Clamp(receiverTarget.x + (receiverTarget.x >= 0f ? -6f : 6f), -29f, 29f); // inside run
+            else
+                receiverTarget.z += direction * 3f; // support combination
+
+            receiver.SetTarget(receiverTarget);
+            Vector3 start = BallPositionFor(passer);
+            Vector3 end = receiverTarget + receiver.transform.forward * 0.45f + Vector3.up * 0.23f;
+            float elapsed = 0f;
+            const float passDuration = 0.9f;
+            while (elapsed < passDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / passDuration);
+                ball.position = Vector3.Lerp(start, end, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 1.1f);
+                ball.Rotate(420f * Time.deltaTime, 0f, 160f * Time.deltaTime, Space.World);
+                yield return null;
+            }
+
+            ballOwner = receiver;
+            homePossession = !homePossession;
+            nextPassTime = Time.time + Random.Range(2.2f, 3.8f);
+            passInProgress = false;
+        }
+    }
+
+    public sealed class PrototypeFootballerAgent : MonoBehaviour
+    {
+        private Vector3 homePosition;
+        private Vector3 targetPosition;
+        private float movementSpeed;
+
+        public bool IsHome { get; private set; }
+        public int ShirtNumber { get; private set; }
+
+        public void Configure(Vector3 startPosition, bool isHome, int shirtNumber, float speed)
+        {
+            homePosition = startPosition;
+            targetPosition = startPosition;
+            IsHome = isHome;
+            ShirtNumber = shirtNumber;
+            movementSpeed = speed;
+        }
+
+        public void SetTarget(Vector3 target)
+        {
+            targetPosition = new Vector3(target.x, homePosition.y, target.z);
+        }
+
+        private void Update()
+        {
+            transform.position = Vector3.MoveTowards(transform.position, targetPosition,
+                movementSpeed * Time.deltaTime);
+
+            Vector3 direction = targetPosition - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.04f)
+            {
+                Quaternion desiredRotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, 7f * Time.deltaTime);
+            }
+        }
+    }
+}
