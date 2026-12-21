@@ -242,8 +242,8 @@ namespace TacticForge.Unity3D
             CreateLine("Halfway Line", new Vector3(0f, 0.04f, 0f),
                 new Vector3(PitchWidth, 0.04f, 0.12f), lineMaterial);
             CreateRing("Centre Circle", new Vector3(0f, 0.05f, 0f), 9.15f, 0.11f, lineMaterial);
-            MakePrimitive(PrimitiveType.Cylinder, "Centre Spot", new Vector3(0f, 0.055f, 0f),
-                new Vector3(0.20f, 0.025f, 0.20f), lineMaterial);
+            MakePrimitive(PrimitiveType.Cylinder, "Centre Spot", new Vector3(0f, 0.075f, 0f),
+                new Vector3(0.30f, 0.035f, 0.30f), lineMaterial);
 
             CreatePenaltyArea(-1f);
             CreatePenaltyArea(1f);
@@ -273,18 +273,19 @@ namespace TacticForge.Unity3D
 
         private void CreateLine(string lineName, Vector3 center, Vector3 size, Material material)
         {
-            // Raised, brighter markings remain visible above the mowing bands on mobile.
+            // Slightly exaggerated broadcast line width keeps regulation markings
+            // readable on a small phone display without moving their field coordinates.
             Vector3 visibleSize = size;
-            if (visibleSize.x <= 0.30f) visibleSize.x = 0.34f;
-            if (visibleSize.z <= 0.30f) visibleSize.z = 0.34f;
-            visibleSize.y = 0.10f;
-            center.y = Mathf.Max(center.y, 0.095f);
+            if (visibleSize.x <= 0.30f) visibleSize.x = 0.46f;
+            if (visibleSize.z <= 0.30f) visibleSize.z = 0.46f;
+            visibleSize.y = 0.12f;
+            center.y = Mathf.Max(center.y, 0.12f);
             MakePrimitive(PrimitiveType.Cube, lineName, center, visibleSize, material);
         }
 
         private void CreateRing(string ringName, Vector3 center, float radius, float width, Material material)
         {
-            const int segments = 64;
+            const int segments = 96;
             for (int i = 0; i < segments; i++)
             {
                 float a0 = (i / (float)segments) * Mathf.PI * 2f;
@@ -293,9 +294,9 @@ namespace TacticForge.Unity3D
                 Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0f, Mathf.Sin(a1) * radius);
                 Vector3 midpoint = (p0 + p1) * 0.5f;
                 Vector3 delta = p1 - p0;
-                midpoint.y = Mathf.Max(midpoint.y, 0.105f);
+                midpoint.y = Mathf.Max(midpoint.y, 0.145f);
                 GameObject segment = MakePrimitive(PrimitiveType.Cube, ringName + " Segment " + i,
-                    midpoint, new Vector3(Mathf.Max(width, 0.34f), 0.09f, delta.magnitude + 0.08f), material);
+                    midpoint, new Vector3(Mathf.Max(width, 0.46f), 0.10f, delta.magnitude + 0.08f), material);
                 segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
             }
         }
@@ -317,15 +318,15 @@ namespace TacticForge.Unity3D
         private void CreatePenaltySpot(float sign)
         {
             MakePrimitive(PrimitiveType.Cylinder, "Penalty Spot",
-                new Vector3(0f, 0.065f, sign * 41.5f),
-                new Vector3(0.28f, 0.025f, 0.28f), lineMaterial);
+                new Vector3(0f, 0.075f, sign * 41.5f),
+                new Vector3(0.34f, 0.035f, 0.34f), lineMaterial);
         }
 
         private void CreatePenaltyArc(float sign)
         {
             // The D is painted only outside the penalty area, not as a full circle.
             Vector3 center = new Vector3(0f, 0.05f, sign * 41.5f);
-            const int segments = 48;
+            const int segments = 64;
             const float radius = 9.15f;
             for (int i = 0; i < segments; i++)
             {
@@ -336,9 +337,9 @@ namespace TacticForge.Unity3D
                 Vector3 midpoint = (p0 + p1) * 0.5f;
                 if (sign * (midpoint.z - center.z) >= -5.5f) continue;
                 Vector3 delta = p1 - p0;
-                midpoint.y = 0.105f;
+                midpoint.y = 0.145f;
                 GameObject segment = MakePrimitive(PrimitiveType.Cube, "Penalty D Arc",
-                    midpoint, new Vector3(0.34f, 0.09f, delta.magnitude + 0.08f), lineMaterial);
+                    midpoint, new Vector3(0.46f, 0.10f, delta.magnitude + 0.08f), lineMaterial);
                 segment.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
             }
         }
@@ -358,7 +359,7 @@ namespace TacticForge.Unity3D
         private void CreateCornerArc(float xSign, float zSign)
         {
             Vector3 corner = new Vector3(xSign * 34f, 0.05f, zSign * 52.5f);
-            const int segments = 10;
+            const int segments = 16;
             float start = xSign > 0f ? 0f : Mathf.PI * 0.5f;
             if (zSign < 0f) start += Mathf.PI;
             for (int i = 0; i < segments; i++)
@@ -369,9 +370,9 @@ namespace TacticForge.Unity3D
                 Vector3 p1 = corner + new Vector3(Mathf.Cos(b) * 1f, 0f, Mathf.Sin(b) * 1f);
                 Vector3 d = p1 - p0;
                 Vector3 midpoint = (p0 + p1) * 0.5f;
-                midpoint.y = 0.105f;
+                midpoint.y = 0.145f;
                 GameObject piece = MakePrimitive(PrimitiveType.Cube, "Corner Arc",
-                    midpoint, new Vector3(0.30f, 0.09f, d.magnitude + 0.07f), lineMaterial);
+                    midpoint, new Vector3(0.42f, 0.10f, d.magnitude + 0.07f), lineMaterial);
                 piece.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
             }
         }
@@ -459,53 +460,89 @@ namespace TacticForge.Unity3D
         {
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
-            // Exaggerated broadcast proportions keep the 3D footballer silhouette
-            // readable at the fixed high sideline camera distance.
-            root.transform.localScale = Vector3.one * 1.48f;
+            // Keep a slightly enlarged but believable human scale for the distant
+            // broadcast view. Separate body parts prevent the old single-capsule look.
+            root.transform.localScale = new Vector3(0.94f, 0.94f, 0.94f);
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
-            GameObject body = MakePrimitive(PrimitiveType.Capsule, "Shirt and Body",
-                position + Vector3.up * 1.0f, new Vector3(0.92f, 1.04f, 0.78f), shirt, root.transform);
-            body.transform.localPosition = new Vector3(0f, 1.0f, 0f);
+            // Torso is raised above the waist: it no longer covers the shorts and legs.
+            GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
+                Vector3.zero, new Vector3(0.68f, 0.62f, 0.42f), shirt, root.transform);
+            torso.transform.localPosition = new Vector3(0f, 1.34f, 0f);
+
+            GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
+                Vector3.zero, new Vector3(0.17f, 0.16f, 0.17f), skinMaterial, root.transform);
+            neck.transform.localPosition = new Vector3(0f, 1.91f, 0f);
+
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                position + Vector3.up * 1.95f, new Vector3(0.50f, 0.50f, 0.50f), skinMaterial, root.transform);
-            head.transform.localPosition = new Vector3(0f, 1.96f, 0f);
+                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, root.transform);
+            head.transform.localPosition = new Vector3(0f, 2.13f, 0f);
 
-            Material numberTrim = isHome ? lineMaterial : darkMaterial;
-            MakePrimitive(PrimitiveType.Cube, "Shorts", position + Vector3.up * 0.43f,
-                new Vector3(0.72f, 0.40f, 0.72f), numberTrim, root.transform)
-                .transform.localPosition = new Vector3(0f, 0.43f, 0f);
+            GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
+                Vector3.zero, new Vector3(0.38f, 0.14f, 0.38f), darkMaterial, root.transform);
+            hair.transform.localPosition = new Vector3(0f, 2.31f, -0.015f);
 
-            // Arms are separate shirt-coloured capsules so the players read as footballers,
-            // not flat coloured dots, from the elevated TV camera.
-            GameObject leftArm = MakePrimitive(PrimitiveType.Capsule, "Left Arm", Vector3.zero,
-                new Vector3(0.29f, 0.68f, 0.29f), shirt, root.transform);
-            leftArm.transform.localPosition = new Vector3(-0.49f, 1.20f, 0f);
-            leftArm.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
-            GameObject rightArm = MakePrimitive(PrimitiveType.Capsule, "Right Arm", Vector3.zero,
-                new Vector3(0.28f, 0.66f, 0.28f), shirt, root.transform);
-            rightArm.transform.localPosition = new Vector3(0.49f, 1.20f, 0f);
-            rightArm.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+            Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
+            GameObject shorts = MakePrimitive(PrimitiveType.Cube, "Football Shorts",
+                Vector3.zero, new Vector3(0.58f, 0.30f, 0.42f), shortsMaterial, root.transform);
+            shorts.transform.localPosition = new Vector3(0f, 0.66f, 0f);
 
+            // Upper arms have kit sleeves; forearms and hands use skin colour so the
+            // arm silhouette stays distinct from the shirt at broadcast distance.
+            Transform leftArmPivot = CreatePivot(root.transform, "Left Arm Pivot",
+                new Vector3(-0.40f, 1.62f, 0f));
+            leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
+                new Vector3(0.22f, 0.29f, 0.22f), shirt, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.025f, -0.13f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Left Forearm", Vector3.zero,
+                new Vector3(0.17f, 0.29f, 0.17f), skinMaterial, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.085f, -0.42f, 0.015f);
+            MakePrimitive(PrimitiveType.Sphere, "Left Hand", Vector3.zero,
+                new Vector3(0.16f, 0.16f, 0.16f), skinMaterial, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.12f, -0.60f, 0.02f);
+
+            Transform rightArmPivot = CreatePivot(root.transform, "Right Arm Pivot",
+                new Vector3(0.40f, 1.62f, 0f));
+            rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 18f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
+                new Vector3(0.22f, 0.29f, 0.22f), shirt, rightArmPivot)
+                .transform.localPosition = new Vector3(0.025f, -0.13f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Forearm", Vector3.zero,
+                new Vector3(0.17f, 0.29f, 0.17f), skinMaterial, rightArmPivot)
+                .transform.localPosition = new Vector3(0.085f, -0.42f, 0.015f);
+            MakePrimitive(PrimitiveType.Sphere, "Right Hand", Vector3.zero,
+                new Vector3(0.16f, 0.16f, 0.16f), skinMaterial, rightArmPivot)
+                .transform.localPosition = new Vector3(0.12f, -0.60f, 0.02f);
+
+            // Each leg now has separate thigh, lower leg and boot geometry.
             Transform leftLeg = CreatePivot(root.transform, "Left Leg Pivot",
-                new Vector3(-0.20f, 0.54f, 0f));
+                new Vector3(-0.16f, 0.60f, 0f));
             Transform rightLeg = CreatePivot(root.transform, "Right Leg Pivot",
-                new Vector3(0.20f, 0.54f, 0f));
-            MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
-                new Vector3(0.27f, 0.40f, 0.27f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.27f, 0f);
-            MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
-                new Vector3(0.27f, 0.40f, 0.27f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.27f, 0f);
-            MakePrimitive(PrimitiveType.Cube, "Left Boot", Vector3.zero,
-                new Vector3(0.36f, 0.18f, 0.48f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.51f, 0.10f);
-            MakePrimitive(PrimitiveType.Cube, "Right Boot", Vector3.zero,
-                new Vector3(0.36f, 0.18f, 0.48f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.51f, 0.10f);
-            agent.ConfigureLegAnimation(leftLeg, rightLeg);
+                new Vector3(0.16f, 0.60f, 0f));
 
+            MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
+                new Vector3(0.23f, 0.27f, 0.22f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
+                new Vector3(0.18f, 0.18f, 0.18f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.39f, 0f);
+            MakePrimitive(PrimitiveType.Cube, "Left Boot", Vector3.zero,
+                new Vector3(0.25f, 0.13f, 0.42f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
+
+            MakePrimitive(PrimitiveType.Capsule, "Right Thigh", Vector3.zero,
+                new Vector3(0.23f, 0.27f, 0.22f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
+                new Vector3(0.18f, 0.18f, 0.18f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.39f, 0f);
+            MakePrimitive(PrimitiveType.Cube, "Right Boot", Vector3.zero,
+                new Vector3(0.25f, 0.13f, 0.42f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
+
+            agent.ConfigureLimbAnimation(leftLeg, rightLeg, leftArmPivot, rightArmPivot);
             return agent;
         }
 
@@ -911,6 +948,8 @@ namespace TacticForge.Unity3D
         private float movementSpeed;
         private Transform leftLegPivot;
         private Transform rightLegPivot;
+        private Transform leftArmPivot;
+        private Transform rightArmPivot;
         private float gaitPhase;
 
         public bool IsHome { get; private set; }
@@ -926,10 +965,13 @@ namespace TacticForge.Unity3D
             movementSpeed = speed;
         }
 
-        public void ConfigureLegAnimation(Transform leftLeg, Transform rightLeg)
+        public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
+            Transform leftArm, Transform rightArm)
         {
             leftLegPivot = leftLeg;
             rightLegPivot = rightLeg;
+            leftArmPivot = leftArm;
+            rightArmPivot = rightArm;
         }
 
         public void SetTarget(Vector3 target)
@@ -944,11 +986,17 @@ namespace TacticForge.Unity3D
 
             bool moving = (targetPosition - transform.position).sqrMagnitude > 0.08f;
             gaitPhase += Time.deltaTime * 10f;
-            float legSwing = moving ? Mathf.Sin(gaitPhase) * 25f : 0f;
+            float stride = moving ? Mathf.Sin(gaitPhase) : 0f;
+            float legSwing = stride * 30f;
+            float armSwing = stride * 16f;
             if (leftLegPivot != null)
                 leftLegPivot.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
             if (rightLegPivot != null)
                 rightLegPivot.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
+            if (leftArmPivot != null)
+                leftArmPivot.localRotation = Quaternion.Euler(-armSwing, 0f, -18f);
+            if (rightArmPivot != null)
+                rightArmPivot.localRotation = Quaternion.Euler(armSwing, 0f, 18f);
 
             Vector3 direction = targetPosition - transform.position;
             direction.y = 0f;
