@@ -216,7 +216,7 @@ function pushHistory(type,coach,clubId,details){
   role:coach&&coach.role||'',roleLabel:coach&&coach.roleLabel||'',clubId:String(clubId||''),clubName:club&&club.name||'',details:String(details||'')});
  s.staff.history=s.staff.history.slice(0,160);
 }
-function ensureFreeAgentPool(s){
+function ensureFreeAgentPool(s,newlyCreated){
  const known=new Set();
  (s.staff.members||[]).concat(s.staff.freeAgents||[],s.staff.retired||[]).forEach(function(coach){if(coach&&coach.id)known.add(String(coach.id));});
  let sequence=Math.max(0,Number(s.staff.nextFreeAgentNumber)||0);
@@ -225,14 +225,14 @@ function ensureFreeAgentPool(s){
    const id='free-'+definition.id+'-'+i;if(known.has(id))continue;
    const club={id:'free-market-'+definition.id+'-'+i,name:'Свободный рынок',reputation:53+(i%5)*5,strength:53+(i%5)*5};
    const coach=makeCoach(id,definition.id,club,'free:'+definition.id+':'+i,true);
-   ensureCoachDynamics(coach,s.date);s.staff.freeAgents.push(coach);known.add(id);
+   s.staff.freeAgents.push(coach);if(newlyCreated)newlyCreated.push(coach);known.add(id);
   }
   let available=s.staff.freeAgents.filter(function(coach){return coach&&coach.status==='free'&&coach.role===definition.id;}).length;
   while(available<8){
    const id='free-'+definition.id+'-regen-'+sequence++;if(known.has(id))continue;
    const rep=54+(sequence%7)*5,club={id:'free-market-'+sequence,name:'Свободный рынок',reputation:rep,strength:rep};
    const coach=makeCoach(id,definition.id,club,'free:'+definition.id+':regen:'+sequence,true);
-   ensureCoachDynamics(coach,s.date);s.staff.freeAgents.push(coach);known.add(id);available++;
+   s.staff.freeAgents.push(coach);if(newlyCreated)newlyCreated.push(coach);known.add(id);available++;
   }
  });
  s.staff.nextFreeAgentNumber=sequence;s.staff.freeAgentPoolChecked=true;
@@ -254,7 +254,7 @@ function ensure(target){
   s.staff.retired=s.staff.retired.filter(function(coach){if(!coach||!coach.id||retiredIds.has(String(coach.id)))return false;retiredIds.add(String(coach.id));coach.status='retired';return true;});
   s.staff.identityRepairDone=true;
  }
- const occupied=new Set();
+ const occupied=new Set(),newlyCreatedCoaches=[];
  s.staff.members.forEach(function(coach){if(coach&&coach.clubId&&coach.role)occupied.add(String(coach.clubId)+':'+String(coach.role));});
  clubs.forEach(function(club){
   if(!club||!club.id)return;
@@ -263,15 +263,19 @@ function ensure(target){
    const key=clubKey+':'+definition.id;
    if(occupied.has(key)||alreadyInitialized)return;
    const coach=makeCoach('coach-'+club.id+'-'+definition.id,definition.id,club,'club:'+club.id+':'+definition.id,false);
-   ensureCoachDynamics(coach,s.date);s.staff.members.push(coach);occupied.add(key);
+   s.staff.members.push(coach);newlyCreatedCoaches.push(coach);occupied.add(key);
   });
   s.staff.initializedClubs[clubKey]=true;
  });
- if(!s.staff.freeAgentPoolChecked)ensureFreeAgentPool(s);
- if(!s.staff.dynamicsInitialized){s.staff.members.concat(s.staff.freeAgents).forEach(function(coach){ensureCoachDynamics(coach,s.date);});s.staff.dynamicsInitialized=true;}
- if(Number(s.staff.roleHistoryVersion||0)<1){
+ if(!s.staff.freeAgentPoolChecked)ensureFreeAgentPool(s,newlyCreatedCoaches);
+ const needsDynamics=!s.staff.dynamicsInitialized;
+ const needsRoleHistory=Number(s.staff.roleHistoryVersion||0)<1;
+ if(needsDynamics||needsRoleHistory){
   s.staff.members.concat(s.staff.freeAgents).forEach(function(coach){ensureCoachDynamics(coach,s.date);});
-  s.staff.roleHistoryVersion=1;
+  if(needsDynamics)s.staff.dynamicsInitialized=true;
+  if(needsRoleHistory)s.staff.roleHistoryVersion=1;
+ }else if(newlyCreatedCoaches.length){
+  newlyCreatedCoaches.forEach(function(coach){ensureCoachDynamics(coach,s.date);});
  }
  s.staff.version=3;return s.staff;
 }
