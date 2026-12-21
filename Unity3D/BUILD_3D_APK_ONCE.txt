@@ -8,3 +8,4 @@ Resolve Android Gradle plugin IDs directly to Google's com.android.tools.build:g
 Use AndroidGradlePluginResolver post-generation callback; remove unsupported PlayerSettings template toggle.
 Fix landscape lock in Android manifests; move camera to side-line broadcast view; improve pitch stripes and stadium contrast.
 Improve TV framing, clear near sideline, enlarge player silhouettes and increase kit contrast; trigger one controlled APK build.
+Show the complete 105x68m pitch and all 22 players in frame; improve penalty markings and sideline camera; trigger one controlled APK build.
