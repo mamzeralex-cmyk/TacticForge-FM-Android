@@ -1402,6 +1402,8 @@ const patternReceiver = attackPatternProbe.players.find((player) =>
   player.side === 'home' && player.role === 'ST'
 );
 const firstAttackPattern = attackPatternProbe.getAttackPattern('home', patternCarrier);
+assert(firstAttackPattern.expiresAt - firstAttackPattern.createdAt >= 145,
+  'An attacking pattern must remain active long enough for coordinated runs and deliveries to develop.');
 assert(['wingOverload','channelRuns','centralCombination','switchPlay','counterAttack',
   'underlapRuns','thirdManCombination','diagonalRuns','falseNineRotation',
   'overlapCutback','wideIsolation','earlyCrossing'].includes(firstAttackPattern.type),
@@ -1439,7 +1441,7 @@ let patternRandomIndex = 0;
 stableMath.random = () => ((patternRandomIndex++ % 20) / 20) + 0.001;
 const patternDistribution = {};
 for (let sample = 0; sample < 120; sample += 1) {
-  patternDistributionProbe.matchSeconds = sample * 30;
+  patternDistributionProbe.matchSeconds = sample * 180;
   const pattern = patternDistributionProbe.getAttackPattern('home', distributionCarrier);
   patternDistribution[pattern.type] = (patternDistribution[pattern.type] || 0) + 1;
 }

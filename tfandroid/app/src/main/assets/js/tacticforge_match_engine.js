@@ -5085,7 +5085,7 @@
       type: selectedType,
       laneNormY: laneNormY,
       createdAt: this.matchSeconds,
-      expiresAt: this.matchSeconds + clamp(13 + (owner.decisions || 70) * 0.07, 17, 21)
+      expiresAt: this.matchSeconds + clamp(118 + (Number(owner.decisions) || 70) * 0.5, 145, 165)
     };
     return this._tfAttackPattern;
   };
