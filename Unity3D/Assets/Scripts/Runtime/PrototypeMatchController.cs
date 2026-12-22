@@ -123,6 +123,8 @@ namespace TacticForge.Unity3D
             matchSeconds += Time.deltaTime;
             if (ballOwner != null && !passInProgress)
             {
+                int ownerAttackDirection = homePossession ? 1 : -1;
+                ballOwner.SetFacingDirection(Vector3.forward * ownerAttackDirection);
                 ball.position = BallPositionFor(ballOwner);
                 if (Time.time >= nextPassTime)
                     StartCoroutine(PlayNextPass());
@@ -1367,6 +1369,7 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent presser = FindNearestOutfieldPlayer(defenders, target);
             Vector3 pressTarget = Vector3.MoveTowards(target, presser.transform.position, 2.2f);
             presser.SetTarget(pressTarget);
+            presser.SetFacingDirection(target - presser.transform.position);
         }
 
         private void ResetTeamShape(List<PrototypeFootballerAgent> team)
@@ -1411,6 +1414,7 @@ namespace TacticForge.Unity3D
             // The keeper reacts toward the projected shot lane while the ball travels.
             float keeperAimX = Mathf.Clamp(shotX + Random.Range(-2.0f, 2.0f), -3.2f, 3.2f);
             goalkeeper.SetTarget(new Vector3(keeperAimX, 0f, direction * 48.5f));
+            goalkeeper.SetFacingDirection(ball.position - goalkeeper.transform.position);
 
             lastActionLabel = "SHOT";
             const float shotDuration = 0.95f;
@@ -1445,6 +1449,7 @@ namespace TacticForge.Unity3D
                 ResetTeamShape(homeTeam);
                 ResetTeamShape(awayTeam);
                 ballOwner = goalkeeper;
+                goalkeeper.SetFacingDirection(Vector3.forward * (homePossession ? 1f : -1f));
                 ball.position = BallPositionFor(goalkeeper);
                 lastActionLabel = saved ? "GOALKEEPER SAVE" : "SHOT WIDE — GOAL KICK";
             }
@@ -1463,6 +1468,7 @@ namespace TacticForge.Unity3D
                 ballOwner = homePossession ? homeTeam[9] : awayTeam[9];
                 ballOwner.transform.position = Vector3.zero;
                 ballOwner.SetTarget(Vector3.zero);
+                ballOwner.SetFacingDirection(Vector3.forward * (homePossession ? 1f : -1f));
                 ball.position = BallPositionFor(ballOwner);
             }
 
@@ -1536,6 +1542,8 @@ namespace TacticForge.Unity3D
             receiverTarget.z = Mathf.Clamp(receiverTarget.z + direction * 5.5f, -47f, 47f);
 
             receiver.SetTarget(receiverTarget);
+            receiver.SetFacingDirection(Vector3.forward * direction);
+            passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
             MoveAttackingSupportRunners(team, receiver, direction, receiverTarget);
             MoveDefensivePress(homePossession ? awayTeam : homeTeam, receiverTarget);
             Vector3 start = BallPositionFor(passer);
@@ -1567,6 +1575,7 @@ namespace TacticForge.Unity3D
                 homePossession = !homePossession;
                 List<PrototypeFootballerAgent> newTeam = homePossession ? homeTeam : awayTeam;
                 ballOwner = FindNearestPlayer(newTeam, ball.position);
+                ballOwner.SetFacingDirection(Vector3.forward * (homePossession ? 1f : -1f));
                 ball.position = BallPositionFor(ballOwner);
                 passesInCurrentPossession = 0;
                 possessionPassLimit = Random.Range(3, 6);
@@ -1591,6 +1600,15 @@ namespace TacticForge.Unity3D
         private Camera playerCamera;
         private float nextVisualScaleUpdate;
         private float gaitPhase;
+        private Vector3 movementVelocity;
+        private Vector3 facingDirection;
+        private bool hasExplicitFacingDirection;
+
+        private const float MovementAcceleration = 9.0f;
+        private const float MovementBrakeDeceleration = 12.0f;
+        private const float WalkTurnRate = 300f;
+        private const float RunTurnRate = 165f;
+        private const float PlayerStoppingDistance = 0.10f;
 
         private const float TargetPlayerHeightPixels = 37f;
         private const float MinPlayerVisualScale = 0.65f;
@@ -1615,6 +1633,10 @@ namespace TacticForge.Unity3D
             IsHome = isHome;
             ShirtNumber = shirtNumber;
             movementSpeed = speed;
+            facingDirection = isHome ? Vector3.forward : Vector3.back;
+            transform.rotation = Quaternion.LookRotation(facingDirection, Vector3.up);
+            movementVelocity = Vector3.zero;
+            hasExplicitFacingDirection = false;
         }
 
         public void ConfigureVisualRoot(Transform modelRoot)
@@ -1639,6 +1661,24 @@ namespace TacticForge.Unity3D
         public void SetTarget(Vector3 target)
         {
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
+            hasExplicitFacingDirection = false;
+        }
+
+        // Movement and body facing are separate: a player can move laterally
+        // while keeping their chest and head oriented toward the ball or goal.
+        public void SetFacingDirection(Vector3 direction)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f)
+                return;
+
+            facingDirection = direction.normalized;
+            hasExplicitFacingDirection = true;
+        }
+
+        public void ClearFacingDirection()
+        {
+            hasExplicitFacingDirection = false;
         }
 
         public float GetProjectedHeightPixels(Camera camera)
@@ -1685,31 +1725,119 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
-            transform.position = Vector3.MoveTowards(transform.position, targetPosition,
-                movementSpeed * Time.deltaTime);
+            float deltaTime = Time.deltaTime;
+            if (deltaTime <= 0f)
+                return;
+
+            Vector3 toTarget = targetPosition - transform.position;
+            toTarget.y = 0f;
+            float remainingDistance = toTarget.magnitude;
+
+            Vector3 desiredVelocity = Vector3.zero;
+            if (remainingDistance > PlayerStoppingDistance)
+            {
+                Vector3 travelDirection = toTarget / remainingDistance;
+                float brakingSpeed = Mathf.Sqrt(
+                    2f * MovementBrakeDeceleration *
+                    Mathf.Max(0f, remainingDistance - PlayerStoppingDistance));
+                float desiredSpeed = Mathf.Min(movementSpeed, brakingSpeed);
+                desiredVelocity = travelDirection * desiredSpeed;
+            }
+
+            float currentSpeed = movementVelocity.magnitude;
+            float directionAlignment = 1f;
+            if (currentSpeed > 0.15f && desiredVelocity.sqrMagnitude > 0.02f)
+                directionAlignment = Vector3.Dot(
+                    movementVelocity.normalized, desiredVelocity.normalized);
+
+            // Accelerate into runs, but brake before the target and when a new
+            // movement command requires a meaningful change of direction.
+            bool braking = desiredVelocity.magnitude < currentSpeed - 0.05f ||
+                directionAlignment < 0.35f ||
+                desiredVelocity.sqrMagnitude < 0.0025f;
+            float response = braking
+                ? MovementBrakeDeceleration
+                : MovementAcceleration;
+            movementVelocity = Vector3.MoveTowards(
+                movementVelocity, desiredVelocity, response * deltaTime);
+
+            Vector3 nextPosition = transform.position + movementVelocity * deltaTime;
+            if (remainingDistance > 0.001f &&
+                remainingDistance < 0.35f &&
+                Vector3.Dot(targetPosition - nextPosition, toTarget) < 0f)
+            {
+                nextPosition = targetPosition;
+                movementVelocity = Vector3.zero;
+            }
+            else if (remainingDistance <= PlayerStoppingDistance &&
+                movementVelocity.sqrMagnitude < 0.04f)
+            {
+                nextPosition = targetPosition;
+                movementVelocity = Vector3.zero;
+            }
+            transform.position = nextPosition;
+
+            float normalizedSpeed = Mathf.Clamp01(
+                movementVelocity.magnitude / Mathf.Max(0.1f, movementSpeed));
+
+            // When no explicit look direction is supplied, players naturally face
+            // their current travel vector. Ball carriers can override this and move
+            // sideways or diagonally while still facing the attacking direction.
+            Vector3 facing = hasExplicitFacingDirection
+                ? facingDirection
+                : (movementVelocity.sqrMagnitude > 0.04f
+                    ? movementVelocity.normalized
+                    : transform.forward);
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 0.001f)
+            {
+                Quaternion desiredRotation = Quaternion.LookRotation(
+                    facing.normalized, Vector3.up);
+                float turnRate = Mathf.Lerp(
+                    WalkTurnRate, RunTurnRate, normalizedSpeed);
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation, desiredRotation, turnRate * deltaTime);
+            }
 
             UpdateScreenSpaceVisualScale();
 
-            bool moving = (targetPosition - transform.position).sqrMagnitude > 0.08f;
-            gaitPhase += Time.deltaTime * 10f;
-            float stride = moving ? Mathf.Sin(gaitPhase) : 0f;
-            float legSwing = stride * 30f;
-            float armSwing = stride * 16f;
-            if (leftLegPivot != null)
-                leftLegPivot.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
-            if (rightLegPivot != null)
-                rightLegPivot.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
-            if (leftArmPivot != null)
-                leftArmPivot.localRotation = Quaternion.Euler(-armSwing, 0f, -18f);
-            if (rightArmPivot != null)
-                rightArmPivot.localRotation = Quaternion.Euler(armSwing, 0f, 18f);
+            Vector3 localVelocity = transform.InverseTransformDirection(movementVelocity);
+            float forwardTravel = Mathf.Clamp(
+                localVelocity.z / Mathf.Max(0.1f, movementSpeed), -1f, 1f);
+            float lateralTravel = Mathf.Clamp(
+                localVelocity.x / Mathf.Max(0.1f, movementSpeed), -1f, 1f);
 
-            Vector3 direction = targetPosition - transform.position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude > 0.04f)
+            // Gait speed follows actual movement speed. Forward/backward and
+            // lateral travel use different leg/arm components for 360-degree motion.
+            float gaitFrequency = Mathf.Lerp(0.55f, 2.15f, normalizedSpeed);
+            gaitPhase += deltaTime * gaitFrequency * Mathf.PI * 2f;
+            float stride = Mathf.Sin(gaitPhase);
+            float legAmplitude = 34f * normalizedSpeed;
+            float lateralStep = 13f * normalizedSpeed * lateralTravel;
+            float forwardSwing = stride * legAmplitude * forwardTravel;
+            float lateralSwing = stride * lateralStep;
+
+            if (leftLegPivot != null)
+                leftLegPivot.localRotation = Quaternion.Euler(
+                    forwardSwing, 0f, -lateralSwing);
+            if (rightLegPivot != null)
+                rightLegPivot.localRotation = Quaternion.Euler(
+                    -forwardSwing, 0f, lateralSwing);
+
+            float armAmplitude = 19f * normalizedSpeed;
+            float armSwing = stride * armAmplitude * forwardTravel;
+            if (leftArmPivot != null)
+                leftArmPivot.localRotation = Quaternion.Euler(
+                    -armSwing - lateralSwing * 0.35f, 0f, -18f);
+            if (rightArmPivot != null)
+                rightArmPivot.localRotation = Quaternion.Euler(
+                    armSwing + lateralSwing * 0.35f, 0f, 18f);
+
+            if (visualRoot != null)
             {
-                Quaternion desiredRotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, 7f * Time.deltaTime);
+                float runBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
+                    0.025f * normalizedSpeed;
+                visualRoot.localPosition = new Vector3(0f, runBounce, 0f);
             }
         }
     }
