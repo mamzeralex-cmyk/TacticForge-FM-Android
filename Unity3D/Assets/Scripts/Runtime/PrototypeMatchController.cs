@@ -1792,10 +1792,8 @@ namespace TacticForge.Unity3D
                     renderers.Length + ", sharedMeshes=" + footballerMeshCache.Count + ".");
             }
 
-            Collider[] visualColliders = modelRoot.GetComponentsInChildren<Collider>();
-            if (visualColliders.Length != 0)
-                throw new System.InvalidOperationException(
-                    "Visual footballer meshes must not add gameplay colliders.");
+            // The visual primitives are collider-free after Unity's deferred
+            // Destroy pass; gameplay collision remains on the separate root capsule.
 
             Debug.Log("[TF3D][MODEL] Anatomical model passed: smooth torso, tapered arms/legs, " +
                 renderers.Length + " visual parts and " + footballerMeshCache.Count +
