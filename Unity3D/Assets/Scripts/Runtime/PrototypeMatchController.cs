@@ -1387,6 +1387,23 @@ namespace TacticForge.Unity3D
             visualRoot.transform.localScale = Vector3.one;
             agent.ConfigureVisualRoot(visualRoot.transform);
 
+            // Pilot rollout: only HOME striker #10 uses the new anatomical
+            // model. The other 21 players retain the existing visual rig until
+            // the new silhouette has been checked in the Android broadcast view.
+            if (isHome && number == 10)
+                BuildAnatomicalFootballerVisual(
+                    visualRoot.transform, shirt, isHome, number, agent);
+            else
+                BuildLegacyFootballerVisual(
+                    visualRoot.transform, shirt, isHome, agent);
+
+            return agent;
+        }
+
+        private void BuildAnatomicalFootballerVisual(
+            Transform visualRoot, Material shirt, bool isHome,
+            int shirtNumber, PrototypeFootballerAgent agent)
+        {
             // Upper-body pivot remains separate from the gameplay root. The
             // visible body below is rebuilt from smooth, tapered anatomical meshes;
             // hips, knees, ankles and arms retain their existing animation pivots.
@@ -1546,7 +1563,98 @@ namespace TacticForge.Unity3D
                 leftKnee, rightKnee, leftAnkle, rightAnkle,
                 leftArmPivot, rightArmPivot, bodyLeanPivot);
             ValidateFootballerVisualModel(visualRoot.transform);
-            return agent;
+        }
+
+        private void BuildLegacyFootballerVisual(
+            Transform visualRoot, Material shirt, bool isHome,
+            PrototypeFootballerAgent agent)
+        {
+            Transform bodyLeanPivot = CreatePivot(visualRoot,
+                "Upper Body Lean Pivot", new Vector3(0f, 0.82f, 0f));
+
+            GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
+                Vector3.zero, new Vector3(0.62f, 0.42f, 0.38f), shirt, bodyLeanPivot);
+            torso.transform.localPosition = new Vector3(0f, 0.38f, 0f);
+
+            GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
+                Vector3.zero, new Vector3(0.16f, 0.14f, 0.16f), skinMaterial, bodyLeanPivot);
+            neck.transform.localPosition = new Vector3(0f, 0.83f, 0f);
+
+            GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
+                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, bodyLeanPivot);
+            head.transform.localPosition = new Vector3(0f, 1.08f, 0f);
+
+            GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
+                Vector3.zero, new Vector3(0.36f, 0.10f, 0.36f), darkMaterial, bodyLeanPivot);
+            hair.transform.localPosition = new Vector3(0f, 1.29f, -0.015f);
+
+            Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
+            GameObject shorts = MakePrimitive(PrimitiveType.Cube, "Football Shorts",
+                Vector3.zero, new Vector3(0.48f, 0.24f, 0.34f), shortsMaterial, bodyLeanPivot);
+            shorts.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+
+            Transform leftArmPivot = CreatePivot(bodyLeanPivot, "Left Arm Pivot",
+                new Vector3(-0.34f, 0.62f, 0f));
+            leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
+                new Vector3(0.19f, 0.25f, 0.19f), shirt, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.02f, -0.10f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Left Forearm", Vector3.zero,
+                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.06f, -0.38f, 0.015f);
+            MakePrimitive(PrimitiveType.Sphere, "Left Hand", Vector3.zero,
+                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.09f, -0.57f, 0.02f);
+
+            Transform rightArmPivot = CreatePivot(bodyLeanPivot, "Right Arm Pivot",
+                new Vector3(0.34f, 0.62f, 0f));
+            rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 18f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
+                new Vector3(0.19f, 0.25f, 0.19f), shirt, rightArmPivot)
+                .transform.localPosition = new Vector3(0.02f, -0.10f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Forearm", Vector3.zero,
+                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, rightArmPivot)
+                .transform.localPosition = new Vector3(0.06f, -0.38f, 0.015f);
+            MakePrimitive(PrimitiveType.Sphere, "Right Hand", Vector3.zero,
+                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, rightArmPivot)
+                .transform.localPosition = new Vector3(0.09f, -0.57f, 0.02f);
+
+            Transform leftLeg = CreatePivot(visualRoot, "Left Hip Pivot",
+                new Vector3(-0.14f, 0.68f, 0f));
+            Transform rightLeg = CreatePivot(visualRoot, "Right Hip Pivot",
+                new Vector3(0.14f, 0.68f, 0f));
+            Transform leftKnee = CreatePivot(leftLeg, "Left Knee Pivot",
+                new Vector3(0f, -0.34f, 0f));
+            Transform rightKnee = CreatePivot(rightLeg, "Right Knee Pivot",
+                new Vector3(0f, -0.34f, 0f));
+            Transform leftAnkle = CreatePivot(leftKnee, "Left Ankle Pivot",
+                new Vector3(0f, -0.37f, 0f));
+            Transform rightAnkle = CreatePivot(rightKnee, "Right Ankle Pivot",
+                new Vector3(0f, -0.37f, 0f));
+
+            MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
+                new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.14f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
+                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, leftKnee)
+                .transform.localPosition = new Vector3(0f, -0.17f, 0f);
+            MakePrimitive(PrimitiveType.Cube, "Left Boot", Vector3.zero,
+                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, leftAnkle)
+                .transform.localPosition = new Vector3(0f, -0.02f, 0.10f);
+
+            MakePrimitive(PrimitiveType.Capsule, "Right Thigh", Vector3.zero,
+                new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.14f, 0f);
+            MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
+                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, rightKnee)
+                .transform.localPosition = new Vector3(0f, -0.17f, 0f);
+            MakePrimitive(PrimitiveType.Cube, "Right Boot", Vector3.zero,
+                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, rightAnkle)
+                .transform.localPosition = new Vector3(0f, -0.02f, 0.10f);
+
+            agent.ConfigureLimbAnimation(leftLeg, rightLeg,
+                leftKnee, rightKnee, leftAnkle, rightAnkle,
+                leftArmPivot, rightArmPivot, bodyLeanPivot);
         }
 
         private void ConfigurePrototypeMovementProfile(
