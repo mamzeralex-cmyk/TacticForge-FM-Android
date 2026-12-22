@@ -23,7 +23,7 @@ namespace TacticForge.Unity3D
         private const int BackRows = 10;
         private const int SideColumns = 10;
         private const int SideRows = 10;
-        private const float WireWidth = 0.022f;
+        private const float WireWidth = 0.035f;
 
         private readonly List<NetPanel> panels = new List<NetPanel>();
         private bool initialized;
@@ -107,10 +107,13 @@ namespace TacticForge.Unity3D
             float impactSpeed = Mathf.Clamp(incomingVelocity.magnitude * 0.18f, 3.5f, 9.5f);
             Vector3 impulseVelocity = direction * impactSpeed +
                 Vector3.up * (impactSpeed * 0.035f);
-            float frameTime = Mathf.Clamp(Time.deltaTime, 1f / 120f, 1f / 30f);
+            float frameTime = Mathf.Min(Time.deltaTime, 1f / 20f);
+            int substeps = Mathf.Clamp(
+                Mathf.CeilToInt(frameTime / (1f / 90f)), 1, 4);
+            float impactStepTime = Mathf.Max(frameTime / substeps, 1f / 240f);
 
             for (int i = 0; i < panels.Count; i++)
-                panels[i].ApplyImpact(hitPoint, impulseVelocity, frameTime);
+                panels[i].ApplyImpact(hitPoint, impulseVelocity, impactStepTime);
 
             Debug.Log("[TF3D][NET] Ball impact applied at " + hitPoint +
                 " with speed " + incomingVelocity.magnitude.ToString("0.0") + ".");
