@@ -948,7 +948,7 @@ namespace TacticForge.Unity3D
 
                 string message = "[TF3D][VIS] active=" + activePlayers + "/22, modelsWithRenderers=" +
                     modelsWithRenderers + "/22, insideFrustum=" + playersInsideFrustum +
-                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below34px=" +
+                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below38px=" +
                     playersBelowReadableHeight + ", renderersNotVisible=" +
                     playersWithoutVisibleRenderer + ", missingVisualRoot=" +
                     playersMissingVisualRoot + ", playerHeightPx[min/max]=" +
@@ -1061,7 +1061,7 @@ namespace TacticForge.Unity3D
                     playersFullyOnScreen++;
 
                 float pixelHeight = player.GetProjectedHeightPixels(broadcastCameraComponent);
-                if (pixelHeight < 34f)
+                if (pixelHeight < 38f)
                     playersBelowReadableHeight++;
                 if (pixelHeight > 0f)
                 {
@@ -1727,9 +1727,9 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        private const float TargetPlayerHeightPixels = 37f;
+        private const float TargetPlayerHeightPixels = 40f;
         private const float MinPlayerVisualScale = 0.65f;
-        private const float MaxPlayerVisualScale = 5.0f;
+        private const float MaxPlayerVisualScale = 5.5f;
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
