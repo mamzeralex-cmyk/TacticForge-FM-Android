@@ -1195,8 +1195,10 @@ namespace TacticForge.Unity3D
             ValidateTeamModels(homeTeam, "HOME", occupiedStartPositions);
             ValidateTeamModels(awayTeam, "AWAY", occupiedStartPositions);
 
-            Debug.Log("[TF3D][VALIDATION] 22 active player roots, 22 visual roots, " +
-                "22 renderer groups and 22 unique starting positions verified.");
+            Debug.Log("[TF3D][VALIDATION] 22 active players, 22 visual roots, 22 dynamic " +
+                "Rigidbody bodies, 22 CapsuleColliders and 22 unique starting positions verified.");
+            Debug.Log("[TF3D][PHYSICS] Player motor=AddForce/VelocityChange in FixedUpdate; " +
+                "body collision=ContinuousSpeculative; visuals use an independent child transform.");
         }
 
         private void ValidateTeamModels(List<PrototypeFootballerAgent> team,
@@ -1213,6 +1215,29 @@ namespace TacticForge.Unity3D
                 if (visualRoot == null || !visualRoot.gameObject.activeInHierarchy)
                     throw new System.InvalidOperationException(
                         teamName + " player " + player.ShirtNumber + " has no active visual root.");
+
+                Rigidbody playerBody = player.GetComponent<Rigidbody>();
+                CapsuleCollider playerCapsule = player.GetComponent<CapsuleCollider>();
+                RigidbodyConstraints requiredConstraints =
+                    RigidbodyConstraints.FreezePositionY |
+                    RigidbodyConstraints.FreezeRotation;
+                if (playerBody == null || playerBody.isKinematic || playerBody.useGravity ||
+                    playerBody.interpolation != RigidbodyInterpolation.Interpolate ||
+                    playerBody.collisionDetectionMode != CollisionDetectionMode.ContinuousSpeculative ||
+                    (playerBody.constraints & requiredConstraints) != requiredConstraints)
+                {
+                    throw new System.InvalidOperationException(
+                        teamName + " player " + player.ShirtNumber +
+                        " has invalid dynamic Rigidbody settings.");
+                }
+                if (playerCapsule == null || playerCapsule.isTrigger ||
+                    playerCapsule.height < 1.70f || playerCapsule.height > 2.05f ||
+                    playerCapsule.radius < 0.28f || playerCapsule.radius > 0.42f)
+                {
+                    throw new System.InvalidOperationException(
+                        teamName + " player " + player.ShirtNumber +
+                        " has an invalid real-scale CapsuleCollider.");
+                }
 
                 bool hasEnabledRenderer = false;
                 Renderer[] renderers = player.GetComponentsInChildren<Renderer>(true);
@@ -2452,6 +2477,7 @@ namespace TacticForge.Unity3D
         private float goalkeeperDiveStartedAt;
         private float goalkeeperDiveDuration;
         private float goalkeeperDiveDirection;
+        private float goalkeeperDiveWorldDirection;
         private float goalkeeperDiveReach;
         private float goalkeeperDiveHeight;
         private Vector3 goalkeeperDiveRestPosition;
@@ -2606,6 +2632,7 @@ namespace TacticForge.Unity3D
             goalkeeperDiveStartedAt = Time.time;
             goalkeeperDiveDuration = Mathf.Max(0.25f, duration);
             float worldDiveDirection = Mathf.Clamp(horizontalDirection, -1f, 1f);
+            goalkeeperDiveWorldDirection = worldDiveDirection;
             float localDiveDirection = Vector3.Dot(
                 visualRoot.InverseTransformDirection(Vector3.right * worldDiveDirection),
                 Vector3.right);
@@ -2618,7 +2645,7 @@ namespace TacticForge.Unity3D
             if (goalkeeperDiveCollider != null)
             {
                 goalkeeperDiveCollider.center = new Vector3(
-                    goalkeeperDiveDirection * goalkeeperDiveReach * 0.48f,
+                    goalkeeperDiveWorldDirection * goalkeeperDiveReach * 0.48f,
                     1.02f + goalkeeperDiveHeight * 0.35f, 0f);
                 goalkeeperDiveCollider.size = new Vector3(
                     1.35f + goalkeeperDiveReach * 0.30f, 0.92f, 0.62f);
