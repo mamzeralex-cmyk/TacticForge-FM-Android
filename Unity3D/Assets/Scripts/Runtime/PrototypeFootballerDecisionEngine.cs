@@ -818,9 +818,19 @@ namespace TacticForge.Unity3D
                     float roleLanePenalty = Mathf.Abs(candidate.x - baseTarget.x) * 0.62f +
                         Mathf.Abs(candidate.z - baseTarget.z) * 0.28f;
 
+                    // Prefer a pocket our own player can reach before the opponent.
+                    // This is a lightweight pitch-control estimate using live velocity,
+                    // pace, acceleration and turn cost rather than distance alone.
+                    float ownArrival = TimeToReach(self, candidate);
+                    float opponentArrival = NearestOpponentReachTime(
+                        context.Opponents, candidate);
+                    float controlAdvantage = Mathf.Clamp(
+                        opponentArrival - ownArrival, -2f, 2.5f);
+
                     float score =
-                        Mathf.Min(opponentSpace, 16f) * 0.92f +
-                        Mathf.Min(teammateSpace, 15f) * 0.72f +
+                        Mathf.Min(opponentSpace, 16f) * 0.72f +
+                        Mathf.Min(teammateSpace, 15f) * 0.58f +
+                        controlAdvantage * 5.2f +
                         Mathf.Clamp(forwardProgress, -6f, 12f) * 0.24f -
                         roleLanePenalty;
 
