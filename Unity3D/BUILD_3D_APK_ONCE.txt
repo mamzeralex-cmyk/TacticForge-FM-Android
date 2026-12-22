@@ -22,3 +22,4 @@ Replace cube-based pitch markings with one upward-facing mesh; raise and refit b
 Correct 3D pitch only: use one uniform green surface, no mowing stripes, and stable fully visible white pitch markings above the turf. Do not change player models or movement. One controlled Android build.
 Penalty arc correction build 2026-12-22 commit 1d3c7d044ab0c68aff037488d943f42a9f1deb22
 Switch Unity 3D match to elevated sideline TV broadcast camera with both goals and all 22 players visible; one controlled APK build.
+3D-only: enlarge all 22 player silhouettes for visibility in the full-pitch broadcast view; keep camera and formation unchanged. One controlled APK build.
