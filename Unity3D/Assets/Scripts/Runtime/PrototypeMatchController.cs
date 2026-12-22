@@ -51,6 +51,7 @@ namespace TacticForge.Unity3D
         private Vector3 observedBallVelocity;
         private bool hasObservedBallPosition;
         private PrototypeFootballerAgent intendedReceiver;
+        private bool looseBall;
         private float matchSeconds;
         private string lastActionLabel = "KICK-OFF";
         private GUIStyle hudBoxStyle;
@@ -164,6 +165,9 @@ namespace TacticForge.Unity3D
 
             // Side-line broadcast camera: the long axis of the pitch runs across
             // the screen, like a televised football match. Pan gently along that axis.
+            if (looseBall && !passInProgress)
+                UpdateLooseBallRecovery();
+
             if (broadcastCamera != null)
             {
                 if (ball != null)
@@ -1503,6 +1507,12 @@ namespace TacticForge.Unity3D
             if (ball == null || homeTeam.Count != 11 || awayTeam.Count != 11)
                 return;
 
+            if (looseBall)
+            {
+                UpdateLooseBallRecovery();
+                return;
+            }
+
             UpdateTeamTacticalTargets(
                 homeTeam, awayTeam, true, homePossession);
             UpdateTeamTacticalTargets(
@@ -1701,87 +1711,337 @@ namespace TacticForge.Unity3D
                 Random.value < 0.42f;
         }
 
+        private Vector3 ShotPositionAtProgress(Vector3 start, Vector3 target, float progress)
+        {
+            float t = Mathf.Clamp01(progress);
+            return Vector3.Lerp(start, target, t) +
+                Vector3.up * (Mathf.Sin(t * Mathf.PI) * 1.15f);
+        }
+
+        private Vector3 GoalkeeperReadyPosition(
+            PrototypeFootballerAgent shooter, int attackDirection)
+        {
+            float distanceToGoal = Mathf.Abs(
+                attackDirection * 52.5f - shooter.transform.position.z);
+            float stepOut = Mathf.Lerp(
+                1.2f, 3.2f, Mathf.InverseLerp(32f, 9f, distanceToGoal));
+            float angleBisectorX = Mathf.Clamp(
+                shooter.transform.position.x * 0.12f, -1.7f, 1.7f);
+
+            return new Vector3(
+                angleBisectorX, 0f,
+                attackDirection * (52.5f - stepOut));
+        }
+
+        private void UpdateLooseBallRecovery()
+        {
+            List<PrototypeFootballerAgent> recoveryTeam =
+                homePossession ? homeTeam : awayTeam;
+            PrototypeFootballerAgent nearest =
+                FindNearestPlayer(recoveryTeam, ball.position);
+            if (nearest == null)
+                return;
+
+            nearest.SetTarget(ball.position);
+            nearest.SetFacingDirection(ball.position - nearest.transform.position);
+
+            if (Vector3.Distance(nearest.transform.position, ball.position) <= 0.95f)
+            {
+                ballOwner = nearest;
+                looseBall = false;
+                ball.position = BallPositionFor(nearest);
+                nearest.SetFacingDirection(Vector3.forward *
+                    (homePossession ? 1f : -1f));
+                nextPassTime = Time.time + 1.15f;
+                lastActionLabel = "SECOND BALL RECOVERED";
+            }
+        }
+
+        private IEnumerator ResolveGoalkeeperSave(
+            PrototypeFootballerAgent goalkeeper,
+            List<PrototypeFootballerAgent> attackingTeam,
+            Vector3 contactPoint,
+            Vector3 shotVelocity,
+            float horizontalGap,
+            int attackDirection)
+        {
+            float shotSpeed = shotVelocity.magnitude;
+            bool catchable = contactPoint.y <= 1.55f &&
+                shotSpeed <= 23f && horizontalGap <= 0.85f;
+            float catchChance = Mathf.Lerp(
+                0.42f, 0.78f, goalkeeper.GoalkeeperHandling / 100f);
+            catchChance *= Mathf.Clamp01(1.15f - shotSpeed / 40f);
+            bool caught = catchable && Random.value < catchChance;
+
+            if (caught)
+            {
+                Vector3 catchPoint = goalkeeper.transform.TransformPoint(
+                    new Vector3(0f, 1.22f, 0.32f));
+                Vector3 catchStart = ball.position;
+                const float catchDuration = 0.18f;
+                float catchElapsed = 0f;
+                while (catchElapsed < catchDuration)
+                {
+                    catchElapsed += Time.deltaTime;
+                    float t = Mathf.Clamp01(catchElapsed / catchDuration);
+                    ball.position = Vector3.Lerp(catchStart, catchPoint, t);
+                    yield return null;
+                }
+                lastActionLabel = "GOALKEEPER CATCH";
+            }
+            else
+            {
+                // Parry toward the less crowded side of the penalty area rather
+                // than dropping the ball straight back in front of the striker.
+                PrototypeFootballerAgent nearestAttacker =
+                    FindNearestPlayer(attackingTeam, contactPoint);
+                float clearSide = 1f;
+                if (nearestAttacker != null)
+                    clearSide = nearestAttacker.transform.position.x >= contactPoint.x
+                        ? -1f : 1f;
+
+                Vector3 deflectionStart = ball.position;
+                Vector3 deflectionEnd = new Vector3(
+                    Mathf.Clamp(contactPoint.x + clearSide * 5.4f, -9f, 9f),
+                    0.30f,
+                    attackDirection * 50.2f);
+
+                const float parryDuration = 0.30f;
+                float parryElapsed = 0f;
+                while (parryElapsed < parryDuration)
+                {
+                    parryElapsed += Time.deltaTime;
+                    float t = Mathf.Clamp01(parryElapsed / parryDuration);
+                    ball.position = Vector3.Lerp(deflectionStart, deflectionEnd, t) +
+                        Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.48f);
+                    ball.Rotate(540f * Time.deltaTime, 0f, 220f * Time.deltaTime, Space.World);
+                    yield return null;
+                }
+                ball.position = deflectionEnd;
+                lastActionLabel = "GOALKEEPER PARRY";
+            }
+
+            // Possession changes to the defending side. A parry stays loose so
+            // another player must reach the rebound instead of teleporting the ball.
+            homePossession = !homePossession;
+            ResetTeamShape(homeTeam);
+            ResetTeamShape(awayTeam);
+            passesInCurrentPossession = 0;
+            possessionPassLimit = Random.Range(3, 6);
+
+            if (caught)
+            {
+                ballOwner = goalkeeper;
+                looseBall = false;
+                ball.position = BallPositionFor(goalkeeper);
+                goalkeeper.SetFacingDirection(Vector3.forward *
+                    (homePossession ? 1f : -1f));
+            }
+            else
+            {
+                ballOwner = null;
+                looseBall = true;
+                nextPassTime = Time.time + 0.6f;
+            }
+        }
+
         private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
         {
             List<PrototypeFootballerAgent> defendingTeam = homePossession ? awayTeam : homeTeam;
+            List<PrototypeFootballerAgent> attackingTeam = homePossession ? homeTeam : awayTeam;
             PrototypeFootballerAgent goalkeeper = defendingTeam[0];
+
+            // Set a sensible starting angle first. The goalkeeper cuts the angle
+            // by stepping off the line and shifting toward the attacker's lane.
+            goalkeeper.SetTarget(GoalkeeperReadyPosition(shooter, direction));
+            goalkeeper.SetFacingDirection(
+                shooter.transform.position - goalkeeper.transform.position);
+            yield return new WaitForSeconds(0.10f);
 
             Vector3 start = BallPositionFor(shooter);
             ball.position = start;
             float shotX = Random.Range(-4.25f, 4.25f);
-            float shotY = Random.Range(0.45f, 2.75f);
-            // The ball reaches the rear net plane. Its 0.25 m radius touches
-            // the net positioned 2.5 m behind the goal line at z = +/-55 m.
+            float shotY = Random.Range(0.35f, 2.10f);
             Vector3 target = new Vector3(shotX, shotY, direction * 54.75f);
 
-            // The keeper reacts toward the projected shot lane while the ball travels.
-            float keeperAimX = Mathf.Clamp(shotX + Random.Range(-2.0f, 2.0f), -3.2f, 3.2f);
-            goalkeeper.SetTarget(new Vector3(keeperAimX, 0f, direction * 48.5f));
-            goalkeeper.SetFacingDirection(ball.position - goalkeeper.transform.position);
-
-            lastActionLabel = "SHOT";
             const float shotDuration = 0.95f;
+            float keeperPlaneZ = direction * 49.0f;
+            float goalPlaneZ = direction * 52.5f;
+            float keeperContactProgress = Mathf.Clamp(
+                (keeperPlaneZ - start.z) / (target.z - start.z), 0.01f, 0.98f);
+            float goalContactProgress = Mathf.Clamp(
+                (goalPlaneZ - start.z) / (target.z - start.z), 0.01f, 0.99f);
+
+            Vector3 keeperContact = ShotPositionAtProgress(
+                start, target, keeperContactProgress);
+            Vector3 goalContact = ShotPositionAtProgress(
+                start, target, goalContactProgress);
+            bool onTarget =
+                Mathf.Abs(goalContact.x) <= 3.45f &&
+                goalContact.y >= 0.16f && goalContact.y <= 2.20f;
+
+            float reactionDelay = Mathf.Lerp(
+                0.30f, 0.12f, goalkeeper.GoalkeeperReaction / 100f);
+            float keeperContactTime = shotDuration * keeperContactProgress;
+            float reactionGate = Mathf.Min(
+                reactionDelay, Mathf.Max(0f, keeperContactTime - 0.055f));
+
+            bool reactionStarted = false;
+            float plannedDiveReach = 0.9f +
+                goalkeeper.GoalkeeperAgility * 0.012f;
             float elapsed = 0f;
+            bool reachedKeeperPlane = false;
+            lastActionLabel = "SHOT";
+
             while (elapsed < shotDuration)
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / shotDuration);
-                ball.position = Vector3.Lerp(start, target, t) +
-                    Vector3.up * (Mathf.Sin(t * Mathf.PI) * 1.15f);
+                ball.position = ShotPositionAtProgress(start, target, t);
                 ball.Rotate(620f * Time.deltaTime, 0f, 260f * Time.deltaTime, Space.World);
+
+                // The keeper waits for a readable flight cue. Accuracy improves
+                // with reaction/awareness, but the predicted landing point is never perfect.
+                if (!reactionStarted && elapsed >= reactionGate)
+                {
+                    reactionStarted = true;
+                    float remainingTime = Mathf.Max(0f, keeperContactTime - elapsed);
+                    float maxRootTravel = goalkeeper.MovementSpeed *
+                        Mathf.Max(0f, remainingTime - 0.06f);
+                    float readError = Mathf.Lerp(
+                        1.05f, 0.12f, goalkeeper.GoalkeeperReaction / 100f);
+                    float estimatedX = keeperContact.x +
+                        Random.Range(-readError, readError);
+                    float currentX = goalkeeper.transform.position.x;
+                    float lateralDifference = estimatedX - currentX;
+                    float plannedStep = Mathf.Clamp(
+                        lateralDifference, -maxRootTravel, maxRootTravel);
+                    float targetKeeperX = Mathf.Clamp(
+                        currentX + plannedStep, -3.35f, 3.35f);
+
+                    goalkeeper.SetTarget(new Vector3(
+                        targetKeeperX, 0f, keeperPlaneZ));
+                    goalkeeper.SetFacingDirection(
+                        ball.position - goalkeeper.transform.position);
+
+                    float diveDirection = Mathf.Abs(estimatedX - targetKeeperX) > 0.16f
+                        ? Mathf.Sign(estimatedX - targetKeeperX)
+                        : (Mathf.Abs(lateralDifference) > 0.25f
+                            ? Mathf.Sign(lateralDifference) : 0f);
+                    float diveHeight = Mathf.Clamp(
+                        (keeperContact.y - 0.70f) * 0.42f, -0.12f, 0.52f);
+
+                    goalkeeper.BeginGoalkeeperDive(
+                        diveDirection, plannedDiveReach, diveHeight, 0.82f);
+                }
+
+                if (onTarget && t >= keeperContactProgress)
+                {
+                    ball.position = keeperContact;
+                    reachedKeeperPlane = true;
+                    break;
+                }
+
                 yield return null;
             }
-            ball.position = target;
 
-            bool onTarget = Mathf.Abs(shotX) <= 3.66f && shotY <= 2.44f && shotY >= 0.18f;
             bool saved = false;
-            if (onTarget)
+            float keeperGap = 99f;
+            if (onTarget && reachedKeeperPlane)
             {
-                float keeperGap = Mathf.Abs(goalkeeper.transform.position.x - shotX);
-                float saveChance = keeperGap < 1.1f ? 0.72f :
-                    keeperGap < 2.25f ? 0.43f : 0.16f;
-                saved = Random.value < saveChance;
+                keeperGap = Mathf.Abs(
+                    goalkeeper.transform.position.x - keeperContact.x);
+                float horizontalReach = 0.62f + plannedDiveReach;
+                float verticalReach = 1.42f +
+                    goalkeeper.GoalkeeperJump * 0.012f;
+                float alignmentQuality = Mathf.Clamp01(
+                    1f - keeperGap / (horizontalReach + 0.95f));
+                float timingQuality = Mathf.Clamp01(
+                    (keeperContactTime - reactionDelay) /
+                    Mathf.Max(0.12f, keeperContactTime));
+                float keeperSkill = (
+                    goalkeeper.GoalkeeperReaction * 0.28f +
+                    goalkeeper.GoalkeeperAgility * 0.30f +
+                    goalkeeper.GoalkeeperJump * 0.22f +
+                    goalkeeper.GoalkeeperHandling * 0.20f) / 100f;
+
+                float saveChance = 0.08f +
+                    alignmentQuality * 0.42f +
+                    timingQuality * 0.15f +
+                    keeperSkill * 0.18f;
+
+                if (keeperGap > horizontalReach + 0.55f)
+                    saveChance *= 0.12f;
+                if (keeperContact.y > verticalReach)
+                    saveChance *= 0.10f;
+                if (!reactionStarted)
+                    saveChance *= 0.10f;
+
+                saved = Random.value < Mathf.Clamp01(saveChance);
             }
 
-            passesInCurrentPossession = 0;
-            possessionPassLimit = Random.Range(3, 6);
-
-            if (saved || !onTarget)
+            if (saved)
             {
-                homePossession = !homePossession;
-                ResetTeamShape(homeTeam);
-                ResetTeamShape(awayTeam);
-                ballOwner = goalkeeper;
-                goalkeeper.SetFacingDirection(Vector3.forward * (homePossession ? 1f : -1f));
-                ball.position = BallPositionFor(goalkeeper);
-                lastActionLabel = saved ? "GOALKEEPER SAVE" : "SHOT WIDE — GOAL KICK";
+                Vector3 shotVelocity = (target - start) / shotDuration;
+                yield return StartCoroutine(ResolveGoalkeeperSave(
+                    goalkeeper, attackingTeam, keeperContact,
+                    shotVelocity, keeperGap, direction));
             }
             else
             {
-                // A goal creates one localized impact at the actual ball contact
-                // point. The net then continues to oscillate independently while
-                // the goal celebration/restart delay is running.
-                PrototypeGoalNet goalNet = direction > 0
-                    ? positiveGoalNet
-                    : negativeGoalNet;
-                if (goalNet != null)
-                    goalNet.ApplyImpact(target, (target - start) / shotDuration);
+                // A failed save or a shot outside the frame continues to the
+                // goal plane/back net. The mesh receives an impulse only on a goal.
+                while (elapsed < shotDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    float t = Mathf.Clamp01(elapsed / shotDuration);
+                    ball.position = ShotPositionAtProgress(start, target, t);
+                    ball.Rotate(620f * Time.deltaTime, 0f, 260f * Time.deltaTime, Space.World);
+                    yield return null;
+                }
+                ball.position = target;
 
-                if (homePossession) homeScore++;
-                else awayScore++;
+                passesInCurrentPossession = 0;
+                possessionPassLimit = Random.Range(3, 6);
 
-                lastActionLabel = homePossession ? "GOAL — BLUE" : "GOAL — RED";
-                yield return new WaitForSeconds(1.15f);
+                if (!onTarget)
+                {
+                    homePossession = !homePossession;
+                    ResetTeamShape(homeTeam);
+                    ResetTeamShape(awayTeam);
+                    ballOwner = goalkeeper;
+                    looseBall = false;
+                    goalkeeper.SetTarget(goalkeeper.HomePosition);
+                    goalkeeper.SetFacingDirection(Vector3.forward *
+                        (homePossession ? 1f : -1f));
+                    ball.position = BallPositionFor(goalkeeper);
+                    lastActionLabel = "SHOT WIDE — GOAL KICK";
+                }
+                else
+                {
+                    PrototypeGoalNet goalNet = direction > 0
+                        ? positiveGoalNet
+                        : negativeGoalNet;
+                    if (goalNet != null)
+                        goalNet.ApplyImpact(target, (target - start) / shotDuration);
 
-                // Restart from the centre with the team that conceded the goal.
-                homePossession = !homePossession;
-                ResetTeamShape(homeTeam);
-                ResetTeamShape(awayTeam);
-                ballOwner = homePossession ? homeTeam[9] : awayTeam[9];
-                ballOwner.transform.position = Vector3.zero;
-                ballOwner.SetTarget(Vector3.zero);
-                ballOwner.SetFacingDirection(Vector3.forward * (homePossession ? 1f : -1f));
-                ball.position = BallPositionFor(ballOwner);
+                    if (homePossession) homeScore++;
+                    else awayScore++;
+
+                    lastActionLabel = homePossession ? "GOAL — BLUE" : "GOAL — RED";
+                    yield return new WaitForSeconds(1.15f);
+
+                    homePossession = !homePossession;
+                    ResetTeamShape(homeTeam);
+                    ResetTeamShape(awayTeam);
+                    ballOwner = homePossession ? homeTeam[9] : awayTeam[9];
+                    looseBall = false;
+                    ballOwner.transform.position = Vector3.zero;
+                    ballOwner.SetTarget(Vector3.zero);
+                    ballOwner.SetFacingDirection(Vector3.forward *
+                        (homePossession ? 1f : -1f));
+                    ball.position = BallPositionFor(ballOwner);
+                }
             }
 
             nextPassTime = Time.time + 1.8f;
@@ -1920,6 +2180,14 @@ namespace TacticForge.Unity3D
         private Vector3 movementVelocity;
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
+        private bool goalkeeperDiveActive;
+        private float goalkeeperDiveStartedAt;
+        private float goalkeeperDiveDuration;
+        private float goalkeeperDiveDirection;
+        private float goalkeeperDiveReach;
+        private float goalkeeperDiveHeight;
+        private Vector3 goalkeeperDiveRestPosition;
+        private Quaternion goalkeeperDiveRestRotation;
 
         private const float MovementAcceleration = 10.0f;
         private const float MovementBrakeDeceleration = 9.5f;
@@ -1933,6 +2201,11 @@ namespace TacticForge.Unity3D
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
+        public float MovementSpeed { get { return movementSpeed; } }
+        public float GoalkeeperReaction { get; private set; }
+        public float GoalkeeperAgility { get; private set; }
+        public float GoalkeeperHandling { get; private set; }
+        public float GoalkeeperJump { get; private set; }
         public Vector3 HomePosition { get { return homePosition; } }
         public bool HasVisualModel
         {
@@ -1954,6 +2227,13 @@ namespace TacticForge.Unity3D
             transform.rotation = Quaternion.LookRotation(facingDirection, Vector3.up);
             movementVelocity = Vector3.zero;
             hasExplicitFacingDirection = false;
+
+            // Neutral prototype keeper ratings. These are explicit inputs to the
+            // decision model and can later be replaced by real squad attributes.
+            GoalkeeperReaction = shirtNumber == 1 ? 70f : 50f;
+            GoalkeeperAgility = shirtNumber == 1 ? 70f : 50f;
+            GoalkeeperHandling = shirtNumber == 1 ? 70f : 50f;
+            GoalkeeperJump = shirtNumber == 1 ? 70f : 50f;
         }
 
         public void ConfigureVisualRoot(Transform modelRoot)
@@ -1998,6 +2278,57 @@ namespace TacticForge.Unity3D
             hasExplicitFacingDirection = false;
         }
 
+        public void BeginGoalkeeperDive(
+            float horizontalDirection, float reach, float height, float duration)
+        {
+            if (visualRoot == null)
+                return;
+
+            goalkeeperDiveActive = true;
+            goalkeeperDiveStartedAt = Time.time;
+            goalkeeperDiveDuration = Mathf.Max(0.25f, duration);
+            goalkeeperDiveDirection = Mathf.Clamp(horizontalDirection, -1f, 1f);
+            goalkeeperDiveReach = Mathf.Clamp(reach, 0.7f, 2.0f);
+            goalkeeperDiveHeight = Mathf.Clamp(height, -0.18f, 0.60f);
+            goalkeeperDiveRestPosition = visualRoot.localPosition;
+            goalkeeperDiveRestRotation = visualRoot.localRotation;
+        }
+
+        private void UpdateGoalkeeperDiveVisual()
+        {
+            if (!goalkeeperDiveActive || visualRoot == null)
+                return;
+
+            float t = Mathf.Clamp01(
+                (Time.time - goalkeeperDiveStartedAt) / goalkeeperDiveDuration);
+            float launch = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.30f));
+            float recover = Mathf.SmoothStep(
+                1f, 0f, Mathf.Clamp01((t - 0.62f) / 0.38f));
+            float envelope = launch * recover;
+
+            // Rotate around the waist rather than the feet. This keeps the dive
+            // looking like a goalkeeper extending sideways, not a player tumbling.
+            Quaternion rotation = goalkeeperDiveRestRotation *
+                Quaternion.Euler(0f, 0f, -goalkeeperDiveDirection * 66f * envelope);
+            Vector3 pivot = new Vector3(0f, 1.02f, 0f);
+            Vector3 pivotCompensation = pivot - rotation * pivot;
+            Vector3 extension = new Vector3(
+                goalkeeperDiveDirection * goalkeeperDiveReach * envelope,
+                goalkeeperDiveHeight * envelope,
+                0f);
+
+            visualRoot.localRotation = rotation;
+            visualRoot.localPosition =
+                goalkeeperDiveRestPosition + pivotCompensation + extension;
+
+            if (t >= 1f)
+            {
+                visualRoot.localRotation = goalkeeperDiveRestRotation;
+                visualRoot.localPosition = goalkeeperDiveRestPosition;
+                goalkeeperDiveActive = false;
+            }
+        }
+
         public float GetProjectedHeightPixels(Camera camera)
         {
             if (visualRoot == null || camera == null)
@@ -2019,7 +2350,7 @@ namespace TacticForge.Unity3D
 
         private void UpdateScreenSpaceVisualScale()
         {
-            if (visualRoot == null || playerCamera == null ||
+            if (goalkeeperDiveActive || visualRoot == null || playerCamera == null ||
                 Time.time < nextVisualScaleUpdate)
                 return;
 
@@ -2156,6 +2487,8 @@ namespace TacticForge.Unity3D
                     0.025f * normalizedSpeed;
                 visualRoot.localPosition = new Vector3(0f, runBounce, 0f);
             }
+
+            UpdateGoalkeeperDiveVisual();
         }
     }
 }
