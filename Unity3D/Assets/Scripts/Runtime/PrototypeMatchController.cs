@@ -1657,10 +1657,12 @@ namespace TacticForge.Unity3D
 
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(Vector3.forward * direction);
-            passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
             MoveAttackingSupportRunners(
                 team, opponents, receiver, direction, receiverTarget);
             MoveDefensivePress(opponents, receiverTarget);
+            // Set the passer's look direction after support-run targets are assigned,
+            // because SetTarget intentionally returns an agent to travel-facing mode.
+            passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
             Vector3 start = BallPositionFor(passer);
             Vector3 end = receiverTarget + receiver.transform.forward * 0.45f + Vector3.up * 0.23f;
             float elapsed = 0f;
