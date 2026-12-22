@@ -621,7 +621,8 @@ namespace TacticForge.Unity3D
                 }
 
                 PrototypeDecisionPlayer nearestThreat;
-                if (FindNearestPlayer(context.Opponents, self.Position, out nearestThreat))
+                if (FindNearestOutfieldPlayer(
+                    context.Opponents, self.Position, out nearestThreat))
                 {
                     Vector3 goalSide = ownGoal - nearestThreat.Position;
                     goalSide.y = 0f;
@@ -1023,6 +1024,33 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < opponents.Length; i++)
                 best = Mathf.Min(best, TimeToReach(opponents[i], target));
             return best == float.MaxValue ? 3f : best;
+        }
+
+        private static bool FindNearestOutfieldPlayer(
+            PrototypeDecisionPlayer[] players, Vector3 position,
+            out PrototypeDecisionPlayer nearestPlayer)
+        {
+            nearestPlayer = default(PrototypeDecisionPlayer);
+            if (players == null || players.Length == 0)
+                return false;
+
+            float bestDistance = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < players.Length; i++)
+            {
+                if (players[i].IsGoalkeeper ||
+                    players[i].Role == PrototypePlayerRole.Goalkeeper)
+                    continue;
+
+                float distance = FlatDistance(position, players[i].Position);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    nearestPlayer = players[i];
+                    found = true;
+                }
+            }
+            return found;
         }
 
         private static float Skill(float value)
