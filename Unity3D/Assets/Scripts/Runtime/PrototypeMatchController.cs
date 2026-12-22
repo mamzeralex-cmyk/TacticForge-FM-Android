@@ -43,7 +43,7 @@ namespace TacticForge.Unity3D
         private Transform ball;
         private Transform ballVisualRoot;
         private Rigidbody ballBody;
-        private float ballVisualDiameter = 1f;
+        private float ballVisualDiameter = 0.22f;
         private float nextBallVisualScaleUpdate;
         private PhysicsMaterial ballPhysicsMaterial;
         private PhysicsMaterial goalFramePhysicsMaterial;
