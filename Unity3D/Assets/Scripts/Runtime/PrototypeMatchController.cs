@@ -46,6 +46,7 @@ namespace TacticForge.Unity3D
         private bool shotGoalkeeperCaught;
         private bool activeShotHomeTeam;
         private int activeShotDirection;
+        private PrototypeFootballerAgent activeShotShooter;
         private Vector3 previousPhysicsBallPosition;
         private bool hasPreviousPhysicsBallPosition;
         private PrototypeGoalNet positiveGoalNet;
@@ -227,10 +228,27 @@ namespace TacticForge.Unity3D
             else
                 awayScore++;
 
+            TriggerGoalCelebration();
             lastActionLabel = activeShotHomeTeam ? "GOAL — BLUE" : "GOAL — RED";
             Debug.Log("[TF3D][GOAL] Full ball crossed the goal line. Direction=" +
                 direction + ", crossing=" + crossingPoint +
                 ", score=" + homeScore + "-" + awayScore + ".");
+        }
+
+        private void TriggerGoalCelebration()
+        {
+            List<PrototypeFootballerAgent> scoringTeam =
+                activeShotHomeTeam ? homeTeam : awayTeam;
+            for (int i = 0; i < scoringTeam.Count; i++)
+            {
+                PrototypeFootballerAgent player = scoringTeam[i];
+                if (player == null || player.ShirtNumber == 1)
+                    continue;
+
+                // Celebrate in place. Do not send the whole team into a pile
+                // around the scorer; tactical spacing remains intact.
+                player.BeginGoalCelebration(1.15f);
+            }
         }
 
         private void SetBallKinematic(bool kinematic)
@@ -2102,6 +2120,7 @@ namespace TacticForge.Unity3D
 
             activeShotHomeTeam = homePossession;
             activeShotDirection = direction;
+            activeShotShooter = shooter;
             shotInProgress = true;
             goalAwardedForCurrentShot = false;
             shotGoalkeeperContact = false;
@@ -2396,6 +2415,9 @@ namespace TacticForge.Unity3D
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
         private bool goalkeeperDiveActive;
+        private float goalCelebrationActive;
+        private float goalCelebrationStartedAt;
+        private float goalCelebrationDuration;
         private float goalkeeperDiveStartedAt;
         private float goalkeeperDiveDuration;
         private float goalkeeperDiveDirection;
@@ -2491,6 +2513,13 @@ namespace TacticForge.Unity3D
         public void ClearFacingDirection()
         {
             hasExplicitFacingDirection = false;
+        }
+
+        public void BeginGoalCelebration(float duration)
+        {
+            goalCelebrationStartedAt = Time.time;
+            goalCelebrationDuration = Mathf.Max(0.25f, duration);
+            goalCelebrationActive = true;
         }
 
         public void BeginGoalkeeperDive(
@@ -2689,12 +2718,24 @@ namespace TacticForge.Unity3D
 
             float armAmplitude = 19f * normalizedSpeed;
             float armSwing = stride * armAmplitude * forwardTravel;
+            float celebration = 0f;
+            if (goalCelebrationActive)
+            {
+                float celebrationTime = Mathf.Clamp01(
+                    (Time.time - goalCelebrationStartedAt) /
+                    goalCelebrationDuration);
+                celebration = Mathf.Sin(celebrationTime * Mathf.PI);
+                if (celebrationTime >= 1f)
+                    goalCelebrationActive = false;
+            }
+            float leftArmAngle = Mathf.Lerp(-18f, -112f, celebration);
+            float rightArmAngle = Mathf.Lerp(18f, 112f, celebration);
             if (leftArmPivot != null)
                 leftArmPivot.localRotation = Quaternion.Euler(
-                    -armSwing - lateralSwing * 0.35f, 0f, -18f);
+                    -armSwing - lateralSwing * 0.35f, 0f, leftArmAngle);
             if (rightArmPivot != null)
                 rightArmPivot.localRotation = Quaternion.Euler(
-                    armSwing + lateralSwing * 0.35f, 0f, 18f);
+                    armSwing + lateralSwing * 0.35f, 0f, rightArmAngle);
 
             if (visualRoot != null)
             {
