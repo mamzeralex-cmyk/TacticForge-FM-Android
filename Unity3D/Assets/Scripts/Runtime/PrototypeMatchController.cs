@@ -2564,6 +2564,431 @@ namespace TacticForge.Unity3D
             return decisionPlayer;
         }
 
+        private static void ApplyOffsideFlags(
+            PrototypeDecisionPlayer[] attackingTeam,
+            PrototypeDecisionPlayer[] defendingTeam,
+            Vector3 ballPosition,
+            int attackDirection)
+        {
+            if (attackingTeam == null)
+                return;
+
+            int direction = attackDirection < 0 ? -1 : 1;
+            float highestDefender = float.NegativeInfinity;
+            float secondHighestDefender = float.NegativeInfinity;
+
+            if (defendingTeam != null)
+            {
+                for (int i = 0; i < defendingTeam.Length; i++)
+                {
+                    float progress = direction * defendingTeam[i].Position.z;
+                    if (progress > highestDefender)
+                    {
+                        secondHighestDefender = highestDefender;
+                        highestDefender = progress;
+                    }
+                    else if (progress > secondHighestDefender)
+                    {
+                        secondHighestDefender = progress;
+                    }
+                }
+            }
+
+            // If fewer than two defenders are available, the goal line is the
+            // fallback offside reference. The ball line always counts as well.
+            if (float.IsNegativeInfinity(secondHighestDefender))
+                secondHighestDefender = 52.5f;
+            float offsideLine = Mathf.Max(
+                direction * ballPosition.z, secondHighestDefender);
+
+            for (int i = 0; i < attackingTeam.Length; i++)
+            {
+                PrototypeDecisionPlayer player = attackingTeam[i];
+                player.IsOnside = player.IsGoalkeeper ||
+                    direction * player.Position.z <= offsideLine + 0.10f;
+                attackingTeam[i] = player;
+            }
+        }
+
+        private static float EstimateDecisionArrivalTime(
+            PrototypeDecisionPlayer player, Vector3 target)
+        {
+            Vector3 toTarget = target - player.Position;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            float maxSpeed = Mathf.Lerp(4.8f, 7.8f,
+                Mathf.Clamp01(player.Pace / 100f));
+            float acceleration = Mathf.Lerp(3.2f, 8.5f,
+                Mathf.Clamp01(player.Acceleration / 100f));
+            float currentSpeed = player.Velocity.magnitude;
+            float turnPenalty = 0f;
+
+            if (currentSpeed > 0.35f && distance > 0.1f)
+            {
+                float angle = Vector3.Angle(player.Velocity, toTarget);
+                turnPenalty = angle / 180f * Mathf.Lerp(
+                    0.42f, 0.18f, Mathf.Clamp01(player.Agility / 100f));
+            }
+
+            float accelerateDistance = Mathf.Max(0f,
+                (maxSpeed * maxSpeed - currentSpeed * currentSpeed) /
+                (2f * Mathf.Max(0.1f, acceleration)));
+            float travelTime;
+            if (distance <= accelerateDistance)
+            {
+                float discriminant = currentSpeed * currentSpeed +
+                    2f * acceleration * distance;
+                travelTime = (Mathf.Sqrt(discriminant) - currentSpeed) /
+                    Mathf.Max(0.1f, acceleration);
+            }
+            else
+            {
+                float accelerateTime = Mathf.Max(0f,
+                    (maxSpeed - currentSpeed) / Mathf.Max(0.1f, acceleration));
+                travelTime = accelerateTime +
+                    (distance - accelerateDistance) / Mathf.Max(0.1f, maxSpeed);
+            }
+
+            return travelTime + turnPenalty + 0.12f;
+        }
+
+        private PrototypeTeamTacticalPlan BuildTeamTacticalPlan(
+            PrototypeDecisionPlayer[] team,
+            PrototypeDecisionPlayer[] opponents,
+            Vector3 ballPosition,
+            Vector3 ballVelocity,
+            int attackDirection,
+            bool teamHasPossession)
+        {
+            PrototypeTeamTacticalPlan plan = new PrototypeTeamTacticalPlan();
+            plan.PrimaryPresserId = -1;
+            plan.CoverShadowId = -1;
+            plan.OverlapRunnerId = -1;
+            plan.UnderlapRunnerId = -1;
+            plan.BetweenLinesRunnerId = -1;
+            plan.FarPostRunnerId = -1;
+            plan.CoverShadowThreatId = -1;
+            plan.CoverShadowTarget = ballPosition;
+
+            if (team == null || team.Length == 0)
+                return plan;
+
+            int direction = attackDirection < 0 ? -1 : 1;
+            plan.IsCounterAttack = teamHasPossession &&
+                direction * ballPosition.z < -7f &&
+                (opponents == null ||
+                 NearestOpponentDistance(opponents, ballPosition) > 10f);
+
+            if (!teamHasPossession)
+            {
+                Vector3 predictedBall = ballPosition + ballVelocity * 0.30f;
+                float fastestArrival = float.MaxValue;
+                for (int i = 0; i < team.Length; i++)
+                {
+                    PrototypeDecisionPlayer defender = team[i];
+                    if (defender.IsGoalkeeper)
+                        continue;
+
+                    float arrival = EstimateDecisionArrivalTime(defender, predictedBall);
+                    if (arrival < fastestArrival)
+                    {
+                        fastestArrival = arrival;
+                        plan.PrimaryPresserId = defender.PlayerId;
+                    }
+                }
+
+                // The cover-shadow target lies between the carrier and the most
+                // dangerous forward option, not simply beside the ball.
+                PrototypeDecisionPlayer carrier;
+                bool hasCarrier = FindNearestPlayer(opponents, ballPosition, out carrier);
+                PrototypeDecisionPlayer threat = default(PrototypeDecisionPlayer);
+                bool hasThreat = false;
+                float bestThreatScore = float.MinValue;
+                if (opponents != null)
+                {
+                    for (int i = 0; i < opponents.Length; i++)
+                    {
+                        PrototypeDecisionPlayer candidate = opponents[i];
+                        if (candidate.PlayerId == carrier.PlayerId ||
+                            candidate.IsGoalkeeper)
+                            continue;
+
+                        float forwardProgress = -direction *
+                            (candidate.Position.z - ballPosition.z);
+                        if (forwardProgress < -2f)
+                            continue;
+
+                        float separation = FlatDistance(
+                            candidate.Position, ballPosition);
+                        float centralLane = Mathf.Abs(candidate.Position.x) < 14f ? 3f : 0f;
+                        float threatScore = Mathf.Clamp(forwardProgress, -2f, 20f) * 0.65f +
+                            centralLane - separation * 0.16f +
+                            candidate.Decisions * 0.025f;
+                        if (threatScore > bestThreatScore)
+                        {
+                            bestThreatScore = threatScore;
+                            threat = candidate;
+                            hasThreat = true;
+                        }
+                    }
+                }
+
+                plan.CoverShadowThreatId = hasThreat ? threat.PlayerId : -1;
+                Vector3 shadowTarget = hasThreat
+                    ? Vector3.Lerp(ballPosition, threat.Position, 0.43f)
+                    : ballPosition + (contextOwnGoalDirection(direction) * 4f);
+                shadowTarget.y = 0f;
+
+                float bestCoverArrival = float.MaxValue;
+                for (int i = 0; i < team.Length; i++)
+                {
+                    PrototypeDecisionPlayer defender = team[i];
+                    if (defender.IsGoalkeeper ||
+                        defender.PlayerId == plan.PrimaryPresserId)
+                        continue;
+
+                    float roleBias = defender.Role == PrototypePlayerRole.DefensiveMidfielder
+                        ? -0.35f
+                        : defender.Role == PrototypePlayerRole.CentralMidfielder
+                            ? -0.16f
+                            : defender.Role == PrototypePlayerRole.CentreBack
+                                ? -0.08f : 0.12f;
+                    float arrival = EstimateDecisionArrivalTime(defender, shadowTarget) + roleBias;
+                    if (arrival < bestCoverArrival)
+                    {
+                        bestCoverArrival = arrival;
+                        plan.CoverShadowId = defender.PlayerId;
+                    }
+                }
+
+                plan.CoverShadowTarget = Vector3.ClampMagnitude(
+                    shadowTarget, 100f);
+                return plan;
+            }
+
+            int ballSide = Mathf.Abs(ballPosition.x) > 2f
+                ? (ballPosition.x > 0f ? 1 : -1) : 1;
+            float bestScore = float.MinValue;
+
+            // Choose one full-back on the ball side for an outside overlap.
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.Role != PrototypePlayerRole.FullBack)
+                    continue;
+                int playerSide = player.HomePosition.x >= 0f ? 1 : -1;
+                float score = player.Pace * 0.45f + player.Stamina * 0.25f +
+                    player.Decisions * 0.15f -
+                    Mathf.Abs(player.Position.x - ballPosition.x) * 0.18f;
+                if (playerSide == ballSide)
+                    score += 12f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    plan.OverlapRunnerId = player.PlayerId;
+                }
+            }
+
+            // One central or attacking midfielder attacks the inside channel.
+            bestScore = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.PlayerId == plan.OverlapRunnerId ||
+                    (player.Role != PrototypePlayerRole.CentralMidfielder &&
+                     player.Role != PrototypePlayerRole.AttackingMidfielder))
+                    continue;
+
+                float score = player.Vision * 0.22f +
+                    player.Decisions * 0.26f +
+                    player.Agility * 0.16f -
+                    FlatDistance(player.Position, ballPosition) * 0.12f;
+                if (player.Role == PrototypePlayerRole.AttackingMidfielder)
+                    score += 5f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    plan.UnderlapRunnerId = player.PlayerId;
+                }
+            }
+
+            // A second midfielder occupies the pocket between the lines.
+            bestScore = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.PlayerId == plan.OverlapRunnerId ||
+                    player.PlayerId == plan.UnderlapRunnerId ||
+                    (player.Role != PrototypePlayerRole.CentralMidfielder &&
+                     player.Role != PrototypePlayerRole.AttackingMidfielder))
+                    continue;
+
+                float score = player.Positioning * 0.25f +
+                    player.Decisions * 0.24f +
+                    player.Vision * 0.20f;
+                if (player.Role == PrototypePlayerRole.AttackingMidfielder)
+                    score += 4f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    plan.BetweenLinesRunnerId = player.PlayerId;
+                }
+            }
+
+            // The far-side winger attacks the opposite post. If no winger exists,
+            // use a forward not already assigned another support role.
+            bestScore = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.PlayerId == plan.OverlapRunnerId ||
+                    player.PlayerId == plan.UnderlapRunnerId ||
+                    player.PlayerId == plan.BetweenLinesRunnerId ||
+                    (player.Role != PrototypePlayerRole.Winger &&
+                     player.Role != PrototypePlayerRole.Striker))
+                    continue;
+
+                int playerSide = player.HomePosition.x >= 0f ? 1 : -1;
+                float score = player.Pace * 0.24f +
+                    player.Positioning * 0.42f +
+                    player.Decisions * 0.16f;
+                if (player.Role == PrototypePlayerRole.Winger &&
+                    playerSide == -ballSide)
+                    score += 10f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    plan.FarPostRunnerId = player.PlayerId;
+                }
+            }
+
+            return plan;
+        }
+
+        private static PrototypeFootballDecisionContext BuildBallCarrierDecisionContext(
+            PrototypeFootballerAgent owner,
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
+            bool teamIsHome,
+            float matchMinute,
+            Vector3 ballPosition,
+            Vector3 ballVelocity)
+        {
+            PrototypeDecisionPlayer[] teammateData =
+                new PrototypeDecisionPlayer[team.Count];
+            PrototypeDecisionPlayer[] opponentData =
+                new PrototypeDecisionPlayer[opponents.Count];
+            for (int i = 0; i < team.Count; i++)
+                teammateData[i] = BuildDecisionPlayer(team[i]);
+            for (int i = 0; i < opponents.Count; i++)
+                opponentData[i] = BuildDecisionPlayer(opponents[i]);
+
+            int direction = teamIsHome ? 1 : -1;
+            ApplyOffsideFlags(teammateData, opponentData, ballPosition, direction);
+
+            PrototypeFootballDecisionContext context =
+                new PrototypeFootballDecisionContext();
+            context.Self = BuildDecisionPlayer(owner);
+            context.Teammates = teammateData;
+            context.Opponents = opponentData;
+            context.BallPosition = ballPosition;
+            context.BallVelocity = ballVelocity;
+            context.OwnGoalPosition = new Vector3(
+                0f, 0f, teamIsHome ? -52.5f : 52.5f);
+            context.OpponentGoalPosition = new Vector3(
+                0f, 0f, teamIsHome ? 52.5f : -52.5f);
+            context.AttackDirection = direction;
+            context.TeamHasPossession = true;
+            context.SelfHasBall = true;
+            context.MatchMinute = matchMinute;
+            context.TeamPlan = BuildTeamTacticalPlan(
+                teammateData, opponentData, ballPosition,
+                ballVelocity, direction, true);
+            return context;
+        }
+
+        private static PrototypeFootballerAgent FindTeamPlayerById(
+            List<PrototypeFootballerAgent> team, int playerId)
+        {
+            if (team == null || playerId < 0)
+                return null;
+            for (int i = 0; i < team.Count; i++)
+                if (team[i] != null && team[i].ShirtNumber == playerId)
+                    return team[i];
+            return null;
+        }
+
+        private PrototypeFootballerAgent FindBestReceiverForPoint(
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
+            PrototypeFootballerAgent passer,
+            Vector3 targetPoint)
+        {
+            PrototypeFootballerAgent best = null;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent candidate = team[i];
+                if (candidate == null || candidate == passer ||
+                    RoleForShirtNumber(candidate.ShirtNumber) == PrototypePlayerRole.Goalkeeper)
+                    continue;
+                float targetDistance = Vector3.Distance(
+                    candidate.transform.position, targetPoint);
+                float opponentSpace = NearestOpponentDistance(
+                    opponents, candidate.transform.position);
+                float crowdPenalty = 0f;
+                for (int j = 0; j < team.Count; j++)
+                {
+                    if (team[j] == null || team[j] == candidate || team[j] == passer)
+                        continue;
+                    float gap = Vector3.Distance(
+                        candidate.transform.position, team[j].transform.position);
+                    if (gap < 3.2f)
+                        crowdPenalty += (3.2f - gap) * 0.65f;
+                }
+
+                float score = -targetDistance * 0.72f +
+                    Mathf.Min(opponentSpace, 12f) * 0.85f -
+                    crowdPenalty +
+                    candidate.PaceRating * 0.025f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+            return best;
+        }
+
+        private PrototypeFootballerAgent FindPassInterceptor(
+            List<PrototypeFootballerAgent> defenders,
+            Vector3 ballPosition,
+            PrototypeFootballerAgent intendedReceiver)
+        {
+            if (defenders == null || ballPosition.y > 1.28f)
+                return null;
+
+            PrototypeFootballerAgent best = null;
+            float bestDistance = 0.92f;
+            for (int i = 0; i < defenders.Count; i++)
+            {
+                PrototypeFootballerAgent defender = defenders[i];
+                if (defender == null || defender == intendedReceiver ||
+                    RoleForShirtNumber(defender.ShirtNumber) ==
+                        PrototypePlayerRole.Goalkeeper)
+                    continue;
+                Vector3 closest = defender.transform.position;
+                closest.y = ballPosition.y;
+                float distance = Vector3.Distance(closest, ballPosition);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = defender;
+                }
+            }
+            return best;
+        }
+
         private void UpdateTacticalMovement()
         {
             if (ball == null || homeTeam.Count != 11 || awayTeam.Count != 11)
@@ -2600,6 +3025,10 @@ namespace TacticForge.Unity3D
 
             Vector3 ownGoal = new Vector3(0f, 0f, teamIsHome ? -52.5f : 52.5f);
             Vector3 opponentGoal = new Vector3(0f, 0f, teamIsHome ? 52.5f : -52.5f);
+            ApplyOffsideFlags(teammateData, opponentData, ball.position, attackDirection);
+            PrototypeTeamTacticalPlan teamPlan = BuildTeamTacticalPlan(
+                teammateData, opponentData, ball.position,
+                observedBallVelocity, attackDirection, teamHasPossession);
 
             for (int i = 0; i < team.Count; i++)
             {
@@ -2625,6 +3054,7 @@ namespace TacticForge.Unity3D
                 context.TeamHasPossession = teamHasPossession;
                 context.SelfHasBall = player == ballOwner;
                 context.MatchMinute = matchSeconds / 60f;
+                context.TeamPlan = teamPlan;
 
                 PrototypeFootballDecision decision =
                     PrototypeFootballerDecisionEngine.Decide(context);
