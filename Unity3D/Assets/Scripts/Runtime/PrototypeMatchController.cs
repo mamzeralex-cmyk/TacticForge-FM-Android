@@ -49,6 +49,9 @@ namespace TacticForge.Unity3D
         private GUIStyle hudTextStyle;
         private GUIStyle hudClockStyle;
         private string startupError;
+        private float nextPlayerVisibilityCheck;
+        private int lastPlayerVisibilityCount = -1;
+        private int lastPlayerOverlapPairs = -1;
 
         private void Awake()
         {
@@ -87,6 +90,7 @@ namespace TacticForge.Unity3D
                 BuildBall();
                 BuildLighting();
                 BuildBroadcastCamera();
+                CheckPlayerVisibility(true);
 
                 ballOwner = homeTeam[9];
                 ball.position = BallPositionFor(ballOwner);
@@ -126,6 +130,13 @@ namespace TacticForge.Unity3D
                         desiredPosition, 1.35f * Time.deltaTime);
                     broadcastCamera.LookAt(focusPoint);
                     ApplyBroadcastCameraFraming();
+
+                    // Re-check the actual player bounds after ball-follow camera motion.
+                    if (Time.time >= nextPlayerVisibilityCheck)
+                    {
+                        nextPlayerVisibilityCheck = Time.time + 2f;
+                        CheckPlayerVisibility(false);
+                    }
                 }
             }
         }
@@ -586,87 +597,87 @@ namespace TacticForge.Unity3D
         {
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
-            // Enlarge the player silhouette for the full-pitch broadcast view without
-            // changing pitch spacing or camera framing. Horizontal mass increases
-            // more than height so the 22 players read clearly without becoming tall.
-            root.transform.localScale = new Vector3(2.25f, 2.40f, 2.25f);
+            // Keep the full-body silhouette readable in the distant broadcast view,
+            // but do not scale every primitive into an oversized, overlapping giant.
+            // Pitch spacing and broadcast-camera framing remain unchanged.
+            root.transform.localScale = new Vector3(1.20f, 1.20f, 1.20f);
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
             // Torso is raised above the waist: it no longer covers the shorts and legs.
             GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
-                Vector3.zero, new Vector3(1.15f, 0.90f, 0.70f), shirt, root.transform);
-            torso.transform.localPosition = new Vector3(0f, 1.34f, 0f);
+                Vector3.zero, new Vector3(0.62f, 0.42f, 0.38f), shirt, root.transform);
+            torso.transform.localPosition = new Vector3(0f, 1.20f, 0f);
 
             GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
-                Vector3.zero, new Vector3(0.25f, 0.22f, 0.25f), skinMaterial, root.transform);
-            neck.transform.localPosition = new Vector3(0f, 1.91f, 0f);
+                Vector3.zero, new Vector3(0.16f, 0.14f, 0.16f), skinMaterial, root.transform);
+            neck.transform.localPosition = new Vector3(0f, 1.65f, 0f);
 
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                Vector3.zero, new Vector3(0.55f, 0.60f, 0.55f), skinMaterial, root.transform);
-            head.transform.localPosition = new Vector3(0f, 2.13f, 0f);
+                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, root.transform);
+            head.transform.localPosition = new Vector3(0f, 1.90f, 0f);
 
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
-                Vector3.zero, new Vector3(0.55f, 0.20f, 0.55f), darkMaterial, root.transform);
-            hair.transform.localPosition = new Vector3(0f, 2.31f, -0.015f);
+                Vector3.zero, new Vector3(0.36f, 0.10f, 0.36f), darkMaterial, root.transform);
+            hair.transform.localPosition = new Vector3(0f, 2.11f, -0.015f);
 
             Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
             GameObject shorts = MakePrimitive(PrimitiveType.Cube, "Football Shorts",
-                Vector3.zero, new Vector3(0.78f, 0.38f, 0.56f), shortsMaterial, root.transform);
-            shorts.transform.localPosition = new Vector3(0f, 0.66f, 0f);
+                Vector3.zero, new Vector3(0.48f, 0.24f, 0.34f), shortsMaterial, root.transform);
+            shorts.transform.localPosition = new Vector3(0f, 0.76f, 0f);
 
             // Upper arms have kit sleeves; forearms and hands use skin colour so the
             // arm silhouette stays distinct from the shirt at broadcast distance.
             Transform leftArmPivot = CreatePivot(root.transform, "Left Arm Pivot",
-                new Vector3(-0.40f, 1.62f, 0f));
+                new Vector3(-0.34f, 1.44f, 0f));
             leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -18f);
             MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
-                new Vector3(0.30f, 0.37f, 0.30f), shirt, leftArmPivot)
-                .transform.localPosition = new Vector3(-0.025f, -0.13f, 0f);
+                new Vector3(0.19f, 0.25f, 0.19f), shirt, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.02f, -0.10f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Left Forearm", Vector3.zero,
-                new Vector3(0.22f, 0.35f, 0.22f), skinMaterial, leftArmPivot)
-                .transform.localPosition = new Vector3(-0.085f, -0.42f, 0.015f);
+                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.06f, -0.38f, 0.015f);
             MakePrimitive(PrimitiveType.Sphere, "Left Hand", Vector3.zero,
-                new Vector3(0.21f, 0.21f, 0.21f), skinMaterial, leftArmPivot)
-                .transform.localPosition = new Vector3(-0.12f, -0.60f, 0.02f);
+                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, leftArmPivot)
+                .transform.localPosition = new Vector3(-0.09f, -0.57f, 0.02f);
 
             Transform rightArmPivot = CreatePivot(root.transform, "Right Arm Pivot",
-                new Vector3(0.40f, 1.62f, 0f));
+                new Vector3(0.34f, 1.44f, 0f));
             rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 18f);
             MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
-                new Vector3(0.30f, 0.37f, 0.30f), shirt, rightArmPivot)
-                .transform.localPosition = new Vector3(0.025f, -0.13f, 0f);
+                new Vector3(0.19f, 0.25f, 0.19f), shirt, rightArmPivot)
+                .transform.localPosition = new Vector3(0.02f, -0.10f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Forearm", Vector3.zero,
-                new Vector3(0.22f, 0.35f, 0.22f), skinMaterial, rightArmPivot)
-                .transform.localPosition = new Vector3(0.085f, -0.42f, 0.015f);
+                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, rightArmPivot)
+                .transform.localPosition = new Vector3(0.06f, -0.38f, 0.015f);
             MakePrimitive(PrimitiveType.Sphere, "Right Hand", Vector3.zero,
-                new Vector3(0.21f, 0.21f, 0.21f), skinMaterial, rightArmPivot)
-                .transform.localPosition = new Vector3(0.12f, -0.60f, 0.02f);
+                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, rightArmPivot)
+                .transform.localPosition = new Vector3(0.09f, -0.57f, 0.02f);
 
             // Each leg now has separate thigh, lower leg and boot geometry.
             Transform leftLeg = CreatePivot(root.transform, "Left Leg Pivot",
-                new Vector3(-0.16f, 0.60f, 0f));
+                new Vector3(-0.14f, 0.68f, 0f));
             Transform rightLeg = CreatePivot(root.transform, "Right Leg Pivot",
-                new Vector3(0.16f, 0.60f, 0f));
+                new Vector3(0.14f, 0.68f, 0f));
 
             MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
-                new Vector3(0.30f, 0.34f, 0.29f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
+                new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.10f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
-                new Vector3(0.23f, 0.23f, 0.23f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.39f, 0f);
+                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, leftLeg)
+                .transform.localPosition = new Vector3(0f, -0.36f, 0f);
             MakePrimitive(PrimitiveType.Cube, "Left Boot", Vector3.zero,
-                new Vector3(0.32f, 0.17f, 0.50f), darkMaterial, leftLeg)
+                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, leftLeg)
                 .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
 
             MakePrimitive(PrimitiveType.Capsule, "Right Thigh", Vector3.zero,
-                new Vector3(0.30f, 0.34f, 0.29f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
+                new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.10f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
-                new Vector3(0.23f, 0.23f, 0.23f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.39f, 0f);
+                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, rightLeg)
+                .transform.localPosition = new Vector3(0f, -0.36f, 0f);
             MakePrimitive(PrimitiveType.Cube, "Right Boot", Vector3.zero,
-                new Vector3(0.32f, 0.17f, 0.50f), darkMaterial, rightLeg)
+                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, rightLeg)
                 .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
 
             agent.ConfigureLimbAnimation(leftLeg, rightLeg, leftArmPivot, rightArmPivot);
@@ -758,6 +769,152 @@ namespace TacticForge.Unity3D
 
             broadcastCameraComponent.fieldOfView = verticalFieldOfView;
             lastBroadcastAspect = aspect;
+        }
+
+
+        private void CheckPlayerVisibility(bool forceLog)
+        {
+            if (broadcastCameraComponent == null)
+                return;
+
+            Plane[] cameraPlanes = GeometryUtility.CalculateFrustumPlanes(broadcastCameraComponent);
+            List<Rect> playerScreenRects = new List<Rect>(22);
+            int activePlayers = 0;
+            int modelsWithRenderers = 0;
+            int playersInsideFrustum = 0;
+
+            AccumulatePlayerVisibility(homeTeam, cameraPlanes, playerScreenRects,
+                ref activePlayers, ref modelsWithRenderers, ref playersInsideFrustum);
+            AccumulatePlayerVisibility(awayTeam, cameraPlanes, playerScreenRects,
+                ref activePlayers, ref modelsWithRenderers, ref playersInsideFrustum);
+
+            int overlapPairs = CountSignificantScreenOverlaps(playerScreenRects);
+            if (forceLog || playersInsideFrustum != lastPlayerVisibilityCount ||
+                overlapPairs != lastPlayerOverlapPairs)
+            {
+                string message = "[TF3D][VIS] active=" + activePlayers + "/22, models=" +
+                    modelsWithRenderers + "/22, insideCameraFrustum=" + playersInsideFrustum +
+                    "/22, projectedOverlapPairs=" + overlapPairs +
+                    " (2D bounds overlap, not pixel-accurate occlusion).";
+
+                if (activePlayers != 22 || modelsWithRenderers != 22 || playersInsideFrustum != 22)
+                    Debug.LogWarning(message);
+                else
+                    Debug.Log(message);
+
+                lastPlayerVisibilityCount = playersInsideFrustum;
+                lastPlayerOverlapPairs = overlapPairs;
+            }
+        }
+
+        private void AccumulatePlayerVisibility(List<PrototypeFootballerAgent> team,
+            Plane[] cameraPlanes, List<Rect> screenRects, ref int activePlayers,
+            ref int modelsWithRenderers, ref int playersInsideFrustum)
+        {
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || !player.gameObject.activeInHierarchy)
+                    continue;
+
+                activePlayers++;
+                Renderer[] renderers = player.GetComponentsInChildren<Renderer>(true);
+                Bounds playerBounds = new Bounds(player.transform.position, Vector3.zero);
+                bool hasEnabledRenderer = false;
+
+                for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+                {
+                    Renderer renderer = renderers[rendererIndex];
+                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                        continue;
+
+                    if (!hasEnabledRenderer)
+                    {
+                        playerBounds = renderer.bounds;
+                        hasEnabledRenderer = true;
+                    }
+                    else
+                    {
+                        playerBounds.Encapsulate(renderer.bounds);
+                    }
+                }
+
+                if (!hasEnabledRenderer)
+                    continue;
+
+                modelsWithRenderers++;
+                if (!GeometryUtility.TestPlanesAABB(cameraPlanes, playerBounds))
+                    continue;
+
+                playersInsideFrustum++;
+                Rect viewportRect;
+                if (TryGetPlayerViewportRect(playerBounds, out viewportRect))
+                    screenRects.Add(viewportRect);
+            }
+        }
+
+        private bool TryGetPlayerViewportRect(Bounds bounds, out Rect viewportRect)
+        {
+            float minX = float.MaxValue;
+            float minY = float.MaxValue;
+            float maxX = float.MinValue;
+            float maxY = float.MinValue;
+            bool hasFrontCorner = false;
+
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 worldCorner = new Vector3(
+                    (corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                    (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                    (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
+                Vector3 viewportPoint = broadcastCameraComponent.WorldToViewportPoint(worldCorner);
+                if (viewportPoint.z <= broadcastCameraComponent.nearClipPlane)
+                    continue;
+
+                hasFrontCorner = true;
+                minX = Mathf.Min(minX, viewportPoint.x);
+                minY = Mathf.Min(minY, viewportPoint.y);
+                maxX = Mathf.Max(maxX, viewportPoint.x);
+                maxY = Mathf.Max(maxY, viewportPoint.y);
+            }
+
+            if (!hasFrontCorner)
+            {
+                viewportRect = new Rect();
+                return false;
+            }
+
+            viewportRect = Rect.MinMaxRect(minX, minY, maxX, maxY);
+            return true;
+        }
+
+        private int CountSignificantScreenOverlaps(List<Rect> screenRects)
+        {
+            int overlapPairs = 0;
+            for (int i = 0; i < screenRects.Count; i++)
+            {
+                Rect a = screenRects[i];
+                float areaA = Mathf.Max(0f, a.width) * Mathf.Max(0f, a.height);
+                for (int j = i + 1; j < screenRects.Count; j++)
+                {
+                    Rect b = screenRects[j];
+                    if (!a.Overlaps(b))
+                        continue;
+
+                    float overlapWidth = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+                    float overlapHeight = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+                    if (overlapWidth <= 0f || overlapHeight <= 0f)
+                        continue;
+
+                    float intersectionArea = overlapWidth * overlapHeight;
+                    float areaB = Mathf.Max(0f, b.width) * Mathf.Max(0f, b.height);
+                    float smallerArea = Mathf.Min(areaA, areaB);
+                    if (smallerArea > 0f && intersectionArea / smallerArea >= 0.45f)
+                        overlapPairs++;
+                }
+            }
+
+            return overlapPairs;
         }
 
         private void OnGUI()
