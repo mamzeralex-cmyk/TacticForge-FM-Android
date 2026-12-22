@@ -92,6 +92,7 @@ namespace TacticForge.Unity3D
                 // Runtime-created primitives are not marked Static. Avoid combining them
                 // into a static batch on mobile; leave their renderers independently visible.
                 BuildTeams();
+                ValidatePlayerModels();
                 BuildBall();
                 BuildLighting();
                 BuildBroadcastCamera();
@@ -784,6 +785,70 @@ namespace TacticForge.Unity3D
             lastBroadcastAspect = aspect;
         }
 
+
+        private void ValidatePlayerModels()
+        {
+            if (homeTeam.Count != 11 || awayTeam.Count != 11)
+                throw new System.InvalidOperationException(
+                    "Player validation requires HOME 11 and AWAY 11; found " +
+                    homeTeam.Count + " and " + awayTeam.Count + ".");
+
+            List<Vector3> occupiedStartPositions = new List<Vector3>(22);
+            ValidateTeamModels(homeTeam, "HOME", occupiedStartPositions);
+            ValidateTeamModels(awayTeam, "AWAY", occupiedStartPositions);
+
+            Debug.Log("[TF3D][VALIDATION] 22 active player roots, 22 visual roots, " +
+                "22 renderer groups and 22 unique starting positions verified.");
+        }
+
+        private void ValidateTeamModels(List<PrototypeFootballerAgent> team,
+            string teamName, List<Vector3> occupiedStartPositions)
+        {
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || !player.gameObject.activeInHierarchy)
+                    throw new System.InvalidOperationException(
+                        teamName + " player " + (i + 1) + " is missing or inactive.");
+
+                Transform visualRoot = player.transform.Find("Player Visual Model");
+                if (visualRoot == null || !visualRoot.gameObject.activeInHierarchy)
+                    throw new System.InvalidOperationException(
+                        teamName + " player " + player.ShirtNumber + " has no active visual root.");
+
+                bool hasEnabledRenderer = false;
+                Renderer[] renderers = player.GetComponentsInChildren<Renderer>(true);
+                for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+                {
+                    Renderer renderer = renderers[rendererIndex];
+                    if (renderer == null)
+                        continue;
+
+                    if (!renderer.transform.IsChildOf(visualRoot))
+                        throw new System.InvalidOperationException(
+                            teamName + " player " + player.ShirtNumber +
+                            " has a renderer outside Player Visual Model: " + renderer.name);
+
+                    if (renderer.enabled && renderer.gameObject.activeInHierarchy)
+                        hasEnabledRenderer = true;
+                }
+
+                if (!hasEnabledRenderer)
+                    throw new System.InvalidOperationException(
+                        teamName + " player " + player.ShirtNumber +
+                        " has no enabled model renderer.");
+
+                Vector3 startPosition = player.transform.position;
+                for (int positionIndex = 0; positionIndex < occupiedStartPositions.Count; positionIndex++)
+                {
+                    if (Vector3.Distance(startPosition, occupiedStartPositions[positionIndex]) < 0.5f)
+                        throw new System.InvalidOperationException(
+                            teamName + " player " + player.ShirtNumber +
+                            " shares a starting position with another player.");
+                }
+                occupiedStartPositions.Add(startPosition);
+            }
+        }
 
         private void ConfigurePlayerCameras()
         {
