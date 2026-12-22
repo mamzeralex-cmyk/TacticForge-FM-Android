@@ -19,3 +19,4 @@ Rebuild regulation pitch markings from exact world-space endpoints; restore comp
 
 Replace cube-based pitch markings with one upward-facing mesh; raise and refit broadcast camera; move stands and LED board outside regulation pitch margins. One controlled Android build.
 3D-only update: choose passes from all outfield roles and keep six attacking role lanes separated to reduce player clustering.
+Correct 3D pitch only: use one uniform green surface, no mowing stripes, and stable fully visible white pitch markings above the turf. Do not change player models or movement. One controlled Android build.
