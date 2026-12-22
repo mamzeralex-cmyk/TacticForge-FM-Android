@@ -43,6 +43,12 @@ namespace TacticForge.Unity3D
         private int homeScore;
         private int awayScore;
         private float nextPassTime;
+        private const float TacticalDecisionInterval = 0.35f;
+        private float nextTacticalDecisionTime;
+        private Vector3 lastObservedBallPosition;
+        private Vector3 observedBallVelocity;
+        private bool hasObservedBallPosition;
+        private PrototypeFootballerAgent intendedReceiver;
         private float matchSeconds;
         private string lastActionLabel = "KICK-OFF";
         private GUIStyle hudBoxStyle;
@@ -106,7 +112,11 @@ namespace TacticForge.Unity3D
 
                 ballOwner = homeTeam[9];
                 ball.position = BallPositionFor(ballOwner);
+                lastObservedBallPosition = ball.position;
+                hasObservedBallPosition = true;
+                nextTacticalDecisionTime = Time.time + 0.15f;
                 nextPassTime = Time.time + 2.5f;
+                Debug.Log("[TF3D][TACTICS] Live decision engine connected: all 22 players receive role-aware movement updates.");
 
                 Debug.Log("[TF3D] Match scene initialized: pitch, goals, 22 players, ball and broadcast camera.");
             }
@@ -128,6 +138,26 @@ namespace TacticForge.Unity3D
                 ball.position = BallPositionFor(ballOwner);
                 if (Time.time >= nextPassTime)
                     StartCoroutine(PlayNextPass());
+            }
+
+            if (ball != null)
+            {
+                float sampleDelta = Mathf.Max(Time.deltaTime, 0.001f);
+                observedBallVelocity = hasObservedBallPosition
+                    ? (ball.position - lastObservedBallPosition) / sampleDelta
+                    : Vector3.zero;
+                observedBallVelocity.y = 0f;
+                if (observedBallVelocity.magnitude > 22f)
+                    observedBallVelocity = observedBallVelocity.normalized * 22f;
+
+                lastObservedBallPosition = ball.position;
+                hasObservedBallPosition = true;
+
+                if (Time.time >= nextTacticalDecisionTime)
+                {
+                    nextTacticalDecisionTime = Time.time + TacticalDecisionInterval;
+                    UpdateTacticalMovement();
+                }
             }
 
             // Side-line broadcast camera: the long axis of the pitch runs across
@@ -621,7 +651,7 @@ namespace TacticForge.Unity3D
             // resized to a screen-space target so player spacing and movement stay real.
             root.transform.localScale = Vector3.one;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
-            agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
+            agent.Configure(position, isHome, number, 6.0f + (number % 3) * 0.35f);
 
             GameObject visualRoot = new GameObject("Player Visual Model");
             visualRoot.transform.SetParent(root.transform, false);
@@ -1382,6 +1412,165 @@ namespace TacticForge.Unity3D
             return nearestDistance == float.MaxValue ? 16f : nearestDistance;
         }
 
+        private static PrototypePlayerRole RoleForShirtNumber(int shirtNumber)
+        {
+            switch (shirtNumber)
+            {
+                case 1:
+                    return PrototypePlayerRole.Goalkeeper;
+                case 2:
+                case 5:
+                    return PrototypePlayerRole.FullBack;
+                case 3:
+                case 4:
+                    return PrototypePlayerRole.CentreBack;
+                case 6:
+                case 8:
+                    return PrototypePlayerRole.CentralMidfielder;
+                case 7:
+                    return PrototypePlayerRole.DefensiveMidfielder;
+                case 9:
+                case 11:
+                    return PrototypePlayerRole.Winger;
+                default:
+                    return PrototypePlayerRole.Striker;
+            }
+        }
+
+        private static PrototypeDecisionPlayer BuildDecisionPlayer(
+            PrototypeFootballerAgent player)
+        {
+            PrototypePlayerRole role = RoleForShirtNumber(player.ShirtNumber);
+            PrototypeDecisionPlayer decisionPlayer = new PrototypeDecisionPlayer();
+            decisionPlayer.PlayerId = player.ShirtNumber;
+            decisionPlayer.Role = role;
+            decisionPlayer.Position = player.transform.position;
+            decisionPlayer.IsGoalkeeper = role == PrototypePlayerRole.Goalkeeper;
+            decisionPlayer.IsOnside = true;
+
+            // These are neutral prototype archetype ratings. They are deliberately
+            // deterministic until real squad attributes are connected to the 3D roster.
+            decisionPlayer.Passing = 66f;
+            decisionPlayer.Vision = 66f;
+            decisionPlayer.Dribbling = 66f;
+            decisionPlayer.Shooting = 66f;
+            decisionPlayer.Pace = 70f;
+            decisionPlayer.Composure = 66f;
+            decisionPlayer.Decisions = 68f;
+            decisionPlayer.Positioning = 68f;
+            decisionPlayer.Tackling = 66f;
+            decisionPlayer.Stamina = 76f;
+
+            switch (role)
+            {
+                case PrototypePlayerRole.Goalkeeper:
+                    decisionPlayer.Positioning = 75f;
+                    decisionPlayer.Decisions = 72f;
+                    decisionPlayer.Composure = 72f;
+                    break;
+                case PrototypePlayerRole.CentreBack:
+                    decisionPlayer.Positioning = 76f;
+                    decisionPlayer.Tackling = 76f;
+                    break;
+                case PrototypePlayerRole.FullBack:
+                    decisionPlayer.Pace = 75f;
+                    decisionPlayer.Tackling = 70f;
+                    break;
+                case PrototypePlayerRole.DefensiveMidfielder:
+                    decisionPlayer.Positioning = 75f;
+                    decisionPlayer.Tackling = 73f;
+                    decisionPlayer.Passing = 70f;
+                    break;
+                case PrototypePlayerRole.CentralMidfielder:
+                    decisionPlayer.Passing = 72f;
+                    decisionPlayer.Vision = 72f;
+                    break;
+                case PrototypePlayerRole.Winger:
+                    decisionPlayer.Pace = 77f;
+                    decisionPlayer.Dribbling = 75f;
+                    break;
+                case PrototypePlayerRole.Striker:
+                    decisionPlayer.Shooting = 75f;
+                    decisionPlayer.Composure = 72f;
+                    break;
+            }
+
+            return decisionPlayer;
+        }
+
+        private void UpdateTacticalMovement()
+        {
+            if (ball == null || homeTeam.Count != 11 || awayTeam.Count != 11)
+                return;
+
+            UpdateTeamTacticalTargets(
+                homeTeam, awayTeam, true, homePossession);
+            UpdateTeamTacticalTargets(
+                awayTeam, homeTeam, false, !homePossession);
+        }
+
+        private void UpdateTeamTacticalTargets(
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
+            bool teamIsHome,
+            bool teamHasPossession)
+        {
+            int attackDirection = teamIsHome ? 1 : -1;
+            PrototypeDecisionPlayer[] teammateData =
+                new PrototypeDecisionPlayer[team.Count];
+            PrototypeDecisionPlayer[] opponentData =
+                new PrototypeDecisionPlayer[opponents.Count];
+
+            for (int i = 0; i < team.Count; i++)
+                teammateData[i] = BuildDecisionPlayer(team[i]);
+            for (int i = 0; i < opponents.Count; i++)
+                opponentData[i] = BuildDecisionPlayer(opponents[i]);
+
+            Vector3 ownGoal = new Vector3(0f, 0f, teamIsHome ? -52.5f : 52.5f);
+            Vector3 opponentGoal = new Vector3(0f, 0f, teamIsHome ? 52.5f : -52.5f);
+
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || player == ballOwner)
+                    continue;
+
+                // Preserve the selected runner's individual through-ball/overlap
+                // target while the pass is travelling to them.
+                if (teamHasPossession && passInProgress && player == intendedReceiver)
+                    continue;
+
+                PrototypeFootballDecisionContext context =
+                    new PrototypeFootballDecisionContext();
+                context.Self = teammateData[i];
+                context.Teammates = teammateData;
+                context.Opponents = opponentData;
+                context.BallPosition = ball.position;
+                context.BallVelocity = observedBallVelocity;
+                context.OwnGoalPosition = ownGoal;
+                context.OpponentGoalPosition = opponentGoal;
+                context.AttackDirection = attackDirection;
+                context.TeamHasPossession = teamHasPossession;
+                context.SelfHasBall = player == ballOwner;
+                context.MatchMinute = matchSeconds / 60f;
+
+                PrototypeFootballDecision decision =
+                    PrototypeFootballerDecisionEngine.Decide(context);
+
+                Vector3 movementTarget = decision.TargetPosition;
+                movementTarget.x = Mathf.Clamp(movementTarget.x, -32f, 32f);
+                movementTarget.z = Mathf.Clamp(movementTarget.z, -49f, 49f);
+                player.SetTarget(movementTarget);
+
+                Vector3 facing = teamHasPossession
+                    ? Vector3.Lerp(
+                        ball.position - player.transform.position,
+                        Vector3.forward * attackDirection, 0.58f)
+                    : ball.position - player.transform.position;
+                player.SetFacingDirection(facing);
+            }
+        }
+
         private void MoveAttackingSupportRunners(List<PrototypeFootballerAgent> team,
             List<PrototypeFootballerAgent> opponents,
             PrototypeFootballerAgent receiver, int direction, Vector3 target)
@@ -1657,9 +1846,8 @@ namespace TacticForge.Unity3D
 
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(Vector3.forward * direction);
-            MoveAttackingSupportRunners(
-                team, opponents, receiver, direction, receiverTarget);
-            MoveDefensivePress(opponents, receiverTarget);
+            intendedReceiver = receiver;
+            UpdateTacticalMovement();
             // Set the passer's look direction after support-run targets are assigned,
             // because SetTarget intentionally returns an agent to travel-facing mode.
             passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
@@ -1677,6 +1865,7 @@ namespace TacticForge.Unity3D
             }
 
             ballOwner = receiver;
+            intendedReceiver = null;
             lastActionLabel = AttackPatternLabel();
             passesInCurrentPossession++;
             if (ShouldAttemptShot(receiverTarget, direction))
@@ -1721,8 +1910,8 @@ namespace TacticForge.Unity3D
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
 
-        private const float MovementAcceleration = 7.5f;
-        private const float MovementBrakeDeceleration = 8.5f;
+        private const float MovementAcceleration = 10.0f;
+        private const float MovementBrakeDeceleration = 9.5f;
         private const float WalkTurnRate = 280f;
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
