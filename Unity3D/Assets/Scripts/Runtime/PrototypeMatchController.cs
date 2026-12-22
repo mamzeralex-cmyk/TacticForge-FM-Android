@@ -2953,6 +2953,7 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent FindBestReceiverForPoint(
             List<PrototypeFootballerAgent> team,
             List<PrototypeFootballerAgent> opponents,
+            PrototypeDecisionPlayer[] decisionTeam,
             PrototypeFootballerAgent passer,
             Vector3 targetPoint)
         {
@@ -2964,6 +2965,19 @@ namespace TacticForge.Unity3D
                 if (candidate == null || candidate == passer ||
                     RoleForShirtNumber(candidate.ShirtNumber) == PrototypePlayerRole.Goalkeeper)
                     continue;
+
+                bool onside = true;
+                for (int decisionIndex = 0; decisionIndex < decisionTeam.Length; decisionIndex++)
+                {
+                    if (decisionTeam[decisionIndex].PlayerId == candidate.ShirtNumber)
+                    {
+                        onside = decisionTeam[decisionIndex].IsOnside;
+                        break;
+                    }
+                }
+                if (!onside)
+                    continue;
+
                 float targetDistance = Vector3.Distance(
                     candidate.transform.position, targetPoint);
                 float opponentSpace = NearestOpponentDistance(
@@ -3640,7 +3654,7 @@ namespace TacticForge.Unity3D
             if (isCross || receiver == null || receiver == passer)
             {
                 receiver = FindBestReceiverForPoint(
-                    team, opponents, passer, decision.TargetPosition);
+                    team, opponents, context.Teammates, passer, decision.TargetPosition);
                 if (receiver != null && !isCross)
                     receiverTarget = receiver.transform.position;
             }
@@ -3669,7 +3683,7 @@ namespace TacticForge.Unity3D
                 Vector3 safePoint = receiver.transform.position -
                     Vector3.forward * direction * 3f;
                 receiver = FindBestReceiverForPoint(
-                    team, opponents, passer, safePoint);
+                    team, opponents, context.Teammates, passer, safePoint);
                 if (receiver == null)
                 {
                     lastActionLabel = "OFFSIDE PASS AVOIDED";
@@ -3688,13 +3702,13 @@ namespace TacticForge.Unity3D
             // smaller lead; crosses and cutbacks target a scored receiving zone.
             if (decision.Action == PrototypeFootballAction.ThroughPass)
             {
-                receiverTarget += receiver.CurrentVelocity * 0.20f;
-                receiverTarget.z += direction * 1.3f;
+                receiverTarget += receiver.CurrentVelocity * 0.08f;
+                receiverTarget.z += direction * 0.55f;
             }
             else if (decision.Action == PrototypeFootballAction.Pass ||
                      decision.Action == PrototypeFootballAction.SwitchPlay)
             {
-                receiverTarget += receiver.CurrentVelocity * 0.12f;
+                receiverTarget += receiver.CurrentVelocity * 0.04f;
             }
 
             Vector3 receiverFacing =
@@ -3705,9 +3719,10 @@ namespace TacticForge.Unity3D
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(receiverFacing);
             intendedReceiver = receiver;
-            ballOwner = null;
             UpdateTacticalMovement();
-
+            // Keep the passer marked as the owner until the scripted flight begins;
+            // this prevents the support AI from assigning the passer a second target.
+            ballOwner = null;
             passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
             Vector3 startPosition = BallPositionFor(passer);
             Vector3 endPosition = receiverTarget +
