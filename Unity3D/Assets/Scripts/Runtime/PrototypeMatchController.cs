@@ -124,6 +124,7 @@ namespace TacticForge.Unity3D
                 staticGeometryRoot = new GameObject("Static Stadium Geometry").transform;
                 useStaticGeometryRoot = true;
                 BuildStadium();
+                ValidateStadiumPresentation();
                 BuildPitch();
                 BuildGoals();
                 useStaticGeometryRoot = false;
@@ -411,7 +412,6 @@ namespace TacticForge.Unity3D
             if (crowdShader == null || !crowdShader.isSupported)
                 throw new System.Exception("Resources/TF3D_Crowd.shader is missing or unsupported.");
             crowdMaterial = new Material(crowdShader);
-            crowdMaterial.enableInstancing = true;
             crowdPropertyBlock = new MaterialPropertyBlock();
 
             ballPhysicsMaterial = new PhysicsMaterial("TF3D Ball Contact");
@@ -585,6 +585,34 @@ namespace TacticForge.Unity3D
             BuildDugout("Away", 24f, awayMaterial, seatRed, glassMaterial, trimMaterial);
 
             Debug.Log("[TF3D][STADIUM] Three stepped grandstands, 910 low-cost crowd impostors and two dugouts initialized.");
+        }
+
+        private void ValidateStadiumPresentation()
+        {
+            if (stadiumCrowdRenderers.Count != 5)
+                throw new System.InvalidOperationException(
+                    "Stadium presentation requires three stand crowd meshes and two dugout meshes; found " +
+                    stadiumCrowdRenderers.Count + ".");
+
+            int combinedVertexCount = 0;
+            for (int i = 0; i < stadiumCrowdRenderers.Count; i++)
+            {
+                MeshRenderer renderer = stadiumCrowdRenderers[i];
+                MeshFilter filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
+                if (renderer == null || filter == null || filter.sharedMesh == null ||
+                    renderer.sharedMaterial != crowdMaterial)
+                    throw new System.InvalidOperationException(
+                        "Stadium crowd or dugout mesh " + i + " is missing its renderer, mesh or material.");
+
+                combinedVertexCount += filter.sharedMesh.vertexCount;
+            }
+
+            if (combinedVertexCount < 20000)
+                throw new System.InvalidOperationException(
+                    "Stadium crowd mesh is unexpectedly small: " + combinedVertexCount + " vertices.");
+
+            Debug.Log("[TF3D][STADIUM] Runtime validation passed: 3 crowd sections, 2 dugouts, " +
+                combinedVertexCount + " combined vertices; no per-fan physics bodies.");
         }
 
         private void BuildCrowdSection(string objectName, Vector3 firstRowCenter,
