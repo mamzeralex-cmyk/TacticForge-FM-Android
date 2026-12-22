@@ -3554,7 +3554,7 @@ namespace TacticForge.Unity3D
             Transform hip, Transform knee, Transform ankle,
             float phase, ref float previousPhase,
             ref bool footPlanted, ref Vector3 footPlantWorld,
-            float stepLength, Vector3 strideDirectionLocal, float visualScale)
+            Vector3 stepOffsetLocal, float visualScale)
         {
             if (hip == null || knee == null || ankle == null || visualRoot == null)
                 return;
@@ -3566,7 +3566,7 @@ namespace TacticForge.Unity3D
             if (enteringStance || (stance && !footPlanted))
             {
                 Vector3 contactLocal = new Vector3(0f, -0.62f, 0f) +
-                    strideDirectionLocal * (stepLength * 0.50f);
+                    stepOffsetLocal;
                 footPlantWorld = visualRoot.TransformPoint(hip.localPosition + contactLocal);
                 footPlantWorld.y = physicsBody != null
                     ? physicsBody.position.y + 0.06f
@@ -3590,8 +3590,8 @@ namespace TacticForge.Unity3D
                 float swingProgress = Mathf.Clamp01(
                     (phase - LegStanceFraction) / (1f - LegStanceFraction));
                 float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
-                Vector3 stepOffset = strideDirectionLocal * (stepLength * 0.50f);
-                Vector3 swingOffset = Vector3.Lerp(-stepOffset, stepOffset, smoothSwing);
+                Vector3 swingOffset = Vector3.Lerp(
+                    -stepOffsetLocal, stepOffsetLocal, smoothSwing);
                 float footLiftWorld = Mathf.Lerp(0.07f, 0.14f,
                     Mathf.Clamp01(movementVelocity.magnitude / Mathf.Max(0.1f, movementSpeed)));
                 float footLiftLocal = Mathf.Sin(swingProgress * Mathf.PI) *
@@ -3828,30 +3828,23 @@ namespace TacticForge.Unity3D
             else
                 strideDirectionLocal.Normalize();
 
-            // Limit sideways foot travel to avoid crossing the legs during a hard
-            // lateral shuffle; forward/backward stride remains distance-matched.
-            Vector3 stepDirectionLocal = strideDirectionLocal;
-            float maxLateralStepLocal = 0.16f / visualScaleForGait;
-            stepDirectionLocal.x = Mathf.Clamp(
-                stepDirectionLocal.x * stepLengthLocal * 0.5f,
-                -maxLateralStepLocal, maxLateralStepLocal) * 2f /
-                Mathf.Max(0.001f, stepLengthLocal);
-            stepDirectionLocal.y = 0f;
-            if (stepDirectionLocal.sqrMagnitude > 0.001f)
-                stepDirectionLocal.Normalize();
-            else
-                stepDirectionLocal = Vector3.forward;
+            // Build the stride offset in world metres first. Clamp lateral travel
+            // before converting it to the enlarged visual model's local coordinates,
+            // so sideways shuffles cannot make the feet cross each other.
+            Vector3 stepOffsetWorld =
+                strideDirectionLocal * (strideLengthWorld * 0.50f);
+            stepOffsetWorld.x = Mathf.Clamp(
+                stepOffsetWorld.x, -0.16f, 0.16f);
+            Vector3 stepOffsetLocal = stepOffsetWorld / visualScaleForGait;
 
             if (normalizedSpeed > 0.035f && !goalkeeperDiveActive)
             {
                 UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
                     leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
-                    ref leftFootPlantWorld, stepLengthLocal, stepDirectionLocal,
-                    visualScaleForGait);
+                    ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait);
                 UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
                     rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
-                    ref rightFootPlantWorld, stepLengthLocal, stepDirectionLocal,
-                    visualScaleForGait);
+                    ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait);
             }
             else
             {
