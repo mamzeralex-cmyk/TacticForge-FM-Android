@@ -247,6 +247,9 @@ namespace TacticForge.Unity3D
 
                 // Celebrate in place. Do not send the whole team into a pile
                 // around the scorer; tactical spacing remains intact.
+                if (activeShotShooter != null && player != activeShotShooter)
+                    player.SetFacingDirection(
+                        activeShotShooter.transform.position - player.transform.position);
                 player.BeginGoalCelebration(1.15f);
             }
         }
@@ -2415,7 +2418,7 @@ namespace TacticForge.Unity3D
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
         private bool goalkeeperDiveActive;
-        private float goalCelebrationActive;
+        private bool goalCelebrationActive;
         private float goalCelebrationStartedAt;
         private float goalCelebrationDuration;
         private float goalkeeperDiveStartedAt;
