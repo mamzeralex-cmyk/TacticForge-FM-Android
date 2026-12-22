@@ -72,9 +72,6 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
-        private int attackPatternIndex = -1;
-        private int passesInCurrentPossession;
-        private int possessionPassLimit = 4;
         private int homeScore;
         private int awayScore;
         private float nextPassTime;
@@ -3286,28 +3283,6 @@ namespace TacticForge.Unity3D
                 team[i].SetTarget(team[i].HomePosition);
         }
 
-        private string AttackPatternLabel()
-        {
-            switch (attackPatternIndex)
-            {
-                case 0: return "SWITCH OF PLAY";
-                case 1: return "THROUGH BALL";
-                case 2: return "INSIDE RUN";
-                case 3: return "SHORT COMBINATION";
-                case 4: return "OVERLAP RUN";
-                case 5: return "COUNTER ATTACK";
-                default: return "CUTBACK";
-            }
-        }
-
-        private bool ShouldAttemptShot(Vector3 receiverTarget, int direction)
-        {
-            // Use the receiver's planned lane, not only their current position during the pass.
-            return passesInCurrentPossession >= 2 &&
-                direction * receiverTarget.z >= 8f &&
-                Random.value < 0.42f;
-        }
-
         private Vector3 ShotPositionAtProgress(Vector3 start, Vector3 target, float progress)
         {
             float t = Mathf.Clamp01(progress);
@@ -3590,8 +3565,6 @@ namespace TacticForge.Unity3D
                 yield return null;
             }
 
-            passesInCurrentPossession = 0;
-            possessionPassLimit = Random.Range(3, 6);
 
             if (goalAwardedForCurrentShot)
             {
@@ -3834,7 +3807,6 @@ namespace TacticForge.Unity3D
                     looseBall = false;
                     homePossession = !attackingHome;
                     ball.position = BallPositionFor(interceptor);
-                    passesInCurrentPossession = 0;
                     lastActionLabel = "PASS INTERCEPTED — POSSESSION WON";
                     nextPassTime = Time.time + 0.72f;
                     passInProgress = false;
@@ -3851,7 +3823,6 @@ namespace TacticForge.Unity3D
             looseBall = false;
             ball.position = BallPositionFor(receiver);
             receiver.SetFacingDirection(Vector3.forward * direction);
-            passesInCurrentPossession++;
 
             switch (decision.Action)
             {
