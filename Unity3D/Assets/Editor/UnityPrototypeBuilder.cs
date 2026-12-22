@@ -4,6 +4,7 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
 
 namespace TacticForge.Unity3D.Editor
 {
@@ -43,6 +44,24 @@ namespace TacticForge.Unity3D.Editor
                     BuildTargetGroup.Android, BuildTarget.Android);
                 if (!switched)
                     throw new System.Exception("Unity could not switch the active build target to Android.");
+
+                // Avoid the Vulkan path on older Mali-G76 Android drivers. The current
+                // prototype uses a small forward-compatible unlit shader and is validated
+                // against OpenGL ES 3 as the deterministic mobile backend.
+                PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+                PlayerSettings.SetGraphicsAPIs(
+                    BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+
+                GraphicsDeviceType[] configuredApis =
+                    PlayerSettings.GetGraphicsAPIs(BuildTarget.Android);
+                if (configuredApis == null || configuredApis.Length != 1 ||
+                    configuredApis[0] != GraphicsDeviceType.OpenGLES3)
+                {
+                    throw new System.Exception(
+                        "Android graphics API configuration must contain OpenGLES3 only.");
+                }
+
+                Debug.Log("[TF3D] Android graphics API locked to OpenGLES3.");
 
                 PlayerSettings.productName = "TacticForge FM 3D Prototype";
                 PlayerSettings.SetApplicationIdentifier(
