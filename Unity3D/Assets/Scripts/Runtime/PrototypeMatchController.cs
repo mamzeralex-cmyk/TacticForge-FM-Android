@@ -78,6 +78,10 @@ namespace TacticForge.Unity3D
                 QualitySettings.shadows = ShadowQuality.Disable;
                 Screen.orientation = ScreenOrientation.LandscapeLeft;
 
+                Debug.Log("[TF3D] Graphics device: API=" + SystemInfo.graphicsDeviceType +
+                    ", GPU=" + SystemInfo.graphicsDeviceName +
+                    ", driver=" + SystemInfo.graphicsDeviceVersion);
+
                 RenderSettings.fog = false;
                 RenderSettings.ambientLight = new Color(0.62f, 0.65f, 0.69f);
 
@@ -165,14 +169,20 @@ namespace TacticForge.Unity3D
 
         private Material MakeMaterial(Color color)
         {
-            // Use an unlit mobile-safe shader first. The prototype uses flat colours,
-            // so it must remain visible even if a device has no URP renderer configured.
-            Shader shader = Shader.Find("Unlit/Color");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Standard");
+            // Load the shader from Resources so Unity packages it in the Android player.
+            // Shader.Find alone is not sufficient: unused shaders can be stripped from builds.
+            Shader shader = Resources.Load<Shader>("TF3D_UnlitColor");
             if (shader == null)
-                throw new System.Exception("No supported built-in or URP shader was found for match materials.");
+                shader = Shader.Find("TacticForge/UnlitColor");
+            if (shader == null)
+                shader = Shader.Find("Unlit/Color");
+            if (shader == null)
+                shader = Shader.Find("Sprites/Default");
+            if (shader == null || !shader.isSupported)
+            {
+                throw new System.Exception(
+                    "The packaged TacticForge/UnlitColor shader is missing or unsupported.");
+            }
 
             Material material = new Material(shader);
             material.color = color;
