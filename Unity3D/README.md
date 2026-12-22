@@ -6,7 +6,9 @@ This is a separate Unity project in the `unity3d-prototype` branch. It does not 
 
 - Unity **6000.7.1f1** (Unity 6.7 LTS patch).
 - Android target: ARM64, landscape.
-- Rendering pass: mobile-safe 3D materials, a locked landscape side-line broadcast camera, striped pitch, high-contrast kits, a clear near sideline and procedural stadium geometry.
+- Android graphics API: explicitly locked to OpenGL ES 3 for the current Mali-G76 compatibility investigation; Vulkan is not enabled for this prototype build.
+- Rendering pass: the match uses a dedicated unlit shader packaged under `Assets/Resources`, a locked landscape side-line broadcast camera, striped pitch, high-contrast kits, a clear near sideline and procedural stadium geometry.
+- Runtime diagnostics log the actual graphics API, GPU name and driver string with the `[TF3D]` prefix.
 - First milestone: elevated television-broadcast camera, full-size pitch, markings, goals, simplified stands, two 11-player teams, and a moving ball with passing sequences.
 
 ## Open in Unity
@@ -36,3 +38,13 @@ This is a first technical/visual milestone, not a finished football game:
 This remains a prototype: player motion is procedural rather than skeletal animation; there are no referees, substitutions, full match rules, crowd animation, or advanced tactical AI yet. The standalone Unity APK is not yet integrated into the 2D manager app.
 
 No assets from third-party football games are included. Player and stadium geometry is generated from Unity primitives.
+
+
+## 22-player rendering validation
+
+The controller creates and checks 11 players per team, but object-count validation alone does not prove that all players produce visible pixels on a phone. The current Android compatibility pass therefore:
+- forces OpenGL ES 3 instead of allowing an automatic Vulkan selection;
+- loads `TacticForge/UnlitColor` from `Resources` so the shader asset is included in the player build;
+- logs the runtime API/GPU/driver and existing on-screen/frustum diagnostics.
+
+A successful Unity APK build only confirms that Unity packaged the project. Final confirmation still requires launching the APK on the target Huawei device and checking the live match view for all 22 players.
