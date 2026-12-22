@@ -45,6 +45,7 @@ namespace TacticForge.Unity3D
         public int PlayerId;
         public PrototypePlayerRole Role;
         public Vector3 Position;
+        public Vector3 HomePosition;
         public bool IsGoalkeeper;
         public bool IsOnside;
 
@@ -124,10 +125,125 @@ namespace TacticForge.Unity3D
             if (context.SelfHasBall)
                 return DecideOnBall(context);
 
-            if (context.TeamHasPossession)
-                return DecideAttackingMovement(context);
+            PrototypeFootballDecision decision = context.TeamHasPossession
+                ? DecideAttackingMovement(context)
+                : DecideDefending(context);
 
-            return DecideDefending(context);
+            // Tactical decisions may pull a player toward the ball or an opponent.
+            // Keep that freedom inside a role-specific radius around the player's
+            // moving formation slot so the whole team does not collapse into one pocket.
+            return ConstrainToRoleZone(context, decision);
+        }
+
+        private static PrototypeFootballDecision ConstrainToRoleZone(
+            PrototypeFootballDecisionContext context,
+            PrototypeFootballDecision decision)
+        {
+            PrototypeDecisionPlayer self = context.Self;
+            if (self.IsGoalkeeper || self.Role == PrototypePlayerRole.Goalkeeper)
+                return decision;
+
+            Vector3 zoneAnchor = FormationZoneAnchor(context, self);
+            float maxRadius = RoleZoneRadius(self.Role);
+
+            // The one active presser and a true interception get extra freedom.
+            // Marking and support runs remain tied to their own tactical corridor.
+            if (decision.Action == PrototypeFootballAction.Press)
+                maxRadius += 6.0f;
+            else if (decision.Action == PrototypeFootballAction.Intercept)
+                maxRadius += 3.0f;
+
+            Vector3 target = decision.TargetPosition;
+            target.y = 0f;
+            Vector3 constrained = Vector3.MoveTowards(zoneAnchor, target, maxRadius);
+            decision.TargetPosition = ClampPitch(constrained);
+            return decision;
+        }
+
+        private static float RoleZoneRadius(PrototypePlayerRole role)
+        {
+            switch (role)
+            {
+                case PrototypePlayerRole.CentreBack: return 7.0f;
+                case PrototypePlayerRole.FullBack: return 9.0f;
+                case PrototypePlayerRole.DefensiveMidfielder: return 8.5f;
+                case PrototypePlayerRole.CentralMidfielder: return 9.5f;
+                case PrototypePlayerRole.AttackingMidfielder: return 10.5f;
+                case PrototypePlayerRole.Winger: return 11.0f;
+                case PrototypePlayerRole.Striker: return 12.0f;
+                default: return 8.0f;
+            }
+        }
+
+        private static Vector3 FormationZoneAnchor(
+            PrototypeFootballDecisionContext context,
+            PrototypeDecisionPlayer self)
+        {
+            int direction = SafeDirection(context.AttackDirection);
+            Vector3 home = self.HomePosition;
+
+            // Fall back to the live position for older test contexts that do not
+            // provide a formation slot. Runtime players always provide HomePosition.
+            if (home.sqrMagnitude < 0.001f && self.Position.sqrMagnitude > 0.001f)
+                home = self.Position;
+
+            float ballProgress = direction * context.BallPosition.z;
+            float blockShift = context.TeamHasPossession
+                ? Mathf.Clamp(ballProgress * 0.22f, -4.0f, 10.0f)
+                : Mathf.Clamp(ballProgress * 0.25f, -10.0f, 4.0f);
+
+            float shiftWeight = 1.0f;
+            float lateralBallWeight = 0.20f;
+            float attackingDepthBonus = 0f;
+
+            switch (self.Role)
+            {
+                case PrototypePlayerRole.CentreBack:
+                    shiftWeight = 0.72f;
+                    lateralBallWeight = 0.14f;
+                    break;
+                case PrototypePlayerRole.FullBack:
+                    shiftWeight = 0.84f;
+                    lateralBallWeight = 0.10f;
+                    attackingDepthBonus = context.TeamHasPossession ? 2.5f : 0f;
+                    break;
+                case PrototypePlayerRole.DefensiveMidfielder:
+                    shiftWeight = 0.94f;
+                    lateralBallWeight = 0.34f;
+                    attackingDepthBonus = context.TeamHasPossession ? 0.8f : 0f;
+                    break;
+                case PrototypePlayerRole.CentralMidfielder:
+                    shiftWeight = 1.0f;
+                    lateralBallWeight = 0.27f;
+                    attackingDepthBonus = context.TeamHasPossession ? 1.2f : 0f;
+                    break;
+                case PrototypePlayerRole.AttackingMidfielder:
+                    shiftWeight = 1.04f;
+                    lateralBallWeight = 0.20f;
+                    attackingDepthBonus = context.TeamHasPossession ? 2.2f : 0f;
+                    break;
+                case PrototypePlayerRole.Winger:
+                    shiftWeight = 1.06f;
+                    lateralBallWeight = 0.08f;
+                    attackingDepthBonus = context.TeamHasPossession ? 2.0f : 0f;
+                    break;
+                case PrototypePlayerRole.Striker:
+                    shiftWeight = 1.08f;
+                    lateralBallWeight = 0.12f;
+                    attackingDepthBonus = context.TeamHasPossession ? 2.8f : 0f;
+                    break;
+            }
+
+            float homeDepth = direction * home.z;
+            float targetDepth = homeDepth +
+                blockShift * shiftWeight + attackingDepthBonus;
+            float targetZ = direction * targetDepth;
+
+            float ballX = Mathf.Clamp(context.BallPosition.x, -30f, 30f);
+            float targetX = Mathf.Lerp(home.x, ballX, lateralBallWeight);
+            targetX = Mathf.Clamp(targetX, -31f, 31f);
+
+            return ClampPitch(new Vector3(targetX, 0f, targetZ));
         }
 
         private static PrototypeFootballDecision DecideOnBall(
@@ -286,7 +402,7 @@ namespace TacticForge.Unity3D
             }
 
             int direction = SafeDirection(context.AttackDirection);
-            Vector3 target = SupportPosition(context, self, direction);
+            Vector3 target = FormationZoneAnchor(context, self);
             target = FindBestSupportTarget(context, self, target, direction);
             target = SeparateSupportTarget(target, context.Teammates, self.PlayerId);
 
@@ -564,8 +680,8 @@ namespace TacticForge.Unity3D
                         context.Teammates, self.PlayerId, candidate);
                     float forwardProgress = direction *
                         (candidate.z - self.Position.z);
-                    float roleLanePenalty = Mathf.Abs(candidate.x - baseTarget.x) * 0.42f +
-                        Mathf.Abs(candidate.z - baseTarget.z) * 0.20f;
+                    float roleLanePenalty = Mathf.Abs(candidate.x - baseTarget.x) * 0.62f +
+                        Mathf.Abs(candidate.z - baseTarget.z) * 0.28f;
 
                     float score =
                         Mathf.Min(opponentSpace, 16f) * 0.92f +
