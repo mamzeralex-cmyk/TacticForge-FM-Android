@@ -3316,27 +3316,62 @@ namespace TacticForge.Unity3D
 
         private void UpdateLooseBallRecovery()
         {
-            List<PrototypeFootballerAgent> recoveryTeam =
-                homePossession ? homeTeam : awayTeam;
-            PrototypeFootballerAgent nearest =
-                FindNearestPlayer(recoveryTeam, ball.position);
-            if (nearest == null)
+            if (ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
                 return;
 
-            nearest.SetTarget(ball.position);
-            nearest.SetFacingDirection(ball.position - nearest.transform.position);
+            // Both teams contest a loose ball. The winner is selected from predicted
+            // arrival time, current velocity, acceleration and agility — not from the
+            // side that happened to have possession before the shot or deflection.
+            PrototypeFootballerAgent nearestHome =
+                FindNearestPlayer(homeTeam, ball.position);
+            PrototypeFootballerAgent nearestAway =
+                FindNearestPlayer(awayTeam, ball.position);
+            if (nearestHome == null || nearestAway == null)
+                return;
 
-            if (Vector3.Distance(nearest.transform.position, ball.position) <= 0.95f)
-            {
-                SetBallKinematic(true);
-                ballOwner = nearest;
-                looseBall = false;
-                ball.position = BallPositionFor(nearest);
-                nearest.SetFacingDirection(Vector3.forward *
-                    (homePossession ? 1f : -1f));
-                nextPassTime = Time.time + 1.15f;
-                lastActionLabel = "SECOND BALL RECOVERED";
-            }
+            Vector3 predictedLanding = ball.position +
+                (ballBody != null && !ballBody.isKinematic
+                    ? ballBody.linearVelocity * 0.16f
+                    : observedBallVelocity * 0.12f);
+            predictedLanding.y = 0f;
+            predictedLanding.x = Mathf.Clamp(predictedLanding.x, -32f, 32f);
+            predictedLanding.z = Mathf.Clamp(predictedLanding.z, -49f, 49f);
+
+            nearestHome.SetTarget(predictedLanding);
+            nearestAway.SetTarget(predictedLanding);
+            nearestHome.SetFacingDirection(ball.position - nearestHome.transform.position);
+            nearestAway.SetFacingDirection(ball.position - nearestAway.transform.position);
+
+            float homeArrival = EstimateDecisionArrivalTime(
+                BuildDecisionPlayer(nearestHome), predictedLanding);
+            float awayArrival = EstimateDecisionArrivalTime(
+                BuildDecisionPlayer(nearestAway), predictedLanding);
+            PrototypeFootballerAgent winner = homeArrival <= awayArrival
+                ? nearestHome : nearestAway;
+
+            // A player must actually reach the ball before the possession changes.
+            // High balls remain loose until they drop into controllable height.
+            float winnerDistance = Vector3.Distance(
+                winner.transform.position, ball.position);
+            if (winnerDistance > 1.05f || ball.position.y > 1.45f)
+                return;
+
+            SetBallKinematic(true);
+            ballOwner = winner;
+            intendedReceiver = null;
+            looseBall = false;
+            homePossession = winner.IsHome;
+            ball.position = BallPositionFor(winner);
+            winner.SetFacingDirection(Vector3.forward *
+                (homePossession ? 1f : -1f));
+            winner.SetTarget(winner.transform.position);
+            passesInCurrentPossession = 0;
+            nextPassTime = Time.time + 0.85f;
+            lastActionLabel = homePossession
+                ? "HOME TEAM WINS THE LOOSE BALL"
+                : "AWAY TEAM WINS THE LOOSE BALL";
+
+            UpdateTacticalMovement();
         }
 
         private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
