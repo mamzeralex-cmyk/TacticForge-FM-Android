@@ -2009,6 +2009,8 @@ namespace TacticForge.Unity3D
                     saveChance *= 0.10f;
                 if (!reactionStarted)
                     saveChance *= 0.10f;
+                if (keeperContactTime <= reactionDelay + 0.03f)
+                    saveChance *= 0.35f;
 
                 saved = Random.value < Mathf.Clamp01(saveChance);
             }
