@@ -1891,6 +1891,9 @@ namespace TacticForge.Unity3D
                 goalkeeper.GoalkeeperAgility * 0.012f;
             float elapsed = 0f;
             bool reachedKeeperPlane = false;
+            Vector3 previousShotSample = start;
+            Vector3 previousShotVelocity = Vector3.zero;
+            bool hasPreviousShotVelocity = false;
             lastActionLabel = "SHOT";
 
             while (elapsed < shotDuration)
@@ -1898,19 +1901,49 @@ namespace TacticForge.Unity3D
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / shotDuration);
                 ball.position = ShotPositionAtProgress(start, target, t);
+                float sampleDelta = Mathf.Max(Time.deltaTime, 0.001f);
+                Vector3 measuredShotVelocity =
+                    (ball.position - previousShotSample) / sampleDelta;
+                Vector3 measuredShotAcceleration = hasPreviousShotVelocity
+                    ? (measuredShotVelocity - previousShotVelocity) / sampleDelta
+                    : Vector3.zero;
+                measuredShotAcceleration = Vector3.ClampMagnitude(
+                    measuredShotAcceleration, 45f);
+                previousShotSample = ball.position;
+                previousShotVelocity = measuredShotVelocity;
+                hasPreviousShotVelocity = true;
+
                 ball.Rotate(620f * Time.deltaTime, 0f, 260f * Time.deltaTime, Space.World);
 
-                // The keeper waits for a readable flight cue. Accuracy improves
-                // with reaction/awareness, but the predicted landing point is never perfect.
+                // Estimate the goal-plane intercept from the observed ball
+                // velocity, not by handing the exact shot target to the keeper.
+                // A short acceleration estimate helps with lofted/swerving flight.
                 if (!reactionStarted && elapsed >= reactionGate)
                 {
                     reactionStarted = true;
                     float remainingTime = Mathf.Max(0f, keeperContactTime - elapsed);
+                    float timeToPlane = 0f;
+                    if (Mathf.Abs(measuredShotVelocity.z) > 0.1f)
+                    {
+                        timeToPlane = (keeperPlaneZ - ball.position.z) /
+                            measuredShotVelocity.z;
+                    }
+                    timeToPlane = Mathf.Clamp(
+                        timeToPlane, 0f, remainingTime);
+                    Vector3 trajectoryEstimate = ball.position +
+                        measuredShotVelocity * timeToPlane +
+                        measuredShotAcceleration * (0.5f * timeToPlane * timeToPlane);
+                    trajectoryEstimate.z = keeperPlaneZ;
+                    trajectoryEstimate.x = Mathf.Clamp(
+                        trajectoryEstimate.x, -4.5f, 4.5f);
+                    trajectoryEstimate.y = Mathf.Clamp(
+                        trajectoryEstimate.y, 0.12f, 3.2f);
+
                     float maxRootTravel = goalkeeper.MovementSpeed *
                         Mathf.Max(0f, remainingTime - 0.06f);
                     float readError = Mathf.Lerp(
                         1.05f, 0.12f, goalkeeper.GoalkeeperReaction / 100f);
-                    float estimatedX = keeperContact.x +
+                    float estimatedX = trajectoryEstimate.x +
                         Random.Range(-readError, readError);
                     float currentX = goalkeeper.transform.position.x;
                     float lateralDifference = estimatedX - currentX;
