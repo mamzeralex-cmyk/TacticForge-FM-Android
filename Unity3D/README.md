@@ -40,6 +40,19 @@ This remains a prototype: player motion is procedural rather than skeletal anima
 No assets from third-party football games are included. Player and stadium geometry is generated from Unity primitives.
 
 
+## FIFA 13-inspired movement foundation
+
+The current procedural footballer controller now uses:
+- acceleration and braking distance rather than constant-speed snapping to a target;
+- a capped turn rate that decreases as running speed increases, preserving momentum through direction changes;
+- an independent facing direction, allowing a player to move laterally while keeping their body oriented toward the ball or attacking direction;
+- speed- and direction-driven leg and arm cycles, including lateral steps and subtle run bounce;
+- ball-carrier facing toward the attacking direction, while the ball position remains anchored in front of the body.
+
+This is a gameplay/movement foundation, not a FIFA animation or motion-capture reproduction. The current players are still procedural primitive models. A later visual-quality phase requires Humanoid rigged player models and authored/licensed football animation clips for starts, stops, turns, sprinting, receiving, tackling, shielding and shooting. Unity Animation Rigging can then layer foot/limb IK over the base animation.
+
+The current controller still uses the existing pass/shot prototype logic. Full FIFA-style first-touch variation, push/pull physical duels and a fully integrated tactical decision engine are not yet implemented.
+
 ## 22-player rendering validation
 
 The controller creates and checks 11 players per team, but object-count validation alone does not prove that all players produce visible pixels on a phone. The current Android compatibility pass therefore:
