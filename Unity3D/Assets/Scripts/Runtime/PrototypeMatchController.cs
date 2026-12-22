@@ -578,32 +578,33 @@ namespace TacticForge.Unity3D
         {
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
-            // Keep a slightly enlarged but believable human scale for the distant
-            // broadcast view. Separate body parts prevent the old single-capsule look.
-            root.transform.localScale = new Vector3(0.94f, 0.94f, 0.94f);
+            // Enlarge the player silhouette for the full-pitch broadcast view without
+            // changing pitch spacing or camera framing. Horizontal mass increases
+            // more than height so the 22 players read clearly without becoming tall.
+            root.transform.localScale = new Vector3(1.18f, 1.10f, 1.18f);
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
             // Torso is raised above the waist: it no longer covers the shorts and legs.
             GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
-                Vector3.zero, new Vector3(0.68f, 0.62f, 0.42f), shirt, root.transform);
+                Vector3.zero, new Vector3(0.76f, 0.68f, 0.46f), shirt, root.transform);
             torso.transform.localPosition = new Vector3(0f, 1.34f, 0f);
 
             GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
-                Vector3.zero, new Vector3(0.17f, 0.16f, 0.17f), skinMaterial, root.transform);
+                Vector3.zero, new Vector3(0.19f, 0.17f, 0.19f), skinMaterial, root.transform);
             neck.transform.localPosition = new Vector3(0f, 1.91f, 0f);
 
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, root.transform);
+                Vector3.zero, new Vector3(0.40f, 0.44f, 0.40f), skinMaterial, root.transform);
             head.transform.localPosition = new Vector3(0f, 2.13f, 0f);
 
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
-                Vector3.zero, new Vector3(0.38f, 0.14f, 0.38f), darkMaterial, root.transform);
+                Vector3.zero, new Vector3(0.40f, 0.15f, 0.40f), darkMaterial, root.transform);
             hair.transform.localPosition = new Vector3(0f, 2.31f, -0.015f);
 
             Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
             GameObject shorts = MakePrimitive(PrimitiveType.Cube, "Football Shorts",
-                Vector3.zero, new Vector3(0.58f, 0.30f, 0.42f), shortsMaterial, root.transform);
+                Vector3.zero, new Vector3(0.63f, 0.32f, 0.46f), shortsMaterial, root.transform);
             shorts.transform.localPosition = new Vector3(0f, 0.66f, 0f);
 
             // Upper arms have kit sleeves; forearms and hands use skin colour so the
@@ -612,7 +613,7 @@ namespace TacticForge.Unity3D
                 new Vector3(-0.40f, 1.62f, 0f));
             leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -18f);
             MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
-                new Vector3(0.22f, 0.29f, 0.22f), shirt, leftArmPivot)
+                new Vector3(0.24f, 0.30f, 0.24f), shirt, leftArmPivot)
                 .transform.localPosition = new Vector3(-0.025f, -0.13f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Left Forearm", Vector3.zero,
                 new Vector3(0.17f, 0.29f, 0.17f), skinMaterial, leftArmPivot)
@@ -625,7 +626,7 @@ namespace TacticForge.Unity3D
                 new Vector3(0.40f, 1.62f, 0f));
             rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 18f);
             MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
-                new Vector3(0.22f, 0.29f, 0.22f), shirt, rightArmPivot)
+                new Vector3(0.24f, 0.30f, 0.24f), shirt, rightArmPivot)
                 .transform.localPosition = new Vector3(0.025f, -0.13f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Forearm", Vector3.zero,
                 new Vector3(0.17f, 0.29f, 0.17f), skinMaterial, rightArmPivot)
@@ -641,7 +642,7 @@ namespace TacticForge.Unity3D
                 new Vector3(0.16f, 0.60f, 0f));
 
             MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
-                new Vector3(0.23f, 0.27f, 0.22f), darkMaterial, leftLeg)
+                new Vector3(0.25f, 0.28f, 0.24f), darkMaterial, leftLeg)
                 .transform.localPosition = new Vector3(0f, -0.12f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
                 new Vector3(0.18f, 0.18f, 0.18f), darkMaterial, leftLeg)
@@ -651,7 +652,7 @@ namespace TacticForge.Unity3D
                 .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
 
             MakePrimitive(PrimitiveType.Capsule, "Right Thigh", Vector3.zero,
-                new Vector3(0.23f, 0.27f, 0.22f), darkMaterial, rightLeg)
+                new Vector3(0.25f, 0.28f, 0.24f), darkMaterial, rightLeg)
                 .transform.localPosition = new Vector3(0f, -0.12f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
                 new Vector3(0.18f, 0.18f, 0.18f), darkMaterial, rightLeg)
