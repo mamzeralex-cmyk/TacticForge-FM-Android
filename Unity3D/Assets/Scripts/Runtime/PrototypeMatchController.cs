@@ -2587,7 +2587,7 @@ namespace TacticForge.Unity3D
 
             if (!teamHasPossession)
             {
-                Vector3 predictedBall = ballPosition + ballVelocity * 0.30f;
+                Vector3 predictedBall = ballPosition + ballVelocity * 0.16f;
                 float fastestArrival = float.MaxValue;
                 for (int i = 0; i < team.Length; i++)
                 {
@@ -3175,6 +3175,34 @@ namespace TacticForge.Unity3D
                 ", chance=" + (successChance * 100f).ToString("0") + "%.");
         }
 
+        private PrototypeFootballerAgent FindFastestOutfieldArrival(
+            List<PrototypeFootballerAgent> team, Vector3 target)
+        {
+            if (team == null || team.Count == 0)
+                return null;
+
+            PrototypeFootballerAgent best = null;
+            float bestArrival = float.MaxValue;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent candidate = team[i];
+                if (candidate == null ||
+                    RoleForShirtNumber(candidate.ShirtNumber) ==
+                        PrototypePlayerRole.Goalkeeper)
+                    continue;
+
+                float arrival = EstimateDecisionArrivalTime(
+                    BuildDecisionPlayer(candidate), target);
+                if (arrival < bestArrival)
+                {
+                    bestArrival = arrival;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
         private void UpdateLooseBallRecovery()
         {
             if (ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
@@ -3183,17 +3211,17 @@ namespace TacticForge.Unity3D
             // Both teams contest a loose ball. The winner is selected from predicted
             // arrival time, current velocity, acceleration and agility — not from the
             // side that happened to have possession before the shot or deflection.
-            PrototypeFootballerAgent nearestHome =
-                FindNearestPlayer(homeTeam, ball.position);
-            PrototypeFootballerAgent nearestAway =
-                FindNearestPlayer(awayTeam, ball.position);
-            if (nearestHome == null || nearestAway == null)
-                return;
-
             Vector3 predictedLanding = ball.position +
                 (ballBody != null && !ballBody.isKinematic
                     ? ballBody.linearVelocity * 0.16f
-                    : observedBallVelocity * 0.12f);
+                    : observedBallVelocity * 0.16f);
+            PrototypeFootballerAgent nearestHome =
+                FindFastestOutfieldArrival(homeTeam, predictedLanding);
+            PrototypeFootballerAgent nearestAway =
+                FindFastestOutfieldArrival(awayTeam, predictedLanding);
+            if (nearestHome == null || nearestAway == null)
+                return;
+
             predictedLanding.y = 0f;
             predictedLanding.x = Mathf.Clamp(predictedLanding.x, -32f, 32f);
             predictedLanding.z = Mathf.Clamp(predictedLanding.z, -49f, 49f);
