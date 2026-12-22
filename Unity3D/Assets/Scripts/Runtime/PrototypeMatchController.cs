@@ -3393,7 +3393,7 @@ namespace TacticForge.Unity3D
             {
                 Vector3 contactLocal = new Vector3(
                     0f, -0.62f, stepLength * 0.58f * direction);
-                footPlantWorld = hip.TransformPoint(contactLocal);
+                footPlantWorld = visualRoot.TransformPoint(hip.localPosition + contactLocal);
                 footPlantWorld.y = physicsBody != null
                     ? physicsBody.position.y + 0.06f
                     : transform.position.y + 0.06f;
