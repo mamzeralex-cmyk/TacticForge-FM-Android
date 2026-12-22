@@ -39,7 +39,10 @@ namespace TacticForge.Unity3D
         private float crowdCheerUntil;
         private float crowdCheerStrength = 0.16f;
         private Transform ball;
+        private Transform ballVisualRoot;
         private Rigidbody ballBody;
+        private float ballVisualScaleMultiplier = 1f;
+        private float nextBallVisualScaleUpdate;
         private PhysicsMaterial ballPhysicsMaterial;
         private PhysicsMaterial goalFramePhysicsMaterial;
         private PhysicsMaterial turfPhysicsMaterial;
@@ -134,6 +137,7 @@ namespace TacticForge.Unity3D
                 BuildTeams();
                 ValidatePlayerModels();
                 BuildBall();
+                ValidateBallVisualPhysicsSeparation();
                 BuildLighting();
                 BuildBroadcastCamera();
                 ConfigurePlayerCameras();
@@ -335,6 +339,7 @@ namespace TacticForge.Unity3D
         private void Update()
         {
             UpdateStadiumCrowd();
+            UpdateBallVisualScale();
             matchSeconds += Time.deltaTime;
             if (ballOwner != null && !passInProgress)
             {
@@ -1437,14 +1442,14 @@ namespace TacticForge.Unity3D
 
         private void BuildBall()
         {
-            // Regulation-size ball: 22 cm diameter, with a matching SphereCollider.
-            GameObject ballObject = MakePrimitive(PrimitiveType.Sphere, "Match Ball",
-                new Vector3(0f, BallRadius * 2f, -5f),
-                Vector3.one * (BallRadius * 2f), ballMaterial);
+            // The physics root stays at regulation scale. Only the visual child
+            // inherits the screen-space footballer scale; the collider never grows.
+            GameObject ballObject = new GameObject("Match Ball Physics Root");
+            ballObject.transform.position = new Vector3(0f, BallRadius * 2f, -5f);
             ball = ballObject.transform;
 
             SphereCollider sphere = ballObject.AddComponent<SphereCollider>();
-            sphere.radius = 0.5f;
+            sphere.radius = BallRadius;
             sphere.sharedMaterial = ballPhysicsMaterial;
 
             ballBody = ballObject.AddComponent<Rigidbody>();
@@ -1459,16 +1464,84 @@ namespace TacticForge.Unity3D
 
             ballObject.AddComponent<PrototypeBallCollisionRelay>().Initialize(this);
 
+            GameObject visualObject = MakePrimitive(PrimitiveType.Sphere, "Match Ball Visual",
+                Vector3.zero, Vector3.one * (BallRadius * 2f), ballMaterial, ballObject.transform);
+            ballVisualRoot = visualObject.transform;
+            ballVisualRoot.localPosition = Vector3.zero;
+
             Material spotMaterial = MakeMaterial(new Color(0.08f, 0.09f, 0.11f));
             for (int i = 0; i < 5; i++)
             {
                 float angle = i * Mathf.PI * 2f / 5f;
                 GameObject spot = MakePrimitive(PrimitiveType.Sphere, "Ball Pattern",
-                    ball.position,
-                    new Vector3(0.09f, 0.05f, 0.09f), spotMaterial, ball);
+                    Vector3.zero,
+                    new Vector3(0.09f, 0.05f, 0.09f), spotMaterial, ballVisualRoot);
                 spot.transform.localPosition = new Vector3(
                     Mathf.Cos(angle) * 0.42f, 0.18f, Mathf.Sin(angle) * 0.42f);
             }
+
+            Debug.Log("[TF3D][BALL] Regulation physics diameter=0.22m; visible mesh is independently scaled with the nearest player.");
+        }
+
+        private void ValidateBallVisualPhysicsSeparation()
+        {
+            if (ball == null || ballBody == null || ballVisualRoot == null ||
+                ballVisualRoot.parent != ball)
+                throw new System.InvalidOperationException(
+                    "Ball requires a separate visual child and physical root.");
+
+            SphereCollider collider = ball.GetComponent<SphereCollider>();
+            if (collider == null || Mathf.Abs(collider.radius - BallRadius) > 0.0001f ||
+                ball.lossyScale != Vector3.one)
+                throw new System.InvalidOperationException(
+                    "Ball physics must remain at the regulation 0.11m radius.");
+
+            Debug.Log("[TF3D][BALL] Visual/physics separation passed: collider radius=" +
+                collider.radius.ToString("0.00") + "m; visual scaling cannot alter collision size.");
+        }
+
+        private void UpdateBallVisualScale()
+        {
+            if (ballVisualRoot == null || Time.time < nextBallVisualScaleUpdate)
+                return;
+
+            nextBallVisualScaleUpdate = Time.time + 0.10f;
+            PrototypeFootballerAgent referencePlayer = null;
+
+            // When the ball is controlled, match the owner's rendered scale exactly.
+            // During passes, shots and loose-ball phases, follow the nearest footballer.
+            if (ballOwner != null && !passInProgress && !shotInProgress && !looseBall)
+            {
+                referencePlayer = ballOwner;
+            }
+            else
+            {
+                PrototypeFootballerAgent nearestHome = homeTeam.Count > 0
+                    ? FindNearestPlayer(homeTeam, ball.position) : null;
+                PrototypeFootballerAgent nearestAway = awayTeam.Count > 0
+                    ? FindNearestPlayer(awayTeam, ball.position) : null;
+
+                if (nearestHome == null)
+                    referencePlayer = nearestAway;
+                else if (nearestAway == null)
+                    referencePlayer = nearestHome;
+                else
+                    referencePlayer = (nearestHome.transform.position - ball.position).sqrMagnitude <=
+                        (nearestAway.transform.position - ball.position).sqrMagnitude
+                        ? nearestHome : nearestAway;
+            }
+
+            if (referencePlayer == null || referencePlayer.VisualScale <= 0f)
+                return;
+
+            float targetMultiplier = Mathf.Clamp(referencePlayer.VisualScale, 0.65f, 10f);
+            ballVisualScaleMultiplier = Mathf.Lerp(
+                ballVisualScaleMultiplier, targetMultiplier, 0.42f);
+
+            // The child contains the render mesh and pattern only. The root collider,
+            // Rigidbody, goal crossing math and ball mass retain regulation dimensions.
+            float visualDiameter = BallRadius * 2f * ballVisualScaleMultiplier;
+            ballVisualRoot.localScale = Vector3.one * visualDiameter;
         }
 
         private void BuildLighting()
