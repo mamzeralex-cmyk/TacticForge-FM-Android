@@ -946,7 +946,7 @@ namespace TacticForge.Unity3D
 
                 string message = "[TF3D][VIS] active=" + activePlayers + "/22, modelsWithRenderers=" +
                     modelsWithRenderers + "/22, insideFrustum=" + playersInsideFrustum +
-                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below28px=" +
+                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below34px=" +
                     playersBelowReadableHeight + ", renderersNotVisible=" +
                     playersWithoutVisibleRenderer + ", missingVisualRoot=" +
                     playersMissingVisualRoot + ", playerHeightPx[min/max]=" +
@@ -1059,7 +1059,7 @@ namespace TacticForge.Unity3D
                     playersFullyOnScreen++;
 
                 float pixelHeight = player.GetProjectedHeightPixels(broadcastCameraComponent);
-                if (pixelHeight < 28f)
+                if (pixelHeight < 34f)
                     playersBelowReadableHeight++;
                 if (pixelHeight > 0f)
                 {
@@ -1592,7 +1592,7 @@ namespace TacticForge.Unity3D
         private float nextVisualScaleUpdate;
         private float gaitPhase;
 
-        private const float TargetPlayerHeightPixels = 32f;
+        private const float TargetPlayerHeightPixels = 37f;
         private const float MinPlayerVisualScale = 0.65f;
         private const float MaxPlayerVisualScale = 5.0f;
 
