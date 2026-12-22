@@ -29,3 +29,4 @@ Correct player body proportions and root scale; add live 22-player camera-frustu
 3D-only: decouple player gameplay transforms from visuals; adapt each player's rendered height to 22 screen pixels with a 1.85 scale cap. Keep pitch, markings, formation, camera and AI unchanged. One controlled Android build.
 Visibility-validation build for source commit e3ff4a48022d7a53283698a4ad0c865165b803a8 — 2026-12-22
 Android compatibility test build: force OpenGL ES 3, package strict Resources unlit shader, log GPU/API, verify 22 players; 2026-12-22.
+Increase all 22 player visual silhouettes to a 32px screen-space target (max visual scale 5.0); preserve pitch, markings, camera, formation and gameplay transforms; one controlled APK build — 2026-12-22.
