@@ -72,6 +72,8 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
+        private bool ballCarrierDribbleActive;
+        private float ballCarrierDribbleStartedAt;
         private int homeScore;
         private int awayScore;
         private float nextPassTime;
@@ -2281,9 +2283,27 @@ namespace TacticForge.Unity3D
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
         {
             // Physical sphere centre is one true ball radius above the pitch.
-            // The enlarged render follower adds only its own visual ground offset.
+            // During a carry, alternate small touches across the player's stride
+            // instead of pinning the ball to a rigid point in front of the torso.
+            Vector3 forward = owner.FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = owner.IsHome ? Vector3.forward : Vector3.back;
+            forward.Normalize();
+
+            if (owner == ballOwner && ballCarrierDribbleActive &&
+                !passInProgress && !shotInProgress)
+            {
+                Vector3 lateral = Vector3.Cross(Vector3.up, forward).normalized;
+                float phase = (Time.time - ballCarrierDribbleStartedAt) * 8.5f;
+                float forwardTouch = 0.70f + Mathf.Cos(phase * 0.5f) * 0.06f;
+                float lateralTouch = Mathf.Sin(phase) * 0.18f;
+                return owner.transform.position + forward * forwardTouch +
+                    lateral * lateralTouch + Vector3.up * BallRadius;
+            }
+
             return owner.transform.position +
-                owner.FacingDirection * 0.65f + Vector3.up * BallRadius;
+                forward * 0.65f + Vector3.up * BallRadius;
         }
 
         private PrototypeFootballerAgent FindNearestPlayer(List<PrototypeFootballerAgent> team, Vector3 point)
@@ -3348,6 +3368,7 @@ namespace TacticForge.Unity3D
 
         private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
         {
+            ballCarrierDribbleActive = false;
             PrototypeFootballerAgent defendingGoalkeeper =
                 (homePossession ? awayTeam : homeTeam)[0];
 
@@ -3576,6 +3597,7 @@ namespace TacticForge.Unity3D
                 yield break;
 
             passInProgress = true;
+            ballCarrierDribbleActive = false;
             SetBallKinematic(true);
             List<PrototypeFootballerAgent> team = homePossession ? homeTeam : awayTeam;
             List<PrototypeFootballerAgent> opponents = homePossession ? awayTeam : homeTeam;
@@ -3589,6 +3611,9 @@ namespace TacticForge.Unity3D
                     matchSeconds / 60f, ball.position, observedBallVelocity);
             PrototypeFootballDecision decision =
                 PrototypeFootballerDecisionEngine.Decide(context);
+            Debug.Log("[TF3D][AI] Carrier #" + passer.ShirtNumber +
+                " chose " + decision.Action + " (" + decision.Reason +
+                "), confidence=" + decision.Confidence.ToString("0.00") + ".");
 
             // The ball carrier now obeys the evaluated decision model. A shot,
             // dribble or shield action is no longer forced into an automatic pass.
@@ -3610,8 +3635,10 @@ namespace TacticForge.Unity3D
                 carryTarget.y = passer.transform.position.y;
                 passer.SetTarget(carryTarget);
                 passer.SetFacingDirection(carryTarget - passer.transform.position);
+                ballCarrierDribbleActive = true;
+                ballCarrierDribbleStartedAt = Time.time;
                 UpdateTacticalMovement();
-                lastActionLabel = "CARRY INTO SPACE";
+                lastActionLabel = "DRIBBLE — CARRY INTO SPACE";
                 nextPassTime = Time.time + 0.75f;
                 passInProgress = false;
                 yield break;
@@ -3864,6 +3891,10 @@ namespace TacticForge.Unity3D
         private const float PlayerStoppingDistance = 0.10f;
 
         private const float TargetPlayerHeightPixels = 40f;
+        private const float PlayerTargetHalfWidth = 32f;
+        private const float PlayerTargetHalfLength = 50.5f;
+        private const float PlayerPhysicsHalfWidth = 33.25f;
+        private const float PlayerPhysicsHalfLength = 51.75f;
         private const float MinPlayerVisualScale = 0.65f;
         private const float MaxPlayerVisualScale = 10.0f;
 
@@ -3927,10 +3958,19 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private static Vector3 ClampPlayablePlayerTarget(Vector3 position)
+        {
+            position.x = Mathf.Clamp(
+                position.x, -PlayerTargetHalfWidth, PlayerTargetHalfWidth);
+            position.z = Mathf.Clamp(
+                position.z, -PlayerTargetHalfLength, PlayerTargetHalfLength);
+            return position;
+        }
+
         public void Configure(Vector3 startPosition, bool isHome, int shirtNumber, float speed)
         {
-            homePosition = startPosition;
-            targetPosition = startPosition;
+            homePosition = ClampPlayablePlayerTarget(startPosition);
+            targetPosition = homePosition;
             IsHome = isHome;
             ShirtNumber = shirtNumber;
             movementSpeed = speed;
@@ -3982,6 +4022,7 @@ namespace TacticForge.Unity3D
 
         public void TeleportTo(Vector3 worldPosition)
         {
+            worldPosition = ClampPlayablePlayerTarget(worldPosition);
             worldPosition.y = homePosition.y;
             if (physicsBody != null)
             {
@@ -4040,6 +4081,7 @@ namespace TacticForge.Unity3D
 
         public void SetTarget(Vector3 target)
         {
+            target = ClampPlayablePlayerTarget(target);
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
             hasExplicitFacingDirection = false;
         }
@@ -4334,6 +4376,29 @@ namespace TacticForge.Unity3D
         {
             if (physicsBody == null)
                 return;
+
+            // Rigidbody momentum can carry a player beyond a valid tactical target.
+            // Keep the physical root on the playable surface and cancel only the
+            // velocity component that points farther out of bounds.
+            Vector3 bodyPosition = physicsBody.position;
+            Vector3 boundedPosition = bodyPosition;
+            boundedPosition.x = Mathf.Clamp(
+                boundedPosition.x, -PlayerPhysicsHalfWidth, PlayerPhysicsHalfWidth);
+            boundedPosition.z = Mathf.Clamp(
+                boundedPosition.z, -PlayerPhysicsHalfLength, PlayerPhysicsHalfLength);
+            if ((boundedPosition - bodyPosition).sqrMagnitude > 0.0001f)
+            {
+                Vector3 boundaryVelocity = physicsBody.linearVelocity;
+                if ((bodyPosition.x > PlayerPhysicsHalfWidth && boundaryVelocity.x > 0f) ||
+                    (bodyPosition.x < -PlayerPhysicsHalfWidth && boundaryVelocity.x < 0f))
+                    boundaryVelocity.x = 0f;
+                if ((bodyPosition.z > PlayerPhysicsHalfLength && boundaryVelocity.z > 0f) ||
+                    (bodyPosition.z < -PlayerPhysicsHalfLength && boundaryVelocity.z < 0f))
+                    boundaryVelocity.z = 0f;
+
+                physicsBody.position = boundedPosition;
+                physicsBody.linearVelocity = boundaryVelocity;
+            }
 
             float deltaTime = Time.fixedDeltaTime;
             if (deltaTime <= 0f)
