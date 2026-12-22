@@ -3165,6 +3165,17 @@ namespace TacticForge.Unity3D
             }
 
             movementVelocity = Vector3.zero;
+            previousMovementVelocity = Vector3.zero;
+            contactStagger = 0f;
+            leftFootPlanted = false;
+            rightFootPlanted = false;
+            leftPreviousFootPhase = -1f;
+            rightPreviousFootPhase = -1f;
+            if (physicsBody != null)
+            {
+                lastGaitWorldPosition = physicsBody.position;
+                hasLastGaitWorldPosition = true;
+            }
         }
 
         public void ConfigureVisualRoot(Transform modelRoot)
