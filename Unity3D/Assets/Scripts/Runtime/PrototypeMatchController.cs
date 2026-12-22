@@ -2121,8 +2121,11 @@ namespace TacticForge.Unity3D
 
             float shotX = Random.Range(-4.85f, 4.85f);
             float shotY = Random.Range(0.22f, 2.95f);
+            // Aim at the full-ball crossing plane itself. This keeps the
+            // requested shot height aligned with the actual goal-line height;
+            // the Rigidbody continues through the goal volume and hits the net.
             Vector3 target = new Vector3(
-                shotX, shotY, direction * (GoalLineZ + GoalDepth + 0.40f));
+                shotX, shotY, direction * (GoalLineZ + BallRadius + 0.04f));
 
             float flightTime = Mathf.Clamp(
                 Vector3.Distance(start, target) / 27f, 1.10f, 1.85f);
