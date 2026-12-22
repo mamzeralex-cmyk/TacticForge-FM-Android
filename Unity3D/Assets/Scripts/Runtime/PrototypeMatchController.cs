@@ -1449,6 +1449,7 @@ namespace TacticForge.Unity3D
             decisionPlayer.PlayerId = player.ShirtNumber;
             decisionPlayer.Role = role;
             decisionPlayer.Position = player.transform.position;
+            decisionPlayer.HomePosition = player.HomePosition;
             decisionPlayer.IsGoalkeeper = role == PrototypePlayerRole.Goalkeeper;
             decisionPlayer.IsOnside = true;
 
