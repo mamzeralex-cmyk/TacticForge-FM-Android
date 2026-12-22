@@ -337,7 +337,7 @@ namespace TacticForge.Unity3D
                 if (goalDistance <= 24f)
                 {
                     float closeRangeBonus = Mathf.Lerp(
-                        12f, 24f, Mathf.InverseLerp(24f, 10f, goalDistance));
+                        22f, 38f, Mathf.InverseLerp(24f, 10f, goalDistance));
                     shotScore += closeRangeBonus;
                 }
 
@@ -451,20 +451,20 @@ namespace TacticForge.Unity3D
                     continue;
 
                 float duelBonus = pressure >= 2.2f && pressure <= 8.5f
-                    ? Mathf.Lerp(7f, 13f,
+                    ? Mathf.Lerp(5f, 9f,
                         Mathf.Clamp01(1f - Mathf.Abs(pressure - 5f) / 3.5f))
                     : 0f;
-                float wideLaneBonus = Mathf.Abs(self.Position.x) > 13f ? 3f : 0f;
+                float wideLaneBonus = Mathf.Abs(self.Position.x) > 13f ? 2f : 0f;
                 float forwardProgress = direction * (target.z - self.Position.z);
-                float progressionBonus = forwardProgress > 5f ? 2f : 0f;
+                float progressionBonus = forwardProgress > 5f ? 1f : 0f;
 
-                float dribbleScore = 43f +
-                    Skill(self.Dribbling) * 0.31f +
+                float dribbleScore = 39f +
+                    Skill(self.Dribbling) * 0.27f +
                     Skill(self.Pace) * 0.10f +
                     Skill(self.Decisions) * 0.07f +
-                    Mathf.Clamp(laneSpace, 0f, 11f) * 1.10f -
-                    laneRisk * 2.8f -
-                    pressure * 0.38f +
+                    Mathf.Clamp(laneSpace, 0f, 10f) * 1.0f -
+                    laneRisk * 2.2f -
+                    pressure * 0.45f +
                     duelBonus + wideLaneBonus + progressionBonus;
 
                 Consider(ref best, ref bestScore,
