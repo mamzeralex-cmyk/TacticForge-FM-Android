@@ -78,6 +78,7 @@ namespace TacticForge.Unity3D
         private int homeScore;
         private int awayScore;
         private float nextPassTime;
+        private float nextTackleEvaluationTime;
         private const float TacticalDecisionInterval = 0.25f;
         private float nextTacticalDecisionTime;
         private Vector3 lastObservedBallPosition;
@@ -352,7 +353,8 @@ namespace TacticForge.Unity3D
                 int ownerAttackDirection = homePossession ? 1 : -1;
                 ballOwner.SetFacingDirection(Vector3.forward * ownerAttackDirection);
                 ball.position = BallPositionFor(ballOwner);
-                if (Time.time >= nextPassTime)
+                TryResolveBallCarrierChallenge();
+                if (ballOwner != null && Time.time >= nextPassTime)
                     StartCoroutine(PlayNextPass());
             }
 
@@ -3326,6 +3328,79 @@ namespace TacticForge.Unity3D
             return new Vector3(
                 angleBisectorX, 0f,
                 attackDirection * (52.5f - stepOut));
+        }
+
+        private void TryResolveBallCarrierChallenge()
+        {
+            if (ballOwner == null || ball == null || passInProgress ||
+                shotInProgress || Time.time < nextTackleEvaluationTime)
+                return;
+
+            nextTackleEvaluationTime = Time.time + 0.18f;
+            PrototypeFootballerAgent carrier = ballOwner;
+            List<PrototypeFootballerAgent> defenders =
+                carrier.IsHome ? awayTeam : homeTeam;
+            PrototypeFootballerAgent challenger =
+                FindNearestPlayer(defenders, ball.position);
+            if (challenger == null)
+                return;
+
+            Vector3 toBall = ball.position - challenger.transform.position;
+            toBall.y = 0f;
+            float distance = toBall.magnitude;
+            if (distance > 0.88f)
+                return;
+
+            float approachSpeed = Vector3.Dot(
+                challenger.CurrentVelocity,
+                toBall.sqrMagnitude > 0.001f ? toBall.normalized : Vector3.zero);
+            if (approachSpeed < 0.35f && distance > 0.64f)
+                return;
+
+            PrototypeDecisionPlayer defenderData = BuildDecisionPlayer(challenger);
+            PrototypeDecisionPlayer carrierData = BuildDecisionPlayer(carrier);
+            float challengeQuality =
+                defenderData.Tackling * 0.55f +
+                challenger.StrengthRating * 0.22f +
+                defenderData.Decisions * 0.13f +
+                Mathf.Clamp(approachSpeed, 0f, 7f) * 2.0f;
+
+            float carrierResistance =
+                carrierData.Dribbling * 0.38f +
+                carrier.BalanceRating * 0.28f +
+                carrier.StrengthRating * 0.14f +
+                carrierData.Composure * 0.20f;
+
+            Vector3 towardChallenger =
+                challenger.transform.position - carrier.transform.position;
+            towardChallenger.y = 0f;
+            if (towardChallenger.sqrMagnitude > 0.001f &&
+                Vector3.Dot(carrier.FacingDirection, towardChallenger.normalized) > 0.35f)
+                carrierResistance += 7f; // The carrier is protecting the ball with their body.
+
+            float successChance = Mathf.Clamp(
+                0.20f + (challengeQuality - carrierResistance) * 0.0045f,
+                0.10f, 0.42f);
+            if (Random.value > successChance)
+                return;
+
+            SetBallKinematic(true);
+            ballOwner = challenger;
+            intendedReceiver = null;
+            looseBall = false;
+            homePossession = challenger.IsHome;
+            ball.position = BallPositionFor(challenger);
+            challenger.SetTarget(challenger.transform.position);
+            challenger.SetFacingDirection(Vector3.forward *
+                (homePossession ? 1f : -1f));
+            passesInCurrentPossession = 0;
+            nextPassTime = Time.time + 0.90f;
+            lastActionLabel = "TACKLE — POSSESSION WON";
+            UpdateTacticalMovement();
+
+            Debug.Log("[TF3D][AI] Successful tackle: " +
+                challenger.ShirtNumber + " vs " + carrier.ShirtNumber +
+                ", chance=" + (successChance * 100f).ToString("0") + "%.");
         }
 
         private void UpdateLooseBallRecovery()
