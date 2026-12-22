@@ -584,7 +584,7 @@ namespace TacticForge.Unity3D
             BuildDugout("Home", -24f, homeMaterial, seatBlue, glassMaterial, trimMaterial);
             BuildDugout("Away", 24f, awayMaterial, seatRed, glassMaterial, trimMaterial);
 
-            Debug.Log("[TF3D][STADIUM] Three stepped grandstands, 780 low-cost crowd impostors and two dugouts initialized.");
+            Debug.Log("[TF3D][STADIUM] Three stepped grandstands, 910 low-cost crowd impostors and two dugouts initialized.");
         }
 
         private void BuildCrowdSection(string objectName, Vector3 firstRowCenter,
@@ -688,7 +688,8 @@ namespace TacticForge.Unity3D
 
         private void AppendCrowdQuad(List<Vector3> vertices, List<int> triangles,
             List<Color32> colors, List<Vector2> animationData, Vector3 center,
-            Vector3 axis, float width, float height, Color32 color, float phase)
+            Vector3 axis, float width, float height, Color32 color, float phase,
+            float motionWeight = 1f)
         {
             int start = vertices.Count;
             Vector3 right = axis.normalized * (width * 0.5f);
@@ -706,13 +707,14 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < 4; i++)
             {
                 colors.Add(color);
-                animationData.Add(new Vector2(phase, 1f));
+                animationData.Add(new Vector2(phase, motionWeight));
             }
         }
 
         private void AppendCrowdLimb(List<Vector3> vertices, List<int> triangles,
             List<Color32> colors, List<Vector2> animationData, Vector3 startPoint,
-            Vector3 endPoint, Vector3 axis, float width, Color32 color, float phase)
+            Vector3 endPoint, Vector3 axis, float width, Color32 color, float phase,
+            float motionWeight = 1f)
         {
             int start = vertices.Count;
             Vector3 side = axis.normalized * (width * 0.5f);
@@ -729,7 +731,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < 4; i++)
             {
                 colors.Add(color);
-                animationData.Add(new Vector2(phase, 1f));
+                animationData.Add(new Vector2(phase, motionWeight));
             }
         }
 
@@ -759,9 +761,11 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Floor",
                 new Vector3(centerX, 0.30f, centerZ), new Vector3(5.1f, 0.35f, 10.2f), darkMaterial);
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Roof",
-                new Vector3(centerX, 2.90f, centerZ), new Vector3(5.2f, 0.26f, 10.8f), roofMaterialForDugout);
+                new Vector3(centerX, 2.90f, centerZ), new Vector3(5.2f, 0.26f, 10.8f), darkMaterial);
+            // A low rear screen leaves the substitutes' heads and upper bodies
+            // visible from the existing sideline broadcast camera.
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Rear Panel",
-                new Vector3(44.55f, 1.52f, centerZ), new Vector3(0.20f, 2.5f, 10.0f), glassMaterial);
+                new Vector3(44.55f, 0.78f, centerZ), new Vector3(0.20f, 1.10f, 10.0f), glassMaterial);
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Side Panel Left",
                 new Vector3(centerX, 1.52f, centerZ - 5.0f), new Vector3(5.0f, 2.5f, 0.20f), glassMaterial);
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Side Panel Right",
@@ -770,34 +774,83 @@ namespace TacticForge.Unity3D
                 new Vector3(39.65f, 1.52f, centerZ - 4.85f), new Vector3(0.22f, 2.5f, 0.22f), trimMaterial);
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Front Pillar Right",
                 new Vector3(39.65f, 1.52f, centerZ + 4.85f), new Vector3(0.22f, 2.5f, 0.22f), trimMaterial);
-
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Bench Base",
                 new Vector3(41.8f, 0.72f, centerZ), new Vector3(1.0f, 0.22f, 8.7f), trimMaterial);
+
+            // One combined mesh contains all eight chairs and eight seated substitutes.
+            // This avoids dozens of independent renderers on a mobile device.
+            BuildDugoutOccupants(teamName, centerZ, teamMaterial, seatMaterial);
+
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Team Strip",
+                new Vector3(44.38f, 2.75f, centerZ), new Vector3(0.08f, 0.12f, 8.4f), teamMaterial);
+            Debug.Log("[TF3D][STADIUM] " + teamName + " dugout built with eight seated substitutes.");
+        }
+
+        private void BuildDugoutOccupants(string teamName, float centerZ,
+            Material teamMaterial, Material seatMaterial)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<int> triangles = new List<int>();
+            List<Color32> colors = new List<Color32>();
+            List<Vector2> animationData = new List<Vector2>();
+            Color32 shirt = (Color32)teamMaterial.color;
+            Color32 seat = (Color32)seatMaterial.color;
+            Color32 skin = new Color32(205, 157, 123, 255);
+            Color32 shorts = new Color32(30, 35, 44, 255);
 
             for (int i = 0; i < 8; i++)
             {
                 float z = centerZ + (i - 3.5f) * 1.08f;
-                MakePrimitive(PrimitiveType.Cube, teamName + " Substitute Seat",
-                    new Vector3(41.35f, 0.92f, z), new Vector3(0.72f, 0.16f, 0.78f), seatMaterial);
-                MakePrimitive(PrimitiveType.Cube, teamName + " Substitute Seat Back",
-                    new Vector3(41.85f, 1.20f, z), new Vector3(0.16f, 0.54f, 0.78f), seatMaterial);
-                MakePrimitive(PrimitiveType.Capsule, teamName + " Substitute " + (i + 1) + " Torso",
-                    new Vector3(41.12f, 1.47f, z), new Vector3(0.34f, 0.38f, 0.30f),
-                    teamMaterial);
-                MakePrimitive(PrimitiveType.Sphere, teamName + " Substitute " + (i + 1) + " Head",
-                    new Vector3(41.06f, 1.99f, z), new Vector3(0.24f, 0.26f, 0.24f), skinMaterial);
-                MakePrimitive(PrimitiveType.Cube, teamName + " Substitute " + (i + 1) + " Shorts",
-                    new Vector3(41.18f, 1.12f, z), new Vector3(0.32f, 0.24f, 0.28f), darkMaterial);
+                float phase = i * 0.83f + (teamName == "Home" ? 0f : 1.7f);
+
+                AppendCrowdQuad(vertices, triangles, colors, animationData,
+                    new Vector3(41.55f, 0.94f, z), Vector3.forward,
+                    0.78f, 0.16f, seat, phase, 0f);
+                AppendCrowdQuad(vertices, triangles, colors, animationData,
+                    new Vector3(41.24f, 1.20f, z), Vector3.forward,
+                    0.78f, 0.48f, seat, phase, 0f);
+
+                AppendCrowdQuad(vertices, triangles, colors, animationData,
+                    new Vector3(42.20f, 1.10f, z), Vector3.forward,
+                    0.34f, 0.25f, shorts, phase, 0.25f);
+                AppendCrowdQuad(vertices, triangles, colors, animationData,
+                    new Vector3(42.18f, 1.49f, z), Vector3.forward,
+                    0.46f, 0.52f, shirt, phase, 0.25f);
+                AppendCrowdQuad(vertices, triangles, colors, animationData,
+                    new Vector3(42.18f, 1.92f, z), Vector3.forward,
+                    0.25f, 0.27f, skin, phase, 0.25f);
+
+                Vector3 leftShoulder = new Vector3(42.18f, 1.66f, z - 0.24f);
+                Vector3 rightShoulder = new Vector3(42.18f, 1.66f, z + 0.24f);
+                AppendCrowdLimb(vertices, triangles, colors, animationData,
+                    leftShoulder, leftShoulder + new Vector3(-0.02f, -0.30f, -0.06f),
+                    Vector3.forward, 0.065f, shirt, phase, 0.25f);
+                AppendCrowdLimb(vertices, triangles, colors, animationData,
+                    rightShoulder, rightShoulder + new Vector3(-0.02f, -0.30f, 0.06f),
+                    Vector3.forward, 0.065f, shirt, phase, 0.25f);
             }
 
-            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Team Strip",
-                new Vector3(44.38f, 2.75f, centerZ), new Vector3(0.08f, 0.12f, 8.4f), teamMaterial);
-            Debug.Log("[TF3D][STADIUM] " + teamName + " dugout built with eight visible substitute models.");
-        }
+            Mesh mesh = new Mesh();
+            mesh.name = teamName + " Dugout Seats and Substitutes";
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.SetColors(colors);
+            mesh.SetUVs(1, animationData);
+            mesh.RecalculateBounds();
 
-        private Material roofMaterialForDugout
-        {
-            get { return MakeMaterial(new Color(0.045f, 0.065f, 0.095f)); }
+            GameObject occupants = new GameObject(teamName + " Dugout Occupants");
+            if (staticGeometryRoot != null)
+                occupants.transform.SetParent(staticGeometryRoot, false);
+            MeshFilter filter = occupants.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer renderer = occupants.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = crowdMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            stadiumCrowdRenderers.Add(renderer);
+            mesh.UploadMeshData(true);
         }
 
         private void BuildPitch()
