@@ -305,6 +305,38 @@ assert(futureReceiverPosition.x < receiverForecastProbe.padX + receiverForecastP
   futureReceiverPosition.y > receiverForecastProbe.padY + 18,
   'Predicted receiver positions must remain inside the playing surface.');
 
+const passingLaneProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Lane Home', 78), awayPlayers: team('Lane Away', 74)
+});
+passingLaneProbe.players.filter((player) => player.side === 'away' && player.role !== 'GK')
+  .forEach((player) => {
+    player.x = passingLaneProbe.padX + passingLaneProbe.pitchWidth * 0.62;
+    player.y = passingLaneProbe.padY + passingLaneProbe.pitchHeight * 0.88;
+    player.targetX = player.x;
+    player.targetY = player.y;
+    player._tfMoveVx = 0;
+    player._tfMoveVy = 0;
+  });
+const laneBlocker = passingLaneProbe.players.find((player) =>
+  player.side === 'away' && player.role === 'CB');
+laneBlocker.x = passingLaneProbe.padX + passingLaneProbe.pitchWidth * 0.50;
+laneBlocker.y = passingLaneProbe.height / 2;
+laneBlocker.targetX = laneBlocker.x;
+laneBlocker.targetY = laneBlocker.y;
+assert.equal(passingLaneProbe.hasClearPassLane(
+  { x: passingLaneProbe.padX + 40, y: passingLaneProbe.height / 2 },
+  { x: passingLaneProbe.padX + passingLaneProbe.pitchWidth - 40, y: passingLaneProbe.height / 2 },
+  'home', 0.45
+), false, 'A defender standing on a long pass path must not be skipped between lane samples.');
+laneBlocker.y = passingLaneProbe.padY + passingLaneProbe.pitchHeight * 0.90;
+laneBlocker.targetY = laneBlocker.y;
+assert.equal(passingLaneProbe.hasClearPassLane(
+  { x: passingLaneProbe.padX + 40, y: passingLaneProbe.height / 2 },
+  { x: passingLaneProbe.padX + passingLaneProbe.pitchWidth - 40, y: passingLaneProbe.height / 2 },
+  'home', 0.45
+), true, 'A pass corridor must remain available when defenders are outside its trajectory.');
+
 const lateralPassProbe = new Engine({
   width: 1050, height: 500,
   homePlayers: team('Lateral Pass Home', 78), awayPlayers: team('Lateral Pass Away', 74)
