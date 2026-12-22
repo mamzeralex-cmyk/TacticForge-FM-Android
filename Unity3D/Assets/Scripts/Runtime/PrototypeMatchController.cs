@@ -29,6 +29,8 @@ namespace TacticForge.Unity3D
         private Material darkMaterial;
         private Material standMaterial;
         private Transform ball;
+        private PrototypeGoalNet positiveGoalNet;
+        private PrototypeGoalNet negativeGoalNet;
         private Transform broadcastCamera;
         private Camera broadcastCameraComponent;
         private float lastBroadcastAspect = -1f;
@@ -597,19 +599,17 @@ namespace TacticForge.Unity3D
                 new Vector3(3.66f, postHeight * 0.5f, z + goalDepth * 0.5f),
                 new Vector3(0.06f, postHeight, netDepth), lineMaterial);
 
-            for (int row = 1; row <= 3; row++)
-            {
-                float y = postHeight * row * 0.25f;
-                MakePrimitive(PrimitiveType.Cube, "Goal Net Back Horizontal",
-                    new Vector3(0f, y, backZ),
-                    new Vector3(7.25f, 0.045f, 0.045f), lineMaterial);
-            }
-            for (int column = -2; column <= 2; column++)
-            {
-                MakePrimitive(PrimitiveType.Cube, "Goal Net Back Vertical",
-                    new Vector3(column * 1.2f, postHeight * 0.5f, backZ),
-                    new Vector3(0.045f, postHeight, 0.045f), lineMaterial);
-            }
+            // The previous net was only a handful of rigid white bars. Replace
+            // those bars with a real open lattice whose nodes flex locally on impact.
+            GameObject netRoot = new GameObject(
+                "Dynamic Goal Net " + (sign > 0f ? "Positive End" : "Negative End"));
+            PrototypeGoalNet dynamicNet = netRoot.AddComponent<PrototypeGoalNet>();
+            dynamicNet.Initialize(sign, lineMaterial);
+
+            if (sign > 0f)
+                positiveGoalNet = dynamicNet;
+            else
+                negativeGoalNet = dynamicNet;
         }
 
         private void BuildTeams()
@@ -1710,7 +1710,9 @@ namespace TacticForge.Unity3D
             ball.position = start;
             float shotX = Random.Range(-4.25f, 4.25f);
             float shotY = Random.Range(0.45f, 2.75f);
-            Vector3 target = new Vector3(shotX, shotY, direction * 54f);
+            // The ball reaches the rear net plane. Its 0.25 m radius touches
+            // the net positioned 2.5 m behind the goal line at z = +/-55 m.
+            Vector3 target = new Vector3(shotX, shotY, direction * 54.75f);
 
             // The keeper reacts toward the projected shot lane while the ball travels.
             float keeperAimX = Mathf.Clamp(shotX + Random.Range(-2.0f, 2.0f), -3.2f, 3.2f);
@@ -1756,6 +1758,15 @@ namespace TacticForge.Unity3D
             }
             else
             {
+                // A goal creates one localized impact at the actual ball contact
+                // point. The net then continues to oscillate independently while
+                // the goal celebration/restart delay is running.
+                PrototypeGoalNet goalNet = direction > 0
+                    ? positiveGoalNet
+                    : negativeGoalNet;
+                if (goalNet != null)
+                    goalNet.ApplyImpact(target, (target - start) / shotDuration);
+
                 if (homePossession) homeScore++;
                 else awayScore++;
 
