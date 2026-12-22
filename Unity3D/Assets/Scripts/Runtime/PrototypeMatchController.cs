@@ -2506,6 +2506,10 @@ namespace TacticForge.Unity3D
         {
             get
             {
+                // A just-issued tactical facing command must be available immediately
+                // to ball attachment and passing code, before the next visual Update.
+                if (hasExplicitFacingDirection)
+                    return facingDirection;
                 return visualRoot != null ? visualRoot.forward : facingDirection;
             }
         }
