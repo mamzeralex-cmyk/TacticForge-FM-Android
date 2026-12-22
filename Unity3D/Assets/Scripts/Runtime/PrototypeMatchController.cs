@@ -347,8 +347,9 @@ namespace TacticForge.Unity3D
             {
                 if (ballBody != null && !ballBody.isKinematic)
                     SetBallKinematic(true);
-                int ownerAttackDirection = homePossession ? 1 : -1;
-                ballOwner.SetFacingDirection(Vector3.forward * ownerAttackDirection);
+                // Do not overwrite the carrier's tactical facing every frame.
+                // The AI may deliberately face a teammate, shield from pressure,
+                // or carry diagonally while the ball attachment follows that facing.
                 ball.position = BallPositionFor(ballOwner);
                 TryResolveBallCarrierChallenge();
                 if (ballOwner != null && Time.time >= nextPassTime)
@@ -3537,7 +3538,22 @@ namespace TacticForge.Unity3D
                 decision.Action == PrototypeFootballAction.HoldPosition)
             {
                 passer.SetTarget(passer.transform.position);
-                passer.SetFacingDirection(Vector3.forward * direction);
+                PrototypeDecisionPlayer nearestPressure = default(PrototypeDecisionPlayer);
+                float nearestPressureDistance = float.MaxValue;
+                for (int i = 0; i < context.Opponents.Length; i++)
+                {
+                    float distance = Vector3.Distance(
+                        passer.transform.position, context.Opponents[i].Position);
+                    if (distance < nearestPressureDistance)
+                    {
+                        nearestPressureDistance = distance;
+                        nearestPressure = context.Opponents[i];
+                    }
+                }
+                Vector3 shieldDirection = nearestPressureDistance < float.MaxValue
+                    ? passer.transform.position - nearestPressure.Position
+                    : Vector3.forward * direction;
+                passer.SetFacingDirection(shieldDirection);
                 UpdateTacticalMovement();
                 lastActionLabel = "SHIELD AND WAIT FOR SUPPORT";
                 nextPassTime = Time.time + 0.85f;
