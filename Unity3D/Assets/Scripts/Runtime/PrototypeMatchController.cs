@@ -1320,13 +1320,14 @@ namespace TacticForge.Unity3D
             // resized to a screen-space target so player spacing and movement stay real.
             root.transform.localScale = Vector3.one;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
-            agent.Configure(position, isHome, number, 6.0f + (number % 3) * 0.35f);
+            agent.Configure(position, isHome, number, 6.0f);
+            ConfigurePrototypeMovementProfile(agent, number, isHome);
 
             // All 22 footballers use one real-scale physical capsule and a dynamic
             // Rigidbody. The visual child can be enlarged for broadcast readability
             // without inflating the actual collision body.
             Rigidbody playerBody = root.AddComponent<Rigidbody>();
-            playerBody.mass = number == 1 ? 78f : 75f;
+            playerBody.mass = agent.PhysicsMass;
             playerBody.useGravity = false;
             playerBody.isKinematic = false;
             playerBody.constraints =
@@ -1354,32 +1355,36 @@ namespace TacticForge.Unity3D
             visualRoot.transform.localScale = Vector3.one;
             agent.ConfigureVisualRoot(visualRoot.transform);
 
-            // Torso is raised above the waist: it no longer covers the shorts and legs.
+            // Separate upper-body pivot lets the chest lean into acceleration and turns
+            // without lifting or sliding the planted feet.
+            Transform bodyLeanPivot = CreatePivot(visualRoot.transform,
+                "Upper Body Lean Pivot", new Vector3(0f, 0.82f, 0f));
+
             GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
-                Vector3.zero, new Vector3(0.62f, 0.42f, 0.38f), shirt, visualRoot.transform);
-            torso.transform.localPosition = new Vector3(0f, 1.20f, 0f);
+                Vector3.zero, new Vector3(0.62f, 0.42f, 0.38f), shirt, bodyLeanPivot);
+            torso.transform.localPosition = new Vector3(0f, 0.38f, 0f);
 
             GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
-                Vector3.zero, new Vector3(0.16f, 0.14f, 0.16f), skinMaterial, visualRoot.transform);
-            neck.transform.localPosition = new Vector3(0f, 1.65f, 0f);
+                Vector3.zero, new Vector3(0.16f, 0.14f, 0.16f), skinMaterial, bodyLeanPivot);
+            neck.transform.localPosition = new Vector3(0f, 0.83f, 0f);
 
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, visualRoot.transform);
-            head.transform.localPosition = new Vector3(0f, 1.90f, 0f);
+                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, bodyLeanPivot);
+            head.transform.localPosition = new Vector3(0f, 1.08f, 0f);
 
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
-                Vector3.zero, new Vector3(0.36f, 0.10f, 0.36f), darkMaterial, visualRoot.transform);
-            hair.transform.localPosition = new Vector3(0f, 2.11f, -0.015f);
+                Vector3.zero, new Vector3(0.36f, 0.10f, 0.36f), darkMaterial, bodyLeanPivot);
+            hair.transform.localPosition = new Vector3(0f, 1.29f, -0.015f);
 
             Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
             GameObject shorts = MakePrimitive(PrimitiveType.Cube, "Football Shorts",
-                Vector3.zero, new Vector3(0.48f, 0.24f, 0.34f), shortsMaterial, visualRoot.transform);
-            shorts.transform.localPosition = new Vector3(0f, 0.76f, 0f);
+                Vector3.zero, new Vector3(0.48f, 0.24f, 0.34f), shortsMaterial, bodyLeanPivot);
+            shorts.transform.localPosition = new Vector3(0f, -0.06f, 0f);
 
             // Upper arms have kit sleeves; forearms and hands use skin colour so the
             // arm silhouette stays distinct from the shirt at broadcast distance.
-            Transform leftArmPivot = CreatePivot(visualRoot.transform, "Left Arm Pivot",
-                new Vector3(-0.34f, 1.44f, 0f));
+            Transform leftArmPivot = CreatePivot(bodyLeanPivot, "Left Arm Pivot",
+                new Vector3(-0.34f, 0.62f, 0f));
             leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -18f);
             MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
                 new Vector3(0.19f, 0.25f, 0.19f), shirt, leftArmPivot)
@@ -1391,8 +1396,8 @@ namespace TacticForge.Unity3D
                 new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, leftArmPivot)
                 .transform.localPosition = new Vector3(-0.09f, -0.57f, 0.02f);
 
-            Transform rightArmPivot = CreatePivot(visualRoot.transform, "Right Arm Pivot",
-                new Vector3(0.34f, 1.44f, 0f));
+            Transform rightArmPivot = CreatePivot(bodyLeanPivot, "Right Arm Pivot",
+                new Vector3(0.34f, 0.62f, 0f));
             rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 18f);
             MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
                 new Vector3(0.19f, 0.25f, 0.19f), shirt, rightArmPivot)
@@ -1404,34 +1409,108 @@ namespace TacticForge.Unity3D
                 new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, rightArmPivot)
                 .transform.localPosition = new Vector3(0.09f, -0.57f, 0.02f);
 
-            // Each leg now has separate thigh, lower leg and boot geometry.
-            Transform leftLeg = CreatePivot(visualRoot.transform, "Left Leg Pivot",
+            // Each leg has separate hip, knee and ankle pivots so the thigh,
+            // shin and boot can articulate independently.
+            Transform leftLeg = CreatePivot(visualRoot.transform, "Left Hip Pivot",
                 new Vector3(-0.14f, 0.68f, 0f));
-            Transform rightLeg = CreatePivot(visualRoot.transform, "Right Leg Pivot",
+            Transform rightLeg = CreatePivot(visualRoot.transform, "Right Hip Pivot",
                 new Vector3(0.14f, 0.68f, 0f));
+
+            Transform leftKnee = CreatePivot(leftLeg, "Left Knee Pivot",
+                new Vector3(0f, -0.31f, 0f));
+            Transform rightKnee = CreatePivot(rightLeg, "Right Knee Pivot",
+                new Vector3(0f, -0.31f, 0f));
+            Transform leftAnkle = CreatePivot(leftKnee, "Left Ankle Pivot",
+                new Vector3(0f, -0.35f, 0f));
+            Transform rightAnkle = CreatePivot(rightKnee, "Right Ankle Pivot",
+                new Vector3(0f, -0.35f, 0f));
 
             MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
                 new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.10f, 0f);
+                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
-                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.36f, 0f);
+                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, leftKnee)
+                .transform.localPosition = new Vector3(0f, -0.17f, 0f);
             MakePrimitive(PrimitiveType.Cube, "Left Boot", Vector3.zero,
-                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
+                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, leftAnkle)
+                .transform.localPosition = new Vector3(0f, -0.02f, 0.10f);
 
             MakePrimitive(PrimitiveType.Capsule, "Right Thigh", Vector3.zero,
                 new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.10f, 0f);
+                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
-                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.36f, 0f);
+                new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, rightKnee)
+                .transform.localPosition = new Vector3(0f, -0.17f, 0f);
             MakePrimitive(PrimitiveType.Cube, "Right Boot", Vector3.zero,
-                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.57f, 0.09f);
+                new Vector3(0.25f, 0.12f, 0.38f), darkMaterial, rightAnkle)
+                .transform.localPosition = new Vector3(0f, -0.02f, 0.10f);
 
-            agent.ConfigureLimbAnimation(leftLeg, rightLeg, leftArmPivot, rightArmPivot);
+            agent.ConfigureLimbAnimation(leftLeg, rightLeg,
+                leftKnee, rightKnee, leftAnkle, rightAnkle,
+                leftArmPivot, rightArmPivot, bodyLeanPivot);
             return agent;
+        }
+
+        private void ConfigurePrototypeMovementProfile(
+            PrototypeFootballerAgent agent, int shirtNumber, bool isHome)
+        {
+            if (agent == null)
+                throw new System.ArgumentNullException("agent");
+
+            float acceleration = 70f;
+            float pace = 70f;
+            float agility = 68f;
+            float balance = 68f;
+            float strength = 68f;
+            float stamina = 76f;
+
+            switch (RoleForShirtNumber(shirtNumber))
+            {
+                case PrototypePlayerRole.Goalkeeper:
+                    acceleration = 48f; pace = 54f; agility = 61f;
+                    balance = 79f; strength = 78f; stamina = 67f;
+                    break;
+                case PrototypePlayerRole.CentreBack:
+                    acceleration = 59f; pace = 63f; agility = 57f;
+                    balance = 81f; strength = 84f; stamina = 78f;
+                    break;
+                case PrototypePlayerRole.FullBack:
+                    acceleration = 77f; pace = 80f; agility = 77f;
+                    balance = 68f; strength = 64f; stamina = 85f;
+                    break;
+                case PrototypePlayerRole.DefensiveMidfielder:
+                    acceleration = 69f; pace = 69f; agility = 72f;
+                    balance = 78f; strength = 76f; stamina = 88f;
+                    break;
+                case PrototypePlayerRole.CentralMidfielder:
+                    acceleration = 74f; pace = 72f; agility = 78f;
+                    balance = 73f; strength = 66f; stamina = 87f;
+                    break;
+                case PrototypePlayerRole.AttackingMidfielder:
+                    acceleration = 78f; pace = 77f; agility = 83f;
+                    balance = 71f; strength = 62f; stamina = 81f;
+                    break;
+                case PrototypePlayerRole.Winger:
+                    acceleration = 86f; pace = 88f; agility = 89f;
+                    balance = 70f; strength = 57f; stamina = 84f;
+                    break;
+                case PrototypePlayerRole.Striker:
+                    acceleration = 81f; pace = 82f; agility = 80f;
+                    balance = 77f; strength = 76f; stamina = 80f;
+                    break;
+            }
+
+            // Small deterministic player-to-player variation. These are prototype
+            // ratings until the career roster supplies real player attributes.
+            int seed = shirtNumber * 17 + (isHome ? 11 : 29);
+            float variation = (seed % 9) - 4f;
+            agent.ConfigureMovementAttributes(
+                acceleration + variation * 0.9f,
+                pace + variation * 0.8f,
+                agility - variation * 0.65f,
+                balance + variation * 0.7f,
+                strength - variation * 0.55f,
+                stamina + variation * 0.6f);
         }
 
         private Transform CreatePivot(Transform parent, string pivotName, Vector3 localPosition)
@@ -2276,12 +2355,12 @@ namespace TacticForge.Unity3D
             decisionPlayer.Vision = 66f;
             decisionPlayer.Dribbling = 66f;
             decisionPlayer.Shooting = 66f;
-            decisionPlayer.Pace = 70f;
+            decisionPlayer.Pace = player.PaceRating;
             decisionPlayer.Composure = 66f;
             decisionPlayer.Decisions = 68f;
             decisionPlayer.Positioning = 68f;
             decisionPlayer.Tackling = 66f;
-            decisionPlayer.Stamina = 76f;
+            decisionPlayer.Stamina = player.StaminaRating;
 
             switch (role)
             {
@@ -2295,7 +2374,7 @@ namespace TacticForge.Unity3D
                     decisionPlayer.Tackling = 76f;
                     break;
                 case PrototypePlayerRole.FullBack:
-                    decisionPlayer.Pace = 75f;
+                    decisionPlayer.Pace = Mathf.Max(decisionPlayer.Pace, player.PaceRating);
                     decisionPlayer.Tackling = 70f;
                     break;
                 case PrototypePlayerRole.DefensiveMidfielder:
@@ -2308,7 +2387,7 @@ namespace TacticForge.Unity3D
                     decisionPlayer.Vision = 72f;
                     break;
                 case PrototypePlayerRole.Winger:
-                    decisionPlayer.Pace = 77f;
+                    decisionPlayer.Pace = Mathf.Max(decisionPlayer.Pace, player.PaceRating);
                     decisionPlayer.Dribbling = 75f;
                     break;
                 case PrototypePlayerRole.Striker:
@@ -2900,15 +2979,38 @@ namespace TacticForge.Unity3D
         private Rigidbody physicsBody;
         private Transform leftLegPivot;
         private Transform rightLegPivot;
+        private Transform leftKneePivot;
+        private Transform rightKneePivot;
+        private Transform leftAnklePivot;
+        private Transform rightAnklePivot;
         private Transform leftArmPivot;
         private Transform rightArmPivot;
+        private Transform bodyLeanPivot;
         private Transform visualRoot;
         private Camera playerCamera;
         private float nextVisualScaleUpdate;
-        private float gaitPhase;
         private Vector3 movementVelocity;
+        private Vector3 previousMovementVelocity;
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
+
+        private float accelerationRating = 70f;
+        private float paceRating = 70f;
+        private float agilityRating = 68f;
+        private float balanceRating = 68f;
+        private float strengthRating = 68f;
+        private float staminaRating = 76f;
+        private float staminaCondition = 1f;
+        private float contactStagger;
+        private float gaitDistanceTravelled;
+        private Vector3 lastGaitWorldPosition;
+        private bool hasLastGaitWorldPosition;
+        private float leftPreviousFootPhase = -1f;
+        private float rightPreviousFootPhase = -1f;
+        private bool leftFootPlanted;
+        private bool rightFootPlanted;
+        private Vector3 leftFootPlantWorld;
+        private Vector3 rightFootPlantWorld;
         private bool goalkeeperDiveActive;
         private bool goalCelebrationActive;
         private float goalCelebrationStartedAt;
@@ -2936,6 +3038,13 @@ namespace TacticForge.Unity3D
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
         public float MovementSpeed { get { return movementSpeed; } }
+        public float AccelerationRating { get { return accelerationRating; } }
+        public float PaceRating { get { return paceRating; } }
+        public float AgilityRating { get { return agilityRating; } }
+        public float BalanceRating { get { return balanceRating; } }
+        public float StrengthRating { get { return strengthRating; } }
+        public float StaminaRating { get { return staminaRating; } }
+        public float PhysicsMass { get { return Mathf.Lerp(68f, 88f, strengthRating / 100f); } }
         public float GoalkeeperReaction { get; private set; }
         public float GoalkeeperAgility { get; private set; }
         public float GoalkeeperHandling { get; private set; }
@@ -2990,9 +3099,28 @@ namespace TacticForge.Unity3D
             }
         }
 
+        public void ConfigureMovementAttributes(float acceleration, float pace,
+            float agility, float balance, float strength, float stamina)
+        {
+            accelerationRating = Mathf.Clamp(acceleration, 1f, 100f);
+            paceRating = Mathf.Clamp(pace, 1f, 100f);
+            agilityRating = Mathf.Clamp(agility, 1f, 100f);
+            balanceRating = Mathf.Clamp(balance, 1f, 100f);
+            strengthRating = Mathf.Clamp(strength, 1f, 100f);
+            staminaRating = Mathf.Clamp(stamina, 1f, 100f);
+
+            movementSpeed = Mathf.Lerp(5.25f, 7.40f, paceRating / 100f);
+            staminaCondition = 1f;
+        }
+
         public void ConfigurePhysicsBody(Rigidbody body)
         {
             physicsBody = body;
+            if (physicsBody != null)
+            {
+                lastGaitWorldPosition = physicsBody.position;
+                hasLastGaitWorldPosition = true;
+            }
         }
 
         public void TeleportTo(Vector3 worldPosition)
@@ -3027,12 +3155,19 @@ namespace TacticForge.Unity3D
         }
 
         public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
-            Transform leftArm, Transform rightArm)
+            Transform leftKnee, Transform rightKnee,
+            Transform leftAnkle, Transform rightAnkle,
+            Transform leftArm, Transform rightArm, Transform upperBody)
         {
             leftLegPivot = leftLeg;
             rightLegPivot = rightLeg;
+            leftKneePivot = leftKnee;
+            rightKneePivot = rightKnee;
+            leftAnklePivot = leftAnkle;
+            rightAnklePivot = rightAnkle;
             leftArmPivot = leftArm;
             rightArmPivot = rightArm;
+            bodyLeanPivot = upperBody;
         }
 
         public void SetTarget(Vector3 target)
@@ -3175,6 +3310,129 @@ namespace TacticForge.Unity3D
             visualRoot.localScale = Vector3.one * smoothedScale;
         }
 
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (collision == null || physicsBody == null)
+                return;
+
+            PrototypeFootballerAgent other =
+                collision.collider.GetComponentInParent<PrototypeFootballerAgent>();
+            if (other == null || other == this)
+                return;
+
+            float impactSpeed = collision.relativeVelocity.magnitude;
+            if (impactSpeed < 1.4f)
+                return;
+
+            float rawStagger = Mathf.Clamp01((impactSpeed - 1.4f) / 7.0f);
+            float balanceResistance = Mathf.Lerp(1.15f, 0.58f, balanceRating / 100f);
+            contactStagger = Mathf.Max(contactStagger,
+                Mathf.Clamp01(rawStagger * balanceResistance));
+        }
+
+        private const float LegStanceFraction = 0.58f;
+        private const float UpperLegLength = 0.31f;
+        private const float LowerLegLength = 0.35f;
+
+        private void UpdateProceduralLeg(
+            Transform hip, Transform knee, Transform ankle,
+            float phase, ref float previousPhase,
+            ref bool footPlanted, ref Vector3 footPlantWorld,
+            float stepLength, float direction)
+        {
+            if (hip == null || knee == null || ankle == null || visualRoot == null)
+                return;
+
+            bool stance = phase < LegStanceFraction;
+            bool enteringStance = stance &&
+                (previousPhase < 0f || previousPhase >= LegStanceFraction);
+
+            if (enteringStance || (stance && !footPlanted))
+            {
+                Vector3 contactLocal = new Vector3(
+                    0f, -0.62f, stepLength * 0.58f * direction);
+                footPlantWorld = hip.TransformPoint(contactLocal);
+                footPlantWorld.y = physicsBody != null
+                    ? physicsBody.position.y + 0.06f
+                    : transform.position.y + 0.06f;
+                footPlanted = true;
+            }
+
+            Vector3 ankleTargetLocal;
+            float footPitch = 0f;
+            if (stance && footPlanted)
+            {
+                // Keep the planted ankle at the same world location while the pelvis
+                // moves over it. InverseTransformPoint converts the lock back into
+                // the visual model's local space, including its screen-space scale.
+                ankleTargetLocal =
+                    visualRoot.InverseTransformPoint(footPlantWorld) - hip.localPosition;
+            }
+            else
+            {
+                footPlanted = false;
+                float swingProgress = Mathf.Clamp01(
+                    (phase - LegStanceFraction) / (1f - LegStanceFraction));
+                float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
+                float forwardRange = stepLength * 0.58f;
+                float footZ = Mathf.Lerp(-forwardRange, forwardRange, smoothSwing) * direction;
+                float footLift = Mathf.Sin(swingProgress * Mathf.PI) * 0.17f;
+                ankleTargetLocal = new Vector3(0f, -0.62f + footLift, footZ);
+                footPitch = -Mathf.Sin(swingProgress * Mathf.PI) * 12f;
+            }
+
+            SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);
+            previousPhase = phase;
+        }
+
+        private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
+            Vector3 targetLocal, float footPitch)
+        {
+            float down = Mathf.Max(0.08f, -targetLocal.y);
+            float forward = targetLocal.z;
+            float distance = Mathf.Sqrt(down * down + forward * forward);
+            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.015f;
+            float maximumReach = UpperLegLength + LowerLegLength - 0.015f;
+            distance = Mathf.Clamp(distance, minimumReach, maximumReach);
+
+            float hipCos = Mathf.Clamp(
+                (UpperLegLength * UpperLegLength + distance * distance -
+                    LowerLegLength * LowerLegLength) /
+                    (2f * UpperLegLength * distance), -1f, 1f);
+            float hipTriangle = Mathf.Acos(hipCos);
+            float targetAngle = Mathf.Atan2(forward, down);
+
+            float hipAngle = (-targetAngle + hipTriangle) * Mathf.Rad2Deg;
+            float kneeAngle = -2f * hipTriangle * Mathf.Rad2Deg;
+
+            float lateralAngle = Mathf.Clamp(targetLocal.x * 18f, -8f, 8f);
+            hip.localRotation = Quaternion.Euler(hipAngle, 0f, lateralAngle);
+            knee.localRotation = Quaternion.Euler(kneeAngle, 0f, -lateralAngle * 0.35f);
+            ankle.localRotation = Quaternion.Euler(
+                -hipAngle - kneeAngle + footPitch, 0f, 0f);
+        }
+
+        private void UpdateGaitDistance()
+        {
+            if (physicsBody == null || visualRoot == null)
+                return;
+
+            Vector3 currentPosition = physicsBody.position;
+            if (!hasLastGaitWorldPosition)
+            {
+                lastGaitWorldPosition = currentPosition;
+                hasLastGaitWorldPosition = true;
+                return;
+            }
+
+            Vector3 displacement = currentPosition - lastGaitWorldPosition;
+            displacement.y = 0f;
+            lastGaitWorldPosition = currentPosition;
+
+            float visualScale = Mathf.Max(0.5f, visualRoot.lossyScale.x);
+            gaitDistanceTravelled += displacement.magnitude / visualScale;
+        }
+
         private void FixedUpdate()
         {
             if (physicsBody == null)
@@ -3187,15 +3445,21 @@ namespace TacticForge.Unity3D
             Vector3 toTarget = targetPosition - physicsBody.position;
             toTarget.y = 0f;
             float remainingDistance = toTarget.magnitude;
+            float staminaSpeedFactor = Mathf.Lerp(0.76f, 1f, staminaCondition);
+            float effectiveMaxSpeed = movementSpeed * staminaSpeedFactor;
+
+            float acceleration = Mathf.Lerp(7.0f, 12.0f, accelerationRating / 100f);
+            float brakingDeceleration = Mathf.Lerp(8.0f, 11.0f,
+                (agilityRating * 0.55f + balanceRating * 0.45f) / 100f);
 
             Vector3 desiredVelocity = Vector3.zero;
             if (remainingDistance > PlayerStoppingDistance)
             {
                 Vector3 travelDirection = toTarget / remainingDistance;
                 float brakingSpeed = Mathf.Sqrt(
-                    2f * MovementBrakeDeceleration *
+                    2f * brakingDeceleration *
                     Mathf.Max(0f, remainingDistance - PlayerStoppingDistance));
-                float desiredSpeed = Mathf.Min(movementSpeed, brakingSpeed);
+                float desiredSpeed = Mathf.Min(effectiveMaxSpeed, brakingSpeed);
                 desiredVelocity = travelDirection * desiredSpeed;
             }
 
@@ -3207,22 +3471,26 @@ namespace TacticForge.Unity3D
                 directionAlignment = Vector3.Dot(
                     currentVelocity.normalized, desiredVelocity.normalized);
 
-            // A dynamic Rigidbody is accelerated toward the tactical target with
-            // velocity-change forces. The PhysX solver still resolves body contacts,
-            // so players can shoulder-bump, block and separate instead of teleporting.
+            // Contacts briefly reduce motor authority. The Rigidbody solver still
+            // resolves the actual collision; balance controls how quickly the player
+            // recovers their movement after shoulder-to-shoulder contact.
+            float contactControl = 1f - contactStagger * 0.34f;
+            desiredVelocity *= contactControl;
             bool braking = desiredVelocity.magnitude < currentSpeed - 0.05f ||
                 directionAlignment < 0.35f ||
                 desiredVelocity.sqrMagnitude < 0.0025f;
-            float response = braking
-                ? MovementBrakeDeceleration
-                : MovementAcceleration;
+            float response = braking ? brakingDeceleration : acceleration;
+            response *= 1f - contactStagger * 0.28f;
+
             Vector3 nextVelocity = Vector3.MoveTowards(
                 currentVelocity, desiredVelocity, response * deltaTime);
             Vector3 velocityChange = nextVelocity - currentVelocity;
             if (velocityChange.sqrMagnitude > 0.0001f)
                 physicsBody.AddForce(velocityChange, ForceMode.VelocityChange);
 
-            movementVelocity = currentVelocity;
+            contactStagger = Mathf.MoveTowards(contactStagger, 0f, deltaTime * 1.75f);
+            movementVelocity = physicsBody.linearVelocity;
+            movementVelocity.y = 0f;
         }
 
         private void Update()
@@ -3237,12 +3505,26 @@ namespace TacticForge.Unity3D
                 movementVelocity = new Vector3(bodyVelocity.x, 0f, bodyVelocity.z);
             }
 
+            float effectiveMaxSpeed = movementSpeed * Mathf.Lerp(0.76f, 1f, staminaCondition);
             float normalizedSpeed = Mathf.Clamp01(
-                movementVelocity.magnitude / Mathf.Max(0.1f, movementSpeed));
+                movementVelocity.magnitude / Mathf.Max(0.1f, effectiveMaxSpeed));
+
+            // High-intensity running gradually consumes stamina. Better endurance
+            // reduces the drain and restores the player's speed ceiling late in a match.
+            if (normalizedSpeed > 0.72f && movementVelocity.magnitude > 4.0f)
+            {
+                float drain = Mathf.Lerp(0.00042f, 0.00020f, staminaRating / 100f);
+                staminaCondition = Mathf.Max(0.55f, staminaCondition - drain * deltaTime);
+            }
+            else
+            {
+                float recovery = Mathf.Lerp(0.00007f, 0.00014f, staminaRating / 100f);
+                staminaCondition = Mathf.Min(1f, staminaCondition + recovery * deltaTime);
+            }
 
             // When no explicit look direction is supplied, players naturally face
-            // their current travel vector. Ball carriers can override this and move
-            // sideways or diagonally while still facing the attacking direction.
+            // their travel vector. Ball carriers can move laterally while their chest
+            // remains oriented toward the attacking direction.
             Vector3 facing = hasExplicitFacingDirection
                 ? facingDirection
                 : (movementVelocity.sqrMagnitude > 0.04f
@@ -3254,41 +3536,93 @@ namespace TacticForge.Unity3D
             {
                 Quaternion desiredRotation = Quaternion.LookRotation(
                     facing.normalized, Vector3.up);
+                float agilityTurnFactor = Mathf.Lerp(0.72f, 1.18f, agilityRating / 100f);
                 float turnRate = Mathf.Lerp(
-                    WalkTurnRate, RunTurnRate, normalizedSpeed);
+                    WalkTurnRate, RunTurnRate, normalizedSpeed) * agilityTurnFactor;
                 visualRoot.localRotation = Quaternion.RotateTowards(
                     visualRoot.localRotation, desiredRotation, turnRate * deltaTime);
             }
 
             UpdateScreenSpaceVisualScale();
+            UpdateGaitDistance();
 
             Vector3 localVelocity = visualRoot != null
                 ? visualRoot.InverseTransformDirection(movementVelocity)
                 : movementVelocity;
             float forwardTravel = Mathf.Clamp(
-                localVelocity.z / Mathf.Max(0.1f, movementSpeed), -1f, 1f);
+                localVelocity.z / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
             float lateralTravel = Mathf.Clamp(
-                localVelocity.x / Mathf.Max(0.1f, movementSpeed), -1f, 1f);
+                localVelocity.x / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
 
-            // Gait speed follows actual movement speed. Forward/backward and
-            // lateral travel use different leg/arm components for 360-degree motion.
-            float gaitFrequency = Mathf.Lerp(0.55f, 2.15f, normalizedSpeed);
-            gaitPhase += deltaTime * gaitFrequency * Mathf.PI * 2f;
+            float stepLength = Mathf.Lerp(0.48f, 0.62f, normalizedSpeed);
+            float leftPhase = Mathf.Repeat(gaitDistanceTravelled / (2f * stepLength), 1f);
+            float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
+            float stepDirection = Mathf.Abs(forwardTravel) > 0.18f
+                ? Mathf.Sign(forwardTravel) : 1f;
+
+            if (normalizedSpeed > 0.035f && !goalkeeperDiveActive)
+            {
+                UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
+                    leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
+                    ref leftFootPlantWorld, stepLength, stepDirection);
+                UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
+                    rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
+                    ref rightFootPlantWorld, stepLength, stepDirection);
+            }
+            else
+            {
+                // Return both feet to a stable idle stance instead of freezing a foot
+                // in mid-air when the tactical target is reached.
+                leftFootPlanted = false;
+                rightFootPlanted = false;
+                leftPreviousFootPhase = -1f;
+                rightPreviousFootPhase = -1f;
+                if (leftLegPivot != null)
+                    leftLegPivot.localRotation = Quaternion.Slerp(
+                        leftLegPivot.localRotation, Quaternion.identity, 8f * deltaTime);
+                if (rightLegPivot != null)
+                    rightLegPivot.localRotation = Quaternion.Slerp(
+                        rightLegPivot.localRotation, Quaternion.identity, 8f * deltaTime);
+                if (leftKneePivot != null)
+                    leftKneePivot.localRotation = Quaternion.Slerp(
+                        leftKneePivot.localRotation, Quaternion.identity, 8f * deltaTime);
+                if (rightKneePivot != null)
+                    rightKneePivot.localRotation = Quaternion.Slerp(
+                        rightKneePivot.localRotation, Quaternion.identity, 8f * deltaTime);
+                if (leftAnklePivot != null)
+                    leftAnklePivot.localRotation = Quaternion.Slerp(
+                        leftAnklePivot.localRotation, Quaternion.identity, 8f * deltaTime);
+                if (rightAnklePivot != null)
+                    rightAnklePivot.localRotation = Quaternion.Slerp(
+                        rightAnklePivot.localRotation, Quaternion.identity, 8f * deltaTime);
+            }
+
+            // Arms are driven by the same distance phase as the feet, not wall-clock time.
+            float gaitPhase = leftPhase * Mathf.PI * 2f;
             float stride = Mathf.Sin(gaitPhase);
-            float legAmplitude = 34f * normalizedSpeed;
-            float lateralStep = 13f * normalizedSpeed * lateralTravel;
-            float forwardSwing = stride * legAmplitude * forwardTravel;
-            float lateralSwing = stride * lateralStep;
-
-            if (leftLegPivot != null)
-                leftLegPivot.localRotation = Quaternion.Euler(
-                    forwardSwing, 0f, -lateralSwing);
-            if (rightLegPivot != null)
-                rightLegPivot.localRotation = Quaternion.Euler(
-                    -forwardSwing, 0f, lateralSwing);
-
             float armAmplitude = 19f * normalizedSpeed;
             float armSwing = stride * armAmplitude * forwardTravel;
+
+            // Estimate horizontal acceleration in body-local space and lean only the
+            // upper torso. Feet and physical Rigidbody remain upright and stable.
+            Vector3 accelerationWorld = (movementVelocity - previousMovementVelocity) /
+                Mathf.Max(0.001f, deltaTime);
+            Vector3 accelerationLocal = visualRoot != null
+                ? visualRoot.InverseTransformDirection(accelerationWorld)
+                : accelerationWorld;
+            float bodyPitch = Mathf.Clamp(accelerationLocal.z * 1.35f, -12f, 12f);
+            float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.55f, -10f, 10f);
+            if (bodyLeanPivot != null && !goalkeeperDiveActive)
+            {
+                Quaternion leanTarget = Quaternion.Euler(bodyPitch, 0f, bodyRoll);
+                bodyLeanPivot.localRotation = Quaternion.Slerp(
+                    bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime));
+                float bodyBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
+                    0.025f * normalizedSpeed;
+                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f + bodyBounce, 0f);
+            }
+
+            previousMovementVelocity = movementVelocity;
             float celebration = 0f;
             if (goalCelebrationActive)
             {
@@ -3307,13 +3641,6 @@ namespace TacticForge.Unity3D
             if (rightArmPivot != null)
                 rightArmPivot.localRotation = Quaternion.Euler(
                     armSwing + lateralSwing * 0.35f, 0f, rightArmAngle);
-
-            if (visualRoot != null)
-            {
-                float runBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
-                    0.025f * normalizedSpeed;
-                visualRoot.localPosition = new Vector3(0f, runBounce, 0f);
-            }
 
             UpdateGoalkeeperDiveVisual();
         }
