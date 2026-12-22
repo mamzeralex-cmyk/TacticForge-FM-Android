@@ -17,7 +17,7 @@ namespace TacticForge.Unity3D
         private const float GoalInsideHalfWidth = 3.66f;
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
-        private const float BallVisualPlayerHeightRatio = 0.45f;
+        private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
@@ -78,7 +78,7 @@ namespace TacticForge.Unity3D
         private int homeScore;
         private int awayScore;
         private float nextPassTime;
-        private const float TacticalDecisionInterval = 0.35f;
+        private const float TacticalDecisionInterval = 0.25f;
         private float nextTacticalDecisionTime;
         private Vector3 lastObservedBallPosition;
         private Vector3 observedBallVelocity;
@@ -1336,7 +1336,7 @@ namespace TacticForge.Unity3D
                 RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
             playerBody.interpolation = RigidbodyInterpolation.Interpolate;
             playerBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            playerBody.linearDamping = 1.2f;
+            playerBody.linearDamping = 0.12f;
             playerBody.angularDamping = 5.0f;
             playerBody.solverIterations = 8;
             playerBody.solverVelocityIterations = 2;
@@ -2596,6 +2596,8 @@ namespace TacticForge.Unity3D
                     PrototypeFootballerDecisionEngine.Decide(context);
 
                 Vector3 movementTarget = decision.TargetPosition;
+                movementTarget += CalculateImmediatePlayerSeparation(
+                    player, team, opponents);
                 movementTarget.x = Mathf.Clamp(movementTarget.x, -32f, 32f);
                 movementTarget.z = Mathf.Clamp(movementTarget.z, -49f, 49f);
                 player.SetTarget(movementTarget);
@@ -2607,6 +2609,57 @@ namespace TacticForge.Unity3D
                     : ball.position - player.transform.position;
                 player.SetFacingDirection(facing);
             }
+        }
+
+        private Vector3 CalculateImmediatePlayerSeparation(
+            PrototypeFootballerAgent player,
+            List<PrototypeFootballerAgent> teammates,
+            List<PrototypeFootballerAgent> opponents)
+        {
+            if (player == null)
+                return Vector3.zero;
+
+            Vector3 separation = Vector3.zero;
+            Vector3 playerPosition = player.transform.position;
+
+            // Give teammates a little more personal space so the 22-man shape does
+            // not collapse into tight piles. Opponents remain close enough to tackle.
+            for (int i = 0; i < teammates.Count; i++)
+            {
+                PrototypeFootballerAgent other = teammates[i];
+                if (other == null || other == player)
+                    continue;
+
+                Vector3 away = playerPosition - other.transform.position;
+                away.y = 0f;
+                float distance = away.magnitude;
+                const float teammateRadius = 1.35f;
+                if (distance > 0.001f && distance < teammateRadius)
+                {
+                    float pressure = 1f - distance / teammateRadius;
+                    separation += away / distance * (pressure * 0.80f);
+                }
+            }
+
+            for (int i = 0; i < opponents.Count; i++)
+            {
+                PrototypeFootballerAgent other = opponents[i];
+                if (other == null)
+                    continue;
+
+                Vector3 away = playerPosition - other.transform.position;
+                away.y = 0f;
+                float distance = away.magnitude;
+                const float opponentRadius = 0.92f;
+                if (distance > 0.001f && distance < opponentRadius)
+                {
+                    float pressure = 1f - distance / opponentRadius;
+                    separation += away / distance * (pressure * 0.22f);
+                }
+            }
+
+            separation.y = 0f;
+            return Vector3.ClampMagnitude(separation, 1.1f);
         }
 
         private void MoveAttackingSupportRunners(List<PrototypeFootballerAgent> team,
@@ -2681,6 +2734,10 @@ namespace TacticForge.Unity3D
                 }
 
                 Vector3 supportTarget = new Vector3(bestLaneX, 0f, targetZ);
+                supportTarget += CalculateImmediatePlayerSeparation(
+                    support, team, opponents);
+                supportTarget.x = Mathf.Clamp(supportTarget.x, -32f, 32f);
+                supportTarget.z = Mathf.Clamp(supportTarget.z, -49f, 49f);
                 support.SetTarget(supportTarget);
             }
         }
@@ -3497,7 +3554,7 @@ namespace TacticForge.Unity3D
             Transform hip, Transform knee, Transform ankle,
             float phase, ref float previousPhase,
             ref bool footPlanted, ref Vector3 footPlantWorld,
-            float stepLength, float direction)
+            float stepLength, Vector3 strideDirectionLocal, float visualScale)
         {
             if (hip == null || knee == null || ankle == null || visualRoot == null)
                 return;
@@ -3508,8 +3565,8 @@ namespace TacticForge.Unity3D
 
             if (enteringStance || (stance && !footPlanted))
             {
-                Vector3 contactLocal = new Vector3(
-                    0f, -0.62f, stepLength * 0.58f * direction);
+                Vector3 contactLocal = new Vector3(0f, -0.62f, 0f) +
+                    strideDirectionLocal * (stepLength * 0.50f);
                 footPlantWorld = visualRoot.TransformPoint(hip.localPosition + contactLocal);
                 footPlantWorld.y = physicsBody != null
                     ? physicsBody.position.y + 0.06f
@@ -3533,10 +3590,14 @@ namespace TacticForge.Unity3D
                 float swingProgress = Mathf.Clamp01(
                     (phase - LegStanceFraction) / (1f - LegStanceFraction));
                 float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
-                float forwardRange = stepLength * 0.58f;
-                float footZ = Mathf.Lerp(-forwardRange, forwardRange, smoothSwing) * direction;
-                float footLift = Mathf.Sin(swingProgress * Mathf.PI) * 0.17f;
-                ankleTargetLocal = new Vector3(0f, -0.62f + footLift, footZ);
+                Vector3 stepOffset = strideDirectionLocal * (stepLength * 0.50f);
+                Vector3 swingOffset = Vector3.Lerp(-stepOffset, stepOffset, smoothSwing);
+                float footLiftWorld = Mathf.Lerp(0.07f, 0.14f,
+                    Mathf.Clamp01(movementVelocity.magnitude / Mathf.Max(0.1f, movementSpeed)));
+                float footLiftLocal = Mathf.Sin(swingProgress * Mathf.PI) *
+                    footLiftWorld / Mathf.Max(0.65f, visualScale);
+                ankleTargetLocal = new Vector3(0f, -0.62f, 0f) +
+                    swingOffset + Vector3.up * footLiftLocal;
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) * 12f;
             }
 
@@ -3547,34 +3608,49 @@ namespace TacticForge.Unity3D
         private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
             Vector3 targetLocal, float footPitch)
         {
-            float down = Mathf.Max(0.08f, -targetLocal.y);
-            float forward = targetLocal.z;
-            float rawDistance = Mathf.Sqrt(down * down + forward * forward);
+            float rawDistance = targetLocal.magnitude;
+            if (rawDistance < 0.0001f)
+                return;
+
             float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.015f;
             float maximumReach = UpperLegLength + LowerLegLength - 0.015f;
             float distance = Mathf.Clamp(rawDistance, minimumReach, maximumReach);
-            if (rawDistance > 0.0001f)
-            {
-                float reachScale = distance / rawDistance;
-                down *= reachScale;
-                forward *= reachScale;
-            }
+            Vector3 target = targetLocal * (distance / rawDistance);
+            Vector3 targetDirection = target / distance;
 
-            float hipCos = Mathf.Clamp(
-                (UpperLegLength * UpperLegLength + distance * distance -
-                    LowerLegLength * LowerLegLength) /
-                    (2f * UpperLegLength * distance), -1f, 1f);
-            float hipTriangle = Mathf.Acos(hipCos);
-            float targetAngle = Mathf.Atan2(forward, down);
+            // Pick a stable knee-bend plane that still works for forward, backward
+            // and lateral steps. This allows proper side-stepping instead of forcing
+            // the shin to swing only in the player's forward/backward plane.
+            Vector3 bendDirection = Vector3.ProjectOnPlane(
+                Vector3.forward, targetDirection);
+            if (bendDirection.sqrMagnitude < 0.001f)
+                bendDirection = Vector3.ProjectOnPlane(Vector3.right, targetDirection);
+            bendDirection.Normalize();
 
-            float hipAngle = (-targetAngle + hipTriangle) * Mathf.Rad2Deg;
-            float kneeAngle = -2f * hipTriangle * Mathf.Rad2Deg;
+            float along = (UpperLegLength * UpperLegLength -
+                LowerLegLength * LowerLegLength + distance * distance) /
+                (2f * distance);
+            float perpendicular = Mathf.Sqrt(Mathf.Max(
+                0f, UpperLegLength * UpperLegLength - along * along));
+            Vector3 kneeVector = targetDirection * along +
+                bendDirection * perpendicular;
 
-            float lateralAngle = Mathf.Clamp(targetLocal.x * 18f, -8f, 8f);
-            hip.localRotation = Quaternion.Euler(hipAngle, 0f, lateralAngle);
-            knee.localRotation = Quaternion.Euler(kneeAngle, 0f, -lateralAngle * 0.35f);
-            ankle.localRotation = Quaternion.Euler(
-                -hipAngle - kneeAngle + footPitch, 0f, 0f);
+            Quaternion hipRotation = Quaternion.FromToRotation(
+                Vector3.down, kneeVector.normalized);
+            hip.localRotation = hipRotation;
+
+            Vector3 lowerDirectionInParent = (target - kneeVector).normalized;
+            Vector3 lowerDirectionInKnee = Quaternion.Inverse(hipRotation) *
+                lowerDirectionInParent;
+            Quaternion kneeRotation = Quaternion.FromToRotation(
+                Vector3.down, lowerDirectionInKnee);
+            knee.localRotation = kneeRotation;
+
+            // Keep the boot approximately level through stance and let the ankle add
+            // only the small toe-off pitch during the swing phase.
+            ankle.localRotation =
+                Quaternion.Inverse(hipRotation * kneeRotation) *
+                Quaternion.Euler(footPitch, 0f, 0f);
         }
 
         private void UpdateGaitDistance()
@@ -3594,8 +3670,7 @@ namespace TacticForge.Unity3D
             displacement.y = 0f;
             lastGaitWorldPosition = currentPosition;
 
-            float visualScale = Mathf.Max(0.5f, visualRoot.lossyScale.x);
-            gaitDistanceTravelled += displacement.magnitude / visualScale;
+            gaitDistanceTravelled += displacement.magnitude;
         }
 
         private void FixedUpdate()
@@ -3613,42 +3688,60 @@ namespace TacticForge.Unity3D
             float staminaSpeedFactor = Mathf.Lerp(0.76f, 1f, staminaCondition);
             float effectiveMaxSpeed = movementSpeed * staminaSpeedFactor;
 
-            float acceleration = Mathf.Lerp(7.0f, 12.0f, accelerationRating / 100f);
-            float brakingDeceleration = Mathf.Lerp(8.0f, 11.0f,
+            float acceleration = Mathf.Lerp(4.0f, 8.0f, accelerationRating / 100f);
+            float brakingDeceleration = Mathf.Lerp(5.5f, 9.0f,
                 (agilityRating * 0.55f + balanceRating * 0.45f) / 100f);
 
-            Vector3 desiredVelocity = Vector3.zero;
+            Vector3 desiredDirection = Vector3.zero;
+            float desiredSpeed = 0f;
             if (remainingDistance > PlayerStoppingDistance)
             {
-                Vector3 travelDirection = toTarget / remainingDistance;
+                desiredDirection = toTarget / remainingDistance;
                 float brakingSpeed = Mathf.Sqrt(
                     2f * brakingDeceleration *
                     Mathf.Max(0f, remainingDistance - PlayerStoppingDistance));
-                float desiredSpeed = Mathf.Min(effectiveMaxSpeed, brakingSpeed);
-                desiredVelocity = travelDirection * desiredSpeed;
+                desiredSpeed = Mathf.Min(effectiveMaxSpeed, brakingSpeed);
             }
 
             Vector3 currentVelocity = physicsBody.linearVelocity;
             currentVelocity.y = 0f;
             float currentSpeed = currentVelocity.magnitude;
-            float directionAlignment = 1f;
-            if (currentSpeed > 0.15f && desiredVelocity.sqrMagnitude > 0.02f)
-                directionAlignment = Vector3.Dot(
-                    currentVelocity.normalized, desiredVelocity.normalized);
+
+            // Slow into a sharp cut instead of instantly killing the velocity vector.
+            // Agility controls how quickly the velocity can arc toward the new run lane.
+            float turnRate = Mathf.Lerp(115f, 235f, agilityRating / 100f);
+            if (currentSpeed > 0.12f && desiredDirection.sqrMagnitude > 0.001f)
+            {
+                float turnAngle = Vector3.Angle(
+                    currentVelocity.normalized, desiredDirection);
+                float hardCut = Mathf.InverseLerp(55f, 165f, turnAngle);
+                desiredSpeed *= Mathf.Lerp(1f, 0.42f, hardCut);
+            }
 
             // Contacts briefly reduce motor authority. The Rigidbody solver still
-            // resolves the actual collision; balance controls how quickly the player
-            // recovers their movement after shoulder-to-shoulder contact.
+            // resolves the collision; balance controls how quickly the player recovers.
             float contactControl = 1f - contactStagger * 0.34f;
-            desiredVelocity *= contactControl;
-            bool braking = desiredVelocity.magnitude < currentSpeed - 0.05f ||
-                directionAlignment < 0.35f ||
-                desiredVelocity.sqrMagnitude < 0.0025f;
-            float response = braking ? brakingDeceleration : acceleration;
-            response *= 1f - contactStagger * 0.28f;
+            desiredSpeed *= contactControl;
 
-            Vector3 nextVelocity = Vector3.MoveTowards(
-                currentVelocity, desiredVelocity, response * deltaTime);
+            float response = desiredSpeed < currentSpeed - 0.05f
+                ? brakingDeceleration : acceleration;
+            response *= 1f - contactStagger * 0.24f;
+
+            Vector3 desiredVelocity = desiredDirection * desiredSpeed;
+            Vector3 nextVelocity;
+            if (currentSpeed > 0.12f && desiredVelocity.sqrMagnitude > 0.0025f)
+            {
+                nextVelocity = Vector3.RotateTowards(
+                    currentVelocity, desiredVelocity,
+                    turnRate * Mathf.Deg2Rad * deltaTime,
+                    response * deltaTime);
+            }
+            else
+            {
+                nextVelocity = Vector3.MoveTowards(
+                    currentVelocity, desiredVelocity, response * deltaTime);
+            }
+
             Vector3 velocityChange = nextVelocity - currentVelocity;
             if (velocityChange.sqrMagnitude > 0.0001f)
                 physicsBody.AddForce(velocityChange, ForceMode.VelocityChange);
@@ -3719,20 +3812,46 @@ namespace TacticForge.Unity3D
             float lateralTravel = Mathf.Clamp(
                 localVelocity.x / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
 
-            float stepLength = Mathf.Lerp(0.44f, 0.54f, normalizedSpeed);
-            float leftPhase = Mathf.Repeat(gaitDistanceTravelled / (2f * stepLength), 1f);
+            const float strideLengthWorld = 1.05f;
+            float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
+                ? visualRoot.lossyScale.x : 1f);
+            float stepLengthLocal = strideLengthWorld / visualScaleForGait;
+            float leftPhase = Mathf.Repeat(
+                gaitDistanceTravelled / (2f * strideLengthWorld), 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
-            float stepDirection = Mathf.Abs(forwardTravel) > 0.18f
-                ? Mathf.Sign(forwardTravel) : 1f;
+
+            Vector3 strideDirectionLocal = localVelocity.sqrMagnitude > 0.02f
+                ? localVelocity.normalized : Vector3.forward;
+            strideDirectionLocal.y = 0f;
+            if (strideDirectionLocal.sqrMagnitude < 0.001f)
+                strideDirectionLocal = Vector3.forward;
+            else
+                strideDirectionLocal.Normalize();
+
+            // Limit sideways foot travel to avoid crossing the legs during a hard
+            // lateral shuffle; forward/backward stride remains distance-matched.
+            Vector3 stepDirectionLocal = strideDirectionLocal;
+            float maxLateralStepLocal = 0.16f / visualScaleForGait;
+            stepDirectionLocal.x = Mathf.Clamp(
+                stepDirectionLocal.x * stepLengthLocal * 0.5f,
+                -maxLateralStepLocal, maxLateralStepLocal) * 2f /
+                Mathf.Max(0.001f, stepLengthLocal);
+            stepDirectionLocal.y = 0f;
+            if (stepDirectionLocal.sqrMagnitude > 0.001f)
+                stepDirectionLocal.Normalize();
+            else
+                stepDirectionLocal = Vector3.forward;
 
             if (normalizedSpeed > 0.035f && !goalkeeperDiveActive)
             {
                 UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
                     leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
-                    ref leftFootPlantWorld, stepLength, stepDirection);
+                    ref leftFootPlantWorld, stepLengthLocal, stepDirectionLocal,
+                    visualScaleForGait);
                 UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
                     rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
-                    ref rightFootPlantWorld, stepLength, stepDirection);
+                    ref rightFootPlantWorld, stepLengthLocal, stepDirectionLocal,
+                    visualScaleForGait);
             }
             else
             {
