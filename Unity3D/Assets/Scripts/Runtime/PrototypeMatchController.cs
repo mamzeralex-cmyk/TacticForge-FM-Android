@@ -81,6 +81,16 @@ namespace TacticForge.Unity3D
         private Vector3 lastObservedBallPosition;
         private Vector3 observedBallVelocity;
         private bool hasObservedBallPosition;
+        private PrototypeTeamTacticalPlan homeTeamPlanCache;
+        private PrototypeTeamTacticalPlan awayTeamPlanCache;
+        private Vector3 homeTeamPlanBallPosition;
+        private Vector3 awayTeamPlanBallPosition;
+        private float homeTeamPlanNextRefresh;
+        private float awayTeamPlanNextRefresh;
+        private bool homeTeamPlanPossession;
+        private bool awayTeamPlanPossession;
+        private bool homeTeamPlanInitialized;
+        private bool awayTeamPlanInitialized;
         private PrototypeFootballerAgent intendedReceiver;
         private bool looseBall;
         private float matchSeconds;
@@ -2559,6 +2569,58 @@ namespace TacticForge.Unity3D
             return travelTime + turnPenalty + 0.12f;
         }
 
+        private PrototypeTeamTacticalPlan GetCachedTeamTacticalPlan(
+            bool teamIsHome,
+            PrototypeDecisionPlayer[] team,
+            PrototypeDecisionPlayer[] opponents,
+            Vector3 ballPosition,
+            Vector3 ballVelocity,
+            int attackDirection,
+            bool teamHasPossession)
+        {
+            const float assignmentHoldSeconds = 0.85f;
+            const float forceRefreshDistance = 5.5f;
+
+            bool initialized = teamIsHome
+                ? homeTeamPlanInitialized : awayTeamPlanInitialized;
+            bool cachedPossession = teamIsHome
+                ? homeTeamPlanPossession : awayTeamPlanPossession;
+            Vector3 cachedBall = teamIsHome
+                ? homeTeamPlanBallPosition : awayTeamPlanBallPosition;
+            float nextRefresh = teamIsHome
+                ? homeTeamPlanNextRefresh : awayTeamPlanNextRefresh;
+
+            bool refresh = !initialized ||
+                Time.time >= nextRefresh ||
+                cachedPossession != teamHasPossession ||
+                FlatDistance(cachedBall, ballPosition) >= forceRefreshDistance;
+
+            if (refresh)
+            {
+                PrototypeTeamTacticalPlan nextPlan = BuildTeamTacticalPlan(
+                    team, opponents, ballPosition, ballVelocity,
+                    attackDirection, teamHasPossession);
+                if (teamIsHome)
+                {
+                    homeTeamPlanCache = nextPlan;
+                    homeTeamPlanBallPosition = ballPosition;
+                    homeTeamPlanPossession = teamHasPossession;
+                    homeTeamPlanNextRefresh = Time.time + assignmentHoldSeconds;
+                    homeTeamPlanInitialized = true;
+                }
+                else
+                {
+                    awayTeamPlanCache = nextPlan;
+                    awayTeamPlanBallPosition = ballPosition;
+                    awayTeamPlanPossession = teamHasPossession;
+                    awayTeamPlanNextRefresh = Time.time + assignmentHoldSeconds;
+                    awayTeamPlanInitialized = true;
+                }
+            }
+
+            return teamIsHome ? homeTeamPlanCache : awayTeamPlanCache;
+        }
+
         private PrototypeTeamTacticalPlan BuildTeamTacticalPlan(
             PrototypeDecisionPlayer[] team,
             PrototypeDecisionPlayer[] opponents,
@@ -2822,9 +2884,14 @@ namespace TacticForge.Unity3D
             context.TeamHasPossession = true;
             context.SelfHasBall = true;
             context.MatchMinute = matchMinute;
-            context.TeamPlan = BuildTeamTacticalPlan(
-                teammateData, opponentData, ballPosition,
-                ballVelocity, direction, true);
+            context.TeamPlan = GetCachedTeamTacticalPlan(
+                teamIsHome: owner.IsHome,
+                team: teammateData,
+                opponents: opponentData,
+                ballPosition: ballPosition,
+                ballVelocity: ballVelocity,
+                attackDirection: direction,
+                teamHasPossession: true);
             return context;
         }
 
@@ -2970,8 +3037,8 @@ namespace TacticForge.Unity3D
             Vector3 ownGoal = new Vector3(0f, 0f, teamIsHome ? -52.5f : 52.5f);
             Vector3 opponentGoal = new Vector3(0f, 0f, teamIsHome ? 52.5f : -52.5f);
             ApplyOffsideFlags(teammateData, opponentData, ball.position, attackDirection);
-            PrototypeTeamTacticalPlan teamPlan = BuildTeamTacticalPlan(
-                teammateData, opponentData, ball.position,
+            PrototypeTeamTacticalPlan teamPlan = GetCachedTeamTacticalPlan(
+                teamIsHome, teammateData, opponentData, ball.position,
                 observedBallVelocity, attackDirection, teamHasPossession);
 
             for (int i = 0; i < team.Count; i++)
