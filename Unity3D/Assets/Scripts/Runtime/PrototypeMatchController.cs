@@ -22,6 +22,8 @@ namespace TacticForge.Unity3D
         private Material lineMaterial;
         private Material homeMaterial;
         private Material awayMaterial;
+        private Material homeKeeperMaterial;
+        private Material awayKeeperMaterial;
         private Material skinMaterial;
         private Material ballMaterial;
         private Material darkMaterial;
@@ -134,6 +136,8 @@ namespace TacticForge.Unity3D
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
             homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
             awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
+            homeKeeperMaterial = MakeMaterial(new Color(0.98f, 0.72f, 0.08f));
+            awayKeeperMaterial = MakeMaterial(new Color(0.05f, 0.82f, 0.72f));
             skinMaterial = MakeMaterial(new Color(0.82f, 0.63f, 0.48f));
             ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
@@ -562,15 +566,19 @@ namespace TacticForge.Unity3D
 
             for (int i = 0; i < homeFormation.Length; i++)
             {
-                homeTeam.Add(CreatePlayer("HOME", i + 1, homeFormation[i], homeMaterial, true));
+                Material homeShirt = i == 0 ? homeKeeperMaterial : homeMaterial;
+                Material awayShirt = i == 0 ? awayKeeperMaterial : awayMaterial;
+                homeTeam.Add(CreatePlayer("HOME", i + 1, homeFormation[i], homeShirt, true));
                 Vector3 awayPosition = new Vector3(homeFormation[i].x, 0f, -homeFormation[i].z);
-                awayTeam.Add(CreatePlayer("AWAY", i + 1, awayPosition, awayMaterial, false));
+                awayTeam.Add(CreatePlayer("AWAY", i + 1, awayPosition, awayShirt, false));
             }
 
-            if (homeTeam.Count != 11 || awayTeam.Count != 11)
+            if (homeFormation.Length != 11 || homeTeam.Count != 11 || awayTeam.Count != 11)
                 throw new System.InvalidOperationException(
-                    "A full match requires 11 players per team; home=" +
-                    homeTeam.Count + ", away=" + awayTeam.Count);
+                    "A full match requires exactly 11 players per team; formation=" +
+                    homeFormation.Length + ", home=" + homeTeam.Count + ", away=" + awayTeam.Count);
+
+            Debug.Log("[TF3D] Match XI verified: HOME 11 (GK in yellow + 10 outfield), AWAY 11 (GK in cyan + 10 outfield).");
         }
 
         private PrototypeFootballerAgent CreatePlayer(string side, int number, Vector3 position,
@@ -581,25 +589,25 @@ namespace TacticForge.Unity3D
             // Enlarge the player silhouette for the full-pitch broadcast view without
             // changing pitch spacing or camera framing. Horizontal mass increases
             // more than height so the 22 players read clearly without becoming tall.
-            root.transform.localScale = new Vector3(1.18f, 1.10f, 1.18f);
+            root.transform.localScale = new Vector3(1.48f, 1.24f, 1.48f);
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
             // Torso is raised above the waist: it no longer covers the shorts and legs.
             GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
-                Vector3.zero, new Vector3(0.76f, 0.68f, 0.46f), shirt, root.transform);
+                Vector3.zero, new Vector3(0.94f, 0.74f, 0.54f), shirt, root.transform);
             torso.transform.localPosition = new Vector3(0f, 1.34f, 0f);
 
             GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
-                Vector3.zero, new Vector3(0.19f, 0.17f, 0.19f), skinMaterial, root.transform);
+                Vector3.zero, new Vector3(0.21f, 0.18f, 0.21f), skinMaterial, root.transform);
             neck.transform.localPosition = new Vector3(0f, 1.91f, 0f);
 
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                Vector3.zero, new Vector3(0.40f, 0.44f, 0.40f), skinMaterial, root.transform);
+                Vector3.zero, new Vector3(0.44f, 0.48f, 0.44f), skinMaterial, root.transform);
             head.transform.localPosition = new Vector3(0f, 2.13f, 0f);
 
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
-                Vector3.zero, new Vector3(0.40f, 0.15f, 0.40f), darkMaterial, root.transform);
+                Vector3.zero, new Vector3(0.44f, 0.16f, 0.44f), darkMaterial, root.transform);
             hair.transform.localPosition = new Vector3(0f, 2.31f, -0.015f);
 
             Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
