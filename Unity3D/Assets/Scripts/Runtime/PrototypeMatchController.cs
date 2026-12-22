@@ -3233,6 +3233,11 @@ namespace TacticForge.Unity3D
                 return;
 
             goalkeeperDiveActive = true;
+            if (bodyLeanPivot != null)
+            {
+                bodyLeanPivot.localRotation = Quaternion.identity;
+                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+            }
             goalkeeperDiveStartedAt = Time.time;
             goalkeeperDiveDuration = Mathf.Max(0.25f, duration);
             float worldDiveDirection = Mathf.Clamp(horizontalDirection, -1f, 1f);
@@ -3586,7 +3591,7 @@ namespace TacticForge.Unity3D
             float lateralTravel = Mathf.Clamp(
                 localVelocity.x / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
 
-            float stepLength = Mathf.Lerp(0.48f, 0.62f, normalizedSpeed);
+            float stepLength = Mathf.Lerp(0.44f, 0.54f, normalizedSpeed);
             float leftPhase = Mathf.Repeat(gaitDistanceTravelled / (2f * stepLength), 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
             float stepDirection = Mathf.Abs(forwardTravel) > 0.18f
