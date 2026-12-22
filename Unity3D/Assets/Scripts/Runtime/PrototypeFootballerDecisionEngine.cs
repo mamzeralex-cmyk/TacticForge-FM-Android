@@ -46,6 +46,7 @@ namespace TacticForge.Unity3D
         public PrototypePlayerRole Role;
         public Vector3 Position;
         public Vector3 HomePosition;
+        public Vector3 Velocity;
         public bool IsGoalkeeper;
         public bool IsOnside;
 
@@ -61,6 +62,22 @@ namespace TacticForge.Unity3D
         [Range(0f, 100f)] public float Positioning;
         [Range(0f, 100f)] public float Tackling;
         [Range(0f, 100f)] public float Stamina;
+        [Range(0f, 100f)] public float Acceleration;
+        [Range(0f, 100f)] public float Agility;
+    }
+
+    [Serializable]
+    public struct PrototypeTeamTacticalPlan
+    {
+        public int PrimaryPresserId;
+        public int CoverShadowId;
+        public int OverlapRunnerId;
+        public int UnderlapRunnerId;
+        public int BetweenLinesRunnerId;
+        public int FarPostRunnerId;
+        public Vector3 CoverShadowTarget;
+        public int CoverShadowThreatId;
+        public bool IsCounterAttack;
     }
 
     [Serializable]
@@ -80,6 +97,7 @@ namespace TacticForge.Unity3D
         public bool TeamHasPossession;
         public bool SelfHasBall;
         public float MatchMinute;
+        public PrototypeTeamTacticalPlan TeamPlan;
     }
 
     [Serializable]
@@ -153,6 +171,9 @@ namespace TacticForge.Unity3D
             else if (decision.Action == PrototypeFootballAction.Intercept)
                 maxRadius += 3.0f;
 
+            if (decision.Action == PrototypeFootballAction.SupportRun)
+                maxRadius += 4.5f;
+
             Vector3 target = decision.TargetPosition;
             target.y = 0f;
             Vector3 constrained = Vector3.MoveTowards(zoneAnchor, target, maxRadius);
@@ -160,7 +181,7 @@ namespace TacticForge.Unity3D
             // Local separation is a second layer over role zoning. It considers
             // every nearby teammate (including the current ball carrier) so two
             // players cannot keep converging on the same small patch of grass.
-            const float minimumTeammateGap = 6.0f;
+            const float minimumTeammateGap = 4.5f;
             for (int pass = 0; pass < 2; pass++)
             {
                 if (context.Teammates == null)
@@ -336,13 +357,22 @@ namespace TacticForge.Unity3D
                         continue;
 
                     float forwardProgress = direction * (receiver.Position.z - self.Position.z);
-                    float receiverSpace = NearestOpponentDistance(context.Opponents, receiver.Position);
-                    float laneRisk = LaneRisk(self.Position, receiver.Position, context.Opponents, 2.0f);
-                    float lateralChange = Mathf.Abs(receiver.Position.x - self.Position.x);
+                    Vector3 receivePoint = receiver.Position + receiver.Velocity * 0.28f;
+                    receivePoint += Vector3.forward *
+                        (direction * Mathf.Clamp(forwardProgress * 0.035f, 0f, 1.2f));
+                    float receiverSpace = NearestOpponentDistance(context.Opponents, receivePoint);
+                    float laneRisk = LaneRisk(self.Position, receivePoint, context.Opponents, 2.0f);
+                    float lateralChange = Mathf.Abs(receivePoint.x - self.Position.x);
+                    float receiverReachTime = TimeToReach(receiver, receivePoint);
+                    float opponentReachTime = NearestOpponentReachTime(
+                        context.Opponents, receivePoint);
+                    float controlAdvantage = Mathf.Clamp(
+                        opponentReachTime - receiverReachTime, -1.5f, 2.5f);
 
                     float passScore = 42f +
                         Mathf.Clamp(forwardProgress, -12f, 22f) * 0.82f +
-                        Mathf.Clamp(receiverSpace, 0f, 12f) * 1.45f +
+                        Mathf.Clamp(receiverSpace, 0f, 12f) * 1.10f +
+                        controlAdvantage * 7.5f +
                         Skill(self.Passing) * 0.13f +
                         Skill(self.Vision) * 0.16f +
                         Skill(self.Decisions) * 0.10f -
@@ -366,7 +396,7 @@ namespace TacticForge.Unity3D
                     }
 
                     Consider(ref best, ref bestScore, passAction,
-                        receiver.PlayerId, receiver.Position, passScore, passReason);
+                        receiver.PlayerId, receivePoint, passScore, passReason);
                 }
             }
 
@@ -443,8 +473,62 @@ namespace TacticForge.Unity3D
 
             int direction = SafeDirection(context.AttackDirection);
             Vector3 target = FormationZoneAnchor(context, self);
-            target = FindBestSupportTarget(context, self, target, direction);
-            target = SeparateSupportTarget(target, context.Teammates, self.PlayerId);
+            string reason = "Maintain the role lane and offer a passing option";
+            float confidenceBonus = 0f;
+            int side = Mathf.Abs(context.BallPosition.x) > 2f
+                ? (context.BallPosition.x > 0f ? 1 : -1)
+                : (self.HomePosition.x >= 0f ? 1 : -1);
+            PrototypeTeamTacticalPlan plan = context.TeamPlan;
+
+            if (self.PlayerId == plan.OverlapRunnerId)
+            {
+                target = new Vector3(Mathf.Clamp(side * 29f, -31f, 31f), 0f,
+                    context.BallPosition.z + direction * (plan.IsCounterAttack ? 14f : 8f));
+                reason = "Overlap into the outside channel";
+                confidenceBonus = 0.08f;
+            }
+            else if (self.PlayerId == plan.UnderlapRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x - side * 5.5f, -25f, 25f),
+                    0f,
+                    context.BallPosition.z + direction * (plan.IsCounterAttack ? 13f : 7f));
+                reason = "Underlap into the half-space";
+                confidenceBonus = 0.06f;
+            }
+            else if (self.PlayerId == plan.BetweenLinesRunnerId)
+            {
+                target = new Vector3(Mathf.Lerp(self.Position.x, context.BallPosition.x, 0.38f),
+                    0f, context.BallPosition.z + direction * 7.5f);
+                reason = "Find space between midfield and defence";
+                confidenceBonus = 0.05f;
+            }
+            else if (self.PlayerId == plan.FarPostRunnerId)
+            {
+                target = new Vector3(Mathf.Clamp(-side * 17f, -25f, 25f),
+                    0f, context.OpponentGoalPosition.z - direction * 7.5f);
+                reason = "Attack the far-post space";
+                confidenceBonus = 0.05f;
+            }
+            else
+            {
+                target = FindBestSupportTarget(context, self, target, direction);
+                target = SeparateSupportTarget(target, context.Teammates, self.PlayerId);
+            }
+
+            // Rest defence: centre-backs and the holding midfielder stay goal-side
+            // so a turnover does not expose the whole team.
+            if (self.Role == PrototypePlayerRole.CentreBack ||
+                self.Role == PrototypePlayerRole.DefensiveMidfielder)
+            {
+                Vector3 restPosition = FormationZoneAnchor(context, self);
+                float forwardLimit = context.BallPosition.z -
+                    direction * (self.Role == PrototypePlayerRole.CentreBack ? 9f : 5f);
+                if (direction * (target.z - forwardLimit) > 0f)
+                    target.z = forwardLimit;
+                target = Vector3.Lerp(target, restPosition, 0.35f);
+                reason = "Hold rest-defence cover behind the attack";
+            }
 
             float ballDistance = FlatDistance(self.Position, context.BallPosition);
             float forwardRun = direction * (target.z - self.Position.z);
@@ -456,8 +540,7 @@ namespace TacticForge.Unity3D
                 Mathf.Max(0f, 5f - ballDistance) * 2.0f;
 
             return CreateDecision(PrototypeFootballAction.SupportRun, -1,
-                target, Mathf.Clamp01(score / 100f),
-                "Create a passing lane and preserve team width");
+                ClampPitch(target), Mathf.Clamp01(score / 100f + confidenceBonus), reason);
         }
 
         private static PrototypeFootballDecision DecideDefending(
@@ -470,53 +553,73 @@ namespace TacticForge.Unity3D
             PrototypeDecisionPlayer carrier;
             bool hasCarrier = FindNearestPlayer(context.Opponents,
                 context.BallPosition, out carrier);
-
             Vector3 ownGoal = context.OwnGoalPosition;
             float distanceToBall = FlatDistance(self.Position, context.BallPosition);
-            // Goalkeepers hold their own line and must not prevent an outfield
-            // defender from becoming the active presser.
-            float nearestDefenderDistance = NearestTeammateDistance(
-                context.Teammates, self.PlayerId, context.BallPosition);
-
+            PrototypeTeamTacticalPlan plan = context.TeamPlan;
             float bestScore = float.MinValue;
-            Vector3 initialCoverTarget = DefensiveShapeTarget(context, self);
+            Vector3 coverTarget = DefensiveShapeTarget(context, self);
             PrototypeFootballDecision best = CreateDecision(
                 PrototypeFootballAction.CoverSpace, -1,
-                initialCoverTarget, 0.4f, "Hold the defensive block and protect the lane");
+                coverTarget, 0.45f, "Keep the defensive block compact");
 
-            // One outfield player presses the ball. The remaining players move as
-            // a connected block instead of standing on their kickoff coordinates.
-            bool isNearestDefender = distanceToBall <= nearestDefenderDistance + 0.35f;
-            if (isNearestDefender)
+            if (self.PlayerId == plan.PrimaryPresserId)
             {
-                Vector3 pressTarget = Vector3.MoveTowards(
-                    context.BallPosition, ownGoal, 1.8f);
-                float pressScore = 72f +
-                    Skill(self.Tackling) * 0.16f +
-                    Skill(self.Pace) * 0.08f -
-                    distanceToBall * 0.62f;
+                Vector3 pressDirection = hasCarrier
+                    ? carrier.Position - ownGoal
+                    : context.BallPosition - ownGoal;
+                pressDirection.y = 0f;
+                if (pressDirection.sqrMagnitude > 0.001f)
+                    pressDirection.Normalize();
+                else
+                    pressDirection = new Vector3(0f, 0f,
+                        SafeDirection(context.AttackDirection));
 
+                // Approach goal-side and show the carrier toward the touchline.
+                Vector3 pressTarget = context.BallPosition - pressDirection * 1.35f;
+                float touchlineSign = context.BallPosition.x >= 0f ? -1f : 1f;
+                pressTarget.x += touchlineSign * 0.22f * Mathf.Clamp01(
+                    (32f - Mathf.Abs(context.BallPosition.x)) / 12f);
+                float pressScore = 78f +
+                    Skill(self.Tackling) * 0.14f +
+                    Skill(self.Decisions) * 0.12f +
+                    Skill(self.Pace) * 0.08f -
+                    distanceToBall * 0.48f;
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Press, hasCarrier ? carrier.PlayerId : -1,
-                    pressTarget, pressScore, "Nearest outfield defender closes the ball carrier");
+                    ClampPitch(pressTarget), pressScore,
+                    "Primary presser closes from the goal side and forces play outside");
+            }
+            else if (self.PlayerId == plan.CoverShadowId)
+            {
+                Vector3 shadowTarget = plan.CoverShadowTarget;
+                float shadowDistance = FlatDistance(self.Position, shadowTarget);
+                float coverScore = 76f +
+                    Skill(self.Positioning) * 0.18f +
+                    Skill(self.Decisions) * 0.12f - shadowDistance * 0.32f;
+                Consider(ref best, ref bestScore,
+                    PrototypeFootballAction.CoverSpace, plan.CoverShadowThreatId,
+                    shadowTarget, coverScore,
+                    "Cover the passing shadow behind the first presser");
             }
             else
             {
-                Vector3 predictedBall = context.BallPosition + context.BallVelocity * 0.38f;
+                Vector3 predictedBall = context.BallPosition + context.BallVelocity * 0.32f;
                 float interceptDistance = FlatDistance(self.Position, predictedBall);
-                float interceptScore = 47f +
-                    Skill(self.Positioning) * 0.15f +
-                    Skill(self.Decisions) * 0.12f +
-                    Mathf.Clamp(context.BallVelocity.magnitude, 0f, 14f) * 1.1f -
-                    interceptDistance * 0.95f;
+                float opponentArrival = NearestOpponentReachTime(context.Opponents, predictedBall);
+                float ownArrival = TimeToReach(self, predictedBall);
+                float interceptScore = 46f +
+                    Skill(self.Positioning) * 0.13f +
+                    Skill(self.Decisions) * 0.13f +
+                    (opponentArrival - ownArrival) * 5f -
+                    interceptDistance * 0.60f;
+                if (interceptDistance < 14f && ownArrival < opponentArrival + 0.25f)
+                {
+                    Consider(ref best, ref bestScore,
+                        PrototypeFootballAction.Intercept, -1,
+                        predictedBall, interceptScore,
+                        "Step into the pass when arrival time gives an advantage");
+                }
 
-                Consider(ref best, ref bestScore,
-                    PrototypeFootballAction.Intercept, -1,
-                    predictedBall, interceptScore, "Step into the predicted passing lane");
-
-                // Mark the opponent nearest to THIS defender, not the same ball
-                // carrier for every defender. This distributes the back line and
-                // midfield screen across several attacking threats.
                 PrototypeDecisionPlayer nearestThreat;
                 if (FindNearestPlayer(context.Opponents, self.Position, out nearestThreat))
                 {
@@ -525,37 +628,29 @@ namespace TacticForge.Unity3D
                     if (goalSide.sqrMagnitude > 0.001f)
                         goalSide.Normalize();
                     else
-                        goalSide = new Vector3(0f, 0f, -SafeDirection(context.AttackDirection));
-
-                    Vector3 markTarget = nearestThreat.Position + goalSide * 3.0f;
+                        goalSide = new Vector3(0f, 0f,
+                            -SafeDirection(context.AttackDirection));
+                    Vector3 markTarget = nearestThreat.Position + goalSide * 3.2f;
                     float markDistance = FlatDistance(self.Position, markTarget);
-                    float markScore = 60f +
+                    float markScore = 61f +
                         Skill(self.Positioning) * 0.16f +
-                        Skill(self.Decisions) * 0.09f -
-                        markDistance * 0.68f;
-
+                        Skill(self.Decisions) * 0.10f - markDistance * 0.55f;
                     if (hasCarrier && nearestThreat.PlayerId == carrier.PlayerId)
-                        markScore += 2.5f;
-
+                        markScore += 1.5f;
                     Consider(ref best, ref bestScore,
                         PrototypeFootballAction.Mark, nearestThreat.PlayerId,
-                        markTarget, markScore, "Track the nearest opponent while staying goal-side");
+                        markTarget, markScore,
+                        "Track a local threat while staying between opponent and goal");
                 }
 
-                Vector3 coverTarget = DefensiveShapeTarget(context, self);
                 float coverDistance = FlatDistance(self.Position, coverTarget);
-                float coverScore = 58f +
-                    Skill(self.Positioning) * 0.17f -
-                    coverDistance * 0.40f;
-
-                if (self.Role == PrototypePlayerRole.CentreBack)
-                    coverScore += 3.0f;
-                else if (self.Role == PrototypePlayerRole.FullBack)
-                    coverScore += 1.5f;
-
+                float shapeScore = 61f +
+                    Skill(self.Positioning) * 0.18f +
+                    Skill(self.Decisions) * 0.10f - coverDistance * 0.35f;
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.CoverSpace, -1,
-                    coverTarget, coverScore, "Recover the role-specific defensive shape");
+                    coverTarget, shapeScore,
+                    "Recover the compact role-specific defensive block");
             }
 
             best.Confidence = Mathf.Clamp01((bestScore + 10f) / 100f);
@@ -868,6 +963,56 @@ namespace TacticForge.Unity3D
                 }
             }
             return found;
+        }
+
+        private static float TimeToReach(
+            PrototypeDecisionPlayer player, Vector3 target)
+        {
+            Vector3 toTarget = target - player.Position;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            float maxSpeed = Mathf.Lerp(4.8f, 7.8f, Skill(player.Pace) / 100f);
+            float acceleration = Mathf.Lerp(3.2f, 8.5f,
+                Skill(player.Acceleration) / 100f);
+            float currentSpeed = player.Velocity.magnitude;
+            float turnPenalty = 0f;
+            if (currentSpeed > 0.35f && distance > 0.1f)
+            {
+                float angle = Vector3.Angle(player.Velocity, toTarget);
+                turnPenalty = angle / 180f * Mathf.Lerp(
+                    0.42f, 0.18f, Skill(player.Agility) / 100f);
+            }
+
+            float accelerateDistance = Mathf.Max(0f,
+                (maxSpeed * maxSpeed - currentSpeed * currentSpeed) /
+                (2f * Mathf.Max(0.1f, acceleration)));
+            float travelTime;
+            if (distance <= accelerateDistance)
+            {
+                float discriminant = currentSpeed * currentSpeed +
+                    2f * acceleration * distance;
+                travelTime = (Mathf.Sqrt(discriminant) - currentSpeed) /
+                    Mathf.Max(0.1f, acceleration);
+            }
+            else
+            {
+                float accelerateTime = Mathf.Max(0f,
+                    (maxSpeed - currentSpeed) / Mathf.Max(0.1f, acceleration));
+                travelTime = accelerateTime +
+                    (distance - accelerateDistance) / Mathf.Max(0.1f, maxSpeed);
+            }
+            return travelTime + turnPenalty + 0.12f;
+        }
+
+        private static float NearestOpponentReachTime(
+            PrototypeDecisionPlayer[] opponents, Vector3 target)
+        {
+            if (opponents == null || opponents.Length == 0)
+                return 3f;
+            float best = float.MaxValue;
+            for (int i = 0; i < opponents.Length; i++)
+                best = Mathf.Min(best, TimeToReach(opponents[i], target));
+            return best == float.MaxValue ? 3f : best;
         }
 
         private static float Skill(float value)
