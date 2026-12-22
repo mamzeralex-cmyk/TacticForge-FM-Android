@@ -2428,6 +2428,7 @@ namespace TacticForge.Unity3D
         private float goalkeeperDiveHeight;
         private Vector3 goalkeeperDiveRestPosition;
         private Quaternion goalkeeperDiveRestRotation;
+        private BoxCollider goalkeeperDiveCollider;
 
         private const float MovementAcceleration = 10.0f;
         private const float MovementBrakeDeceleration = 9.5f;
@@ -2474,6 +2475,16 @@ namespace TacticForge.Unity3D
             GoalkeeperAgility = shirtNumber == 1 ? 70f : 50f;
             GoalkeeperHandling = shirtNumber == 1 ? 70f : 50f;
             GoalkeeperJump = shirtNumber == 1 ? 70f : 50f;
+
+            if (shirtNumber == 1)
+            {
+                // A compact secondary hitbox extends with the dive animation so
+                // the visual goalkeeper reach also exists in the physics scene.
+                goalkeeperDiveCollider = gameObject.AddComponent<BoxCollider>();
+                goalkeeperDiveCollider.center = new Vector3(0f, 1.05f, 0f);
+                goalkeeperDiveCollider.size = new Vector3(1.35f, 0.92f, 0.62f);
+                goalkeeperDiveCollider.enabled = false;
+            }
         }
 
         public void ConfigureVisualRoot(Transform modelRoot)
@@ -2539,6 +2550,15 @@ namespace TacticForge.Unity3D
             goalkeeperDiveHeight = Mathf.Clamp(height, -0.18f, 0.60f);
             goalkeeperDiveRestPosition = visualRoot.localPosition;
             goalkeeperDiveRestRotation = visualRoot.localRotation;
+            if (goalkeeperDiveCollider != null)
+            {
+                goalkeeperDiveCollider.center = new Vector3(
+                    goalkeeperDiveDirection * goalkeeperDiveReach * 0.48f,
+                    1.02f + goalkeeperDiveHeight * 0.35f, 0f);
+                goalkeeperDiveCollider.size = new Vector3(
+                    1.35f + goalkeeperDiveReach * 0.30f, 0.92f, 0.62f);
+                goalkeeperDiveCollider.enabled = true;
+            }
         }
 
         private void UpdateGoalkeeperDiveVisual()
@@ -2573,6 +2593,8 @@ namespace TacticForge.Unity3D
                 visualRoot.localRotation = goalkeeperDiveRestRotation;
                 visualRoot.localPosition = goalkeeperDiveRestPosition;
                 goalkeeperDiveActive = false;
+                if (goalkeeperDiveCollider != null)
+                    goalkeeperDiveCollider.enabled = false;
             }
         }
 
