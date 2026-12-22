@@ -3181,8 +3181,24 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent carrier = ballOwner;
             List<PrototypeFootballerAgent> defenders =
                 carrier.IsHome ? awayTeam : homeTeam;
-            PrototypeFootballerAgent challenger =
-                FindNearestPlayer(defenders, ball.position);
+            PrototypeFootballerAgent challenger = null;
+            float nearestOutfieldDistance = float.MaxValue;
+            for (int i = 0; i < defenders.Count; i++)
+            {
+                PrototypeFootballerAgent candidate = defenders[i];
+                if (candidate == null ||
+                    RoleForShirtNumber(candidate.ShirtNumber) ==
+                        PrototypePlayerRole.Goalkeeper)
+                    continue;
+
+                float distance = FlatDistance(
+                    candidate.transform.position, ball.position);
+                if (distance < nearestOutfieldDistance)
+                {
+                    nearestOutfieldDistance = distance;
+                    challenger = candidate;
+                }
+            }
             if (challenger == null)
                 return;
 
