@@ -59,6 +59,6 @@ The controller creates and checks 11 players per team, but object-count validati
 - forces OpenGL ES 3 instead of allowing an automatic Vulkan selection;
 - loads `TacticForge/UnlitColor` from `Resources` so the shader asset is included in the player build;
 - logs the runtime API/GPU/driver and existing on-screen/frustum diagnostics;
-- targets a **40-pixel projected player height** (up from 37 pixels) and permits a visual-only scale cap of 5.5. Gameplay transforms, player positions and camera framing are unchanged.
+- targets a **40-pixel projected player height** (up from 37 pixels) and permits a visual-only scale cap of 10.0. The previous 5.5 cap could leave distant players below the target; this raises only the visual child scale, not gameplay roots, pitch, player positions or camera framing. Gameplay transforms, player positions and camera framing are unchanged.
 
 A successful Unity APK build only confirms that Unity packaged the project. Final confirmation still requires launching the APK on the target Huawei device and checking the live match view for all 22 players.
