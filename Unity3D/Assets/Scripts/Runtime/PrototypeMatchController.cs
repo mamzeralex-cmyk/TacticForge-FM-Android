@@ -173,15 +173,15 @@ namespace TacticForge.Unity3D
             // Shader.Find alone is not sufficient: unused shaders can be stripped from builds.
             Shader shader = Resources.Load<Shader>("TF3D_UnlitColor");
             if (shader == null)
-                shader = Shader.Find("TacticForge/UnlitColor");
-            if (shader == null)
-                shader = Shader.Find("Unlit/Color");
-            if (shader == null)
-                shader = Shader.Find("Sprites/Default");
-            if (shader == null || !shader.isSupported)
             {
                 throw new System.Exception(
-                    "The packaged TacticForge/UnlitColor shader is missing or unsupported.");
+                    "Resources/TF3D_UnlitColor.shader was not packaged or could not be loaded.");
+            }
+            if (!shader.isSupported)
+            {
+                throw new System.Exception(
+                    "The packaged TacticForge/UnlitColor shader is unsupported by the active graphics API: " +
+                    SystemInfo.graphicsDeviceType + ".");
             }
 
             Material material = new Material(shader);
