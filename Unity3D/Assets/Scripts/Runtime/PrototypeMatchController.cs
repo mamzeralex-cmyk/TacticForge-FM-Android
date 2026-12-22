@@ -1232,7 +1232,7 @@ namespace TacticForge.Unity3D
         }
 
         private PrototypeFootballerAgent SelectPassReceiver(List<PrototypeFootballerAgent> team,
-            PrototypeFootballerAgent passer, int direction)
+            List<PrototypeFootballerAgent> opponents, PrototypeFootballerAgent passer, int direction)
         {
             if (team == null || team.Count < 2 || passer == null)
                 return null;
@@ -1247,34 +1247,39 @@ namespace TacticForge.Unity3D
                 if (candidate == null || candidate == passer)
                     continue;
 
-                Vector3 offset = candidate.transform.position - passerPosition;
+                Vector3 receiverPosition = candidate.transform.position;
+                Vector3 offset = receiverPosition - passerPosition;
                 float distance = offset.magnitude;
                 if (distance < 6f)
                     continue;
 
                 float forwardProgress = direction * offset.z;
                 float lateralSeparation = Mathf.Abs(offset.x);
+                float receiverSpace = NearestOpponentDistance(opponents, receiverPosition);
+                float passLaneRisk = CalculatePassLaneRisk(
+                    opponents, passerPosition, receiverPosition);
+
                 float score =
                     Mathf.Clamp(forwardProgress, -16f, 20f) * 0.34f +
                     Mathf.Clamp(distance, 6f, 30f) * 0.12f +
                     Mathf.Clamp(lateralSeparation, 0f, 20f) * 0.12f +
+                    Mathf.Clamp(receiverSpace, 0f, 14f) * 0.42f -
+                    passLaneRisk * 2.8f +
                     (i >= 8 ? 1.8f : i >= 5 ? 1.0f : 0f);
 
-                // Do not repeatedly pass into a pocket already occupied by teammates.
+                // Avoid selecting a receiver in a pocket already occupied by teammates.
                 float crowdingPenalty = 0f;
                 for (int j = 1; j < team.Count; j++)
                 {
                     if (j == i || team[j] == null)
                         continue;
 
-                    float gap = Vector3.Distance(candidate.transform.position,
-                        team[j].transform.position);
+                    float gap = Vector3.Distance(receiverPosition, team[j].transform.position);
                     if (gap < 9f)
                         crowdingPenalty += (9f - gap) * 0.22f;
                 }
 
                 score -= crowdingPenalty;
-                score += Random.Range(0f, 3.2f);
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -1282,19 +1287,103 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            // Always retain a safe outfield fallback if every option is very close.
             if (bestReceiver == null)
             {
+                // Keep a safe outfield fallback, preferring the option with the most space.
+                float bestFallbackSpace = float.MinValue;
                 for (int i = 1; i < team.Count; i++)
                 {
-                    if (team[i] != null && team[i] != passer)
-                        return team[i];
+                    PrototypeFootballerAgent candidate = team[i];
+                    if (candidate == null || candidate == passer)
+                        continue;
+
+                    float space = NearestOpponentDistance(opponents, candidate.transform.position);
+                    if (space > bestFallbackSpace)
+                    {
+                        bestFallbackSpace = space;
+                        bestReceiver = candidate;
+                    }
                 }
             }
             return bestReceiver;
         }
 
+        private float NearestOpponentDistance(
+            List<PrototypeFootballerAgent> opponents, Vector3 position)
+        {
+            if (opponents == null || opponents.Count == 0)
+                return 16f;
+
+            float nearestDistance = float.MaxValue;
+            for (int i = 0; i < opponents.Count; i++)
+            {
+                PrototypeFootballerAgent opponent = opponents[i];
+                if (opponent == null)
+                    continue;
+
+                nearestDistance = Mathf.Min(nearestDistance,
+                    Vector3.Distance(position, opponent.transform.position));
+            }
+            return nearestDistance == float.MaxValue ? 16f : nearestDistance;
+        }
+
+        private float CalculatePassLaneRisk(
+            List<PrototypeFootballerAgent> opponents, Vector3 start, Vector3 end)
+        {
+            if (opponents == null || opponents.Count == 0)
+                return 0f;
+
+            float risk = 0f;
+            for (int i = 0; i < opponents.Count; i++)
+            {
+                PrototypeFootballerAgent opponent = opponents[i];
+                if (opponent == null)
+                    continue;
+
+                float distance = DistanceToMovementSegment(
+                    opponent.transform.position, start, end);
+                if (distance < 2.8f)
+                    risk += (2.8f - distance) / 2.8f;
+            }
+            return risk;
+        }
+
+        private float DistanceToMovementSegment(Vector3 point, Vector3 start, Vector3 end)
+        {
+            point.y = 0f;
+            start.y = 0f;
+            end.y = 0f;
+            Vector3 segment = end - start;
+            float lengthSquared = segment.sqrMagnitude;
+            if (lengthSquared < 0.001f)
+                return Vector3.Distance(point, start);
+
+            float t = Mathf.Clamp01(Vector3.Dot(point - start, segment) / lengthSquared);
+            Vector3 nearest = start + segment * t;
+            return Vector3.Distance(point, nearest);
+        }
+
+        private float NearestTeammateDistance(
+            List<PrototypeFootballerAgent> team, PrototypeFootballerAgent self, Vector3 position)
+        {
+            if (team == null)
+                return 16f;
+
+            float nearestDistance = float.MaxValue;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent teammate = team[i];
+                if (teammate == null || teammate == self)
+                    continue;
+
+                nearestDistance = Mathf.Min(nearestDistance,
+                    Vector3.Distance(position, teammate.transform.position));
+            }
+            return nearestDistance == float.MaxValue ? 16f : nearestDistance;
+        }
+
         private void MoveAttackingSupportRunners(List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
             PrototypeFootballerAgent receiver, int direction, Vector3 target)
         {
             // Keep the attacking unit stretched in six distinct role lanes:
@@ -1338,10 +1427,33 @@ namespace TacticForge.Unity3D
                         break;
                 }
 
-                Vector3 supportTarget = new Vector3(
-                    Mathf.Clamp(laneX, -30f, 30f),
-                    0f,
-                    Mathf.Clamp(target.z + direction * depthOffset, -47f, 47f));
+                float targetZ = Mathf.Clamp(target.z + direction * depthOffset, -47f, 47f);
+                float bestLaneX = Mathf.Clamp(laneX, -30f, 30f);
+                float bestLaneScore = float.MinValue;
+                float[] laneOffsets = { -8f, -4f, 0f, 4f, 8f };
+
+                // Probe nearby channels before committing the run. Prefer open space
+                // but retain the player's role lane unless a defender blocks it.
+                for (int lane = 0; lane < laneOffsets.Length; lane++)
+                {
+                    float candidateX = Mathf.Clamp(laneX + laneOffsets[lane], -30f, 30f);
+                    Vector3 candidateTarget = new Vector3(candidateX, 0f, targetZ);
+                    float opponentSpace = NearestOpponentDistance(opponents, candidateTarget);
+                    float teammateSpace = NearestTeammateDistance(team, support, candidateTarget);
+                    float lanePreferencePenalty = Mathf.Abs(laneOffsets[lane]) * 0.42f;
+                    float laneScore =
+                        Mathf.Min(opponentSpace, 14f) * 0.85f +
+                        Mathf.Min(teammateSpace, 14f) * 0.38f -
+                        lanePreferencePenalty;
+
+                    if (laneScore > bestLaneScore)
+                    {
+                        bestLaneScore = laneScore;
+                        bestLaneX = candidateX;
+                    }
+                }
+
+                Vector3 supportTarget = new Vector3(bestLaneX, 0f, targetZ);
                 support.SetTarget(supportTarget);
             }
         }
@@ -1479,6 +1591,7 @@ namespace TacticForge.Unity3D
         {
             passInProgress = true;
             List<PrototypeFootballerAgent> team = homePossession ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> opponents = homePossession ? awayTeam : homeTeam;
             int direction = homePossession ? 1 : -1;
             PrototypeFootballerAgent passer = ballOwner;
             if (passer == null)
@@ -1486,7 +1599,8 @@ namespace TacticForge.Unity3D
 
             // Select from every outfield role, not just the front six. Prefer
             // forward options with usable separation, while penalizing crowded lanes.
-            PrototypeFootballerAgent receiver = SelectPassReceiver(team, passer, direction);
+            PrototypeFootballerAgent receiver = SelectPassReceiver(
+                team, opponents, passer, direction);
             if (receiver == null || receiver == passer)
             {
                 passInProgress = false;
@@ -1544,8 +1658,9 @@ namespace TacticForge.Unity3D
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(Vector3.forward * direction);
             passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
-            MoveAttackingSupportRunners(team, receiver, direction, receiverTarget);
-            MoveDefensivePress(homePossession ? awayTeam : homeTeam, receiverTarget);
+            MoveAttackingSupportRunners(
+                team, opponents, receiver, direction, receiverTarget);
+            MoveDefensivePress(opponents, receiverTarget);
             Vector3 start = BallPositionFor(passer);
             Vector3 end = receiverTarget + receiver.transform.forward * 0.45f + Vector3.up * 0.23f;
             float elapsed = 0f;
