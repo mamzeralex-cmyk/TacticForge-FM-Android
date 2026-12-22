@@ -1417,17 +1417,17 @@ namespace TacticForge.Unity3D
                 new Vector3(0.14f, 0.68f, 0f));
 
             Transform leftKnee = CreatePivot(leftLeg, "Left Knee Pivot",
-                new Vector3(0f, -0.31f, 0f));
+                new Vector3(0f, -0.34f, 0f));
             Transform rightKnee = CreatePivot(rightLeg, "Right Knee Pivot",
-                new Vector3(0f, -0.31f, 0f));
+                new Vector3(0f, -0.34f, 0f));
             Transform leftAnkle = CreatePivot(leftKnee, "Left Ankle Pivot",
-                new Vector3(0f, -0.35f, 0f));
+                new Vector3(0f, -0.37f, 0f));
             Transform rightAnkle = CreatePivot(rightKnee, "Right Ankle Pivot",
-                new Vector3(0f, -0.35f, 0f));
+                new Vector3(0f, -0.37f, 0f));
 
             MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
                 new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, leftLeg)
-                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
+                .transform.localPosition = new Vector3(0f, -0.14f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Left Lower Leg", Vector3.zero,
                 new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, leftKnee)
                 .transform.localPosition = new Vector3(0f, -0.17f, 0f);
@@ -1437,7 +1437,7 @@ namespace TacticForge.Unity3D
 
             MakePrimitive(PrimitiveType.Capsule, "Right Thigh", Vector3.zero,
                 new Vector3(0.22f, 0.24f, 0.21f), darkMaterial, rightLeg)
-                .transform.localPosition = new Vector3(0f, -0.12f, 0f);
+                .transform.localPosition = new Vector3(0f, -0.14f, 0f);
             MakePrimitive(PrimitiveType.Capsule, "Right Lower Leg", Vector3.zero,
                 new Vector3(0.17f, 0.24f, 0.17f), darkMaterial, rightKnee)
                 .transform.localPosition = new Vector3(0f, -0.17f, 0f);
@@ -1715,6 +1715,7 @@ namespace TacticForge.Unity3D
 
             Debug.Log("[TF3D][VALIDATION] 22 active players, 22 visual roots, 22 dynamic " +
                 "Rigidbody bodies, 22 CapsuleColliders and 22 unique starting positions verified.");
+            Debug.Log("[TF3D][PHYSICS] 22 articulated movement rigs verified: individual acceleration, pace, agility, balance, strength and stamina; distance-driven foot planting, two-bone knee/ankle IK and upper-body lean.");
             Debug.Log("[TF3D][PHYSICS] Player motor=AddForce/VelocityChange in FixedUpdate; " +
                 "body collision=ContinuousSpeculative; visuals use an independent child transform.");
         }
@@ -1755,6 +1756,19 @@ namespace TacticForge.Unity3D
                     throw new System.InvalidOperationException(
                         teamName + " player " + player.ShirtNumber +
                         " has an invalid real-scale CapsuleCollider.");
+                }
+
+                if (!player.HasCompleteMovementRig ||
+                    player.AccelerationRating < 1f || player.AccelerationRating > 100f ||
+                    player.PaceRating < 1f || player.PaceRating > 100f ||
+                    player.AgilityRating < 1f || player.AgilityRating > 100f ||
+                    player.BalanceRating < 1f || player.BalanceRating > 100f ||
+                    player.StrengthRating < 1f || player.StrengthRating > 100f ||
+                    player.StaminaRating < 1f || player.StaminaRating > 100f)
+                {
+                    throw new System.InvalidOperationException(
+                        teamName + " player " + player.ShirtNumber +
+                        " has an incomplete articulated rig or invalid movement attributes.");
                 }
 
                 bool hasEnabledRenderer = false;
@@ -3069,6 +3083,18 @@ namespace TacticForge.Unity3D
         {
             get { return visualRoot != null ? visualRoot.localScale.y : 0f; }
         }
+        public bool HasCompleteMovementRig
+        {
+            get
+            {
+                return visualRoot != null &&
+                    leftLegPivot != null && rightLegPivot != null &&
+                    leftKneePivot != null && rightKneePivot != null &&
+                    leftAnklePivot != null && rightAnklePivot != null &&
+                    leftArmPivot != null && rightArmPivot != null &&
+                    bodyLeanPivot != null;
+            }
+        }
 
         public void Configure(Vector3 startPosition, bool isHome, int shirtNumber, float speed)
         {
@@ -3331,8 +3357,8 @@ namespace TacticForge.Unity3D
         }
 
         private const float LegStanceFraction = 0.58f;
-        private const float UpperLegLength = 0.31f;
-        private const float LowerLegLength = 0.35f;
+        private const float UpperLegLength = 0.34f;
+        private const float LowerLegLength = 0.37f;
 
         private void UpdateProceduralLeg(
             Transform hip, Transform knee, Transform ankle,
@@ -3390,10 +3416,16 @@ namespace TacticForge.Unity3D
         {
             float down = Mathf.Max(0.08f, -targetLocal.y);
             float forward = targetLocal.z;
-            float distance = Mathf.Sqrt(down * down + forward * forward);
+            float rawDistance = Mathf.Sqrt(down * down + forward * forward);
             float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.015f;
             float maximumReach = UpperLegLength + LowerLegLength - 0.015f;
-            distance = Mathf.Clamp(distance, minimumReach, maximumReach);
+            float distance = Mathf.Clamp(rawDistance, minimumReach, maximumReach);
+            if (rawDistance > 0.0001f)
+            {
+                float reachScale = distance / rawDistance;
+                down *= reachScale;
+                forward *= reachScale;
+            }
 
             float hipCos = Mathf.Clamp(
                 (UpperLegLength * UpperLegLength + distance * distance -
@@ -3602,6 +3634,7 @@ namespace TacticForge.Unity3D
             float stride = Mathf.Sin(gaitPhase);
             float armAmplitude = 19f * normalizedSpeed;
             float armSwing = stride * armAmplitude * forwardTravel;
+            float lateralSwing = 13f * normalizedSpeed * lateralTravel;
 
             // Estimate horizontal acceleration in body-local space and lean only the
             // upper torso. Feet and physical Rigidbody remain upright and stable.
