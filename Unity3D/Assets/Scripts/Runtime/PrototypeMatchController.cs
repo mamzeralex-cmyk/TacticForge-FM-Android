@@ -438,11 +438,22 @@ namespace TacticForge.Unity3D
 
         private void CreatePenaltyArc(float sign)
         {
-            // The 9.15 m D is the half-circle on the field side of the penalty mark.
-            float startAngle = sign > 0f ? 180f : 0f;
+            // Regulation penalty D: draw only the part OUTSIDE the penalty area.
+            // The penalty spot is 11 m from the goal line and the box front is
+            // 16.5 m from it, so the circle centre is 5.5 m inside the box.
+            const float arcRadius = 9.15f;
+            const float spotToBoxFront = 5.5f;
+            float sideAngle = Mathf.Asin(spotToBoxFront / arcRadius) * Mathf.Rad2Deg;
+            float halfSweep = Mathf.Acos(spotToBoxFront / arcRadius) * Mathf.Rad2Deg;
+
+            // Both arc endpoints now meet the penalty-area front line exactly;
+            // the middle of the arc bows out onto the field, never into the box.
+            float startAngle = sign > 0f ? 180f + sideAngle : sideAngle;
+            float sweepAngle = 2f * halfSweep;
+
             CreateGroundArc("Penalty D Arc",
                 new Vector3(0f, MarkingY, sign * 41.5f),
-                9.15f, startAngle, 180f, 48);
+                arcRadius, startAngle, sweepAngle, 64);
         }
 
         private void CreateGoalArea(float sign)
