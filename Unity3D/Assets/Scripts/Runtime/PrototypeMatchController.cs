@@ -724,7 +724,7 @@ namespace TacticForge.Unity3D
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
             broadcastCameraComponent = camera;
-            broadcastCamera.position = new Vector3(88f, 82f, 0f);
+            broadcastCamera.position = new Vector3(112f, 66f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
