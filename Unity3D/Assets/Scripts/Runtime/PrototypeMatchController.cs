@@ -1539,6 +1539,7 @@ namespace TacticForge.Unity3D
             agent.ConfigureLimbAnimation(leftLeg, rightLeg,
                 leftKnee, rightKnee, leftAnkle, rightAnkle,
                 leftArmPivot, rightArmPivot, bodyLeanPivot);
+            ValidateFootballerVisualModel(visualRoot.transform);
             return agent;
         }
 
@@ -1665,6 +1666,18 @@ namespace TacticForge.Unity3D
         {
             int segments = Mathf.Clamp(requestedSegments, 8, 24);
             int ringCount = profile.Length;
+            for (int ring = 0; ring < ringCount; ring++)
+            {
+                if (profile[ring].RadiusX <= 0.001f ||
+                    profile[ring].RadiusZ <= 0.001f ||
+                    (ring > 0 && profile[ring].Y <= profile[ring - 1].Y))
+                {
+                    throw new System.InvalidOperationException(
+                        "Invalid anatomical mesh profile for " + meshName +
+                        " at ring " + ring + ".");
+                }
+            }
+
             int sideVertexCount = ringCount * segments;
             Vector3[] vertices = new Vector3[sideVertexCount + 2];
             Vector2[] uvs = new Vector2[vertices.Length];
@@ -1736,7 +1749,57 @@ namespace TacticForge.Unity3D
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
+
+            if (mesh.vertexCount < 32 || mesh.triangles.Length < 96 ||
+                mesh.normals == null || mesh.normals.Length != mesh.vertexCount ||
+                mesh.bounds.size.sqrMagnitude < 0.001f)
+            {
+                throw new System.InvalidOperationException(
+                    "Anatomical footballer mesh validation failed: " + meshName + ".");
+            }
+
+            Debug.Log("[TF3D][MODEL] Built shared smooth mesh " + mesh.name +
+                " (" + mesh.vertexCount + " vertices).");
             return mesh;
+        }
+
+        private void ValidateFootballerVisualModel(Transform modelRoot)
+        {
+            if (modelRoot == null)
+                throw new System.ArgumentNullException("modelRoot");
+
+            Transform body = modelRoot.Find("Upper Body Lean Pivot/Shirt and Torso");
+            Transform leftThigh = modelRoot.Find("Left Hip Pivot/Left Thigh");
+            Transform rightThigh = modelRoot.Find("Right Hip Pivot/Right Thigh");
+            Transform leftLowerLeg = modelRoot.Find("Left Hip Pivot/Left Knee Pivot/Left Lower Leg");
+            Transform rightLowerLeg = modelRoot.Find("Right Hip Pivot/Right Knee Pivot/Right Lower Leg");
+
+            if (body == null || leftThigh == null || rightThigh == null ||
+                leftLowerLeg == null || rightLowerLeg == null ||
+                body.GetComponent<MeshFilter>() == null ||
+                body.GetComponent<MeshRenderer>() == null ||
+                body.GetComponent<MeshFilter>().sharedMesh == null)
+            {
+                throw new System.InvalidOperationException(
+                    "Footballer anatomical body or articulated leg meshes are missing.");
+            }
+
+            MeshRenderer[] renderers = modelRoot.GetComponentsInChildren<MeshRenderer>();
+            if (renderers.Length < 18 || footballerMeshCache.Count < 8)
+            {
+                throw new System.InvalidOperationException(
+                    "Footballer visual mesh set is incomplete: renderers=" +
+                    renderers.Length + ", sharedMeshes=" + footballerMeshCache.Count + ".");
+            }
+
+            Collider[] visualColliders = modelRoot.GetComponentsInChildren<Collider>();
+            if (visualColliders.Length != 0)
+                throw new System.InvalidOperationException(
+                    "Visual footballer meshes must not add gameplay colliders.");
+
+            Debug.Log("[TF3D][MODEL] Anatomical model passed: smooth torso, tapered arms/legs, " +
+                renderers.Length + " visual parts and " + footballerMeshCache.Count +
+                " shared mesh shapes. Gameplay root and colliders remain separate.");
         }
 
         private void BuildBall()
