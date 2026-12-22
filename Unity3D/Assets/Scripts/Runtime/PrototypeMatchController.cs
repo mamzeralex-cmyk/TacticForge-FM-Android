@@ -1604,10 +1604,10 @@ namespace TacticForge.Unity3D
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
 
-        private const float MovementAcceleration = 9.0f;
-        private const float MovementBrakeDeceleration = 12.0f;
-        private const float WalkTurnRate = 300f;
-        private const float RunTurnRate = 165f;
+        private const float MovementAcceleration = 7.5f;
+        private const float MovementBrakeDeceleration = 8.5f;
+        private const float WalkTurnRate = 280f;
+        private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
         private const float TargetPlayerHeightPixels = 37f;
