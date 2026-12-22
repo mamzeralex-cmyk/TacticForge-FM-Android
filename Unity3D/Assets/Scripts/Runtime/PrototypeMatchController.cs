@@ -3264,6 +3264,7 @@ namespace TacticForge.Unity3D
             SetBallKinematic(true);
             ballOwner = challenger;
             intendedReceiver = null;
+            ballCarrierDribbleActive = false;
             looseBall = false;
             homePossession = challenger.IsHome;
             ball.position = BallPositionFor(challenger);
@@ -3352,6 +3353,7 @@ namespace TacticForge.Unity3D
             SetBallKinematic(true);
             ballOwner = winner;
             intendedReceiver = null;
+            ballCarrierDribbleActive = false;
             looseBall = false;
             homePossession = winner.IsHome;
             ball.position = BallPositionFor(winner);
