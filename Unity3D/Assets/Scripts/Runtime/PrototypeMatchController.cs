@@ -2477,53 +2477,87 @@ namespace TacticForge.Unity3D
             decisionPlayer.Role = role;
             decisionPlayer.Position = player.transform.position;
             decisionPlayer.HomePosition = player.HomePosition;
+            decisionPlayer.Velocity = player.CurrentVelocity;
             decisionPlayer.IsGoalkeeper = role == PrototypePlayerRole.Goalkeeper;
             decisionPlayer.IsOnside = true;
 
-            // These are neutral prototype archetype ratings. They are deliberately
-            // deterministic until real squad attributes are connected to the 3D roster.
-            decisionPlayer.Passing = 66f;
-            decisionPlayer.Vision = 66f;
-            decisionPlayer.Dribbling = 66f;
-            decisionPlayer.Shooting = 66f;
+            // Prototype role attributes remain distinct until the career roster
+            // supplies player-by-player technical and mental ratings.
+            decisionPlayer.Passing = 62f;
+            decisionPlayer.Vision = 60f;
+            decisionPlayer.Dribbling = 58f;
+            decisionPlayer.Shooting = 58f;
             decisionPlayer.Pace = player.PaceRating;
-            decisionPlayer.Composure = 66f;
-            decisionPlayer.Decisions = 68f;
-            decisionPlayer.Positioning = 68f;
-            decisionPlayer.Tackling = 66f;
+            decisionPlayer.Composure = 62f;
+            decisionPlayer.Decisions = 62f;
+            decisionPlayer.Positioning = 62f;
+            decisionPlayer.Tackling = 60f;
             decisionPlayer.Stamina = player.StaminaRating;
+            decisionPlayer.Acceleration = player.AccelerationRating;
+            decisionPlayer.Agility = player.AgilityRating;
 
             switch (role)
             {
                 case PrototypePlayerRole.Goalkeeper:
-                    decisionPlayer.Positioning = 75f;
-                    decisionPlayer.Decisions = 72f;
-                    decisionPlayer.Composure = 72f;
+                    decisionPlayer.Passing = 58f;
+                    decisionPlayer.Vision = 60f;
+                    decisionPlayer.Positioning = 78f;
+                    decisionPlayer.Decisions = 74f;
+                    decisionPlayer.Composure = 74f;
+                    decisionPlayer.Tackling = 48f;
                     break;
                 case PrototypePlayerRole.CentreBack:
-                    decisionPlayer.Positioning = 76f;
-                    decisionPlayer.Tackling = 76f;
+                    decisionPlayer.Passing = 64f;
+                    decisionPlayer.Vision = 62f;
+                    decisionPlayer.Positioning = 82f;
+                    decisionPlayer.Tackling = 82f;
+                    decisionPlayer.Composure = 72f;
+                    decisionPlayer.Decisions = 76f;
                     break;
                 case PrototypePlayerRole.FullBack:
-                    decisionPlayer.Pace = Mathf.Max(decisionPlayer.Pace, player.PaceRating);
-                    decisionPlayer.Tackling = 70f;
+                    decisionPlayer.Passing = 69f;
+                    decisionPlayer.Vision = 66f;
+                    decisionPlayer.Positioning = 70f;
+                    decisionPlayer.Tackling = 74f;
+                    decisionPlayer.Dribbling = 68f;
                     break;
                 case PrototypePlayerRole.DefensiveMidfielder:
-                    decisionPlayer.Positioning = 75f;
-                    decisionPlayer.Tackling = 73f;
-                    decisionPlayer.Passing = 70f;
-                    break;
-                case PrototypePlayerRole.CentralMidfielder:
                     decisionPlayer.Passing = 72f;
                     decisionPlayer.Vision = 72f;
+                    decisionPlayer.Positioning = 81f;
+                    decisionPlayer.Tackling = 80f;
+                    decisionPlayer.Decisions = 79f;
+                    decisionPlayer.Composure = 72f;
+                    break;
+                case PrototypePlayerRole.CentralMidfielder:
+                    decisionPlayer.Passing = 78f;
+                    decisionPlayer.Vision = 76f;
+                    decisionPlayer.Positioning = 74f;
+                    decisionPlayer.Decisions = 77f;
+                    decisionPlayer.Composure = 74f;
+                    decisionPlayer.Dribbling = 70f;
+                    break;
+                case PrototypePlayerRole.AttackingMidfielder:
+                    decisionPlayer.Passing = 76f;
+                    decisionPlayer.Vision = 82f;
+                    decisionPlayer.Dribbling = 78f;
+                    decisionPlayer.Decisions = 79f;
+                    decisionPlayer.Composure = 76f;
                     break;
                 case PrototypePlayerRole.Winger:
-                    decisionPlayer.Pace = Mathf.Max(decisionPlayer.Pace, player.PaceRating);
-                    decisionPlayer.Dribbling = 75f;
+                    decisionPlayer.Passing = 67f;
+                    decisionPlayer.Vision = 70f;
+                    decisionPlayer.Dribbling = 83f;
+                    decisionPlayer.Pace = Mathf.Max(decisionPlayer.Pace, 78f);
+                    decisionPlayer.Acceleration = Mathf.Max(decisionPlayer.Acceleration, 78f);
                     break;
                 case PrototypePlayerRole.Striker:
-                    decisionPlayer.Shooting = 75f;
-                    decisionPlayer.Composure = 72f;
+                    decisionPlayer.Passing = 64f;
+                    decisionPlayer.Vision = 65f;
+                    decisionPlayer.Shooting = 83f;
+                    decisionPlayer.Composure = 79f;
+                    decisionPlayer.Positioning = 81f;
+                    decisionPlayer.Decisions = 76f;
                     break;
             }
 
@@ -3226,6 +3260,19 @@ namespace TacticForge.Unity3D
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
         public float MovementSpeed { get { return movementSpeed; } }
+        public Vector3 CurrentVelocity
+        {
+            get
+            {
+                if (physicsBody != null)
+                {
+                    Vector3 velocity = physicsBody.linearVelocity;
+                    velocity.y = 0f;
+                    return velocity;
+                }
+                return movementVelocity;
+            }
+        }
         public float AccelerationRating { get { return accelerationRating; } }
         public float PaceRating { get { return paceRating; } }
         public float AgilityRating { get { return agilityRating; } }
