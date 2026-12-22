@@ -31,3 +31,4 @@ Visibility-validation build for source commit e3ff4a48022d7a53283698a4ad0c865165
 Android compatibility test build: force OpenGL ES 3, package strict Resources unlit shader, log GPU/API, verify 22 players; 2026-12-22.
 Increase all 22 player visual silhouettes to a 32px screen-space target (max visual scale 5.0); preserve pitch, markings, camera, formation and gameplay transforms; one controlled APK build — 2026-12-22.
 Scale validation build: target all 22 player silhouettes at 37 projected pixels; preserve pitch, markings, camera, formation, AI and gameplay roots; one controlled APK build — 2026-12-22.
+FIFA 13-inspired movement pass: add momentum, speed-aware turns, independent body facing, directional gait, pressured pass selection and adaptive support-run lanes; preserve 37px players, pitch and broadcast camera — one APK build — 2026-12-22.
