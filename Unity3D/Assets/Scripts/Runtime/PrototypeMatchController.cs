@@ -33,6 +33,11 @@ namespace TacticForge.Unity3D
         private Material ballMaterial;
         private Material darkMaterial;
         private Material standMaterial;
+        private Material crowdMaterial;
+        private readonly List<MeshRenderer> stadiumCrowdRenderers = new List<MeshRenderer>();
+        private MaterialPropertyBlock crowdPropertyBlock;
+        private float crowdCheerUntil;
+        private float crowdCheerStrength = 0.16f;
         private Transform ball;
         private Rigidbody ballBody;
         private PhysicsMaterial ballPhysicsMaterial;
@@ -229,6 +234,7 @@ namespace TacticForge.Unity3D
             else
                 awayScore++;
 
+            crowdCheerUntil = Time.time + 4.5f;
             TriggerGoalCelebration();
             lastActionLabel = activeShotHomeTeam ? "GOAL — BLUE" : "GOAL — RED";
             Debug.Log("[TF3D][GOAL] Full ball crossed the goal line. Direction=" +
@@ -327,6 +333,7 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
+            UpdateStadiumCrowd();
             matchSeconds += Time.deltaTime;
             if (ballOwner != null && !passInProgress)
             {
@@ -399,6 +406,13 @@ namespace TacticForge.Unity3D
             ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
             standMaterial = MakeMaterial(new Color(0.16f, 0.20f, 0.29f));
+
+            Shader crowdShader = Resources.Load<Shader>("TF3D_Crowd");
+            if (crowdShader == null || !crowdShader.isSupported)
+                throw new System.Exception("Resources/TF3D_Crowd.shader is missing or unsupported.");
+            crowdMaterial = new Material(crowdShader);
+            crowdMaterial.enableInstancing = true;
+            crowdPropertyBlock = new MaterialPropertyBlock();
 
             ballPhysicsMaterial = new PhysicsMaterial("TF3D Ball Contact");
             ballPhysicsMaterial.dynamicFriction = 0.18f;
@@ -496,38 +510,294 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Cube, "Stadium Ground", new Vector3(0f, -0.65f, 0f),
                 new Vector3(150f, 0.8f, 150f), darkMaterial);
 
-            // Simplified stands and roof bands: a readable stadium silhouette without a heavy crowd mesh.
-            MakePrimitive(PrimitiveType.Cube, "West Stand", new Vector3(-51f, 7f, 0f),
-                new Vector3(13f, 13f, 116f), standMaterial);
-            MakePrimitive(PrimitiveType.Cube, "North Stand", new Vector3(0f, 7f, 68.5f),
-                new Vector3(92f, 13f, 13f), standMaterial);
-            MakePrimitive(PrimitiveType.Cube, "South Stand", new Vector3(0f, 7f, -68.5f),
-                new Vector3(92f, 13f, 13f), standMaterial);
+            // Three visible grandstands frame the pitch. The broadcast-side stand stays
+            // open so the existing TV camera never has to look through a foreground roof.
+            MakePrimitive(PrimitiveType.Cube, "West Stand Structure",
+                new Vector3(-51f, 7f, 0f), new Vector3(13f, 13f, 116f), standMaterial);
+            MakePrimitive(PrimitiveType.Cube, "North Stand Structure",
+                new Vector3(0f, 7f, 68.5f), new Vector3(92f, 13f, 13f), standMaterial);
+            MakePrimitive(PrimitiveType.Cube, "South Stand Structure",
+                new Vector3(0f, 7f, -68.5f), new Vector3(92f, 13f, 13f), standMaterial);
 
-            Material seatBlue = MakeMaterial(new Color(0.10f, 0.27f, 0.48f));
-            Material seatRed = MakeMaterial(new Color(0.48f, 0.12f, 0.17f));
-            for (int row = 0; row < 4; row++)
+            Material seatBlue = MakeMaterial(new Color(0.08f, 0.25f, 0.47f));
+            Material seatRed = MakeMaterial(new Color(0.44f, 0.10f, 0.16f));
+            Material roofMaterial = MakeMaterial(new Color(0.055f, 0.075f, 0.11f));
+            Material trimMaterial = MakeMaterial(new Color(0.28f, 0.34f, 0.43f));
+            Material glassMaterial = MakeMaterial(new Color(0.12f, 0.20f, 0.27f));
+
+            // Stepped seating terraces create a visible grandstand profile without
+            // adding colliders or per-seat GameObjects.
+            for (int row = 0; row < 5; row++)
             {
-                float y = 2.0f + row * 2.1f;
-                MakePrimitive(PrimitiveType.Cube, "West Stand Seating " + row,
-                    new Vector3(-51f, y, 0f), new Vector3(13.2f, 0.48f, 108f),
+                float y = 2.35f + row * 1.17f;
+                float westX = -42.4f - row * 2.32f;
+                float northZ = 56.0f + row * 2.32f;
+                float southZ = -56.0f - row * 2.32f;
+
+                MakePrimitive(PrimitiveType.Cube, "West Stand Tier " + row,
+                    new Vector3(westX, y, 0f), new Vector3(2.75f, 0.42f, 108f),
                     row % 2 == 0 ? seatBlue : seatRed);
-                MakePrimitive(PrimitiveType.Cube, "North Stand Seating " + row,
-                    new Vector3(0f, y, 68.5f), new Vector3(86f, 0.48f, 13.2f),
+                MakePrimitive(PrimitiveType.Cube, "North Stand Tier " + row,
+                    new Vector3(0f, y, northZ), new Vector3(88f, 0.42f, 2.75f),
                     row % 2 == 0 ? seatBlue : seatRed);
-                MakePrimitive(PrimitiveType.Cube, "South Stand Seating " + row,
-                    new Vector3(0f, y, -68.5f), new Vector3(86f, 0.48f, 13.2f),
+                MakePrimitive(PrimitiveType.Cube, "South Stand Tier " + row,
+                    new Vector3(0f, y, southZ), new Vector3(88f, 0.42f, 2.75f),
                     row % 2 == 0 ? seatRed : seatBlue);
             }
 
-            // Keep the broadcast sideline clear: the near-side grandstand previously
-            // filled the lower third of the picture. Use a low LED barrier instead.
+            // Roofs, fascia and a small set of supports. No dynamic lights or shadows
+            // are introduced: the current mobile broadcast lighting remains unchanged.
+            MakePrimitive(PrimitiveType.Cube, "West Stand Roof",
+                new Vector3(-52.5f, 14.0f, 0f), new Vector3(18f, 0.78f, 120f), roofMaterial);
+            MakePrimitive(PrimitiveType.Cube, "North Stand Roof",
+                new Vector3(0f, 14.0f, 70f), new Vector3(96f, 0.78f, 18f), roofMaterial);
+            MakePrimitive(PrimitiveType.Cube, "South Stand Roof",
+                new Vector3(0f, 14.0f, -70f), new Vector3(96f, 0.78f, 18f), roofMaterial);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                MakePrimitive(PrimitiveType.Cube, "West Roof Support",
+                    new Vector3(-59.2f, 8.5f, side * 52f),
+                    new Vector3(0.85f, 11f, 0.85f), trimMaterial);
+                MakePrimitive(PrimitiveType.Cube, "North Roof Support",
+                    new Vector3(side * 42f, 8.5f, 76.4f),
+                    new Vector3(0.85f, 11f, 0.85f), trimMaterial);
+                MakePrimitive(PrimitiveType.Cube, "South Roof Support",
+                    new Vector3(side * 42f, 8.5f, -76.4f),
+                    new Vector3(0.85f, 11f, 0.85f), trimMaterial);
+            }
+
+            // A single batched impostor mesh per stand: hundreds of varied spectators,
+            // no individual Animator, Rigidbody, or Collider components.
+            BuildCrowdSection("West Stand Crowd", new Vector3(-42.45f, 0f, 0f),
+                Vector3.forward, Vector3.left, Vector3.right, 70, 5, 0);
+            BuildCrowdSection("North Stand Crowd", new Vector3(0f, 0f, 56.0f),
+                Vector3.right, Vector3.forward, Vector3.back, 56, 5, 1);
+            BuildCrowdSection("South Stand Crowd", new Vector3(0f, 0f, -56.0f),
+                Vector3.right, Vector3.back, Vector3.forward, 56, 5, 2);
+
+            // Keep the camera-side touchline low and open.
             MakePrimitive(PrimitiveType.Cube, "Near Touchline LED Board",
                 new Vector3(39f, 0.42f, 0f), new Vector3(0.5f, 0.84f, 98f), seatBlue);
-            MakePrimitive(PrimitiveType.Cube, "Home Dugout",
-                new Vector3(40.5f, 1.15f, -24f), new Vector3(3.0f, 2.3f, 8.5f), darkMaterial);
-            MakePrimitive(PrimitiveType.Cube, "Away Dugout",
-                new Vector3(40.5f, 1.15f, 24f), new Vector3(3.0f, 2.3f, 8.5f), darkMaterial);
+            MakePrimitive(PrimitiveType.Cube, "Far Touchline LED Board",
+                new Vector3(-35.2f, 0.42f, 0f), new Vector3(0.5f, 0.84f, 98f), seatRed);
+
+            BuildDugout("Home", -24f, homeMaterial, seatBlue, glassMaterial, trimMaterial);
+            BuildDugout("Away", 24f, awayMaterial, seatRed, glassMaterial, trimMaterial);
+
+            Debug.Log("[TF3D][STADIUM] Three stepped grandstands, 780 low-cost crowd impostors and two dugouts initialized.");
+        }
+
+        private void BuildCrowdSection(string objectName, Vector3 firstRowCenter,
+            Vector3 axis, Vector3 rowDepth, Vector3 facing, int peoplePerRow, int rowCount, int standSeed)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<int> triangles = new List<int>();
+            List<Color32> colors = new List<Color32>();
+            List<Vector2> animationData = new List<Vector2>();
+
+            Color32[] shirtPalette =
+            {
+                new Color32(20, 72, 132, 255), new Color32(184, 35, 44, 255),
+                new Color32(232, 232, 224, 255), new Color32(230, 178, 52, 255),
+                new Color32(26, 132, 117, 255), new Color32(89, 65, 138, 255),
+                new Color32(214, 106, 34, 255), new Color32(46, 52, 65, 255),
+                new Color32(103, 145, 190, 255), new Color32(166, 68, 87, 255)
+            };
+            Color32[] skinPalette =
+            {
+                new Color32(214, 171, 137, 255), new Color32(164, 112, 82, 255),
+                new Color32(236, 199, 164, 255), new Color32(126, 83, 65, 255)
+            };
+            Color32 shortsColor = new Color32(29, 34, 43, 255);
+            float spacing = 1.17f;
+
+            for (int row = 0; row < rowCount; row++)
+            {
+                Vector3 rowCenter = firstRowCenter + rowDepth * (row * 2.32f);
+                rowCenter.y = 2.48f + row * 1.17f;
+                for (int i = 0; i < peoplePerRow; i++)
+                {
+                    float along = (i - (peoplePerRow - 1) * 0.5f) * spacing;
+                    Vector3 personPosition = rowCenter + axis * along;
+                    int seed = i * 31 + row * 17 + standSeed * 101;
+                    Color32 shirt = shirtPalette[Mathf.Abs(seed * 7 + row) % shirtPalette.Length];
+                    Color32 skin = skinPalette[Mathf.Abs(seed * 3 + i) % skinPalette.Length];
+                    float phase = (seed % 97) * 0.065f;
+                    AddCrowdPerson(vertices, triangles, colors, animationData,
+                        personPosition, axis, facing, shirt, skin, shortsColor, phase, seed);
+                }
+            }
+
+            Mesh mesh = new Mesh();
+            mesh.name = objectName + " Combined Mesh";
+            if (vertices.Count > 65535)
+                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.SetColors(colors);
+            mesh.SetUVs(1, animationData);
+            mesh.RecalculateBounds();
+
+            GameObject crowdObject = new GameObject(objectName);
+            if (staticGeometryRoot != null)
+                crowdObject.transform.SetParent(staticGeometryRoot, false);
+            MeshFilter filter = crowdObject.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer renderer = crowdObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = crowdMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            stadiumCrowdRenderers.Add(renderer);
+            mesh.UploadMeshData(true);
+        }
+
+        private void AddCrowdPerson(List<Vector3> vertices, List<int> triangles,
+            List<Color32> colors, List<Vector2> animationData, Vector3 origin,
+            Vector3 axis, Vector3 facing, Color32 shirt, Color32 skin,
+            Color32 shorts, float phase, int seed)
+        {
+            Vector3 front = facing * 0.075f;
+            Vector3 up = Vector3.up;
+
+            AppendCrowdQuad(vertices, triangles, colors, animationData,
+                origin + up * 0.62f + front, axis, 0.48f, 0.56f, shirt, phase);
+            AppendCrowdQuad(vertices, triangles, colors, animationData,
+                origin + axis * -0.115f + up * 0.20f + front,
+                axis, 0.13f, 0.34f, shorts, phase);
+            AppendCrowdQuad(vertices, triangles, colors, animationData,
+                origin + axis * 0.115f + up * 0.20f + front,
+                axis, 0.13f, 0.34f, shorts, phase);
+
+            AppendCrowdQuad(vertices, triangles, colors, animationData,
+                origin + up * 1.04f + front, axis, 0.25f, 0.28f, skin, phase);
+
+            bool cheering = seed % 6 == 0;
+            Vector3 leftShoulder = origin - axis * 0.25f + up * 0.79f + front;
+            Vector3 rightShoulder = origin + axis * 0.25f + up * 0.79f + front;
+            Vector3 leftHand = leftShoulder - axis * 0.08f +
+                up * (cheering ? 0.43f : -0.18f);
+            Vector3 rightHand = rightShoulder + axis * 0.08f +
+                up * (cheering && seed % 2 == 0 ? 0.43f : -0.18f);
+            AppendCrowdLimb(vertices, triangles, colors, animationData,
+                leftShoulder, leftHand, axis, 0.065f, shirt, phase);
+            AppendCrowdLimb(vertices, triangles, colors, animationData,
+                rightShoulder, rightHand, axis, 0.065f, shirt, phase);
+        }
+
+        private void AppendCrowdQuad(List<Vector3> vertices, List<int> triangles,
+            List<Color32> colors, List<Vector2> animationData, Vector3 center,
+            Vector3 axis, float width, float height, Color32 color, float phase)
+        {
+            int start = vertices.Count;
+            Vector3 right = axis.normalized * (width * 0.5f);
+            Vector3 up = Vector3.up * (height * 0.5f);
+            vertices.Add(center - right - up);
+            vertices.Add(center + right - up);
+            vertices.Add(center + right + up);
+            vertices.Add(center - right + up);
+            triangles.Add(start);
+            triangles.Add(start + 1);
+            triangles.Add(start + 2);
+            triangles.Add(start);
+            triangles.Add(start + 2);
+            triangles.Add(start + 3);
+            for (int i = 0; i < 4; i++)
+            {
+                colors.Add(color);
+                animationData.Add(new Vector2(phase, 1f));
+            }
+        }
+
+        private void AppendCrowdLimb(List<Vector3> vertices, List<int> triangles,
+            List<Color32> colors, List<Vector2> animationData, Vector3 startPoint,
+            Vector3 endPoint, Vector3 axis, float width, Color32 color, float phase)
+        {
+            int start = vertices.Count;
+            Vector3 side = axis.normalized * (width * 0.5f);
+            vertices.Add(startPoint - side);
+            vertices.Add(startPoint + side);
+            vertices.Add(endPoint + side);
+            vertices.Add(endPoint - side);
+            triangles.Add(start);
+            triangles.Add(start + 1);
+            triangles.Add(start + 2);
+            triangles.Add(start);
+            triangles.Add(start + 2);
+            triangles.Add(start + 3);
+            for (int i = 0; i < 4; i++)
+            {
+                colors.Add(color);
+                animationData.Add(new Vector2(phase, 1f));
+            }
+        }
+
+        private void UpdateStadiumCrowd()
+        {
+            if (stadiumCrowdRenderers.Count == 0 || crowdPropertyBlock == null)
+                return;
+
+            float target = Time.time < crowdCheerUntil ? 1f : 0.16f;
+            crowdCheerStrength = Mathf.MoveTowards(crowdCheerStrength, target,
+                Time.deltaTime * (target > crowdCheerStrength ? 1.8f : 0.75f));
+            for (int i = 0; i < stadiumCrowdRenderers.Count; i++)
+            {
+                MeshRenderer renderer = stadiumCrowdRenderers[i];
+                if (renderer == null)
+                    continue;
+                renderer.GetPropertyBlock(crowdPropertyBlock);
+                crowdPropertyBlock.SetFloat("_CheerAmount", crowdCheerStrength);
+                renderer.SetPropertyBlock(crowdPropertyBlock);
+            }
+        }
+
+        private void BuildDugout(string teamName, float centerZ, Material teamMaterial,
+            Material seatMaterial, Material glassMaterial, Material trimMaterial)
+        {
+            const float centerX = 42.1f;
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Floor",
+                new Vector3(centerX, 0.30f, centerZ), new Vector3(5.1f, 0.35f, 10.2f), darkMaterial);
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Roof",
+                new Vector3(centerX, 2.90f, centerZ), new Vector3(5.2f, 0.26f, 10.8f), roofMaterialForDugout);
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Rear Panel",
+                new Vector3(44.55f, 1.52f, centerZ), new Vector3(0.20f, 2.5f, 10.0f), glassMaterial);
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Side Panel Left",
+                new Vector3(centerX, 1.52f, centerZ - 5.0f), new Vector3(5.0f, 2.5f, 0.20f), glassMaterial);
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Side Panel Right",
+                new Vector3(centerX, 1.52f, centerZ + 5.0f), new Vector3(5.0f, 2.5f, 0.20f), glassMaterial);
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Front Pillar Left",
+                new Vector3(39.65f, 1.52f, centerZ - 4.85f), new Vector3(0.22f, 2.5f, 0.22f), trimMaterial);
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Front Pillar Right",
+                new Vector3(39.65f, 1.52f, centerZ + 4.85f), new Vector3(0.22f, 2.5f, 0.22f), trimMaterial);
+
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Bench Base",
+                new Vector3(41.8f, 0.72f, centerZ), new Vector3(1.0f, 0.22f, 8.7f), trimMaterial);
+
+            for (int i = 0; i < 8; i++)
+            {
+                float z = centerZ + (i - 3.5f) * 1.08f;
+                MakePrimitive(PrimitiveType.Cube, teamName + " Substitute Seat",
+                    new Vector3(41.35f, 0.92f, z), new Vector3(0.72f, 0.16f, 0.78f), seatMaterial);
+                MakePrimitive(PrimitiveType.Cube, teamName + " Substitute Seat Back",
+                    new Vector3(41.85f, 1.20f, z), new Vector3(0.16f, 0.54f, 0.78f), seatMaterial);
+                MakePrimitive(PrimitiveType.Capsule, teamName + " Substitute " + (i + 1) + " Torso",
+                    new Vector3(41.12f, 1.47f, z), new Vector3(0.34f, 0.38f, 0.30f),
+                    teamMaterial);
+                MakePrimitive(PrimitiveType.Sphere, teamName + " Substitute " + (i + 1) + " Head",
+                    new Vector3(41.06f, 1.99f, z), new Vector3(0.24f, 0.26f, 0.24f), skinMaterial);
+                MakePrimitive(PrimitiveType.Cube, teamName + " Substitute " + (i + 1) + " Shorts",
+                    new Vector3(41.18f, 1.12f, z), new Vector3(0.32f, 0.24f, 0.28f), darkMaterial);
+            }
+
+            MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Team Strip",
+                new Vector3(44.38f, 2.75f, centerZ), new Vector3(0.08f, 0.12f, 8.4f), teamMaterial);
+            Debug.Log("[TF3D][STADIUM] " + teamName + " dugout built with eight visible substitute models.");
+        }
+
+        private Material roofMaterialForDugout
+        {
+            get { return MakeMaterial(new Color(0.045f, 0.065f, 0.095f)); }
         }
 
         private void BuildPitch()
