@@ -2931,6 +2931,15 @@ namespace TacticForge.Unity3D
             if (looseBall)
             {
                 UpdateLooseBallRecovery();
+                if (looseBall)
+                {
+                    // Both teams keep their defensive block compact while only
+                    // their fastest outfield player attacks the predicted second ball.
+                    UpdateTeamTacticalTargets(
+                        homeTeam, awayTeam, true, false);
+                    UpdateTeamTacticalTargets(
+                        awayTeam, homeTeam, false, false);
+                }
                 return;
             }
 
