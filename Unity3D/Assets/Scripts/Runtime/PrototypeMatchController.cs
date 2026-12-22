@@ -130,7 +130,7 @@ namespace TacticForge.Unity3D
 
         private void CreateMaterials()
         {
-            grassMaterial = MakeMaterial(new Color(0.065f, 0.34f, 0.17f));
+            grassMaterial = MakeMaterial(new Color(0.065f, 0.37f, 0.145f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
             homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
             awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
@@ -224,18 +224,9 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Plane, "105 x 68 metre pitch base", Vector3.zero,
                 new Vector3(PitchWidth / 10f, 1f, PitchLength / 10f), grassMaterial);
 
-            // Mow bands sit just above the pitch mesh; the white markings are
-            // drawn on top of them with a consistent world-space line width.
-            Material alternateGrass = MakeMaterial(new Color(0.095f, 0.43f, 0.22f));
-            const int stripeCount = 10;
-            float stripeLength = PitchLength / stripeCount;
-            for (int i = 0; i < stripeCount; i++)
-            {
-                MakePrimitive(PrimitiveType.Cube, "Pitch Mow Stripe " + i,
-                    new Vector3(0f, 0.012f, -PitchLength * 0.5f + stripeLength * (i + 0.5f)),
-                    new Vector3(PitchWidth, 0.024f, stripeLength + 0.015f),
-                    i % 2 == 0 ? grassMaterial : alternateGrass);
-            }
+            // The playing surface is deliberately one continuous, uniform green.
+            // No mowing-band overlay cubes are placed over the pitch, so the colour
+            // cannot change in strips or cover the white field markings.
 
             float halfW = PitchWidth * 0.5f;
             float halfL = PitchLength * 0.5f;
@@ -289,8 +280,8 @@ namespace TacticForge.Unity3D
                 new Vector3(0.44f, 0.24f, 0.055f), flag);
         }
 
-        private const float MarkingY = 0.045f;
-        private const float MarkingWidth = 0.25f;
+        private const float MarkingY = 0.085f;
+        private const float MarkingWidth = 0.28f;
 
         // Add one flat quad per line segment. All triangles face upward, independent
         // of segment direction, so the complete 360-degree arcs remain visible.
@@ -361,7 +352,26 @@ namespace TacticForge.Unity3D
                 mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
 
             mesh.SetVertices(pitchMarkingVertices);
-            mesh.SetTriangles(pitchMarkingTriangles, 0, false);
+
+            // Validate every triangle's winding before upload. A downward-facing
+            // triangle can be back-face culled on mobile and look like a broken line.
+            // Correct its indices so every marking segment is rendered from above.
+            List<int> correctedTriangles = new List<int>(pitchMarkingTriangles);
+            for (int i = 0; i + 2 < correctedTriangles.Count; i += 3)
+            {
+                int aIndex = correctedTriangles[i];
+                int bIndex = correctedTriangles[i + 1];
+                int cIndex = correctedTriangles[i + 2];
+                Vector3 a = pitchMarkingVertices[aIndex];
+                Vector3 b = pitchMarkingVertices[bIndex];
+                Vector3 c = pitchMarkingVertices[cIndex];
+                if (Vector3.Cross(b - a, c - a).y < 0f)
+                {
+                    correctedTriangles[i + 1] = cIndex;
+                    correctedTriangles[i + 2] = bIndex;
+                }
+            }
+            mesh.SetTriangles(correctedTriangles, 0, false);
 
             List<Vector3> normals = new List<Vector3>(pitchMarkingVertices.Count);
             for (int i = 0; i < pitchMarkingVertices.Count; i++)
@@ -379,6 +389,7 @@ namespace TacticForge.Unity3D
             renderer.sharedMaterial = lineMaterial;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            renderer.allowOcclusionWhenDynamic = false;
         }
 
         private void CreateGroundArc(string arcName, Vector3 center, float radius,
