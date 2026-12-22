@@ -958,6 +958,15 @@ namespace TacticForge.Unity3D
             // Outfield movement remains controlled by the existing tactical agent.
             if (number == 1)
             {
+                // A kinematic body makes this transform-driven goalkeeper a real
+                // moving physics obstacle for the dynamic shot Rigidbody.
+                Rigidbody goalkeeperRigidbody = root.AddComponent<Rigidbody>();
+                goalkeeperRigidbody.isKinematic = true;
+                goalkeeperRigidbody.useGravity = false;
+                goalkeeperRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+                goalkeeperRigidbody.collisionDetectionMode =
+                    CollisionDetectionMode.ContinuousSpeculative;
+
                 CapsuleCollider goalkeeperBody = root.AddComponent<CapsuleCollider>();
                 goalkeeperBody.center = new Vector3(0f, 0.98f, 0f);
                 goalkeeperBody.height = 1.92f;
@@ -2545,7 +2554,11 @@ namespace TacticForge.Unity3D
             goalkeeperDiveActive = true;
             goalkeeperDiveStartedAt = Time.time;
             goalkeeperDiveDuration = Mathf.Max(0.25f, duration);
-            goalkeeperDiveDirection = Mathf.Clamp(horizontalDirection, -1f, 1f);
+            float worldDiveDirection = Mathf.Clamp(horizontalDirection, -1f, 1f);
+            float localDiveDirection =
+                Vector3.Dot(transform.right, Vector3.right * worldDiveDirection);
+            goalkeeperDiveDirection = Mathf.Abs(localDiveDirection) > 0.05f
+                ? Mathf.Sign(localDiveDirection) : worldDiveDirection;
             goalkeeperDiveReach = Mathf.Clamp(reach, 0.7f, 2.0f);
             goalkeeperDiveHeight = Mathf.Clamp(height, -0.18f, 0.60f);
             goalkeeperDiveRestPosition = visualRoot.localPosition;
