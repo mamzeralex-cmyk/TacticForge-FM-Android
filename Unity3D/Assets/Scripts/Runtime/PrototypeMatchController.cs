@@ -119,7 +119,7 @@ namespace TacticForge.Unity3D
                     float focusX = Mathf.Clamp(ball.position.x * 0.06f, -1.5f, 1.5f);
                     float focusZ = Mathf.Clamp(ball.position.z * 0.08f, -4f, 4f);
                     Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
-                    Vector3 desiredPosition = new Vector3(88f + focusX, 82f, focusZ);
+                    Vector3 desiredPosition = new Vector3(112f + focusX, 66f, focusZ);
                     broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
                         desiredPosition, 1.35f * Time.deltaTime);
                     broadcastCamera.LookAt(focusPoint);
@@ -714,9 +714,9 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            // A long-lens orthographic broadcast view avoids the severe near/far
-            // sideline distortion that hid the far touchline and penalty-area markings.
-            camera.orthographic = true;
+            // Elevated sideline TV camera: perspective projection gives the
+            // natural broadcast depth seen from the commentator's stand.
+            camera.orthographic = false;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
@@ -738,29 +738,16 @@ namespace TacticForge.Unity3D
             if (broadcastCameraComponent == null || broadcastCamera == null)
                 return;
 
-            // Project the pitch and goals onto the camera's screen axes. This keeps
-            // every field line inside the viewport on both 16:9 and extra-wide phones.
-            Transform cameraTransform = broadcastCamera;
-            Vector3 right = cameraTransform.right;
-            Vector3 up = cameraTransform.up;
-            float halfPitchWidth = PitchWidth * 0.5f;
-            float halfPitchLengthWithGoals = PitchLength * 0.5f + 2.5f;
-            const float maxReadableObjectHeight = 3.0f;
-
-            float horizontalHalfExtent =
-                Mathf.Abs(Vector3.Dot(right, Vector3.right)) * halfPitchWidth +
-                Mathf.Abs(Vector3.Dot(right, Vector3.forward)) * halfPitchLengthWithGoals +
-                Mathf.Abs(Vector3.Dot(right, Vector3.up)) * maxReadableObjectHeight;
-            float verticalHalfExtent =
-                Mathf.Abs(Vector3.Dot(up, Vector3.right)) * halfPitchWidth +
-                Mathf.Abs(Vector3.Dot(up, Vector3.forward)) * halfPitchLengthWithGoals +
-                Mathf.Abs(Vector3.Dot(up, Vector3.up)) * maxReadableObjectHeight;
-
+            // Keep a constant horizontal field of view so both goal frames and all
+            // 22 players stay visible on 16:9 and extra-wide landscape phones.
+            // Unity stores vertical FOV, so derive it from the actual screen aspect.
+            const float horizontalFieldOfView = 66f;
             float aspect = Mathf.Max(0.1f, broadcastCameraComponent.aspect);
-            float requiredHalfHeight = Mathf.Max(verticalHalfExtent, horizontalHalfExtent / aspect);
+            float halfHorizontalFov = horizontalFieldOfView * 0.5f * Mathf.Deg2Rad;
+            float verticalFieldOfView = 2f *
+                Mathf.Atan(Mathf.Tan(halfHorizontalFov) / aspect) * Mathf.Rad2Deg;
 
-            // Wider safety margin keeps both touchlines and end lines clear in landscape.
-            broadcastCameraComponent.orthographicSize = Mathf.Max(20f, requiredHalfHeight * 1.16f);
+            broadcastCameraComponent.fieldOfView = verticalFieldOfView;
             lastBroadcastAspect = aspect;
         }
 
