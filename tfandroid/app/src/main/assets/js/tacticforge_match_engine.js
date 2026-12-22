@@ -1701,6 +1701,7 @@
     };
   };
   MatchEngine.prototype.defensiveLineAIversion = "0.1.0-ball-relative-backline";
+  MatchEngine.prototype.passTargetingAIversion = "0.1.0-predictive-recipient-and-lane";
 
 
   function tfDefaultRoleForSlot(slot) {
@@ -1741,6 +1742,104 @@
     return direction * (receiver.x - line) > 6;
   };
 
+  // Predict where a moving player can realistically be when a pass arrives.
+  // Use measured movement first, then blend a little toward the current tactical target.
+  MatchEngine.prototype.predictPlayerPosition = function (player, secondsAhead) {
+    if (!player) return null;
+    var x = Number(player.x);
+    var y = Number(player.y);
+    if (!isFinite(x)) x = this.width / 2;
+    if (!isFinite(y)) y = this.height / 2;
+    var seconds = clamp(Number(secondsAhead) || 0, 0, 0.68);
+    if (seconds <= 0) return { x: x, y: y };
+
+    var playerProfile = this.getProfile(player.side);
+    var speedMultiplier = playerProfile && Number(playerProfile.speedMult);
+    if (!isFinite(speedMultiplier)) speedMultiplier = 1;
+    var maxSpeed = clamp((Number(player.speed) || 140) * speedMultiplier, 55, 225);
+
+    var velocityX = Number(player._tfMoveVx);
+    var velocityY = Number(player._tfMoveVy);
+    if (!isFinite(velocityX)) velocityX = 0;
+    if (!isFinite(velocityY)) velocityY = 0;
+
+    var targetX = Number(player.targetX);
+    var targetY = Number(player.targetY);
+    var hasTarget = isFinite(targetX) && isFinite(targetY);
+    var targetDx = hasTarget ? targetX - x : 0;
+    var targetDy = hasTarget ? targetY - y : 0;
+    var targetDistance = Math.hypot(targetDx, targetDy);
+    var desiredX = targetDistance > 2 ? targetDx / targetDistance * maxSpeed : 0;
+    var desiredY = targetDistance > 2 ? targetDy / targetDistance * maxSpeed : 0;
+    var observedSpeed = Math.hypot(velocityX, velocityY);
+
+    if (observedSpeed < maxSpeed * 0.10) {
+      velocityX = desiredX;
+      velocityY = desiredY;
+    } else if (targetDistance > 8) {
+      velocityX = velocityX * 0.82 + desiredX * 0.18;
+      velocityY = velocityY * 0.82 + desiredY * 0.18;
+    }
+
+    var velocityLength = Math.hypot(velocityX, velocityY);
+    var velocityLimit = maxSpeed * 1.08;
+    if (velocityLength > velocityLimit) {
+      velocityX = velocityX / velocityLength * velocityLimit;
+      velocityY = velocityY / velocityLength * velocityLimit;
+    }
+
+    var moveX = velocityX * seconds * 0.92;
+    var moveY = velocityY * seconds * 0.92;
+    var moveLength = Math.hypot(moveX, moveY);
+    var maxMove = maxSpeed * seconds * 0.94;
+    if (moveLength > maxMove && moveLength > 0) {
+      moveX *= maxMove / moveLength;
+      moveY *= maxMove / moveLength;
+      moveLength = maxMove;
+    }
+
+    // Do not predict a player far beyond the tactical destination already assigned.
+    var movingTowardTarget = targetDistance > 2 &&
+      velocityX * targetDx + velocityY * targetDy > 0;
+    if (movingTowardTarget && moveLength > targetDistance + 8) {
+      var targetLimitedMove = targetDistance + 8;
+      moveX *= targetLimitedMove / moveLength;
+      moveY *= targetLimitedMove / moveLength;
+    }
+
+    return {
+      x: clamp(x + moveX, this.padX + 18, this.padX + this.pitchWidth - 18),
+      y: clamp(y + moveY, this.padY + 18, this.padY + this.pitchHeight - 18)
+    };
+  };
+
+  // Check the pass corridor over time, not against a frozen snapshot of defenders.
+  MatchEngine.prototype.hasClearPassLane = function (from, to, ownerSide, flightDuration) {
+    if (!from || !to) return false;
+    var opponents = this.players.filter(function (player) {
+      return player.side !== ownerSide && player.role !== "GK";
+    });
+    var duration = clamp(Number(flightDuration) || 0.30, 0.12, 0.72);
+    var dx = to.x - from.x;
+    var dy = to.y - from.y;
+    var samples = 5;
+
+    for (var i = 0; i < opponents.length; i += 1) {
+      var opponent = opponents[i];
+      for (var step = 1; step <= samples; step += 1) {
+        var fraction = step / samples;
+        var ballProgress = fraction * (2 - fraction);
+        var ballX = from.x + dx * ballProgress;
+        var ballY = from.y + dy * ballProgress;
+        var futureOpponent = this.predictPlayerPosition(opponent, duration * fraction);
+        if (Math.hypot(futureOpponent.x - ballX, futureOpponent.y - ballY) < 18) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
   MatchEngine.prototype.getBestPassOption = function (passer) {
     if (!passer) return null;
     var self = this;
@@ -1757,12 +1856,23 @@
       ? passer.x < this.padX + this.pitchWidth * 0.32
       : passer.x > this.padX + this.pitchWidth * 0.68;
     var options = teammates.map(function (mate) {
-      var distance = dist(passer, mate);
-      var forwardGain = self.getForwardProgress(passer.side, passer, mate);
+      var origin = {
+        x: isFinite(Number(self.ball.x)) ? Number(self.ball.x) : passer.x,
+        y: isFinite(Number(self.ball.y)) ? Number(self.ball.y) : passer.y
+      };
+      var passSpeed = 590 + passer.passing * 1.2;
+      var flightTime = clamp(dist(origin, mate) / passSpeed, 0.16, 0.62);
+      var projectedMate = self.predictPlayerPosition(mate, flightTime * 0.86);
+      flightTime = clamp(dist(origin, projectedMate) / passSpeed, 0.16, 0.62);
+      projectedMate = self.predictPlayerPosition(mate, flightTime * 0.88);
+
+      var distance = dist(passer, projectedMate);
+      var forwardGain = self.getForwardProgress(passer.side, passer, projectedMate);
       var nearestOpponent = opponents.reduce(function (minimum, opponent) {
-        return Math.min(minimum, dist(opponent, mate));
+        var projectedOpponent = self.predictPlayerPosition(opponent, flightTime * 0.84);
+        return Math.min(minimum, dist(projectedOpponent, projectedMate));
       }, 999);
-      var laneClear = self.hasClearLane(passer, mate, passer.side);
+      var laneClear = self.hasClearPassLane(origin, projectedMate, passer.side, flightTime);
       var openSpace = clamp(nearestOpponent - 18, 0, 120);
       var progressive = forwardGain > 0
         ? forwardGain * (0.46 + profile.forwardBias * 0.16)
@@ -1772,7 +1882,7 @@
         (0.20 + (100 - passer.vision) * 0.002);
       var pressurePenalty = nearestOpponent < 27 ? (27 - nearestOpponent) * 1.55 : 0;
       var receiverMovement = Math.max(0, self.getForwardProgress(
-        passer.side, mate, { x: mate.targetX, y: mate.targetY }
+        passer.side, mate, projectedMate
       )) * (mate.offBall / 100) * 0.18;
       var receiverQuality = (mate.firstTouch + mate.decisions + mate.offBall) / 300;
       var backPassPenalty = forwardGain < -12 ? (inOwnThird ? -62 : -28) : 0;
@@ -1786,7 +1896,7 @@
       var passerWide = ["LW", "RW", "LM", "RM", "LB", "RB", "LWB", "RWB"].indexOf(passer.role) >= 0 ||
         Math.abs(passer.y - self.height / 2) > self.pitchHeight * 0.25;
       var centralReceiver = ["ST", "CAM", "LAM", "RAM", "CM", "CDM"].indexOf(mate.role) >= 0 ||
-        Math.abs(mate.y - self.height / 2) < self.pitchHeight * 0.23;
+        Math.abs(projectedMate.y - self.height / 2) < self.pitchHeight * 0.23;
       var passVariantBonus = 0;
       var mateMovesForward = self.getForwardProgress(
         passer.side, mate, { x: mate.targetX, y: mate.targetY }
@@ -1861,6 +1971,8 @@
         riskPenalty + Math.random() * 5;
       return {
         mate: mate,
+        targetPoint: projectedMate,
+        flightTime: flightTime,
         score: score,
         distance: distance,
         forwardGain: forwardGain,
@@ -1930,7 +2042,10 @@
       return false;
     }
     var target = option.mate;
-    var passDistance = dist(passer, target);
+    var optionTargetPoint = option.targetPoint &&
+      isFinite(Number(option.targetPoint.x)) && isFinite(Number(option.targetPoint.y))
+      ? option.targetPoint : { x: target.x, y: target.y };
+    var passDistance = dist(passer, optionTargetPoint);
     var direction = passer.side === "home" ? 1 : -1;
     var attackPattern = this.getAttackPattern(passer.side, passer);
     var passerProgress = passer.side === "home"
@@ -2023,32 +2138,59 @@
       passLabel = "Подключение крайнего защитника";
     }
 
-    var lead = clamp((target.offBall - 55) * 0.34 +
-      (passer.vision - 65) * 0.16, 0, 22);
-    if (passType === "through") {
-      lead = clamp(20 + (target.offBall - 55) * 0.55 +
-        (passer.vision - 65) * 0.12, 18, 50);
-    } else if (passType === "switch") {
-      lead = clamp(10 + (target.offBall - 55) * 0.18, 8, 22);
-    } else if (passType === "wallPass") {
-      lead = 4;
-    } else if (passType === "wallReturn") {
-      lead = clamp(14 + (target.offBall - 55) * 0.25, 12, 28);
-    } else if (passType === "underlap") {
-      lead = clamp(7 + (target.offBall - 55) * 0.20, 6, 16);
-    } else if (passType === "thirdMan") {
-      lead = clamp(15 + (target.offBall - 55) * 0.28, 12, 30);
-    } else if (passType === "diagonal") {
-      lead = clamp(20 + (target.offBall - 55) * 0.24, 18, 34);
+    var from = { x: this.ball.x, y: this.ball.y };
+    var aerialPass = passType === "cross" || passType === "switch" || passType === "diagonal";
+    var passSpeed = aerialPass
+      ? 520 + passer.passing * 1.15
+      : 590 + passer.passing * 1.2;
+    var flightBonus = aerialPass ? 0.055 : 0;
+    var estimatePoint = optionTargetPoint || { x: target.x, y: target.y };
+    var estimatedFlightTime = clamp(dist(from, estimatePoint) / passSpeed + flightBonus, 0.16, 0.62);
+    var predictionFactor = passType === "through" ? 0.98 :
+      (passType === "diagonal" ? 0.95 :
+      (passType === "thirdMan" ? 0.92 :
+      (passType === "underlap" ? 0.88 :
+      (passType === "switch" ? 0.90 :
+      (passType === "cross" ? 0.90 :
+      (passType === "cutback" ? 0.78 :
+      (passType === "wallPass" ? 0.62 :
+      (passType === "wallReturn" ? 0.84 : 0.88))))))));
+    var forecastPoint = this.predictPlayerPosition(target, estimatedFlightTime * predictionFactor);
+    if (option.targetPoint) {
+      forecastPoint = {
+        x: forecastPoint.x * 0.82 + option.targetPoint.x * 0.18,
+        y: forecastPoint.y * 0.82 + option.targetPoint.y * 0.18
+      };
     }
+
     var runLeadFactor = passType === "through" ? 0.62 :
       (passType === "diagonal" ? 0.52 :
       (passType === "thirdMan" ? 0.56 :
       (passType === "underlap" ? 0.48 : 0)));
-    var predictedTargetX = target.x + (target.targetX - target.x) * runLeadFactor;
-    var predictedTargetY = target.y + (target.targetY - target.y) *
-      (runLeadFactor > 0 ? runLeadFactor : 0.18);
-    var from = { x: this.ball.x, y: this.ball.y };
+    var tacticalTargetX = isFinite(Number(target.targetX)) ? Number(target.targetX) : target.x;
+    var tacticalTargetY = isFinite(Number(target.targetY)) ? Number(target.targetY) : target.y;
+    var runTargetX = target.x + (tacticalTargetX - target.x) * runLeadFactor;
+    var runTargetY = target.y + (tacticalTargetY - target.y) * runLeadFactor;
+    var predictedTargetX = runLeadFactor > 0
+      ? forecastPoint.x * 0.62 + runTargetX * 0.38
+      : forecastPoint.x;
+    var predictedTargetY = runLeadFactor > 0
+      ? forecastPoint.y * 0.62 + runTargetY * 0.38
+      : forecastPoint.y;
+
+    var lead = clamp((target.offBall - 65) * 0.10 +
+      (passer.vision - 70) * 0.06, 0, 8);
+    if (passType === "through") {
+      lead = clamp(5 + (target.offBall - 55) * 0.18 +
+        (passer.vision - 65) * 0.08, 5, 14);
+    } else if (passType === "switch" || passType === "diagonal") {
+      lead = clamp(4 + (target.offBall - 55) * 0.12, 4, 10);
+    } else if (passType === "wallPass" || passType === "wallReturn") {
+      lead = clamp(3 + (target.offBall - 55) * 0.08, 3, 8);
+    } else if (passType === "underlap" || passType === "thirdMan") {
+      lead = clamp(4 + (target.offBall - 55) * 0.12, 4, 10);
+    }
+
     var to = {
       x: clamp(predictedTargetX + direction * lead,
         this.padX + 10, this.padX + this.pitchWidth - 10),
@@ -2057,15 +2199,15 @@
     };
     var arcHeight = passDistance > 240 ? 14 : 4;
     if (passType === "cross") {
-      to.x = clamp(target.x + direction * 8,
+      to.x = clamp(predictedTargetX + direction * 4,
         this.padX + 10, this.padX + this.pitchWidth - 10);
-      to.y = clamp(target.y + (this.height / 2 - target.y) * 0.10,
+      to.y = clamp(predictedTargetY + (this.height / 2 - predictedTargetY) * 0.10,
         this.padY + 10, this.padY + this.pitchHeight - 10);
       arcHeight = clamp(22 + passer.vision * 0.07, 25, 31);
     } else if (passType === "cutback") {
-      to.x = clamp(target.x - direction * 4,
+      to.x = clamp(predictedTargetX - direction * 4,
         this.padX + 10, this.padX + this.pitchWidth - 10);
-      to.y = clamp(target.y + (this.height / 2 - target.y) * 0.16,
+      to.y = clamp(predictedTargetY + (this.height / 2 - predictedTargetY) * 0.16,
         this.padY + 10, this.padY + this.pitchHeight - 10);
       arcHeight = 3;
     } else if (passType === "switch") {
@@ -2102,11 +2244,6 @@
     this.ball.inFlight = true;
     this.ball.passToId = target.id;
     this.ball.flightTime = 0;
-    var aerialPass = passType === "cross" || passType === "switch" || passType === "diagonal";
-    var passSpeed = aerialPass
-      ? 520 + passer.passing * 1.15
-      : 590 + passer.passing * 1.2;
-    var flightBonus = aerialPass ? 0.055 : 0;
     this.ball.flightDuration = clamp(dist(from, to) / passSpeed + flightBonus, 0.16, 0.62);
     this.ball.startX = from.x;
     this.ball.startY = from.y;
@@ -3384,6 +3521,16 @@
 
     tfMatchOriginalMovement.call(this, dt);
     this.resolvePlayerOverlaps();
+
+    this.players.forEach(function (player, index) {
+      if (safeDelta > 0) {
+        player._tfMoveVx = (player.x - before[index].x) / safeDelta;
+        player._tfMoveVy = (player.y - before[index].y) / safeDelta;
+      } else {
+        player._tfMoveVx = 0;
+        player._tfMoveVy = 0;
+      }
+    });
 
     if (paused || safeDelta <= 0) return;
     var gameMinutes = safeDelta * this.timeScale / 60;
