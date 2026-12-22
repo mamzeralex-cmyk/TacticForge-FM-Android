@@ -1421,12 +1421,18 @@ namespace TacticForge.Unity3D
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
                 Vector3.zero, new Vector3(0.355f, 0.425f, 0.345f), playerSkin, bodyLeanPivot);
             head.transform.localPosition = new Vector3(0f, 1.075f, 0.015f);
+            MakePrimitive(PrimitiveType.Sphere, "Left Ear",
+                Vector3.zero, new Vector3(0.075f, 0.12f, 0.07f), playerSkin, bodyLeanPivot)
+                .transform.localPosition = new Vector3(-0.185f, 1.075f, 0.005f);
+            MakePrimitive(PrimitiveType.Sphere, "Right Ear",
+                Vector3.zero, new Vector3(0.075f, 0.12f, 0.07f), playerSkin, bodyLeanPivot)
+                .transform.localPosition = new Vector3(0.185f, 1.075f, 0.005f);
 
             // Hair cap and short fringe create a more natural head silhouette.
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
                 Vector3.zero, new Vector3(0.365f, 0.16f, 0.35f), playerHair, bodyLeanPivot);
             hair.transform.localPosition = new Vector3(0f, 1.315f, -0.025f);
-            MakeLoftPart("Hair fringe", "Hair Fringe", new Vector3(0f, 1.205f, 0.205f),
+            MakeLoftPart("Hair fringe", "Hair Fringe", new Vector3(0f, 1.205f, 0.30f),
                 playerHair, bodyLeanPivot, 14,
                 new BodyProfileRing(-0.025f, 0.22f, 0.055f, 0f),
                 new BodyProfileRing(0.015f, 0.19f, 0.05f, 0f),
@@ -1504,18 +1510,18 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(-0.16f, 0.105f, 0.12f, 0f),
                 new BodyProfileRing(0.04f, 0.115f, 0.12f, 0f),
                 new BodyProfileRing(0.22f, 0.12f, 0.12f, 0f));
-            MakeLoftPart("Sock and lower leg", "Left Lower Leg", new Vector3(0f, -0.17f, 0f),
+            MakeLoftPart("Sock and lower leg", "Left Lower Leg", new Vector3(0f, -0.10f, 0f),
                 lineMaterial, leftKnee, 14,
                 new BodyProfileRing(-0.28f, 0.06f, 0.075f, 0f),
                 new BodyProfileRing(-0.12f, 0.075f, 0.085f, 0f),
                 new BodyProfileRing(0.08f, 0.09f, 0.095f, 0f),
                 new BodyProfileRing(0.22f, 0.095f, 0.10f, 0f));
             GameObject leftBoot = MakePrimitive(PrimitiveType.Sphere, "Left Boot",
-                Vector3.zero, new Vector3(0.145f, 0.085f, 0.25f), darkMaterial, leftAnkle);
-            leftBoot.transform.localPosition = new Vector3(0f, -0.035f, 0.12f);
+                Vector3.zero, new Vector3(0.145f, 0.07f, 0.25f), darkMaterial, leftAnkle);
+            leftBoot.transform.localPosition = new Vector3(0f, 0.07f, 0.12f);
             MakePrimitive(PrimitiveType.Cube, "Left Boot Sole", Vector3.zero,
-                new Vector3(0.22f, 0.035f, 0.30f), darkMaterial, leftAnkle)
-                .transform.localPosition = new Vector3(0f, -0.085f, 0.12f);
+                new Vector3(0.22f, 0.025f, 0.30f), darkMaterial, leftAnkle)
+                .transform.localPosition = new Vector3(0f, 0.02f, 0.12f);
 
             MakeLoftPart("Thigh", "Right Thigh", new Vector3(0f, -0.14f, 0f),
                 shortsMaterial, rightLeg, 14,
@@ -1523,18 +1529,18 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(-0.16f, 0.105f, 0.12f, 0f),
                 new BodyProfileRing(0.04f, 0.115f, 0.12f, 0f),
                 new BodyProfileRing(0.22f, 0.12f, 0.12f, 0f));
-            MakeLoftPart("Sock and lower leg", "Right Lower Leg", new Vector3(0f, -0.17f, 0f),
+            MakeLoftPart("Sock and lower leg", "Right Lower Leg", new Vector3(0f, -0.10f, 0f),
                 lineMaterial, rightKnee, 14,
                 new BodyProfileRing(-0.28f, 0.06f, 0.075f, 0f),
                 new BodyProfileRing(-0.12f, 0.075f, 0.085f, 0f),
                 new BodyProfileRing(0.08f, 0.09f, 0.095f, 0f),
                 new BodyProfileRing(0.22f, 0.095f, 0.10f, 0f));
             GameObject rightBoot = MakePrimitive(PrimitiveType.Sphere, "Right Boot",
-                Vector3.zero, new Vector3(0.145f, 0.085f, 0.25f), darkMaterial, rightAnkle);
-            rightBoot.transform.localPosition = new Vector3(0f, -0.035f, 0.12f);
+                Vector3.zero, new Vector3(0.145f, 0.07f, 0.25f), darkMaterial, rightAnkle);
+            rightBoot.transform.localPosition = new Vector3(0f, 0.07f, 0.12f);
             MakePrimitive(PrimitiveType.Cube, "Right Boot Sole", Vector3.zero,
-                new Vector3(0.22f, 0.035f, 0.30f), darkMaterial, rightAnkle)
-                .transform.localPosition = new Vector3(0f, -0.085f, 0.12f);
+                new Vector3(0.22f, 0.025f, 0.30f), darkMaterial, rightAnkle)
+                .transform.localPosition = new Vector3(0f, 0.02f, 0.12f);
 
             agent.ConfigureLimbAnimation(leftLeg, rightLeg,
                 leftKnee, rightKnee, leftAnkle, rightAnkle,
