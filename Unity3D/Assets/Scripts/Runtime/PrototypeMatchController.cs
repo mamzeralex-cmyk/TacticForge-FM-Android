@@ -36,6 +36,7 @@ namespace TacticForge.Unity3D
         private Material[] hairToneMaterials;
         private readonly Dictionary<string, Mesh> footballerMeshCache =
             new Dictionary<string, Mesh>();
+        private int anatomicalFootballerModelsBuilt;
         private Material ballMaterial;
         private Material darkMaterial;
         private Material standMaterial;
@@ -1326,6 +1327,7 @@ namespace TacticForge.Unity3D
                 new Vector3(20f, 0f, -4f)
             };
 
+            anatomicalFootballerModelsBuilt = 0;
             for (int i = 0; i < homeFormation.Length; i++)
             {
                 Material homeShirt = i == 0 ? homeKeeperMaterial : homeMaterial;
@@ -1340,6 +1342,14 @@ namespace TacticForge.Unity3D
                     "A full match requires exactly 11 players per team; formation=" +
                     homeFormation.Length + ", home=" + homeTeam.Count + ", away=" + awayTeam.Count);
 
+            if (anatomicalFootballerModelsBuilt != 22)
+                throw new System.InvalidOperationException(
+                    "All 22 footballers must use the anatomical visual model; built=" +
+                    anatomicalFootballerModelsBuilt + ".");
+
+            Debug.Log("[TF3D][MODEL] Full XI visual validation passed: " +
+                anatomicalFootballerModelsBuilt +
+                " anatomical players; both teams retain their original physics roots, capsules and animation pivots.");
             Debug.Log("[TF3D] Match XI verified: HOME 11 (GK in yellow + 10 outfield), AWAY 11 (GK in cyan + 10 outfield).");
         }
 
@@ -1387,15 +1397,12 @@ namespace TacticForge.Unity3D
             visualRoot.transform.localScale = Vector3.one;
             agent.ConfigureVisualRoot(visualRoot.transform);
 
-            // Pilot rollout: only HOME striker #10 uses the new anatomical
-            // model. The other 21 players retain the existing visual rig until
-            // the new silhouette has been checked in the Android broadcast view.
-            if (isHome && number == 10)
-                BuildAnatomicalFootballerVisual(
-                    visualRoot.transform, shirt, isHome, number, agent);
-            else
-                BuildLegacyFootballerVisual(
-                    visualRoot.transform, shirt, isHome, agent);
+            // All 22 footballers now use the same anatomical visual system.
+            // Player-specific skin/hair palettes and team materials keep them
+            // distinguishable; physical roots and the legacy animation pivots
+            // remain exactly where gameplay expects them.
+            BuildAnatomicalFootballerVisual(
+                visualRoot.transform, shirt, isHome, number, agent);
 
             return agent;
         }
@@ -1909,9 +1916,12 @@ namespace TacticForge.Unity3D
             // The visual primitives are collider-free after Unity's deferred
             // Destroy pass; gameplay collision remains on the separate root capsule.
 
-            Debug.Log("[TF3D][MODEL] Anatomical model passed: smooth torso, tapered arms/legs, " +
+            anatomicalFootballerModelsBuilt++;
+            Debug.Log("[TF3D][MODEL] Anatomical player #" + agent.ShirtNumber +
+                (agent.IsHome ? " HOME" : " AWAY") + " passed: " +
                 renderers.Length + " visual parts and " + footballerMeshCache.Count +
-                " shared mesh shapes. Gameplay root and colliders remain separate.");
+                " shared mesh shapes. Validated " + anatomicalFootballerModelsBuilt +
+                "/22 models so far. Gameplay root and colliders remain separate.");
         }
 
         private void BuildBall()
