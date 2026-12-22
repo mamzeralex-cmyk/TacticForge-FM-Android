@@ -52,6 +52,11 @@ namespace TacticForge.Unity3D
         private float nextPlayerVisibilityCheck;
         private int lastPlayerVisibilityCount = -1;
         private int lastPlayerOverlapPairs = -1;
+        private int lastPlayersFullyOnScreen = -1;
+        private int lastPlayersBelowReadableHeight = -1;
+        private int lastPlayersWithoutVisibleRenderer = -1;
+        private int lastPlayersMissingVisualRoot = -1;
+        private float lastMinimumPlayerPixelHeight = -1f;
 
         private void Awake()
         {
@@ -90,7 +95,9 @@ namespace TacticForge.Unity3D
                 BuildBall();
                 BuildLighting();
                 BuildBroadcastCamera();
-                CheckPlayerVisibility(true);
+                ConfigurePlayerCameras();
+                nextPlayerVisibilityCheck = Time.time + 2f;
+                StartCoroutine(LogInitialPlayerVisibilityAfterScale());
 
                 ballOwner = homeTeam[9];
                 ball.position = BallPositionFor(ballOwner);
@@ -778,6 +785,33 @@ namespace TacticForge.Unity3D
         }
 
 
+        private void ConfigurePlayerCameras()
+        {
+            if (broadcastCameraComponent == null)
+                throw new System.InvalidOperationException("Broadcast camera was not created before player setup.");
+
+            for (int i = 0; i < homeTeam.Count; i++)
+            {
+                if (homeTeam[i] == null)
+                    throw new System.InvalidOperationException("HOME player " + (i + 1) + " is null.");
+                homeTeam[i].ConfigureCamera(broadcastCameraComponent);
+            }
+
+            for (int i = 0; i < awayTeam.Count; i++)
+            {
+                if (awayTeam[i] == null)
+                    throw new System.InvalidOperationException("AWAY player " + (i + 1) + " is null.");
+                awayTeam[i].ConfigureCamera(broadcastCameraComponent);
+            }
+        }
+
+        private IEnumerator LogInitialPlayerVisibilityAfterScale()
+        {
+            // Let the individual visual scales settle before measuring the 22 silhouettes.
+            yield return new WaitForSeconds(1f);
+            CheckPlayerVisibility(true);
+        }
+
         private void CheckPlayerVisibility(bool forceLog)
         {
             if (broadcastCameraComponent == null)
@@ -785,54 +819,130 @@ namespace TacticForge.Unity3D
 
             Plane[] cameraPlanes = GeometryUtility.CalculateFrustumPlanes(broadcastCameraComponent);
             List<Rect> playerScreenRects = new List<Rect>(22);
+            List<string> playerDetails = new List<string>(22);
             int activePlayers = 0;
             int modelsWithRenderers = 0;
             int playersInsideFrustum = 0;
+            int playersFullyOnScreen = 0;
+            int playersBelowReadableHeight = 0;
+            int playersWithoutVisibleRenderer = 0;
+            int playersMissingVisualRoot = 0;
+            float minimumPlayerPixelHeight = float.MaxValue;
+            float maximumPlayerPixelHeight = 0f;
 
-            AccumulatePlayerVisibility(homeTeam, cameraPlanes, playerScreenRects,
-                ref activePlayers, ref modelsWithRenderers, ref playersInsideFrustum);
-            AccumulatePlayerVisibility(awayTeam, cameraPlanes, playerScreenRects,
-                ref activePlayers, ref modelsWithRenderers, ref playersInsideFrustum);
+            AccumulatePlayerVisibility(homeTeam, cameraPlanes, playerScreenRects, playerDetails,
+                ref activePlayers, ref modelsWithRenderers, ref playersInsideFrustum,
+                ref playersFullyOnScreen, ref playersBelowReadableHeight,
+                ref playersWithoutVisibleRenderer, ref playersMissingVisualRoot,
+                ref minimumPlayerPixelHeight, ref maximumPlayerPixelHeight);
+            AccumulatePlayerVisibility(awayTeam, cameraPlanes, playerScreenRects, playerDetails,
+                ref activePlayers, ref modelsWithRenderers, ref playersInsideFrustum,
+                ref playersFullyOnScreen, ref playersBelowReadableHeight,
+                ref playersWithoutVisibleRenderer, ref playersMissingVisualRoot,
+                ref minimumPlayerPixelHeight, ref maximumPlayerPixelHeight);
 
             int overlapPairs = CountSignificantScreenOverlaps(playerScreenRects);
-            if (forceLog || playersInsideFrustum != lastPlayerVisibilityCount ||
-                overlapPairs != lastPlayerOverlapPairs)
-            {
-                string message = "[TF3D][VIS] active=" + activePlayers + "/22, models=" +
-                    modelsWithRenderers + "/22, insideCameraFrustum=" + playersInsideFrustum +
-                    "/22, projectedOverlapPairs=" + overlapPairs +
-                    " (2D bounds overlap, not pixel-accurate occlusion).";
+            float minHeightForComparison =
+                minimumPlayerPixelHeight == float.MaxValue ? 0f : minimumPlayerPixelHeight;
+            bool minimumHeightChanged = lastMinimumPlayerPixelHeight < 0f ||
+                Mathf.Abs(minHeightForComparison - lastMinimumPlayerPixelHeight) >= 1f;
 
-                if (activePlayers != 22 || modelsWithRenderers != 22 || playersInsideFrustum != 22)
-                    Debug.LogWarning(message);
-                else
+            if (forceLog || playersInsideFrustum != lastPlayerVisibilityCount ||
+                overlapPairs != lastPlayerOverlapPairs ||
+                playersFullyOnScreen != lastPlayersFullyOnScreen ||
+                playersBelowReadableHeight != lastPlayersBelowReadableHeight ||
+                playersWithoutVisibleRenderer != lastPlayersWithoutVisibleRenderer ||
+                playersMissingVisualRoot != lastPlayersMissingVisualRoot ||
+                minimumHeightChanged)
+            {
+                string minHeightText = minimumPlayerPixelHeight == float.MaxValue
+                    ? "n/a" : minimumPlayerPixelHeight.ToString("F1");
+                string maxHeightText = maximumPlayerPixelHeight <= 0f
+                    ? "n/a" : maximumPlayerPixelHeight.ToString("F1");
+
+                bool allPlayersReadable = activePlayers == 22 &&
+                    modelsWithRenderers == 22 &&
+                    playersInsideFrustum == 22 &&
+                    playersFullyOnScreen == 22 &&
+                    playersBelowReadableHeight == 0 &&
+                    playersWithoutVisibleRenderer == 0 &&
+                    playersMissingVisualRoot == 0 &&
+                    overlapPairs == 0;
+
+                string message = "[TF3D][VIS] active=" + activePlayers + "/22, modelsWithRenderers=" +
+                    modelsWithRenderers + "/22, insideFrustum=" + playersInsideFrustum +
+                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below18px=" +
+                    playersBelowReadableHeight + ", renderersNotVisible=" +
+                    playersWithoutVisibleRenderer + ", missingVisualRoot=" +
+                    playersMissingVisualRoot + ", playerHeightPx[min/max]=" +
+                    minHeightText + "/" + maxHeightText + ", projectedOverlapPairs=" +
+                    overlapPairs + " (bounds approximation, not pixel-perfect occlusion).";
+
+                if (allPlayersReadable)
                     Debug.Log(message);
+                else
+                    Debug.LogWarning(message);
+
+                if (forceLog)
+                {
+                    for (int i = 0; i < playerDetails.Count; i++)
+                        Debug.Log(playerDetails[i]);
+                }
 
                 lastPlayerVisibilityCount = playersInsideFrustum;
                 lastPlayerOverlapPairs = overlapPairs;
+                lastPlayersFullyOnScreen = playersFullyOnScreen;
+                lastPlayersBelowReadableHeight = playersBelowReadableHeight;
+                lastPlayersWithoutVisibleRenderer = playersWithoutVisibleRenderer;
+                lastPlayersMissingVisualRoot = playersMissingVisualRoot;
+                lastMinimumPlayerPixelHeight = minHeightForComparison;
             }
         }
 
         private void AccumulatePlayerVisibility(List<PrototypeFootballerAgent> team,
-            Plane[] cameraPlanes, List<Rect> screenRects, ref int activePlayers,
-            ref int modelsWithRenderers, ref int playersInsideFrustum)
+            Plane[] cameraPlanes, List<Rect> screenRects, List<string> playerDetails,
+            ref int activePlayers, ref int modelsWithRenderers, ref int playersInsideFrustum,
+            ref int playersFullyOnScreen, ref int playersBelowReadableHeight,
+            ref int playersWithoutVisibleRenderer, ref int playersMissingVisualRoot,
+            ref float minimumPlayerPixelHeight, ref float maximumPlayerPixelHeight)
         {
             for (int i = 0; i < team.Count; i++)
             {
                 PrototypeFootballerAgent player = team[i];
-                if (player == null || !player.gameObject.activeInHierarchy)
+                if (player == null)
+                {
+                    playerDetails.Add("[TF3D][PLAYER] null player entry at index " + (i + 1));
                     continue;
+                }
+
+                if (!player.gameObject.activeInHierarchy)
+                {
+                    playerDetails.Add("[TF3D][PLAYER] " +
+                        (player.IsHome ? "HOME" : "AWAY") + "#" +
+                        player.ShirtNumber.ToString("00") + " inactive");
+                    continue;
+                }
 
                 activePlayers++;
+                if (!player.HasVisualModel)
+                    playersMissingVisualRoot++;
+
                 Renderer[] renderers = player.GetComponentsInChildren<Renderer>(true);
                 Bounds playerBounds = new Bounds(player.transform.position, Vector3.zero);
                 bool hasEnabledRenderer = false;
+                int enabledRendererCount = 0;
+                int visibleRendererCount = 0;
 
                 for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
                 {
                     Renderer renderer = renderers[rendererIndex];
-                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                    if (renderer == null || !renderer.enabled ||
+                        !renderer.gameObject.activeInHierarchy)
                         continue;
+
+                    enabledRendererCount++;
+                    if (renderer.isVisible)
+                        visibleRendererCount++;
 
                     if (!hasEnabledRenderer)
                     {
@@ -845,17 +955,62 @@ namespace TacticForge.Unity3D
                     }
                 }
 
-                if (!hasEnabledRenderer)
+                if (enabledRendererCount == 0 || !hasEnabledRenderer)
+                {
+                    playersWithoutVisibleRenderer++;
+                    playerDetails.Add("[TF3D][PLAYER] " +
+                        (player.IsHome ? "HOME" : "AWAY") + "#" +
+                        player.ShirtNumber.ToString("00") + " has no enabled renderers");
                     continue;
+                }
 
                 modelsWithRenderers++;
-                if (!GeometryUtility.TestPlanesAABB(cameraPlanes, playerBounds))
-                    continue;
+                if (visibleRendererCount == 0)
+                    playersWithoutVisibleRenderer++;
 
-                playersInsideFrustum++;
-                Rect viewportRect;
-                if (TryGetPlayerViewportRect(playerBounds, out viewportRect))
+                bool insideFrustum = GeometryUtility.TestPlanesAABB(cameraPlanes, playerBounds);
+                if (insideFrustum)
+                    playersInsideFrustum++;
+
+                Rect viewportRect = new Rect();
+                bool hasViewportRect = TryGetPlayerViewportRect(playerBounds, out viewportRect);
+                bool fullyOnScreen = hasViewportRect &&
+                    viewportRect.xMin >= 0f && viewportRect.yMin >= 0f &&
+                    viewportRect.xMax <= 1f && viewportRect.yMax <= 1f;
+
+                if (hasViewportRect)
                     screenRects.Add(viewportRect);
+                if (fullyOnScreen)
+                    playersFullyOnScreen++;
+
+                float pixelHeight = player.GetProjectedHeightPixels(broadcastCameraComponent);
+                if (pixelHeight < 18f)
+                    playersBelowReadableHeight++;
+                if (pixelHeight > 0f)
+                {
+                    minimumPlayerPixelHeight = Mathf.Min(minimumPlayerPixelHeight, pixelHeight);
+                    maximumPlayerPixelHeight = Mathf.Max(maximumPlayerPixelHeight, pixelHeight);
+                }
+
+                Vector3 viewportCenter = broadcastCameraComponent.WorldToViewportPoint(
+                    player.transform.position + Vector3.up * 1.0f);
+                string pixelHeightText = pixelHeight < 0f ? "n/a" : pixelHeight.ToString("F1");
+                string rectWidthText = hasViewportRect
+                    ? (viewportRect.width * Screen.width).ToString("F1") : "n/a";
+                string rectHeightText = hasViewportRect
+                    ? (viewportRect.height * Screen.height).ToString("F1") : "n/a";
+
+                playerDetails.Add("[TF3D][PLAYER] " +
+                    (player.IsHome ? "HOME" : "AWAY") + "#" +
+                    player.ShirtNumber.ToString("00") +
+                    " pos=" + player.transform.position.ToString("F1") +
+                    " viewport=" + viewportCenter.ToString("F3") +
+                    " heightPx=" + pixelHeightText +
+                    " visualScale=" + player.VisualScale.ToString("F2") +
+                    " boundsPx=" + rectWidthText + "x" + rectHeightText +
+                    " renderers=" + visibleRendererCount + "/" + enabledRendererCount +
+                    " frustum=" + insideFrustum +
+                    " fullyOnScreen=" + fullyOnScreen);
             }
         }
 
@@ -1362,13 +1517,21 @@ namespace TacticForge.Unity3D
         private float nextVisualScaleUpdate;
         private float gaitPhase;
 
-        private const float TargetPlayerHeightPixels = 22f;
-        private const float MinPlayerVisualScale = 1.0f;
-        private const float MaxPlayerVisualScale = 1.85f;
+        private const float TargetPlayerHeightPixels = 20f;
+        private const float MinPlayerVisualScale = 0.65f;
+        private const float MaxPlayerVisualScale = 3.8f;
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
         public Vector3 HomePosition { get { return homePosition; } }
+        public bool HasVisualModel
+        {
+            get { return visualRoot != null && visualRoot.gameObject.activeInHierarchy; }
+        }
+        public float VisualScale
+        {
+            get { return visualRoot != null ? visualRoot.localScale.y : 0f; }
+        }
 
         public void Configure(Vector3 startPosition, bool isHome, int shirtNumber, float speed)
         {
@@ -1382,6 +1545,11 @@ namespace TacticForge.Unity3D
         public void ConfigureVisualRoot(Transform modelRoot)
         {
             visualRoot = modelRoot;
+        }
+
+        public void ConfigureCamera(Camera camera)
+        {
+            playerCamera = camera;
         }
 
         public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
@@ -1398,32 +1566,37 @@ namespace TacticForge.Unity3D
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
         }
 
+        public float GetProjectedHeightPixels(Camera camera)
+        {
+            if (visualRoot == null || camera == null)
+                return -1f;
+
+            Vector3 feetWorld = visualRoot.TransformPoint(new Vector3(0f, 0.02f, 0f));
+            Vector3 headWorld = visualRoot.TransformPoint(new Vector3(0f, 2.16f, 0f));
+            Vector3 feetScreen = camera.WorldToScreenPoint(feetWorld);
+            Vector3 headScreen = camera.WorldToScreenPoint(headWorld);
+
+            if (feetScreen.z <= camera.nearClipPlane ||
+                headScreen.z <= camera.nearClipPlane)
+                return -1f;
+
+            return Vector2.Distance(
+                new Vector2(feetScreen.x, feetScreen.y),
+                new Vector2(headScreen.x, headScreen.y));
+        }
+
         private void UpdateScreenSpaceVisualScale()
         {
-            if (visualRoot == null || Time.time < nextVisualScaleUpdate)
+            if (visualRoot == null || playerCamera == null ||
+                Time.time < nextVisualScaleUpdate)
                 return;
 
             nextVisualScaleUpdate = Time.time + 0.20f;
-            if (playerCamera == null)
-                playerCamera = Camera.main;
-            if (playerCamera == null)
-                return;
-
             float currentScale = Mathf.Max(0.01f, visualRoot.localScale.y);
-            Vector3 feetWorld = visualRoot.TransformPoint(new Vector3(0f, 0.02f, 0f));
-            Vector3 headWorld = visualRoot.TransformPoint(new Vector3(0f, 2.16f, 0f));
-            Vector3 feetScreen = playerCamera.WorldToScreenPoint(feetWorld);
-            Vector3 headScreen = playerCamera.WorldToScreenPoint(headWorld);
-
-            if (feetScreen.z <= playerCamera.nearClipPlane ||
-                headScreen.z <= playerCamera.nearClipPlane)
+            float currentPixelHeight = GetProjectedHeightPixels(playerCamera);
+            if (currentPixelHeight <= 0f)
                 return;
 
-            // Use 2D screen distance rather than only the Y component. This also
-            // works when Android records a landscape Unity frame inside a portrait video.
-            float currentPixelHeight = Vector2.Distance(
-                new Vector2(feetScreen.x, feetScreen.y),
-                new Vector2(headScreen.x, headScreen.y));
             float basePixelHeight = currentPixelHeight / currentScale;
             if (basePixelHeight < 0.1f)
                 return;
