@@ -2897,7 +2897,7 @@ namespace TacticForge.Unity3D
             return plan;
         }
 
-        private static PrototypeFootballDecisionContext BuildBallCarrierDecisionContext(
+        private PrototypeFootballDecisionContext BuildBallCarrierDecisionContext(
             PrototypeFootballerAgent owner,
             List<PrototypeFootballerAgent> team,
             List<PrototypeFootballerAgent> opponents,
@@ -3539,120 +3539,221 @@ namespace TacticForge.Unity3D
 
         private IEnumerator PlayNextPass()
         {
+            if (passInProgress || ballOwner == null)
+                yield break;
+
             passInProgress = true;
             SetBallKinematic(true);
             List<PrototypeFootballerAgent> team = homePossession ? homeTeam : awayTeam;
             List<PrototypeFootballerAgent> opponents = homePossession ? awayTeam : homeTeam;
-            int direction = homePossession ? 1 : -1;
+            bool attackingHome = homePossession;
+            int direction = attackingHome ? 1 : -1;
             PrototypeFootballerAgent passer = ballOwner;
-            if (passer == null)
-                passer = homePossession ? homeTeam[6] : awayTeam[6];
 
-            // Select from every outfield role, not just the front six. Prefer
-            // forward options with usable separation, while penalizing crowded lanes.
-            PrototypeFootballerAgent receiver = SelectPassReceiver(
-                team, opponents, passer, direction);
-            if (receiver == null || receiver == passer)
+            PrototypeFootballDecisionContext context =
+                BuildBallCarrierDecisionContext(
+                    passer, team, opponents, attackingHome,
+                    matchSeconds / 60f, ball.position, observedBallVelocity);
+            PrototypeFootballDecision decision =
+                PrototypeFootballerDecisionEngine.Decide(context);
+
+            // The ball carrier now obeys the evaluated decision model. A shot,
+            // dribble or shield action is no longer forced into an automatic pass.
+            if (decision.Action == PrototypeFootballAction.Shoot)
             {
+                ballOwner = null;
                 passInProgress = false;
-                nextPassTime = Time.time + 0.75f;
+                lastActionLabel = "SHOT SELECTED BY PLAYER AI";
+                yield return StartCoroutine(AttemptShot(passer, direction));
+                nextPassTime = Time.time + 1.1f;
                 yield break;
             }
-            ballOwner = null;
 
-            int previousPattern = attackPatternIndex;
-            do
+            if (decision.Action == PrototypeFootballAction.Dribble)
             {
-                attackPatternIndex = Random.Range(0, 7);
-            }
-            while (attackPatternIndex == previousPattern);
-
-            Vector3 receiverTarget = receiver.transform.position;
-            if (attackPatternIndex == 0)
-            {
-                receiverTarget.x = Mathf.Clamp(receiverTarget.x * -0.85f, -27f, 27f); // diagonal switch
-            }
-            else if (attackPatternIndex == 1)
-            {
-                receiverTarget.z += direction * 10f; // through-ball run
-            }
-            else if (attackPatternIndex == 2)
-            {
-                receiverTarget.x = Mathf.Clamp(receiverTarget.x +
-                    (receiverTarget.x >= 0f ? -6f : 6f), -29f, 29f); // inside run
-            }
-            else if (attackPatternIndex == 3)
-            {
-                receiverTarget.z += direction * 3f; // short combination
-            }
-            else if (attackPatternIndex == 4)
-            {
-                float wideSide = receiverTarget.x >= 0f ? 1f : -1f;
-                receiverTarget.x = Mathf.Clamp(receiverTarget.x + wideSide * 11f, -30f, 30f);
-                receiverTarget.z += direction * 4f; // overlap
-            }
-            else if (attackPatternIndex == 5)
-            {
-                receiverTarget.x = Mathf.Clamp(receiverTarget.x +
-                    Random.Range(-5f, 5f), -29f, 29f);
-                receiverTarget.z += direction * 12f; // quick counter
-            }
-            else
-            {
-                receiverTarget.x = Mathf.Lerp(receiverTarget.x, 0f, 0.28f);
-                receiverTarget.z -= direction * 2f; // cutback into the central lane
+                Vector3 carryTarget = decision.TargetPosition;
+                carryTarget.x = Mathf.Clamp(carryTarget.x, -30f, 30f);
+                carryTarget.z = Mathf.Clamp(carryTarget.z, -47f, 47f);
+                carryTarget.y = passer.transform.position.y;
+                passer.SetTarget(carryTarget);
+                passer.SetFacingDirection(carryTarget - passer.transform.position);
+                UpdateTacticalMovement();
+                lastActionLabel = "CARRY INTO SPACE";
+                nextPassTime = Time.time + 0.75f;
+                passInProgress = false;
+                yield break;
             }
 
-            // Every pattern carries the attack forward; pattern-specific movement adds variety.
-            receiverTarget.z = Mathf.Clamp(receiverTarget.z + direction * 5.5f, -47f, 47f);
+            if (decision.Action == PrototypeFootballAction.ShieldBall ||
+                decision.Action == PrototypeFootballAction.HoldPosition)
+            {
+                passer.SetTarget(passer.transform.position);
+                passer.SetFacingDirection(Vector3.forward * direction);
+                UpdateTacticalMovement();
+                lastActionLabel = "SHIELD AND WAIT FOR SUPPORT";
+                nextPassTime = Time.time + 0.85f;
+                passInProgress = false;
+                yield break;
+            }
 
+            PrototypeFootballerAgent receiver = FindTeamPlayerById(
+                team, decision.TargetPlayerId);
+            bool isCross = decision.Action == PrototypeFootballAction.Cross ||
+                decision.Action == PrototypeFootballAction.Cutback;
+            Vector3 receiverTarget = decision.TargetPosition;
+
+            if (isCross || receiver == null || receiver == passer)
+            {
+                receiver = FindBestReceiverForPoint(
+                    team, opponents, passer, decision.TargetPosition);
+                if (receiver != null && !isCross)
+                    receiverTarget = receiver.transform.position;
+            }
+
+            if (receiver == null || receiver == passer)
+            {
+                passer.SetTarget(passer.transform.position);
+                lastActionLabel = "NO SAFE PASS — KEEP POSSESSION";
+                nextPassTime = Time.time + 0.8f;
+                passInProgress = false;
+                yield break;
+            }
+
+            bool receiverOnside = true;
+            for (int i = 0; i < context.Teammates.Length; i++)
+            {
+                if (context.Teammates[i].PlayerId == receiver.ShirtNumber)
+                {
+                    receiverOnside = context.Teammates[i].IsOnside;
+                    break;
+                }
+            }
+
+            if (!receiverOnside)
+            {
+                Vector3 safePoint = receiver.transform.position -
+                    Vector3.forward * direction * 3f;
+                receiver = FindBestReceiverForPoint(
+                    team, opponents, passer, safePoint);
+                if (receiver == null)
+                {
+                    lastActionLabel = "OFFSIDE PASS AVOIDED";
+                    nextPassTime = Time.time + 0.65f;
+                    passInProgress = false;
+                    yield break;
+                }
+                receiverTarget = receiver.transform.position;
+            }
+
+            receiverTarget.x = Mathf.Clamp(receiverTarget.x, -31f, 31f);
+            receiverTarget.z = Mathf.Clamp(receiverTarget.z, -49f, 49f);
+            receiverTarget.y = 0f;
+
+            // Through balls lead a runner by current velocity. Normal passes use a
+            // smaller lead; crosses and cutbacks target a scored receiving zone.
+            if (decision.Action == PrototypeFootballAction.ThroughPass)
+            {
+                receiverTarget += receiver.CurrentVelocity * 0.20f;
+                receiverTarget.z += direction * 1.3f;
+            }
+            else if (decision.Action == PrototypeFootballAction.Pass ||
+                     decision.Action == PrototypeFootballAction.SwitchPlay)
+            {
+                receiverTarget += receiver.CurrentVelocity * 0.12f;
+            }
+
+            Vector3 receiverFacing =
+                decision.Action == PrototypeFootballAction.Cross ||
+                decision.Action == PrototypeFootballAction.Cutback
+                    ? Vector3.forward * direction
+                    : receiverTarget - receiver.transform.position;
             receiver.SetTarget(receiverTarget);
-            receiver.SetFacingDirection(Vector3.forward * direction);
+            receiver.SetFacingDirection(receiverFacing);
             intendedReceiver = receiver;
+            ballOwner = null;
             UpdateTacticalMovement();
-            // Set the passer's look direction after support-run targets are assigned,
-            // because SetTarget intentionally returns an agent to travel-facing mode.
+
             passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
-            Vector3 start = BallPositionFor(passer);
-            Vector3 end = receiverTarget + receiver.FacingDirection * 0.45f + Vector3.up * BallRadius;
+            Vector3 startPosition = BallPositionFor(passer);
+            Vector3 endPosition = receiverTarget +
+                receiverFacing.normalized * 0.25f + Vector3.up * BallRadius;
+            float distance = Vector3.Distance(startPosition, endPosition);
+            float passDuration = Mathf.Clamp(distance / 15.5f, 0.48f, 1.35f);
+            float arcHeight = 0.42f;
+            if (decision.Action == PrototypeFootballAction.ThroughPass)
+                arcHeight = 0.62f;
+            else if (decision.Action == PrototypeFootballAction.SwitchPlay)
+                arcHeight = 0.82f;
+            else if (decision.Action == PrototypeFootballAction.Cross)
+                arcHeight = 1.65f;
+            else if (decision.Action == PrototypeFootballAction.Cutback)
+                arcHeight = 0.72f;
+
             float elapsed = 0f;
-            const float passDuration = 0.9f;
             while (elapsed < passDuration)
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / passDuration);
-                ball.position = Vector3.Lerp(start, end, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 1.1f);
-                ball.Rotate(420f * Time.deltaTime, 0f, 160f * Time.deltaTime, Space.World);
+                ball.position = Vector3.Lerp(startPosition, endPosition, t) +
+                    Vector3.up * (Mathf.Sin(t * Mathf.PI) * arcHeight);
+                ball.Rotate(520f * Time.deltaTime, 0f, 190f * Time.deltaTime,
+                    Space.World);
+
+                PrototypeFootballerAgent interceptor =
+                    FindPassInterceptor(opponents, ball.position, receiver);
+                if (interceptor != null)
+                {
+                    SetBallKinematic(true);
+                    ballOwner = interceptor;
+                    intendedReceiver = null;
+                    looseBall = false;
+                    homePossession = !attackingHome;
+                    ball.position = BallPositionFor(interceptor);
+                    passesInCurrentPossession = 0;
+                    lastActionLabel = "PASS INTERCEPTED — POSSESSION WON";
+                    nextPassTime = Time.time + 0.72f;
+                    passInProgress = false;
+                    UpdateTacticalMovement();
+                    yield break;
+                }
+
                 yield return null;
             }
 
+            SetBallKinematic(true);
             ballOwner = receiver;
             intendedReceiver = null;
-            lastActionLabel = AttackPatternLabel();
+            looseBall = false;
+            ball.position = BallPositionFor(receiver);
+            receiver.SetFacingDirection(Vector3.forward * direction);
             passesInCurrentPossession++;
-            if (ShouldAttemptShot(receiverTarget, direction))
+
+            switch (decision.Action)
             {
-                yield return StartCoroutine(AttemptShot(receiver, direction));
-                passInProgress = false;
-                yield break;
+                case PrototypeFootballAction.ThroughPass:
+                    lastActionLabel = "THROUGH BALL";
+                    break;
+                case PrototypeFootballAction.SwitchPlay:
+                    lastActionLabel = "SWITCH OF PLAY";
+                    break;
+                case PrototypeFootballAction.Cross:
+                    lastActionLabel = "CROSS";
+                    break;
+                case PrototypeFootballAction.Cutback:
+                    lastActionLabel = "CUTBACK";
+                    break;
+                default:
+                    lastActionLabel = "PASS — " + decision.Reason;
+                    break;
             }
 
-            if (passesInCurrentPossession >= possessionPassLimit)
-            {
-                // Change possession to a real player on the opposing team, never to the previous receiver.
-                homePossession = !homePossession;
-                List<PrototypeFootballerAgent> newTeam = homePossession ? homeTeam : awayTeam;
-                ballOwner = FindNearestPlayer(newTeam, ball.position);
-                ballOwner.SetFacingDirection(Vector3.forward * (homePossession ? 1f : -1f));
-                ball.position = BallPositionFor(ballOwner);
-                passesInCurrentPossession = 0;
-                possessionPassLimit = Random.Range(3, 6);
-                lastActionLabel = "POSSESSION TURNOVER";
-                ResetTeamShape(homePossession ? awayTeam : homeTeam);
-            }
-            nextPassTime = Time.time + Random.Range(2.2f, 3.8f);
+            // Possession is not switched by a pass counter anymore. It changes only
+            // after an interception, genuine loose-ball recovery or shot outcome.
+            nextPassTime = Time.time + 0.72f;
             passInProgress = false;
+            UpdateTacticalMovement();
         }
+
     }
 
     public sealed class PrototypeFootballerAgent : MonoBehaviour
