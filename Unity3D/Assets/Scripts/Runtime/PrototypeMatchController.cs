@@ -1917,8 +1917,7 @@ namespace TacticForge.Unity3D
             // Destroy pass; gameplay collision remains on the separate root capsule.
 
             anatomicalFootballerModelsBuilt++;
-            Debug.Log("[TF3D][MODEL] Anatomical player #" + agent.ShirtNumber +
-                (agent.IsHome ? " HOME" : " AWAY") + " passed: " +
+            Debug.Log("[TF3D][MODEL] Anatomical player visual passed: " +
                 renderers.Length + " visual parts and " + footballerMeshCache.Count +
                 " shared mesh shapes. Validated " + anatomicalFootballerModelsBuilt +
                 "/22 models so far. Gameplay root and colliders remain separate.");
