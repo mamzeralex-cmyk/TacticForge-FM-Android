@@ -597,38 +597,44 @@ namespace TacticForge.Unity3D
         {
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
-            // Keep the full-body silhouette readable in the distant broadcast view,
-            // but do not scale every primitive into an oversized, overlapping giant.
-            // Pitch spacing and broadcast-camera framing remain unchanged.
-            root.transform.localScale = new Vector3(1.20f, 1.20f, 1.20f);
+            // Keep the gameplay root at real world scale. Only the visual child is
+            // resized to a screen-space target so player spacing and movement stay real.
+            root.transform.localScale = Vector3.one;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 4.5f + (number % 3) * 0.25f);
 
+            GameObject visualRoot = new GameObject("Player Visual Model");
+            visualRoot.transform.SetParent(root.transform, false);
+            visualRoot.transform.localPosition = Vector3.zero;
+            visualRoot.transform.localRotation = Quaternion.identity;
+            visualRoot.transform.localScale = Vector3.one;
+            agent.ConfigureVisualRoot(visualRoot.transform);
+
             // Torso is raised above the waist: it no longer covers the shorts and legs.
             GameObject torso = MakePrimitive(PrimitiveType.Capsule, "Shirt and Torso",
-                Vector3.zero, new Vector3(0.62f, 0.42f, 0.38f), shirt, root.transform);
+                Vector3.zero, new Vector3(0.62f, 0.42f, 0.38f), shirt, visualRoot.transform);
             torso.transform.localPosition = new Vector3(0f, 1.20f, 0f);
 
             GameObject neck = MakePrimitive(PrimitiveType.Capsule, "Neck",
-                Vector3.zero, new Vector3(0.16f, 0.14f, 0.16f), skinMaterial, root.transform);
+                Vector3.zero, new Vector3(0.16f, 0.14f, 0.16f), skinMaterial, visualRoot.transform);
             neck.transform.localPosition = new Vector3(0f, 1.65f, 0f);
 
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, root.transform);
+                Vector3.zero, new Vector3(0.38f, 0.42f, 0.38f), skinMaterial, visualRoot.transform);
             head.transform.localPosition = new Vector3(0f, 1.90f, 0f);
 
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
-                Vector3.zero, new Vector3(0.36f, 0.10f, 0.36f), darkMaterial, root.transform);
+                Vector3.zero, new Vector3(0.36f, 0.10f, 0.36f), darkMaterial, visualRoot.transform);
             hair.transform.localPosition = new Vector3(0f, 2.11f, -0.015f);
 
             Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
             GameObject shorts = MakePrimitive(PrimitiveType.Cube, "Football Shorts",
-                Vector3.zero, new Vector3(0.48f, 0.24f, 0.34f), shortsMaterial, root.transform);
+                Vector3.zero, new Vector3(0.48f, 0.24f, 0.34f), shortsMaterial, visualRoot.transform);
             shorts.transform.localPosition = new Vector3(0f, 0.76f, 0f);
 
             // Upper arms have kit sleeves; forearms and hands use skin colour so the
             // arm silhouette stays distinct from the shirt at broadcast distance.
-            Transform leftArmPivot = CreatePivot(root.transform, "Left Arm Pivot",
+            Transform leftArmPivot = CreatePivot(visualRoot.transform, "Left Arm Pivot",
                 new Vector3(-0.34f, 1.44f, 0f));
             leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -18f);
             MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
@@ -641,7 +647,7 @@ namespace TacticForge.Unity3D
                 new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, leftArmPivot)
                 .transform.localPosition = new Vector3(-0.09f, -0.57f, 0.02f);
 
-            Transform rightArmPivot = CreatePivot(root.transform, "Right Arm Pivot",
+            Transform rightArmPivot = CreatePivot(visualRoot.transform, "Right Arm Pivot",
                 new Vector3(0.34f, 1.44f, 0f));
             rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 18f);
             MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
@@ -655,9 +661,9 @@ namespace TacticForge.Unity3D
                 .transform.localPosition = new Vector3(0.09f, -0.57f, 0.02f);
 
             // Each leg now has separate thigh, lower leg and boot geometry.
-            Transform leftLeg = CreatePivot(root.transform, "Left Leg Pivot",
+            Transform leftLeg = CreatePivot(visualRoot.transform, "Left Leg Pivot",
                 new Vector3(-0.14f, 0.68f, 0f));
-            Transform rightLeg = CreatePivot(root.transform, "Right Leg Pivot",
+            Transform rightLeg = CreatePivot(visualRoot.transform, "Right Leg Pivot",
                 new Vector3(0.14f, 0.68f, 0f));
 
             MakePrimitive(PrimitiveType.Capsule, "Left Thigh", Vector3.zero,
@@ -1351,7 +1357,14 @@ namespace TacticForge.Unity3D
         private Transform rightLegPivot;
         private Transform leftArmPivot;
         private Transform rightArmPivot;
+        private Transform visualRoot;
+        private Camera playerCamera;
+        private float nextVisualScaleUpdate;
         private float gaitPhase;
+
+        private const float TargetPlayerHeightPixels = 22f;
+        private const float MinPlayerVisualScale = 1.0f;
+        private const float MaxPlayerVisualScale = 1.85f;
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
@@ -1364,6 +1377,11 @@ namespace TacticForge.Unity3D
             IsHome = isHome;
             ShirtNumber = shirtNumber;
             movementSpeed = speed;
+        }
+
+        public void ConfigureVisualRoot(Transform modelRoot)
+        {
+            visualRoot = modelRoot;
         }
 
         public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
@@ -1380,10 +1398,49 @@ namespace TacticForge.Unity3D
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
         }
 
+        private void UpdateScreenSpaceVisualScale()
+        {
+            if (visualRoot == null || Time.time < nextVisualScaleUpdate)
+                return;
+
+            nextVisualScaleUpdate = Time.time + 0.20f;
+            if (playerCamera == null)
+                playerCamera = Camera.main;
+            if (playerCamera == null)
+                return;
+
+            float currentScale = Mathf.Max(0.01f, visualRoot.localScale.y);
+            Vector3 feetWorld = visualRoot.TransformPoint(new Vector3(0f, 0.02f, 0f));
+            Vector3 headWorld = visualRoot.TransformPoint(new Vector3(0f, 2.16f, 0f));
+            Vector3 feetScreen = playerCamera.WorldToScreenPoint(feetWorld);
+            Vector3 headScreen = playerCamera.WorldToScreenPoint(headWorld);
+
+            if (feetScreen.z <= playerCamera.nearClipPlane ||
+                headScreen.z <= playerCamera.nearClipPlane)
+                return;
+
+            // Use 2D screen distance rather than only the Y component. This also
+            // works when Android records a landscape Unity frame inside a portrait video.
+            float currentPixelHeight = Vector2.Distance(
+                new Vector2(feetScreen.x, feetScreen.y),
+                new Vector2(headScreen.x, headScreen.y));
+            float basePixelHeight = currentPixelHeight / currentScale;
+            if (basePixelHeight < 0.1f)
+                return;
+
+            float targetScale = Mathf.Clamp(
+                TargetPlayerHeightPixels / basePixelHeight,
+                MinPlayerVisualScale, MaxPlayerVisualScale);
+            float smoothedScale = Mathf.Lerp(currentScale, targetScale, 0.45f);
+            visualRoot.localScale = Vector3.one * smoothedScale;
+        }
+
         private void Update()
         {
             transform.position = Vector3.MoveTowards(transform.position, targetPosition,
                 movementSpeed * Time.deltaTime);
+
+            UpdateScreenSpaceVisualScale();
 
             bool moving = (targetPosition - transform.position).sqrMagnitude > 0.08f;
             gaitPhase += Time.deltaTime * 10f;
