@@ -17,7 +17,7 @@ namespace TacticForge.Unity3D
         private const float GoalInsideHalfWidth = 3.66f;
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
-        private const float BallVisualPlayerHeightRatio = 0.32f;
+        private const float BallVisualPlayerHeightRatio = 0.45f;
         private const float PlayerVisualModelHeight = 2.16f;
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
@@ -45,6 +45,8 @@ namespace TacticForge.Unity3D
         private Rigidbody ballBody;
         private float ballVisualDiameter = 0.22f;
         private float nextBallVisualScaleUpdate;
+        private Vector3 previousBallVisualPosition;
+        private bool hasPreviousBallVisualPosition;
         private PhysicsMaterial ballPhysicsMaterial;
         private PhysicsMaterial goalFramePhysicsMaterial;
         private PhysicsMaterial turfPhysicsMaterial;
@@ -1526,7 +1528,7 @@ namespace TacticForge.Unity3D
             // The physics root stays at regulation scale. Only the visual child
             // inherits the screen-space footballer scale; the collider never grows.
             GameObject ballObject = new GameObject("Match Ball Physics Root");
-            ballObject.transform.position = new Vector3(0f, BallRadius * 2f, -5f);
+            ballObject.transform.position = new Vector3(0f, BallRadius, -5f);
             ball = ballObject.transform;
 
             SphereCollider sphere = ballObject.AddComponent<SphereCollider>();
@@ -1545,23 +1547,24 @@ namespace TacticForge.Unity3D
 
             ballObject.AddComponent<PrototypeBallCollisionRelay>().Initialize(this);
 
-            // Use an empty visual root attached to the physical ball. The helper
-            // MakePrimitive accepts WORLD position, so pass the parent's world position
-            // explicitly; Vector3.zero here would detach the picture from the Rigidbody.
+            // The visual is a world-space follower, not a child of the physical
+            // Rigidbody. This prevents the enlarged render ball's ground offset from
+            // rotating around the physical centre and keeps it aligned during shots.
             GameObject visualRootObject = new GameObject("Match Ball Visual Root");
-            visualRootObject.transform.SetParent(ballObject.transform, false);
-            visualRootObject.transform.localPosition = Vector3.zero;
-            visualRootObject.transform.localRotation = Quaternion.identity;
+            visualRootObject.transform.position = ball.position;
+            visualRootObject.transform.rotation = Quaternion.identity;
             visualRootObject.transform.localScale = Vector3.one;
             ballVisualRoot = visualRootObject.transform;
+            previousBallVisualPosition = ball.position;
+            hasPreviousBallVisualPosition = true;
 
             MakePrimitive(PrimitiveType.Sphere, "Match Ball Visual",
                 ballVisualRoot.position, Vector3.one, ballMaterial, ballVisualRoot);
 
-            Material spotMaterial = MakeMaterial(new Color(0.035f, 0.045f, 0.065f));
+            Material spotMaterial = MakeMaterial(new Color(0.025f, 0.032f, 0.048f));
             BuildFootballPanelMesh(ballVisualRoot, spotMaterial);
 
-            Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 32% of nearest player height. Visual mesh follows the physical root.");
+            Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 45% of nearest player height. World-space visual follows physical ball and rolls independently.");
         }
 
         private void BuildFootballPanelMesh(Transform visualParent, Material panelMaterial)
@@ -1573,7 +1576,7 @@ namespace TacticForge.Unity3D
             // combined into one mesh and sit just above the sphere surface so the
             // pattern remains visible at broadcast distance.
             const float panelSurfaceRadius = 0.507f;
-            const float panelAngularRadius = 0.255f;
+            const float panelAngularRadius = 0.315f;
             const int panelSides = 5;
             float golden = (1f + Mathf.Sqrt(5f)) * 0.5f;
 
@@ -1643,9 +1646,9 @@ namespace TacticForge.Unity3D
         private void ValidateBallVisualPhysicsSeparation()
         {
             if (ball == null || ballBody == null || ballVisualRoot == null ||
-                ballVisualRoot.parent != ball)
+                ballVisualRoot == ball || ballVisualRoot.parent != null)
                 throw new System.InvalidOperationException(
-                    "Ball requires a separate visual child and physical root.");
+                    "Ball requires an independent world-space visual follower and physical root.");
 
             SphereCollider collider = ball.GetComponent<SphereCollider>();
             Transform visibleSphere = ballVisualRoot.Find("Match Ball Visual");
@@ -1654,14 +1657,15 @@ namespace TacticForge.Unity3D
                 ball.lossyScale != Vector3.one || visibleSphere == null ||
                 visibleSphere.localScale != Vector3.one ||
                 Vector3.Distance(visibleSphere.position, ballVisualRoot.position) > 0.01f ||
-                visiblePanels == null || visiblePanels.GetComponent<MeshRenderer>() == null)
+                visiblePanels == null || visiblePanels.GetComponent<MeshRenderer>() == null ||
+                !hasPreviousBallVisualPosition)
                 throw new System.InvalidOperationException(
-                    "Ball visuals must remain attached to the physics root and include a visible panel mesh; physical radius must stay 0.11m.");
+                    "Ball visual follower, visible panel mesh or physical 0.11m radius is invalid.");
 
             Debug.Log("[TF3D][BALL] Visual/physics separation passed: collider radius=" +
                 collider.radius.ToString("0.00") + "m; rendered ball target=" +
                 (BallVisualPlayerHeightRatio * 100f).ToString("0") +
-                "% of player height; mesh scale is applied only once.");
+                "% of player height; independent world-space follower is initialized.");
         }
 
         private void UpdateBallVisualScale()
@@ -1708,8 +1712,45 @@ namespace TacticForge.Unity3D
             // The unscaled Rigidbody root, SphereCollider, goal crossing and shot math
             // continue to use a real 0.22m ball.
             ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;
-            ballVisualRoot.localPosition = new Vector3(
-                0f, ballVisualDiameter * 0.5f - BallRadius, 0f);
+        }
+
+        private void LateUpdate()
+        {
+            if (ball == null || ballVisualRoot == null)
+                return;
+
+            Vector3 currentPosition = ball.position;
+            ballVisualRoot.position = currentPosition +
+                Vector3.up * Mathf.Max(0f, ballVisualDiameter * 0.5f - BallRadius);
+
+            // During a physical shot, copy the Rigidbody's actual orientation.
+            // While the ball is attached to a player, rotate the graphic from travelled
+            // distance so the black panels visibly roll instead of staying static.
+            if (ballBody != null && !ballBody.isKinematic)
+            {
+                ballVisualRoot.rotation = ball.rotation;
+            }
+            else
+            {
+                ballVisualRoot.rotation = ball.rotation;
+                if (hasPreviousBallVisualPosition && ballOwner != null &&
+                    !passInProgress && !shotInProgress && !looseBall)
+                {
+                    Vector3 displacement = currentPosition - previousBallVisualPosition;
+                    displacement.y = 0f;
+                    float distance = displacement.magnitude;
+                    if (distance > 0.0001f && distance < 0.75f)
+                    {
+                        Vector3 rollAxis = Vector3.Cross(Vector3.up, displacement / distance);
+                        float rollDegrees = distance /
+                            Mathf.Max(0.08f, ballVisualDiameter * 0.5f) * Mathf.Rad2Deg;
+                        ballVisualRoot.Rotate(rollAxis, rollDegrees, Space.World);
+                    }
+                }
+            }
+
+            previousBallVisualPosition = currentPosition;
+            hasPreviousBallVisualPosition = true;
         }
 
         private void BuildLighting()
@@ -2229,8 +2270,10 @@ namespace TacticForge.Unity3D
 
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
         {
+            // Physical sphere centre is one true ball radius above the pitch.
+            // The enlarged render follower adds only its own visual ground offset.
             return owner.transform.position +
-                owner.FacingDirection * 0.65f + Vector3.up * 0.23f;
+                owner.FacingDirection * 0.65f + Vector3.up * BallRadius;
         }
 
         private PrototypeFootballerAgent FindNearestPlayer(List<PrototypeFootballerAgent> team, Vector3 point)
@@ -3018,7 +3061,7 @@ namespace TacticForge.Unity3D
             // because SetTarget intentionally returns an agent to travel-facing mode.
             passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
             Vector3 start = BallPositionFor(passer);
-            Vector3 end = receiverTarget + receiver.FacingDirection * 0.45f + Vector3.up * 0.23f;
+            Vector3 end = receiverTarget + receiver.FacingDirection * 0.45f + Vector3.up * BallRadius;
             float elapsed = 0f;
             const float passDuration = 0.9f;
             while (elapsed < passDuration)
