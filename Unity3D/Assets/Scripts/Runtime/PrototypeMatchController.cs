@@ -39,6 +39,7 @@ namespace TacticForge.Unity3D
         private PhysicsMaterial goalFramePhysicsMaterial;
         private PhysicsMaterial turfPhysicsMaterial;
         private PhysicsMaterial goalkeeperPhysicsMaterial;
+        private PhysicsMaterial playerPhysicsMaterial;
         private PhysicsMaterial netPhysicsMaterial;
         private bool shotInProgress;
         private bool goalAwardedForCurrentShot;
@@ -426,6 +427,15 @@ namespace TacticForge.Unity3D
             goalkeeperPhysicsMaterial.bounciness = 0.20f;
             goalkeeperPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
             goalkeeperPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Average;
+
+            // Outfield and keeper bodies have low bounce and moderate friction so
+            // shoulder-to-shoulder contacts separate players without pinballing.
+            playerPhysicsMaterial = new PhysicsMaterial("TF3D Footballer Body");
+            playerPhysicsMaterial.dynamicFriction = 0.28f;
+            playerPhysicsMaterial.staticFriction = 0.34f;
+            playerPhysicsMaterial.bounciness = 0.015f;
+            playerPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
+            playerPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Minimum;
 
             netPhysicsMaterial = new PhysicsMaterial("TF3D Goal Net Backstop");
             netPhysicsMaterial.dynamicFriction = 0.20f;
@@ -954,26 +964,30 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 6.0f + (number % 3) * 0.35f);
 
-            // Only goalkeepers need a physical body in the first collision pass.
-            // Outfield movement remains controlled by the existing tactical agent.
-            if (number == 1)
-            {
-                // A kinematic body makes this transform-driven goalkeeper a real
-                // moving physics obstacle for the dynamic shot Rigidbody.
-                Rigidbody goalkeeperRigidbody = root.AddComponent<Rigidbody>();
-                goalkeeperRigidbody.isKinematic = true;
-                goalkeeperRigidbody.useGravity = false;
-                goalkeeperRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
-                goalkeeperRigidbody.collisionDetectionMode =
-                    CollisionDetectionMode.ContinuousSpeculative;
+            // All 22 footballers use one real-scale physical capsule and a dynamic
+            // Rigidbody. The visual child can be enlarged for broadcast readability
+            // without inflating the actual collision body.
+            Rigidbody playerBody = root.AddComponent<Rigidbody>();
+            playerBody.mass = number == 1 ? 78f : 75f;
+            playerBody.useGravity = false;
+            playerBody.isKinematic = false;
+            playerBody.constraints =
+                RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
+            playerBody.interpolation = RigidbodyInterpolation.Interpolate;
+            playerBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            playerBody.linearDamping = 1.2f;
+            playerBody.angularDamping = 5.0f;
+            playerBody.solverIterations = 8;
+            playerBody.solverVelocityIterations = 2;
 
-                CapsuleCollider goalkeeperBody = root.AddComponent<CapsuleCollider>();
-                goalkeeperBody.center = new Vector3(0f, 0.98f, 0f);
-                goalkeeperBody.height = 1.92f;
-                goalkeeperBody.radius = 0.48f;
-                goalkeeperBody.direction = 1;
-                goalkeeperBody.sharedMaterial = goalkeeperPhysicsMaterial;
-            }
+            CapsuleCollider playerBodyCollider = root.AddComponent<CapsuleCollider>();
+            playerBodyCollider.center = new Vector3(0f, 0.94f, 0f);
+            playerBodyCollider.height = 1.88f;
+            playerBodyCollider.radius = number == 1 ? 0.39f : 0.34f;
+            playerBodyCollider.direction = 1;
+            playerBodyCollider.sharedMaterial =
+                number == 1 ? goalkeeperPhysicsMaterial : playerPhysicsMaterial;
+            agent.ConfigurePhysicsBody(playerBody);
 
             GameObject visualRoot = new GameObject("Player Visual Model");
             visualRoot.transform.SetParent(root.transform, false);
@@ -1584,7 +1598,8 @@ namespace TacticForge.Unity3D
 
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
         {
-            return owner.transform.position + owner.transform.forward * 0.65f + Vector3.up * 0.23f;
+            return owner.transform.position +
+                owner.FacingDirection * 0.65f + Vector3.up * 0.23f;
         }
 
         private PrototypeFootballerAgent FindNearestPlayer(List<PrototypeFootballerAgent> team, Vector3 point)
@@ -2239,7 +2254,7 @@ namespace TacticForge.Unity3D
                 ResetTeamShape(awayTeam);
 
                 ballOwner = homePossession ? homeTeam[9] : awayTeam[9];
-                ballOwner.transform.position = Vector3.zero;
+                ballOwner.TeleportTo(Vector3.zero);
                 ballOwner.SetTarget(Vector3.zero);
                 ballOwner.SetFacingDirection(Vector3.forward *
                     (homePossession ? 1f : -1f));
@@ -2372,7 +2387,7 @@ namespace TacticForge.Unity3D
             // because SetTarget intentionally returns an agent to travel-facing mode.
             passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
             Vector3 start = BallPositionFor(passer);
-            Vector3 end = receiverTarget + receiver.transform.forward * 0.45f + Vector3.up * 0.23f;
+            Vector3 end = receiverTarget + receiver.FacingDirection * 0.45f + Vector3.up * 0.23f;
             float elapsed = 0f;
             const float passDuration = 0.9f;
             while (elapsed < passDuration)
@@ -2418,6 +2433,7 @@ namespace TacticForge.Unity3D
         private Vector3 homePosition;
         private Vector3 targetPosition;
         private float movementSpeed;
+        private Rigidbody physicsBody;
         private Transform leftLegPivot;
         private Transform rightLegPivot;
         private Transform leftArmPivot;
@@ -2460,6 +2476,13 @@ namespace TacticForge.Unity3D
         public float GoalkeeperHandling { get; private set; }
         public float GoalkeeperJump { get; private set; }
         public Vector3 HomePosition { get { return homePosition; } }
+        public Vector3 FacingDirection
+        {
+            get
+            {
+                return visualRoot != null ? visualRoot.forward : facingDirection;
+            }
+        }
         public bool HasVisualModel
         {
             get { return visualRoot != null && visualRoot.gameObject.activeInHierarchy; }
@@ -2477,7 +2500,6 @@ namespace TacticForge.Unity3D
             ShirtNumber = shirtNumber;
             movementSpeed = speed;
             facingDirection = isHome ? Vector3.forward : Vector3.back;
-            transform.rotation = Quaternion.LookRotation(facingDirection, Vector3.up);
             movementVelocity = Vector3.zero;
             hasExplicitFacingDirection = false;
 
@@ -2499,9 +2521,35 @@ namespace TacticForge.Unity3D
             }
         }
 
+        public void ConfigurePhysicsBody(Rigidbody body)
+        {
+            physicsBody = body;
+        }
+
+        public void TeleportTo(Vector3 worldPosition)
+        {
+            worldPosition.y = homePosition.y;
+            if (physicsBody != null)
+            {
+                physicsBody.position = worldPosition;
+                physicsBody.linearVelocity = Vector3.zero;
+                physicsBody.angularVelocity = Vector3.zero;
+                physicsBody.WakeUp();
+            }
+            else
+            {
+                transform.position = worldPosition;
+            }
+
+            movementVelocity = Vector3.zero;
+        }
+
         public void ConfigureVisualRoot(Transform modelRoot)
         {
             visualRoot = modelRoot;
+            if (visualRoot != null)
+                visualRoot.localRotation = Quaternion.LookRotation(
+                    facingDirection, Vector3.up);
         }
 
         public void ConfigureCamera(Camera camera)
@@ -2558,8 +2606,9 @@ namespace TacticForge.Unity3D
             goalkeeperDiveStartedAt = Time.time;
             goalkeeperDiveDuration = Mathf.Max(0.25f, duration);
             float worldDiveDirection = Mathf.Clamp(horizontalDirection, -1f, 1f);
-            float localDiveDirection =
-                Vector3.Dot(transform.right, Vector3.right * worldDiveDirection);
+            float localDiveDirection = Vector3.Dot(
+                visualRoot.InverseTransformDirection(Vector3.right * worldDiveDirection),
+                Vector3.right);
             goalkeeperDiveDirection = Mathf.Abs(localDiveDirection) > 0.05f
                 ? Mathf.Sign(localDiveDirection) : worldDiveDirection;
             goalkeeperDiveReach = Mathf.Clamp(reach, 0.7f, 2.0f);
@@ -2656,13 +2705,16 @@ namespace TacticForge.Unity3D
             visualRoot.localScale = Vector3.one * smoothedScale;
         }
 
-        private void Update()
+        private void FixedUpdate()
         {
-            float deltaTime = Time.deltaTime;
+            if (physicsBody == null)
+                return;
+
+            float deltaTime = Time.fixedDeltaTime;
             if (deltaTime <= 0f)
                 return;
 
-            Vector3 toTarget = targetPosition - transform.position;
+            Vector3 toTarget = targetPosition - physicsBody.position;
             toTarget.y = 0f;
             float remainingDistance = toTarget.magnitude;
 
@@ -2677,38 +2729,43 @@ namespace TacticForge.Unity3D
                 desiredVelocity = travelDirection * desiredSpeed;
             }
 
-            float currentSpeed = movementVelocity.magnitude;
+            Vector3 currentVelocity = physicsBody.linearVelocity;
+            currentVelocity.y = 0f;
+            float currentSpeed = currentVelocity.magnitude;
             float directionAlignment = 1f;
             if (currentSpeed > 0.15f && desiredVelocity.sqrMagnitude > 0.02f)
                 directionAlignment = Vector3.Dot(
-                    movementVelocity.normalized, desiredVelocity.normalized);
+                    currentVelocity.normalized, desiredVelocity.normalized);
 
-            // Accelerate into runs, but brake before the target and when a new
-            // movement command requires a meaningful change of direction.
+            // A dynamic Rigidbody is accelerated toward the tactical target with
+            // velocity-change forces. The PhysX solver still resolves body contacts,
+            // so players can shoulder-bump, block and separate instead of teleporting.
             bool braking = desiredVelocity.magnitude < currentSpeed - 0.05f ||
                 directionAlignment < 0.35f ||
                 desiredVelocity.sqrMagnitude < 0.0025f;
             float response = braking
                 ? MovementBrakeDeceleration
                 : MovementAcceleration;
-            movementVelocity = Vector3.MoveTowards(
-                movementVelocity, desiredVelocity, response * deltaTime);
+            Vector3 nextVelocity = Vector3.MoveTowards(
+                currentVelocity, desiredVelocity, response * deltaTime);
+            Vector3 velocityChange = nextVelocity - currentVelocity;
+            if (velocityChange.sqrMagnitude > 0.0001f)
+                physicsBody.AddForce(velocityChange, ForceMode.VelocityChange);
 
-            Vector3 nextPosition = transform.position + movementVelocity * deltaTime;
-            if (remainingDistance > 0.001f &&
-                remainingDistance < 0.35f &&
-                Vector3.Dot(targetPosition - nextPosition, toTarget) < 0f)
+            movementVelocity = currentVelocity;
+        }
+
+        private void Update()
+        {
+            float deltaTime = Time.deltaTime;
+            if (deltaTime <= 0f)
+                return;
+
+            if (physicsBody != null)
             {
-                nextPosition = targetPosition;
-                movementVelocity = Vector3.zero;
+                Vector3 bodyVelocity = physicsBody.linearVelocity;
+                movementVelocity = new Vector3(bodyVelocity.x, 0f, bodyVelocity.z);
             }
-            else if (remainingDistance <= PlayerStoppingDistance &&
-                movementVelocity.sqrMagnitude < 0.04f)
-            {
-                nextPosition = targetPosition;
-                movementVelocity = Vector3.zero;
-            }
-            transform.position = nextPosition;
 
             float normalizedSpeed = Mathf.Clamp01(
                 movementVelocity.magnitude / Mathf.Max(0.1f, movementSpeed));
@@ -2720,21 +2777,24 @@ namespace TacticForge.Unity3D
                 ? facingDirection
                 : (movementVelocity.sqrMagnitude > 0.04f
                     ? movementVelocity.normalized
-                    : transform.forward);
+                    : FacingDirection);
             facing.y = 0f;
-            if (facing.sqrMagnitude > 0.001f)
+            if (facing.sqrMagnitude > 0.001f && visualRoot != null &&
+                !goalkeeperDiveActive)
             {
                 Quaternion desiredRotation = Quaternion.LookRotation(
                     facing.normalized, Vector3.up);
                 float turnRate = Mathf.Lerp(
                     WalkTurnRate, RunTurnRate, normalizedSpeed);
-                transform.rotation = Quaternion.RotateTowards(
-                    transform.rotation, desiredRotation, turnRate * deltaTime);
+                visualRoot.localRotation = Quaternion.RotateTowards(
+                    visualRoot.localRotation, desiredRotation, turnRate * deltaTime);
             }
 
             UpdateScreenSpaceVisualScale();
 
-            Vector3 localVelocity = transform.InverseTransformDirection(movementVelocity);
+            Vector3 localVelocity = visualRoot != null
+                ? visualRoot.InverseTransformDirection(movementVelocity)
+                : movementVelocity;
             float forwardTravel = Mathf.Clamp(
                 localVelocity.z / Mathf.Max(0.1f, movementSpeed), -1f, 1f);
             float lateralTravel = Mathf.Clamp(
