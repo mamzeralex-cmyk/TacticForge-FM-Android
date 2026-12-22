@@ -17,7 +17,7 @@ namespace TacticForge.Unity3D
         private const float GoalInsideHalfWidth = 3.66f;
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
-        private const float BallVisualPlayerHeightRatio = 0.28f;
+        private const float BallVisualPlayerHeightRatio = 0.32f;
         private const float PlayerVisualModelHeight = 2.16f;
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
@@ -1545,8 +1545,9 @@ namespace TacticForge.Unity3D
 
             ballObject.AddComponent<PrototypeBallCollisionRelay>().Initialize(this);
 
-            // Use an empty visual root. The sphere mesh itself stays at unit scale,
-            // so its diameter is controlled exactly once by UpdateBallVisualScale().
+            // Use an empty visual root attached to the physical ball. The helper
+            // MakePrimitive accepts WORLD position, so pass the parent's world position
+            // explicitly; Vector3.zero here would detach the picture from the Rigidbody.
             GameObject visualRootObject = new GameObject("Match Ball Visual Root");
             visualRootObject.transform.SetParent(ballObject.transform, false);
             visualRootObject.transform.localPosition = Vector3.zero;
@@ -1555,20 +1556,88 @@ namespace TacticForge.Unity3D
             ballVisualRoot = visualRootObject.transform;
 
             MakePrimitive(PrimitiveType.Sphere, "Match Ball Visual",
-                Vector3.zero, Vector3.one, ballMaterial, ballVisualRoot);
+                ballVisualRoot.position, Vector3.one, ballMaterial, ballVisualRoot);
 
-            Material spotMaterial = MakeMaterial(new Color(0.08f, 0.09f, 0.11f));
-            for (int i = 0; i < 5; i++)
+            Material spotMaterial = MakeMaterial(new Color(0.035f, 0.045f, 0.065f));
+            BuildFootballPanelMesh(ballVisualRoot, spotMaterial);
+
+            Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 32% of nearest player height. Visual mesh follows the physical root.");
+        }
+
+        private void BuildFootballPanelMesh(Transform visualParent, Material panelMaterial)
+        {
+            if (visualParent == null || panelMaterial == null)
+                throw new System.ArgumentNullException("Football panel parent/material");
+
+            // Twelve raised pentagonal panels emulate a classic match ball. They are
+            // combined into one mesh and sit just above the sphere surface so the
+            // pattern remains visible at broadcast distance.
+            const float panelSurfaceRadius = 0.507f;
+            const float panelAngularRadius = 0.255f;
+            const int panelSides = 5;
+            float golden = (1f + Mathf.Sqrt(5f)) * 0.5f;
+
+            Vector3[] directions =
             {
-                float angle = i * Mathf.PI * 2f / 5f;
-                GameObject spot = MakePrimitive(PrimitiveType.Sphere, "Ball Pattern",
-                    Vector3.zero,
-                    new Vector3(0.09f, 0.05f, 0.09f), spotMaterial, ballVisualRoot);
-                spot.transform.localPosition = new Vector3(
-                    Mathf.Cos(angle) * 0.42f, 0.18f, Mathf.Sin(angle) * 0.42f);
+                new Vector3(0f, 1f, golden), new Vector3(0f, -1f, golden),
+                new Vector3(0f, 1f, -golden), new Vector3(0f, -1f, -golden),
+                new Vector3(1f, golden, 0f), new Vector3(-1f, golden, 0f),
+                new Vector3(1f, -golden, 0f), new Vector3(-1f, -golden, 0f),
+                new Vector3(golden, 0f, 1f), new Vector3(-golden, 0f, 1f),
+                new Vector3(golden, 0f, -1f), new Vector3(-golden, 0f, -1f)
+            };
+
+            List<Vector3> vertices = new List<Vector3>(directions.Length * (panelSides + 1));
+            List<int> triangles = new List<int>(directions.Length * panelSides * 3);
+            for (int panel = 0; panel < directions.Length; panel++)
+            {
+                Vector3 normal = directions[panel].normalized;
+                Vector3 reference = Mathf.Abs(Vector3.Dot(normal, Vector3.up)) > 0.92f
+                    ? Vector3.forward : Vector3.up;
+                Vector3 tangent = Vector3.Cross(reference, normal).normalized;
+                Vector3 bitangent = Vector3.Cross(normal, tangent).normalized;
+
+                int first = vertices.Count;
+                vertices.Add(normal * (panelSurfaceRadius + 0.0015f));
+                for (int vertex = 0; vertex < panelSides; vertex++)
+                {
+                    float angle = (vertex / (float)panelSides) * Mathf.PI * 2f;
+                    Vector3 around = tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle);
+                    Vector3 panelDirection =
+                        (normal * Mathf.Cos(panelAngularRadius) +
+                         around * Mathf.Sin(panelAngularRadius)).normalized;
+                    vertices.Add(panelDirection * (panelSurfaceRadius + 0.0015f));
+                }
+
+                for (int vertex = 0; vertex < panelSides; vertex++)
+                {
+                    triangles.Add(first);
+                    triangles.Add(first + 1 + vertex);
+                    triangles.Add(first + 1 + ((vertex + 1) % panelSides));
+                }
             }
 
-            Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 28% of the nearest player height with one scale transform.");
+            Mesh mesh = new Mesh();
+            mesh.name = "Classic Football Pentagonal Panels";
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject pattern = new GameObject("Ball Pentagonal Panel Mesh");
+            pattern.transform.SetParent(visualParent, false);
+            pattern.transform.localPosition = Vector3.zero;
+            pattern.transform.localRotation = Quaternion.identity;
+            pattern.transform.localScale = Vector3.one;
+            MeshFilter filter = pattern.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer renderer = pattern.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = panelMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            mesh.UploadMeshData(true);
         }
 
         private void ValidateBallVisualPhysicsSeparation()
@@ -1580,11 +1649,14 @@ namespace TacticForge.Unity3D
 
             SphereCollider collider = ball.GetComponent<SphereCollider>();
             Transform visibleSphere = ballVisualRoot.Find("Match Ball Visual");
+            Transform visiblePanels = ballVisualRoot.Find("Ball Pentagonal Panel Mesh");
             if (collider == null || Mathf.Abs(collider.radius - BallRadius) > 0.0001f ||
                 ball.lossyScale != Vector3.one || visibleSphere == null ||
-                visibleSphere.localScale != Vector3.one)
+                visibleSphere.localScale != Vector3.one ||
+                Vector3.Distance(visibleSphere.position, ballVisualRoot.position) > 0.01f ||
+                visiblePanels == null || visiblePanels.GetComponent<MeshRenderer>() == null)
                 throw new System.InvalidOperationException(
-                    "Ball physics must remain at radius 0.11m and the visible sphere must have unit local scale.");
+                    "Ball visuals must remain attached to the physics root and include a visible panel mesh; physical radius must stay 0.11m.");
 
             Debug.Log("[TF3D][BALL] Visual/physics separation passed: collider radius=" +
                 collider.radius.ToString("0.00") + "m; rendered ball target=" +
@@ -1636,6 +1708,8 @@ namespace TacticForge.Unity3D
             // The unscaled Rigidbody root, SphereCollider, goal crossing and shot math
             // continue to use a real 0.22m ball.
             ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;
+            ballVisualRoot.localPosition = new Vector3(
+                0f, ballVisualDiameter * 0.5f - BallRadius, 0f);
         }
 
         private void BuildLighting()
