@@ -17,6 +17,8 @@ namespace TacticForge.Unity3D
         private const float GoalInsideHalfWidth = 3.66f;
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
+        private const float BallVisualPlayerHeightRatio = 0.28f;
+        private const float PlayerVisualModelHeight = 2.16f;
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
@@ -41,7 +43,7 @@ namespace TacticForge.Unity3D
         private Transform ball;
         private Transform ballVisualRoot;
         private Rigidbody ballBody;
-        private float ballVisualScaleMultiplier = 1f;
+        private float ballVisualDiameter = 1f;
         private float nextBallVisualScaleUpdate;
         private PhysicsMaterial ballPhysicsMaterial;
         private PhysicsMaterial goalFramePhysicsMaterial;
@@ -1464,10 +1466,17 @@ namespace TacticForge.Unity3D
 
             ballObject.AddComponent<PrototypeBallCollisionRelay>().Initialize(this);
 
-            GameObject visualObject = MakePrimitive(PrimitiveType.Sphere, "Match Ball Visual",
-                Vector3.zero, Vector3.one * (BallRadius * 2f), ballMaterial, ballObject.transform);
-            ballVisualRoot = visualObject.transform;
-            ballVisualRoot.localPosition = Vector3.zero;
+            // Use an empty visual root. The sphere mesh itself stays at unit scale,
+            // so its diameter is controlled exactly once by UpdateBallVisualScale().
+            GameObject visualRootObject = new GameObject("Match Ball Visual Root");
+            visualRootObject.transform.SetParent(ballObject.transform, false);
+            visualRootObject.transform.localPosition = Vector3.zero;
+            visualRootObject.transform.localRotation = Quaternion.identity;
+            visualRootObject.transform.localScale = Vector3.one;
+            ballVisualRoot = visualRootObject.transform;
+
+            MakePrimitive(PrimitiveType.Sphere, "Match Ball Visual",
+                Vector3.zero, Vector3.one, ballMaterial, ballVisualRoot);
 
             Material spotMaterial = MakeMaterial(new Color(0.08f, 0.09f, 0.11f));
             for (int i = 0; i < 5; i++)
@@ -1480,7 +1489,7 @@ namespace TacticForge.Unity3D
                     Mathf.Cos(angle) * 0.42f, 0.18f, Mathf.Sin(angle) * 0.42f);
             }
 
-            Debug.Log("[TF3D][BALL] Regulation physics diameter=0.22m; visible mesh is independently scaled with the nearest player.");
+            Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 28% of the nearest player height with one scale transform.");
         }
 
         private void ValidateBallVisualPhysicsSeparation()
@@ -1491,13 +1500,17 @@ namespace TacticForge.Unity3D
                     "Ball requires a separate visual child and physical root.");
 
             SphereCollider collider = ball.GetComponent<SphereCollider>();
+            Transform visibleSphere = ballVisualRoot.Find("Match Ball Visual");
             if (collider == null || Mathf.Abs(collider.radius - BallRadius) > 0.0001f ||
-                ball.lossyScale != Vector3.one)
+                ball.lossyScale != Vector3.one || visibleSphere == null ||
+                visibleSphere.localScale != Vector3.one)
                 throw new System.InvalidOperationException(
-                    "Ball physics must remain at the regulation 0.11m radius.");
+                    "Ball physics must remain at radius 0.11m and the visible sphere must have unit local scale.");
 
             Debug.Log("[TF3D][BALL] Visual/physics separation passed: collider radius=" +
-                collider.radius.ToString("0.00") + "m; visual scaling cannot alter collision size.");
+                collider.radius.ToString("0.00") + "m; rendered ball target=" +
+                (BallVisualPlayerHeightRatio * 100f).ToString("0") +
+                "% of player height; mesh scale is applied only once.");
         }
 
         private void UpdateBallVisualScale()
@@ -1534,14 +1547,16 @@ namespace TacticForge.Unity3D
             if (referencePlayer == null || referencePlayer.VisualScale <= 0f)
                 return;
 
-            float targetMultiplier = Mathf.Clamp(referencePlayer.VisualScale, 0.65f, 10f);
-            ballVisualScaleMultiplier = Mathf.Lerp(
-                ballVisualScaleMultiplier, targetMultiplier, 0.42f);
+            float playerWorldVisualHeight =
+                PlayerVisualModelHeight * Mathf.Clamp(referencePlayer.VisualScale, 0.65f, 10f);
+            float targetDiameter = playerWorldVisualHeight * BallVisualPlayerHeightRatio;
+            ballVisualDiameter = Mathf.Lerp(ballVisualDiameter, targetDiameter, 0.42f);
 
-            // The child contains the render mesh and pattern only. The root collider,
-            // Rigidbody, goal crossing math and ball mass retain regulation dimensions.
-            float visualDiameter = BallRadius * 2f * ballVisualScaleMultiplier;
-            ballVisualRoot.localScale = Vector3.one * visualDiameter;
+            // ballVisualRoot contains unit-size mesh children. Apply the intended
+            // screen-readable diameter once, not once to the sphere and again to its parent.
+            // The unscaled Rigidbody root, SphereCollider, goal crossing and shot math
+            // continue to use a real 0.22m ball.
+            ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;
         }
 
         private void BuildLighting()
