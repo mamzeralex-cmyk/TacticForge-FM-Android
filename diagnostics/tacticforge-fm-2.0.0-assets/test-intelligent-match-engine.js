@@ -16,6 +16,12 @@ vm.runInContext(source, context, { filename: enginePath });
 const Engine = fakeWindow.TacticForgeMatchEngine && fakeWindow.TacticForgeMatchEngine.MatchEngine;
 assert.equal(typeof Engine, 'function', 'MatchEngine public constructor must remain available.');
 assert.equal(fakeWindow.TacticForgeMatchEngine.version, '0.25.0-individual-dribble-skills', 'Match engine version marker is missing.');
+assert.equal(Engine.prototype.passTargetingAIversion, '0.1.0-predictive-recipient-and-lane',
+  'Predictive pass-targeting version marker is missing.');
+assert.equal(typeof Engine.prototype.predictPlayerPosition, 'function',
+  'The match engine must predict a receiver position from measured movement.');
+assert.equal(typeof Engine.prototype.hasClearPassLane, 'function',
+  'The match engine must evaluate passing lanes over the ball flight time.');
 assert.equal(Engine.prototype.offBallAIversion, '0.33.0-coordinated-player-spacing', 'Coordinated player-spacing AI version marker is missing.');
 assert.equal(Engine.prototype.onBallAIversion, '0.11.0-wide-isolation-decisions', 'Wide-isolation decision AI version marker is missing.');
 assert.equal(Engine.prototype.attackAIversion, '0.32.0-pattern-execution-variation', 'Attacking-pattern execution version marker is missing.');
@@ -271,6 +277,67 @@ assert(Math.hypot(
 
 const passOption = engine.getBestPassOption(passer);
 assert(passOption && passOption.mate, 'The AI must find an available passing option.');
+assert(passOption.targetPoint &&
+  Number.isFinite(passOption.targetPoint.x) && Number.isFinite(passOption.targetPoint.y),
+  'A pass option must include the receiver position predicted for the ball arrival.');
+assert(Number.isFinite(passOption.flightTime) && passOption.flightTime >= 0.16,
+  'A pass option must estimate a bounded ball travel time.');
+
+const receiverForecastProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Forecast Home', 78), awayPlayers: team('Forecast Away', 74)
+});
+const movingReceiver = receiverForecastProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'ST');
+assert(movingReceiver, 'The moving-receiver forecast fixture must contain a striker.');
+movingReceiver.x = receiverForecastProbe.padX + receiverForecastProbe.pitchWidth * 0.55;
+movingReceiver.y = receiverForecastProbe.padY + receiverForecastProbe.pitchHeight * 0.55;
+movingReceiver.targetX = movingReceiver.x + 120;
+movingReceiver.targetY = movingReceiver.y - 100;
+movingReceiver._tfMoveVx = 90;
+movingReceiver._tfMoveVy = -55;
+const futureReceiverPosition = receiverForecastProbe.predictPlayerPosition(movingReceiver, 0.35);
+assert(futureReceiverPosition.x > movingReceiver.x + 15,
+  'The pass forecast must account for the receiver moving forward.');
+assert(futureReceiverPosition.y < movingReceiver.y - 8,
+  'The pass forecast must account for lateral movement, not only forward lead.');
+assert(futureReceiverPosition.x < receiverForecastProbe.padX + receiverForecastProbe.pitchWidth - 18 &&
+  futureReceiverPosition.y > receiverForecastProbe.padY + 18,
+  'Predicted receiver positions must remain inside the playing surface.');
+
+const lateralPassProbe = new Engine({
+  width: 1050, height: 500,
+  homePlayers: team('Lateral Pass Home', 78), awayPlayers: team('Lateral Pass Away', 74)
+});
+const lateralPasser = lateralPassProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CB');
+const lateralReceiver = lateralPassProbe.players.find((player) =>
+  player.side === 'home' && player.role === 'CM');
+assert(lateralPasser && lateralReceiver, 'The lateral pass fixture requires a centre-back and midfielder.');
+lateralPasser.x = lateralPassProbe.padX + lateralPassProbe.pitchWidth * 0.34;
+lateralPasser.y = lateralPassProbe.height / 2;
+lateralReceiver.x = lateralPasser.x + 110;
+lateralReceiver.y = lateralPassProbe.height / 2 + 25;
+lateralReceiver.targetX = lateralReceiver.x;
+lateralReceiver.targetY = lateralReceiver.y;
+lateralReceiver._tfMoveVx = 0;
+lateralReceiver._tfMoveVy = -120;
+lateralPassProbe.ball.ownerId = lateralPasser.id;
+lateralPassProbe.ball.x = lateralPasser.x;
+lateralPassProbe.ball.y = lateralPasser.y;
+lateralPassProbe.getBestPassOption = () => ({
+  mate: lateralReceiver,
+  targetPoint: lateralPassProbe.predictPlayerPosition(lateralReceiver, 0.18),
+  distance: 110,
+  forwardGain: 0,
+  openSpace: 0,
+  laneClear: false,
+  score: 10
+});
+assert.equal(lateralPassProbe.performPass(lateralPasser), true,
+  'A short pass to a moving midfielder should be released.');
+assert(lateralPassProbe.pendingAction.to.y < lateralReceiver.y - 7,
+  'The ball endpoint must lead a receiver moving laterally, not pass behind them.');
 
 // Midfield and wide attackers must offer forward support on either side of the pitch.
 const homeSupportProbe = new Engine({
