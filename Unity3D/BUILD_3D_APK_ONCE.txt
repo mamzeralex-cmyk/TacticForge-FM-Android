@@ -59,3 +59,4 @@ Tactical spacing fix: assign every outfield player a moving formation zone based
 Build verification after CS0136 fix: rename nested distance locals in PrototypeMatchController.cs; one controlled Android APK build — 2026-12-23.
 Build verification after pitch-boundary, shooting-priority and 1v1 dribble fixes — 2026-12-23.
 Pilot model build: one HOME #10 anatomical tapered-mesh footballer, validate shared geometry and preserved legacy rig for the other 21 players — 2026-12-23.
+Full 22-player anatomical visual rollout: use smooth tapered-mesh footballer model for both teams and goalkeepers; verify 22/22 visual rigs; retain gameplay Rigidbody, capsule colliders, pitch, camera and AI — one controlled Android APK build — 2026-12-23.
