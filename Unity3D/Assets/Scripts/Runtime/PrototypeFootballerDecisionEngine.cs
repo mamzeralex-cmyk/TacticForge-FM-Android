@@ -408,7 +408,7 @@ namespace TacticForge.Unity3D
 
             Vector3 linePosition = context.OwnGoalPosition;
             linePosition.x = Mathf.Clamp(context.BallPosition.x * 0.30f, -3.2f, 3.2f);
-            linePosition.z -= SafeDirection(context.AttackDirection) * 2.2f;
+            linePosition.z += SafeDirection(context.AttackDirection) * 2.2f;
 
             return CreateDecision(PrototypeFootballAction.GoalkeeperHold, -1,
                 linePosition, 0.72f, "Keep goal-side and adjust with the ball");
