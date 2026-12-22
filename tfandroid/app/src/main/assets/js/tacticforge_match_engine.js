@@ -1822,16 +1822,19 @@
     var duration = clamp(Number(flightDuration) || 0.30, 0.12, 0.72);
     var dx = to.x - from.x;
     var dy = to.y - from.y;
-    var samples = 5;
+    var pathDistance = Math.hypot(dx, dy);
+    var samples = clamp(Math.ceil(pathDistance / 24), 6, 32);
 
     for (var i = 0; i < opponents.length; i += 1) {
       var opponent = opponents[i];
       for (var step = 1; step <= samples; step += 1) {
-        var fraction = step / samples;
-        var ballProgress = fraction * (2 - fraction);
+        // Sample at equal distances along the pass, then invert the ball's ease-out
+        // curve to get the matching point in simulated flight time.
+        var ballProgress = step / samples;
+        var timeFraction = 1 - Math.sqrt(1 - ballProgress);
         var ballX = from.x + dx * ballProgress;
         var ballY = from.y + dy * ballProgress;
-        var futureOpponent = this.predictPlayerPosition(opponent, duration * fraction);
+        var futureOpponent = this.predictPlayerPosition(opponent, duration * timeFraction);
         if (Math.hypot(futureOpponent.x - ballX, futureOpponent.y - ballY) < 18) {
           return false;
         }
