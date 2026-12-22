@@ -1729,7 +1729,7 @@ namespace TacticForge.Unity3D
 
         private const float TargetPlayerHeightPixels = 40f;
         private const float MinPlayerVisualScale = 0.65f;
-        private const float MaxPlayerVisualScale = 5.5f;
+        private const float MaxPlayerVisualScale = 10.0f;
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
