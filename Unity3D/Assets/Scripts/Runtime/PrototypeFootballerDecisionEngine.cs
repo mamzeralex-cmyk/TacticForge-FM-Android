@@ -319,7 +319,8 @@ namespace TacticForge.Unity3D
                 PrototypeFootballAction.ShieldBall, -1, self.Position, 0f, "Protect possession");
 
             // Shooting is considered only when the player is facing the attacking half
-            // and is close enough for a realistic attempt.
+            // and is close enough for a realistic attempt. The range bonus makes a clear
+            // scoring chance competitive with a safe sideways pass, especially inside the box.
             float forwardToGoal = direction * (context.OpponentGoalPosition.z - self.Position.z);
             if (goalDistance <= 29f && forwardToGoal > 0f)
             {
@@ -333,8 +334,20 @@ namespace TacticForge.Unity3D
                     shotLaneRisk * 2.1f -
                     pressure * 0.45f;
 
-                if (goalDistance < 15f)
+                if (goalDistance <= 24f)
+                {
+                    float closeRangeBonus = Mathf.Lerp(
+                        12f, 24f, Mathf.InverseLerp(24f, 10f, goalDistance));
+                    shotScore += closeRangeBonus;
+                }
+
+                if (goalDistance < 14f)
                     shotScore += 8f;
+
+                // Reward an open sight of goal without forcing speculative shots
+                // through a crowded defensive line.
+                if (shotLaneRisk < 1.0f)
+                    shotScore += 5f;
 
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Shoot, -1,
@@ -423,8 +436,9 @@ namespace TacticForge.Unity3D
                     nearByline ? "Cut back from the byline" : "Cross into the penalty area");
             }
 
-            // Dribbling is chosen when there is a useful lane and the player has
-            // the technical ability to exploit it. Try the central and both half-spaces.
+            // Dribbling competes with passing when a carrier has a real 1v1 lane.
+            // A nearby defender creates a duel opportunity; a blocked lane never gets
+            // rewarded, so the player does not blindly run into the opponent.
             Vector3[] dribbleTargets = BuildDribbleTargets(self.Position,
                 context.OpponentGoalPosition, direction);
 
@@ -433,13 +447,25 @@ namespace TacticForge.Unity3D
                 Vector3 target = dribbleTargets[i];
                 float laneSpace = NearestOpponentDistance(context.Opponents, target);
                 float laneRisk = LaneRisk(self.Position, target, context.Opponents, 2.5f);
-                float dribbleScore = 39f +
-                    Skill(self.Dribbling) * 0.27f +
-                    Skill(self.Pace) * 0.12f +
-                    Skill(self.Decisions) * 0.08f +
-                    Mathf.Clamp(laneSpace, 0f, 12f) * 1.45f -
-                    laneRisk * 2.0f -
-                    pressure * 0.55f;
+                if (laneSpace < 3.2f || laneRisk > 3.0f)
+                    continue;
+
+                float duelBonus = pressure >= 2.2f && pressure <= 8.5f
+                    ? Mathf.Lerp(7f, 13f,
+                        Mathf.Clamp01(1f - Mathf.Abs(pressure - 5f) / 3.5f))
+                    : 0f;
+                float wideLaneBonus = Mathf.Abs(self.Position.x) > 13f ? 3f : 0f;
+                float forwardProgress = direction * (target.z - self.Position.z);
+                float progressionBonus = forwardProgress > 5f ? 2f : 0f;
+
+                float dribbleScore = 43f +
+                    Skill(self.Dribbling) * 0.31f +
+                    Skill(self.Pace) * 0.10f +
+                    Skill(self.Decisions) * 0.07f +
+                    Mathf.Clamp(laneSpace, 0f, 11f) * 1.10f -
+                    laneRisk * 2.8f -
+                    pressure * 0.38f +
+                    duelBonus + wideLaneBonus + progressionBonus;
 
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Dribble, -1, target,
