@@ -3010,7 +3010,7 @@ namespace TacticForge.Unity3D
             Vector3 ballPosition,
             PrototypeFootballerAgent intendedReceiver)
         {
-            if (defenders == null || ballPosition.y > 1.28f)
+            if (defenders == null || ballPosition.y > 1.82f)
                 return null;
 
             PrototypeFootballerAgent best = null;
@@ -3460,8 +3460,36 @@ namespace TacticForge.Unity3D
             Vector3 start = BallPositionFor(shooter);
             ball.position = start;
 
-            float shotX = Random.Range(-4.85f, 4.85f);
-            float shotY = Random.Range(0.22f, 2.95f);
+            PrototypeDecisionPlayer shooterRatings = BuildDecisionPlayer(shooter);
+            PrototypeFootballerAgent defendingKeeper =
+                (homePossession ? awayTeam : homeTeam)[0];
+            float keeperLateral = defendingKeeper != null
+                ? defendingKeeper.transform.position.x : 0f;
+            float preferredSide;
+            if (Mathf.Abs(keeperLateral) > 0.65f)
+                preferredSide = -Mathf.Sign(keeperLateral);
+            else if (Mathf.Abs(shooter.transform.position.x) > 1.2f)
+                preferredSide = -Mathf.Sign(shooter.transform.position.x);
+            else
+                preferredSide = Random.value < 0.5f ? -1f : 1f;
+
+            float shootingQuality = Mathf.Clamp01(shooterRatings.Shooting / 100f);
+            float composureQuality = Mathf.Clamp01(shooterRatings.Composure / 100f);
+            float preferredShotX = preferredSide *
+                Mathf.Lerp(1.65f, 2.75f, shootingQuality);
+            float aimError = Mathf.Lerp(1.05f, 0.24f, shootingQuality) *
+                Mathf.Lerp(1.15f, 0.82f, composureQuality);
+            float shotX = Mathf.Clamp(
+                preferredShotX + Random.Range(-aimError, aimError), -3.25f, 3.25f);
+
+            float nearbyPressure = NearestOpponentDistance(
+                homePossession ? awayTeam : homeTeam, shooter.transform.position);
+            float lowShotChance = Mathf.Lerp(0.78f, 0.54f, shootingQuality);
+            if (nearbyPressure < 1.8f)
+                lowShotChance = Mathf.Clamp01(lowShotChance + 0.16f);
+            float shotY = Random.value < lowShotChance
+                ? Random.Range(0.24f, 0.72f)
+                : Random.Range(1.55f, Mathf.Lerp(2.15f, 2.45f, shootingQuality));
             // Aim at the full-ball crossing plane itself. This keeps the
             // requested shot height aligned with the actual goal-line height;
             // the Rigidbody continues through the goal volume and hits the net.
