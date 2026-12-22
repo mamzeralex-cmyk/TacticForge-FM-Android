@@ -2564,6 +2564,24 @@ namespace TacticForge.Unity3D
             return decisionPlayer;
         }
 
+        private static float FlatDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
+        }
+
+        private static float NearestDecisionOpponentDistance(
+            PrototypeDecisionPlayer[] opponents, Vector3 position)
+        {
+            if (opponents == null || opponents.Length == 0)
+                return 18f;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < opponents.Length; i++)
+                nearest = Mathf.Min(nearest, FlatDistance(opponents[i].Position, position));
+            return nearest == float.MaxValue ? 18f : nearest;
+        }
+
         private static void ApplyOffsideFlags(
             PrototypeDecisionPlayer[] attackingTeam,
             PrototypeDecisionPlayer[] defendingTeam,
@@ -2677,7 +2695,7 @@ namespace TacticForge.Unity3D
             plan.IsCounterAttack = teamHasPossession &&
                 direction * ballPosition.z < -7f &&
                 (opponents == null ||
-                 NearestOpponentDistance(opponents, ballPosition) > 10f);
+                 NearestDecisionOpponentDistance(opponents, ballPosition) > 10f);
 
             if (!teamHasPossession)
             {
@@ -2699,8 +2717,22 @@ namespace TacticForge.Unity3D
 
                 // The cover-shadow target lies between the carrier and the most
                 // dangerous forward option, not simply beside the ball.
-                PrototypeDecisionPlayer carrier;
-                bool hasCarrier = FindNearestPlayer(opponents, ballPosition, out carrier);
+                PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
+                bool hasCarrier = false;
+                float nearestCarrierDistance = float.MaxValue;
+                if (opponents != null)
+                {
+                    for (int i = 0; i < opponents.Length; i++)
+                    {
+                        float distance = FlatDistance(opponents[i].Position, ballPosition);
+                        if (distance < nearestCarrierDistance)
+                        {
+                            nearestCarrierDistance = distance;
+                            carrier = opponents[i];
+                            hasCarrier = true;
+                        }
+                    }
+                }
                 PrototypeDecisionPlayer threat = default(PrototypeDecisionPlayer);
                 bool hasThreat = false;
                 float bestThreatScore = float.MinValue;
@@ -2736,7 +2768,7 @@ namespace TacticForge.Unity3D
                 plan.CoverShadowThreatId = hasThreat ? threat.PlayerId : -1;
                 Vector3 shadowTarget = hasThreat
                     ? Vector3.Lerp(ballPosition, threat.Position, 0.43f)
-                    : ballPosition + (contextOwnGoalDirection(direction) * 4f);
+                    : ballPosition + new Vector3(0f, 0f, -direction * 4f);
                 shadowTarget.y = 0f;
 
                 float bestCoverArrival = float.MaxValue;
