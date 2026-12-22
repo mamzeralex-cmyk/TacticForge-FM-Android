@@ -3191,11 +3191,11 @@ namespace TacticForge.Unity3D
                         PrototypePlayerRole.Goalkeeper)
                     continue;
 
-                float distance = FlatDistance(
+                float candidateToBallDistance = FlatDistance(
                     candidate.transform.position, ball.position);
-                if (distance < nearestOutfieldDistance)
+                if (candidateToBallDistance < nearestOutfieldDistance)
                 {
-                    nearestOutfieldDistance = distance;
+                    nearestOutfieldDistance = candidateToBallDistance;
                     challenger = candidate;
                 }
             }
@@ -3625,11 +3625,11 @@ namespace TacticForge.Unity3D
                 float nearestPressureDistance = float.MaxValue;
                 for (int i = 0; i < context.Opponents.Length; i++)
                 {
-                    float distance = Vector3.Distance(
+                    float pressureCandidateDistance = Vector3.Distance(
                         passer.transform.position, context.Opponents[i].Position);
-                    if (distance < nearestPressureDistance)
+                    if (pressureCandidateDistance < nearestPressureDistance)
                     {
-                        nearestPressureDistance = distance;
+                        nearestPressureDistance = pressureCandidateDistance;
                         nearestPressure = context.Opponents[i];
                     }
                 }
