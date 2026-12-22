@@ -35,11 +35,11 @@ namespace TacticForge.Unity3D
         private Material standMaterial;
         private Transform ball;
         private Rigidbody ballBody;
-        private PhysicMaterial ballPhysicsMaterial;
-        private PhysicMaterial goalFramePhysicsMaterial;
-        private PhysicMaterial turfPhysicsMaterial;
-        private PhysicMaterial goalkeeperPhysicsMaterial;
-        private PhysicMaterial netPhysicsMaterial;
+        private PhysicsMaterial ballPhysicsMaterial;
+        private PhysicsMaterial goalFramePhysicsMaterial;
+        private PhysicsMaterial turfPhysicsMaterial;
+        private PhysicsMaterial goalkeeperPhysicsMaterial;
+        private PhysicsMaterial netPhysicsMaterial;
         private bool shotInProgress;
         private bool goalAwardedForCurrentShot;
         private bool shotGoalkeeperContact;
@@ -261,7 +261,7 @@ namespace TacticForge.Unity3D
 
             if (kinematic)
             {
-                ballBody.velocity = Vector3.zero;
+                ballBody.linearVelocity = Vector3.zero;
                 ballBody.angularVelocity = Vector3.zero;
                 ballBody.useGravity = false;
                 ballBody.isKinematic = true;
@@ -306,7 +306,7 @@ namespace TacticForge.Unity3D
             {
                 // The physics material supplies the primary rebound. Add a small
                 // lateral clearance bias so parries do not fall straight to feet.
-                Vector3 rebound = ballBody.velocity;
+                Vector3 rebound = ballBody.linearVelocity;
                 List<PrototypeFootballerAgent> attackers =
                     activeShotHomeTeam ? homeTeam : awayTeam;
                 PrototypeFootballerAgent nearestAttacker =
@@ -315,7 +315,7 @@ namespace TacticForge.Unity3D
                     nearestAttacker.transform.position.x >= contactPoint.x ? -1f : 1f;
                 rebound.x += clearSide * 2.6f;
                 rebound.y = Mathf.Max(rebound.y, 1.1f);
-                ballBody.velocity = Vector3.ClampMagnitude(rebound, 25f);
+                ballBody.linearVelocity = Vector3.ClampMagnitude(rebound, 25f);
                 lastActionLabel = "GOALKEEPER PARRY";
             }
 
@@ -399,40 +399,40 @@ namespace TacticForge.Unity3D
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
             standMaterial = MakeMaterial(new Color(0.16f, 0.20f, 0.29f));
 
-            ballPhysicsMaterial = new PhysicMaterial("TF3D Ball Contact");
+            ballPhysicsMaterial = new PhysicsMaterial("TF3D Ball Contact");
             ballPhysicsMaterial.dynamicFriction = 0.18f;
             ballPhysicsMaterial.staticFriction = 0.22f;
             ballPhysicsMaterial.bounciness = 0.42f;
-            ballPhysicsMaterial.frictionCombine = PhysicMaterialCombine.Average;
-            ballPhysicsMaterial.bounceCombine = PhysicMaterialCombine.Maximum;
+            ballPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
+            ballPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Maximum;
 
-            goalFramePhysicsMaterial = new PhysicMaterial("TF3D Goal Frame");
+            goalFramePhysicsMaterial = new PhysicsMaterial("TF3D Goal Frame");
             goalFramePhysicsMaterial.dynamicFriction = 0.12f;
             goalFramePhysicsMaterial.staticFriction = 0.16f;
             goalFramePhysicsMaterial.bounciness = 0.72f;
-            goalFramePhysicsMaterial.frictionCombine = PhysicMaterialCombine.Minimum;
-            goalFramePhysicsMaterial.bounceCombine = PhysicMaterialCombine.Maximum;
+            goalFramePhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Minimum;
+            goalFramePhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Maximum;
 
-            turfPhysicsMaterial = new PhysicMaterial("TF3D Pitch Turf");
+            turfPhysicsMaterial = new PhysicsMaterial("TF3D Pitch Turf");
             turfPhysicsMaterial.dynamicFriction = 0.48f;
             turfPhysicsMaterial.staticFriction = 0.58f;
             turfPhysicsMaterial.bounciness = 0.16f;
-            turfPhysicsMaterial.frictionCombine = PhysicMaterialCombine.Average;
-            turfPhysicsMaterial.bounceCombine = PhysicMaterialCombine.Average;
+            turfPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
+            turfPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Average;
 
-            goalkeeperPhysicsMaterial = new PhysicMaterial("TF3D Goalkeeper");
+            goalkeeperPhysicsMaterial = new PhysicsMaterial("TF3D Goalkeeper");
             goalkeeperPhysicsMaterial.dynamicFriction = 0.28f;
             goalkeeperPhysicsMaterial.staticFriction = 0.34f;
             goalkeeperPhysicsMaterial.bounciness = 0.20f;
-            goalkeeperPhysicsMaterial.frictionCombine = PhysicMaterialCombine.Average;
-            goalkeeperPhysicsMaterial.bounceCombine = PhysicMaterialCombine.Average;
+            goalkeeperPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
+            goalkeeperPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Average;
 
-            netPhysicsMaterial = new PhysicMaterial("TF3D Goal Net Backstop");
+            netPhysicsMaterial = new PhysicsMaterial("TF3D Goal Net Backstop");
             netPhysicsMaterial.dynamicFriction = 0.20f;
             netPhysicsMaterial.staticFriction = 0.26f;
             netPhysicsMaterial.bounciness = 0.28f;
-            netPhysicsMaterial.frictionCombine = PhysicMaterialCombine.Average;
-            netPhysicsMaterial.bounceCombine = PhysicMaterialCombine.Average;
+            netPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
+            netPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Average;
         }
 
         private Material MakeMaterial(Color color)
@@ -887,7 +887,7 @@ namespace TacticForge.Unity3D
                 negativeGoalNet = dynamicNet;
         }
 
-        private void AddPhysicalBoxCollider(GameObject target, PhysicMaterial material)
+        private void AddPhysicalBoxCollider(GameObject target, PhysicsMaterial material)
         {
             if (target == null)
                 throw new System.ArgumentNullException("target");
@@ -1084,8 +1084,8 @@ namespace TacticForge.Unity3D
 
             ballBody = ballObject.AddComponent<Rigidbody>();
             ballBody.mass = 0.43f;
-            ballBody.drag = 0.035f;
-            ballBody.angularDrag = 0.045f;
+            ballBody.linearDamping = 0.035f;
+            ballBody.angularDamping = 0.045f;
             ballBody.useGravity = false;
             ballBody.isKinematic = true;
             ballBody.interpolation = RigidbodyInterpolation.Interpolate;
@@ -2141,7 +2141,7 @@ namespace TacticForge.Unity3D
             hasPreviousPhysicsBallPosition = true;
 
             SetBallKinematic(false);
-            ballBody.velocity = initialVelocity;
+            ballBody.linearVelocity = initialVelocity;
             ballBody.angularVelocity = new Vector3(
                 Random.Range(-3.5f, 3.5f),
                 Random.Range(-5.5f, 5.5f),
@@ -2165,15 +2165,15 @@ namespace TacticForge.Unity3D
                     reactionStarted = true;
                     float keeperPlaneZ = direction * 49.0f;
                     float timeToPlane = 0f;
-                    if (Mathf.Abs(ballBody.velocity.z) > 0.10f)
+                    if (Mathf.Abs(ballBody.linearVelocity.z) > 0.10f)
                     {
                         timeToPlane = (keeperPlaneZ - ball.position.z) /
-                            ballBody.velocity.z;
+                            ballBody.linearVelocity.z;
                     }
                     timeToPlane = Mathf.Clamp(timeToPlane, 0f, 0.85f);
 
                     Vector3 trajectoryEstimate = ball.position +
-                        ballBody.velocity * timeToPlane +
+                        ballBody.linearVelocity * timeToPlane +
                         Physics.gravity * (0.5f * timeToPlane * timeToPlane);
                     trajectoryEstimate.x = Mathf.Clamp(
                         trajectoryEstimate.x, -4.5f, 4.5f);
@@ -2213,7 +2213,7 @@ namespace TacticForge.Unity3D
                     Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 3.0f ||
                     Mathf.Abs(ball.position.z) > GoalLineZ + GoalDepth + 3.0f ||
                     ball.position.y < -0.45f;
-                bool ballSettled = ballBody.velocity.sqrMagnitude < 0.25f &&
+                bool ballSettled = ballBody.linearVelocity.sqrMagnitude < 0.25f &&
                     ball.position.y <= BallRadius + 0.10f;
                 if (outsidePlayableArea || ballSettled)
                     break;
