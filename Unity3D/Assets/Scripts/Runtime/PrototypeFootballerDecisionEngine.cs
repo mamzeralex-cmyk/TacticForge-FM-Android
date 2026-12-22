@@ -156,6 +156,46 @@ namespace TacticForge.Unity3D
             Vector3 target = decision.TargetPosition;
             target.y = 0f;
             Vector3 constrained = Vector3.MoveTowards(zoneAnchor, target, maxRadius);
+
+            // Local separation is a second layer over role zoning. It considers
+            // every nearby teammate (including the current ball carrier) so two
+            // players cannot keep converging on the same small patch of grass.
+            const float minimumTeammateGap = 6.0f;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (context.Teammates == null)
+                    break;
+
+                for (int i = 0; i < context.Teammates.Length; i++)
+                {
+                    PrototypeDecisionPlayer teammate = context.Teammates[i];
+                    if (teammate.PlayerId == self.PlayerId || teammate.IsGoalkeeper)
+                        continue;
+
+                    Vector3 away = constrained - teammate.Position;
+                    away.y = 0f;
+                    float distance = away.magnitude;
+                    if (distance >= minimumTeammateGap)
+                        continue;
+
+                    if (distance < 0.01f)
+                    {
+                        away = self.HomePosition - teammate.HomePosition;
+                        away.y = 0f;
+                        if (away.sqrMagnitude < 0.01f)
+                            away = new Vector3(self.PlayerId < teammate.PlayerId ? -1f : 1f, 0f, 0f);
+                        distance = 0f;
+                    }
+
+                    constrained += away.normalized *
+                        ((minimumTeammateGap - distance) * 0.78f);
+                }
+            }
+
+            // Separation may bend a target slightly outside its nominal zone,
+            // but never lets it abandon its role corridor completely.
+            constrained = Vector3.MoveTowards(
+                zoneAnchor, constrained, maxRadius + 2.0f);
             decision.TargetPosition = ClampPitch(constrained);
             return decision;
         }
