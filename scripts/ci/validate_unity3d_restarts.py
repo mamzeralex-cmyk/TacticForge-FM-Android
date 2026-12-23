@@ -363,7 +363,7 @@ require("decisionPlayer.HasBall = player == ballOwner;" in builder and
 
 cover_shadow = source.split(
     "// The cover-shadow target lies between the carrier", 1
-)[1].split("PrototypeDecisionPlayer threat", 1)[0]
+)[1].split("plan.CoverShadowThreatId = hasThreat", 1)[0]
 require("int carrierPlayerId = -1;" in cover_shadow and
         "candidate.PlayerId == carrierPlayerId" in cover_shadow and
         "bool hasCarrier" not in cover_shadow,
