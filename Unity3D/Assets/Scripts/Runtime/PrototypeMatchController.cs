@@ -326,8 +326,8 @@ namespace TacticForge.Unity3D
 
                 ballOwner = homeTeam[9];
                 SetBallKinematic(true);
-                ball.position = BallPositionFor(ballOwner);
-                previousPhysicsBallPosition = ball.position;
+                SetBallPosition(BallPositionFor(ballOwner));
+                previousPhysicsBallPosition = ballBody.position
                 hasPreviousPhysicsBallPosition = true;
                 lastObservedBallPosition = ball.position;
                 hasObservedBallPosition = true;
@@ -353,7 +353,9 @@ namespace TacticForge.Unity3D
             if (!ballBody.isKinematic)
                 ApplyBallAerodynamics();
 
-            Vector3 currentPosition = ball.position;
+            // Rigidbody Interpolate is for rendered smoothness only. Match-law
+            // boundary checks must sample the authoritative fixed-step position.
+            Vector3 currentPosition = ballBody.position;
             if (shotInProgress && !goalAwardedForCurrentShot &&
                 hasPreviousPhysicsBallPosition)
             {
@@ -375,7 +377,9 @@ namespace TacticForge.Unity3D
                 TryHandleBallOutOfPlay(previousPhysicsBallPosition, currentPosition);
             }
 
-            previousPhysicsBallPosition = currentPosition;
+            // A restart may teleport the ball inside out-of-play handling.
+            // Retain the post-handler physics position, not the pre-restart sample.
+            previousPhysicsBallPosition = ballBody.position;
             hasPreviousPhysicsBallPosition = true;
         }
 
@@ -589,6 +593,22 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private void SetBallPosition(Vector3 position)
+        {
+            if (ballBody != null)
+                ballBody.position = position;
+
+            if (ball != null)
+                ball.position = position;
+
+            // Keep the crossing segment origin aligned with every scripted
+            // kinematic touch/restart teleport. FixedUpdate resumes from this
+            // physical point when the ball is released again.
+            previousPhysicsBallPosition = ballBody != null
+                ? ballBody.position : position;
+            hasPreviousPhysicsBallPosition = ballBody != null;
+        }
+
         public void HandleBallCollision(Collision collision)
         {
             if (!shotInProgress || goalAwardedForCurrentShot ||
@@ -649,7 +669,7 @@ namespace TacticForge.Unity3D
             if (shotGoalkeeperCaught)
             {
                 SetBallKinematic(true);
-                ball.position = BallPositionFor(goalkeeper);
+                SetBallPosition(BallPositionFor(goalkeeper));
                 ClearOffsideSnapshot();
                 lastActionLabel = "GOALKEEPER CATCH";
             }
@@ -730,7 +750,7 @@ namespace TacticForge.Unity3D
                         // Do not overwrite the carrier's tactical facing every frame.
                         // The AI may deliberately face a teammate, shield from pressure,
                         // or carry diagonally while the ball attachment follows that facing.
-                        ball.position = expectedControlPoint;
+                        SetBallPosition(expectedControlPoint);
                     }
                 }
 
@@ -2729,7 +2749,7 @@ namespace TacticForge.Unity3D
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
             broadcastCameraComponent = camera;
-            broadcastCamera.position = new Vector3(179.2f, 105.6f, 0f);
+            broadcastCamera.position = new Vector3(190.4f, 112.2f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
@@ -3344,7 +3364,7 @@ namespace TacticForge.Unity3D
             if (carrier == null || ballBody == null || ball == null)
                 return;
 
-            ball.position = BallPositionFor(carrier);
+            SetBallPosition(BallPositionFor(carrier));
             SetBallKinematic(false);
             Vector3 forward = carrier.FacingDirection;
             forward.y = 0f;
@@ -4090,7 +4110,7 @@ namespace TacticForge.Unity3D
             if (ballBody != null)
             {
                 SetBallKinematic(true);
-                ball.position = restartPosition + Vector3.up * BallRadius;
+                SetBallPosition(restartPosition + Vector3.up * BallRadius);
             }
 
             string card = ApplyPendingAdvantageDiscipline();
@@ -4132,13 +4152,13 @@ namespace TacticForge.Unity3D
 
             taker.SetTarget(taker.transform.position);
             taker.PrepareForKick(target - taker.transform.position);
-            ball.position = kickStart;
+            SetBallPosition(kickStart);
             bool kickStarted = taker.BeginKick(
                 taker.SelectKickFoot(kickStart), kickStart, 0.62f, 0.55f, 0.56f);
             float wait = 0f;
             while (kickStarted && !taker.KickContactTriggered && wait < 0.95f)
             {
-                ball.position = taker.KickBallWorldPosition;
+                SetBallPosition(taker.KickBallWorldPosition);
                 wait += Time.deltaTime;
                 yield return null;
             }
@@ -4147,7 +4167,7 @@ namespace TacticForge.Unity3D
             else if (kickStarted)
                 kickStart = taker.KickBallWorldPosition;
 
-            ball.position = kickStart;
+            SetBallPosition(kickStart);
             CaptureOffsideSnapshot(restartHome, taker);
             Vector3 launch = SolveBallLaunchVelocity(
                 kickStart, target, 0.70f, 18f);
@@ -5387,7 +5407,7 @@ namespace TacticForge.Unity3D
             if (ballBody != null)
             {
                 SetBallKinematic(true);
-                ball.position = restartPosition + Vector3.up * BallRadius;
+                SetBallPosition(restartPosition + Vector3.up * BallRadius);
             }
 
             Debug.Log("[TF3D][FOUL] " + restartName +
@@ -5506,7 +5526,7 @@ namespace TacticForge.Unity3D
                 kicker.TeleportTo(penaltySpot - aim * 0.66f);
                 kicker.PrepareForKick(aim);
                 kicker.SetTarget(kicker.transform.position);
-                ball.position = penaltySpot + Vector3.up * BallRadius;
+                SetBallPosition(penaltySpot + Vector3.up * BallRadius);
                 ballOwner = null;
                 lastActionLabel = "PENALTY KICK";
                 Debug.Log("[TF3D][RESTART] Penalty setup: kicker #" +
@@ -5590,7 +5610,7 @@ namespace TacticForge.Unity3D
             kicker.TeleportTo(ballSpot - aimDirection * 0.66f);
             kicker.PrepareForKick(aimDirection);
             kicker.SetTarget(kicker.transform.position);
-            ball.position = ballSpot + Vector3.up * BallRadius;
+            SetBallPosition(ballSpot + Vector3.up * BallRadius);
             float distanceToGoal = FlatDistance(ballSpot, goalPosition);
 
             if (distanceToGoal <= 32f)
@@ -5704,7 +5724,7 @@ namespace TacticForge.Unity3D
             float kickWait = 0f;
             while (kickStarted && !kicker.KickContactTriggered && kickWait < 1.10f)
             {
-                ball.position = kicker.KickBallWorldPosition;
+                SetBallPosition(kicker.KickBallWorldPosition);
                 kickWait += Time.deltaTime;
                 yield return null;
             }
@@ -5713,7 +5733,7 @@ namespace TacticForge.Unity3D
             else if (kickStarted)
                 kickStart = kicker.KickBallWorldPosition;
 
-            ball.position = kickStart;
+            SetBallPosition(kickStart);
             Vector3 deliveryTarget;
             float deliveryTime;
             if (routine == PrototypeFreeKickRoutine.ShortPass &&
@@ -6265,8 +6285,8 @@ namespace TacticForge.Unity3D
 
             float halfWidth = PitchWidth * 0.5f;
             float halfLength = GoalLineZ;
-            bool crossedSide = Mathf.Abs(currentPosition.x) > halfWidth + BallRadius;
-            bool crossedGoal = Mathf.Abs(currentPosition.z) > halfLength + BallRadius;
+            bool crossedSide = Mathf.Abs(currentPosition.x) >= halfWidth + BallRadius - 0.002f;
+            bool crossedGoal = Mathf.Abs(currentPosition.z) >= halfLength + BallRadius - 0.002f;
             if (!crossedSide && !crossedGoal)
                 return false;
 
@@ -6275,17 +6295,23 @@ namespace TacticForge.Unity3D
             float goalT = float.MaxValue;
             if (crossedSide)
             {
-                float sideX = Mathf.Sign(currentPosition.x) * (halfWidth + BallRadius);
-                float dx = currentPosition.x - previousPosition.x;
-                if (Mathf.Abs(dx) > 0.0001f)
-                    sideT = Mathf.Clamp01((sideX - previousPosition.x) / dx);
+                float sideDirection = Mathf.Sign(currentPosition.x);
+                float previousSide = previousPosition.x * sideDirection;
+                float currentSide = currentPosition.x * sideDirection;
+                float sideDelta = currentSide - previousSide;
+                sideT = Mathf.Abs(sideDelta) > 0.0001f
+                    ? Mathf.Clamp01((halfWidth + BallRadius - previousSide) / sideDelta)
+                    : 0f;
             }
             if (crossedGoal)
             {
-                float goalZ = Mathf.Sign(currentPosition.z) * (halfLength + BallRadius);
-                float dz = currentPosition.z - previousPosition.z;
-                if (Mathf.Abs(dz) > 0.0001f)
-                    goalT = Mathf.Clamp01((goalZ - previousPosition.z) / dz);
+                float goalDirection = Mathf.Sign(currentPosition.z);
+                float previousGoal = previousPosition.z * goalDirection;
+                float currentGoal = currentPosition.z * goalDirection;
+                float goalDelta = currentGoal - previousGoal;
+                goalT = Mathf.Abs(goalDelta) > 0.0001f
+                    ? Mathf.Clamp01((halfLength + BallRadius - previousGoal) / goalDelta)
+                    : 0f;
             }
 
             bool isGoalLine = crossedGoal && goalT <= sideT;
@@ -6374,7 +6400,7 @@ namespace TacticForge.Unity3D
             if (ballBody != null)
             {
                 SetBallKinematic(true);
-                ball.position = restartPosition + Vector3.up * BallRadius;
+                SetBallPosition(restartPosition + Vector3.up * BallRadius);
             }
 
             string restartName = restartType == OutOfPlayRestartType.ThrowIn
@@ -6387,7 +6413,8 @@ namespace TacticForge.Unity3D
                 ? restartName : pendingCard + " — " + restartName;
             Debug.Log("[TF3D][RESTART] " + restartName +
                 " awarded to " + (restartHome ? "HOME" : "AWAY") +
-                " at " + restartPosition + ".");
+                " at " + restartPosition + ". Physics crossing: " +
+                previousPosition + " -> " + currentPosition + ".");
 
             StartCoroutine(ExecuteOutOfPlayRestart(
                 restartType, restartHome, restartPosition));
@@ -6715,7 +6742,7 @@ namespace TacticForge.Unity3D
                     Mathf.Sign(restartPosition.x) * (PitchWidth * 0.5f - 0.03f),
                     taker.transform.position.y + 2.02f,
                     taker.transform.position.z);
-                ball.position = handRelease;
+                SetBallPosition(handRelease);
                 SetBallKinematic(false);
                 if (throwReceiver != null)
                 {
@@ -6736,7 +6763,7 @@ namespace TacticForge.Unity3D
             else
             {
                 Vector3 kickStart = restartPosition + Vector3.up * BallRadius;
-                ball.position = kickStart;
+                SetBallPosition(kickStart);
                 taker.PrepareForKick(aimDirection);
                 PrototypeFootSide foot = taker.SelectKickFoot(kickStart);
                 bool kickStarted = taker.BeginKick(
@@ -6745,7 +6772,7 @@ namespace TacticForge.Unity3D
                 float kickWait = 0f;
                 while (kickStarted && !taker.KickContactTriggered && kickWait < 1.10f)
                 {
-                    ball.position = taker.KickBallWorldPosition;
+                    SetBallPosition(taker.KickBallWorldPosition);
                     kickWait += Time.deltaTime;
                     yield return null;
                 }
@@ -6754,7 +6781,7 @@ namespace TacticForge.Unity3D
                 else if (kickStarted)
                     kickStart = taker.KickBallWorldPosition;
 
-                ball.position = kickStart;
+                SetBallPosition(kickStart);
                 Vector3 target;
                 float flightTime;
                 float maximumSpeed;
@@ -7180,7 +7207,7 @@ namespace TacticForge.Unity3D
                     homePossession = winner.IsHome;
                     looseBall = false;
                     looseBallStartedAt = -1f;
-                    ball.position = BallPositionFor(winner);
+                    SetBallPosition(BallPositionFor(winner));
                     ClearOffsideSnapshot();
                     lastActionLabel = "GOALKEEPER CLAIM — HIGH BALL";
                 }
@@ -7271,7 +7298,7 @@ namespace TacticForge.Unity3D
                     shotGoalkeeperContact = false;
                     shotGoalkeeperCaught = false;
                     shotDefenderBlocked = false;
-                    previousPhysicsBallPosition = ball.position;
+                    previousPhysicsBallPosition = ballBody.position
                     hasPreviousPhysicsBallPosition = true;
                     lastActionLabel = "HEADER SHOT";
                 }
@@ -7398,7 +7425,7 @@ namespace TacticForge.Unity3D
             ballCarrierDribbleActive = false;
             looseBall = false;
             homePossession = winner.IsHome;
-            ball.position = BallPositionFor(winner);
+            SetBallPosition(BallPositionFor(winner));
             winner.SetFacingDirection(Vector3.forward *
                 (homePossession ? 1f : -1f));
             winner.SetTarget(winner.transform.position);
@@ -7443,7 +7470,7 @@ namespace TacticForge.Unity3D
 
             SetBallKinematic(true);
             Vector3 initialBallPosition = BallPositionFor(shooter);
-            ball.position = initialBallPosition;
+            SetBallPosition(initialBallPosition);
 
             PrototypeDecisionPlayer shooterRatings = BuildDecisionPlayer(shooter);
             PrototypeFootballerAgent defendingKeeper =
@@ -7502,7 +7529,7 @@ namespace TacticForge.Unity3D
             while (shotKickStarted && !shooter.KickContactTriggered &&
                 shotKickWait < 1.20f)
             {
-                ball.position = shooter.KickBallWorldPosition;
+                SetBallPosition(shooter.KickBallWorldPosition);
                 shotKickWait += Time.deltaTime;
                 yield return null;
             }
@@ -7517,7 +7544,7 @@ namespace TacticForge.Unity3D
                 start = shooter.KickBallWorldPosition;
             }
 
-            ball.position = start;
+            SetBallPosition(start);
             CaptureOffsideSnapshot(shooter.IsHome, shooter);
             float shotDistance = Vector3.Distance(start, target);
             float flightTime = Mathf.Clamp(shotDistance / 28f, 0.72f, 1.40f);
@@ -7533,7 +7560,7 @@ namespace TacticForge.Unity3D
             shotGoalkeeperContact = false;
             shotGoalkeeperCaught = false;
             shotDefenderBlocked = false;
-            previousPhysicsBallPosition = start;
+            previousPhysicsBallPosition = ballBody.position;
             hasPreviousPhysicsBallPosition = true;
 
             SetBallKinematic(false);
@@ -7649,7 +7676,7 @@ namespace TacticForge.Unity3D
                 ballOwner.SetTarget(Vector3.zero);
                 ballOwner.SetFacingDirection(Vector3.forward *
                     (homePossession ? 1f : -1f));
-                ball.position = BallPositionFor(ballOwner);
+                SetBallPosition(BallPositionFor(ballOwner));
                 looseBall = false;
                 lastActionLabel = (activeShotHomeTeam ? "GOAL — BLUE" : "GOAL — RED") +
                     (string.IsNullOrEmpty(advantageCard) ? string.Empty :
@@ -7674,7 +7701,7 @@ namespace TacticForge.Unity3D
                 {
                     SetBallKinematic(true);
                     ballOwner = defendingGoalkeeper;
-                    ball.position = BallPositionFor(defendingGoalkeeper);
+                    SetBallPosition(BallPositionFor(defendingGoalkeeper));
                     looseBall = false;
                     defendingGoalkeeper.SetFacingDirection(Vector3.forward *
                         (homePossession ? 1f : -1f));
@@ -7694,7 +7721,7 @@ namespace TacticForge.Unity3D
                     {
                         SetBallKinematic(true);
                         ballOwner = defendingGoalkeeper;
-                        ball.position = BallPositionFor(defendingGoalkeeper);
+                        SetBallPosition(BallPositionFor(defendingGoalkeeper));
                         looseBall = false;
                         defendingGoalkeeper.SetTarget(defendingGoalkeeper.HomePosition);
                         lastActionLabel = "SHOT WIDE — GOAL KICK";
@@ -7766,7 +7793,7 @@ namespace TacticForge.Unity3D
 
             Vector3 aimDirection = target - kickStart;
             goalkeeper.PrepareForKick(aimDirection);
-            ball.position = kickStart;
+            SetBallPosition(kickStart);
             SetBallKinematic(true);
             PrototypeFootSide foot = goalkeeper.SelectKickFoot(kickStart);
             bool kickStarted = goalkeeper.BeginKick(
@@ -7775,7 +7802,7 @@ namespace TacticForge.Unity3D
             float elapsed = 0f;
             while (kickStarted && !goalkeeper.KickContactTriggered && elapsed < 1.15f)
             {
-                ball.position = goalkeeper.KickBallWorldPosition;
+                SetBallPosition(goalkeeper.KickBallWorldPosition);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
@@ -7790,7 +7817,7 @@ namespace TacticForge.Unity3D
             float distributionQuality = Mathf.Lerp(
                 0.80f, 1.08f, goalkeeper.PassingRating / 100f);
             launchVelocity *= distributionQuality;
-            ball.position = kickStart;
+            SetBallPosition(kickStart);
             SetBallKinematic(false);
             ballBody.linearVelocity = launchVelocity;
             ApplyBootStrikeSpin(
@@ -8015,7 +8042,7 @@ namespace TacticForge.Unity3D
             string passFootLabel = passFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
             Vector3 startPosition = BallPositionFor(passer);
-            ball.position = startPosition;
+            SetBallPosition(startPosition);
             bool passKickStarted = passer.BeginKick(
                 passFoot, startPosition, 0.66f, 0.55f, 0.48f);
 
@@ -8026,7 +8053,7 @@ namespace TacticForge.Unity3D
             while (passKickStarted && !passer.KickContactTriggered &&
                 passKickWait < 1.10f)
             {
-                ball.position = passer.KickBallWorldPosition;
+                SetBallPosition(passer.KickBallWorldPosition);
                 passKickWait += Time.deltaTime;
                 yield return null;
             }
@@ -8041,7 +8068,7 @@ namespace TacticForge.Unity3D
                 startPosition = passer.KickBallWorldPosition;
             }
 
-            ball.position = startPosition;
+            SetBallPosition(startPosition);
             CaptureOffsideSnapshot(attackingHome, passer);
             lastActionLabel = "PASS — " + passFootLabel;
             Debug.Log("[TF3D][KICK] Pass released with " + passFootLabel +
@@ -8095,7 +8122,7 @@ namespace TacticForge.Unity3D
 
             lastTouchHomeTeam = attackingHome;
             SetBallKinematic(false);
-            ball.position = startPosition;
+            SetBallPosition(startPosition);
             ballBody.linearVelocity = launchVelocity;
             if (loftedPass)
                 ApplyBootStrikeSpin(
@@ -8128,7 +8155,7 @@ namespace TacticForge.Unity3D
                     looseBall = false;
                     homePossession = !attackingHome;
                     ClearOffsideSnapshot();
-                    ball.position = BallPositionFor(interceptor);
+                    SetBallPosition(BallPositionFor(interceptor));
                     lastActionLabel = "PASS INTERCEPTED — POSSESSION WON";
                     nextPassTime = Time.time + 0.72f;
                     passInProgress = false;

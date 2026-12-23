@@ -60,7 +60,12 @@ The controller creates and checks 11 players per team, but object-count validati
 - loads `TacticForge/UnlitColor` from `Resources` so the shader asset is included in the player build;
 - logs the runtime API/GPU/driver and existing on-screen/frustum diagnostics;
 - calibrates one shared visual scale once from the active player closest to the pitch centre, targeting **40 projected pixels** at that reference point; the same fixed scale is applied to all 22 footballers and is never recalculated while they move. This removes the per-player `UpdateScreenSpaceVisualScale` loop that was changing each model's world size every 0.20 seconds.
-- moves the broadcast camera 1.6× farther from the same pitch-centred sightline and narrows its horizontal field of view to **40.2°**. Full-pitch horizontal framing is preserved while near/far perspective depth spread is reduced from approximately **1.57:1 to 1.33:1**; all four pitch corners remain in the camera frame.
+- moves the broadcast camera 1.7× farther from the same pitch-centred sightline and keeps its horizontal field of view at **40.2°**, giving the full pitch and both goal frames slightly more screen margin. The pitch spans about 7% less screen width than the prior 1.6× camera; all four pitch corners and both goal frames remain in the camera frame. Near/far perspective depth spread is reduced to approximately **1.30:1**.
 - applies scale only to the visual child. The 22 gameplay roots, physical CapsuleColliders, Rigidbody masses, player positions, field dimensions, tactical AI and ball physics remain unchanged. The visibility diagnostic now checks a 34-pixel minimum to reflect the controlled perspective range.
 
 A successful Unity APK build only confirms that Unity packaged the project. Final confirmation still requires launching the APK on the target Huawei device and checking the live match view for all 22 players.
+
+
+## Out-of-play physics sampling
+
+The ball uses Rigidbody interpolation for smooth rendering, but match-law boundary checks sample `Rigidbody.position` during `FixedUpdate`, never the interpolated Transform. Scripted kinematic touches, kick animations and restart placements go through one setter that synchronizes the Rigidbody, visible Transform and previous crossing-segment origin. The detector treats the ball as out only after its full physical radius crosses the touchline or goal line and calculates the earliest crossed boundary from the sampled physical segment.

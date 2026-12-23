@@ -61,6 +61,29 @@ def brace_balance(text: str):
 depth, minimum, state = brace_balance(source)
 require((depth, minimum, state) == (0, 0, "code"), "C# braces and string/comment delimiters are balanced")
 
+fixed_update = source.split("private void FixedUpdate()", 1)[1].split(
+    "private void ApplyBallAerodynamics()", 1
+)[0]
+require("Vector3 currentPosition = ballBody.position;" in fixed_update and
+        "previousPhysicsBallPosition = ballBody.position;" in fixed_update and
+        "Vector3 currentPosition = ball.position;" not in fixed_update,
+        "out-of-play and goal-line checks read the Rigidbody fixed-step position, not the interpolated Transform")
+position_sync = source.split("private void SetBallPosition(Vector3 position)", 1)[1].split(
+    "public void HandleBallCollision(", 1
+)[0]
+require("ballBody.position = position;" in position_sync and
+        "ball.position = position;" in position_sync and
+        "previousPhysicsBallPosition = ballBody != null" in position_sync and
+        source.count("ball.position = ") == 1,
+        "scripted ball teleports synchronize Rigidbody, Transform and prior crossing origin")
+out_of_play = source.split("private bool TryHandleBallOutOfPlay(", 1)[1].split(
+    "private void BeginOutOfPlayRestart(", 1
+)[0]
+require(">= halfWidth + BallRadius - 0.002f" in out_of_play and
+        ">= halfLength + BallRadius - 0.002f" in out_of_play and
+        "sideDirection" in out_of_play and "goalDirection" in out_of_play,
+        "full-ball boundary checks handle exact-edge and already-out physical samples")
+
 require("private void ApplyUniformPlayerVisualScale()" in source and
         "referencePlayer.GetProjectedHeightPixels(broadcastCameraComponent)" in source and
         "PrototypeFootballerAgent.TargetPlayerHeightPixels / referencePixelHeight" in source and
