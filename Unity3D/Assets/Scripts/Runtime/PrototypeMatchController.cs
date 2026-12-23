@@ -3510,7 +3510,7 @@ namespace TacticForge.Unity3D
             }
         }
 
-        private static PrototypeDecisionPlayer BuildDecisionPlayer(
+        private PrototypeDecisionPlayer BuildDecisionPlayer(
             PrototypeFootballerAgent player)
         {
             PrototypePlayerRole role = RoleForShirtNumber(player.ShirtNumber);
@@ -3874,8 +3874,7 @@ namespace TacticForge.Unity3D
 
                 // The cover-shadow target lies between the carrier and the most
                 // dangerous forward option, not simply beside the ball.
-                PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
-                bool hasCarrier = false;
+                int carrierPlayerId = -1;
                 float nearestCarrierDistance = float.MaxValue;
                 if (opponents != null)
                 {
@@ -3885,8 +3884,7 @@ namespace TacticForge.Unity3D
                         if (distance < nearestCarrierDistance)
                         {
                             nearestCarrierDistance = distance;
-                            carrier = opponents[i];
-                            hasCarrier = true;
+                            carrierPlayerId = opponents[i].PlayerId;
                         }
                     }
                 }
@@ -3898,7 +3896,7 @@ namespace TacticForge.Unity3D
                     for (int i = 0; i < opponents.Length; i++)
                     {
                         PrototypeDecisionPlayer candidate = opponents[i];
-                        if (candidate.PlayerId == carrier.PlayerId ||
+                        if (candidate.PlayerId == carrierPlayerId ||
                             candidate.IsGoalkeeper)
                             continue;
 
