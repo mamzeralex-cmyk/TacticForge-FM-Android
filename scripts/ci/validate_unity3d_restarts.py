@@ -429,9 +429,13 @@ goal_restart = source.split(
 require(goal_restart.find("ApplyPendingAdvantageDiscipline()") <
         goal_restart.find("TryMakeAutomaticSubstitutions();"),
         "post-goal delayed discipline is applied before substitution")
-require("shotDefenderBlocked = false;" in
-        source.split("if (headerShot)", 1)[1].split("else", 1)[0],
-        "a new aerial header shot clears stale shot-block state")
+header_shot_state = source.split(
+    "activeShotHomeTeam = winner.IsHome;", 1
+)[1].split('lastActionLabel = "HEADER SHOT"', 1)[0]
+require("shotDefenderBlocked = false;" in header_shot_state and
+        "shotGoalkeeperContact = false;" in header_shot_state and
+        "shotGoalkeeperCaught = false;" in header_shot_state,
+        "a new aerial header shot clears stale shot-block and goalkeeper-contact state")
 
 # 2. Aerial contests and heading.
 aerial = source.split(
