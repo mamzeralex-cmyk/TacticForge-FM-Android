@@ -4919,6 +4919,7 @@ namespace TacticForge.Unity3D
             rootDelta.y = 0f;
             kickBallWorldPosition += rootDelta;
             kickLastRootPosition = rootPosition;
+            kickElapsed += deltaTime;
 
             Transform swingHip = activeKickFoot == PrototypeFootSide.Left
                 ? leftLegPivot : rightLegPivot;
