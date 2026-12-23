@@ -3821,8 +3821,7 @@ namespace TacticForge.Unity3D
             {
                 PrototypeDecisionPlayer player = attackingTeam[i];
                 float attackerProgress = direction * player.Position.z;
-                player.IsOnside = player.IsGoalkeeper ||
-                    attackerProgress <= 0f ||
+                player.IsOnside = attackerProgress <= 0f ||
                     attackerProgress <= offsideLine + 0.10f;
                 attackingTeam[i] = player;
             }
@@ -3873,8 +3872,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < attackers.Count; i++)
             {
                 PrototypeFootballerAgent attacker = attackers[i];
-                if (IsPlayerSentOff(attacker) ||
-                    attacker.Role == PrototypePlayerRole.Goalkeeper)
+                if (IsPlayerSentOff(attacker))
                     continue;
 
                 float attackerProgress = direction * attacker.transform.position.z;
@@ -3982,7 +3980,6 @@ namespace TacticForge.Unity3D
                 return;
 
             bool restartHome = !offendingPlayer.IsHome;
-            int attackDirection = restartHome ? 1 : -1;
             Vector3 restartPosition = new Vector3(
                 Mathf.Clamp(offencePosition.x, -30f, 30f),
                 0f,
@@ -4080,7 +4077,6 @@ namespace TacticForge.Unity3D
             ApplyBootStrikeSpin(
                 taker.SelectKickFoot(kickStart), target - kickStart,
                 launch.magnitude, taker.PassingRating / 100f, false);
-            ClearOffsideSnapshot();
             lastTouchHomeTeam = restartHome;
             homePossession = restartHome;
             ballOwner = null;
@@ -9215,9 +9211,9 @@ namespace TacticForge.Unity3D
 
             float fallThreshold = Mathf.Lerp(3.9f, 6.2f,
                 (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
+            EvaluateContactInjury(impact);
             if (impact >= fallThreshold)
                 BeginControlledFall(-knockDirection * impact, impact);
-            EvaluateContactInjury(impact);
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -9243,10 +9239,10 @@ namespace TacticForge.Unity3D
             // raise the fall threshold; light shoulder contact only staggers the motor.
             float fallThreshold = Mathf.Lerp(3.9f, 6.2f,
                 (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
+            EvaluateContactInjury(impactSpeed);
             if (impactSpeed >= fallThreshold && !controlledFallActive &&
                 !goalkeeperDiveActive && !goalCelebrationActive)
                 BeginControlledFall(collision.relativeVelocity, impactSpeed);
-            EvaluateContactInjury(impactSpeed);
         }
 
         private const float LegStanceFraction = 0.58f;
