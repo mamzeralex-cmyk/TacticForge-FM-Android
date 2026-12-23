@@ -755,6 +755,25 @@ namespace TacticForge.Unity3D
                 reason = "Full-back replaces the winger in the wide lane";
                 confidenceBonus = 0.10f;
             }
+            else if ((plan.AttackPattern == PrototypeAttackPattern.Direct ||
+                      plan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination) &&
+                self.PlayerId == plan.TriangleLeftId &&
+                self.PlayerId != plan.CombinationReceiverId)
+            {
+                target = BuildTriangleSupportTarget(
+                    context, self, direction, true);
+                reason = "Offer the left diagonal outlet in the passing triangle";
+                confidenceBonus = 0.06f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.Direct &&
+                self.PlayerId == plan.TriangleRightId &&
+                self.PlayerId != plan.CombinationReceiverId)
+            {
+                target = BuildTriangleSupportTarget(
+                    context, self, direction, false);
+                reason = "Offer the right diagonal outlet in the passing triangle";
+                confidenceBonus = 0.06f;
+            }
             else if (self.PlayerId == plan.StrikerRunnerId)
             {
                 if (plan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
@@ -1349,6 +1368,25 @@ namespace TacticForge.Unity3D
             }
 
             return best;
+        }
+
+        private static Vector3 BuildTriangleSupportTarget(
+            PrototypeFootballDecisionContext context,
+            PrototypeDecisionPlayer self,
+            int direction,
+            bool leftSide)
+        {
+            float lateralOffset = Mathf.Lerp(
+                6.5f, 9.5f,
+                Mathf.Clamp01(FlatDistance(self.Position, context.BallPosition) / 22f));
+            float depthOffset = leftSide ? 5.2f : 7.6f;
+            float side = leftSide ? -1f : 1f;
+
+            Vector3 target = new Vector3(
+                context.BallPosition.x + side * lateralOffset,
+                0f,
+                context.BallPosition.z + direction * depthOffset);
+            return ClampPitch(target);
         }
 
         private static Vector3 FindBestSupportTarget(
