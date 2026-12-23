@@ -111,6 +111,11 @@ require("yellowCardsByPlayer" in source and "sentOffPlayerIds" in source and
         "homeYellowCards" in source and "awayYellowCards" in source and
         "homeRedCards" in source and "awayRedCards" in source,
         "yellow/red cards are tracked per player and per team")
+require("private static int GetDisciplinePlayerKey(" in source and
+        "return (player.IsHome ? 1000 : 2000) +" in source and
+        "GetDisciplinePlayerKey(offender)" in source and
+        "GetInstanceID()" not in source,
+        "discipline player IDs are stable and compatible with Unity 6000.7")
 require("offender.gameObject.SetActive(false);" in source and
         "if (IsPlayerSentOff(player) || player == ballOwner)" in source,
         "a sent-off player leaves the live match and tactical movement")
