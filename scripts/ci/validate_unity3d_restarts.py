@@ -423,7 +423,8 @@ out_restart_begin = source.split(
 require(out_restart_begin.find("ApplyPendingAdvantageDiscipline()") <
         out_restart_begin.find("TryMakeAutomaticSubstitutions();"),
         "out-of-play delayed discipline is applied before substitution")
-require('"shotDefenderBlocked = false;" in source.split("if (headerShot)", 1)[1].split("else", 1)[0]',
+require("shotDefenderBlocked = false;" in
+        source.split("if (headerShot)", 1)[1].split("else", 1)[0],
         "a new aerial header shot clears stale shot-block state")
 
 # 2. Aerial contests and heading.
