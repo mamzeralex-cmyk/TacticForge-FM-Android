@@ -4296,10 +4296,22 @@ namespace TacticForge.Unity3D
 
 
 
+        private static int GetDisciplinePlayerKey(
+            PrototypeFootballerAgent player)
+        {
+            if (player == null)
+                return 0;
+
+            // Shirt numbers are unique within each team. A stable team offset
+            // avoids Unity Object.GetInstanceID, which is an error in Unity 6000.7.
+            return (player.IsHome ? 1000 : 2000) +
+                Mathf.Clamp(player.ShirtNumber, 1, 99);
+        }
+
         private bool IsPlayerSentOff(PrototypeFootballerAgent player)
         {
             return player == null || !player.gameObject.activeInHierarchy ||
-                sentOffPlayerIds.Contains(player.GetInstanceID());
+                sentOffPlayerIds.Contains(GetDisciplinePlayerKey(player));
         }
 
         private bool IsInsidePenaltyAreaForDefendingTeam(
@@ -4318,7 +4330,7 @@ namespace TacticForge.Unity3D
             if (offender == null)
                 return string.Empty;
 
-            int playerId = offender.GetInstanceID();
+            int playerId = GetDisciplinePlayerKey(offender);
             int previousYellows;
             yellowCardsByPlayer.TryGetValue(playerId, out previousYellows);
             bool secondYellow = !straightRed && caution && previousYellows >= 1;
