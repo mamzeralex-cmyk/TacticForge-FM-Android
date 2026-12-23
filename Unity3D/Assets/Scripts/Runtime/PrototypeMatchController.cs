@@ -3865,7 +3865,13 @@ namespace TacticForge.Unity3D
             }
 
             if (float.IsNegativeInfinity(secondHighestDefender))
-                secondHighestDefender = GoalLineZ;
+            {
+                // With only one active opponent remaining, that player is the
+                // last defender and therefore also the effective second-last
+                // opponent for this reduced-player edge case.
+                secondHighestDefender = float.IsNegativeInfinity(highestDefender)
+                    ? GoalLineZ : highestDefender;
+            }
 
             float offsideLine = Mathf.Max(ballProgress, secondHighestDefender);
             offsideAtLastKick.Clear();
