@@ -3771,12 +3771,24 @@ namespace TacticForge.Unity3D
                         ", inside-runner=" + nextPlan.InsideRunnerId +
                         ", decoy=" + nextPlan.DecoyRunnerId +
                         ", outlet=" + nextPlan.CombinationOutletId +
+                        ", box-near=" + nextPlan.NearPostRunnerId +
+                        ", box-spot=" + nextPlan.PenaltySpotRunnerId +
+                        ", box-far=" + nextPlan.FarPostRunnerId +
+                        ", box-cutback=" + nextPlan.CutbackEdgeRunnerId +
+                        ", rebound=" + nextPlan.ReboundRunnerId +
+                        ", second-ball=" + nextPlan.SecondBallRunnerId +
+                        ", predicted=" + nextPlan.PredictedCarrierAction +
+                        ", predicted-receiver=" + nextPlan.PredictedReceiverId +
+                        ", wall-pass=" + nextPlan.WallPassInitiatorId +
+                        "->" + nextPlan.WallPassLinkId +
+                        ", phase=" + nextPlan.Phase +
                         ", pattern=" + nextPlan.AttackPattern +
                         ", counter=" + nextPlan.IsCounterAttack + ".");
                 }
                 float holdSeconds =
                     nextPlan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination ||
-                    nextPlan.AttackPattern == PrototypeAttackPattern.PositionalRotation
+                    nextPlan.AttackPattern == PrototypeAttackPattern.PositionalRotation ||
+                    nextPlan.AttackPattern == PrototypeAttackPattern.WallPass
                         ? combinationHoldSeconds : assignmentHoldSeconds;
                 if (teamIsHome)
                 {
@@ -3827,6 +3839,11 @@ namespace TacticForge.Unity3D
             plan.AttackPattern = PrototypeAttackPattern.Direct;
             plan.CoverShadowThreatId = -1;
             plan.CoverShadowTarget = ballPosition;
+            plan.WidthInstruction = Mathf.Clamp01(attackWidthInstruction);
+            plan.DirectnessInstruction = Mathf.Clamp01(attackDirectnessInstruction);
+            plan.TempoInstruction = Mathf.Clamp01(attackTempoInstruction);
+            plan.DribbleFreedomInstruction = Mathf.Clamp01(attackDribbleFreedomInstruction);
+            plan.CrossingInstruction = Mathf.Clamp01(attackCrossingInstruction);
 
             if (team == null || team.Length == 0)
                 return plan;
