@@ -394,6 +394,10 @@ require("attackerProgress > 0f" in offside_capture and
         "lastOffsideKicker" in offside_capture and
         "attacker.Role == PrototypePlayerRole.Goalkeeper" not in offside_capture,
         "offside snapshot applies the own-half exemption to every player, including the goalkeeper")
+require("float.IsNegativeInfinity(secondHighestDefender)" in offside_capture and
+        "float.IsNegativeInfinity(highestDefender)" in offside_capture and
+        "secondHighestDefender = float.IsNegativeInfinity(highestDefender)" in offside_capture,
+        "offside line remains valid when a team has one active defender")
 require("TryResolveOffsideInterference();" in source and
         "CheckOffsideInterference(receiver, ball.position)" in source and
         "keeper.transform.position" in source and
@@ -526,6 +530,11 @@ require("UpdateChallengeAnimation(deltaTime);" in agent_source and
 require("ballBody.AddForceAtPosition(" in physical_duel and
         "ballBody.AddForceAtPosition(" in aerial,
         "tackle and header contacts change the real Rigidbody ball trajectory")
+
+require("TryMakeAutomaticSubstitutions();" in source and
+        source.index("AwardDisciplinaryCard(\n                offender, straightRed, caution)") <
+        source.index("TryMakeAutomaticSubstitutions();", source.index("AwardDisciplinaryCard(\n                offender, straightRed, caution)")),
+        "foul discipline is applied before automatic substitutions at the stoppage")
 
 print("All Unity 3D restart, attacking AI and seven requested match-system guardrails passed. Unity build is still required for C# compilation.")
 
