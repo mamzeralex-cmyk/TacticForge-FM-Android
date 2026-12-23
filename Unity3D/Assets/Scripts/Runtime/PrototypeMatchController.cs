@@ -7316,10 +7316,8 @@ namespace TacticForge.Unity3D
             if (CheckOffsideInterference(winner, ball.position))
                 return;
 
-            if (offsideSnapshotValid &&
-                winner.IsHome != offsideSnapshotHomeAttack)
-                ClearOffsideSnapshot();
-
+            // The legal recovery ends the previous offside phase.
+            ClearOffsideSnapshot();
             SetBallKinematic(true);
             ballOwner = winner;
             intendedReceiver = null;
@@ -8108,6 +8106,9 @@ namespace TacticForge.Unity3D
                 yield break;
             }
 
+            // A legal teammate control ends the previous kick's offside phase;
+            // the next pass will capture a fresh line at its own contact marker.
+            ClearOffsideSnapshot();
             Vector3 incomingVelocity = ballBody.linearVelocity;
             ballOwner = receiver;
             intendedReceiver = null;
