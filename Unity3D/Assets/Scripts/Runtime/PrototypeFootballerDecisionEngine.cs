@@ -46,7 +46,9 @@ namespace TacticForge.Unity3D
         OverloadAndSwitch,
         WideOverlap,
         CutbackAttack,
-        CounterAttack
+        CounterAttack,
+        PositionalRotation,
+        FourPlayerCombination
     }
 
     [Serializable]
@@ -90,6 +92,12 @@ namespace TacticForge.Unity3D
         public int FarPostRunnerId;
         public int CombinationReceiverId;
         public int ThirdManRunnerId;
+        public int CombinationOutletId;
+        public int TriangleLeftId;
+        public int TriangleRightId;
+        public int InsideRunnerId;
+        public int RotationSupportId;
+        public int DecoyRunnerId;
         public int AttackingSide;
         public PrototypeAttackPattern AttackPattern;
         public Vector3 CoverShadowTarget;
@@ -432,12 +440,25 @@ namespace TacticForge.Unity3D
             {
                 float shotLaneRisk = LaneRisk(self.Position,
                     context.OpponentGoalPosition, context.Opponents, 2.2f);
+                float targetQuality;
+                Vector3 selectedShotTarget = SelectBestShotTarget(
+                    context, self, out targetQuality);
+                Vector3 leftPost = context.OpponentGoalPosition +
+                    Vector3.left * 3.66f;
+                Vector3 rightPost = context.OpponentGoalPosition +
+                    Vector3.right * 3.66f;
+                float visibleGoalAngle = Vector3.Angle(
+                    leftPost - self.Position, rightPost - self.Position);
+                float anglePenalty = Mathf.Max(0f, 18f - visibleGoalAngle) * 0.95f;
+
                 float shotScore = 48f +
                     Skill(self.Shooting) * 0.34f +
                     Skill(self.Composure) * 0.10f +
-                    Skill(self.Decisions) * 0.08f -
+                    Skill(self.Decisions) * 0.08f +
+                    targetQuality -
                     goalDistance * 1.15f -
                     shotLaneRisk * 2.1f -
+                    anglePenalty -
                     pressure * 0.45f;
 
                 if (goalDistance <= 24f)
@@ -457,7 +478,10 @@ namespace TacticForge.Unity3D
 
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Shoot, -1,
-                    context.OpponentGoalPosition, shotScore, "Shooting opportunity");
+                    selectedShotTarget, shotScore,
+                    visibleGoalAngle < 25f
+                        ? "Shoot across the keeper from a tight angle"
+                        : "Choose the open side of goal");
             }
 
             // Evaluate every available teammate. A pass is rewarded for useful
@@ -495,6 +519,8 @@ namespace TacticForge.Unity3D
                     float controlAdvantage = Mathf.Clamp(
                         opponentReachTime - receiverReachTime, -1.5f, 2.5f);
 
+                    float triangleBonus = EvaluateTrianglePassOption(
+                        self.Position, receivePoint, teammates, receiver.PlayerId);
                     float passScore = 42f +
                         Mathf.Clamp(forwardProgress, -12f, 22f) * 0.82f +
                         Mathf.Clamp(receiverSpace, 0f, 12f) * 1.10f +
@@ -504,7 +530,8 @@ namespace TacticForge.Unity3D
                         Skill(self.Decisions) * 0.10f -
                         distance * 0.34f -
                         laneRisk * 3.2f +
-                        Mathf.Clamp(receiverRunProgress, 0f, 14f) * 0.38f;
+                        Mathf.Clamp(receiverRunProgress, 0f, 14f) * 0.38f +
+                        triangleBonus;
 
                     PrototypeFootballAction passAction = PrototypeFootballAction.Pass;
                     string passReason = "Pass to available teammate";
@@ -522,9 +549,13 @@ namespace TacticForge.Unity3D
                         passScore += 4f;
                     }
 
-                    // A third-man pattern is a two-pass sequence: the first carrier
-                    // finds the link player, who then releases the runner beyond them.
-                    if (teamPlan.AttackPattern == PrototypeAttackPattern.ThirdManCombination)
+                    // The carrier, link player and striker form the core of the
+                    // combination. In a four-player pattern the far winger remains
+                    // a fourth outlet, so the move can continue or switch if blocked.
+                    bool coordinatedCombination =
+                        teamPlan.AttackPattern == PrototypeAttackPattern.ThirdManCombination ||
+                        teamPlan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination;
+                    if (coordinatedCombination)
                     {
                         if (self.PlayerId == teamPlan.CombinationReceiverId &&
                             receiver.PlayerId == teamPlan.ThirdManRunnerId &&
@@ -532,15 +563,32 @@ namespace TacticForge.Unity3D
                         {
                             passAction = PrototypeFootballAction.ThroughPass;
                             passReason = "Third-man release behind the defence";
-                            passScore += 19f + Skill(self.Vision) * 0.06f;
+                            passScore += 21f + Skill(self.Vision) * 0.08f;
                         }
                         else if (self.PlayerId != teamPlan.ThirdManRunnerId &&
                             receiver.PlayerId == teamPlan.CombinationReceiverId &&
                             laneRisk < 3.0f)
                         {
                             passReason = "Start the third-man combination";
-                            passScore += 10f + Skill(self.Decisions) * 0.05f;
+                            passScore += 13f + Skill(self.Decisions) * 0.06f;
                         }
+                        else if (teamPlan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination &&
+                            receiver.PlayerId == teamPlan.CombinationOutletId &&
+                            receiverSpace >= 6f && laneRisk < 3.1f)
+                        {
+                            passAction = PrototypeFootballAction.SwitchPlay;
+                            passReason = "Use the fourth player as the free outlet";
+                            passScore += 9f + Skill(self.Vision) * 0.05f;
+                        }
+                    }
+
+                    if (teamPlan.AttackPattern == PrototypeAttackPattern.PositionalRotation &&
+                        receiver.PlayerId == teamPlan.InsideRunnerId &&
+                        forwardProgress > 3f && laneRisk < 3.0f)
+                    {
+                        passAction = PrototypeFootballAction.ThroughPass;
+                        passReason = "Find the winger rotating into the inside channel";
+                        passScore += 14f + Skill(self.Vision) * 0.06f;
                     }
 
                     // When opponents crowd the ball side, reward the available
@@ -595,6 +643,8 @@ namespace TacticForge.Unity3D
                     nearByline)
                     crossScore += 16f;
 
+                boxTarget = SelectBestBoxDeliveryTarget(
+                    context, self, direction, nearByline);
                 Consider(ref best, ref bestScore,
                     nearByline ? PrototypeFootballAction.Cutback : PrototypeFootballAction.Cross,
                     -1, boxTarget, crossScore,
@@ -674,7 +724,38 @@ namespace TacticForge.Unity3D
                 : (self.HomePosition.x >= 0f ? 1 : -1);
             PrototypeTeamTacticalPlan plan = context.TeamPlan;
 
-            if (self.PlayerId == plan.StrikerRunnerId)
+            if (plan.AttackPattern == PrototypeAttackPattern.PositionalRotation &&
+                self.PlayerId == plan.DecoyRunnerId)
+            {
+                // False-nine style check: the striker briefly drops toward the ball
+                // to drag a centre-back away from the lane the winger is attacking.
+                target = new Vector3(
+                    Mathf.Clamp(Mathf.Lerp(self.Position.x, context.BallPosition.x, 0.55f),
+                        -12f, 12f),
+                    0f, context.BallPosition.z - direction * 3.5f);
+                reason = "Decoy check toward the ball to open the inside run";
+                confidenceBonus = 0.10f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.PositionalRotation &&
+                self.PlayerId == plan.InsideRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x - plan.AttackingSide * 8.5f,
+                        -15f, 15f),
+                    0f, context.BallPosition.z + direction * 10f);
+                reason = "Winger rotates inside behind the decoy run";
+                confidenceBonus = 0.12f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.PositionalRotation &&
+                self.PlayerId == plan.RotationSupportId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(plan.AttackingSide * 29f, -31f, 31f),
+                    0f, context.BallPosition.z + direction * 12f);
+                reason = "Full-back replaces the winger in the wide lane";
+                confidenceBonus = 0.10f;
+            }
+            else if (self.PlayerId == plan.StrikerRunnerId)
             {
                 if (plan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
                 {
@@ -694,7 +775,8 @@ namespace TacticForge.Unity3D
                 }
                 confidenceBonus = 0.12f;
             }
-            else if (plan.AttackPattern == PrototypeAttackPattern.ThirdManCombination &&
+            else if ((plan.AttackPattern == PrototypeAttackPattern.ThirdManCombination ||
+                      plan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination) &&
                 self.PlayerId == plan.CombinationReceiverId)
             {
                 // The link player checks toward the ball, creating a short first pass
@@ -709,7 +791,9 @@ namespace TacticForge.Unity3D
             {
                 target = new Vector3(Mathf.Clamp(side * 29f, -31f, 31f), 0f,
                     context.BallPosition.z + direction * (plan.IsCounterAttack ? 16f : 11f));
-                reason = "Overlap into the outside channel";
+                reason = plan.AttackPattern == PrototypeAttackPattern.PositionalRotation
+                    ? "Overlap outside to replace the inside winger"
+                    : "Overlap into the outside channel";
                 confidenceBonus = 0.10f;
             }
             else if (self.PlayerId == plan.UnderlapRunnerId)
@@ -730,7 +814,15 @@ namespace TacticForge.Unity3D
             }
             else if (self.PlayerId == plan.FarPostRunnerId)
             {
-                if (plan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch)
+                if (plan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination)
+                {
+                    target = new Vector3(
+                        Mathf.Clamp(-plan.AttackingSide * 27f, -30f, 30f),
+                        0f, context.BallPosition.z + direction * 7.5f);
+                    reason = "Fourth player holds width as the switch outlet";
+                    confidenceBonus = 0.08f;
+                }
+                else if (plan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch)
                 {
                     target = new Vector3(-plan.AttackingSide * 26f, 0f,
                         context.BallPosition.z + direction * 8f);
@@ -1080,6 +1172,185 @@ namespace TacticForge.Unity3D
             return ClampPitch(new Vector3(targetX, 0f, targetZ));
         }
 
+        private static float EvaluateTrianglePassOption(
+            Vector3 carrierPosition,
+            Vector3 receiverPosition,
+            PrototypeDecisionPlayer[] teammates,
+            int receiverId)
+        {
+            if (teammates == null)
+                return 0f;
+
+            Vector3 carrierToReceiver = receiverPosition - carrierPosition;
+            carrierToReceiver.y = 0f;
+            if (carrierToReceiver.sqrMagnitude < 0.01f)
+                return 0f;
+
+            float bestBonus = 0f;
+            for (int i = 0; i < teammates.Length; i++)
+            {
+                PrototypeDecisionPlayer support = teammates[i];
+                if (support.PlayerId == receiverId || support.IsGoalkeeper)
+                    continue;
+
+                Vector3 carrierToSupport = support.Position - carrierPosition;
+                carrierToSupport.y = 0f;
+                float supportDistance = carrierToSupport.magnitude;
+                float receiverSupportGap =
+                    FlatDistance(receiverPosition, support.Position);
+                if (supportDistance < 4.5f || supportDistance > 24f ||
+                    receiverSupportGap < 4.5f || receiverSupportGap > 20f)
+                    continue;
+
+                float angle = Vector3.Angle(carrierToReceiver, carrierToSupport);
+                if (angle < 32f || angle > 148f)
+                    continue;
+
+                float angleQuality = 1f - Mathf.Abs(90f - angle) / 90f;
+                float spacingQuality = Mathf.Clamp01(
+                    (receiverSupportGap - 4.5f) / 8f);
+                bestBonus = Mathf.Max(bestBonus,
+                    2.5f + angleQuality * 3.0f + spacingQuality * 1.5f);
+            }
+
+            return bestBonus;
+        }
+
+        private static float TriangleGeometryBonus(
+            Vector3 ballPosition,
+            Vector3 candidate,
+            PrototypeDecisionPlayer[] teammates,
+            int selfId)
+        {
+            if (teammates == null)
+                return 0f;
+
+            float bonus = 0f;
+            Vector3 fromBall = candidate - ballPosition;
+            fromBall.y = 0f;
+            if (fromBall.sqrMagnitude < 0.01f)
+                return 0f;
+
+            for (int i = 0; i < teammates.Length; i++)
+            {
+                PrototypeDecisionPlayer teammate = teammates[i];
+                if (teammate.PlayerId == selfId || teammate.IsGoalkeeper)
+                    continue;
+
+                Vector3 otherRay = teammate.Position - ballPosition;
+                otherRay.y = 0f;
+                float otherDistance = otherRay.magnitude;
+                float gap = FlatDistance(candidate, teammate.Position);
+                if (otherDistance < 4f || otherDistance > 22f ||
+                    gap < 4.5f || gap > 20f)
+                    continue;
+
+                float angle = Vector3.Angle(fromBall, otherRay);
+                if (angle >= 35f && angle <= 145f)
+                    bonus = Mathf.Max(bonus,
+                        1.5f + Mathf.Clamp01(1f - Mathf.Abs(90f - angle) / 90f) * 3f);
+            }
+
+            return bonus;
+        }
+
+        private static Vector3 SelectBestShotTarget(
+            PrototypeFootballDecisionContext context,
+            PrototypeDecisionPlayer shooter,
+            out float targetQuality)
+        {
+            int direction = SafeDirection(context.AttackDirection);
+            Vector3 goalCenter = context.OpponentGoalPosition;
+            Vector3 leftTarget = new Vector3(-2.65f, 0.55f,
+                goalCenter.z + direction * 0.12f);
+            Vector3 rightTarget = new Vector3(2.65f, 0.55f,
+                goalCenter.z + direction * 0.12f);
+
+            PrototypeDecisionPlayer goalkeeper = default(PrototypeDecisionPlayer);
+            bool hasGoalkeeper = false;
+            float nearestGoalkeeper = float.MaxValue;
+            if (context.Opponents != null)
+            {
+                for (int i = 0; i < context.Opponents.Length; i++)
+                {
+                    if (!context.Opponents[i].IsGoalkeeper)
+                        continue;
+                    float distance = FlatDistance(
+                        context.Opponents[i].Position, goalCenter);
+                    if (distance < nearestGoalkeeper)
+                    {
+                        nearestGoalkeeper = distance;
+                        goalkeeper = context.Opponents[i];
+                        hasGoalkeeper = true;
+                    }
+                }
+            }
+
+            float leftRisk = LaneRisk(
+                shooter.Position, leftTarget, context.Opponents, 1.9f);
+            float rightRisk = LaneRisk(
+                shooter.Position, rightTarget, context.Opponents, 1.9f);
+            float leftScore = -leftRisk * 4.4f;
+            float rightScore = -rightRisk * 4.4f;
+
+            if (hasGoalkeeper)
+            {
+                leftScore += Mathf.Min(
+                    FlatDistance(leftTarget, goalkeeper.Position), 7f) * 1.35f;
+                rightScore += Mathf.Min(
+                    FlatDistance(rightTarget, goalkeeper.Position), 7f) * 1.35f;
+            }
+
+            // Prefer a target across the keeper when the keeper is already
+            // shading one side, but do not ignore a blocked shooting lane.
+            if (hasGoalkeeper)
+            {
+                if (goalkeeper.Position.x < -0.65f)
+                    rightScore += 2.2f;
+                else if (goalkeeper.Position.x > 0.65f)
+                    leftScore += 2.2f;
+            }
+
+            targetQuality = Mathf.Max(leftScore, rightScore);
+            return leftScore >= rightScore ? leftTarget : rightTarget;
+        }
+
+        private static Vector3 SelectBestBoxDeliveryTarget(
+            PrototypeFootballDecisionContext context,
+            PrototypeDecisionPlayer carrier,
+            int direction,
+            bool cutback)
+        {
+            float goalZ = context.OpponentGoalPosition.z;
+            float[] lateralTargets = { -5.2f, 0f, 5.2f };
+            float depth = cutback ? 13.5f : 9.5f;
+            Vector3 best = new Vector3(0f, 0f, goalZ - direction * depth);
+            float bestScore = float.MinValue;
+
+            for (int i = 0; i < lateralTargets.Length; i++)
+            {
+                Vector3 candidate = new Vector3(
+                    lateralTargets[i], 0f, goalZ - direction * depth);
+                float opponentSpace = NearestOpponentDistance(
+                    context.Opponents, candidate);
+                float teammateDistance = NearestTeammateDistance(
+                    context.Teammates, carrier.PlayerId, candidate);
+                float laneRisk = LaneRisk(
+                    carrier.Position, candidate, context.Opponents, 2.2f);
+                float score = Mathf.Min(opponentSpace, 14f) * 1.1f -
+                    Mathf.Min(teammateDistance, 20f) * 0.38f -
+                    laneRisk * 2.2f -
+                    Mathf.Abs(candidate.x - carrier.Position.x) * 0.12f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
         private static Vector3 FindBestSupportTarget(
             PrototypeFootballDecisionContext context,
             PrototypeDecisionPlayer self,
@@ -1116,11 +1387,15 @@ namespace TacticForge.Unity3D
                     float controlAdvantage = Mathf.Clamp(
                         opponentArrival - ownArrival, -2f, 2.5f);
 
+                    float triangleGeometry = TriangleGeometryBonus(
+                        context.BallPosition, candidate,
+                        context.Teammates, self.PlayerId);
                     float score =
                         Mathf.Min(opponentSpace, 16f) * 0.72f +
                         Mathf.Min(teammateSpace, 15f) * 0.58f +
                         controlAdvantage * 5.2f +
-                        Mathf.Clamp(forwardProgress, -6f, 12f) * 0.24f -
+                        Mathf.Clamp(forwardProgress, -6f, 12f) * 0.24f +
+                        triangleGeometry -
                         roleLanePenalty;
 
                     if (score > bestScore)
