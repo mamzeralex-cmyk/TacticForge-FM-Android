@@ -215,6 +215,35 @@ namespace TacticForge.Unity3D
                         maxRadius += 1f;
                         break;
                 }
+
+                PrototypeTeamTacticalPlan attackPlan = context.TeamPlan;
+                if (attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
+                {
+                    if (self.PlayerId == attackPlan.StrikerRunnerId ||
+                        self.PlayerId == attackPlan.BetweenLinesRunnerId ||
+                        self.PlayerId == attackPlan.FarPostRunnerId)
+                        maxRadius = Mathf.Max(maxRadius, 52f);
+                }
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch &&
+                    self.PlayerId == attackPlan.FarPostRunnerId)
+                {
+                    // The far winger must be allowed to cross the pitch to exploit
+                    // the switch. All other players stay inside their role corridors.
+                    maxRadius = Mathf.Max(maxRadius, 54f);
+                }
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.ThirdManCombination &&
+                    (self.PlayerId == attackPlan.StrikerRunnerId ||
+                     self.PlayerId == attackPlan.CombinationReceiverId))
+                {
+                    maxRadius = Mathf.Max(maxRadius, 34f);
+                }
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack &&
+                    (self.Role == PrototypePlayerRole.Striker ||
+                     self.Role == PrototypePlayerRole.Winger ||
+                     self.PlayerId == attackPlan.OverlapRunnerId))
+                {
+                    maxRadius = Mathf.Max(maxRadius, 40f);
+                }
             }
 
             Vector3 target = decision.TargetPosition;
@@ -1335,11 +1364,6 @@ namespace TacticForge.Unity3D
                 ? (ballPosition.x > 0f ? 1 : -1) : 1;
             plan.CombinationReceiverId = -1;
             plan.ThirdManRunnerId = plan.StrikerRunnerId;
-
-            if (team == null || team.Length == 0 || !plan.IsCounterAttack)
-            {
-                // Keep selecting a pattern below for settled attacks.
-            }
 
             if (plan.StrikerRunnerId >= 0 &&
                 plan.BetweenLinesRunnerId >= 0 &&
