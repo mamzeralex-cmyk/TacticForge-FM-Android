@@ -1164,9 +1164,12 @@ namespace TacticForge.Unity3D
             if (float.IsNegativeInfinity(secondHighestDefender))
                 secondHighestDefender = 52.5f;
             float offsideLine = Mathf.Max(ballProgress, secondHighestDefender);
+            // Keep every check-to-feet and spin-behind target onside using the
+            // same safety margin as the initial striker run target.
+            float safeOffsideProgress = offsideLine - 0.9f;
             float runDistance = counterAttack ? 17f : 11.5f;
             float targetProgress = Mathf.Min(
-                ballProgress + runDistance, offsideLine - 0.9f);
+                ballProgress + runDistance, safeOffsideProgress);
             targetProgress = Mathf.Max(ballProgress - 1f, targetProgress);
 
             float centralLaneX = Mathf.Clamp(
