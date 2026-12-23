@@ -217,52 +217,65 @@ namespace TacticForge.Unity3D
                 }
 
                 PrototypeTeamTacticalPlan attackPlan = context.TeamPlan;
+                bool selectedAttackingRunner = false;
+                float runnerMovementRadius = 0f;
+
                 if (attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
                 {
-                    if (self.PlayerId == attackPlan.StrikerRunnerId ||
+                    selectedAttackingRunner =
+                        self.PlayerId == attackPlan.StrikerRunnerId ||
                         self.PlayerId == attackPlan.BetweenLinesRunnerId ||
-                        self.PlayerId == attackPlan.FarPostRunnerId)
-                        maxRadius = Mathf.Max(maxRadius, 52f);
+                        self.PlayerId == attackPlan.FarPostRunnerId ||
+                        self.PlayerId == attackPlan.OverlapRunnerId ||
+                        self.PlayerId == attackPlan.UnderlapRunnerId;
+                    runnerMovementRadius = 42f;
                 }
-                else if (attackPlan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch &&
-                    self.PlayerId == attackPlan.FarPostRunnerId)
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch)
                 {
-                    // The far winger must be allowed to cross the pitch to exploit
-                    // the switch. All other players stay inside their role corridors.
-                    maxRadius = Mathf.Max(maxRadius, 54f);
+                    selectedAttackingRunner =
+                        self.PlayerId == attackPlan.FarPostRunnerId ||
+                        self.PlayerId == attackPlan.OverlapRunnerId ||
+                        self.PlayerId == attackPlan.UnderlapRunnerId;
+                    runnerMovementRadius = self.PlayerId == attackPlan.FarPostRunnerId
+                        ? 46f : 34f;
                 }
-                else if (attackPlan.AttackPattern == PrototypeAttackPattern.ThirdManCombination &&
-                    (self.PlayerId == attackPlan.StrikerRunnerId ||
-                     self.PlayerId == attackPlan.CombinationReceiverId))
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.WideOverlap)
                 {
-                    maxRadius = Mathf.Max(maxRadius, 34f);
+                    selectedAttackingRunner =
+                        self.PlayerId == attackPlan.OverlapRunnerId ||
+                        self.PlayerId == attackPlan.UnderlapRunnerId ||
+                        self.PlayerId == attackPlan.StrikerRunnerId;
+                    runnerMovementRadius = self.PlayerId == attackPlan.OverlapRunnerId
+                        ? 38f : 30f;
                 }
-                else if (attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack &&
-                    (self.Role == PrototypePlayerRole.Striker ||
-                     self.Role == PrototypePlayerRole.Winger ||
-                     self.PlayerId == attackPlan.OverlapRunnerId))
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.ThirdManCombination)
                 {
-                    maxRadius = Mathf.Max(maxRadius, 46f);
+                    selectedAttackingRunner =
+                        self.PlayerId == attackPlan.StrikerRunnerId ||
+                        self.PlayerId == attackPlan.CombinationReceiverId ||
+                        self.PlayerId == attackPlan.OverlapRunnerId;
+                    runnerMovementRadius = self.PlayerId == attackPlan.StrikerRunnerId
+                        ? 34f : 28f;
+                }
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack)
+                {
+                    selectedAttackingRunner =
+                        self.Role == PrototypePlayerRole.Striker ||
+                        self.Role == PrototypePlayerRole.Winger ||
+                        self.PlayerId == attackPlan.OverlapRunnerId ||
+                        self.PlayerId == attackPlan.UnderlapRunnerId;
+                    runnerMovementRadius = 42f;
                 }
 
-                // The assigned overlap/underlap players are explicit attacking
-                // runners. Their route must not be clipped back to the original
-                // defensive slot when the ball reaches the opponent half.
-                if (self.PlayerId == attackPlan.OverlapRunnerId &&
-                    (attackPlan.AttackPattern == PrototypeAttackPattern.WideOverlap ||
-                     attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack ||
-                     attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack))
-                    maxRadius = Mathf.Max(maxRadius, 56f);
-
-                if (self.PlayerId == attackPlan.UnderlapRunnerId &&
-                    (attackPlan.AttackPattern == PrototypeAttackPattern.WideOverlap ||
-                     attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack ||
-                     attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack))
-                    maxRadius = Mathf.Max(maxRadius, 42f);
-
-                if (attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack &&
-                    self.PlayerId == attackPlan.FarPostRunnerId)
-                    maxRadius = Mathf.Max(maxRadius, 46f);
+                if (selectedAttackingRunner)
+                {
+                    // Use the live position as the local movement anchor for assigned
+                    // runners. Their tactical target is recalculated with the ball;
+                    // a fixed formation anchor would permanently clip long forward
+                    // runs even after the player had already advanced.
+                    zoneAnchor = self.Position;
+                    maxRadius = Mathf.Max(maxRadius, runnerMovementRadius);
+                }
             }
 
             Vector3 target = decision.TargetPosition;
