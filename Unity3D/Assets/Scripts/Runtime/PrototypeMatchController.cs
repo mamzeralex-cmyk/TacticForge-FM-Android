@@ -4291,10 +4291,9 @@ namespace TacticForge.Unity3D
 
             SetBallKinematic(false);
             ballBody.linearVelocity = initialVelocity;
-            ballBody.angularVelocity = new Vector3(
-                Random.Range(-3.5f, 3.5f),
-                Random.Range(-5.5f, 5.5f),
-                Random.Range(-3.5f, 3.5f));
+            ApplyBootStrikeSpin(
+                shotFoot, target - start, initialVelocity.magnitude,
+                shooter.ShootingRating / 100f, true);
             lastActionLabel = "SHOT — " + shotFootLabel;
             Debug.Log("[TF3D][KICK] Shot released with " + shotFootLabel +
                 ", weak-foot rating=" + shooter.WeakFootQuality.ToString("0") +
@@ -5999,6 +5998,22 @@ namespace TacticForge.Unity3D
             if (deltaTime <= 0f)
                 return;
 
+            if (controlledFallActive)
+            {
+                // Let collision momentum decay naturally while the visual skeleton
+                // performs the fall and recovery. The motor must not fight the impact.
+                Vector3 fallVelocity = physicsBody.linearVelocity;
+                fallVelocity.y = 0f;
+                fallVelocity = Vector3.MoveTowards(
+                    fallVelocity, Vector3.zero,
+                    Mathf.Lerp(1.8f, 3.8f, balanceRating / 100f) * deltaTime);
+                physicsBody.linearVelocity = new Vector3(
+                    fallVelocity.x, physicsBody.linearVelocity.y, fallVelocity.z);
+                contactStagger = Mathf.Max(contactStagger, 0.65f);
+                movementVelocity = fallVelocity;
+                return;
+            }
+
             Vector3 toTarget = targetPosition - physicsBody.position;
             toTarget.y = 0f;
             float remainingDistance = toTarget.magnitude;
@@ -6073,14 +6088,6 @@ namespace TacticForge.Unity3D
                     commandedAcceleration * 78f, ForceMode.Force);
             }
 
-            if (controlledFallActive)
-            {
-                contactStagger = Mathf.Max(contactStagger, 0.65f);
-                movementVelocity = physicsBody.linearVelocity;
-                movementVelocity.y = 0f;
-                return;
-            }
-
             contactStagger = Mathf.MoveTowards(contactStagger, 0f, deltaTime * 1.75f);
             movementVelocity = physicsBody.linearVelocity;
             movementVelocity.y = 0f;
@@ -6118,9 +6125,6 @@ namespace TacticForge.Unity3D
             // When no explicit look direction is supplied, players naturally face
             // their travel vector. Ball carriers can move laterally while their chest
             // remains oriented toward the attacking direction.
-            if (controlledFallActive)
-                UpdateControlledFallVisual(deltaTime);
-
             Vector3 facing = hasExplicitFacingDirection
                 ? facingDirection
                 : (movementVelocity.sqrMagnitude > 0.04f
@@ -6177,8 +6181,6 @@ namespace TacticForge.Unity3D
             bool kickPoseActive = kickActive;
             if (kickPoseActive)
                 UpdateKickAnimation(deltaTime);
-            if (firstTouchAnimationActive)
-                UpdateFirstTouchAnimation(deltaTime);
 
             if (!kickPoseActive && !controlledFallActive &&
                 normalizedSpeed > 0.035f && !goalkeeperDiveActive)
@@ -6217,6 +6219,9 @@ namespace TacticForge.Unity3D
                     rightAnklePivot.localRotation = Quaternion.Slerp(
                         rightAnklePivot.localRotation, Quaternion.identity, 8f * deltaTime);
             }
+
+            if (firstTouchAnimationActive && !controlledFallActive)
+                UpdateFirstTouchAnimation(deltaTime);
 
             // Arms are driven by the same distance phase as the feet, not wall-clock time.
             float gaitPhase = leftPhase * Mathf.PI * 2f;
@@ -6282,6 +6287,9 @@ namespace TacticForge.Unity3D
                         activeKickFoot == PrototypeFootSide.Left
                             ? armBalance : -armBalance * 0.35f);
             }
+
+            if (controlledFallActive)
+                UpdateControlledFallVisual(deltaTime);
 
             UpdateGoalkeeperDiveVisual();
         }
