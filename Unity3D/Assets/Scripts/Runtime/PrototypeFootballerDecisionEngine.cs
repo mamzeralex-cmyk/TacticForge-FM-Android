@@ -279,7 +279,13 @@ namespace TacticForge.Unity3D
                 float runnerMovementRadius = 0f;
 
                 if ((int)attackPlan.Phase >= (int)PrototypeAttackPhase.FinalThird &&
-                    (self.PlayerId == attackPlan.NearPostRunnerId ||
+                    (self.PlayerId == attackPlan.StrikerRunnerId ||
+                     self.PlayerId == attackPlan.FarPostRunnerId ||
+                     self.PlayerId == attackPlan.OverlapRunnerId ||
+                     self.PlayerId == attackPlan.UnderlapRunnerId ||
+                     self.PlayerId == attackPlan.BetweenLinesRunnerId ||
+                     self.PlayerId == attackPlan.InsideRunnerId ||
+                     self.PlayerId == attackPlan.NearPostRunnerId ||
                      self.PlayerId == attackPlan.PenaltySpotRunnerId ||
                      self.PlayerId == attackPlan.CutbackEdgeRunnerId ||
                      self.PlayerId == attackPlan.ReboundRunnerId ||
