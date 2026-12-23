@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: tacticforge-unity3d-prototype-apk
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -33,6 +33,9 @@ jobs:
           key: Unity-Library-Android-${{ hashFiles('Unity3D/Assets/**', 'Unity3D/Packages/**', 'Unity3D/ProjectSettings/**') }}
           restore-keys: |
             Unity-Library-Android-
+
+      - name: Validate 3D match-state and restart logic
+        run: python3 scripts/ci/validate_unity3d_restarts.py
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
