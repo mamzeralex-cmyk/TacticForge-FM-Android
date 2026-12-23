@@ -274,7 +274,11 @@ namespace TacticForge.Unity3D
                         self.PlayerId == attackPlan.BetweenLinesRunnerId ||
                         self.PlayerId == attackPlan.FarPostRunnerId ||
                         self.PlayerId == attackPlan.OverlapRunnerId ||
-                        self.PlayerId == attackPlan.UnderlapRunnerId;
+                        self.PlayerId == attackPlan.UnderlapRunnerId ||
+                        self.PlayerId == attackPlan.NearPostRunnerId ||
+                        self.PlayerId == attackPlan.CutbackEdgeRunnerId ||
+                        self.PlayerId == attackPlan.ReboundRunnerId ||
+                        self.PlayerId == attackPlan.SecondBallRunnerId;
                     runnerMovementRadius = 42f;
                 }
                 else if (attackPlan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch)
@@ -303,6 +307,13 @@ namespace TacticForge.Unity3D
                         self.PlayerId == attackPlan.OverlapRunnerId;
                     runnerMovementRadius = self.PlayerId == attackPlan.StrikerRunnerId
                         ? 34f : 28f;
+                }
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.WallPass)
+                {
+                    selectedAttackingRunner =
+                        self.PlayerId == attackPlan.WallPassInitiatorId ||
+                        self.PlayerId == attackPlan.WallPassLinkId;
+                    runnerMovementRadius = 42f;
                 }
                 else if (attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack)
                 {
@@ -1028,6 +1039,8 @@ namespace TacticForge.Unity3D
             float ballDistance = FlatDistance(self.Position, context.BallPosition);
             float forwardRun = direction * (target.z - self.Position.z);
             float score = 56f +
+                Skill(context.TeamPlan.TempoInstruction) * 5f +
+                Skill(self.OffBallMovementTendency) * 0.04f +
                 Skill(self.Positioning) * 0.16f +
                 Skill(self.Decisions) * 0.12f +
                 Skill(self.Pace) * 0.08f +
@@ -2316,7 +2329,6 @@ namespace TacticForge.Unity3D
         {
             PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
             bool foundCarrier = false;
-            float nearestCarrier = float.MaxValue;
             if (team == null)
                 return;
 
@@ -2327,13 +2339,6 @@ namespace TacticForge.Unity3D
                     carrier = team[i];
                     foundCarrier = true;
                     break;
-                }
-                float distance = FlatDistance(team[i].Position, ballPosition);
-                if (distance < nearestCarrier)
-                {
-                    nearestCarrier = distance;
-                    carrier = team[i];
-                    foundCarrier = true;
                 }
             }
             if (!foundCarrier || carrier.IsGoalkeeper)
@@ -2451,7 +2456,6 @@ namespace TacticForge.Unity3D
         {
             PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
             bool foundCarrier = false;
-            float nearest = float.MaxValue;
             if (team == null || opponents == null)
                 return false;
 
@@ -2462,13 +2466,6 @@ namespace TacticForge.Unity3D
                     carrier = team[i];
                     foundCarrier = true;
                     break;
-                }
-                float distance = FlatDistance(team[i].Position, ballPosition);
-                if (distance < nearest)
-                {
-                    nearest = distance;
-                    carrier = team[i];
-                    foundCarrier = true;
                 }
             }
             if (!foundCarrier || carrier.IsGoalkeeper)
