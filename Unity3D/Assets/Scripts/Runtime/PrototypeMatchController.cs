@@ -7178,17 +7178,55 @@ namespace TacticForge.Unity3D
             ballOwner = null;
             intendedReceiver = null;
             looseBall = false;
-            yield return new WaitForSeconds(0.22f);
+            yield return new WaitForSeconds(0.18f);
 
-            Vector3 aimDirection = new Vector3(
-                Random.Range(-0.18f, 0.18f), 0f, attackDirection).normalized;
+            List<PrototypeFootballerAgent> team =
+                kickingHome ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> opponents =
+                kickingHome ? awayTeam : homeTeam;
             Vector3 kickStart = BallPositionFor(goalkeeper);
+            PrototypeFootballerAgent outlet = FindBestRestartOutlet(
+                team, opponents, goalkeeper, kickStart, 7.0f, 22.0f);
+            float outletPressure = outlet != null
+                ? NearestOpponentDistance(opponents, outlet.transform.position)
+                : 0f;
+            bool shortDistribution = outlet != null && outletPressure >= 3.2f &&
+                goalkeeper.PassingRating >= 50f &&
+                FlatDistance(goalkeeper.transform.position, outlet.transform.position) <= 21f;
+
+            Vector3 target;
+            float flightTime;
+            float maximumSpeed;
+            if (shortDistribution)
+            {
+                target = outlet.transform.position +
+                    outlet.CurrentVelocity * 0.22f + Vector3.up * 0.85f;
+                flightTime = Mathf.Clamp(
+                    FlatDistance(kickStart, target) / 17f, 0.48f, 0.92f);
+                maximumSpeed = 19f;
+            }
+            else
+            {
+                float preferredSide = Mathf.Sign(
+                    goalkeeper.transform.position.x == 0f
+                        ? (kickingHome ? -1f : 1f)
+                        : goalkeeper.transform.position.x);
+                target = new Vector3(
+                    preferredSide * Random.Range(9f, 16f),
+                    Random.Range(2.6f, 3.6f),
+                    attackDirection * Random.Range(19f, 28f));
+                flightTime = 1.85f;
+                maximumSpeed = 30f;
+            }
+
+            Vector3 aimDirection = target - kickStart;
+            goalkeeper.PrepareForKick(aimDirection);
             ball.position = kickStart;
             SetBallKinematic(true);
-            goalkeeper.PrepareForKick(aimDirection);
             PrototypeFootSide foot = goalkeeper.SelectKickFoot(kickStart);
             bool kickStarted = goalkeeper.BeginKick(
-                foot, kickStart, 0.82f, 0.55f, 0.98f);
+                foot, kickStart, 0.82f, 0.55f,
+                shortDistribution ? 0.70f : 0.98f);
             float elapsed = 0f;
             while (kickStarted && !goalkeeper.KickContactTriggered && elapsed < 1.15f)
             {
@@ -7201,10 +7239,11 @@ namespace TacticForge.Unity3D
             else if (kickStarted)
                 kickStart = goalkeeper.KickBallWorldPosition;
 
-            Vector3 target = new Vector3(
-                Random.Range(-11f, 11f), 2.8f, attackDirection * 10f);
             Vector3 launchVelocity = SolveBallLaunchVelocity(
-                kickStart, target, 2.35f, 30f);
+                kickStart, target, flightTime, maximumSpeed);
+            float distributionQuality = Mathf.Lerp(
+                0.80f, 1.08f, goalkeeper.PassingRating / 100f);
+            launchVelocity *= distributionQuality;
             ball.position = kickStart;
             SetBallKinematic(false);
             ballBody.linearVelocity = launchVelocity;
@@ -7220,10 +7259,15 @@ namespace TacticForge.Unity3D
             looseBall = true;
             looseBallStartedAt = Time.time;
             deadBallRestartInProgress = false;
-            lastActionLabel = "GOALKEEPER PUNT — BALL LIVE";
+            lastActionLabel = shortDistribution
+                ? "GOALKEEPER — SHORT BUILD-UP"
+                : "GOALKEEPER PUNT — WIDE DISTRIBUTION";
             nextTacticalDecisionTime = Time.time + 0.05f;
-            Debug.Log("[TF3D][RESTART] Goalkeeper #" +
-                goalkeeper.ShirtNumber + " played a physical long punt.");
+            Debug.Log("[TF3D][KEEPER] " + (shortDistribution
+                ? "short distribution to #" + outlet.ShirtNumber
+                : "long wide punt") +
+                "; passing=" + goalkeeper.PassingRating.ToString("0") +
+                "; outlet pressure=" + outletPressure.ToString("0.0") + "m.");
             UpdateTacticalMovement();
         }
 
