@@ -4257,7 +4257,7 @@ namespace TacticForge.Unity3D
             {
                 PrototypeFootballerAgent candidate = team[i];
                 if (IsPlayerSentOff(candidate) || candidate == passer ||
-                    RoleForShirtNumber(candidate.ShirtNumber) == PrototypePlayerRole.Goalkeeper)
+                    candidate.Role == PrototypePlayerRole.Goalkeeper)
                     continue;
 
                 bool onside = true;
@@ -4315,7 +4315,7 @@ namespace TacticForge.Unity3D
             {
                 PrototypeFootballerAgent defender = defenders[i];
                 if (defender == null || defender == intendedReceiver ||
-                    RoleForShirtNumber(defender.ShirtNumber) ==
+                    defender.Role ==
                         PrototypePlayerRole.Goalkeeper)
                     continue;
                 Vector3 closest = defender.transform.position;
@@ -4844,7 +4844,7 @@ namespace TacticForge.Unity3D
             {
                 PrototypeFootballerAgent candidate = team[i];
                 if (IsPlayerSentOff(candidate) ||
-                    RoleForShirtNumber(candidate.ShirtNumber) ==
+                    candidate.Role ==
                         PrototypePlayerRole.Goalkeeper)
                     continue;
 
@@ -4875,7 +4875,7 @@ namespace TacticForge.Unity3D
                     PrototypeFootballerAgent player = team[i];
                     if (IsPlayerSentOff(player) || player == kicker ||
                         player == goalkeeper ||
-                        RoleForShirtNumber(player.ShirtNumber) ==
+                        player.Role ==
                             PrototypePlayerRole.Goalkeeper)
                         continue;
 
@@ -4975,7 +4975,7 @@ namespace TacticForge.Unity3D
                 {
                     PrototypeFootballerAgent candidate = defendingTeam[i];
                     if (IsPlayerSentOff(candidate) || candidate == goalkeeper ||
-                        RoleForShirtNumber(candidate.ShirtNumber) ==
+                        candidate.Role ==
                             PrototypePlayerRole.Goalkeeper || wall.Contains(candidate))
                         continue;
                     float distance = FlatDistance(candidate.transform.position, ballSpot);
@@ -5004,7 +5004,7 @@ namespace TacticForge.Unity3D
                     PrototypeFootballerAgent player = all[i];
                     if (IsPlayerSentOff(player) || player == kicker ||
                         player == goalkeeper || wall.Contains(player) ||
-                        RoleForShirtNumber(player.ShirtNumber) ==
+                        player.Role ==
                             PrototypePlayerRole.Goalkeeper)
                         continue;
                     Vector3 away = player.transform.position - ballSpot;
@@ -5151,7 +5151,7 @@ namespace TacticForge.Unity3D
                 PrototypeFootballerAgent candidate = defenders[i];
                 if (IsPlayerSentOff(candidate) || candidate.IsFallen ||
                     candidate.IsInjured && candidate.InjurySeverity > 0.86f ||
-                    RoleForShirtNumber(candidate.ShirtNumber) ==
+                    candidate.Role ==
                         PrototypePlayerRole.Goalkeeper)
                     continue;
 
@@ -5505,7 +5505,7 @@ namespace TacticForge.Unity3D
             {
                 PrototypeFootballerAgent candidate = team[i];
                 if (IsPlayerSentOff(candidate) ||
-                    RoleForShirtNumber(candidate.ShirtNumber) ==
+                    candidate.Role ==
                         PrototypePlayerRole.Goalkeeper)
                     continue;
 
@@ -6669,7 +6669,7 @@ namespace TacticForge.Unity3D
             int direction = attackingHome ? 1 : -1;
             PrototypeFootballerAgent passer = ballOwner;
 
-            if (RoleForShirtNumber(passer.ShirtNumber) ==
+            if (passer.Role ==
                 PrototypePlayerRole.Goalkeeper)
             {
                 ballOwner = null;
