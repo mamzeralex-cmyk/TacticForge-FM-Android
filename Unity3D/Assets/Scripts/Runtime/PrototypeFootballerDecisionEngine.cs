@@ -2442,7 +2442,7 @@ namespace TacticForge.Unity3D
             Vector3 goal = new Vector3(0f, 0f, direction * 52.5f);
             float goalDistance = FlatDistance(carrier.Position, goal);
             float pressure = NearestOpponentDistance(opponents, carrier.Position);
-            float shotRisk = LaneRisk(carrier.Position, goal, opponents, 2.0f);
+            float shotRisk = PrototypeFootballerDecisionEngine.LaneRisk(carrier.Position, goal, opponents, 2.0f);
             if (goalDistance <= 23f && shotRisk < 1.9f &&
                 Mathf.Abs(carrier.Position.x) < 23f)
             {
@@ -2465,23 +2465,23 @@ namespace TacticForge.Unity3D
                 Vector3 target = receiver.HasMovementTarget
                     ? receiver.MovementTarget
                     : receiver.Position + receiver.Velocity * 0.22f;
-                target = ClampPitch(target);
+                target = PrototypeFootballerDecisionEngine.ClampPitch(target);
                 float distance = FlatDistance(carrier.Position, target);
                 if (distance < 4f || distance > 34f)
                     continue;
                 float forward = direction * (target.z - carrier.Position.z);
                 float space = NearestOpponentDistance(opponents, target);
-                float lane = LaneRisk(carrier.Position, target, opponents, 2.0f);
-                float ownArrival = TimeToReach(receiver, target);
-                float opponentArrival = NearestOpponentReachTime(opponents, target);
+                float lane = PrototypeFootballerDecisionEngine.LaneRisk(carrier.Position, target, opponents, 2.0f);
+                float ownArrival = PrototypeFootballerDecisionEngine.TimeToReach(receiver, target);
+                float opponentArrival = PrototypeFootballerDecisionEngine.NearestOpponentReachTime(opponents, target);
                 float control = Mathf.Clamp(opponentArrival - ownArrival, -1.5f, 2f);
                 float score = forward * 0.55f +
                     Mathf.Clamp(space, 0f, 12f) * 0.65f +
                     control * 2.5f - lane * 2.4f -
                     distance * 0.14f +
-                    (EvaluateExpectedThreat(target, goal) -
-                     EvaluateExpectedThreat(carrier.Position, goal)) * 18f +
-                    Skill(receiver.FirstTouch) * 0.018f;
+                    (PrototypeFootballerDecisionEngine.EvaluateExpectedThreat(target, goal) -
+                     PrototypeFootballerDecisionEngine.EvaluateExpectedThreat(carrier.Position, goal)) * 18f +
+                    PrototypeFootballerDecisionEngine.Skill(receiver.FirstTouch) * 0.018f;
                 if (score > bestPass)
                 {
                     bestPass = score;
@@ -2492,7 +2492,7 @@ namespace TacticForge.Unity3D
 
             float bestDribble = float.MinValue;
             Vector3 bestCarryPoint = carrier.Position;
-            Vector3[] carryTargets = BuildDribbleTargets(
+            Vector3[] carryTargets = PrototypeFootballerDecisionEngine.BuildDribbleTargets(
                 carrier.Position, goal, direction);
             for (int i = 0; i < carryTargets.Length; i++)
             {
@@ -2500,13 +2500,13 @@ namespace TacticForge.Unity3D
                 float horizon = Mathf.Clamp(
                     0.20f + FlatDistance(carrier.Position, target) / 18f,
                     0.20f, 0.70f);
-                float lane = PredictedLaneRisk(
+                float lane = PrototypeFootballerDecisionEngine.PredictedLaneRisk(
                     carrier.Position, target, opponents, horizon, 2.5f);
                 float space = NearestOpponentDistance(opponents, target);
                 float score = direction * (target.z - carrier.Position.z) * 0.6f +
                     Mathf.Clamp(space, 0f, 10f) * 0.7f - lane * 2.3f +
-                    (EvaluateExpectedThreat(target, goal) -
-                     EvaluateExpectedThreat(carrier.Position, goal)) * 16f;
+                    (PrototypeFootballerDecisionEngine.EvaluateExpectedThreat(target, goal) -
+                     PrototypeFootballerDecisionEngine.EvaluateExpectedThreat(carrier.Position, goal)) * 16f;
                 if (score > bestDribble)
                 {
                     bestDribble = score;
@@ -2589,7 +2589,7 @@ namespace TacticForge.Unity3D
                 float gap = FlatDistance(carrier.Position, link.Position);
                 if (gap < 5.5f || gap > 14.5f)
                     continue;
-                float lane = LaneRisk(carrier.Position, link.Position, opponents, 2.1f);
+                float lane = PrototypeFootballerDecisionEngine.LaneRisk(carrier.Position, link.Position, opponents, 2.1f);
                 float space = NearestOpponentDistance(opponents, link.Position);
                 if (lane > 2.8f || space < 2.2f)
                     continue;
