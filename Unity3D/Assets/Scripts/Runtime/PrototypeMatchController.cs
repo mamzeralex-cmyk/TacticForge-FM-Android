@@ -8073,6 +8073,7 @@ namespace TacticForge.Unity3D
         private float contactStagger;
         private bool challengeAnimationActive;
         private PrototypeChallengeType activeChallengeType;
+        private Vector3 challengeBallWorldPosition;
         private float challengeAnimationElapsed;
         private float challengeAnimationDuration;
         private float challengeContactFraction;
@@ -8185,6 +8186,7 @@ namespace TacticForge.Unity3D
         public float InjuryRecoveryDays { get { return injuryRecoveryDays; } }
         public PrototypePlayerRole Role { get { return assignedRole; } }
         public bool ChallengeContactTriggered { get { return challengeContactTriggered; } }
+        public PrototypeFootSide ChallengeFoot { get { return activeChallengeFoot; } }
         public bool AerialContactTriggered { get { return aerialContactTriggered; } }
         public float StaminaRating { get { return staminaRating; } }
         public float PhysicsMass { get { return Mathf.Lerp(68f, 88f, strengthRating / 100f); } }
@@ -8789,6 +8791,7 @@ namespace TacticForge.Unity3D
                 return;
 
             activeChallengeType = type;
+            challengeBallWorldPosition = ballWorldPosition;
             challengeAnimationElapsed = 0f;
             challengeAnimationDuration = Mathf.Clamp(duration, 0.28f, 0.85f);
             challengeContactFraction = Mathf.Clamp(contactFraction, 0.42f, 0.82f);
@@ -8957,6 +8960,36 @@ namespace TacticForge.Unity3D
                     leftArmPivot.localRotation = Quaternion.Euler(-14f * envelope, 0f, -22f * envelope);
                 if (rightArmPivot != null)
                     rightArmPivot.localRotation = Quaternion.Euler(14f * envelope, 0f, 22f * envelope);
+            }
+
+            if (activeChallengeType != PrototypeChallengeType.ShoulderDuel &&
+                t >= challengeContactFraction - 0.22f &&
+                t <= challengeContactFraction + 0.08f &&
+                swingHip != null && swingKnee != null && swingAnkle != null)
+            {
+                float visualScale = Mathf.Max(
+                    0.65f, visualRoot.lossyScale.x);
+                Vector3 toeOffsetWorld =
+                    visualRoot.forward * (KickToeForwardOffset * visualScale) +
+                    Vector3.up * (KickToeVerticalOffset * visualScale);
+                Vector3 ankleContactWorld = challengeBallWorldPosition - toeOffsetWorld;
+                Vector3 contactTargetLocal =
+                    visualRoot.InverseTransformPoint(ankleContactWorld) -
+                    swingHip.localPosition;
+                Vector3 restTargetLocal = new Vector3(
+                    0f, -0.62f, 0f);
+                float reachBlend = Mathf.SmoothStep(
+                    0f, 1f, Mathf.Clamp01(
+                        (t - (challengeContactFraction - 0.22f)) / 0.22f));
+                Vector3 ankleTarget = Vector3.Lerp(
+                    restTargetLocal, contactTargetLocal, reachBlend);
+                float contactPitch = activeChallengeType ==
+                    PrototypeChallengeType.PokeTackle ? -15f :
+                    activeChallengeType == PrototypeChallengeType.SlideTackle
+                        ? -7f : 2f;
+                SolveTwoBoneLeg(
+                    swingHip, swingKnee, swingAnkle,
+                    ankleTarget, contactPitch);
             }
 
             if (!challengeContactTriggered && t >= challengeContactFraction)
