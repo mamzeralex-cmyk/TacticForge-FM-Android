@@ -143,6 +143,7 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent advantageFouledPlayer;
         private bool advantageStraightRed;
         private bool advantageCaution;
+        private float advantageFromBehind;
         private PrototypeFootballerAgent pendingAdvantageOffender;
         private bool pendingAdvantageStraightRed;
         private bool pendingAdvantageCaution;
