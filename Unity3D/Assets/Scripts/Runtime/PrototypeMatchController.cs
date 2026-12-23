@@ -3012,10 +3012,22 @@ namespace TacticForge.Unity3D
             float nextRefresh = teamIsHome
                 ? homeTeamPlanNextRefresh : awayTeamPlanNextRefresh;
 
+            bool possessionChanged = cachedPossession != teamHasPossession;
+            bool ballMovedFar = FlatDistance(cachedBall, ballPosition) >= forceRefreshDistance;
+            bool activeCombinationWindow = initialized &&
+                teamHasPossession && cachedPossession &&
+                Time.time < nextRefresh &&
+                (teamIsHome
+                    ? homeTeamPlanCache.AttackPattern != PrototypeAttackPattern.Direct
+                    : awayTeamPlanCache.AttackPattern != PrototypeAttackPattern.Direct);
+
+            // Do not discard a coordinated pattern in the middle of its first pass.
+            // A possession change, expiry or a major movement outside an active
+            // combination window still rebuilds the plan immediately.
             bool refresh = !initialized ||
                 Time.time >= nextRefresh ||
-                cachedPossession != teamHasPossession ||
-                FlatDistance(cachedBall, ballPosition) >= forceRefreshDistance;
+                possessionChanged ||
+                (ballMovedFar && !activeCombinationWindow);
 
             if (refresh)
             {
@@ -4091,7 +4103,8 @@ namespace TacticForge.Unity3D
                 PrototypeFootballerDecisionEngine.Decide(context);
             Debug.Log("[TF3D][AI] Carrier #" + passer.ShirtNumber +
                 " chose " + decision.Action + " (" + decision.Reason +
-                "), confidence=" + decision.Confidence.ToString("0.00") + ".");
+                "), pattern=" + context.TeamPlan.AttackPattern +
+                ", confidence=" + decision.Confidence.ToString("0.00") + ".");
 
             // The ball carrier now obeys the evaluated decision model. A shot,
             // dribble or shield action is no longer forced into an automatic pass.
