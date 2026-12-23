@@ -7,7 +7,7 @@ This is a separate Unity project in the `unity3d-prototype` branch. It does not 
 - Unity **6000.7.1f1** (Unity 6.7 LTS patch).
 - Android target: ARM64, landscape.
 - Android graphics API: explicitly locked to OpenGL ES 3 for the current Mali-G76 compatibility investigation; Vulkan is not enabled for this prototype build.
-- Rendering pass: the match uses a dedicated unlit shader packaged under `Assets/Resources`, a locked landscape side-line broadcast camera, striped pitch, high-contrast kits, a clear near sideline and procedural stadium geometry.
+- Rendering pass: the match uses a dedicated unlit shader packaged under `Assets/Resources`, a locked landscape long-lens sideline broadcast camera, striped pitch, high-contrast kits, a clear near sideline and procedural stadium geometry.
 - Runtime diagnostics log the actual graphics API, GPU name and driver string with the `[TF3D]` prefix.
 - First milestone: elevated television-broadcast camera, full-size pitch, markings, goals, simplified stands, two 11-player teams, and a moving ball with passing sequences.
 
@@ -59,6 +59,8 @@ The controller creates and checks 11 players per team, but object-count validati
 - forces OpenGL ES 3 instead of allowing an automatic Vulkan selection;
 - loads `TacticForge/UnlitColor` from `Resources` so the shader asset is included in the player build;
 - logs the runtime API/GPU/driver and existing on-screen/frustum diagnostics;
-- targets a **40-pixel projected player height** (up from 37 pixels) and permits a visual-only scale cap of 10.0. The previous 5.5 cap could leave distant players below the target; this raises only the visual child scale, not gameplay roots, pitch, player positions or camera framing. Gameplay transforms, player positions and camera framing are unchanged.
+- calibrates one shared visual scale once from the active player closest to the pitch centre, targeting **40 projected pixels** at that reference point; the same fixed scale is applied to all 22 footballers and is never recalculated while they move. This removes the per-player `UpdateScreenSpaceVisualScale` loop that was changing each model's world size every 0.20 seconds.
+- moves the broadcast camera 1.6× farther from the same pitch-centred sightline and narrows its horizontal field of view to **40.2°**. Full-pitch horizontal framing is preserved while near/far perspective depth spread is reduced from approximately **1.57:1 to 1.33:1**; all four pitch corners remain in the camera frame.
+- applies scale only to the visual child. The 22 gameplay roots, physical CapsuleColliders, Rigidbody masses, player positions, field dimensions, tactical AI and ball physics remain unchanged. The visibility diagnostic now checks a 34-pixel minimum to reflect the controlled perspective range.
 
 A successful Unity APK build only confirms that Unity packaged the project. Final confirmation still requires launching the APK on the target Huawei device and checking the live match view for all 22 players.

@@ -139,6 +139,7 @@ namespace TacticForge.Unity3D
         private PrototypeGoalNet negativeGoalNet;
         private Transform broadcastCamera;
         private Camera broadcastCameraComponent;
+        private float sharedPlayerVisualScale = 1f;
         private float lastBroadcastAspect = -1f;
         private Transform staticGeometryRoot;
         private bool useStaticGeometryRoot;
@@ -319,7 +320,7 @@ namespace TacticForge.Unity3D
                 ValidateBallPhysicsConfiguration();
                 BuildLighting();
                 BuildBroadcastCamera();
-                ConfigurePlayerCameras();
+                ApplyUniformPlayerVisualScale();
                 nextPlayerVisibilityCheck = Time.time + 2f;
                 StartCoroutine(LogInitialPlayerVisibilityAfterScale());
 
@@ -2639,8 +2640,10 @@ namespace TacticForge.Unity3D
             if (referencePlayer == null || referencePlayer.VisualScale <= 0f)
                 return;
 
-            float playerWorldVisualHeight =
-                PlayerVisualModelHeight * Mathf.Clamp(referencePlayer.VisualScale, 0.65f, 10f);
+            float playerWorldVisualHeight = PlayerVisualModelHeight * Mathf.Clamp(
+                referencePlayer.VisualScale,
+                PrototypeFootballerAgent.MinPlayerVisualScale,
+                PrototypeFootballerAgent.MaxPlayerVisualScale);
             float targetDiameter = playerWorldVisualHeight * BallVisualPlayerHeightRatio;
             ballVisualDiameter = Mathf.Lerp(ballVisualDiameter, targetDiameter, 0.42f);
 
@@ -2716,8 +2719,8 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            // Elevated sideline TV camera: perspective projection gives the
-            // natural broadcast depth seen from the commentator's stand.
+            // Longer-lens sideline TV camera: retain perspective depth while
+            // reducing near/far player-size spread without changing pitch geometry.
             camera.orthographic = false;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
@@ -2726,7 +2729,7 @@ namespace TacticForge.Unity3D
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
             broadcastCameraComponent = camera;
-            broadcastCamera.position = new Vector3(112f, 66f, 0f);
+            broadcastCamera.position = new Vector3(179.2f, 105.6f, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
@@ -2743,7 +2746,7 @@ namespace TacticForge.Unity3D
             // Keep a constant horizontal field of view so both goal frames and all
             // 22 players stay visible on 16:9 and extra-wide landscape phones.
             // Unity stores vertical FOV, so derive it from the actual screen aspect.
-            const float horizontalFieldOfView = 66f;
+            const float horizontalFieldOfView = 40.2f;
             float aspect = Mathf.Max(0.1f, broadcastCameraComponent.aspect);
             float halfHorizontalFov = horizontalFieldOfView * 0.5f * Mathf.Deg2Rad;
             float verticalFieldOfView = 2f *
@@ -2865,23 +2868,92 @@ namespace TacticForge.Unity3D
             }
         }
 
-        private void ConfigurePlayerCameras()
+        private void ApplyUniformPlayerVisualScale()
         {
             if (broadcastCameraComponent == null)
-                throw new System.InvalidOperationException("Broadcast camera was not created before player setup.");
+                throw new System.InvalidOperationException(
+                    "The broadcast camera must exist before player visual scale calibration.");
 
-            for (int i = 0; i < homeTeam.Count; i++)
+            PrototypeFootballerAgent referencePlayer = null;
+            float nearestCentreDistance = float.MaxValue;
+            SelectScaleReference(homeTeam, ref referencePlayer, ref nearestCentreDistance);
+            SelectScaleReference(awayTeam, ref referencePlayer, ref nearestCentreDistance);
+
+            if (referencePlayer == null)
+                throw new System.InvalidOperationException(
+                    "Cannot calibrate player visuals: no active reference player was found.");
+
+            // BuildTeams creates all visual roots at unit scale. Measure the player
+            // closest to the pitch centre, then apply one identical scale to all 22.
+            float referencePixelHeight =
+                referencePlayer.GetProjectedHeightPixels(broadcastCameraComponent);
+            if (referencePixelHeight <= 0.1f ||
+                float.IsNaN(referencePixelHeight) || float.IsInfinity(referencePixelHeight))
+                throw new System.InvalidOperationException(
+                    "Central-pitch player screen-height calibration is invalid: " +
+                    referencePixelHeight);
+
+            sharedPlayerVisualScale = Mathf.Clamp(
+                PrototypeFootballerAgent.TargetPlayerHeightPixels / referencePixelHeight,
+                PrototypeFootballerAgent.MinPlayerVisualScale,
+                PrototypeFootballerAgent.MaxPlayerVisualScale);
+
+            int scaledPlayers = 0;
+            ApplyUniformVisualScale(homeTeam, sharedPlayerVisualScale, ref scaledPlayers);
+            ApplyUniformVisualScale(awayTeam, sharedPlayerVisualScale, ref scaledPlayers);
+            if (scaledPlayers != 22)
+                throw new System.InvalidOperationException(
+                    "Uniform visual scale must be applied to 22 active players; applied " +
+                    scaledPlayers + ".");
+
+            Debug.Log("[TF3D][SCALE] One shared visual scale=" +
+                sharedPlayerVisualScale.ToString("F3") + " applied once to " + scaledPlayers +
+                " players; reference=" + (referencePlayer.IsHome ? "HOME" : "AWAY") +
+                "#" + referencePlayer.ShirtNumber.ToString("00") +
+                ", unscaled reference height=" + referencePixelHeight.ToString("F1") +
+                "px, target=" +
+                PrototypeFootballerAgent.TargetPlayerHeightPixels.ToString("0") +
+                "px. Runtime per-player scaling is disabled.");
+        }
+
+        private static void SelectScaleReference(
+            List<PrototypeFootballerAgent> team,
+            ref PrototypeFootballerAgent referencePlayer,
+            ref float nearestCentreDistance)
+        {
+            for (int i = 0; i < team.Count; i++)
             {
-                if (homeTeam[i] == null)
-                    throw new System.InvalidOperationException("HOME player " + (i + 1) + " is null.");
-                homeTeam[i].ConfigureCamera(broadcastCameraComponent);
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || !player.HasVisualModel)
+                    continue;
+
+                Vector3 pitchPosition = player.transform.position;
+                pitchPosition.y = 0f;
+                float distance = pitchPosition.sqrMagnitude;
+                if (distance < nearestCentreDistance)
+                {
+                    nearestCentreDistance = distance;
+                    referencePlayer = player;
+                }
             }
+        }
 
-            for (int i = 0; i < awayTeam.Count; i++)
+        private static void ApplyUniformVisualScale(
+            List<PrototypeFootballerAgent> team, float uniformScale, ref int scaledPlayers)
+        {
+            for (int i = 0; i < team.Count; i++)
             {
-                if (awayTeam[i] == null)
-                    throw new System.InvalidOperationException("AWAY player " + (i + 1) + " is null.");
-                awayTeam[i].ConfigureCamera(broadcastCameraComponent);
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || !player.HasVisualModel)
+                    throw new System.InvalidOperationException(
+                        "All 22 footballers must have a visual model before scale calibration.");
+
+                player.SetVisualScale(uniformScale);
+                if (Mathf.Abs(player.VisualScale - uniformScale) > 0.001f)
+                    throw new System.InvalidOperationException(
+                        "Player " + player.ShirtNumber +
+                        " did not retain the shared visual scale.");
+                scaledPlayers++;
             }
         }
 
@@ -2951,7 +3023,7 @@ namespace TacticForge.Unity3D
 
                 string message = "[TF3D][VIS] active=" + activePlayers + "/22, modelsWithRenderers=" +
                     modelsWithRenderers + "/22, insideFrustum=" + playersInsideFrustum +
-                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below38px=" +
+                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below34px=" +
                     playersBelowReadableHeight + ", renderersNotVisible=" +
                     playersWithoutVisibleRenderer + ", missingVisualRoot=" +
                     playersMissingVisualRoot + ", playerHeightPx[min/max]=" +
@@ -3064,7 +3136,7 @@ namespace TacticForge.Unity3D
                     playersFullyOnScreen++;
 
                 float pixelHeight = player.GetProjectedHeightPixels(broadcastCameraComponent);
-                if (pixelHeight < 38f)
+                if (pixelHeight < PrototypeFootballerAgent.MinimumReadablePlayerHeightPixels)
                     playersBelowReadableHeight++;
                 if (pixelHeight > 0f)
                 {
@@ -5186,7 +5258,7 @@ namespace TacticForge.Unity3D
             replacement.TeleportTo(livePosition);
             replacement.SetTarget(slotPosition);
             replacement.SetFacingDirection(facing);
-            replacement.ConfigureCamera(broadcastCameraComponent);
+            replacement.SetVisualScale(sharedPlayerVisualScale);
 
             // Replace the list entry rather than adding/removing a player. This
             // keeps the active XI at exactly eleven and preserves every tactical
@@ -8163,8 +8235,6 @@ namespace TacticForge.Unity3D
         private Transform rightArmPivot;
         private Transform bodyLeanPivot;
         private Transform visualRoot;
-        private Camera playerCamera;
-        private float nextVisualScaleUpdate;
         private Vector3 movementVelocity;
         private Vector3 previousMovementVelocity;
         private Vector3 facingDirection;
@@ -8275,13 +8345,15 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        private const float TargetPlayerHeightPixels = 40f;
+        public const float TargetPlayerHeightPixels = 40f;
+        public const float MinimumReadablePlayerHeightPixels = 34f;
+        public const float MinPlayerVisualScale = 0.65f;
+        public const float MaxPlayerVisualScale = 3.0f;
+
         private const float PlayerTargetHalfWidth = 32f;
         private const float PlayerTargetHalfLength = 50.5f;
         private const float PlayerPhysicsHalfWidth = 33.25f;
         private const float PlayerPhysicsHalfLength = 51.75f;
-        private const float MinPlayerVisualScale = 0.65f;
-        private const float MaxPlayerVisualScale = 10.0f;
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
@@ -8560,8 +8632,24 @@ namespace TacticForge.Unity3D
         {
             visualRoot = modelRoot;
             if (visualRoot != null)
+            {
+                // Visual size is calibrated once for the whole team. This root remains
+                // independent of the real-scale Rigidbody and CapsuleCollider parent.
+                visualRoot.localScale = Vector3.one;
                 visualRoot.localRotation = Quaternion.LookRotation(
                     facingDirection, Vector3.up);
+            }
+        }
+
+        public void SetVisualScale(float scale)
+        {
+            if (visualRoot == null)
+                throw new System.InvalidOperationException(
+                    "Cannot set visual scale before the player model is created.");
+
+            float safeScale = Mathf.Clamp(
+                scale, MinPlayerVisualScale, MaxPlayerVisualScale);
+            visualRoot.localScale = Vector3.one * safeScale;
         }
 
         public void ConfigureFootedness(PrototypeFootSide dominantFoot, float weakFootRating)
@@ -8740,11 +8828,6 @@ namespace TacticForge.Unity3D
             rightPreviousFootPhase = -1f;
         }
 
-        public void ConfigureCamera(Camera camera)
-        {
-            playerCamera = camera;
-        }
-
         public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
             Transform leftKnee, Transform rightKnee,
             Transform leftAnkle, Transform rightAnkle,
@@ -8902,29 +8985,6 @@ namespace TacticForge.Unity3D
             return Vector2.Distance(
                 new Vector2(feetScreen.x, feetScreen.y),
                 new Vector2(headScreen.x, headScreen.y));
-        }
-
-        private void UpdateScreenSpaceVisualScale()
-        {
-            if (goalkeeperDiveActive || visualRoot == null || playerCamera == null ||
-                Time.time < nextVisualScaleUpdate)
-                return;
-
-            nextVisualScaleUpdate = Time.time + 0.20f;
-            float currentScale = Mathf.Max(0.01f, visualRoot.localScale.y);
-            float currentPixelHeight = GetProjectedHeightPixels(playerCamera);
-            if (currentPixelHeight <= 0f)
-                return;
-
-            float basePixelHeight = currentPixelHeight / currentScale;
-            if (basePixelHeight < 0.1f)
-                return;
-
-            float targetScale = Mathf.Clamp(
-                TargetPlayerHeightPixels / basePixelHeight,
-                MinPlayerVisualScale, MaxPlayerVisualScale);
-            float smoothedScale = Mathf.Lerp(currentScale, targetScale, 0.45f);
-            visualRoot.localScale = Vector3.one * smoothedScale;
         }
 
         public void BeginChallengeAction(
@@ -9862,7 +9922,6 @@ namespace TacticForge.Unity3D
                     visualRoot.localRotation, desiredRotation, turnRate * deltaTime);
             }
 
-            UpdateScreenSpaceVisualScale();
             UpdateGaitDistance();
 
             Vector3 localVelocity = visualRoot != null

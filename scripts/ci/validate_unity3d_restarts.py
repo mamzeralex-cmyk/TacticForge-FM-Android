@@ -6,6 +6,7 @@ the compile/integration gate; these checks catch missing state transitions and
 the most important restart-law regressions before that build starts.
 """
 from pathlib import Path
+import math
 import re
 import sys
 
@@ -59,6 +60,74 @@ def brace_balance(text: str):
 
 depth, minimum, state = brace_balance(source)
 require((depth, minimum, state) == (0, 0, "code"), "C# braces and string/comment delimiters are balanced")
+
+require("private void ApplyUniformPlayerVisualScale()" in source and
+        "referencePlayer.GetProjectedHeightPixels(broadcastCameraComponent)" in source and
+        "PrototypeFootballerAgent.TargetPlayerHeightPixels / referencePixelHeight" in source and
+        "player.SetVisualScale(uniformScale);" in source and
+        "replacement.SetVisualScale(sharedPlayerVisualScale);" in source and
+        "UpdateScreenSpaceVisualScale" not in source and
+        "nextVisualScaleUpdate" not in source and
+        "private Camera playerCamera;" not in source,
+        "all starters and substitutes share one kickoff-calibrated scale; per-player resizing is removed")
+require("new Vector3(179.2f, 105.6f, 0f)" in source and
+        "const float horizontalFieldOfView = 40.2f;" in source and
+        "MinimumReadablePlayerHeightPixels = 34f" in source,
+        "long-lens broadcast camera and player-height diagnostics are configured")
+
+def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: float = 2.16):
+    camera = (112.0 * camera_multiplier, 66.0 * camera_multiplier, 0.0)
+    length = math.sqrt(sum(component * component for component in camera))
+    forward = tuple(-component / length for component in camera)
+    world_up = (0.0, 1.0, 0.0)
+
+    def cross(a, b):
+        return (a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0])
+
+    def dot(a, b):
+        return sum(a[i] * b[i] for i in range(3))
+
+    right_raw = cross(forward, world_up)
+    right_length = math.sqrt(dot(right_raw, right_raw))
+    right = tuple(component / right_length for component in right_raw)
+    camera_up = cross(right, forward)
+    tan_half_horizontal = math.tan(math.radians(horizontal_fov * 0.5))
+    tan_half_vertical = tan_half_horizontal / aspect
+
+    projected = []
+    for x in (-34.0, 34.0):
+        for z in (-52.5, 52.5):
+            relative = (x - camera[0], -camera[1], z)
+            depth = dot(relative, forward)
+            screen_x = 0.5 + 0.5 * dot(relative, right) / (depth * tan_half_horizontal)
+            screen_y = 0.5 + 0.5 * dot(relative, camera_up) / (depth * tan_half_vertical)
+            projected.append((screen_x, screen_y))
+
+    xs = [point[0] for point in projected]
+    ys = [point[1] for point in projected]
+    return (min(xs), max(xs), min(ys), max(ys))
+
+old_bounds = pitch_projection(1.0, 66.0)
+new_bounds = pitch_projection(1.6, 40.2)
+require(new_bounds[0] > 0.05 and new_bounds[1] < 0.95 and
+        new_bounds[2] > 0.05 and new_bounds[3] < 0.95,
+        "long-lens camera keeps all pitch corners safely inside the screen")
+require(abs((old_bounds[1] - old_bounds[0]) -
+            (new_bounds[1] - new_bounds[0])) < 0.01,
+        "long-lens camera preserves full-pitch horizontal framing")
+
+def sideline_depth_ratio(camera_multiplier: float) -> float:
+    camera_x = 112.0 * camera_multiplier
+    camera_y = 66.0 * camera_multiplier
+    near_distance = math.sqrt((camera_x - 34.0) ** 2 + camera_y ** 2)
+    far_distance = math.sqrt((camera_x + 34.0) ** 2 + camera_y ** 2)
+    return far_distance / near_distance
+
+require(sideline_depth_ratio(1.6) < sideline_depth_ratio(1.0) and
+        sideline_depth_ratio(1.6) < 1.34,
+        "broadcast telephoto placement reduces near/far player-size spread below 1.34:1")
 
 require("enum OutOfPlayRestartType" in source and all(
     value in source for value in ("ThrowIn", "CornerKick", "GoalKick")
