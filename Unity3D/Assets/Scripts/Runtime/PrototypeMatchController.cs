@@ -3986,6 +3986,7 @@ namespace TacticForge.Unity3D
                 return;
 
             bool restartHome = !offendingPlayer.IsHome;
+            int attackDirection = restartHome ? 1 : -1;
             Vector3 restartPosition = new Vector3(
                 Mathf.Clamp(offencePosition.x, -30f, 30f),
                 0f,
@@ -3996,7 +3997,6 @@ namespace TacticForge.Unity3D
                 CompleteAdvantage(true);
             else
                 ClearAdvantageState();
-            TryMakeAutomaticSubstitutions();
             StopAllCoroutines();
             challengeResolutionInProgress = false;
             aerialResolutionInProgress = false;
@@ -4025,6 +4025,7 @@ namespace TacticForge.Unity3D
             lastActionLabel = string.IsNullOrEmpty(card)
                 ? "OFFSIDE — INDIRECT FREE KICK"
                 : card + " — OFFSIDE INDIRECT FREE KICK";
+            TryMakeAutomaticSubstitutions();
             Debug.Log("[TF3D][OFFSIDE] Active offside by " +
                 (offendingPlayer.IsHome ? "HOME" : "AWAY") +
                 " #" + offendingPlayer.ShirtNumber +
