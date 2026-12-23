@@ -890,6 +890,43 @@ namespace TacticForge.Unity3D
                 confidenceBonus = 0.07f;
             }
             else if (plan.AttackPattern == PrototypeAttackPattern.WallPass &&
+                self.PlayerId == plan.WallPassLinkId && !self.HasBall)
+            {
+                PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
+                bool hasCarrier = false;
+                if (context.Teammates != null)
+                {
+                    for (int i = 0; i < context.Teammates.Length; i++)
+                    {
+                        if (context.Teammates[i].HasBall)
+                        {
+                            carrier = context.Teammates[i];
+                            hasCarrier = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hasCarrier)
+                {
+                    Vector3 carrierFacing = carrier.FacingDirection;
+                    carrierFacing.y = 0f;
+                    if (carrierFacing.sqrMagnitude < 0.001f)
+                        carrierFacing = Vector3.forward * direction;
+                    carrierFacing.Normalize();
+                    Vector3 supportSide =
+                        Vector3.Cross(Vector3.up, carrierFacing).normalized;
+                    target = carrier.Position + carrierFacing * 2.8f +
+                        supportSide * (self.Position.x >= carrier.Position.x ? 4.2f : -4.2f);
+                }
+                else
+                {
+                    target = self.Position;
+                }
+                reason = "Show diagonally as the wall-pass link player";
+                confidenceBonus = 0.12f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.WallPass &&
                 self.PlayerId == plan.WallPassInitiatorId && !self.HasBall)
             {
                 target = BuildOnsideStrikerRunTarget(
