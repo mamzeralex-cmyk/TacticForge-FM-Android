@@ -7556,12 +7556,12 @@ namespace TacticForge.Unity3D
             {
                 // Let the ball reach and deform the net before the centre restart.
                 yield return new WaitForSeconds(0.95f);
-                TryMakeAutomaticSubstitutions();
                 shotInProgress = false;
                 SetBallKinematic(true);
 
                 homePossession = !activeShotHomeTeam;
                 string advantageCard = ApplyPendingAdvantageDiscipline();
+                TryMakeAutomaticSubstitutions();
                 ResetTeamShape(homeTeam);
                 ResetTeamShape(awayTeam);
 
