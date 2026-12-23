@@ -375,5 +375,157 @@ require("int carrierPlayerId = -1;" in cover_shadow and
         "bool hasCarrier" not in cover_shadow,
         "cover-shadow carrier selection has no unused state flag")
 
-print("All Unity 3D restart and attacking AI guardrails passed. Unity build is still required for C# compilation.")
+
+# ---------------------------------------------------------------------------
+# Seven match systems requested for the next 3D APK.
+# ---------------------------------------------------------------------------
+agent_source = source.split("public sealed class PrototypeFootballerAgent", 1)[1]
+
+# 1. Offside: snapshot at the actual kick marker; no offence for position alone;
+# own-half exemption; preserve the snapshot for rebounds after a save.
+offside_capture = source.split(
+    "private void CaptureOffsideSnapshot(", 1
+)[1].split("private void TryResolveOffsideInterference(", 1)[0]
+offside_restart = source.split(
+    "private IEnumerator ExecuteOffsideRestart(", 1
+)[1].split("private static float EstimateDecisionArrivalTime(", 1)[0]
+require("attackerProgress > 0f" in offside_capture and
+        "attackerProgress > offsideLine + 0.10f" in offside_capture and
+        "lastOffsideKicker" in offside_capture and
+        "attacker.Role == PrototypePlayerRole.Goalkeeper" not in offside_capture,
+        "offside snapshot applies the own-half exemption to every player, including the goalkeeper")
+require("TryResolveOffsideInterference();" in source and
+        "CheckOffsideInterference(receiver, ball.position)" in source and
+        "keeper.transform.position" in source and
+        "ClearOffsideSnapshot();" not in offside_restart,
+        "offside detects active interference and retains the kick snapshot for rebounds")
+require("CaptureOffsideSnapshot(attackingHome, passer);" in source and
+        "CaptureOffsideSnapshot(shooter.IsHome, shooter);" in source and
+        "CaptureOffsideSnapshot(winner.IsHome, winner);" in source,
+        "open-play passes, shots and deliberate aerial touches establish a fresh offside phase")
+
+# 2. Aerial contests and heading.
+aerial = source.split(
+    "private bool TryResolveAerialDuel()", 1
+)[1].split("private void UpdateLooseBallRecovery()", 1)[0]
+require("FindBestAerialContestant(" in aerial and
+        "timeToContact" in aerial and
+        "predictedIntercept" in aerial and
+        "HeadingRating" in aerial and
+        "JumpRating" in aerial and
+        "PrototypeAerialAction.HeaderShot" in aerial and
+        "PrototypeAerialAction.HeaderClearance" in aerial and
+        "PrototypeAerialAction.FlickOn" in aerial and
+        "PrototypeAerialAction.GoalkeeperClaim" in aerial and
+        "PrototypeAerialAction.GoalkeeperPunch" in aerial and
+        "SolveBallLaunchVelocity(" in aerial,
+        "aerial contests predict interception time and resolve headers, flick-ons, clearances and keeper claims/punches")
+require("headingRating = AttributeVariation(heading, seed, 43);" in agent_source and
+        "jumpRating = AttributeVariation(jumping, seed, 47);" in agent_source and
+        "UpdateAerialAnimation(deltaTime);" in agent_source,
+        "heading and jumping attributes drive an animated aerial contact")
+
+# 3. Goalkeeper distribution.
+keeper_punt = source.split(
+    "private IEnumerator ExecuteGoalkeeperPunt(", 1
+)[1].split("private IEnumerator PlayNextPass(", 1)[0]
+require("FindBestRestartOutlet(" in keeper_punt and
+        "outletPressure" in keeper_punt and
+        "shortDistribution" in keeper_punt and
+        "GOALKEEPER — SHORT BUILD-UP" in keeper_punt and
+        "GOALKEEPER PUNT — WIDE DISTRIBUTION" in keeper_punt and
+        "SolveBallLaunchVelocity(" in keeper_punt,
+        "goalkeeper chooses a pressured-safe short pass or a physical wide punt")
+
+# 4. Physical duels and contact.
+physical_duel = source.split(
+    "private IEnumerator ResolvePhysicalChallenge(", 1
+)[1].split("private PrototypeFootballerAgent FindFastestOutfieldArrival(", 1)[0]
+require("PrototypeChallengeType.PokeTackle" in source and
+        "PrototypeChallengeType.StandingBlock" in source and
+        "PrototypeChallengeType.ShoulderDuel" in source and
+        "PrototypeChallengeType.SlideTackle" in source and
+        "PrototypeChallengeType.ShotBlock" in source,
+        "five distinct contact techniques are available")
+require("ChallengeContactTriggered" in physical_duel and
+        "GetFootBallContactPosition(challenger.ChallengeFoot)" in physical_duel and
+        "toeToBallDistance <= 0.42f" in physical_duel and
+        "bodyContact" in physical_duel and
+        "if (!bootContact && !bodyContact)" in physical_duel and
+        "TACKLE MISSED — CARRIER RETAINS BALL" in physical_duel,
+        "a missed tackle keeps the carrier's ball; only measured boot/body contact can resolve a duel")
+require("carrierResistance" in physical_duel and
+        "cleanWinChance" in physical_duel and
+        "challenger.StaminaCondition" in physical_duel and
+        "challenger.IsInjured" in physical_duel and
+        "dangerousSlide" in source and
+        "AwardDisciplinaryCard(" in source,
+        "duel outcome depends on both players, fatigue, injury and dangerous-contact discipline")
+require("SolveTwoBoneLeg(" in agent_source and
+        "challengeBallWorldPosition" in agent_source and
+        "UpdateChallengeAnimation(deltaTime);" in agent_source and
+        "HandleBallCollision(Collision collision)" in source and
+        "shotDefenderBlocked = true;" in source,
+        "tackle foot IK and defender shot blocks animate against physical ball contact")
+
+# 5. Tactical set pieces.
+require(all(value in source for value in (
+    "NearPostInswinger", "FarPostOutswinger", "PenaltySpotDelivery",
+    "ShortCorner", "LowCutback"
+)), "corner routines cover both posts, penalty spot, short corner and cutback")
+require(all(value in source for value in (
+    "PrototypeFreeKickRoutine.NearPost", "PrototypeFreeKickRoutine.FarPost",
+    "PrototypeFreeKickRoutine.PenaltySpot", "PrototypeFreeKickRoutine.LowCutback",
+    "PrototypeFreeKickRoutine.ShortPass"
+)), "free kicks use distinct target lanes and a short option")
+require("PrepareCornerRoutine(" in source and
+        "restDefenceCount" in source and
+        "FindBestCornerRunner(" in source and
+        "FindBestRestartOutlet(" in source,
+        "set pieces coordinate runners, short outlets and counterattack protection")
+
+# 6. Workload, injury and substitutions.
+injury_method = agent_source.split(
+    "private void EvaluateContactInjury(", 1
+)[1].split("private void UpdateChallengeAnimation(", 1)[0]
+apply_impact = agent_source.split(
+    "public void ApplyTackleImpact(", 1
+)[1].split("private void OnCollisionEnter(", 1)[0]
+collision_impact = agent_source.split(
+    "private void OnCollisionEnter(", 1
+)[1].split("private const float LegStanceFraction", 1)[0]
+require("MarkInjured(" in injury_method and
+        "injuryRecoveryDays" in injury_method and
+        "injurySpeedFactor" in agent_source and
+        "accelerationLoad" in agent_source,
+        "injury severity/recovery and workload fatigue change player performance")
+require(apply_impact.find("EvaluateContactInjury(impact)") <
+        apply_impact.find("BeginControlledFall(") and
+        collision_impact.find("EvaluateContactInjury(impactSpeed)") <
+        collision_impact.find("BeginControlledFall("),
+        "injuries are evaluated before fall state can suppress impact assessment")
+require("BuildBenchRosters();" in source and
+        "homeBench.Count" in source and "awayBench.Count" in source and
+        "MaximumSubstitutionsPerTeam = 5" in source and
+        "EvaluateSubstitutionRoleFit(" in source and
+        "permanentlySubstitutedOut.Contains(reserve)" in source and
+        "team[outgoingIndex] = replacement;" in source,
+        "role-aware substitutions retain an XI, enforce a five-change limit and prevent re-entry")
+require(source.count("TryMakeAutomaticSubstitutions();") >= 4 and
+        "SUBSTITUTION — " in source,
+        "automatic replacements are considered at match stoppages")
+
+# 7. Animation is tied to the physical events rather than decorative triggers.
+require("UpdateChallengeAnimation(deltaTime);" in agent_source and
+        "UpdateAerialAnimation(deltaTime);" in agent_source and
+        "SolveTwoBoneLeg(" in agent_source and
+        "GetFootBallContactPosition(" in agent_source and
+        "AerialContactTriggered" in agent_source,
+        "challenge and aerial animations expose timed contact markers and IK")
+require("ballBody.AddForceAtPosition(" in physical_duel and
+        "ballBody.AddForceAtPosition(" in aerial,
+        "tackle and header contacts change the real Rigidbody ball trajectory")
+
+print("All Unity 3D restart, attacking AI and seven requested match-system guardrails passed. Unity build is still required for C# compilation.")
+
 
