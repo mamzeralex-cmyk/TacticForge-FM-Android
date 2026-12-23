@@ -278,7 +278,17 @@ namespace TacticForge.Unity3D
                 bool selectedAttackingRunner = false;
                 float runnerMovementRadius = 0f;
 
-                if (attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
+                if ((int)attackPlan.Phase >= (int)PrototypeAttackPhase.FinalThird &&
+                    (self.PlayerId == attackPlan.NearPostRunnerId ||
+                     self.PlayerId == attackPlan.PenaltySpotRunnerId ||
+                     self.PlayerId == attackPlan.CutbackEdgeRunnerId ||
+                     self.PlayerId == attackPlan.ReboundRunnerId ||
+                     self.PlayerId == attackPlan.SecondBallRunnerId))
+                {
+                    selectedAttackingRunner = true;
+                    runnerMovementRadius = 42f;
+                }
+                else if (attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
                 {
                     selectedAttackingRunner =
                         self.PlayerId == attackPlan.StrikerRunnerId ||
@@ -1429,7 +1439,7 @@ namespace TacticForge.Unity3D
             return ClampPitch(new Vector3(targetX, 0f, targetZ));
         }
 
-        private static float EvaluateExpectedThreat(
+        internal static float EvaluateExpectedThreat(
             Vector3 position, Vector3 opponentGoal)
         {
             float goalDistance = FlatDistance(position, opponentGoal);
@@ -1527,7 +1537,7 @@ namespace TacticForge.Unity3D
             return Mathf.Clamp(best, 0f, 10f);
         }
 
-        private static float PredictedLaneRisk(
+        internal static float PredictedLaneRisk(
             Vector3 start, Vector3 end,
             PrototypeDecisionPlayer[] opponents,
             float predictionHorizon, float dangerRadius)
@@ -1887,7 +1897,7 @@ namespace TacticForge.Unity3D
             return target;
         }
 
-        private static Vector3[] BuildDribbleTargets(
+        internal static Vector3[] BuildDribbleTargets(
             Vector3 start, Vector3 goal, int direction)
         {
             Vector3 towardGoal = goal - start;
@@ -1915,7 +1925,7 @@ namespace TacticForge.Unity3D
             };
         }
 
-        private static float LaneRisk(
+        internal static float LaneRisk(
             Vector3 start, Vector3 end,
             PrototypeDecisionPlayer[] opponents, float dangerRadius)
         {
@@ -2003,7 +2013,7 @@ namespace TacticForge.Unity3D
             return found;
         }
 
-        private static float TimeToReach(
+        internal static float TimeToReach(
             PrototypeDecisionPlayer player, Vector3 target)
         {
             Vector3 toTarget = target - player.Position;
@@ -2042,7 +2052,7 @@ namespace TacticForge.Unity3D
             return travelTime + turnPenalty + 0.12f;
         }
 
-        private static float NearestOpponentReachTime(
+        internal static float NearestOpponentReachTime(
             PrototypeDecisionPlayer[] opponents, Vector3 target)
         {
             if (opponents == null || opponents.Length == 0)
@@ -2080,7 +2090,7 @@ namespace TacticForge.Unity3D
             return found;
         }
 
-        private static float Skill(float value)
+        internal static float Skill(float value)
         {
             return Mathf.Clamp(value, 0f, 100f);
         }
@@ -2136,7 +2146,7 @@ namespace TacticForge.Unity3D
             return Vector3.Distance(a, b);
         }
 
-        private static Vector3 ClampPitch(Vector3 position)
+        internal static Vector3 ClampPitch(Vector3 position)
         {
             position.x = Mathf.Clamp(position.x, -PitchHalfWidth + 2f, PitchHalfWidth - 2f);
             position.z = Mathf.Clamp(position.z, -PitchHalfLength + 2f, PitchHalfLength - 2f);
