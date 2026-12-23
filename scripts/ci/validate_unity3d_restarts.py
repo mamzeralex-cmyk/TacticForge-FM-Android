@@ -412,8 +412,9 @@ offside_begin = source.split(
     "private void BeginOffsideRestart(", 1
 )[1].split("private IEnumerator ExecuteOffsideRestart(", 1)[0]
 require("int attackDirection = restartHome ? 1 : -1;" in offside_begin and
-        "StartCoroutine(ExecuteOffsideRestart(\\n                restartHome, restartPosition, attackDirection));" in offside_begin,
-        "offside restart passes a locally defined attack direction to its coroutine")
+        "StartCoroutine(ExecuteOffsideRestart(" in offside_begin and
+        "restartHome, restartPosition, attackDirection));" in offside_begin,
+        "offside restart passes a locally defined attack direction to its coroutine"
 require(offside_begin.find("ApplyPendingAdvantageDiscipline()") <
         offside_begin.find("TryMakeAutomaticSubstitutions();"),
         "offside delayed discipline is applied before substitution")
