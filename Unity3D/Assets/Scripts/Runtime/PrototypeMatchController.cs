@@ -3000,7 +3000,7 @@ namespace TacticForge.Unity3D
             // Keep a chosen combination stable long enough to complete its first
             // and second pass. Ball movement still forces a refresh after a longer
             // carry or a major change of attacking phase.
-            const float assignmentHoldSeconds = 1.65f;
+            const float assignmentHoldSeconds = 2.20f;
             const float forceRefreshDistance = 13f;
 
             bool initialized = teamIsHome
