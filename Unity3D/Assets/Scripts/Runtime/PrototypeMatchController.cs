@@ -4,6 +4,12 @@ using UnityEngine;
 
 namespace TacticForge.Unity3D
 {
+    public enum PrototypeFootSide
+    {
+        Left,
+        Right
+    }
+
     /// <summary>
     /// Builds a lightweight, self-contained 3D football broadcast prototype at runtime.
     /// Geometry is procedural so the first APK does not depend on licensed third-party assets.
@@ -1363,6 +1369,11 @@ namespace TacticForge.Unity3D
             root.transform.localScale = Vector3.one;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 6.0f);
+            int footSeed = number * 7 + (isHome ? 3 : 1);
+            PrototypeFootSide preferredFoot = footSeed % 5 < 2
+                ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+            float weakFootQuality = 56f + (footSeed * 13 % 39);
+            agent.ConfigureFootedness(preferredFoot, weakFootQuality);
             ConfigurePrototypeMovementProfile(agent, number, isHome);
 
             // All 22 footballers use one real-scale physical capsule and a dynamic
@@ -3776,8 +3787,8 @@ namespace TacticForge.Unity3D
             }
 
             SetBallKinematic(true);
-            Vector3 start = BallPositionFor(shooter);
-            ball.position = start;
+            Vector3 initialBallPosition = BallPositionFor(shooter);
+            ball.position = initialBallPosition;
 
             PrototypeDecisionPlayer shooterRatings = BuildDecisionPlayer(shooter);
             PrototypeFootballerAgent defendingKeeper =
@@ -3815,6 +3826,35 @@ namespace TacticForge.Unity3D
             Vector3 target = new Vector3(
                 shotX, shotY, direction * (GoalLineZ + BallRadius + 0.04f));
 
+            shooter.PrepareForKick(target - shooter.transform.position);
+            PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition);
+            string shotFootLabel = shotFoot == PrototypeFootSide.Left
+                ? "LEFT FOOT" : "RIGHT FOOT";
+            Vector3 start = initialBallPosition;
+            shooter.SetTarget(shooter.transform.position);
+            bool shotKickStarted = shooter.BeginKick(
+                shotFoot, start, 0.82f, 0.55f);
+
+            float shotKickWait = 0f;
+            while (shotKickStarted && !shooter.KickContactTriggered &&
+                shotKickWait < 1.20f)
+            {
+                ball.position = shooter.KickBallWorldPosition;
+                shotKickWait += Time.deltaTime;
+                yield return null;
+            }
+
+            if (shotKickStarted && !shooter.KickContactTriggered)
+            {
+                Debug.LogWarning("[TF3D][KICK] Shot contact animation timed out; using the current ball position.");
+                shooter.CancelKick();
+            }
+            else if (shotKickStarted)
+            {
+                start = shooter.KickBallWorldPosition;
+            }
+
+            ball.position = start;
             float flightTime = Mathf.Clamp(
                 Vector3.Distance(start, target) / 27f, 1.10f, 1.85f);
             Vector3 initialVelocity =
@@ -3837,7 +3877,9 @@ namespace TacticForge.Unity3D
                 Random.Range(-3.5f, 3.5f),
                 Random.Range(-5.5f, 5.5f),
                 Random.Range(-3.5f, 3.5f));
-            lastActionLabel = "SHOT";
+            lastActionLabel = "SHOT — " + shotFootLabel;
+            Debug.Log("[TF3D][KICK] Shot released with " + shotFootLabel +
+                ", weak-foot rating=" + shooter.WeakFootQuality.ToString("0") + ".");
 
             float reactionDelay = Mathf.Lerp(
                 0.30f, 0.12f, defendingGoalkeeper.GoalkeeperReaction / 100f);
@@ -4136,11 +4178,44 @@ namespace TacticForge.Unity3D
             receiver.SetFacingDirection(receiverFacing);
             intendedReceiver = receiver;
             UpdateTacticalMovement();
-            // Keep the passer marked as the owner until the scripted flight begins;
-            // this prevents the support AI from assigning the passer a second target.
-            ballOwner = null;
-            passer.SetFacingDirection(receiver.transform.position - passer.transform.position);
+
+            passer.PrepareForKick(receiverTarget - passer.transform.position);
+            PrototypeFootSide passFoot = passer.SelectKickFoot(ball.position);
+            string passFootLabel = passFoot == PrototypeFootSide.Left
+                ? "LEFT FOOT" : "RIGHT FOOT";
+            passer.SetTarget(passer.transform.position);
             Vector3 startPosition = BallPositionFor(passer);
+            ball.position = startPosition;
+            bool passKickStarted = passer.BeginKick(
+                passFoot, startPosition, 0.66f, 0.55f);
+
+            // Keep the player and ball linked during the run-up. The ball is released
+            // only after the selected boot reaches the shared contact-time marker.
+            ballOwner = null;
+            float passKickWait = 0f;
+            while (passKickStarted && !passer.KickContactTriggered &&
+                passKickWait < 1.10f)
+            {
+                ball.position = passer.KickBallWorldPosition;
+                passKickWait += Time.deltaTime;
+                yield return null;
+            }
+
+            if (passKickStarted && !passer.KickContactTriggered)
+            {
+                Debug.LogWarning("[TF3D][KICK] Pass contact animation timed out; using the current ball position.");
+                passer.CancelKick();
+            }
+            else if (passKickStarted)
+            {
+                startPosition = passer.KickBallWorldPosition;
+            }
+
+            ball.position = startPosition;
+            lastActionLabel = "PASS — " + passFootLabel;
+            Debug.Log("[TF3D][KICK] Pass released with " + passFootLabel +
+                ", weak-foot rating=" + passer.WeakFootQuality.ToString("0") + ".");
+
             Vector3 endPosition = receiverTarget +
                 receiverFacing.normalized * 0.25f + Vector3.up * BallRadius;
             float distance = Vector3.Distance(startPosition, endPosition);
@@ -4195,19 +4270,19 @@ namespace TacticForge.Unity3D
             switch (decision.Action)
             {
                 case PrototypeFootballAction.ThroughPass:
-                    lastActionLabel = "THROUGH BALL";
+                    lastActionLabel = "THROUGH BALL — " + passFootLabel;
                     break;
                 case PrototypeFootballAction.SwitchPlay:
-                    lastActionLabel = "SWITCH OF PLAY";
+                    lastActionLabel = "SWITCH PLAY — " + passFootLabel;
                     break;
                 case PrototypeFootballAction.Cross:
-                    lastActionLabel = "CROSS";
+                    lastActionLabel = "CROSS — " + passFootLabel;
                     break;
                 case PrototypeFootballAction.Cutback:
-                    lastActionLabel = "CUTBACK";
+                    lastActionLabel = "CUTBACK — " + passFootLabel;
                     break;
                 default:
-                    lastActionLabel = "PASS — " + decision.Reason;
+                    lastActionLabel = "PASS — " + passFootLabel;
                     break;
             }
 
@@ -4242,6 +4317,21 @@ namespace TacticForge.Unity3D
         private Vector3 previousMovementVelocity;
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
+        private PrototypeFootSide preferredFoot = PrototypeFootSide.Right;
+        private float weakFootQuality = 68f;
+        private bool kickActive;
+        private bool kickContactTriggered;
+        private PrototypeFootSide activeKickFoot;
+        private float kickElapsed;
+        private float kickDuration;
+        private float kickContactFraction;
+        private Vector3 kickBallWorldPosition;
+        private Vector3 kickLastRootPosition;
+        private Vector3 kickSupportFootWorld;
+        private Vector3 kickRestSwingAnkleLocal;
+
+        private const float KickToeForwardOffset = 0.25f;
+        private const float KickToeVerticalOffset = 0.065f;
 
         private float accelerationRating = 70f;
         private float paceRating = 70f;
@@ -4290,6 +4380,10 @@ namespace TacticForge.Unity3D
 
         public bool IsHome { get; private set; }
         public int ShirtNumber { get; private set; }
+        public PrototypeFootSide PreferredFoot { get { return preferredFoot; } }
+        public float WeakFootQuality { get { return weakFootQuality; } }
+        public bool KickContactTriggered { get { return kickContactTriggered; } }
+        public Vector3 KickBallWorldPosition { get { return kickBallWorldPosition; } }
         public float MovementSpeed { get { return movementSpeed; } }
         public Vector3 CurrentVelocity
         {
@@ -4446,6 +4540,126 @@ namespace TacticForge.Unity3D
             if (visualRoot != null)
                 visualRoot.localRotation = Quaternion.LookRotation(
                     facingDirection, Vector3.up);
+        }
+
+        public void ConfigureFootedness(PrototypeFootSide dominantFoot, float weakFootRating)
+        {
+            preferredFoot = dominantFoot;
+            weakFootQuality = Mathf.Clamp(weakFootRating, 35f, 100f);
+        }
+
+        public void PrepareForKick(Vector3 direction)
+        {
+            SetFacingDirection(direction);
+            if (visualRoot != null && facingDirection.sqrMagnitude > 0.001f)
+            {
+                visualRoot.localRotation = Quaternion.LookRotation(
+                    facingDirection, Vector3.up);
+            }
+        }
+
+        public PrototypeFootSide SelectKickFoot(Vector3 ballWorldPosition)
+        {
+            if (visualRoot == null || leftAnklePivot == null || rightAnklePivot == null)
+                return preferredFoot;
+
+            float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
+            Vector3 forward = visualRoot.forward;
+            Vector3 leftToe = leftAnklePivot.position +
+                forward * (KickToeForwardOffset * visualScale) +
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+            Vector3 rightToe = rightAnklePivot.position +
+                forward * (KickToeForwardOffset * visualScale) +
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+
+            Vector2 ballXZ = new Vector2(ballWorldPosition.x, ballWorldPosition.z);
+            float leftScore = Vector2.Distance(
+                ballXZ, new Vector2(leftToe.x, leftToe.z));
+            float rightScore = Vector2.Distance(
+                ballXZ, new Vector2(rightToe.x, rightToe.z));
+
+            float weakFootPenalty = Mathf.Lerp(
+                0.04f, 0.24f, 1f - weakFootQuality / 100f);
+            if (preferredFoot == PrototypeFootSide.Left)
+                rightScore += weakFootPenalty;
+            else
+                leftScore += weakFootPenalty;
+
+            Vector3 localBall = visualRoot.InverseTransformPoint(ballWorldPosition);
+            if (localBall.x > 0.10f)
+                leftScore += 0.10f * visualScale;
+            else if (localBall.x < -0.10f)
+                rightScore += 0.10f * visualScale;
+
+            return leftScore <= rightScore
+                ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+        }
+
+        public Vector3 GetFootBallContactPosition(PrototypeFootSide foot)
+        {
+            Transform ankle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            if (ankle == null)
+                return transform.position + FacingDirection * 0.55f + Vector3.up * 0.11f;
+
+            float visualScale = Mathf.Max(0.65f,
+                visualRoot != null ? visualRoot.lossyScale.x : 1f);
+            Vector3 forward = visualRoot != null ? visualRoot.forward : FacingDirection;
+            return ankle.position +
+                forward * (KickToeForwardOffset * visualScale) +
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+        }
+
+        public bool BeginKick(
+            PrototypeFootSide foot, Vector3 ballWorldPosition,
+            float duration, float contactFraction)
+        {
+            if (visualRoot == null || leftLegPivot == null || rightLegPivot == null ||
+                leftKneePivot == null || rightKneePivot == null ||
+                leftAnklePivot == null || rightAnklePivot == null)
+                return false;
+
+            activeKickFoot = foot;
+            kickDuration = Mathf.Clamp(duration, 0.40f, 1.25f);
+            kickContactFraction = Mathf.Clamp(contactFraction, 0.38f, 0.72f);
+            kickElapsed = 0f;
+            kickContactTriggered = false;
+            kickActive = true;
+            kickBallWorldPosition = ballWorldPosition;
+            kickLastRootPosition = physicsBody != null
+                ? physicsBody.position : transform.position;
+
+            Transform swingHip = foot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform swingAnkle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            Transform supportAnkle = foot == PrototypeFootSide.Left
+                ? rightAnklePivot : leftAnklePivot;
+
+            kickRestSwingAnkleLocal =
+                visualRoot.InverseTransformPoint(swingAnkle.position) -
+                swingHip.localPosition;
+
+            kickSupportFootWorld = supportAnkle.position;
+            kickSupportFootWorld.y = physicsBody != null
+                ? physicsBody.position.y + 0.035f
+                : transform.position.y + 0.035f;
+
+            leftFootPlanted = false;
+            rightFootPlanted = false;
+            leftPreviousFootPhase = -1f;
+            rightPreviousFootPhase = -1f;
+            return true;
+        }
+
+        public void CancelKick()
+        {
+            kickActive = false;
+            kickContactTriggered = false;
+            leftFootPlanted = false;
+            rightFootPlanted = false;
+            leftPreviousFootPhase = -1f;
+            rightPreviousFootPhase = -1f;
         }
 
         public void ConfigureCamera(Camera camera)
@@ -4692,6 +4906,114 @@ namespace TacticForge.Unity3D
 
             SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);
             previousPhase = phase;
+        }
+
+        private void UpdateKickAnimation(float deltaTime)
+        {
+            if (!kickActive || visualRoot == null)
+                return;
+
+            Vector3 rootPosition = physicsBody != null
+                ? physicsBody.position : transform.position;
+            Vector3 rootDelta = rootPosition - kickLastRootPosition;
+            rootDelta.y = 0f;
+            kickBallWorldPosition += rootDelta;
+            kickLastRootPosition = rootPosition;
+
+            Transform swingHip = activeKickFoot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform swingKnee = activeKickFoot == PrototypeFootSide.Left
+                ? leftKneePivot : rightKneePivot;
+            Transform swingAnkle = activeKickFoot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            Transform supportHip = activeKickFoot == PrototypeFootSide.Left
+                ? rightLegPivot : leftLegPivot;
+            Transform supportKnee = activeKickFoot == PrototypeFootSide.Left
+                ? rightKneePivot : leftKneePivot;
+            Transform supportAnkle = activeKickFoot == PrototypeFootSide.Left
+                ? rightAnklePivot : leftAnklePivot;
+
+            float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
+            float normalizedTime = Mathf.Clamp01(kickElapsed / kickDuration);
+            float backSwingEnd = kickContactFraction * 0.46f;
+
+            Vector3 supportTargetLocal =
+                visualRoot.InverseTransformPoint(kickSupportFootWorld) -
+                supportHip.localPosition;
+            SolveTwoBoneLeg(
+                supportHip, supportKnee, supportAnkle,
+                supportTargetLocal, 0f);
+
+            Vector3 contactAnkleWorld = kickBallWorldPosition -
+                visualRoot.forward * (KickToeForwardOffset * visualScale) -
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+            Vector3 contactAnkleLocal =
+                visualRoot.InverseTransformPoint(contactAnkleWorld) -
+                swingHip.localPosition;
+            Vector3 backSwingLocal = kickRestSwingAnkleLocal +
+                new Vector3(0f, 0.12f, -0.30f);
+            Vector3 followThroughLocal = contactAnkleLocal +
+                new Vector3(0f, 0.045f, 0.24f);
+
+            Vector3 swingTargetLocal;
+            float footPitch;
+            if (normalizedTime < backSwingEnd)
+            {
+                float t = Mathf.SmoothStep(
+                    0f, 1f, normalizedTime / Mathf.Max(0.001f, backSwingEnd));
+                swingTargetLocal = Vector3.Lerp(
+                    kickRestSwingAnkleLocal, backSwingLocal, t);
+                footPitch = Mathf.Lerp(0f, -18f, t);
+            }
+            else if (normalizedTime < kickContactFraction)
+            {
+                float t = Mathf.Clamp01(
+                    (normalizedTime - backSwingEnd) /
+                    Mathf.Max(0.001f, kickContactFraction - backSwingEnd));
+                t = Mathf.SmoothStep(0f, 1f, t);
+                swingTargetLocal = Vector3.Lerp(
+                    backSwingLocal, contactAnkleLocal, t);
+                footPitch = Mathf.Lerp(-18f, 10f, t);
+            }
+            else
+            {
+                float t = Mathf.Clamp01(
+                    (normalizedTime - kickContactFraction) /
+                    Mathf.Max(0.001f, 1f - kickContactFraction));
+                t = Mathf.SmoothStep(0f, 1f, t);
+                swingTargetLocal = Vector3.Lerp(
+                    contactAnkleLocal, followThroughLocal, t);
+                footPitch = Mathf.Lerp(10f, -7f, t);
+            }
+
+            SolveTwoBoneLeg(
+                swingHip, swingKnee, swingAnkle,
+                swingTargetLocal, footPitch);
+
+            if (!kickContactTriggered && normalizedTime >= kickContactFraction)
+            {
+                kickContactTriggered = true;
+                Debug.Log("[TF3D][KICK] " + activeKickFoot +
+                    " foot contacted the ball.");
+            }
+
+            if (bodyLeanPivot != null)
+            {
+                float brace = Mathf.Sin(normalizedTime * Mathf.PI);
+                float leanSign = activeKickFoot == PrototypeFootSide.Left ? 1f : -1f;
+                bodyLeanPivot.localRotation = Quaternion.Euler(
+                    -7f * brace, 0f, 5f * leanSign * brace);
+                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+            }
+
+            if (normalizedTime >= 1f)
+            {
+                kickActive = false;
+                leftFootPlanted = false;
+                rightFootPlanted = false;
+                leftPreviousFootPhase = -1f;
+                rightPreviousFootPhase = -1f;
+            }
         }
 
         private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
@@ -4948,8 +5270,11 @@ namespace TacticForge.Unity3D
             stepOffsetWorld.x = Mathf.Clamp(
                 stepOffsetWorld.x, -0.16f, 0.16f);
             Vector3 stepOffsetLocal = stepOffsetWorld / visualScaleForGait;
+            bool kickPoseActive = kickActive;
+            if (kickPoseActive)
+                UpdateKickAnimation(deltaTime);
 
-            if (normalizedSpeed > 0.035f && !goalkeeperDiveActive)
+            if (!kickPoseActive && normalizedSpeed > 0.035f && !goalkeeperDiveActive)
             {
                 UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
                     leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
@@ -4958,7 +5283,7 @@ namespace TacticForge.Unity3D
                     rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
                     ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait);
             }
-            else
+            else if (!kickPoseActive)
             {
                 // Return both feet to a stable idle stance instead of freezing a foot
                 // in mid-air when the tactical target is reached.
@@ -5002,7 +5327,7 @@ namespace TacticForge.Unity3D
                 : accelerationWorld;
             float bodyPitch = Mathf.Clamp(accelerationLocal.z * 1.35f, -12f, 12f);
             float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.55f, -10f, 10f);
-            if (bodyLeanPivot != null && !goalkeeperDiveActive)
+            if (bodyLeanPivot != null && !goalkeeperDiveActive && !kickPoseActive)
             {
                 Quaternion leanTarget = Quaternion.Euler(bodyPitch, 0f, bodyRoll);
                 bodyLeanPivot.localRotation = Quaternion.Slerp(
@@ -5031,6 +5356,20 @@ namespace TacticForge.Unity3D
             if (rightArmPivot != null)
                 rightArmPivot.localRotation = Quaternion.Euler(
                     armSwing + lateralSwing * 0.35f, 0f, rightArmAngle);
+
+            if (kickPoseActive)
+            {
+                float brace = Mathf.Sin(
+                    Mathf.Clamp01(kickElapsed / Mathf.Max(0.001f, kickDuration)) * Mathf.PI);
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(
+                        -12f * brace, 0f,
+                        activeKickFoot == PrototypeFootSide.Right ? -28f : 12f);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(
+                        12f * brace, 0f,
+                        activeKickFoot == PrototypeFootSide.Left ? 28f : -12f);
+            }
 
             UpdateGoalkeeperDiveVisual();
         }
