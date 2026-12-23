@@ -2941,6 +2941,7 @@ namespace TacticForge.Unity3D
             // and second pass. Ball movement still forces a refresh after a longer
             // carry or a major change of attacking phase.
             const float assignmentHoldSeconds = 2.20f;
+            const float combinationHoldSeconds = 3.35f;
             const float forceRefreshDistance = 13f;
 
             bool initialized = teamIsHome
@@ -2988,16 +2989,21 @@ namespace TacticForge.Unity3D
                         ", triangle-left=" + nextPlan.TriangleLeftId +
                         ", triangle-right=" + nextPlan.TriangleRightId +
                         ", inside-runner=" + nextPlan.InsideRunnerId +
+                        ", decoy=" + nextPlan.DecoyRunnerId +
                         ", outlet=" + nextPlan.CombinationOutletId +
                         ", pattern=" + nextPlan.AttackPattern +
                         ", counter=" + nextPlan.IsCounterAttack + ".");
                 }
+                float holdSeconds =
+                    nextPlan.AttackPattern == PrototypeAttackPattern.FourPlayerCombination ||
+                    nextPlan.AttackPattern == PrototypeAttackPattern.PositionalRotation
+                        ? combinationHoldSeconds : assignmentHoldSeconds;
                 if (teamIsHome)
                 {
                     homeTeamPlanCache = nextPlan;
                     homeTeamPlanBallPosition = ballPosition;
                     homeTeamPlanPossession = teamHasPossession;
-                    homeTeamPlanNextRefresh = Time.time + assignmentHoldSeconds;
+                    homeTeamPlanNextRefresh = Time.time + holdSeconds;
                     homeTeamPlanInitialized = true;
                 }
                 else
@@ -3005,7 +3011,7 @@ namespace TacticForge.Unity3D
                     awayTeamPlanCache = nextPlan;
                     awayTeamPlanBallPosition = ballPosition;
                     awayTeamPlanPossession = teamHasPossession;
-                    awayTeamPlanNextRefresh = Time.time + assignmentHoldSeconds;
+                    awayTeamPlanNextRefresh = Time.time + holdSeconds;
                     awayTeamPlanInitialized = true;
                 }
             }
@@ -3773,7 +3779,8 @@ namespace TacticForge.Unity3D
             UpdateTacticalMovement();
         }
 
-        private IEnumerator AttemptShot(PrototypeFootballerAgent shooter, int direction)
+        private IEnumerator AttemptShot(
+            PrototypeFootballerAgent shooter, int direction, Vector3 aimedGoalPoint)
         {
             ballCarrierDribbleActive = false;
             PrototypeFootballerAgent defendingGoalkeeper =
@@ -3801,18 +3808,14 @@ namespace TacticForge.Unity3D
                 (homePossession ? awayTeam : homeTeam)[0];
             float keeperLateral = defendingKeeper != null
                 ? defendingKeeper.transform.position.x : 0f;
-            float preferredSide;
-            if (Mathf.Abs(keeperLateral) > 0.65f)
-                preferredSide = -Mathf.Sign(keeperLateral);
-            else if (Mathf.Abs(shooter.transform.position.x) > 1.2f)
-                preferredSide = -Mathf.Sign(shooter.transform.position.x);
-            else
-                preferredSide = Random.value < 0.5f ? -1f : 1f;
-
             float shootingQuality = Mathf.Clamp01(shooterRatings.Shooting / 100f);
             float composureQuality = Mathf.Clamp01(shooterRatings.Composure / 100f);
-            float preferredShotX = preferredSide *
-                Mathf.Lerp(1.65f, 2.75f, shootingQuality);
+            float preferredShotX = Mathf.Clamp(
+                aimedGoalPoint.x, -2.80f, 2.80f);
+            if (Mathf.Abs(preferredShotX) < 0.4f)
+                preferredShotX = Mathf.Abs(keeperLateral) > 0.65f
+                    ? -Mathf.Sign(keeperLateral) * 2.4f
+                    : (shooter.transform.position.x >= 0f ? -2.35f : 2.35f);
             float aimError = Mathf.Lerp(1.05f, 0.24f, shootingQuality) *
                 Mathf.Lerp(1.15f, 0.82f, composureQuality);
             float shotX = Mathf.Clamp(
@@ -3823,6 +3826,18 @@ namespace TacticForge.Unity3D
             float lowShotChance = Mathf.Lerp(0.78f, 0.54f, shootingQuality);
             if (nearbyPressure < 1.8f)
                 lowShotChance = Mathf.Clamp01(lowShotChance + 0.16f);
+
+            float shooterGoalDistance = FlatDistance(
+                shooter.transform.position,
+                new Vector3(0f, 0f, direction * GoalLineZ));
+            float keeperDistance = defendingKeeper != null
+                ? FlatDistance(defendingKeeper.transform.position, shooter.transform.position)
+                : 12f;
+            bool goalkeeperIsRushing = keeperDistance < 5.5f &&
+                shooterGoalDistance < 17f;
+            if (goalkeeperIsRushing)
+                lowShotChance = Mathf.Clamp01(lowShotChance - 0.35f);
+
             float shotY = Random.value < lowShotChance
                 ? Random.Range(0.24f, 0.72f)
                 : Random.Range(1.55f, Mathf.Lerp(2.15f, 2.45f, shootingQuality));
@@ -4063,7 +4078,8 @@ namespace TacticForge.Unity3D
                 ballOwner = null;
                 passInProgress = false;
                 lastActionLabel = "SHOT SELECTED BY PLAYER AI";
-                yield return StartCoroutine(AttemptShot(passer, direction));
+                yield return StartCoroutine(AttemptShot(
+                    passer, direction, decision.TargetPosition));
                 nextPassTime = Time.time + 1.1f;
                 yield break;
             }
