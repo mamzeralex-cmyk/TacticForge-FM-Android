@@ -2180,6 +2180,33 @@ namespace TacticForge.Unity3D
                 "% of player height; independent world-space follower is initialized.");
         }
 
+        private void ValidateBallPhysicsConfiguration()
+        {
+            SphereCollider sphere = ball != null
+                ? ball.GetComponent<SphereCollider>() : null;
+            if (ballBody == null || sphere == null ||
+                Mathf.Abs(ballBody.mass - 0.43f) > 0.001f ||
+                Mathf.Abs(sphere.radius - BallRadius) > 0.0001f ||
+                ballBody.collisionDetectionMode != CollisionDetectionMode.ContinuousDynamic ||
+                ballBody.interpolation != RigidbodyInterpolation.Interpolate ||
+                ballBody.maxAngularVelocity < 100f ||
+                ballBody.solverIterations < 10 ||
+                ballBody.solverVelocityIterations < 4)
+                throw new System.InvalidOperationException(
+                    "Ball physics calibration failed: mass, radius, CCD, interpolation or solver settings are invalid.");
+
+            if (Time.fixedDeltaTime < 0.015f || Time.fixedDeltaTime > 0.025f)
+                throw new System.InvalidOperationException(
+                    "Physics timestep must remain between 0.015 and 0.025 game seconds for the mobile match profile.");
+
+            Debug.Log("[TF3D][PHYSICS-CAL] Ball mass=0.43kg, radius=0.11m, " +
+                "continuous-dynamic CCD, rolling spin cap=" +
+                ballBody.maxAngularVelocity.ToString("0") + "rad/s, " +
+                "solver=" + ballBody.solverIterations + "/" +
+                ballBody.solverVelocityIterations + ", fixed step=" +
+                Time.fixedDeltaTime.ToString("0.000") + "s. Drag/Magnus active only while dynamic.");
+        }
+
         private void UpdateBallVisualScale()
         {
             if (ballVisualRoot == null || Time.time < nextBallVisualScaleUpdate)
