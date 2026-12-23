@@ -64,6 +64,8 @@ require((depth, minimum, state) == (0, 0, "code"), "C# braces and string/comment
 fixed_update = source.split("private void FixedUpdate()", 1)[1].split(
     "private void ApplyBallAerodynamics()", 1
 )[0]
+require(not re.search(r"(?m)^\s*previousPhysicsBallPosition = ballBody\.position\s*$", source),
+        "all Rigidbody crossing-origin assignments terminate with a semicolon")
 require("Vector3 currentPosition = ballBody.position;" in fixed_update and
         "previousPhysicsBallPosition = ballBody.position;" in fixed_update and
         "Vector3 currentPosition = ball.position;" not in fixed_update,

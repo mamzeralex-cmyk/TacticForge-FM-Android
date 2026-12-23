@@ -327,7 +327,7 @@ namespace TacticForge.Unity3D
                 ballOwner = homeTeam[9];
                 SetBallKinematic(true);
                 SetBallPosition(BallPositionFor(ballOwner));
-                previousPhysicsBallPosition = ballBody.position
+                previousPhysicsBallPosition = ballBody.position;
                 hasPreviousPhysicsBallPosition = true;
                 lastObservedBallPosition = ball.position;
                 hasObservedBallPosition = true;
@@ -7298,7 +7298,7 @@ namespace TacticForge.Unity3D
                     shotGoalkeeperContact = false;
                     shotGoalkeeperCaught = false;
                     shotDefenderBlocked = false;
-                    previousPhysicsBallPosition = ballBody.position
+                    previousPhysicsBallPosition = ballBody.position;
                     hasPreviousPhysicsBallPosition = true;
                     lastActionLabel = "HEADER SHOT";
                 }
