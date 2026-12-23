@@ -4752,11 +4752,17 @@ namespace TacticForge.Unity3D
             lastTouchHomeTeam = !restartHome;
             deadBallRestartInProgress = true;
 
+            string previousAdvantageCard = ApplyPendingAdvantageDiscipline();
             string cardNotice = AwardDisciplinaryCard(
                 offender, straightRed, caution);
             string restartName = penaltyKick ? "PENALTY" : "FREE KICK";
-            lastActionLabel = string.IsNullOrEmpty(cardNotice)
-                ? restartName : cardNotice + " — " + restartName;
+            string allCards = string.IsNullOrEmpty(previousAdvantageCard)
+                ? cardNotice
+                : string.IsNullOrEmpty(cardNotice)
+                    ? previousAdvantageCard
+                    : previousAdvantageCard + " / " + cardNotice;
+            lastActionLabel = string.IsNullOrEmpty(allCards)
+                ? restartName : allCards + " — " + restartName;
 
             if (ballBody != null)
             {
@@ -5562,7 +5568,9 @@ namespace TacticForge.Unity3D
                 ? "THROW-IN"
                 : restartType == OutOfPlayRestartType.CornerKick
                     ? "CORNER KICK" : "GOAL KICK";
-            lastActionLabel = restartName;
+            string pendingCard = ApplyPendingAdvantageDiscipline();
+            lastActionLabel = string.IsNullOrEmpty(pendingCard)
+                ? restartName : pendingCard + " — " + restartName;
             Debug.Log("[TF3D][RESTART] " + restartName +
                 " awarded to " + (restartHome ? "HOME" : "AWAY") +
                 " at " + restartPosition + ".");
@@ -5969,6 +5977,7 @@ namespace TacticForge.Unity3D
                 SetBallKinematic(true);
 
                 homePossession = !activeShotHomeTeam;
+                string advantageCard = ApplyPendingAdvantageDiscipline();
                 ResetTeamShape(homeTeam);
                 ResetTeamShape(awayTeam);
 
@@ -5986,7 +5995,9 @@ namespace TacticForge.Unity3D
                     (homePossession ? 1f : -1f));
                 ball.position = BallPositionFor(ballOwner);
                 looseBall = false;
-                lastActionLabel = activeShotHomeTeam ? "GOAL — BLUE" : "GOAL — RED";
+                lastActionLabel = (activeShotHomeTeam ? "GOAL — BLUE" : "GOAL — RED") +
+                    (string.IsNullOrEmpty(advantageCard) ? string.Empty :
+                        " / " + advantageCard);
             }
             else
             {
