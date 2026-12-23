@@ -2796,6 +2796,8 @@ namespace TacticForge.Unity3D
             decisionPlayer.Position = player.transform.position;
             decisionPlayer.HomePosition = player.HomePosition;
             decisionPlayer.Velocity = player.CurrentVelocity;
+            decisionPlayer.MovementTarget = player.TargetPosition;
+            decisionPlayer.HasMovementTarget = true;
             decisionPlayer.IsGoalkeeper = role == PrototypePlayerRole.Goalkeeper;
             decisionPlayer.IsOnside = true;
 
@@ -4499,6 +4501,7 @@ namespace TacticForge.Unity3D
         public float GoalkeeperHandling { get; private set; }
         public float GoalkeeperJump { get; private set; }
         public Vector3 HomePosition { get { return homePosition; } }
+        public Vector3 TargetPosition { get { return targetPosition; } }
         public Vector3 FacingDirection
         {
             get
