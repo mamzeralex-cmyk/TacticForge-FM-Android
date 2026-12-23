@@ -4873,78 +4873,297 @@ namespace TacticForge.Unity3D
 
         private void TryResolveBallCarrierChallenge()
         {
-            if (ballOwner == null || ball == null || passInProgress ||
-                shotInProgress || Time.time < nextTackleEvaluationTime)
+            if (ballOwner == null || ball == null || ballBody == null ||
+                passInProgress || shotInProgress || challengeResolutionInProgress ||
+                deadBallRestartInProgress || Time.time < nextTackleEvaluationTime)
                 return;
 
-            nextTackleEvaluationTime = Time.time + 0.18f;
+            nextTackleEvaluationTime = Time.time + 0.16f;
             PrototypeFootballerAgent carrier = ballOwner;
+            if (carrier.IsFallen || carrier.IsInjured && carrier.InjurySeverity > 0.90f)
+                return;
+
             List<PrototypeFootballerAgent> defenders =
                 carrier.IsHome ? awayTeam : homeTeam;
             PrototypeFootballerAgent challenger = null;
-            float nearestOutfieldDistance = float.MaxValue;
+            PrototypeChallengeType chosenType = PrototypeChallengeType.Contain;
+            float bestCandidateScore = float.MinValue;
+            float chosenClosingSpeed = 0f;
+            float chosenFromBehind = 0f;
+            bool chosenBallExposed = false;
+
+            Vector3 carrierFacing = carrier.FacingDirection;
+            carrierFacing.y = 0f;
+            if (carrierFacing.sqrMagnitude < 0.001f)
+                carrierFacing = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+            carrierFacing.Normalize();
+
+            Vector3 ballFromCarrier = ball.position - carrier.transform.position;
+            ballFromCarrier.y = 0f;
+            float ballExposure = ballFromCarrier.sqrMagnitude > 0.001f
+                ? Vector3.Dot(carrierFacing, ballFromCarrier.normalized)
+                : 0f;
+            bool ballExposed = ballFromCarrier.magnitude > 0.38f ||
+                ballExposure < -0.15f;
+
             for (int i = 0; i < defenders.Count; i++)
             {
                 PrototypeFootballerAgent candidate = defenders[i];
-                if (IsPlayerSentOff(candidate) ||
+                if (IsPlayerSentOff(candidate) || candidate.IsFallen ||
+                    candidate.IsInjured && candidate.InjurySeverity > 0.86f ||
                     RoleForShirtNumber(candidate.ShirtNumber) ==
                         PrototypePlayerRole.Goalkeeper)
                     continue;
 
-                float candidateToBallDistance = FlatDistance(
-                    candidate.transform.position, ball.position);
-                if (candidateToBallDistance < nearestOutfieldDistance)
+                Vector3 toCarrier = carrier.transform.position - candidate.transform.position;
+                toCarrier.y = 0f;
+                float distanceToCarrier = toCarrier.magnitude;
+                if (distanceToCarrier > 1.48f || distanceToCarrier < 0.04f)
+                    continue;
+
+                Vector3 toBall = ball.position - candidate.transform.position;
+                toBall.y = 0f;
+                float distanceToBall = toBall.magnitude;
+                Vector3 towardBall = toBall.sqrMagnitude > 0.001f
+                    ? toBall.normalized : toCarrier.normalized;
+                Vector3 relativeVelocity = candidate.CurrentVelocity - carrier.CurrentVelocity;
+                float closingSpeed = Vector3.Dot(relativeVelocity, towardBall);
+                Vector3 fromCarrierToDefender = candidate.transform.position -
+                    carrier.transform.position;
+                fromCarrierToDefender.y = 0f;
+                float fromBehind = fromCarrierToDefender.sqrMagnitude > 0.001f
+                    ? Mathf.Clamp01(-Vector3.Dot(
+                        carrierFacing, fromCarrierToDefender.normalized))
+                    : 0f;
+                float sideOn = 1f - Mathf.Abs(Vector3.Dot(
+                    carrierFacing, fromCarrierToDefender.normalized));
+                float approachAngle = Vector3.Angle(
+                    candidate.FacingDirection, towardBall);
+
+                if (closingSpeed < 0.10f && distanceToBall > 0.78f)
+                    continue;
+
+                float fatiguePenalty = (1f - candidate.StaminaCondition) * 13f;
+                float injuryPenalty = candidate.IsInjured
+                    ? candidate.InjurySeverity * 16f : 0f;
+                float candidateScore =
+                    candidate.TacklingRating * 0.30f +
+                    candidate.DecisionMakingRating * 0.18f +
+                    candidate.AgilityRating * 0.13f +
+                    candidate.BalanceRating * 0.12f +
+                    candidate.StrengthRating * 0.12f +
+                    candidate.PositioningRating * 0.10f +
+                    Mathf.Clamp(closingSpeed, 0f, 6f) * 2.4f -
+                    distanceToBall * 13f -
+                    approachAngle * 0.055f -
+                    fatiguePenalty - injuryPenalty;
+
+                if (candidateScore > bestCandidateScore)
                 {
-                    nearestOutfieldDistance = candidateToBallDistance;
+                    bestCandidateScore = candidateScore;
                     challenger = candidate;
+                    chosenClosingSpeed = closingSpeed;
+                    chosenFromBehind = fromBehind;
+                    chosenBallExposed = ballExposed;
+
+                    if (distanceToBall <= 0.62f &&
+                        sideOn > 0.48f && closingSpeed >= 1.0f)
+                    {
+                        chosenType = PrototypeChallengeType.ShoulderDuel;
+                    }
+                    else if (ballExposed && distanceToBall <= 0.88f &&
+                        approachAngle <= 72f && fromBehind < 0.48f)
+                    {
+                        chosenType = PrototypeChallengeType.PokeTackle;
+                    }
+                    else if (distanceToBall <= 0.96f &&
+                        approachAngle <= 58f && fromBehind < 0.30f)
+                    {
+                        chosenType = PrototypeChallengeType.StandingBlock;
+                    }
+                    else if (closingSpeed >= 3.8f &&
+                        distanceToBall <= 1.08f && fromBehind < 0.24f &&
+                        candidate.BalanceRating >= 56f &&
+                        candidate.StaminaCondition > 0.55f)
+                    {
+                        chosenType = PrototypeChallengeType.SlideTackle;
+                    }
+                    else
+                    {
+                        chosenType = PrototypeChallengeType.Contain;
+                    }
                 }
             }
+
             if (challenger == null)
                 return;
 
+            if (chosenType == PrototypeChallengeType.Contain)
+            {
+                // Contain first: close the dribbling lane and stay goal-side.
+                // Do not turn every close approach into an automatic tackle.
+                Vector3 carrierToDefender =
+                    challenger.transform.position - carrier.transform.position;
+                carrierToDefender.y = 0f;
+                Vector3 containTarget = carrier.transform.position +
+                    carrierToDefender.normalized * 0.88f;
+                challenger.SetTarget(containTarget);
+                challenger.SetFacingDirection(
+                    ball.position - challenger.transform.position);
+                return;
+            }
+
+            float challengeDuration = chosenType == PrototypeChallengeType.SlideTackle
+                ? 0.62f : chosenType == PrototypeChallengeType.ShoulderDuel
+                    ? 0.42f : 0.48f;
+            float contactFraction = chosenType == PrototypeChallengeType.SlideTackle
+                ? 0.67f : chosenType == PrototypeChallengeType.ShoulderDuel
+                    ? 0.56f : 0.60f;
+
+            challengeResolutionInProgress = true;
+            ballCarrierDribbleActive = false;
+            carrier.SetTarget(carrier.transform.position);
+            challenger.SetTarget(challenger.transform.position);
+            challenger.SetFacingDirection(ball.position - challenger.transform.position);
+            nextPassTime = Time.time + challengeDuration + 0.18f;
+            StartCoroutine(ResolvePhysicalChallenge(
+                challenger, carrier, chosenType, chosenClosingSpeed,
+                chosenFromBehind, chosenBallExposed,
+                challengeDuration, contactFraction));
+        }
+
+        private IEnumerator ResolvePhysicalChallenge(
+            PrototypeFootballerAgent challenger,
+            PrototypeFootballerAgent carrier,
+            PrototypeChallengeType challengeType,
+            float initialClosingSpeed,
+            float initialFromBehind,
+            bool ballWasExposed,
+            float duration,
+            float contactFraction)
+        {
+            if (challenger == null || carrier == null || ball == null ||
+                ballBody == null || challenger.IsFallen || carrier.IsFallen)
+            {
+                challengeResolutionInProgress = false;
+                yield break;
+            }
+
+            challenger.BeginChallengeAction(
+                challengeType, ball.position, duration, contactFraction);
+
+            float elapsed = 0f;
+            float contactTime = duration * contactFraction;
+            while (elapsed < contactTime + 0.12f &&
+                !challenger.ChallengeContactTriggered)
+            {
+                if (ballOwner != carrier || challenger == null || carrier == null ||
+                    challenger.IsFallen || carrier.IsFallen)
+                {
+                    challenger.CancelChallengeAction();
+                    challengeResolutionInProgress = false;
+                    yield break;
+                }
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (ballOwner != carrier || challenger == null || carrier == null ||
+                challenger.IsFallen || carrier.IsFallen)
+            {
+                challenger.CancelChallengeAction();
+                challengeResolutionInProgress = false;
+                yield break;
+            }
+
+            Vector3 carrierToDefender =
+                challenger.transform.position - carrier.transform.position;
+            carrierToDefender.y = 0f;
+            Vector3 carrierFacing = carrier.FacingDirection;
+            carrierFacing.y = 0f;
+            if (carrierFacing.sqrMagnitude < 0.001f)
+                carrierFacing = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+            carrierFacing.Normalize();
+
+            float fromBehind = carrierToDefender.sqrMagnitude > 0.001f
+                ? Mathf.Clamp01(-Vector3.Dot(
+                    carrierFacing, carrierToDefender.normalized))
+                : initialFromBehind;
+            Vector3 ballFromCarrier = ball.position - carrier.transform.position;
+            ballFromCarrier.y = 0f;
+            bool ballExposed = ballFromCarrier.magnitude > 0.40f ||
+                ballWasExposed;
             Vector3 toBall = ball.position - challenger.transform.position;
             toBall.y = 0f;
-            float distance = toBall.magnitude;
-            if (distance > 0.88f)
-                return;
+            float contactDistance = toBall.magnitude;
+            float closingSpeed = Mathf.Max(0f, Vector3.Dot(
+                challenger.CurrentVelocity - carrier.CurrentVelocity,
+                toBall.sqrMagnitude > 0.001f ? toBall.normalized : Vector3.zero));
+            if (closingSpeed < 0.05f)
+                closingSpeed = Mathf.Max(0f, initialClosingSpeed);
 
-            float approachSpeed = Vector3.Dot(
-                challenger.CurrentVelocity,
-                toBall.sqrMagnitude > 0.001f ? toBall.normalized : Vector3.zero);
-            if (approachSpeed < 0.35f && distance > 0.64f)
-                return;
+            bool defenderPlayedBallFirst =
+                contactDistance <= FlatDistance(ball.position, carrier.transform.position) + 0.08f &&
+                ballExposed && challengeType != PrototypeChallengeType.ShoulderDuel;
+
+            if (TryAwardChallengeFoul(
+                challenger, carrier, closingSpeed, challengeType,
+                fromBehind, defenderPlayedBallFirst))
+            {
+                challenger.CancelChallengeAction();
+                challengeResolutionInProgress = false;
+                yield break;
+            }
 
             PrototypeDecisionPlayer defenderData = BuildDecisionPlayer(challenger);
             PrototypeDecisionPlayer carrierData = BuildDecisionPlayer(carrier);
+            float techniqueBonus = challengeType == PrototypeChallengeType.PokeTackle
+                ? 6.5f : challengeType == PrototypeChallengeType.StandingBlock
+                    ? 4.0f : challengeType == PrototypeChallengeType.SlideTackle
+                        ? 2.0f : challengeType == PrototypeChallengeType.ShoulderDuel
+                            ? -2.0f : 0f;
             float challengeQuality =
-                defenderData.Tackling * 0.55f +
-                challenger.StrengthRating * 0.22f +
+                defenderData.Tackling * 0.27f +
+                challenger.StrengthRating * 0.14f +
+                challenger.BalanceRating * 0.12f +
+                challenger.AgilityRating * 0.12f +
                 defenderData.Decisions * 0.13f +
-                Mathf.Clamp(approachSpeed, 0f, 7f) * 2.0f;
+                defenderData.Positioning * 0.08f +
+                Mathf.Clamp(closingSpeed, 0f, 6.5f) * 2.5f +
+                techniqueBonus;
 
             float carrierResistance =
-                carrierData.Dribbling * 0.38f +
-                carrier.BalanceRating * 0.28f +
-                carrier.StrengthRating * 0.14f +
-                carrierData.Composure * 0.20f;
+                carrierData.Dribbling * 0.24f +
+                carrier.BalanceRating * 0.22f +
+                carrier.StrengthRating * 0.13f +
+                carrierData.Composure * 0.15f +
+                carrier.FirstTouchRating * 0.09f +
+                carrierData.Decisions * 0.08f;
+            if (Vector3.Dot(carrierFacing,
+                carrierToDefender.sqrMagnitude > 0.001f
+                    ? carrierToDefender.normalized : Vector3.zero) > 0.20f)
+                carrierResistance += 7f;
 
-            Vector3 towardChallenger =
-                challenger.transform.position - carrier.transform.position;
-            towardChallenger.y = 0f;
-            if (towardChallenger.sqrMagnitude > 0.001f &&
-                Vector3.Dot(carrier.FacingDirection, towardChallenger.normalized) > 0.35f)
-                carrierResistance += 7f; // The carrier is protecting the ball with their body.
+            float fatiguePenalty = (1f - challenger.StaminaCondition) * 10f;
+            float injuryPenalty = challenger.IsInjured
+                ? challenger.InjurySeverity * 14f : 0f;
+            challengeQuality -= fatiguePenalty + injuryPenalty;
+            float cleanWinChance = Mathf.Clamp(
+                0.31f + (challengeQuality - carrierResistance) * 0.0058f,
+                0.08f, challengeType == PrototypeChallengeType.ShoulderDuel
+                    ? 0.30f : 0.64f);
 
-            float successChance = Mathf.Clamp(
-                0.20f + (challengeQuality - carrierResistance) * 0.0045f,
-                0.10f, 0.42f);
-            // A foul can occur even when the defender would not win the ball.
-            // Judge the contact before resolving the clean-tackle probability.
-            if (TryAwardChallengeFoul(challenger, carrier, approachSpeed))
-                return;
+            float impactSpeed = Mathf.Clamp(
+                1.1f + closingSpeed * 0.36f +
+                challenger.StrengthRating * 0.010f -
+                carrier.BalanceRating * 0.009f,
+                0.9f, challengeType == PrototypeChallengeType.SlideTackle
+                    ? 5.5f : 4.8f);
 
-            if (Random.value > successChance)
-                return;
+            bool cleanWin = Random.value < cleanWinChance;
+            if (challengeType == PrototypeChallengeType.ShoulderDuel)
+                cleanWin = cleanWin && Random.value < 0.72f;
 
             Vector3 knockDirection = carrier.transform.position -
                 challenger.transform.position;
@@ -4953,51 +5172,85 @@ namespace TacticForge.Unity3D
                 knockDirection = -challenger.FacingDirection;
             knockDirection.Normalize();
 
-            float impactSpeed = Mathf.Clamp(
-                1.8f + Mathf.Max(0f, approachSpeed) * 0.56f +
-                challenger.StrengthRating * 0.016f -
-                carrier.BalanceRating * 0.010f,
-                1.4f, 7.6f);
             carrier.ApplyTackleImpact(knockDirection, impactSpeed);
+            if (challengeType == PrototypeChallengeType.ShoulderDuel)
+                challenger.ApplyTackleImpact(-knockDirection,
+                    Mathf.Clamp(impactSpeed * 0.56f, 0.7f, 2.8f));
 
-            ballOwner = challenger;
+            SetBallKinematic(false);
+            Vector3 ballEscape = Vector3.zero;
+            if (challengeType == PrototypeChallengeType.PokeTackle ||
+                challengeType == PrototypeChallengeType.SlideTackle ||
+                challengeType == PrototypeChallengeType.StandingBlock)
+            {
+                ballEscape = (ball.position - challenger.transform.position);
+                ballEscape.y = 0f;
+            }
+            else
+            {
+                ballEscape = ball.position - carrier.transform.position;
+                ballEscape.y = 0f;
+            }
+
+            if (ballEscape.sqrMagnitude < 0.001f)
+                ballEscape = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+            ballEscape.Normalize();
+
+            float ballImpulseSpeed = cleanWin
+                ? Mathf.Lerp(2.2f, 4.8f, cleanWinChance)
+                : Mathf.Lerp(0.85f, 2.0f, ballExposed ? 0.8f : 0.25f);
+            if (challengeType == PrototypeChallengeType.ShoulderDuel)
+                ballImpulseSpeed *= 0.72f;
+            Vector3 targetBallVelocity =
+                challenger.CurrentVelocity * 0.22f +
+                ballEscape * ballImpulseSpeed +
+                Vector3.forward * (challenger.IsHome ? 1f : -1f) * 0.38f;
+            Vector3 impulse = Vector3.ClampMagnitude(
+                (targetBallVelocity - ballBody.linearVelocity) * ballBody.mass,
+                ballBody.mass * 4.8f);
+            ballBody.AddForceAtPosition(
+                impulse, ball.position + Vector3.down * (BallRadius * 0.36f),
+                ForceMode.Impulse);
+            ApplyRollingSpin(ballBody.linearVelocity, 0.24f);
+
+            ballOwner = null;
             intendedReceiver = null;
             ballCarrierDribbleActive = false;
-            looseBall = false;
-            homePossession = challenger.IsHome;
-            challenger.SetTarget(challenger.transform.position);
-            challenger.SetFacingDirection(Vector3.forward *
-                (homePossession ? 1f : -1f));
+            looseBall = true;
+            looseBallStartedAt = Time.time;
+            homePossession = cleanWin ? challenger.IsHome : carrier.IsHome;
+            lastTouchHomeTeam = cleanWin ? challenger.IsHome : carrier.IsHome;
+            firstTouchUntil = Time.time + 0.12f;
+            nextPassTime = Time.time + 0.50f;
 
-            // Knock the ball into the tackler's reachable lane. The successful
-            // challenge does not teleport the sphere or make it instantly stick.
-            SetBallKinematic(false);
-            Vector3 ballToTackler = challenger.transform.position - ball.position;
-            ballToTackler.y = 0f;
-            Vector3 escapeDirection = ballToTackler.sqrMagnitude > 0.001f
-                ? ballToTackler.normalized : challenger.FacingDirection;
-            Vector3 tackleBallVelocity =
-                challenger.CurrentVelocity * 0.28f +
-                escapeDirection * 2.45f +
-                challenger.FacingDirection * 0.45f;
-            Vector3 tackleImpulse = Vector3.ClampMagnitude(
-                (tackleBallVelocity - ballBody.linearVelocity) * ballBody.mass,
-                ballBody.mass * 3.4f);
-            ballBody.AddForceAtPosition(
-                tackleImpulse,
-                ball.position + Vector3.down * (BallRadius * 0.45f),
-                ForceMode.Impulse);
-            ApplyRollingSpin(ballBody.linearVelocity, 0.30f);
-            firstTouchUntil = Time.time + 0.19f;
+            string actionLabel = cleanWin
+                ? challengeType == PrototypeChallengeType.SlideTackle
+                    ? "SLIDE TACKLE — BALL LOOSE"
+                    : challengeType == PrototypeChallengeType.ShoulderDuel
+                        ? "SHOULDER DUEL — BALL DISLODGED"
+                        : "CLEAN TACKLE — LIVE BALL"
+                : challengeType == PrototypeChallengeType.StandingBlock
+                    ? "STANDING BLOCK — BALL DEFLECTED"
+                    : challengeType == PrototypeChallengeType.ShoulderDuel
+                        ? "SHOULDER DUEL — CARRIER RETAINS ADVANTAGE"
+                        : "POKE ATTEMPT — LOOSE BALL";
+            lastActionLabel = actionLabel;
 
-            nextPassTime = Time.time + 0.90f;
-            lastActionLabel = "TACKLE — LIVE BALL WON";
+            Debug.Log("[TF3D][DUEL] " + challengeType +
+                "; defender #" + challenger.ShirtNumber +
+                "; carrier #" + carrier.ShirtNumber +
+                "; closing=" + closingSpeed.ToString("0.0") + "m/s" +
+                "; fromBehind=" + fromBehind.ToString("0.00") +
+                "; ballFirst=" + defenderPlayedBallFirst +
+                "; win=" + cleanWin +
+                "; probability=" + (cleanWinChance * 100f).ToString("0") + "%.");
+
+            if (challenger != null && !challenger.IsFallen)
+                challenger.SetFacingDirection(ball.position - challenger.transform.position);
             UpdateTacticalMovement();
 
-            Debug.Log("[TF3D][DUEL] Physical tackle: " +
-                challenger.ShirtNumber + " vs " + carrier.ShirtNumber +
-                ", impact=" + impactSpeed.ToString("0.0") + "m/s, chance=" +
-                (successChance * 100f).ToString("0") + "%.");
+            challengeResolutionInProgress = false;
+            yield return null;
         }
 
         private PrototypeFootballerAgent FindFastestOutfieldArrival(
