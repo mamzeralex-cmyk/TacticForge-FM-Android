@@ -557,7 +557,8 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < scoringTeam.Count; i++)
             {
                 PrototypeFootballerAgent player = scoringTeam[i];
-                if (player == null || player.ShirtNumber == 1)
+                if (player == null ||
+                    player.Role == PrototypePlayerRole.Goalkeeper)
                     continue;
 
                 // Celebrate in place. Do not send the whole team into a pile
@@ -2570,11 +2571,12 @@ namespace TacticForge.Unity3D
                     ? agent.GetComponent<Rigidbody>() : null;
                 CapsuleCollider capsule = agent != null
                     ? agent.GetComponent<CapsuleCollider>() : null;
-                float expectedRadius = agent != null && agent.ShirtNumber == 1
-                    ? 0.39f : 0.34f;
+                float expectedRadius = agent != null &&
+                    agent.Role == PrototypePlayerRole.Goalkeeper
+                        ? 0.39f : 0.34f;
                 PhysicsMaterial expectedMaterial = agent != null &&
-                    agent.ShirtNumber == 1
-                    ? goalkeeperPhysicsMaterial : playerPhysicsMaterial;
+                    agent.Role == PrototypePlayerRole.Goalkeeper
+                        ? goalkeeperPhysicsMaterial : playerPhysicsMaterial;
 
                 if (agent == null || body == null || capsule == null ||
                     body.isKinematic || body.useGravity ||
