@@ -1626,6 +1626,37 @@ namespace TacticForge.Unity3D
             relay.Initialize(net);
         }
 
+        private void BuildBenchRosters()
+        {
+            buildingBenchRosters = true;
+            int[] reserveNumbers = { 12, 13, 14, 15, 16, 17 };
+            for (int i = 0; i < reserveNumbers.Length; i++)
+            {
+                int shirt = reserveNumbers[i];
+                Vector3 homeBenchPosition = new Vector3(
+                    -31.0f, 0f, -23.0f + i * 8.0f);
+                Vector3 awayBenchPosition = new Vector3(
+                    31.0f, 0f, 23.0f - i * 8.0f);
+                Material homeShirt = shirt == 12 ? homeKeeperMaterial : homeMaterial;
+                Material awayShirt = shirt == 12 ? awayKeeperMaterial : awayMaterial;
+                PrototypeFootballerAgent homeReserve = CreatePlayer(
+                    "HOME SUB", shirt, homeBenchPosition, homeShirt, true);
+                PrototypeFootballerAgent awayReserve = CreatePlayer(
+                    "AWAY SUB", shirt, awayBenchPosition, awayShirt, false);
+                homeReserve.ConfigureCamera(broadcastCameraComponent);
+                awayReserve.ConfigureCamera(broadcastCameraComponent);
+                homeReserve.gameObject.SetActive(false);
+                awayReserve.gameObject.SetActive(false);
+                homeBench.Add(homeReserve);
+                awayBench.Add(awayReserve);
+            }
+            buildingBenchRosters = false;
+            anatomicalFootballerModelsBuilt = 22;
+            Debug.Log("[TF3D][SUBS] Bench rosters prepared: HOME " +
+                homeBench.Count + ", AWAY " + awayBench.Count +
+                "; six role-specific reserves per team, five substitutions available.");
+        }
+
         private void BuildTeams()
         {
             Vector3[] homeFormation =
