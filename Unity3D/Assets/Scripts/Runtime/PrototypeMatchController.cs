@@ -4617,7 +4617,7 @@ namespace TacticForge.Unity3D
             passingRating = AttributeVariation(passing, seed, 7);
             visionRating = AttributeVariation(vision, seed, 11);
             dribblingRating = AttributeVariation(dribbling, seed, 13);
-            shootingRating = AttributeVariation(shooting, seed, 17);
+            shootingRating = AttributeVariation(shooting, seed, 37);
             composureRating = AttributeVariation(composure, seed, 19);
             decisionMakingRating = AttributeVariation(decisions, seed, 23);
             positioningRating = AttributeVariation(positioning, seed, 29);
