@@ -134,6 +134,7 @@ namespace TacticForge.Unity3D
         private float nextTackleEvaluationTime;
         private float nextAerialAttemptTime;
         private bool aerialResolutionInProgress;
+        private bool challengeResolutionInProgress;
         private bool advantageActive;
         private bool advantageHomeTeam;
         private float advantageStartedAt;
@@ -142,6 +143,9 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent advantageFouledPlayer;
         private bool advantageStraightRed;
         private bool advantageCaution;
+        private PrototypeFootballerAgent pendingAdvantageOffender;
+        private bool pendingAdvantageStraightRed;
+        private bool pendingAdvantageCaution;
         private readonly HashSet<int> offsideAtLastKick =
             new HashSet<int>();
         private bool offsideSnapshotValid;
