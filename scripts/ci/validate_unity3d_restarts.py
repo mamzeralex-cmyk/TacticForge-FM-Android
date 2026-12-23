@@ -89,6 +89,12 @@ require("if (!deadBallRestartInProgress && Time.time >= nextTacticalDecisionTime
 require("private bool TryAwardChallengeFoul(" in source and
         "BeginFoulRestart(" in source,
         "carrier challenges can produce a whistle and a direct free-kick restart")
+challenge = source.split("private void TryResolveBallCarrierChallenge()", 1)[1].split(
+    "private PrototypeFootballerAgent FindFastestOutfieldArrival(", 1
+)[0]
+require(challenge.find("TryAwardChallengeFoul(") <
+        challenge.find("if (Random.value > successChance)"),
+        "fouls are evaluated before a clean tackle is awarded")
 require("private bool IsInsidePenaltyAreaForDefendingTeam(" in source and
         "GoalLineZ - 11f" in source,
         "fouls inside the defending penalty area are converted to penalty kicks")
