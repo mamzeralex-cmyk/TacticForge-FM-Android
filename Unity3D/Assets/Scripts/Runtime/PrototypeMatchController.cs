@@ -4765,6 +4765,165 @@ namespace TacticForge.Unity3D
             return notice;
         }
 
+        private void TryMakeAutomaticSubstitutions()
+        {
+            TryMakeTeamSubstitution(
+                homeTeam, homeBench, ref homeSubstitutionsUsed, "HOME");
+            TryMakeTeamSubstitution(
+                awayTeam, awayBench, ref awaySubstitutionsUsed, "AWAY");
+        }
+
+        private bool TryMakeTeamSubstitution(
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> bench,
+            ref int substitutionsUsed,
+            string side)
+        {
+            if (team == null || bench == null ||
+                substitutionsUsed >= MaximumSubstitutionsPerTeam ||
+                bench.Count == 0)
+                return false;
+
+            int outgoingIndex = -1;
+            float highestUrgency = 0f;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (IsPlayerSentOff(player) || player == null)
+                    continue;
+
+                float urgency = 0f;
+                if (player.IsInjured)
+                    urgency = 75f + player.InjurySeverity * 35f;
+
+                if (matchSeconds >= 52f * 60f &&
+                    player.StaminaCondition <= 0.62f)
+                {
+                    float fatigueUrgency =
+                        (0.62f - player.StaminaCondition) * 90f;
+                    urgency = Mathf.Max(urgency, 24f + fatigueUrgency);
+                }
+
+                // Do not rotate healthy players early merely because a reserve
+                // has a higher rating. Injury and accumulated match fatigue drive it.
+                if (urgency > highestUrgency)
+                {
+                    highestUrgency = urgency;
+                    outgoingIndex = i;
+                }
+            }
+
+            if (outgoingIndex < 0 || highestUrgency < 24f)
+                return false;
+
+            PrototypeFootballerAgent outgoing = team[outgoingIndex];
+            int benchIndex = -1;
+            float bestFit = float.MinValue;
+            for (int i = 0; i < bench.Count; i++)
+            {
+                PrototypeFootballerAgent reserve = bench[i];
+                if (reserve == null || reserve.gameObject.activeSelf)
+                    continue;
+
+                float fit = EvaluateSubstitutionRoleFit(
+                    outgoing.Role, reserve.Role);
+                if (fit < 0f)
+                    continue;
+
+                fit += reserve.CurrentStaminaRating * 0.10f +
+                    reserve.DecisionMakingRating * 0.04f +
+                    reserve.PaceRating * 0.025f;
+                if (fit > bestFit)
+                {
+                    bestFit = fit;
+                    benchIndex = i;
+                }
+            }
+
+            if (benchIndex < 0)
+                return false;
+
+            PrototypeFootballerAgent replacement = bench[benchIndex];
+            Vector3 slotPosition = outgoing.HomePosition;
+            Vector3 livePosition = outgoing.transform.position;
+            Vector3 facing = outgoing.FacingDirection;
+
+            replacement.SetFormationHomePosition(slotPosition);
+            replacement.gameObject.SetActive(true);
+            replacement.TeleportTo(livePosition);
+            replacement.SetTarget(slotPosition);
+            replacement.SetFacingDirection(facing);
+            replacement.ConfigureCamera(broadcastCameraComponent);
+
+            // Replace the list entry rather than adding/removing a player. This
+            // keeps the active XI at exactly eleven and preserves every tactical
+            // system that assumes a fixed-size squad on the pitch.
+            team[outgoingIndex] = replacement;
+            bench[benchIndex] = outgoing;
+            outgoing.gameObject.SetActive(false);
+            substitutionsUsed++;
+
+            homeTeamPlanInitialized = false;
+            awayTeamPlanInitialized = false;
+            nextTacticalDecisionTime = Time.time + 0.05f;
+            lastActionLabel = "SUBSTITUTION — " + side +
+                " #" + outgoing.ShirtNumber + " OFF / #" +
+                replacement.ShirtNumber + " ON";
+
+            Debug.Log("[TF3D][SUB] " + side +
+                " substitution " + substitutionsUsed + "/" +
+                MaximumSubstitutionsPerTeam +
+                "; off #" + outgoing.ShirtNumber + " (" + outgoing.Role +
+                ", stamina=" + outgoing.StaminaCondition.ToString("0.00") +
+                ", injured=" + outgoing.IsInjured + ")" +
+                "; on #" + replacement.ShirtNumber + " (" +
+                replacement.Role + ").");
+            return true;
+        }
+
+        private static float EvaluateSubstitutionRoleFit(
+            PrototypePlayerRole outgoing,
+            PrototypePlayerRole incoming)
+        {
+            if (outgoing == incoming)
+                return 100f;
+
+            bool outgoingDefender =
+                outgoing == PrototypePlayerRole.CentreBack ||
+                outgoing == PrototypePlayerRole.FullBack;
+            bool incomingDefender =
+                incoming == PrototypePlayerRole.CentreBack ||
+                incoming == PrototypePlayerRole.FullBack;
+            if (outgoingDefender && incomingDefender)
+                return 62f;
+
+            bool outgoingMidfielder =
+                outgoing == PrototypePlayerRole.DefensiveMidfielder ||
+                outgoing == PrototypePlayerRole.CentralMidfielder ||
+                outgoing == PrototypePlayerRole.AttackingMidfielder;
+            bool incomingMidfielder =
+                incoming == PrototypePlayerRole.DefensiveMidfielder ||
+                incoming == PrototypePlayerRole.CentralMidfielder ||
+                incoming == PrototypePlayerRole.AttackingMidfielder;
+            if (outgoingMidfielder && incomingMidfielder)
+                return 58f;
+
+            bool outgoingForward =
+                outgoing == PrototypePlayerRole.Winger ||
+                outgoing == PrototypePlayerRole.Striker;
+            bool incomingForward =
+                incoming == PrototypePlayerRole.Winger ||
+                incoming == PrototypePlayerRole.Striker;
+            if (outgoingForward && incomingForward)
+                return 54f;
+
+            // Goalkeepers may only be replaced by another goalkeeper.
+            if (outgoing == PrototypePlayerRole.Goalkeeper ||
+                incoming == PrototypePlayerRole.Goalkeeper)
+                return -1f;
+            return -1f;
+        }
+
         private void BeginFoulRestart(
             PrototypeFootballerAgent offender,
             PrototypeFootballerAgent fouledPlayer,
