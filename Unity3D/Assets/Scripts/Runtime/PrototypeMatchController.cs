@@ -3822,8 +3822,10 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < attackingTeam.Length; i++)
             {
                 PrototypeDecisionPlayer player = attackingTeam[i];
+                float attackerProgress = direction * player.Position.z;
                 player.IsOnside = player.IsGoalkeeper ||
-                    direction * player.Position.z <= offsideLine + 0.10f;
+                    attackerProgress <= 0f ||
+                    attackerProgress <= offsideLine + 0.10f;
                 attackingTeam[i] = player;
             }
         }
@@ -3879,7 +3881,8 @@ namespace TacticForge.Unity3D
                     continue;
 
                 float attackerProgress = direction * attacker.transform.position.z;
-                if (attackerProgress > offsideLine + 0.10f)
+                bool inOpponentHalf = attackerProgress > 0f;
+                if (inOpponentHalf && attackerProgress > offsideLine + 0.10f)
                     offsideAtLastKick.Add(attacker.ShirtNumber);
             }
 
