@@ -3879,7 +3879,9 @@ namespace TacticForge.Unity3D
                 Random.Range(-3.5f, 3.5f));
             lastActionLabel = "SHOT — " + shotFootLabel;
             Debug.Log("[TF3D][KICK] Shot released with " + shotFootLabel +
-                ", weak-foot rating=" + shooter.WeakFootQuality.ToString("0") + ".");
+                ", weak-foot rating=" + shooter.WeakFootQuality.ToString("0") +
+                ", toe contact error=" + shooter.KickContactPositionError.ToString("0.000") +
+                "m, support-foot slip=" + shooter.KickSupportFootError.ToString("0.000") + "m.");
 
             float reactionDelay = Mathf.Lerp(
                 0.30f, 0.12f, defendingGoalkeeper.GoalkeeperReaction / 100f);
@@ -4214,7 +4216,9 @@ namespace TacticForge.Unity3D
             ball.position = startPosition;
             lastActionLabel = "PASS — " + passFootLabel;
             Debug.Log("[TF3D][KICK] Pass released with " + passFootLabel +
-                ", weak-foot rating=" + passer.WeakFootQuality.ToString("0") + ".");
+                ", weak-foot rating=" + passer.WeakFootQuality.ToString("0") +
+                ", toe contact error=" + passer.KickContactPositionError.ToString("0.000") +
+                "m, support-foot slip=" + passer.KickSupportFootError.ToString("0.000") + "m.");
 
             Vector3 endPosition = receiverTarget +
                 receiverFacing.normalized * 0.25f + Vector3.up * BallRadius;
