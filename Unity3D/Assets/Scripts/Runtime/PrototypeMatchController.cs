@@ -5847,21 +5847,10 @@ namespace TacticForge.Unity3D
             bool bootContact = challengeType != PrototypeChallengeType.ShoulderDuel &&
                 toeToBallDistance <= 0.42f;
             bool bodyContact = FlatDistance(
-                challenger.transform.position, carrier.transform.position) <= 1.06f;
-            bool defenderPlayedBallFirst = bootContact && ballExposed;
+                challenger.transform.position, carrier.transform.position) <= 0.82f;
 
-            if (TryAwardChallengeFoul(
-                challenger, carrier, closingSpeed, challengeType,
-                fromBehind, defenderPlayedBallFirst))
-            {
-                challenger.CancelChallengeAction();
-                challengeResolutionInProgress = false;
-                yield break;
-            }
-
-            // A missed foot challenge is not automatically a tackle. Unless
-            // there was a legal shoulder contest or body-to-body collision,
-            // the carrier keeps the ball and can continue the attack.
+            // Do not call a foul unless the defender actually made a physical
+            // body/boot contact. A missed tackle is not a whistle.
             if (!bootContact && !bodyContact)
             {
                 challenger.CancelChallengeAction();
@@ -5871,7 +5860,17 @@ namespace TacticForge.Unity3D
                 lastActionLabel = "TACKLE MISSED — CARRIER RETAINS BALL";
                 Debug.Log("[TF3D][DUEL] Missed " + challengeType +
                     "; toe-to-ball=" + toeToBallDistance.ToString("0.00") +
-                    "m; no possession change.");
+                    "m; no body contact; possession retained.");
+                yield break;
+            }
+
+            bool defenderPlayedBallFirst = bootContact && ballExposed;
+            if (TryAwardChallengeFoul(
+                challenger, carrier, closingSpeed, challengeType,
+                fromBehind, defenderPlayedBallFirst))
+            {
+                challenger.CancelChallengeAction();
+                challengeResolutionInProgress = false;
                 yield break;
             }
 
