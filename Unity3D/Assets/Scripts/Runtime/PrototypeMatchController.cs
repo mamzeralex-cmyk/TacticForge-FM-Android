@@ -622,6 +622,7 @@ namespace TacticForge.Unity3D
             UpdateStadiumCrowd();
             UpdateBallVisualScale();
             matchSeconds += Time.deltaTime;
+            UpdateAdvantageState();
 
             if (looseBall && looseBallStartedAt < 0f)
                 looseBallStartedAt = Time.time;
@@ -675,7 +676,8 @@ namespace TacticForge.Unity3D
                 }
 
                 TryResolveBallCarrierChallenge();
-                if (ballOwner != null && Time.time >= nextPassTime)
+                if (ballOwner != null && !challengeResolutionInProgress &&
+                    Time.time >= nextPassTime)
                     StartCoroutine(PlayNextPass());
             }
 
@@ -6097,7 +6099,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator PlayNextPass()
         {
-            if (passInProgress || ballOwner == null)
+            if (passInProgress || challengeResolutionInProgress ||
+                deadBallRestartInProgress || ballOwner == null)
                 yield break;
 
             passInProgress = true;
