@@ -109,6 +109,7 @@ namespace TacticForge.Unity3D
         private bool goalAwardedForCurrentShot;
         private bool shotGoalkeeperContact;
         private bool shotGoalkeeperCaught;
+        private bool shotDefenderBlocked;
         private bool activeShotHomeTeam;
         private int activeShotDirection;
         private PrototypeFootballerAgent activeShotShooter;
@@ -571,20 +572,54 @@ namespace TacticForge.Unity3D
         public void HandleBallCollision(Collision collision)
         {
             if (!shotInProgress || goalAwardedForCurrentShot ||
-                shotGoalkeeperContact || ballBody == null || collision == null)
+                shotGoalkeeperContact || shotDefenderBlocked ||
+                ballBody == null || collision == null)
                 return;
 
             PrototypeFootballerAgent goalkeeper =
                 collision.collider.GetComponentInParent<PrototypeFootballerAgent>();
-            if (goalkeeper == null || goalkeeper.ShirtNumber != 1 ||
-                goalkeeper.IsHome == activeShotHomeTeam)
+            if (goalkeeper == null || goalkeeper.IsHome == activeShotHomeTeam)
                 return;
 
-            shotGoalkeeperContact = true;
-            lastTouchHomeTeam = !activeShotHomeTeam;
             Vector3 contactPoint = collision.contactCount > 0
                 ? collision.GetContact(0).point : ball.position;
             float impactSpeed = collision.relativeVelocity.magnitude;
+            if (goalkeeper.Role != PrototypePlayerRole.Goalkeeper)
+            {
+                // Outfield defenders block the real ball with their body/legs.
+                // The physics collision has already started the deflection; apply
+                // a small skill-based clearance impulse and preserve the rebound.
+                shotDefenderBlocked = true;
+                lastTouchHomeTeam = goalkeeper.IsHome;
+                Vector3 blockNormal = contactPoint - goalkeeper.transform.position;
+                blockNormal.y = 0f;
+                if (blockNormal.sqrMagnitude < 0.001f)
+                    blockNormal = -ballBody.linearVelocity;
+                if (blockNormal.sqrMagnitude < 0.001f)
+                    blockNormal = Vector3.forward * (goalkeeper.IsHome ? 1f : -1f);
+                blockNormal.Normalize();
+
+                float blockQuality = Mathf.Clamp01(
+                    (goalkeeper.PositioningRating * 0.36f +
+                     goalkeeper.TacklingRating * 0.24f +
+                     goalkeeper.BalanceRating * 0.18f +
+                     goalkeeper.DecisionMakingRating * 0.22f) / 100f);
+                Vector3 deflection = blockNormal * Mathf.Lerp(1.0f, 3.2f, blockQuality);
+                deflection.y += Mathf.Lerp(0.35f, 1.65f, blockQuality);
+                ballBody.linearVelocity = Vector3.ClampMagnitude(
+                    ballBody.linearVelocity + deflection, 25f);
+                goalkeeper.BeginChallengeAction(
+                    PrototypeChallengeType.ShotBlock, ball.position, 0.48f, 0.62f);
+                lastActionLabel = "DEFENDER BLOCK — SECOND BALL";
+                Debug.Log("[TF3D][BLOCK] " + (goalkeeper.IsHome ? "HOME" : "AWAY") +
+                    " #" + goalkeeper.ShirtNumber +
+                    " blocked shot; impact=" + impactSpeed.ToString("0.0") +
+                    ", block quality=" + blockQuality.ToString("0.00") + ".");
+                return;
+            }
+
+            shotGoalkeeperContact = true;
+            lastTouchHomeTeam = !activeShotHomeTeam;
             bool catchable = contactPoint.y <= 1.55f && impactSpeed <= 21f;
             float catchChance = Mathf.Lerp(
                 0.28f, 0.72f, goalkeeper.GoalkeeperHandling / 100f);
@@ -6587,6 +6622,7 @@ namespace TacticForge.Unity3D
             goalAwardedForCurrentShot = false;
             shotGoalkeeperContact = false;
             shotGoalkeeperCaught = false;
+            shotDefenderBlocked = false;
             previousPhysicsBallPosition = start;
             hasPreviousPhysicsBallPosition = true;
 
@@ -6611,7 +6647,8 @@ namespace TacticForge.Unity3D
             // Physics now owns the flight. The goalkeeper predicts from observed
             // position/velocity only; the shot's destination is never given to it.
             while (elapsed < 3.25f &&
-                !goalAwardedForCurrentShot && !shotGoalkeeperContact)
+                !goalAwardedForCurrentShot && !shotGoalkeeperContact &&
+                !shotDefenderBlocked)
             {
                 elapsed += Time.deltaTime;
 
@@ -6715,7 +6752,15 @@ namespace TacticForge.Unity3D
                 ResetTeamShape(homeTeam);
                 ResetTeamShape(awayTeam);
 
-                if (shotGoalkeeperCaught)
+                if (shotDefenderBlocked)
+                {
+                    ballOwner = null;
+                    intendedReceiver = null;
+                    looseBall = true;
+                    looseBallStartedAt = Time.time;
+                    lastActionLabel = "DEFENDER BLOCK — SECOND BALL";
+                }
+                else if (shotGoalkeeperCaught)
                 {
                     SetBallKinematic(true);
                     ballOwner = defendingGoalkeeper;
