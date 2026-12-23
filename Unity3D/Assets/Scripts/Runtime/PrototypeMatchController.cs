@@ -27,6 +27,7 @@ namespace TacticForge.Unity3D
         private const float BallCrossSectionArea = 0.038013f;
         private const float BallDragCoefficient = 0.22f;
         private const float BallMaximumMagnusCoefficient = 0.22f;
+        private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
 
@@ -191,6 +192,10 @@ namespace TacticForge.Unity3D
                 QualitySettings.vSyncCount = 0;
                 QualitySettings.shadowDistance = 24f;
                 QualitySettings.shadows = ShadowQuality.Disable;
+                Physics.gravity = new Vector3(0f, -9.81f, 0f);
+                Physics.defaultSolverIterations = 10;
+                Physics.defaultSolverVelocityIterations = 4;
+                Physics.defaultContactOffset = 0.01f;
                 Screen.orientation = ScreenOrientation.LandscapeLeft;
 
                 Debug.Log("[TF3D] Graphics device: API=" + SystemInfo.graphicsDeviceType +
@@ -213,6 +218,7 @@ namespace TacticForge.Unity3D
                 // into a static batch on mobile; leave their renderers independently visible.
                 BuildTeams();
                 ValidatePlayerModels();
+                ValidatePlayerPhysicsConfiguration();
                 BuildBall();
                 ValidateBallVisualPhysicsSeparation();
                 ValidateBallPhysicsConfiguration();
@@ -284,6 +290,23 @@ namespace TacticForge.Unity3D
             Vector3 dragForce = -velocity.normalized *
                 (dynamicPressure * BallCrossSectionArea * BallDragCoefficient);
             ballBody.AddForce(dragForce, ForceMode.Force);
+
+            // Turf rolling resistance is applied only while the physical sphere is
+            // at ground height. Clamp deceleration to avoid reversing low-speed rolls.
+            if (ballBody.position.y <= BallRadius + 0.025f)
+            {
+                Vector3 groundVelocity = velocity;
+                groundVelocity.y = 0f;
+                float groundSpeed = groundVelocity.magnitude;
+                if (groundSpeed > 0.025f)
+                {
+                    float rollingDeceleration = Mathf.Min(
+                        BallRollingResistanceAcceleration,
+                        groundSpeed / Mathf.Max(0.001f, Time.fixedDeltaTime));
+                    ballBody.AddForce(-groundVelocity.normalized *
+                        (ballBody.mass * rollingDeceleration), ForceMode.Force);
+                }
+            }
 
             Vector3 angularVelocity = ballBody.angularVelocity;
             float spin = angularVelocity.magnitude;
@@ -2292,6 +2315,12 @@ namespace TacticForge.Unity3D
                 throw new System.InvalidOperationException(
                     "Ball physics calibration failed: mass, radius, CCD, interpolation or solver settings are invalid.");
 
+            if (Mathf.Abs(Physics.gravity.y + 9.81f) > 0.01f ||
+                Mathf.Abs(Physics.gravity.x) > 0.001f ||
+                Mathf.Abs(Physics.gravity.z) > 0.001f)
+                throw new System.InvalidOperationException(
+                    "Live ball gravity must remain calibrated to 9.81m/s^2 vertically.");
+
             if (Time.fixedDeltaTime < 0.015f || Time.fixedDeltaTime > 0.025f)
                 throw new System.InvalidOperationException(
                     "Physics timestep must remain between 0.015 and 0.025 game seconds for the mobile match profile.");
@@ -2316,6 +2345,81 @@ namespace TacticForge.Unity3D
                 Time.fixedDeltaTime.ToString("0.000") + "s, " +
                 "drag-aware launch solver error=" +
                 trajectoryError.ToString("0.000") + "m. Drag/Magnus active only while dynamic.");
+        }
+
+        private void ValidatePlayerPhysicsConfiguration()
+        {
+            int validated = ValidatePlayerPhysicsTeam(homeTeam, "HOME") +
+                ValidatePlayerPhysicsTeam(awayTeam, "AWAY");
+            if (validated != 22)
+                throw new System.InvalidOperationException(
+                    "3D physics validation expected 22 dynamic footballers; validated=" +
+                    validated + ".");
+
+            if (Mathf.Abs(Physics.gravity.x) > 0.001f ||
+                Mathf.Abs(Physics.gravity.y + 9.81f) > 0.01f ||
+                Mathf.Abs(Physics.gravity.z) > 0.001f ||
+                Physics.defaultSolverIterations < 10 ||
+                Physics.defaultSolverVelocityIterations < 4 ||
+                Physics.defaultContactOffset > 0.015f)
+                throw new System.InvalidOperationException(
+                    "Android physics world calibration is outside the validated profile.");
+
+            Debug.Log("[TF3D][PHYSICS-CAL] Player bodies validated: " +
+                validated + "/22 dynamic Rigidbody + real-scale capsules; " +
+                "solver=10/4, contactOffset=" +
+                Physics.defaultContactOffset.ToString("0.000") +
+                "m, gravity=" + Physics.gravity + ".");
+        }
+
+        private int ValidatePlayerPhysicsTeam(
+            List<PrototypeFootballerAgent> team, string side)
+        {
+            if (team == null || team.Count != 11)
+                throw new System.InvalidOperationException(
+                    side + " team is incomplete during physics validation.");
+
+            int validated = 0;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent agent = team[i];
+                Rigidbody body = agent != null
+                    ? agent.GetComponent<Rigidbody>() : null;
+                CapsuleCollider capsule = agent != null
+                    ? agent.GetComponent<CapsuleCollider>() : null;
+                float expectedRadius = agent != null && agent.ShirtNumber == 1
+                    ? 0.39f : 0.34f;
+                PhysicsMaterial expectedMaterial = agent != null &&
+                    agent.ShirtNumber == 1
+                    ? goalkeeperPhysicsMaterial : playerPhysicsMaterial;
+
+                if (agent == null || body == null || capsule == null ||
+                    body.isKinematic || body.useGravity ||
+                    Mathf.Abs(body.mass - agent.PhysicsMass) > 0.05f ||
+                    body.constraints != (RigidbodyConstraints.FreezePositionY |
+                        RigidbodyConstraints.FreezeRotation) ||
+                    body.interpolation != RigidbodyInterpolation.Interpolate ||
+                    body.collisionDetectionMode !=
+                        CollisionDetectionMode.ContinuousSpeculative ||
+                    body.solverIterations < 10 ||
+                    body.solverVelocityIterations < 4 ||
+                    Mathf.Abs(body.linearDamping - 0.12f) > 0.01f ||
+                    capsule.isTrigger || capsule.direction != 1 ||
+                    Mathf.Abs(capsule.height - 1.88f) > 0.01f ||
+                    Mathf.Abs(capsule.radius - expectedRadius) > 0.01f ||
+                    capsule.sharedMaterial != expectedMaterial ||
+                    !agent.HasCompleteMovementRig)
+                {
+                    throw new System.InvalidOperationException(
+                        side + " player #" + (agent != null
+                            ? agent.ShirtNumber.ToString() : "UNKNOWN") +
+                        " failed Rigidbody/capsule/foot-rig calibration.");
+                }
+
+                validated++;
+            }
+
+            return validated;
         }
 
         private void UpdateBallVisualScale()
@@ -3023,7 +3127,14 @@ namespace TacticForge.Unity3D
             if (Time.time < nextBallTouchTime)
                 return;
 
-            float controlQuality = Mathf.Clamp01(carrier.DribblingRating / 100f);
+            // Wait for the physical ball to enter the boot's reachable lane. Never
+            // teleport it onto the player's control point: a mistimed touch is missed.
+            if (ballToTouchDistance > 1.02f)
+            {
+                nextBallTouchTime = Time.time + 0.055f;
+                return;
+            }
+
             Vector3 forward = carrier.FacingDirection;
             forward.y = 0f;
             if (forward.sqrMagnitude < 0.001f)
@@ -3031,26 +3142,55 @@ namespace TacticForge.Unity3D
             forward.Normalize();
             Vector3 lateral = Vector3.Cross(Vector3.up, forward).normalized;
 
-            // Every touch is a short boot impulse. The ball remains dynamic between
-            // touches and can be tackled or knocked loose instead of following a
-            // transform attachment continuously.
-            SetBallKinematic(true);
-            ball.position = expectedTouch;
-            SetBallKinematic(false);
-
             float stridePhase = (Time.time - ballCarrierDribbleStartedAt) * 8.5f;
+            PrototypeFootSide touchFoot = carrier.SelectKickFoot(ball.position);
+            float footQuality = touchFoot == carrier.PreferredFoot
+                ? 1f : Mathf.Clamp01(carrier.WeakFootQuality / 100f);
+            float rawControl = Mathf.Clamp01(
+                (carrier.DribblingRating * 0.68f +
+                 carrier.AgilityRating * 0.18f +
+                 carrier.BalanceRating * 0.14f) / 100f);
+            float controlQuality = rawControl * Mathf.Lerp(0.68f, 1f, footQuality);
+
+            Vector3 toControlPoint = expectedTouch - ball.position;
+            toControlPoint.y = 0f;
+            Vector3 touchDirection = forward;
+            if (toControlPoint.sqrMagnitude > 0.01f)
+            {
+                touchDirection = Vector3.Slerp(
+                    forward, toControlPoint.normalized,
+                    Mathf.Lerp(0.08f, 0.24f, Mathf.Clamp01(ballToTouchDistance)));
+                touchDirection.y = 0f;
+                touchDirection.Normalize();
+            }
+
+            float footSign = touchFoot == PrototypeFootSide.Right ? 1f : -1f;
             float lateralTap = Mathf.Sin(stridePhase) *
-                Mathf.Lerp(0.10f, 0.34f, controlQuality);
-            float forwardTap = Mathf.Lerp(1.05f, 2.15f, controlQuality);
-            Vector3 touchVelocity =
-                carrier.CurrentVelocity * 0.70f +
-                forward * forwardTap + lateral * lateralTap;
-            ballBody.linearVelocity = Vector3.ClampMagnitude(touchVelocity, 9.5f);
-            ApplyRollingSpin(ballBody.linearVelocity, 0.35f);
+                Mathf.Lerp(0.07f, 0.25f, controlQuality);
+            float forwardTap = Mathf.Lerp(0.92f, 1.90f, controlQuality);
+            Vector3 targetVelocity =
+                carrier.CurrentVelocity * 0.56f +
+                touchDirection * forwardTap +
+                lateral * lateralTap;
+            targetVelocity = Vector3.ClampMagnitude(
+                targetVelocity, Mathf.Lerp(7.2f, 9.2f, controlQuality));
+
+            // A boot contact changes the live Rigidbody velocity by a bounded impulse.
+            // Between touches the ball remains fully dynamic and may be intercepted.
+            Vector3 velocityCorrection = Vector3.ClampMagnitude(
+                targetVelocity - ballBody.linearVelocity,
+                Mathf.Lerp(1.15f, 3.25f, controlQuality));
+            Vector3 impulse = velocityCorrection * ballBody.mass;
+            Vector3 contactOffset =
+                Vector3.down * (BallRadius * 0.70f) +
+                lateral * (footSign * BallRadius * 0.16f);
+            ballBody.AddForceAtPosition(
+                impulse, ball.position + contactOffset, ForceMode.Impulse);
+            ApplyRollingSpin(ballBody.linearVelocity, 0.42f);
 
             float playerSpeed = carrier.CurrentVelocity.magnitude;
             float speedFactor = Mathf.InverseLerp(0f, 7.5f, playerSpeed);
-            float touchInterval = Mathf.Lerp(0.32f, 0.205f, controlQuality);
+            float touchInterval = Mathf.Lerp(0.33f, 0.205f, controlQuality);
             touchInterval *= Mathf.Lerp(1.08f, 0.90f, speedFactor);
             nextBallTouchTime = Time.time + touchInterval;
         }
@@ -3125,11 +3265,16 @@ namespace TacticForge.Unity3D
             if (receiver == null || ballBody == null || ball == null)
                 return;
 
-            float quality = Mathf.Clamp01(receiver.FirstTouchRating / 100f);
-            Vector3 incomingDirection = incomingVelocity;
-            incomingDirection.y = 0f;
+            Vector3 liveIncomingVelocity = ballBody.linearVelocity.sqrMagnitude > 0.04f
+                ? ballBody.linearVelocity : incomingVelocity;
+            Vector3 incomingPlanar = liveIncomingVelocity;
+            incomingPlanar.y = 0f;
+            Vector3 incomingDirection = incomingPlanar;
             if (incomingDirection.sqrMagnitude < 0.01f)
                 incomingDirection = receiver.FacingDirection;
+            incomingDirection.y = 0f;
+            if (incomingDirection.sqrMagnitude < 0.001f)
+                incomingDirection = Vector3.forward * (receiver.IsHome ? 1f : -1f);
             incomingDirection.Normalize();
 
             Vector3 facing = receiver.FacingDirection;
@@ -3138,40 +3283,67 @@ namespace TacticForge.Unity3D
                 facing = Vector3.forward * (receiver.IsHome ? 1f : -1f);
             facing.Normalize();
 
-            Vector3 lateral = Vector3.Cross(Vector3.up, facing).normalized;
-            float incomingSpeed = incomingVelocity.magnitude;
-            float touchLead = Mathf.Lerp(0.96f, 0.40f, quality) *
-                Mathf.Clamp(incomingSpeed / 12f, 0.35f, 1.2f);
-            float footSide = receiver.PreferredFoot == PrototypeFootSide.Left
-                ? -1f : 1f;
-            Vector3 touchPosition = receiver.transform.position +
-                incomingDirection * touchLead + facing * 0.12f +
-                lateral * (footSide * Mathf.Lerp(0.18f, 0.08f, quality)) +
-                Vector3.up * BallRadius;
+            PrototypeFootSide touchFoot = receiver.SelectKickFoot(ball.position);
+            float footQuality = touchFoot == receiver.PreferredFoot
+                ? 1f : Mathf.Clamp01(receiver.WeakFootQuality / 100f);
+            float incomingAngle = Vector3.Angle(incomingDirection, facing);
+            float awkwardAngle = Mathf.InverseLerp(35f, 150f, incomingAngle);
+            float incomingSpeed = liveIncomingVelocity.magnitude;
+            float speedStress = Mathf.InverseLerp(8f, 23f, incomingSpeed);
+            float skillQuality = Mathf.Clamp01(receiver.FirstTouchRating / 100f);
+            float quality = skillQuality *
+                Mathf.Lerp(0.70f, 1f, footQuality) *
+                Mathf.Lerp(1f, 0.74f, awkwardAngle) *
+                Mathf.Lerp(1f, 0.82f, speedStress);
 
-            SetBallKinematic(true);
-            ball.position = touchPosition;
-            SetBallKinematic(false);
-
-            // A good first touch absorbs more speed and redirects the ball toward
-            // the player's facing; a poor one leaves a longer, less controlled rebound.
             Vector3 controlledDirection = Vector3.Slerp(
-                incomingDirection, facing,
-                Mathf.Lerp(0.18f, 0.78f, quality));
-            float retainedSpeed = Mathf.Lerp(0.34f, 0.08f, quality);
-            ballBody.linearVelocity =
-                controlledDirection * incomingSpeed * retainedSpeed +
-                receiver.CurrentVelocity * 0.12f;
-            ballBody.linearVelocity = Vector3.ClampMagnitude(
-                ballBody.linearVelocity, 4.6f);
-            ApplyRollingSpin(ballBody.linearVelocity, 0.20f);
+                incomingDirection, facing, Mathf.Lerp(0.12f, 0.76f, quality));
+            controlledDirection.y = 0f;
+            if (controlledDirection.sqrMagnitude < 0.001f)
+                controlledDirection = facing;
+            controlledDirection.Normalize();
 
-            receiver.BeginFirstTouch(incomingVelocity, quality);
-            firstTouchUntil = Time.time + Mathf.Lerp(0.16f, 0.105f, quality);
+            float retainedSpeed = Mathf.Lerp(0.43f, 0.105f, quality);
+            Vector3 targetVelocity =
+                controlledDirection * incomingPlanar.magnitude * retainedSpeed +
+                receiver.CurrentVelocity * 0.14f;
+            targetVelocity.y = Mathf.Clamp(
+                liveIncomingVelocity.y * Mathf.Lerp(0.52f, 0.16f, quality),
+                -1.25f, 1.85f);
+            targetVelocity = Vector3.ClampMagnitude(targetVelocity, 5.2f);
+
+            if (ballBody.isKinematic)
+                SetBallKinematic(false);
+
+            // The ball stays at its real arrival position. Cushioning is a boot
+            // impulse at the selected foot side, not a snap to a synthetic waypoint.
+            Vector3 footContact = receiver.GetFootBallContactPosition(touchFoot);
+            Vector3 contactOffset = footContact - ball.position;
+            if (contactOffset.sqrMagnitude < 0.0001f)
+                contactOffset = Vector3.down * (BallRadius * 0.55f);
+            contactOffset = Vector3.ClampMagnitude(
+                contactOffset, BallRadius * 0.76f);
+
+            Vector3 velocityCorrection = Vector3.ClampMagnitude(
+                targetVelocity - ballBody.linearVelocity,
+                Mathf.Lerp(4.5f, 18f, quality));
+            Vector3 impulse = velocityCorrection * ballBody.mass;
+            ballBody.AddForceAtPosition(
+                impulse, ball.position + contactOffset, ForceMode.Impulse);
+
+            // Foot-to-ball contact damps excess spin in proportion to control quality.
+            ballBody.angularVelocity *= Mathf.Lerp(0.90f, 0.58f, quality);
+            ballBody.angularVelocity = Vector3.ClampMagnitude(
+                ballBody.angularVelocity, ballBody.maxAngularVelocity);
+
+            receiver.BeginFirstTouch(liveIncomingVelocity, quality, touchFoot);
+            firstTouchUntil = Time.time + Mathf.Lerp(0.12f, 0.25f, quality);
             Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
-                ", quality=" + receiver.FirstTouchRating.ToString("0") +
+                ", foot=" + (touchFoot == PrototypeFootSide.Left ? "LEFT" : "RIGHT") +
+                ", quality=" + (quality * 100f).ToString("0") +
                 ", incoming speed=" + incomingSpeed.ToString("0.0") +
-                "m/s, retained=" + (retainedSpeed * 100f).ToString("0") + "%.");
+                "m/s, retained=" + (retainedSpeed * 100f).ToString("0") +
+                "%, angle=" + incomingAngle.ToString("0") + "deg.");
         }
 
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
@@ -4164,23 +4336,58 @@ namespace TacticForge.Unity3D
             if (Random.value > successChance)
                 return;
 
-            SetBallKinematic(true);
+            Vector3 knockDirection = carrier.transform.position -
+                challenger.transform.position;
+            knockDirection.y = 0f;
+            if (knockDirection.sqrMagnitude < 0.001f)
+                knockDirection = -challenger.FacingDirection;
+            knockDirection.Normalize();
+
+            float impactSpeed = Mathf.Clamp(
+                1.8f + Mathf.Max(0f, approachSpeed) * 0.56f +
+                challenger.StrengthRating * 0.016f -
+                carrier.BalanceRating * 0.010f,
+                1.4f, 7.6f);
+            carrier.ApplyTackleImpact(knockDirection, impactSpeed);
+
             ballOwner = challenger;
             intendedReceiver = null;
             ballCarrierDribbleActive = false;
             looseBall = false;
             homePossession = challenger.IsHome;
-            ball.position = BallPositionFor(challenger);
             challenger.SetTarget(challenger.transform.position);
             challenger.SetFacingDirection(Vector3.forward *
                 (homePossession ? 1f : -1f));
+
+            // Knock the ball into the tackler's reachable lane. The successful
+            // challenge does not teleport the sphere or make it instantly stick.
+            SetBallKinematic(false);
+            Vector3 ballToTackler = challenger.transform.position - ball.position;
+            ballToTackler.y = 0f;
+            Vector3 escapeDirection = ballToTackler.sqrMagnitude > 0.001f
+                ? ballToTackler.normalized : challenger.FacingDirection;
+            Vector3 tackleBallVelocity =
+                challenger.CurrentVelocity * 0.28f +
+                escapeDirection * 2.45f +
+                challenger.FacingDirection * 0.45f;
+            Vector3 tackleImpulse = Vector3.ClampMagnitude(
+                (tackleBallVelocity - ballBody.linearVelocity) * ballBody.mass,
+                ballBody.mass * 3.4f);
+            ballBody.AddForceAtPosition(
+                tackleImpulse,
+                ball.position + Vector3.down * (BallRadius * 0.45f),
+                ForceMode.Impulse);
+            ApplyRollingSpin(ballBody.linearVelocity, 0.30f);
+            firstTouchUntil = Time.time + 0.19f;
+
             nextPassTime = Time.time + 0.90f;
-            lastActionLabel = "TACKLE — POSSESSION WON";
+            lastActionLabel = "TACKLE — LIVE BALL WON";
             UpdateTacticalMovement();
 
-            Debug.Log("[TF3D][AI] Successful tackle: " +
+            Debug.Log("[TF3D][DUEL] Physical tackle: " +
                 challenger.ShirtNumber + " vs " + carrier.ShirtNumber +
-                ", chance=" + (successChance * 100f).ToString("0") + "%.");
+                ", impact=" + impactSpeed.ToString("0.0") + "m/s, chance=" +
+                (successChance * 100f).ToString("0") + "%.");
         }
 
         private PrototypeFootballerAgent FindFastestOutfieldArrival(
@@ -5625,6 +5832,35 @@ namespace TacticForge.Unity3D
             visualRoot.localScale = Vector3.one * smoothedScale;
         }
 
+        public void ApplyTackleImpact(Vector3 knockDirection, float impactSpeed)
+        {
+            if (controlledFallActive || goalkeeperDiveActive || goalCelebrationActive)
+                return;
+
+            knockDirection.y = 0f;
+            if (knockDirection.sqrMagnitude < 0.001f)
+                knockDirection = -FacingDirection;
+            knockDirection.Normalize();
+
+            float impact = Mathf.Clamp(impactSpeed, 0f, 8f);
+            float stagger = Mathf.Clamp01((impact - 1.0f) / 6.5f);
+            contactStagger = Mathf.Max(contactStagger, stagger);
+
+            if (physicsBody != null && impact > 0.5f)
+            {
+                float knockbackSpeed = Mathf.Clamp(
+                    (impact - 0.8f) * 0.17f, 0.18f, 1.15f);
+                physicsBody.AddForce(
+                    knockDirection * (physicsBody.mass * knockbackSpeed),
+                    ForceMode.Impulse);
+            }
+
+            float fallThreshold = Mathf.Lerp(3.9f, 6.2f,
+                (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
+            if (impact >= fallThreshold)
+                BeginControlledFall(-knockDirection * impact, impact);
+        }
+
         private void OnCollisionEnter(Collision collision)
         {
             if (collision == null || physicsBody == null)
@@ -5821,21 +6057,16 @@ namespace TacticForge.Unity3D
             }
         }
 
-        public void BeginFirstTouch(Vector3 incomingVelocity, float controlQuality)
+        public void BeginFirstTouch(
+            Vector3 incomingVelocity, float controlQuality,
+            PrototypeFootSide contactFoot)
         {
             firstTouchAnimationActive = true;
             firstTouchAnimationElapsed = 0f;
             firstTouchAnimationQuality = Mathf.Clamp01(controlQuality);
             firstTouchAnimationDuration = Mathf.Lerp(0.30f, 0.19f,
                 firstTouchAnimationQuality);
-
-            Vector3 incoming = incomingVelocity;
-            incoming.y = 0f;
-            firstTouchAnimationFoot = incoming.sqrMagnitude > 0.01f &&
-                Vector3.Dot(incoming.normalized, FacingDirection) < -0.25f
-                    ? (preferredFoot == PrototypeFootSide.Left
-                        ? PrototypeFootSide.Right : PrototypeFootSide.Left)
-                    : preferredFoot;
+            firstTouchAnimationFoot = contactFoot;
         }
 
         private void UpdateFirstTouchAnimation(float deltaTime)
