@@ -79,7 +79,7 @@ require("ballBody == null || deadBallRestartInProgress" in source,
         "out-of-play detector does not discard kinematic controlled-ball exits")
 
 movement = source.split("private void UpdateTacticalMovement()", 1)[1].split(
-    "private void UpdateTeamTacticalTargets()", 1
+    "private void UpdateTeamTacticalTargets(", 1
 )[0]
 require(movement.find("UpdateTeamTacticalTargets(") < movement.find("UpdateLooseBallRecovery();"),
         "loose-ball chase targets are applied after team-shape targets")
