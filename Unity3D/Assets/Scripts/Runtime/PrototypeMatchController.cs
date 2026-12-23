@@ -4057,6 +4057,7 @@ namespace TacticForge.Unity3D
                 kickStart = taker.KickBallWorldPosition;
 
             ball.position = kickStart;
+            CaptureOffsideSnapshot(restartHome, taker);
             Vector3 launch = SolveBallLaunchVelocity(
                 kickStart, target, 0.70f, 18f);
             SetBallKinematic(false);
@@ -5532,6 +5533,7 @@ namespace TacticForge.Unity3D
                 kickStart = kicker.KickBallWorldPosition;
 
             ball.position = kickStart;
+            CaptureOffsideSnapshot(restartHome, kicker);
             Vector3 deliveryTarget = new Vector3(
                 Random.Range(-13f, 13f), 2.6f, attackDirection * 42f);
             Vector3 launchVelocity = SolveBallLaunchVelocity(
