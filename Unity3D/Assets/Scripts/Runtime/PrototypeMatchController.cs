@@ -6005,7 +6005,7 @@ namespace TacticForge.Unity3D
                 yield break;
             }
 
-            bool defenderPlayedBallFirst = bootContact && ballExposed;
+            bool defenderPlayedBallFirst = bootContact;
             if (TryAwardChallengeFoul(
                 challenger, carrier, closingSpeed, challengeType,
                 fromBehind, defenderPlayedBallFirst))
@@ -6119,6 +6119,8 @@ namespace TacticForge.Unity3D
             looseBallStartedAt = Time.time;
             homePossession = cleanWin ? challenger.IsHome : carrier.IsHome;
             lastTouchHomeTeam = cleanWin ? challenger.IsHome : carrier.IsHome;
+            if (defenderPlayedBallFirst)
+                CaptureOffsideSnapshot(challenger.IsHome, challenger);
             firstTouchUntil = Time.time + 0.12f;
             nextPassTime = Time.time + 0.50f;
 
