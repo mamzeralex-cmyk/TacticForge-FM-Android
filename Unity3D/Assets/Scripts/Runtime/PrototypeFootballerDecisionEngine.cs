@@ -804,7 +804,67 @@ namespace TacticForge.Unity3D
                 : (self.HomePosition.x >= 0f ? 1 : -1);
             PrototypeTeamTacticalPlan plan = context.TeamPlan;
 
-            if (plan.AttackPattern == PrototypeAttackPattern.PositionalRotation &&
+            bool advancedAttackPhase =
+                (int)plan.Phase >= (int)PrototypeAttackPhase.FinalThird;
+            if (advancedAttackPhase && self.PlayerId == plan.NearPostRunnerId)
+            {
+                target = new Vector3(
+                    plan.AttackingSide * 4.8f, 0f,
+                    context.OpponentGoalPosition.z - direction * 8.0f);
+                reason = "Attack the near-post lane";
+                confidenceBonus = 0.14f;
+            }
+            else if (advancedAttackPhase && self.PlayerId == plan.PenaltySpotRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x * 0.18f, -3.2f, 3.2f),
+                    0f, context.OpponentGoalPosition.z - direction * 11.2f);
+                reason = "Occupy the penalty-spot finishing zone";
+                confidenceBonus = 0.15f;
+            }
+            else if (advancedAttackPhase && self.PlayerId == plan.CutbackEdgeRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x * 0.12f, -4.5f, 4.5f),
+                    0f, context.OpponentGoalPosition.z - direction * 17.5f);
+                reason = "Arrive at the cutback edge of the box";
+                confidenceBonus = 0.10f;
+            }
+            else if (advancedAttackPhase && self.PlayerId == plan.ReboundRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x * 0.30f, -8f, 8f),
+                    0f, context.OpponentGoalPosition.z - direction * 14.8f);
+                reason = "Attack the goalkeeper rebound zone";
+                confidenceBonus = 0.08f;
+            }
+            else if (advancedAttackPhase && self.PlayerId == plan.SecondBallRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(-context.BallPosition.x * 0.18f, -9f, 9f),
+                    0f, context.OpponentGoalPosition.z - direction * 22f);
+                reason = "Hold the second-ball zone outside the box";
+                confidenceBonus = 0.07f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.WallPass &&
+                self.PlayerId == plan.WallPassInitiatorId && !self.HasBall)
+            {
+                target = BuildOnsideStrikerRunTarget(
+                    context, self, direction, true);
+                reason = "Sprint beyond the defender after the wall pass";
+                confidenceBonus = 0.16f;
+            }
+            else if ((plan.PredictedCarrierAction == PrototypeFootballAction.Pass ||
+                      plan.PredictedCarrierAction == PrototypeFootballAction.ThroughPass ||
+                      plan.PredictedCarrierAction == PrototypeFootballAction.SwitchPlay) &&
+                self.PlayerId == plan.PredictedReceiverId &&
+                plan.PredictedActionConfidence >= 0.32f)
+            {
+                target = plan.PredictedReceivePosition;
+                reason = "Move early into the predicted passing lane";
+                confidenceBonus = 0.11f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.PositionalRotation &&
                 self.PlayerId == plan.DecoyRunnerId)
             {
                 // False-nine style check: the striker briefly drops toward the ball
@@ -1018,8 +1078,68 @@ namespace TacticForge.Unity3D
             float centralLaneX = Mathf.Clamp(
                 Mathf.Lerp(striker.Position.x, context.BallPosition.x * 0.18f, 0.42f),
                 -6.5f, 6.5f);
-            return ClampPitch(new Vector3(
+            Vector3 behindTarget = ClampPitch(new Vector3(
                 centralLaneX, 0f, direction * targetProgress));
+
+            // Time the run against the carrier's body orientation and pressure.
+            // When the passer cannot release, the striker checks toward the ball;
+            // once the passing lane opens, the striker spins behind the defence.
+            PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
+            bool hasCarrier = false;
+            if (context.Teammates != null)
+            {
+                for (int i = 0; i < context.Teammates.Length; i++)
+                {
+                    if (context.Teammates[i].HasBall)
+                    {
+                        carrier = context.Teammates[i];
+                        hasCarrier = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasCarrier)
+            {
+                Vector3 attackingForward = Vector3.forward * direction;
+                Vector3 carrierFacing = carrier.FacingDirection;
+                carrierFacing.y = 0f;
+                if (carrierFacing.sqrMagnitude > 0.001f)
+                    carrierFacing.Normalize();
+                float facingForward = Vector3.Dot(carrierFacing, attackingForward);
+                float carrierPressure = NearestOpponentDistance(
+                    context.Opponents, carrier.Position);
+                float passDistance = FlatDistance(carrier.Position, behindTarget);
+                float passFlightTime = passDistance /
+                    Mathf.Lerp(15f, 21f, Skill(carrier.Passing) / 100f);
+                float runTime = TimeToReach(striker, behindTarget);
+                bool hasReleaseWindow = facingForward > 0.28f &&
+                    carrierPressure > 3.4f &&
+                    runTime >= passFlightTime - 0.20f;
+
+                if (!hasReleaseWindow)
+                {
+                    Vector3 checkToFeet = new Vector3(
+                        Mathf.Lerp(striker.Position.x, carrier.Position.x, 0.38f),
+                        0f, carrier.Position.z - direction * 3.0f);
+                    float checkProgress = Mathf.Min(
+                        direction * checkToFeet.z, safeOffsideProgress);
+                    checkToFeet.z = direction * checkProgress;
+                    return ClampPitch(checkToFeet);
+                }
+
+                if (runTime > passFlightTime + 1.15f)
+                {
+                    Vector3 adjusted = Vector3.MoveTowards(
+                        striker.Position, behindTarget,
+                        Mathf.Max(0f, runTime - passFlightTime - 0.55f) * 2.0f);
+                    adjusted.z = Mathf.Min(
+                        direction * adjusted.z, safeOffsideProgress) * direction;
+                    behindTarget = ClampPitch(adjusted);
+                }
+            }
+
+            return behindTarget;
         }
 
         private static PrototypeFootballDecision DecideDefending(
@@ -1978,6 +2098,18 @@ namespace TacticForge.Unity3D
             int direction = attackDirection < 0 ? -1 : 1;
             plan.AttackingSide = Mathf.Abs(ballPosition.x) > 2f
                 ? (ballPosition.x > 0f ? 1 : -1) : 1;
+            plan.Phase = DetermineAttackPhase(ballPosition, direction);
+            plan.NearPostRunnerId = -1;
+            plan.PenaltySpotRunnerId = -1;
+            plan.CutbackEdgeRunnerId = -1;
+            plan.ReboundRunnerId = -1;
+            plan.SecondBallRunnerId = -1;
+            plan.WallPassInitiatorId = -1;
+            plan.WallPassLinkId = -1;
+            plan.PredictedCarrierAction = PrototypeFootballAction.HoldPosition;
+            plan.PredictedReceiverId = -1;
+            plan.PredictedReceivePosition = ballPosition;
+            plan.PredictedActionConfidence = 0f;
 
             // Validate every assigned runner against the live XI before the plan
             // is consumed by the movement and passing decisions.
@@ -1995,6 +2127,9 @@ namespace TacticForge.Unity3D
                 plan.UnderlapRunnerId = -1;
             if (!ContainsPlayer(team, plan.BetweenLinesRunnerId))
                 plan.BetweenLinesRunnerId = -1;
+
+            PopulatePredictedCarrierIntent(
+                ref plan, team, opponents, ballPosition, direction);
 
             // Convert the selected role runners into a four-player attacking
             // structure: two angled outlets, a link player and a forward runner.
@@ -2056,6 +2191,15 @@ namespace TacticForge.Unity3D
                 plan.BetweenLinesRunnerId != plan.StrikerRunnerId)
                 plan.CombinationReceiverId = plan.BetweenLinesRunnerId;
 
+            // Six penalty-area roles: near post, penalty spot, far post,
+            // cutback edge, rebound and second-ball protection.
+            plan.NearPostRunnerId = plan.InsideRunnerId >= 0
+                ? plan.InsideRunnerId : plan.OverlapRunnerId;
+            plan.PenaltySpotRunnerId = plan.StrikerRunnerId;
+            plan.CutbackEdgeRunnerId = plan.BetweenLinesRunnerId;
+            plan.ReboundRunnerId = plan.UnderlapRunnerId;
+            plan.SecondBallRunnerId = SelectSecondBallRunner(team, plan);
+
             float distanceToGoal = 52.5f - direction * ballPosition.z;
             bool wideChannel = Mathf.Abs(ballPosition.x) >= 17f;
             if (wideChannel && distanceToGoal <= 12f)
@@ -2069,6 +2213,13 @@ namespace TacticForge.Unity3D
             if (plan.IsCounterAttack)
             {
                 plan.AttackPattern = PrototypeAttackPattern.CounterAttack;
+                return;
+            }
+
+            if (TryAssignWallPass(
+                ref plan, team, opponents, ballPosition, direction))
+            {
+                plan.AttackPattern = PrototypeAttackPattern.WallPass;
                 return;
             }
 
@@ -2139,6 +2290,272 @@ namespace TacticForge.Unity3D
             }
 
             plan.AttackPattern = PrototypeAttackPattern.Direct;
+        }
+
+        private static PrototypeAttackPhase DetermineAttackPhase(
+            Vector3 ballPosition, int direction)
+        {
+            float distanceToGoal = 52.5f - direction * ballPosition.z;
+            if (distanceToGoal <= 16.5f && Mathf.Abs(ballPosition.x) <= 20.16f)
+                return PrototypeAttackPhase.BoxEntry;
+            if (distanceToGoal <= 24f)
+                return PrototypeAttackPhase.ChanceCreation;
+            if (distanceToGoal <= 36f)
+                return PrototypeAttackPhase.FinalThird;
+            if (direction * ballPosition.z > -5f)
+                return PrototypeAttackPhase.Progression;
+            return PrototypeAttackPhase.BuildUp;
+        }
+
+        private static void PopulatePredictedCarrierIntent(
+            ref PrototypeTeamTacticalPlan plan,
+            PrototypeDecisionPlayer[] team,
+            PrototypeDecisionPlayer[] opponents,
+            Vector3 ballPosition,
+            int direction)
+        {
+            PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
+            bool foundCarrier = false;
+            float nearestCarrier = float.MaxValue;
+            if (team == null)
+                return;
+
+            for (int i = 0; i < team.Length; i++)
+            {
+                if (team[i].HasBall)
+                {
+                    carrier = team[i];
+                    foundCarrier = true;
+                    break;
+                }
+                float distance = FlatDistance(team[i].Position, ballPosition);
+                if (distance < nearestCarrier)
+                {
+                    nearestCarrier = distance;
+                    carrier = team[i];
+                    foundCarrier = true;
+                }
+            }
+            if (!foundCarrier || carrier.IsGoalkeeper)
+                return;
+
+            Vector3 goal = new Vector3(0f, 0f, direction * 52.5f);
+            float goalDistance = FlatDistance(carrier.Position, goal);
+            float pressure = NearestOpponentDistance(opponents, carrier.Position);
+            float shotRisk = LaneRisk(carrier.Position, goal, opponents, 2.0f);
+            if (goalDistance <= 23f && shotRisk < 1.9f &&
+                Mathf.Abs(carrier.Position.x) < 23f)
+            {
+                plan.PredictedCarrierAction = PrototypeFootballAction.Shoot;
+                plan.PredictedReceivePosition = goal;
+                plan.PredictedActionConfidence = Mathf.Clamp01(
+                    (24f - goalDistance) / 24f * 0.65f +
+                    (1.9f - shotRisk) * 0.12f);
+                return;
+            }
+
+            float bestPass = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer receiver = team[i];
+                if (receiver.PlayerId == carrier.PlayerId ||
+                    receiver.IsGoalkeeper || !receiver.IsOnside)
+                    continue;
+
+                Vector3 target = receiver.HasMovementTarget
+                    ? receiver.MovementTarget
+                    : receiver.Position + receiver.Velocity * 0.22f;
+                target = ClampPitch(target);
+                float distance = FlatDistance(carrier.Position, target);
+                if (distance < 4f || distance > 34f)
+                    continue;
+                float forward = direction * (target.z - carrier.Position.z);
+                float space = NearestOpponentDistance(opponents, target);
+                float lane = LaneRisk(carrier.Position, target, opponents, 2.0f);
+                float ownArrival = TimeToReach(receiver, target);
+                float opponentArrival = NearestOpponentReachTime(opponents, target);
+                float control = Mathf.Clamp(opponentArrival - ownArrival, -1.5f, 2f);
+                float score = forward * 0.55f +
+                    Mathf.Clamp(space, 0f, 12f) * 0.65f +
+                    control * 2.5f - lane * 2.4f -
+                    distance * 0.14f +
+                    (EvaluateExpectedThreat(target, goal) -
+                     EvaluateExpectedThreat(carrier.Position, goal)) * 18f +
+                    Skill(receiver.FirstTouch) * 0.018f;
+                if (score > bestPass)
+                {
+                    bestPass = score;
+                    plan.PredictedReceiverId = receiver.PlayerId;
+                    plan.PredictedReceivePosition = target;
+                }
+            }
+
+            float bestDribble = float.MinValue;
+            Vector3 bestCarryPoint = carrier.Position;
+            Vector3[] carryTargets = BuildDribbleTargets(
+                carrier.Position, goal, direction);
+            for (int i = 0; i < carryTargets.Length; i++)
+            {
+                Vector3 target = carryTargets[i];
+                float horizon = Mathf.Clamp(
+                    0.20f + FlatDistance(carrier.Position, target) / 18f,
+                    0.20f, 0.70f);
+                float lane = PredictedLaneRisk(
+                    carrier.Position, target, opponents, horizon, 2.5f);
+                float space = NearestOpponentDistance(opponents, target);
+                float score = direction * (target.z - carrier.Position.z) * 0.6f +
+                    Mathf.Clamp(space, 0f, 10f) * 0.7f - lane * 2.3f +
+                    (EvaluateExpectedThreat(target, goal) -
+                     EvaluateExpectedThreat(carrier.Position, goal)) * 16f;
+                if (score > bestDribble)
+                {
+                    bestDribble = score;
+                    bestCarryPoint = target;
+                }
+            }
+
+            if ((bestPass <= 0f && bestDribble > 0f) ||
+                (pressure < 5f && bestDribble > bestPass + 1.5f))
+            {
+                plan.PredictedCarrierAction = PrototypeFootballAction.Dribble;
+                plan.PredictedReceiverId = -1;
+                plan.PredictedReceivePosition = bestCarryPoint;
+                plan.PredictedActionConfidence = Mathf.Clamp01(
+                    (bestDribble + 8f) / 38f);
+            }
+            else if (plan.PredictedReceiverId >= 0)
+            {
+                float forwardProgress = direction *
+                    (plan.PredictedReceivePosition.z - carrier.Position.z);
+                plan.PredictedCarrierAction = forwardProgress > 7f
+                    ? PrototypeFootballAction.ThroughPass
+                    : (Mathf.Abs(plan.PredictedReceivePosition.x - carrier.Position.x) > 16f
+                        ? PrototypeFootballAction.SwitchPlay
+                        : PrototypeFootballAction.Pass);
+                plan.PredictedActionConfidence = Mathf.Clamp01(
+                    (bestPass + 10f) / 42f);
+            }
+            else
+            {
+                plan.PredictedCarrierAction = PrototypeFootballAction.HoldPosition;
+                plan.PredictedActionConfidence = 0.20f;
+            }
+        }
+
+        private static bool TryAssignWallPass(
+            ref PrototypeTeamTacticalPlan plan,
+            PrototypeDecisionPlayer[] team,
+            PrototypeDecisionPlayer[] opponents,
+            Vector3 ballPosition,
+            int direction)
+        {
+            PrototypeDecisionPlayer carrier = default(PrototypeDecisionPlayer);
+            bool foundCarrier = false;
+            float nearest = float.MaxValue;
+            if (team == null || opponents == null)
+                return false;
+
+            for (int i = 0; i < team.Length; i++)
+            {
+                if (team[i].HasBall)
+                {
+                    carrier = team[i];
+                    foundCarrier = true;
+                    break;
+                }
+                float distance = FlatDistance(team[i].Position, ballPosition);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    carrier = team[i];
+                    foundCarrier = true;
+                }
+            }
+            if (!foundCarrier || carrier.IsGoalkeeper)
+                return false;
+
+            float distanceToGoal = 52.5f - direction * ballPosition.z;
+            float pressure = NearestOpponentDistance(opponents, carrier.Position);
+            if (distanceToGoal < 17f || distanceToGoal > 48f ||
+                pressure < 2.1f || pressure > 9.5f ||
+                Mathf.Abs(ballPosition.x) > 22f)
+                return false;
+
+            float bestScore = float.MinValue;
+            int linkId = -1;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer link = team[i];
+                if (link.PlayerId == carrier.PlayerId || link.IsGoalkeeper ||
+                    !link.IsOnside)
+                    continue;
+                if (link.Role != PrototypePlayerRole.CentralMidfielder &&
+                    link.Role != PrototypePlayerRole.AttackingMidfielder &&
+                    link.Role != PrototypePlayerRole.Winger)
+                    continue;
+
+                float gap = FlatDistance(carrier.Position, link.Position);
+                if (gap < 5.5f || gap > 14.5f)
+                    continue;
+                float lane = LaneRisk(carrier.Position, link.Position, opponents, 2.1f);
+                float space = NearestOpponentDistance(opponents, link.Position);
+                if (lane > 2.8f || space < 2.2f)
+                    continue;
+                float score = link.Vision * 0.22f +
+                    link.FirstTouch * 0.18f +
+                    link.Decisions * 0.20f +
+                    link.Passing * 0.12f +
+                    Mathf.Clamp(space, 0f, 10f) * 1.1f -
+                    gap * 0.35f - lane * 3f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    linkId = link.PlayerId;
+                }
+            }
+
+            if (linkId < 0)
+                return false;
+            plan.WallPassInitiatorId = carrier.PlayerId;
+            plan.WallPassLinkId = linkId;
+            return true;
+        }
+
+        private static int SelectSecondBallRunner(
+            PrototypeDecisionPlayer[] team, PrototypeTeamTacticalPlan plan)
+        {
+            if (team == null)
+                return -1;
+            PrototypeDecisionPlayer best = default(PrototypeDecisionPlayer);
+            float bestScore = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.IsGoalkeeper ||
+                    player.PlayerId == plan.StrikerRunnerId ||
+                    player.PlayerId == plan.FarPostRunnerId ||
+                    player.PlayerId == plan.OverlapRunnerId ||
+                    player.PlayerId == plan.UnderlapRunnerId ||
+                    player.PlayerId == plan.BetweenLinesRunnerId ||
+                    player.PlayerId == plan.InsideRunnerId)
+                    continue;
+                if (player.Role != PrototypePlayerRole.DefensiveMidfielder &&
+                    player.Role != PrototypePlayerRole.CentralMidfielder)
+                    continue;
+                float score = player.Decisions * 0.34f +
+                    player.Positioning * 0.32f +
+                    player.Stamina * 0.16f +
+                    player.Vision * 0.10f -
+                    FlatDistance(player.Position, player.HomePosition) * 0.12f;
+                if (player.Role == PrototypePlayerRole.DefensiveMidfielder)
+                    score += 7f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = player;
+                }
+            }
+            return bestScore == float.MinValue ? -1 : best.PlayerId;
         }
 
         private static PrototypeDecisionPlayer FindPlayer(
