@@ -3993,6 +3993,23 @@ namespace TacticForge.Unity3D
             return plan;
         }
 
+        private PrototypeDecisionPlayer[] BuildActiveDecisionPlayers(
+            List<PrototypeFootballerAgent> team)
+        {
+            if (team == null || team.Count == 0)
+                return new PrototypeDecisionPlayer[0];
+
+            List<PrototypeDecisionPlayer> active =
+                new List<PrototypeDecisionPlayer>(team.Count);
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (!IsPlayerSentOff(player))
+                    active.Add(BuildDecisionPlayer(player));
+            }
+            return active.ToArray();
+        }
+
         private PrototypeFootballDecisionContext BuildBallCarrierDecisionContext(
             PrototypeFootballerAgent owner,
             List<PrototypeFootballerAgent> team,
@@ -4003,13 +4020,9 @@ namespace TacticForge.Unity3D
             Vector3 ballVelocity)
         {
             PrototypeDecisionPlayer[] teammateData =
-                new PrototypeDecisionPlayer[team.Count];
+                BuildActiveDecisionPlayers(team);
             PrototypeDecisionPlayer[] opponentData =
-                new PrototypeDecisionPlayer[opponents.Count];
-            for (int i = 0; i < team.Count; i++)
-                teammateData[i] = BuildDecisionPlayer(team[i]);
-            for (int i = 0; i < opponents.Count; i++)
-                opponentData[i] = BuildDecisionPlayer(opponents[i]);
+                BuildActiveDecisionPlayers(opponents);
 
             int direction = teamIsHome ? 1 : -1;
             ApplyOffsideFlags(teammateData, opponentData, ballPosition, direction);
@@ -4170,14 +4183,9 @@ namespace TacticForge.Unity3D
         {
             int attackDirection = teamIsHome ? 1 : -1;
             PrototypeDecisionPlayer[] teammateData =
-                new PrototypeDecisionPlayer[team.Count];
+                BuildActiveDecisionPlayers(team);
             PrototypeDecisionPlayer[] opponentData =
-                new PrototypeDecisionPlayer[opponents.Count];
-
-            for (int i = 0; i < team.Count; i++)
-                teammateData[i] = BuildDecisionPlayer(team[i]);
-            for (int i = 0; i < opponents.Count; i++)
-                opponentData[i] = BuildDecisionPlayer(opponents[i]);
+                BuildActiveDecisionPlayers(opponents);
 
             Vector3 ownGoal = new Vector3(0f, 0f, teamIsHome ? -52.5f : 52.5f);
             Vector3 opponentGoal = new Vector3(0f, 0f, teamIsHome ? 52.5f : -52.5f);
@@ -4199,7 +4207,7 @@ namespace TacticForge.Unity3D
 
                 PrototypeFootballDecisionContext context =
                     new PrototypeFootballDecisionContext();
-                context.Self = teammateData[i];
+                context.Self = BuildDecisionPlayer(player);
                 context.Teammates = teammateData;
                 context.Opponents = opponentData;
                 context.BallPosition = ball.position;
@@ -4331,6 +4339,11 @@ namespace TacticForge.Unity3D
                     homeRedCards++;
                 else
                     awayRedCards++;
+
+                // Both teams' cached plans contain the dismissed player as a
+                // teammate/opponent. Force a rebuild from the remaining 10.
+                homeTeamPlanInitialized = false;
+                awayTeamPlanInitialized = false;
                 offender.gameObject.SetActive(false);
             }
 
