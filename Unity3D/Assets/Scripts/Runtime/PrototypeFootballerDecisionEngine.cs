@@ -61,6 +61,16 @@ namespace TacticForge.Unity3D
         ChanceCreation = 4
     }
 
+    public enum PrototypeAttackingPlayerStyle
+    {
+        Balanced,
+        Playmaker,
+        DirectRunner,
+        BallCarrier,
+        Finisher,
+        WideCreator
+    }
+
     [Serializable]
     public struct PrototypeDecisionPlayer
     {
@@ -76,6 +86,7 @@ namespace TacticForge.Unity3D
         public bool IsGoalkeeper;
         public bool IsOnside;
         public int PreferredFoot;
+        public PrototypeAttackingPlayerStyle AttackingStyle;
         [Range(0f, 100f)] public float FirstTouch;
         [Range(0f, 100f)] public float WeakFootQuality;
         [Range(0f, 100f)] public float DribbleTendency;
@@ -501,7 +512,10 @@ namespace TacticForge.Unity3D
 
                 float expectedGoalValue = EstimateExpectedGoalValue(
                     self, goalDistance, visibleGoalAngle, shotLaneRisk);
-                float shotScore = 48f +
+                float styleFinisherBonus =
+                    self.AttackingStyle == PrototypeAttackingPlayerStyle.Finisher
+                        ? 4.5f : 0f;
+                float shotScore = 48f + styleFinisherBonus +
                     Skill(self.Shooting) * 0.34f +
                     Skill(self.ShootingTendency) * 0.06f +
                     Skill(self.Composure) * 0.10f +
@@ -597,6 +611,8 @@ namespace TacticForge.Unity3D
 
                     PrototypeFootballAction passAction = PrototypeFootballAction.Pass;
                     string passReason = "Pass to available teammate";
+                    if (self.AttackingStyle == PrototypeAttackingPlayerStyle.Playmaker)
+                        passScore += 3.8f;
 
                     if (forwardProgress > 8f && distance > 8f)
                     {
@@ -710,7 +726,10 @@ namespace TacticForge.Unity3D
                     0f, 0f,
                     context.OpponentGoalPosition.z - direction * 10f);
                 float crossRisk = LaneRisk(self.Position, boxTarget, context.Opponents, 2.4f);
-                float crossScore = 49f +
+                float crossStyleBonus =
+                    self.AttackingStyle == PrototypeAttackingPlayerStyle.WideCreator
+                        ? 4.5f : 0f;
+                float crossScore = 49f + crossStyleBonus +
                     Skill(self.Passing) * 0.20f +
                     Skill(self.Vision) * 0.13f +
                     Skill(self.CrossingTendency) * 0.055f +
@@ -763,7 +782,10 @@ namespace TacticForge.Unity3D
                 float threatGain = EvaluateExpectedThreat(
                     target, context.OpponentGoalPosition) -
                     EvaluateExpectedThreat(self.Position, context.OpponentGoalPosition);
-                float dribbleScore = 39f +
+                float dribbleStyleBonus =
+                    self.AttackingStyle == PrototypeAttackingPlayerStyle.BallCarrier
+                        ? 5.0f : 0f;
+                float dribbleScore = 39f + dribbleStyleBonus +
                     threatGain * 18f +
                     Skill(self.Dribbling) * 0.27f +
                     Skill(self.DribbleTendency) * 0.045f +
@@ -1038,7 +1060,10 @@ namespace TacticForge.Unity3D
 
             float ballDistance = FlatDistance(self.Position, context.BallPosition);
             float forwardRun = direction * (target.z - self.Position.z);
-            float score = 56f +
+            float runStyleBonus =
+                self.AttackingStyle == PrototypeAttackingPlayerStyle.DirectRunner
+                    ? 3.5f : 0f;
+            float score = 56f + runStyleBonus +
                 Skill(context.TeamPlan.TempoInstruction) * 5f +
                 Skill(self.OffBallMovementTendency) * 0.04f +
                 Skill(self.Positioning) * 0.16f +
