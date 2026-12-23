@@ -175,11 +175,9 @@ namespace TacticForge.Unity3D
         private bool offsideSnapshotValid;
         private bool offsideSnapshotHomeAttack;
         private PrototypeFootballerAgent lastOffsideKicker;
-        private float offsideSnapshotTime;
         private int homeSubstitutionsUsed;
         private int awaySubstitutionsUsed;
         private const int MaximumSubstitutionsPerTeam = 5;
-        private float nextAutomaticSubstitutionTime = 60f;
         private const float TacticalDecisionInterval = 0.25f;
         private static readonly float[] MatchSpeedMultipliers =
             { 1f, 1.5f, 2f, 3f };
@@ -3835,7 +3833,6 @@ namespace TacticForge.Unity3D
             offsideAtLastKick.Clear();
             offsideSnapshotValid = false;
             lastOffsideKicker = null;
-            offsideSnapshotTime = -1f;
         }
 
         private void CaptureOffsideSnapshot(
@@ -3888,7 +3885,6 @@ namespace TacticForge.Unity3D
 
             offsideSnapshotHomeAttack = attackingHomeTeam;
             offsideSnapshotValid = true;
-            offsideSnapshotTime = Time.time;
             lastOffsideKicker = kicker != null ? kicker : ballOwner;
             Debug.Log("[TF3D][OFFSIDE] Snapshot at kick: " +
                 (attackingHomeTeam ? "HOME" : "AWAY") +
