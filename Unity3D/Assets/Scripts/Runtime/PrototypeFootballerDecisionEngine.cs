@@ -1697,23 +1697,83 @@ namespace TacticForge.Unity3D
             bool cutback)
         {
             float goalZ = context.OpponentGoalPosition.z;
-            float[] lateralTargets = { -5.2f, 0f, 5.2f };
             float depth = cutback ? 13.5f : 9.5f;
             Vector3 best = new Vector3(0f, 0f, goalZ - direction * depth);
             float bestScore = float.MinValue;
 
+            // Prefer a moving teammate's actual attacking lane over a fixed
+            // landing coordinate. Each candidate is checked against defenders,
+            // interception lanes and the receiver's arrival advantage.
+            if (context.Teammates != null)
+            {
+                for (int i = 0; i < context.Teammates.Length; i++)
+                {
+                    PrototypeDecisionPlayer receiver = context.Teammates[i];
+                    if (receiver.PlayerId == carrier.PlayerId ||
+                        receiver.IsGoalkeeper || !receiver.IsOnside)
+                        continue;
+
+                    Vector3 candidate = receiver.HasMovementTarget
+                        ? receiver.MovementTarget
+                        : receiver.Position + receiver.Velocity * 0.25f;
+                    candidate.y = 0f;
+                    float goalDepth = direction * (goalZ - candidate.z);
+                    bool insidePenaltyArea =
+                        Mathf.Abs(candidate.x) <= 20.16f &&
+                        goalDepth >= -0.1f && goalDepth <= 16.7f;
+                    if (!insidePenaltyArea)
+                        continue;
+
+                    float laneRisk = LaneRisk(
+                        carrier.Position, candidate, context.Opponents, 2.2f);
+                    float opponentSpace = NearestOpponentDistance(
+                        context.Opponents, candidate);
+                    float receiverArrival = TimeToReach(receiver, candidate);
+                    float opponentArrival = NearestOpponentReachTime(
+                        context.Opponents, candidate);
+                    float arrivalAdvantage = Mathf.Clamp(
+                        opponentArrival - receiverArrival, -1.5f, 2.5f);
+                    float threat = EvaluateExpectedThreat(
+                        candidate, context.OpponentGoalPosition);
+                    float targetScore = threat * 18f +
+                        Mathf.Clamp(opponentSpace, 0f, 13f) * 0.8f +
+                        arrivalAdvantage * 3.2f -
+                        laneRisk * 2.4f -
+                        Mathf.Max(0f, FlatDistance(carrier.Position, candidate) - 28f) * 0.25f;
+
+                    if (cutback &&
+                        (receiver.PlayerId == context.TeamPlan.CutbackEdgeRunnerId ||
+                         receiver.PlayerId == context.TeamPlan.ReboundRunnerId))
+                        targetScore += 4.5f;
+                    if (!cutback &&
+                        (receiver.PlayerId == context.TeamPlan.NearPostRunnerId ||
+                         receiver.PlayerId == context.TeamPlan.FarPostRunnerId ||
+                         receiver.PlayerId == context.TeamPlan.PenaltySpotRunnerId))
+                        targetScore += 4.5f;
+
+                    if (targetScore > bestScore)
+                    {
+                        bestScore = targetScore;
+                        best = candidate;
+                    }
+                }
+            }
+
+            // Spatial fallback keeps a sensible cross target when no runner
+            // has entered the box at the moment the ball carrier evaluates play.
+            float[] lateralTargets = { -5.2f, 0f, 5.2f };
             for (int i = 0; i < lateralTargets.Length; i++)
             {
                 Vector3 candidate = new Vector3(
                     lateralTargets[i], 0f, goalZ - direction * depth);
                 float opponentSpace = NearestOpponentDistance(
                     context.Opponents, candidate);
-                float teammateDistance = NearestTeammateDistance(
-                    context.Teammates, carrier.PlayerId, candidate);
                 float laneRisk = LaneRisk(
                     carrier.Position, candidate, context.Opponents, 2.2f);
-                float score = Mathf.Min(opponentSpace, 14f) * 1.1f -
-                    Mathf.Min(teammateDistance, 20f) * 0.38f -
+                float threat = EvaluateExpectedThreat(
+                    candidate, context.OpponentGoalPosition);
+                float score = threat * 18f +
+                    Mathf.Min(opponentSpace, 14f) * 0.75f -
                     laneRisk * 2.2f -
                     Mathf.Abs(candidate.x - carrier.Position.x) * 0.12f;
                 if (score > bestScore)
@@ -1723,7 +1783,7 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            return best;
+            return ClampPitch(best);
         }
 
         private static Vector3 BuildTriangleSupportTarget(
