@@ -227,7 +227,7 @@ require("enum PrototypeAttackPattern" in engine and
 
 require("PredictedLaneRisk(" in engine and
         "opponents[i].Position +\n                    opponents[i].Velocity" in engine and
-        "private static Vector3[] BuildDribbleTargets(" in engine and
+        "internal static Vector3[] BuildDribbleTargets(" in engine and
         engine.count("ClampPitch(start + towardGoal") >= 6,
         "dribbling evaluates multiple routes against predicted defender positions")
 
