@@ -4329,9 +4329,13 @@ namespace TacticForge.Unity3D
         private Vector3 kickLastRootPosition;
         private Vector3 kickSupportFootWorld;
         private Vector3 kickRestSwingAnkleLocal;
+        private float kickContactPositionError;
+        private float kickSupportFootError;
 
         private const float KickToeForwardOffset = 0.25f;
         private const float KickToeVerticalOffset = 0.065f;
+        private const float KickBallContactRadius = 0.11f;
+        private const float KickMaximumLegReach = 0.695f;
 
         private float accelerationRating = 70f;
         private float paceRating = 70f;
@@ -4384,6 +4388,8 @@ namespace TacticForge.Unity3D
         public float WeakFootQuality { get { return weakFootQuality; } }
         public bool KickContactTriggered { get { return kickContactTriggered; } }
         public Vector3 KickBallWorldPosition { get { return kickBallWorldPosition; } }
+        public float KickContactPositionError { get { return kickContactPositionError; } }
+        public float KickSupportFootError { get { return kickSupportFootError; } }
         public float MovementSpeed { get { return movementSpeed; } }
         public Vector3 CurrentVelocity
         {
@@ -4578,6 +4584,14 @@ namespace TacticForge.Unity3D
             float rightScore = Vector2.Distance(
                 ballXZ, new Vector2(rightToe.x, rightToe.z));
 
+            // A foot that is visually close but outside the two-bone chain's
+            // reachable envelope is a poor contact choice. Penalize the unreachable
+            // side so the selected boot can actually meet the ball.
+            leftScore += KickReachPenalty(
+                leftLegPivot, ballWorldPosition, visualScale, forward);
+            rightScore += KickReachPenalty(
+                rightLegPivot, ballWorldPosition, visualScale, forward);
+
             float weakFootPenalty = Mathf.Lerp(
                 0.04f, 0.24f, 1f - weakFootQuality / 100f);
             if (preferredFoot == PrototypeFootSide.Left)
@@ -4610,6 +4624,23 @@ namespace TacticForge.Unity3D
                 Vector3.up * (KickToeVerticalOffset * visualScale);
         }
 
+        private float KickReachPenalty(
+            Transform hip, Vector3 ballWorldPosition,
+            float visualScale, Vector3 forward)
+        {
+            if (hip == null || visualRoot == null)
+                return 100f;
+
+            Vector3 ankleContact = ballWorldPosition -
+                forward * ((KickToeForwardOffset * visualScale) +
+                    KickBallContactRadius) -
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+            Vector3 localTarget =
+                visualRoot.InverseTransformPoint(ankleContact) - hip.localPosition;
+            float reach = localTarget.magnitude;
+            return Mathf.Max(0f, reach - KickMaximumLegReach) * 2.5f;
+        }
+
         public bool BeginKick(
             PrototypeFootSide foot, Vector3 ballWorldPosition,
             float duration, float contactFraction)
@@ -4640,11 +4671,42 @@ namespace TacticForge.Unity3D
                 visualRoot.InverseTransformPoint(swingAnkle.position) -
                 swingHip.localPosition;
 
-            kickSupportFootWorld = supportAnkle.position;
-            kickSupportFootWorld.y = physicsBody != null
+            // Replant the support boot subtly toward the classic beside-the-ball
+            // position, but limit the correction so the knee never snaps or stretches.
+            float supportSide = foot == PrototypeFootSide.Left ? 1f : -1f;
+            Vector3 desiredSupportPlant =
+                ballWorldPosition -
+                visualRoot.forward * (0.13f * visualScale) +
+                visualRoot.right * (supportSide * 0.16f * visualScale);
+            desiredSupportPlant.y = physicsBody != null
                 ? physicsBody.position.y + 0.035f
                 : transform.position.y + 0.035f;
 
+            Vector3 currentSupportPlant = supportAnkle.position;
+            currentSupportPlant.y = desiredSupportPlant.y;
+            kickSupportFootWorld = Vector3.MoveTowards(
+                currentSupportPlant, desiredSupportPlant, 0.12f * visualScale);
+
+            Vector3 supportTargetLocal =
+                visualRoot.InverseTransformPoint(kickSupportFootWorld) -
+                supportHip.localPosition;
+            float supportReach = supportTargetLocal.magnitude;
+            if (supportReach > KickMaximumLegReach)
+            {
+                Vector3 currentSupportLocal =
+                    visualRoot.InverseTransformPoint(currentSupportPlant);
+                Vector3 limitedSupportLocal =
+                    Vector3.MoveTowards(currentSupportLocal,
+                        visualRoot.InverseTransformPoint(kickSupportFootWorld),
+                        Mathf.Max(0f, KickMaximumLegReach -
+                            (visualRoot.InverseTransformPoint(currentSupportPlant) -
+                             supportHip.localPosition).magnitude));
+                kickSupportFootWorld = visualRoot.TransformPoint(limitedSupportLocal);
+                kickSupportFootWorld.y = desiredSupportPlant.y;
+            }
+
+            kickContactPositionError = 0f;
+            kickSupportFootError = 0f;
             leftFootPlanted = false;
             rightFootPlanted = false;
             leftPreviousFootPhase = -1f;
@@ -4946,7 +5008,8 @@ namespace TacticForge.Unity3D
                 supportTargetLocal, 0f);
 
             Vector3 contactAnkleWorld = kickBallWorldPosition -
-                visualRoot.forward * (KickToeForwardOffset * visualScale) -
+                visualRoot.forward *
+                    ((KickToeForwardOffset * visualScale) + KickBallContactRadius) -
                 Vector3.up * (KickToeVerticalOffset * visualScale);
             Vector3 contactAnkleLocal =
                 visualRoot.InverseTransformPoint(contactAnkleWorld) -
@@ -4993,9 +5056,25 @@ namespace TacticForge.Unity3D
 
             if (!kickContactTriggered && normalizedTime >= kickContactFraction)
             {
+                // Sample the boot after IK has solved this frame. The ball centre is
+                // placed one physical radius ahead of the toe, so the boot meets the
+                // back surface rather than passing through the sphere centre.
+                Vector3 actualToeContact = GetFootBallContactPosition(activeKickFoot);
+                Vector3 expectedToeContact = kickBallWorldPosition -
+                    visualRoot.forward * KickBallContactRadius;
+                kickContactPositionError = Vector3.Distance(
+                    actualToeContact, expectedToeContact);
+                kickSupportFootError = Vector3.Distance(
+                    supportAnkle.position, kickSupportFootWorld);
+                kickBallWorldPosition = actualToeContact +
+                    visualRoot.forward * KickBallContactRadius;
+
                 kickContactTriggered = true;
                 Debug.Log("[TF3D][KICK] " + activeKickFoot +
-                    " foot contacted the ball.");
+                    " foot contact; toe error=" +
+                    kickContactPositionError.ToString("0.000") +
+                    "m, support plant error=" +
+                    kickSupportFootError.ToString("0.000") + "m.");
             }
 
             if (bodyLeanPivot != null)
