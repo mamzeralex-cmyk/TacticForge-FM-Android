@@ -5865,9 +5865,6 @@ namespace TacticForge.Unity3D
                 opponent.SetFacingDirection(interceptPoint - opponent.transform.position);
             }
 
-            float jumpHeight = Mathf.Clamp(
-                0.16f + (winner.JumpRating - 50f) * 0.0065f,
-                0.16f, 0.48f);
             float duration = 0.68f;
             float contactFraction = 0.66f;
 
@@ -5891,20 +5888,6 @@ namespace TacticForge.Unity3D
                 action = PrototypeAerialAction.FlickOn;
             else
                 action = PrototypeAerialAction.HeaderPass;
-
-            winner.BeginAerialAction(
-                action, jumpHeight, duration, contactFraction, towardBall);
-            if (opponent != null &&
-                FlatDistance(opponent.transform.position, interceptPoint) < 1.65f)
-            {
-                float loserJump = Mathf.Clamp(
-                    0.12f + (opponent.JumpRating - 55f) * 0.0045f,
-                    0.12f, 0.36f);
-                opponent.BeginAerialAction(
-                    PrototypeAerialAction.HeaderClearance,
-                    loserJump, duration, contactFraction,
-                    interceptPoint - opponent.transform.position);
-            }
 
             aerialResolutionInProgress = true;
             nextAerialAttemptTime = Time.time + 0.85f;
@@ -5949,6 +5932,17 @@ namespace TacticForge.Unity3D
             winner.BeginAerialAction(
                 action, jumpHeight, animationDuration, contactFraction,
                 ball.position - winner.transform.position);
+            if (opponent != null &&
+                FlatDistance(opponent.transform.position, predictedIntercept) < 1.65f)
+            {
+                float loserJump = Mathf.Clamp(
+                    0.12f + (opponent.JumpRating - 55f) * 0.0045f,
+                    0.12f, 0.36f);
+                opponent.BeginAerialAction(
+                    PrototypeAerialAction.HeaderClearance,
+                    loserJump, animationDuration, contactFraction,
+                    ball.position - opponent.transform.position);
+            }
 
             float markerElapsed = 0f;
             float markerLimit = animationDuration * contactFraction + 0.16f;
@@ -6022,6 +6016,7 @@ namespace TacticForge.Unity3D
                 else
                 {
                     keeperPunch = true;
+                    keeperClaim = false;
                     action = PrototypeAerialAction.GoalkeeperPunch;
                     targetPoint = predictedIntercept +
                         new Vector3(
