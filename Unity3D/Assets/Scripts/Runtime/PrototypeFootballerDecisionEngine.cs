@@ -798,11 +798,14 @@ namespace TacticForge.Unity3D
                 float threatGain = EvaluateExpectedThreat(
                     target, context.OpponentGoalPosition) -
                     EvaluateExpectedThreat(self.Position, context.OpponentGoalPosition);
+                float carryContinuation = EstimateContinuationValue(
+                    context, self, target);
                 float dribbleStyleBonus =
                     self.AttackingStyle == PrototypeAttackingPlayerStyle.BallCarrier
                         ? 5.0f : 0f;
                 float dribbleScore = 39f + dribbleStyleBonus +
                     threatGain * 18f +
+                    carryContinuation * 0.45f +
                     Skill(self.Dribbling) * 0.27f +
                     Skill(self.DribbleTendency) * 0.045f +
                     Skill(teamPlan.DribbleFreedomInstruction) * 5f +
