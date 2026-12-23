@@ -4664,27 +4664,61 @@ namespace TacticForge.Unity3D
 
             Vector3 endPosition = receiverTarget +
                 receiverFacing.normalized * 0.25f + Vector3.up * BallRadius;
-            float distance = Vector3.Distance(startPosition, endPosition);
-            float passDuration = Mathf.Clamp(distance / 15.5f, 0.48f, 1.35f);
-            float arcHeight = 0.42f;
+            Vector3 horizontalPass = endPosition - startPosition;
+            horizontalPass.y = 0f;
+            float distance = horizontalPass.magnitude;
+            bool loftedPass =
+                decision.Action == PrototypeFootballAction.Cross ||
+                (decision.Action == PrototypeFootballAction.SwitchPlay && distance > 17f);
+            float basePassSpeed = 13.2f;
             if (decision.Action == PrototypeFootballAction.ThroughPass)
-                arcHeight = 0.62f;
+                basePassSpeed = 17.0f;
             else if (decision.Action == PrototypeFootballAction.SwitchPlay)
-                arcHeight = 0.82f;
+                basePassSpeed = 18.5f;
             else if (decision.Action == PrototypeFootballAction.Cross)
-                arcHeight = 1.65f;
+                basePassSpeed = 16.0f;
             else if (decision.Action == PrototypeFootballAction.Cutback)
-                arcHeight = 0.72f;
+                basePassSpeed = 14.2f;
+
+            float passSpeed = basePassSpeed *
+                Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f);
+            float passFlightTime = Mathf.Clamp(
+                distance / Mathf.Max(7f, passSpeed), 0.36f, 2.15f);
+            Vector3 passDirection = horizontalPass.sqrMagnitude > 0.001f
+                ? horizontalPass.normalized : Vector3.forward * direction;
+            float horizontalSpeed = distance / passFlightTime;
+
+            // Ground passes leave the ball on the turf and are slowed by actual
+            // turf friction and aerodynamic drag. Crosses and long switches receive
+            // a ballistic vertical launch; Unity gravity determines the descent.
+            float verticalSpeed = loftedPass
+                ? Mathf.Clamp(-Physics.gravity.y * passFlightTime * 0.5f, 2.8f, 8.6f)
+                : 0f;
+            Vector3 launchVelocity =
+                passDirection * (horizontalSpeed * (loftedPass ? 1.04f : 1.12f)) +
+                Vector3.up * verticalSpeed;
+
+            SetBallKinematic(false);
+            ball.position = startPosition;
+            ballBody.linearVelocity = launchVelocity;
+            if (loftedPass)
+                ApplyBootStrikeSpin(
+                    passFoot, passDirection, launchVelocity.magnitude,
+                    passer.PassingRating / 100f, false);
+            else
+                ApplyRollingSpin(launchVelocity, 0.08f);
+
+            Debug.Log("[TF3D][BALL] Physical pass released: type=" +
+                decision.Action + ", speed=" + launchVelocity.magnitude.ToString("0.0") +
+                "m/s, loft=" + loftedPass + ", flight target=" +
+                endPosition + ".");
 
             float elapsed = 0f;
-            while (elapsed < passDuration)
+            float passTimeout = passFlightTime + 0.70f;
+            bool receiverReachedBall = false;
+            while (elapsed < passTimeout)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / passDuration);
-                ball.position = Vector3.Lerp(startPosition, endPosition, t) +
-                    Vector3.up * (Mathf.Sin(t * Mathf.PI) * arcHeight);
-                ball.Rotate(520f * Time.deltaTime, 0f, 190f * Time.deltaTime,
-                    Space.World);
 
                 PrototypeFootballerAgent interceptor =
                     FindPassInterceptor(opponents, ball.position, receiver);
@@ -4693,6 +4727,8 @@ namespace TacticForge.Unity3D
                     SetBallKinematic(true);
                     ballOwner = interceptor;
                     intendedReceiver = null;
+                    ballCarrierDribbleActive = false;
+                    firstTouchUntil = 0f;
                     looseBall = false;
                     homePossession = !attackingHome;
                     ball.position = BallPositionFor(interceptor);
@@ -4703,15 +4739,51 @@ namespace TacticForge.Unity3D
                     yield break;
                 }
 
+                float receiverDistance = Vector3.Distance(
+                    ball.position, receiver.transform.position + Vector3.up * 0.75f);
+                if (receiverDistance <= 1.35f && ball.position.y <= 2.35f)
+                {
+                    receiverReachedBall = true;
+                    break;
+                }
+
+                bool passedReceivingZone =
+                    Vector3.Dot(ball.position - endPosition, passDirection) > 1.25f;
+                if (passedReceivingZone && elapsed > passFlightTime * 0.55f)
+                    break;
+
                 yield return null;
             }
 
-            SetBallKinematic(true);
+            float finalReceiverDistance = Vector3.Distance(
+                ball.position, receiver.transform.position + Vector3.up * 0.75f);
+            receiverReachedBall = receiverReachedBall ||
+                (finalReceiverDistance <= 1.75f && ball.position.y <= 2.35f);
+
+            if (!receiverReachedBall)
+            {
+                // A pass that runs away from the receiver is not silently attached
+                // to the player. It remains a live ball for both teams to contest.
+                ballOwner = null;
+                intendedReceiver = null;
+                ballCarrierDribbleActive = false;
+                looseBall = true;
+                passInProgress = false;
+                nextPassTime = Time.time + 0.20f;
+                lastActionLabel = "PASS OVERHIT — LOOSE BALL";
+                Debug.LogWarning("[TF3D][BALL] Receiver missed the physical pass; loose-ball recovery enabled. Distance=" +
+                    finalReceiverDistance.ToString("0.00") + "m.");
+                UpdateTacticalMovement();
+                yield break;
+            }
+
+            Vector3 incomingVelocity = ballBody.linearVelocity;
             ballOwner = receiver;
             intendedReceiver = null;
+            ballCarrierDribbleActive = false;
             looseBall = false;
-            ball.position = BallPositionFor(receiver);
             receiver.SetFacingDirection(Vector3.forward * direction);
+            ApplyFirstTouch(receiver, incomingVelocity);
 
             switch (decision.Action)
             {
@@ -4732,8 +4804,8 @@ namespace TacticForge.Unity3D
                     break;
             }
 
-            // Possession is not switched by a pass counter anymore. It changes only
-            // after an interception, genuine loose-ball recovery or shot outcome.
+            // A controlled touch temporarily leaves the ball dynamic. It is not
+            // pinned to the receiver until the receiving foot has cushioned it.
             nextPassTime = Time.time + 0.72f;
             passInProgress = false;
             UpdateTacticalMovement();
