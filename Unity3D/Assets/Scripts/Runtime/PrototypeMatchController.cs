@@ -74,6 +74,15 @@ namespace TacticForge.Unity3D
             LowCutback
         }
 
+        private enum PrototypeFreeKickRoutine
+        {
+            NearPost,
+            FarPost,
+            PenaltySpot,
+            LowCutback,
+            ShortPass
+        }
+
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> homeBench = new List<PrototypeFootballerAgent>();
@@ -5517,8 +5526,97 @@ namespace TacticForge.Unity3D
                 yield break;
             }
 
-            // Long-range fouls use a physical lofted delivery into the box.
+            // Long-range free kicks use a deliberate tactical routine, with
+            // aerial specialists assigned to distinct landing lanes and two players
+            // left behind the ball to protect against a counterattack.
             Vector3 kickStart = ballSpot + Vector3.up * BallRadius;
+            PrototypeFootballerAgent shortOutlet = FindBestRestartOutlet(
+                team, defendingTeam, kicker, ballSpot, 5f, 14f);
+            float outletPressure = shortOutlet != null
+                ? NearestOpponentDistance(defendingTeam, shortOutlet.transform.position)
+                : 0f;
+            bool playShort = shortOutlet != null &&
+                outletPressure > 3.8f &&
+                kicker.PassingRating >= 56f &&
+                Random.value < 0.18f;
+
+            HashSet<PrototypeFootballerAgent> assigned =
+                new HashSet<PrototypeFootballerAgent>();
+            if (shortOutlet != null && playShort)
+                assigned.Add(shortOutlet);
+
+            float side = Mathf.Abs(ballSpot.x) > 3.0f
+                ? Mathf.Sign(ballSpot.x) : 1f;
+            float goalZ = attackDirection * GoalLineZ;
+            Vector3 nearTarget = new Vector3(
+                side * 4.3f, 0f, goalZ - attackDirection * 7.5f);
+            Vector3 farTarget = new Vector3(
+                -side * 4.3f, 0f, goalZ - attackDirection * 5.2f);
+            Vector3 spotTarget = new Vector3(
+                0f, 0f, goalZ - attackDirection * 11.4f);
+            Vector3 edgeTarget = new Vector3(
+                -side * 5.0f, 0f, goalZ - attackDirection * 19f);
+
+            PrototypeFootballerAgent nearRunner =
+                FindBestCornerRunner(team, assigned, nearTarget);
+            PrototypeFootballerAgent farRunner =
+                FindBestCornerRunner(team, assigned, farTarget);
+            PrototypeFootballerAgent spotRunner =
+                FindBestCornerRunner(team, assigned, spotTarget);
+            PrototypeFootballerAgent edgeRunner =
+                FindBestCornerRunner(team, assigned, edgeTarget);
+            SetCornerRunner(nearRunner, nearTarget, attackDirection);
+            SetCornerRunner(farRunner, farTarget, attackDirection);
+            SetCornerRunner(spotRunner, spotTarget, attackDirection);
+            SetCornerRunner(edgeRunner, edgeTarget, attackDirection);
+
+            int restDefenceCount = 0;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || assigned.Contains(player) ||
+                    player == kicker || player.Role == PrototypePlayerRole.Goalkeeper ||
+                    IsPlayerSentOff(player))
+                    continue;
+                if (player.Role == PrototypePlayerRole.DefensiveMidfielder ||
+                    player.Role == PrototypePlayerRole.CentralMidfielder)
+                {
+                    Vector3 restPosition = new Vector3(
+                        restDefenceCount == 0 ? -side * 9f : side * 10f,
+                        0f, goalZ - attackDirection * 24f);
+                    SetCornerRunner(player, restPosition, attackDirection);
+                    restDefenceCount++;
+                    if (restDefenceCount >= 2)
+                        break;
+                }
+            }
+
+            PrototypeFreeKickRoutine routine;
+            if (playShort)
+                routine = PrototypeFreeKickRoutine.ShortPass;
+            else if (Mathf.Abs(ballSpot.x) > 18f)
+            {
+                float draw = Random.value;
+                routine = draw < 0.40f
+                    ? PrototypeFreeKickRoutine.FarPost
+                    : draw < 0.76f
+                        ? PrototypeFreeKickRoutine.NearPost
+                        : PrototypeFreeKickRoutine.LowCutback;
+            }
+            else
+            {
+                float aerialQuality = kicker.HeadingRating;
+                if (nearRunner != null)
+                    aerialQuality += nearRunner.HeadingRating * 0.25f;
+                if (spotRunner != null)
+                    aerialQuality += spotRunner.JumpRating * 0.18f;
+                routine = aerialQuality >= 106f
+                    ? (Random.value < 0.55f
+                        ? PrototypeFreeKickRoutine.PenaltySpot
+                        : PrototypeFreeKickRoutine.NearPost)
+                    : PrototypeFreeKickRoutine.FarPost;
+            }
+
             kicker.PrepareForKick(aimDirection);
             PrototypeFootSide foot = kicker.SelectKickFoot(kickStart);
             bool kickStarted = kicker.BeginKick(
@@ -5536,11 +5634,44 @@ namespace TacticForge.Unity3D
                 kickStart = kicker.KickBallWorldPosition;
 
             ball.position = kickStart;
+            Vector3 deliveryTarget;
+            float deliveryTime;
+            if (routine == PrototypeFreeKickRoutine.ShortPass &&
+                shortOutlet != null)
+            {
+                deliveryTarget = shortOutlet.transform.position +
+                    shortOutlet.CurrentVelocity * 0.22f + Vector3.up * 0.92f;
+                deliveryTime = 0.66f;
+                lastActionLabel = "FREE KICK — SHORT PASS";
+            }
+            else if (routine == PrototypeFreeKickRoutine.NearPost)
+            {
+                deliveryTarget = nearTarget + Vector3.up * 2.05f;
+                deliveryTime = 1.06f;
+                lastActionLabel = "FREE KICK — NEAR POST DELIVERY";
+            }
+            else if (routine == PrototypeFreeKickRoutine.FarPost)
+            {
+                deliveryTarget = farTarget + Vector3.up * 2.35f;
+                deliveryTime = 1.24f;
+                lastActionLabel = "FREE KICK — FAR POST DELIVERY";
+            }
+            else if (routine == PrototypeFreeKickRoutine.LowCutback)
+            {
+                deliveryTarget = edgeTarget + Vector3.up * 0.82f;
+                deliveryTime = 0.88f;
+                lastActionLabel = "FREE KICK — LOW CUTBACK";
+            }
+            else
+            {
+                deliveryTarget = spotTarget + Vector3.up * 2.10f;
+                deliveryTime = 1.14f;
+                lastActionLabel = "FREE KICK — PENALTY SPOT";
+            }
+
             CaptureOffsideSnapshot(restartHome, kicker);
-            Vector3 deliveryTarget = new Vector3(
-                Random.Range(-13f, 13f), 2.6f, attackDirection * 42f);
             Vector3 launchVelocity = SolveBallLaunchVelocity(
-                kickStart, deliveryTarget, 2.0f, 28f);
+                kickStart, deliveryTarget, deliveryTime, 28f);
             SetBallKinematic(false);
             ballBody.linearVelocity = launchVelocity;
             ApplyBootStrikeSpin(
@@ -5554,8 +5685,13 @@ namespace TacticForge.Unity3D
             looseBall = true;
             looseBallStartedAt = Time.time;
             deadBallRestartInProgress = false;
-            lastActionLabel = "FREE KICK — DELIVERY";
             nextTacticalDecisionTime = Time.time + 0.05f;
+            Debug.Log("[TF3D][SET-PIECE] Free kick=" + routine +
+                "; near=" + (nearRunner != null ? nearRunner.ShirtNumber : -1) +
+                "; far=" + (farRunner != null ? farRunner.ShirtNumber : -1) +
+                "; spot=" + (spotRunner != null ? spotRunner.ShirtNumber : -1) +
+                "; edge=" + (edgeRunner != null ? edgeRunner.ShirtNumber : -1) +
+                "; outlet=" + (shortOutlet != null ? shortOutlet.ShirtNumber : -1) + ".");
             UpdateTacticalMovement();
         }
 
