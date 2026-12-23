@@ -1409,9 +1409,22 @@ namespace TacticForge.Unity3D
             int direction = attackDirection < 0 ? -1 : 1;
             plan.AttackingSide = Mathf.Abs(ballPosition.x) > 2f
                 ? (ballPosition.x > 0f ? 1 : -1) : 1;
+
+            // Validate every assigned runner against the live XI before the plan
+            // is consumed by the movement and passing decisions.
+            if (!ContainsPlayer(team, plan.StrikerRunnerId))
+                plan.StrikerRunnerId = -1;
+            if (!ContainsPlayer(team, plan.BetweenLinesRunnerId))
+                plan.BetweenLinesRunnerId = -1;
+            if (!ContainsPlayer(team, plan.OverlapRunnerId))
+                plan.OverlapRunnerId = -1;
+            if (!ContainsPlayer(team, plan.UnderlapRunnerId))
+                plan.UnderlapRunnerId = -1;
+            if (!ContainsPlayer(team, plan.FarPostRunnerId))
+                plan.FarPostRunnerId = -1;
+
             plan.CombinationReceiverId = -1;
             plan.ThirdManRunnerId = plan.StrikerRunnerId;
-
             if (plan.StrikerRunnerId >= 0 &&
                 plan.BetweenLinesRunnerId >= 0 &&
                 plan.BetweenLinesRunnerId != plan.StrikerRunnerId)
@@ -1473,6 +1486,17 @@ namespace TacticForge.Unity3D
             }
 
             plan.AttackPattern = PrototypeAttackPattern.Direct;
+        }
+
+        private static bool ContainsPlayer(
+            PrototypeDecisionPlayer[] players, int playerId)
+        {
+            if (players == null || playerId < 0)
+                return false;
+            for (int i = 0; i < players.Length; i++)
+                if (players[i].PlayerId == playerId)
+                    return true;
+            return false;
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b)
