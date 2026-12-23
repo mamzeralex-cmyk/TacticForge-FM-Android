@@ -1370,7 +1370,7 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
             agent.Configure(position, isHome, number, 6.0f);
             int footSeed = number * 7 + (isHome ? 3 : 1);
-            PrototypeFootSide preferredFoot = footSeed % 5 < 2
+            PrototypeFootSide preferredFoot = footSeed % 5 == 0
                 ? PrototypeFootSide.Left : PrototypeFootSide.Right;
             float weakFootQuality = 56f + (footSeed * 13 % 39);
             agent.ConfigureFootedness(preferredFoot, weakFootQuality);
