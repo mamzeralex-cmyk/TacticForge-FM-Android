@@ -3019,6 +3019,17 @@ namespace TacticForge.Unity3D
                 PrototypeTeamTacticalPlan nextPlan = BuildTeamTacticalPlan(
                     team, opponents, ballPosition, ballVelocity,
                     attackDirection, teamHasPossession);
+                if (teamHasPossession)
+                {
+                    Debug.Log("[TF3D][ATTACK] " +
+                        (teamIsHome ? "HOME" : "AWAY") +
+                        " runners: striker=" + nextPlan.StrikerRunnerId +
+                        ", overlap=" + nextPlan.OverlapRunnerId +
+                        ", underlap=" + nextPlan.UnderlapRunnerId +
+                        ", between-lines=" + nextPlan.BetweenLinesRunnerId +
+                        ", far-post=" + nextPlan.FarPostRunnerId +
+                        ", counter=" + nextPlan.IsCounterAttack + ".");
+                }
                 if (teamIsHome)
                 {
                     homeTeamPlanCache = nextPlan;
@@ -3054,6 +3065,7 @@ namespace TacticForge.Unity3D
             plan.OverlapRunnerId = -1;
             plan.UnderlapRunnerId = -1;
             plan.BetweenLinesRunnerId = -1;
+            plan.StrikerRunnerId = -1;
             plan.FarPostRunnerId = -1;
             plan.CoverShadowThreatId = -1;
             plan.CoverShadowTarget = ballPosition;
@@ -3237,8 +3249,29 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            // The far-side winger attacks the opposite post. If no winger exists,
-            // use a forward not already assigned another support role.
+            // The central striker is a dedicated runner, separate from the far-post
+            // winger. Choose the most suitable forward and keep them in the central lane.
+            bestScore = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.IsGoalkeeper || player.Role != PrototypePlayerRole.Striker)
+                    continue;
+
+                float score = player.Positioning * 0.34f +
+                    player.Pace * 0.28f +
+                    player.Decisions * 0.22f +
+                    player.Acceleration * 0.16f -
+                    FlatDistance(player.Position, ballPosition) * 0.08f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    plan.StrikerRunnerId = player.PlayerId;
+                }
+            }
+
+            // A winger attacks the far post. Do not assign the central striker here:
+            // doing so used to pull the only natural forward away from the scoring lane.
             bestScore = float.MinValue;
             for (int i = 0; i < team.Length; i++)
             {
@@ -3246,8 +3279,7 @@ namespace TacticForge.Unity3D
                 if (player.PlayerId == plan.OverlapRunnerId ||
                     player.PlayerId == plan.UnderlapRunnerId ||
                     player.PlayerId == plan.BetweenLinesRunnerId ||
-                    (player.Role != PrototypePlayerRole.Winger &&
-                     player.Role != PrototypePlayerRole.Striker))
+                    player.Role != PrototypePlayerRole.Winger)
                     continue;
 
                 int playerSide = player.HomePosition.x >= 0f ? 1 : -1;
@@ -4073,7 +4105,28 @@ namespace TacticForge.Unity3D
                 ballCarrierDribbleStartedAt = Time.time;
                 UpdateTacticalMovement();
                 lastActionLabel = "DRIBBLE — CARRY INTO SPACE";
-                nextPassTime = Time.time + 0.75f;
+
+                float nearestDefenderDistance = float.MaxValue;
+                for (int i = 0; i < context.Opponents.Length; i++)
+                {
+                    float defenderDistance = Vector3.Distance(
+                        passer.transform.position, context.Opponents[i].Position);
+                    if (defenderDistance < nearestDefenderDistance)
+                        nearestDefenderDistance = defenderDistance;
+                }
+
+                // Keep carrying through an open lane instead of asking the decision
+                // engine for another action every 0.75 seconds. Pressure shortens the
+                // carry window; open grass lets the player attack for longer.
+                float carryWindow = Mathf.Clamp(
+                    1.05f + Mathf.Max(0f, nearestDefenderDistance - 3f) * 0.055f,
+                    1.05f, 1.60f);
+                nextPassTime = Time.time + carryWindow;
+                Debug.Log("[TF3D][ATTACK] Carrier #" + passer.ShirtNumber +
+                    " dribble window=" + carryWindow.ToString("0.00") +
+                    "s, nearest defender=" +
+                    (nearestDefenderDistance == float.MaxValue
+                        ? "none" : nearestDefenderDistance.ToString("0.0") + "m") + ".");
                 passInProgress = false;
                 yield break;
             }
