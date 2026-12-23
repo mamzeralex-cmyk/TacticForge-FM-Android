@@ -3664,20 +3664,27 @@ namespace TacticForge.Unity3D
             decisionPlayer.FirstTouch = player.FirstTouchRating;
             decisionPlayer.WeakFootQuality = player.WeakFootQuality;
 
-            // Ratings are persistent per-player values generated at squad creation
-            // until the career database supplies real technical attributes.
-            decisionPlayer.Passing = player.PassingRating;
-            decisionPlayer.Vision = player.VisionRating;
-            decisionPlayer.Dribbling = player.DribblingRating;
-            decisionPlayer.Shooting = player.ShootingRating;
-            decisionPlayer.Pace = player.PaceRating;
-            decisionPlayer.Composure = player.ComposureRating;
-            decisionPlayer.Decisions = player.DecisionMakingRating;
-            decisionPlayer.Positioning = player.PositioningRating;
-            decisionPlayer.Tackling = player.TacklingRating;
+            // Fatigue and injury affect execution, not just running speed.
+            // Keep the underlying squad ratings intact and derive effective
+            // in-match values for passing, first touch, decisions and challenges.
+            float fatigueFactor = Mathf.Lerp(0.76f, 1f, player.StaminaCondition);
+            float injuryFactor = player.IsInjured
+                ? Mathf.Lerp(1f, 0.72f, player.InjurySeverity) : 1f;
+            float technicalFactor = fatigueFactor * injuryFactor;
+
+            decisionPlayer.FirstTouch = player.FirstTouchRating * technicalFactor;
+            decisionPlayer.Passing = player.PassingRating * technicalFactor;
+            decisionPlayer.Vision = player.VisionRating * Mathf.Lerp(0.86f, 1f, player.StaminaCondition);
+            decisionPlayer.Dribbling = player.DribblingRating * technicalFactor;
+            decisionPlayer.Shooting = player.ShootingRating * technicalFactor;
+            decisionPlayer.Pace = player.PaceRating * fatigueFactor * injuryFactor;
+            decisionPlayer.Composure = player.ComposureRating * Mathf.Lerp(0.90f, 1f, player.StaminaCondition);
+            decisionPlayer.Decisions = player.DecisionMakingRating * Mathf.Lerp(0.88f, 1f, player.StaminaCondition);
+            decisionPlayer.Positioning = player.PositioningRating * Mathf.Lerp(0.94f, 1f, player.StaminaCondition);
+            decisionPlayer.Tackling = player.TacklingRating * technicalFactor;
             decisionPlayer.Stamina = player.CurrentStaminaRating;
-            decisionPlayer.Acceleration = player.AccelerationRating;
-            decisionPlayer.Agility = player.AgilityRating;
+            decisionPlayer.Acceleration = player.AccelerationRating * fatigueFactor * injuryFactor;
+            decisionPlayer.Agility = player.AgilityRating * fatigueFactor * injuryFactor;
 
             // Convert actual squad attributes into deterministic individual attack traits.
             decisionPlayer.DribbleTendency = Mathf.Clamp(
