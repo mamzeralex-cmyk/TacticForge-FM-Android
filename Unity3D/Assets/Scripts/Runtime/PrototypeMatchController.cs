@@ -1375,6 +1375,9 @@ namespace TacticForge.Unity3D
             float weakFootQuality = 56f + (footSeed * 13 % 39);
             agent.ConfigureFootedness(preferredFoot, weakFootQuality);
             ConfigurePrototypeMovementProfile(agent, number, isHome);
+            agent.ConfigureDecisionAttributes(
+                RoleForShirtNumber(number),
+                number * 31 + (isHome ? 11 : 29));
 
             // All 22 footballers use one real-scale physical capsule and a dynamic
             // Rigidbody. The visual child can be enlarged for broadcast readability
@@ -2801,85 +2804,20 @@ namespace TacticForge.Unity3D
             decisionPlayer.IsGoalkeeper = role == PrototypePlayerRole.Goalkeeper;
             decisionPlayer.IsOnside = true;
 
-            // Prototype role attributes remain distinct until the career roster
-            // supplies player-by-player technical and mental ratings.
-            decisionPlayer.Passing = 62f;
-            decisionPlayer.Vision = 60f;
-            decisionPlayer.Dribbling = 58f;
-            decisionPlayer.Shooting = 58f;
+            // Ratings are persistent per-player values generated at squad creation
+            // until the career database supplies real technical attributes.
+            decisionPlayer.Passing = player.PassingRating;
+            decisionPlayer.Vision = player.VisionRating;
+            decisionPlayer.Dribbling = player.DribblingRating;
+            decisionPlayer.Shooting = player.ShootingRating;
             decisionPlayer.Pace = player.PaceRating;
-            decisionPlayer.Composure = 62f;
-            decisionPlayer.Decisions = 62f;
-            decisionPlayer.Positioning = 62f;
-            decisionPlayer.Tackling = 60f;
-            decisionPlayer.Stamina = player.StaminaRating;
+            decisionPlayer.Composure = player.ComposureRating;
+            decisionPlayer.Decisions = player.DecisionMakingRating;
+            decisionPlayer.Positioning = player.PositioningRating;
+            decisionPlayer.Tackling = player.TacklingRating;
+            decisionPlayer.Stamina = player.CurrentStaminaRating;
             decisionPlayer.Acceleration = player.AccelerationRating;
             decisionPlayer.Agility = player.AgilityRating;
-
-            switch (role)
-            {
-                case PrototypePlayerRole.Goalkeeper:
-                    decisionPlayer.Passing = 58f;
-                    decisionPlayer.Vision = 60f;
-                    decisionPlayer.Positioning = 78f;
-                    decisionPlayer.Decisions = 74f;
-                    decisionPlayer.Composure = 74f;
-                    decisionPlayer.Tackling = 48f;
-                    break;
-                case PrototypePlayerRole.CentreBack:
-                    decisionPlayer.Passing = 64f;
-                    decisionPlayer.Vision = 62f;
-                    decisionPlayer.Positioning = 82f;
-                    decisionPlayer.Tackling = 82f;
-                    decisionPlayer.Composure = 72f;
-                    decisionPlayer.Decisions = 76f;
-                    break;
-                case PrototypePlayerRole.FullBack:
-                    decisionPlayer.Passing = 69f;
-                    decisionPlayer.Vision = 66f;
-                    decisionPlayer.Positioning = 70f;
-                    decisionPlayer.Tackling = 74f;
-                    decisionPlayer.Dribbling = 68f;
-                    break;
-                case PrototypePlayerRole.DefensiveMidfielder:
-                    decisionPlayer.Passing = 72f;
-                    decisionPlayer.Vision = 72f;
-                    decisionPlayer.Positioning = 81f;
-                    decisionPlayer.Tackling = 80f;
-                    decisionPlayer.Decisions = 79f;
-                    decisionPlayer.Composure = 72f;
-                    break;
-                case PrototypePlayerRole.CentralMidfielder:
-                    decisionPlayer.Passing = 78f;
-                    decisionPlayer.Vision = 76f;
-                    decisionPlayer.Positioning = 74f;
-                    decisionPlayer.Decisions = 77f;
-                    decisionPlayer.Composure = 74f;
-                    decisionPlayer.Dribbling = 70f;
-                    break;
-                case PrototypePlayerRole.AttackingMidfielder:
-                    decisionPlayer.Passing = 76f;
-                    decisionPlayer.Vision = 82f;
-                    decisionPlayer.Dribbling = 78f;
-                    decisionPlayer.Decisions = 79f;
-                    decisionPlayer.Composure = 76f;
-                    break;
-                case PrototypePlayerRole.Winger:
-                    decisionPlayer.Passing = 67f;
-                    decisionPlayer.Vision = 70f;
-                    decisionPlayer.Dribbling = 83f;
-                    decisionPlayer.Pace = Mathf.Max(decisionPlayer.Pace, 78f);
-                    decisionPlayer.Acceleration = Mathf.Max(decisionPlayer.Acceleration, 78f);
-                    break;
-                case PrototypePlayerRole.Striker:
-                    decisionPlayer.Passing = 64f;
-                    decisionPlayer.Vision = 65f;
-                    decisionPlayer.Shooting = 83f;
-                    decisionPlayer.Composure = 79f;
-                    decisionPlayer.Positioning = 81f;
-                    decisionPlayer.Decisions = 76f;
-                    break;
-            }
 
             return decisionPlayer;
         }
@@ -3047,6 +2985,10 @@ namespace TacticForge.Unity3D
                         ", far-post=" + nextPlan.FarPostRunnerId +
                         ", link=" + nextPlan.CombinationReceiverId +
                         ", third-man=" + nextPlan.ThirdManRunnerId +
+                        ", triangle-left=" + nextPlan.TriangleLeftId +
+                        ", triangle-right=" + nextPlan.TriangleRightId +
+                        ", inside-runner=" + nextPlan.InsideRunnerId +
+                        ", outlet=" + nextPlan.CombinationOutletId +
                         ", pattern=" + nextPlan.AttackPattern +
                         ", counter=" + nextPlan.IsCounterAttack + ".");
                 }
@@ -3089,6 +3031,12 @@ namespace TacticForge.Unity3D
             plan.FarPostRunnerId = -1;
             plan.CombinationReceiverId = -1;
             plan.ThirdManRunnerId = -1;
+            plan.CombinationOutletId = -1;
+            plan.TriangleLeftId = -1;
+            plan.TriangleRightId = -1;
+            plan.InsideRunnerId = -1;
+            plan.RotationSupportId = -1;
+            plan.DecoyRunnerId = -1;
             plan.AttackingSide = ballPosition.x >= 0f ? 1 : -1;
             plan.AttackPattern = PrototypeAttackPattern.Direct;
             plan.CoverShadowThreatId = -1;
@@ -4425,6 +4373,14 @@ namespace TacticForge.Unity3D
         private float accelerationRating = 70f;
         private float paceRating = 70f;
         private float agilityRating = 68f;
+        private float passingRating = 64f;
+        private float visionRating = 62f;
+        private float dribblingRating = 60f;
+        private float shootingRating = 58f;
+        private float composureRating = 64f;
+        private float decisionMakingRating = 64f;
+        private float positioningRating = 64f;
+        private float tacklingRating = 60f;
         private float balanceRating = 68f;
         private float strengthRating = 68f;
         private float staminaRating = 76f;
@@ -4492,6 +4448,15 @@ namespace TacticForge.Unity3D
         public float AccelerationRating { get { return accelerationRating; } }
         public float PaceRating { get { return paceRating; } }
         public float AgilityRating { get { return agilityRating; } }
+        public float PassingRating { get { return passingRating; } }
+        public float VisionRating { get { return visionRating; } }
+        public float DribblingRating { get { return dribblingRating; } }
+        public float ShootingRating { get { return shootingRating; } }
+        public float ComposureRating { get { return composureRating; } }
+        public float DecisionMakingRating { get { return decisionMakingRating; } }
+        public float PositioningRating { get { return positioningRating; } }
+        public float TacklingRating { get { return tacklingRating; } }
+        public float CurrentStaminaRating { get { return staminaRating * staminaCondition; } }
         public float BalanceRating { get { return balanceRating; } }
         public float StrengthRating { get { return strengthRating; } }
         public float StaminaRating { get { return staminaRating; } }
@@ -4584,6 +4549,69 @@ namespace TacticForge.Unity3D
 
             movementSpeed = Mathf.Lerp(5.25f, 7.40f, paceRating / 100f);
             staminaCondition = 1f;
+        }
+
+        public void ConfigureDecisionAttributes(PrototypePlayerRole role, int seed)
+        {
+            float passing = 62f;
+            float vision = 60f;
+            float dribbling = 58f;
+            float shooting = 58f;
+            float composure = 62f;
+            float decisions = 62f;
+            float positioning = 62f;
+            float tackling = 60f;
+
+            switch (role)
+            {
+                case PrototypePlayerRole.Goalkeeper:
+                    passing = 58f; vision = 60f; dribbling = 38f; shooting = 22f;
+                    composure = 74f; decisions = 74f; positioning = 78f; tackling = 48f;
+                    break;
+                case PrototypePlayerRole.CentreBack:
+                    passing = 64f; vision = 62f; dribbling = 52f; shooting = 38f;
+                    composure = 72f; decisions = 76f; positioning = 82f; tackling = 82f;
+                    break;
+                case PrototypePlayerRole.FullBack:
+                    passing = 69f; vision = 66f; dribbling = 68f; shooting = 48f;
+                    composure = 65f; decisions = 70f; positioning = 70f; tackling = 74f;
+                    break;
+                case PrototypePlayerRole.DefensiveMidfielder:
+                    passing = 72f; vision = 72f; dribbling = 62f; shooting = 55f;
+                    composure = 72f; decisions = 79f; positioning = 81f; tackling = 80f;
+                    break;
+                case PrototypePlayerRole.CentralMidfielder:
+                    passing = 78f; vision = 76f; dribbling = 70f; shooting = 64f;
+                    composure = 74f; decisions = 77f; positioning = 74f; tackling = 65f;
+                    break;
+                case PrototypePlayerRole.AttackingMidfielder:
+                    passing = 76f; vision = 82f; dribbling = 78f; shooting = 70f;
+                    composure = 76f; decisions = 79f; positioning = 72f; tackling = 48f;
+                    break;
+                case PrototypePlayerRole.Winger:
+                    passing = 67f; vision = 70f; dribbling = 83f; shooting = 72f;
+                    composure = 67f; decisions = 70f; positioning = 74f; tackling = 42f;
+                    break;
+                case PrototypePlayerRole.Striker:
+                    passing = 64f; vision = 65f; dribbling = 72f; shooting = 83f;
+                    composure = 79f; decisions = 76f; positioning = 81f; tackling = 36f;
+                    break;
+            }
+
+            passingRating = AttributeVariation(passing, seed, 7);
+            visionRating = AttributeVariation(vision, seed, 11);
+            dribblingRating = AttributeVariation(dribbling, seed, 13);
+            shootingRating = AttributeVariation(shooting, seed, 17);
+            composureRating = AttributeVariation(composure, seed, 19);
+            decisionMakingRating = AttributeVariation(decisions, seed, 23);
+            positioningRating = AttributeVariation(positioning, seed, 29);
+            tacklingRating = AttributeVariation(tackling, seed, 31);
+        }
+
+        private static float AttributeVariation(float baseRating, int seed, int salt)
+        {
+            int variation = (seed * salt + 17) % 17;
+            return Mathf.Clamp(baseRating + (variation - 8) * 0.85f, 25f, 98f);
         }
 
         public void ConfigurePhysicsBody(Rigidbody body)
