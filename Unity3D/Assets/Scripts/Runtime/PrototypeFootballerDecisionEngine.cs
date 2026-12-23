@@ -74,6 +74,7 @@ namespace TacticForge.Unity3D
         public int OverlapRunnerId;
         public int UnderlapRunnerId;
         public int BetweenLinesRunnerId;
+        public int StrikerRunnerId;
         public int FarPostRunnerId;
         public Vector3 CoverShadowTarget;
         public int CoverShadowThreatId;
@@ -172,7 +173,35 @@ namespace TacticForge.Unity3D
                 maxRadius += 3.0f;
 
             if (decision.Action == PrototypeFootballAction.SupportRun)
-                maxRadius += 4.5f;
+            {
+                // Forward runners must be allowed to leave their starting slot.
+                // Keep centre-backs and the holding midfielder conservative while
+                // giving the front five enough room to attack the space ahead.
+                switch (self.Role)
+                {
+                    case PrototypePlayerRole.Striker:
+                        maxRadius += 16f;
+                        break;
+                    case PrototypePlayerRole.Winger:
+                        maxRadius += 12f;
+                        break;
+                    case PrototypePlayerRole.AttackingMidfielder:
+                        maxRadius += 11f;
+                        break;
+                    case PrototypePlayerRole.CentralMidfielder:
+                        maxRadius += 8f;
+                        break;
+                    case PrototypePlayerRole.FullBack:
+                        maxRadius += 8f;
+                        break;
+                    case PrototypePlayerRole.DefensiveMidfielder:
+                        maxRadius += 3f;
+                        break;
+                    default:
+                        maxRadius += 1f;
+                        break;
+                }
+            }
 
             Vector3 target = decision.TargetPosition;
             target.y = 0f;
@@ -456,13 +485,16 @@ namespace TacticForge.Unity3D
                     : 0f;
                 float wideLaneBonus = Mathf.Abs(self.Position.x) > 13f ? 2f : 0f;
                 float forwardProgress = direction * (target.z - self.Position.z);
-                float progressionBonus = forwardProgress > 5f ? 1f : 0f;
+                float progressionBonus =
+                    Mathf.Clamp(forwardProgress, 0f, 14f) * 0.58f;
+                float openLaneBonus = Mathf.Clamp(laneSpace - 3.2f, 0f, 8f) * 0.35f;
 
                 float dribbleScore = 39f +
                     Skill(self.Dribbling) * 0.27f +
                     Skill(self.Pace) * 0.10f +
                     Skill(self.Decisions) * 0.07f +
-                    Mathf.Clamp(laneSpace, 0f, 10f) * 1.0f -
+                    Mathf.Clamp(laneSpace, 0f, 10f) * 1.0f +
+                    openLaneBonus -
                     laneRisk * 2.2f -
                     pressure * 0.45f +
                     duelBonus + wideLaneBonus + progressionBonus;
@@ -506,26 +538,33 @@ namespace TacticForge.Unity3D
                 : (self.HomePosition.x >= 0f ? 1 : -1);
             PrototypeTeamTacticalPlan plan = context.TeamPlan;
 
-            if (self.PlayerId == plan.OverlapRunnerId)
+            if (self.PlayerId == plan.StrikerRunnerId)
+            {
+                target = BuildOnsideStrikerRunTarget(
+                    context, self, direction, plan.IsCounterAttack);
+                reason = "Striker attacks the central channel behind the defence";
+                confidenceBonus = 0.12f;
+            }
+            else if (self.PlayerId == plan.OverlapRunnerId)
             {
                 target = new Vector3(Mathf.Clamp(side * 29f, -31f, 31f), 0f,
-                    context.BallPosition.z + direction * (plan.IsCounterAttack ? 14f : 8f));
+                    context.BallPosition.z + direction * (plan.IsCounterAttack ? 16f : 11f));
                 reason = "Overlap into the outside channel";
-                confidenceBonus = 0.08f;
+                confidenceBonus = 0.10f;
             }
             else if (self.PlayerId == plan.UnderlapRunnerId)
             {
                 target = new Vector3(
                     Mathf.Clamp(context.BallPosition.x - side * 5.5f, -25f, 25f),
                     0f,
-                    context.BallPosition.z + direction * (plan.IsCounterAttack ? 13f : 7f));
+                    context.BallPosition.z + direction * (plan.IsCounterAttack ? 15f : 9f));
                 reason = "Underlap into the half-space";
                 confidenceBonus = 0.06f;
             }
             else if (self.PlayerId == plan.BetweenLinesRunnerId)
             {
-                target = new Vector3(Mathf.Lerp(self.Position.x, context.BallPosition.x, 0.38f),
-                    0f, context.BallPosition.z + direction * 7.5f);
+                target = new Vector3(Mathf.Lerp(self.Position.x, context.BallPosition.x, 0.30f),
+                    0f, context.BallPosition.z + direction * 9.5f);
                 reason = "Find space between midfield and defence";
                 confidenceBonus = 0.05f;
             }
@@ -562,11 +601,55 @@ namespace TacticForge.Unity3D
                 Skill(self.Positioning) * 0.16f +
                 Skill(self.Decisions) * 0.12f +
                 Skill(self.Pace) * 0.08f +
-                Mathf.Clamp(forwardRun, -6f, 12f) * 0.45f -
-                Mathf.Max(0f, 5f - ballDistance) * 2.0f;
+                Mathf.Clamp(forwardRun, -6f, 18f) * 0.72f -
+                Mathf.Max(0f, 5f - ballDistance) * 1.2f;
 
             return CreateDecision(PrototypeFootballAction.SupportRun, -1,
                 ClampPitch(target), Mathf.Clamp01(score / 100f + confidenceBonus), reason);
+        }
+
+        private static Vector3 BuildOnsideStrikerRunTarget(
+            PrototypeFootballDecisionContext context,
+            PrototypeDecisionPlayer striker,
+            int direction,
+            bool counterAttack)
+        {
+            float ballProgress = direction * context.BallPosition.z;
+            float highestDefender = float.NegativeInfinity;
+            float secondHighestDefender = float.NegativeInfinity;
+
+            if (context.Opponents != null)
+            {
+                for (int i = 0; i < context.Opponents.Length; i++)
+                {
+                    float progress = direction * context.Opponents[i].Position.z;
+                    if (progress > highestDefender)
+                    {
+                        secondHighestDefender = highestDefender;
+                        highestDefender = progress;
+                    }
+                    else if (progress > secondHighestDefender)
+                    {
+                        secondHighestDefender = progress;
+                    }
+                }
+            }
+
+            // Stay behind the second-last opponent and the ball line. The one-metre
+            // safety margin avoids repeated offside toggles while the defence moves.
+            if (float.IsNegativeInfinity(secondHighestDefender))
+                secondHighestDefender = 52.5f;
+            float offsideLine = Mathf.Max(ballProgress, secondHighestDefender);
+            float runDistance = counterAttack ? 17f : 11.5f;
+            float targetProgress = Mathf.Min(
+                ballProgress + runDistance, offsideLine - 0.9f);
+            targetProgress = Mathf.Max(ballProgress - 1f, targetProgress);
+
+            float centralLaneX = Mathf.Clamp(
+                Mathf.Lerp(striker.Position.x, context.BallPosition.x * 0.18f, 0.42f),
+                -6.5f, 6.5f);
+            return ClampPitch(new Vector3(
+                centralLaneX, 0f, direction * targetProgress));
         }
 
         private static PrototypeFootballDecision DecideDefending(
