@@ -4607,8 +4607,10 @@ namespace TacticForge.Unity3D
                 // height with a real Rigidbody trajectory, not a scripted teleport.
                 taker.BeginThrowInPose(aimDirection, 0.72f);
                 yield return new WaitForSeconds(0.48f);
-                Vector3 handRelease = taker.transform.position +
-                    aimDirection * 0.24f + Vector3.up * 2.02f;
+                Vector3 handRelease = new Vector3(
+                    Mathf.Sign(restartPosition.x) * (PitchWidth * 0.5f - 0.03f),
+                    taker.transform.position.y + 2.02f,
+                    taker.transform.position.z);
                 ball.position = handRelease;
                 SetBallKinematic(false);
                 ballBody.linearVelocity = aimDirection * 7.4f + Vector3.up * 4.65f;
