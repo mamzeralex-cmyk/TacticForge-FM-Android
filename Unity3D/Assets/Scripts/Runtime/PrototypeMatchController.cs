@@ -31,6 +31,13 @@ namespace TacticForge.Unity3D
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
 
+        [Header("Team attacking instructions")]
+        [SerializeField, Range(0f, 1f)] private float attackWidthInstruction = 0.62f;
+        [SerializeField, Range(0f, 1f)] private float attackDirectnessInstruction = 0.48f;
+        [SerializeField, Range(0f, 1f)] private float attackTempoInstruction = 0.58f;
+        [SerializeField, Range(0f, 1f)] private float attackDribbleFreedomInstruction = 0.50f;
+        [SerializeField, Range(0f, 1f)] private float attackCrossingInstruction = 0.46f;
+
         private enum OutOfPlayRestartType
         {
             ThrowIn,
