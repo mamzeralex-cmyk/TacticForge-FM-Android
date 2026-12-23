@@ -3823,7 +3823,9 @@ namespace TacticForge.Unity3D
             offsideSnapshotTime = -1f;
         }
 
-        private void CaptureOffsideSnapshot(bool attackingHomeTeam)
+        private void CaptureOffsideSnapshot(
+            bool attackingHomeTeam,
+            PrototypeFootballerAgent kicker = null)
         {
             List<PrototypeFootballerAgent> attackers =
                 attackingHomeTeam ? homeTeam : awayTeam;
@@ -3871,7 +3873,7 @@ namespace TacticForge.Unity3D
             offsideSnapshotHomeAttack = attackingHomeTeam;
             offsideSnapshotValid = true;
             offsideSnapshotTime = Time.time;
-            lastOffsideKicker = ballOwner;
+            lastOffsideKicker = kicker != null ? kicker : ballOwner;
             Debug.Log("[TF3D][OFFSIDE] Snapshot at kick: " +
                 (attackingHomeTeam ? "HOME" : "AWAY") +
                 ", line=" + offsideLine.ToString("0.0") +
@@ -3882,6 +3884,7 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent player, Vector3 interferencePoint)
         {
             if (!offsideSnapshotValid || player == null ||
+                player == lastOffsideKicker ||
                 player.IsHome != offsideSnapshotHomeAttack ||
                 !offsideAtLastKick.Contains(player.ShirtNumber))
                 return false;
