@@ -1745,6 +1745,63 @@ namespace TacticForge.Unity3D
                 plan.UnderlapRunnerId = -1;
             if (!ContainsPlayer(team, plan.FarPostRunnerId))
                 plan.FarPostRunnerId = -1;
+            if (!ContainsPlayer(team, plan.UnderlapRunnerId))
+                plan.UnderlapRunnerId = -1;
+            if (!ContainsPlayer(team, plan.BetweenLinesRunnerId))
+                plan.BetweenLinesRunnerId = -1;
+
+            // Convert the selected role runners into a four-player attacking
+            // structure: two angled outlets, a link player and a forward runner.
+            plan.TriangleLeftId = -1;
+            plan.TriangleRightId = -1;
+            if (plan.UnderlapRunnerId >= 0 && plan.BetweenLinesRunnerId >= 0)
+            {
+                PrototypeDecisionPlayer firstSupport = FindPlayer(
+                    team, plan.UnderlapRunnerId);
+                PrototypeDecisionPlayer secondSupport = FindPlayer(
+                    team, plan.BetweenLinesRunnerId);
+                if (firstSupport.Position.x <= secondSupport.Position.x)
+                {
+                    plan.TriangleLeftId = plan.UnderlapRunnerId;
+                    plan.TriangleRightId = plan.BetweenLinesRunnerId;
+                }
+                else
+                {
+                    plan.TriangleLeftId = plan.BetweenLinesRunnerId;
+                    plan.TriangleRightId = plan.UnderlapRunnerId;
+                }
+            }
+            else
+            {
+                plan.TriangleLeftId = plan.UnderlapRunnerId >= 0
+                    ? plan.UnderlapRunnerId : plan.BetweenLinesRunnerId;
+            }
+
+            plan.InsideRunnerId = -1;
+            plan.RotationSupportId = plan.OverlapRunnerId;
+            plan.DecoyRunnerId = plan.StrikerRunnerId;
+            plan.CombinationOutletId = plan.FarPostRunnerId;
+            float bestInsideScore = float.MinValue;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PrototypeDecisionPlayer player = team[i];
+                if (player.Role != PrototypePlayerRole.Winger ||
+                    player.PlayerId == plan.FarPostRunnerId)
+                    continue;
+
+                int playerSide = player.HomePosition.x >= 0f ? 1 : -1;
+                float score = player.Dribbling * 0.30f +
+                    player.Agility * 0.24f + player.Decisions * 0.20f +
+                    player.Acceleration * 0.14f -
+                    FlatDistance(player.Position, ballPosition) * 0.10f;
+                if (playerSide == plan.AttackingSide)
+                    score += 12f;
+                if (score > bestInsideScore)
+                {
+                    bestInsideScore = score;
+                    plan.InsideRunnerId = player.PlayerId;
+                }
+            }
 
             plan.CombinationReceiverId = -1;
             plan.ThirdManRunnerId = plan.StrikerRunnerId;
@@ -1795,9 +1852,36 @@ namespace TacticForge.Unity3D
                 return;
             }
 
+            float centralLaneSpace = NearestOpponentDistance(
+                opponents, new Vector3(
+                    Mathf.Clamp(ballPosition.x * 0.22f, -7f, 7f),
+                    0f, ballPosition.z + direction * 10f));
+            bool rotationWindow = plan.InsideRunnerId >= 0 &&
+                plan.RotationSupportId >= 0 &&
+                plan.DecoyRunnerId >= 0 &&
+                Mathf.Abs(ballPosition.x) >= 8f &&
+                Mathf.Abs(ballPosition.x) <= 25f &&
+                distanceToGoal > 17f && distanceToGoal < 37f &&
+                centralLaneSpace >= 6.5f;
+            if (rotationWindow)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.PositionalRotation;
+                return;
+            }
+
             if (wideChannel)
             {
                 plan.AttackPattern = PrototypeAttackPattern.WideOverlap;
+                return;
+            }
+
+            bool fourPlayerShape = plan.CombinationReceiverId >= 0 &&
+                plan.ThirdManRunnerId >= 0 &&
+                plan.CombinationOutletId >= 0 &&
+                plan.TriangleLeftId >= 0 && plan.TriangleRightId >= 0;
+            if (fourPlayerShape && centralLaneSpace >= 5.5f)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.FourPlayerCombination;
                 return;
             }
 
@@ -1809,6 +1893,18 @@ namespace TacticForge.Unity3D
             }
 
             plan.AttackPattern = PrototypeAttackPattern.Direct;
+        }
+
+        private static PrototypeDecisionPlayer FindPlayer(
+            PrototypeDecisionPlayer[] players, int playerId)
+        {
+            if (players != null)
+            {
+                for (int i = 0; i < players.Length; i++)
+                    if (players[i].PlayerId == playerId)
+                        return players[i];
+            }
+            return default(PrototypeDecisionPlayer);
         }
 
         private static bool ContainsPlayer(
