@@ -4700,16 +4700,12 @@ namespace TacticForge.Unity3D
             float supportReach = supportTargetLocal.magnitude;
             if (supportReach > KickMaximumLegReach)
             {
-                Vector3 currentSupportLocal =
-                    visualRoot.InverseTransformPoint(currentSupportPlant);
-                Vector3 limitedSupportLocal =
-                    Vector3.MoveTowards(currentSupportLocal,
-                        visualRoot.InverseTransformPoint(kickSupportFootWorld),
-                        Mathf.Max(0f, KickMaximumLegReach -
-                            (visualRoot.InverseTransformPoint(currentSupportPlant) -
-                             supportHip.localPosition).magnitude));
-                kickSupportFootWorld = visualRoot.TransformPoint(limitedSupportLocal);
-                kickSupportFootWorld.y = desiredSupportPlant.y;
+                // Project the anchor onto the two-bone leg's reachable sphere.
+                // This guarantees the IK target and the measured plant point agree.
+                supportTargetLocal =
+                    supportTargetLocal.normalized * KickMaximumLegReach;
+                kickSupportFootWorld = visualRoot.TransformPoint(
+                    supportHip.localPosition + supportTargetLocal);
             }
 
             kickContactPositionError = 0f;
