@@ -4798,12 +4798,12 @@ namespace TacticForge.Unity3D
             float successChance = Mathf.Clamp(
                 0.20f + (challengeQuality - carrierResistance) * 0.0045f,
                 0.10f, 0.42f);
-            if (Random.value > successChance)
+            // A foul can occur even when the defender would not win the ball.
+            // Judge the contact before resolving the clean-tackle probability.
+            if (TryAwardChallengeFoul(challenger, carrier, approachSpeed))
                 return;
 
-            // A successful shoulder challenge can still be illegal. Evaluate the
-            // approach angle and speed before possession is awarded.
-            if (TryAwardChallengeFoul(challenger, carrier, approachSpeed))
+            if (Random.value > successChance)
                 return;
 
             Vector3 knockDirection = carrier.transform.position -
