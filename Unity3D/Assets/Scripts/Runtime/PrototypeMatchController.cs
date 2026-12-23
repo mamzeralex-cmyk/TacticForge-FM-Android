@@ -23,6 +23,10 @@ namespace TacticForge.Unity3D
         private const float GoalInsideHalfWidth = 3.66f;
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
+        private const float BallAirDensity = 1.225f;
+        private const float BallCrossSectionArea = 0.038013f;
+        private const float BallDragCoefficient = 0.22f;
+        private const float BallMaximumMagnusCoefficient = 0.22f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
 
@@ -85,6 +89,8 @@ namespace TacticForge.Unity3D
         private bool passInProgress;
         private bool ballCarrierDribbleActive;
         private float ballCarrierDribbleStartedAt;
+        private float nextBallTouchTime;
+        private float firstTouchUntil;
         private int homeScore;
         private int awayScore;
         private float nextPassTime;
@@ -209,6 +215,7 @@ namespace TacticForge.Unity3D
                 ValidatePlayerModels();
                 BuildBall();
                 ValidateBallVisualPhysicsSeparation();
+                ValidateBallPhysicsConfiguration();
                 BuildLighting();
                 BuildBroadcastCamera();
                 ConfigurePlayerCameras();
@@ -241,6 +248,9 @@ namespace TacticForge.Unity3D
             if (ball == null || ballBody == null)
                 return;
 
+            if (!ballBody.isKinematic)
+                ApplyBallAerodynamics();
+
             Vector3 currentPosition = ball.position;
             if (shotInProgress && !goalAwardedForCurrentShot &&
                 hasPreviousPhysicsBallPosition)
@@ -256,6 +266,43 @@ namespace TacticForge.Unity3D
 
             previousPhysicsBallPosition = currentPosition;
             hasPreviousPhysicsBallPosition = true;
+        }
+
+        private void ApplyBallAerodynamics()
+        {
+            if (ballBody == null || ballBody.isKinematic)
+                return;
+
+            Vector3 velocity = ballBody.linearVelocity;
+            float speed = velocity.magnitude;
+            if (speed < 0.05f)
+                return;
+
+            // Standard quadratic aerodynamic drag: F = 1/2 rho Cd A v^2.
+            // Applying it in FixedUpdate keeps the response independent of render FPS.
+            float dynamicPressure = 0.5f * BallAirDensity * speed * speed;
+            Vector3 dragForce = -velocity.normalized *
+                (dynamicPressure * BallCrossSectionArea * BallDragCoefficient);
+            ballBody.AddForce(dragForce, ForceMode.Force);
+
+            Vector3 angularVelocity = ballBody.angularVelocity;
+            float spin = angularVelocity.magnitude;
+            if (ballBody.position.y <= BallRadius + 0.025f ||
+                spin < 1f || speed < 3f)
+                return;
+
+            // The Magnus force is perpendicular to both spin axis and flight direction.
+            float spinParameter = spin * BallRadius / Mathf.Max(speed, 0.1f);
+            float liftCoefficient = Mathf.Clamp(
+                spinParameter * 0.65f, 0f, BallMaximumMagnusCoefficient);
+            Vector3 magnusDirection = Vector3.Cross(
+                angularVelocity / spin, velocity / speed);
+            if (magnusDirection.sqrMagnitude < 0.0001f)
+                return;
+
+            Vector3 magnusForce = magnusDirection.normalized *
+                (dynamicPressure * BallCrossSectionArea * liftCoefficient);
+            ballBody.AddForce(magnusForce, ForceMode.Force);
         }
 
         private bool TryFindFullGoalCrossing(Vector3 previous, Vector3 current,
@@ -511,7 +558,9 @@ namespace TacticForge.Unity3D
             ballPhysicsMaterial.staticFriction = 0.22f;
             ballPhysicsMaterial.bounciness = 0.42f;
             ballPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
-            ballPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Maximum;
+            // Do not let the ball override the turf's bounce response. With
+            // Average on both surfaces, the combined restitution is predictable.
+            ballPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Average;
 
             goalFramePhysicsMaterial = new PhysicsMaterial("TF3D Goal Frame");
             goalFramePhysicsMaterial.dynamicFriction = 0.12f;
@@ -1997,13 +2046,16 @@ namespace TacticForge.Unity3D
 
             ballBody = ballObject.AddComponent<Rigidbody>();
             ballBody.mass = 0.43f;
-            ballBody.linearDamping = 0.035f;
-            ballBody.angularDamping = 0.045f;
+            ballBody.linearDamping = 0.015f;
+            ballBody.angularDamping = 0.025f;
             ballBody.useGravity = false;
             ballBody.isKinematic = true;
             ballBody.interpolation = RigidbodyInterpolation.Interpolate;
             ballBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            ballBody.maxAngularVelocity = 28f;
+            ballBody.solverIterations = 10;
+            ballBody.solverVelocityIterations = 4;
+            // A rolling football can exceed Unity's default 7 rad/s angular cap.
+            ballBody.maxAngularVelocity = 120f;
 
             ballObject.AddComponent<PrototypeBallCollisionRelay>().Initialize(this);
 
