@@ -71,8 +71,9 @@ require("TryHandleBallOutOfPlay(previousPhysicsBallPosition, currentPosition);" 
 require("StopAllCoroutines();" in source and "shotInProgress = false;" in source,
         "dead-ball transition cancels old action coroutines and stale shot state")
 require("taker.BeginThrowInPose(aimDirection, 0.72f);" in source and
-        "ballBody.linearVelocity = aimDirection * 7.4f + Vector3.up * 4.65f;" in source,
-        "throw-in uses a two-arm pose and a physical ball release")
+        "ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;" in source and
+        "SolveBallLaunchVelocity(handRelease, target, 0.62f, 16f)" in source,
+        "throw-in uses a two-arm pose with short-targeted and long physical deliveries")
 require("SetRestartTarget(takerPosition);" in source,
         "restart taker can approach touchline and corner positions")
 require("ballBody == null || deadBallRestartInProgress" in source,
@@ -92,9 +93,12 @@ require("private bool TryAwardChallengeFoul(" in source and
 challenge = source.split("private void TryResolveBallCarrierChallenge()", 1)[1].split(
     "private PrototypeFootballerAgent FindFastestOutfieldArrival(", 1
 )[0]
-require(challenge.find("TryAwardChallengeFoul(") <
-        challenge.find("if (Random.value > successChance)"),
-        "fouls are evaluated before a clean tackle is awarded")
+require(challenge.find("if (!bootContact && !bodyContact)") <
+        challenge.find("TryAwardChallengeFoul(") <
+        challenge.find("PrototypeDecisionPlayer defenderData = BuildDecisionPlayer(challenger);") and
+        "toeToBallDistance <= 0.42f" in challenge and
+        "!challenger.ChallengeContactTriggered" in challenge,
+        "duel outcome requires the timed contact marker, measured boot/body contact, then foul and tackle grading")
 require("private bool IsInsidePenaltyAreaForDefendingTeam(" in source and
         "GoalLineZ - 11f" in source,
         "fouls inside the defending penalty area are converted to penalty kicks")
@@ -105,8 +109,10 @@ require('bool penaltyKick = false, string shotLabel = "SHOT"' in source and
         "PENALTY — " in source,
         "penalty shots reuse the physical shot engine and keep their event label")
 require("private IEnumerator ExecuteGoalkeeperPunt(" in source and
-        "GOALKEEPER PUNT — BALL LIVE" in source,
-        "goalkeeper possession is released through a physical punt")
+        "bool shortDistribution = outlet != null" in source and
+        "GOALKEEPER PUNT — WIDE DISTRIBUTION" in source and
+        "GOALKEEPER — SHORT BUILD-UP" in source,
+        "goalkeeper chooses a pressure-aware short build-up or physical wide punt")
 require("yellowCardsByPlayer" in source and "sentOffPlayerIds" in source and
         "homeYellowCards" in source and "awayYellowCards" in source and
         "homeRedCards" in source and "awayRedCards" in source,
