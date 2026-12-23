@@ -7239,6 +7239,7 @@ namespace TacticForge.Unity3D
             }
 
             ball.position = start;
+            CaptureOffsideSnapshot(shooter.IsHome, shooter);
             float shotDistance = Vector3.Distance(start, target);
             float flightTime = Mathf.Clamp(shotDistance / 28f, 0.72f, 1.40f);
             Vector3 initialVelocity = SolveBallLaunchVelocity(
@@ -7506,6 +7507,7 @@ namespace TacticForge.Unity3D
 
             Vector3 launchVelocity = SolveBallLaunchVelocity(
                 kickStart, target, flightTime, maximumSpeed);
+            CaptureOffsideSnapshot(kickingHome, goalkeeper);
             float distributionQuality = Mathf.Lerp(
                 0.80f, 1.08f, goalkeeper.PassingRating / 100f);
             launchVelocity *= distributionQuality;
@@ -7761,6 +7763,7 @@ namespace TacticForge.Unity3D
             }
 
             ball.position = startPosition;
+            CaptureOffsideSnapshot(attackingHome, passer);
             lastActionLabel = "PASS — " + passFootLabel;
             Debug.Log("[TF3D][KICK] Pass released with " + passFootLabel +
                 ", weak-foot rating=" + passer.WeakFootQuality.ToString("0") +
@@ -7845,6 +7848,7 @@ namespace TacticForge.Unity3D
                     firstTouchUntil = 0f;
                     looseBall = false;
                     homePossession = !attackingHome;
+                    ClearOffsideSnapshot();
                     ball.position = BallPositionFor(interceptor);
                     lastActionLabel = "PASS INTERCEPTED — POSSESSION WON";
                     nextPassTime = Time.time + 0.72f;
@@ -7888,6 +7892,12 @@ namespace TacticForge.Unity3D
                 Debug.LogWarning("[TF3D][BALL] Receiver missed the physical pass; loose-ball recovery enabled. Distance=" +
                     finalReceiverDistance.ToString("0.00") + "m.");
                 UpdateTacticalMovement();
+                yield break;
+            }
+
+            if (CheckOffsideInterference(receiver, ball.position))
+            {
+                passInProgress = false;
                 yield break;
             }
 
