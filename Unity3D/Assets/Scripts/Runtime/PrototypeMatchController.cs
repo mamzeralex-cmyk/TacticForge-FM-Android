@@ -3520,10 +3520,16 @@ namespace TacticForge.Unity3D
             decisionPlayer.Position = player.transform.position;
             decisionPlayer.HomePosition = player.HomePosition;
             decisionPlayer.Velocity = player.CurrentVelocity;
+            decisionPlayer.FacingDirection = player.FacingDirection;
             decisionPlayer.MovementTarget = player.TargetPosition;
             decisionPlayer.HasMovementTarget = true;
+            decisionPlayer.HasBall = player == ballOwner;
             decisionPlayer.IsGoalkeeper = role == PrototypePlayerRole.Goalkeeper;
             decisionPlayer.IsOnside = true;
+            decisionPlayer.PreferredFoot =
+                player.PreferredFoot == PrototypeFootSide.Left ? 0 : 1;
+            decisionPlayer.FirstTouch = player.FirstTouchRating;
+            decisionPlayer.WeakFootQuality = player.WeakFootQuality;
 
             // Ratings are persistent per-player values generated at squad creation
             // until the career database supplies real technical attributes.
@@ -3540,7 +3546,60 @@ namespace TacticForge.Unity3D
             decisionPlayer.Acceleration = player.AccelerationRating;
             decisionPlayer.Agility = player.AgilityRating;
 
+            // Convert actual squad attributes into deterministic individual attack traits.
+            decisionPlayer.DribbleTendency = Mathf.Clamp(
+                player.DribblingRating * 0.42f +
+                player.AgilityRating * 0.22f +
+                player.PaceRating * 0.18f +
+                player.DecisionMakingRating * 0.18f, 0f, 100f);
+            decisionPlayer.ThroughPassTendency = Mathf.Clamp(
+                player.VisionRating * 0.45f +
+                player.PassingRating * 0.25f +
+                player.DecisionMakingRating * 0.30f, 0f, 100f);
+            decisionPlayer.ShootingTendency = Mathf.Clamp(
+                player.ShootingRating * 0.65f +
+                player.ComposureRating * 0.20f +
+                player.DecisionMakingRating * 0.15f, 0f, 100f);
+            decisionPlayer.CrossingTendency = Mathf.Clamp(
+                player.PassingRating * 0.55f +
+                player.VisionRating * 0.25f +
+                player.WeakFootQuality * 0.20f, 0f, 100f);
+            decisionPlayer.OffBallMovementTendency = Mathf.Clamp(
+                player.PositioningRating * 0.45f +
+                player.PaceRating * 0.20f +
+                player.AccelerationRating * 0.20f +
+                player.DecisionMakingRating * 0.15f, 0f, 100f);
+            decisionPlayer.AttackingStyle = DetermineAttackingStyle(player, role);
+
             return decisionPlayer;
+        }
+
+        private static PrototypeAttackingPlayerStyle DetermineAttackingStyle(
+            PrototypeFootballerAgent player, PrototypePlayerRole role)
+        {
+            if (player == null)
+                return PrototypeAttackingPlayerStyle.Balanced;
+
+            float passingVision = player.PassingRating + player.VisionRating;
+            float dribblingAgility = player.DribblingRating + player.AgilityRating;
+            float paceMovement = player.PaceRating + player.AccelerationRating;
+
+            if ((role == PrototypePlayerRole.Winger ||
+                 role == PrototypePlayerRole.FullBack) &&
+                passingVision >= 132f)
+                return PrototypeAttackingPlayerStyle.WideCreator;
+            if (role == PrototypePlayerRole.Striker &&
+                player.ShootingRating >= 68f)
+                return PrototypeAttackingPlayerStyle.Finisher;
+            if (paceMovement >= 145f &&
+                player.PositioningRating >= 62f)
+                return PrototypeAttackingPlayerStyle.DirectRunner;
+            if (dribblingAgility >= 138f)
+                return PrototypeAttackingPlayerStyle.BallCarrier;
+            if (passingVision >= 138f &&
+                player.DecisionMakingRating >= 65f)
+                return PrototypeAttackingPlayerStyle.Playmaker;
+            return PrototypeAttackingPlayerStyle.Balanced;
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b)
