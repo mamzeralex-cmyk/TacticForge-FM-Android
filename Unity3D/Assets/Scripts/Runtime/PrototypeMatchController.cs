@@ -305,6 +305,62 @@ namespace TacticForge.Unity3D
             ballBody.AddForce(magnusForce, ForceMode.Force);
         }
 
+        private Vector3 PredictBallPositionForLaunch(
+            Vector3 start, Vector3 initialVelocity, float duration)
+        {
+            Vector3 position = start;
+            Vector3 velocity = initialVelocity;
+            int steps = Mathf.Clamp(
+                Mathf.CeilToInt(duration / 0.015f), 24, 180);
+            float step = duration / steps;
+            float dragScale =
+                0.5f * BallAirDensity * BallCrossSectionArea *
+                BallDragCoefficient / 0.43f;
+
+            for (int i = 0; i < steps; i++)
+            {
+                float speed = velocity.magnitude;
+                Vector3 acceleration = Physics.gravity;
+                if (speed > 0.05f)
+                    acceleration -= velocity.normalized *
+                        (dragScale * speed * speed);
+
+                velocity += acceleration * step;
+                position += velocity * step;
+            }
+
+            return position;
+        }
+
+        private Vector3 SolveBallLaunchVelocity(
+            Vector3 start, Vector3 target, float flightTime,
+            float maximumLaunchSpeed)
+        {
+            float safeFlightTime = Mathf.Clamp(flightTime, 0.20f, 2.5f);
+            Vector3 launchVelocity =
+                (target - start -
+                    Physics.gravity * (0.5f * safeFlightTime * safeFlightTime)) /
+                safeFlightTime;
+
+            // Correct the vacuum ballistic estimate against the same quadratic
+            // drag model used by the live ball Rigidbody. The solver runs only
+            // when a shot or lofted pass is played, not every frame.
+            for (int iteration = 0; iteration < 8; iteration++)
+            {
+                Vector3 predicted = PredictBallPositionForLaunch(
+                    start, launchVelocity, safeFlightTime);
+                Vector3 error = target - predicted;
+                if (error.sqrMagnitude < 0.0225f)
+                    break;
+
+                launchVelocity += error / safeFlightTime * 1.12f;
+                if (launchVelocity.magnitude > maximumLaunchSpeed)
+                    launchVelocity = launchVelocity.normalized * maximumLaunchSpeed;
+            }
+
+            return launchVelocity;
+        }
+
         private bool TryFindFullGoalCrossing(Vector3 previous, Vector3 current,
             out int direction, out Vector3 crossingPoint)
         {
@@ -2240,12 +2296,26 @@ namespace TacticForge.Unity3D
                 throw new System.InvalidOperationException(
                     "Physics timestep must remain between 0.015 and 0.025 game seconds for the mobile match profile.");
 
+            Vector3 testStart = new Vector3(0f, BallRadius, 0f);
+            Vector3 testTarget = new Vector3(4f, BallRadius, 24f);
+            Vector3 testLaunch = SolveBallLaunchVelocity(
+                testStart, testTarget, 0.90f, 45f);
+            Vector3 testResult = PredictBallPositionForLaunch(
+                testStart, testLaunch, 0.90f);
+            float trajectoryError = Vector3.Distance(testResult, testTarget);
+            if (trajectoryError > 0.45f)
+                throw new System.InvalidOperationException(
+                    "Drag-aware ball launch solver calibration failed: error=" +
+                    trajectoryError.ToString("0.00") + "m.");
+
             Debug.Log("[TF3D][PHYSICS-CAL] Ball mass=0.43kg, radius=0.11m, " +
                 "continuous-dynamic CCD, rolling spin cap=" +
                 ballBody.maxAngularVelocity.ToString("0") + "rad/s, " +
                 "solver=" + ballBody.solverIterations + "/" +
                 ballBody.solverVelocityIterations + ", fixed step=" +
-                Time.fixedDeltaTime.ToString("0.000") + "s. Drag/Magnus active only while dynamic.");
+                Time.fixedDeltaTime.ToString("0.000") + "s, " +
+                "drag-aware launch solver error=" +
+                trajectoryError.ToString("0.000") + "m. Drag/Magnus active only while dynamic.");
         }
 
         private void UpdateBallVisualScale()
@@ -4298,11 +4368,10 @@ namespace TacticForge.Unity3D
             }
 
             ball.position = start;
-            float flightTime = Mathf.Clamp(
-                Vector3.Distance(start, target) / 27f, 1.10f, 1.85f);
-            Vector3 initialVelocity =
-                (target - start - Physics.gravity * (0.5f * flightTime * flightTime)) /
-                flightTime;
+            float shotDistance = Vector3.Distance(start, target);
+            float flightTime = Mathf.Clamp(shotDistance / 28f, 0.72f, 1.40f);
+            Vector3 initialVelocity = SolveBallLaunchVelocity(
+                start, target, flightTime, 45f);
 
             activeShotHomeTeam = homePossession;
             activeShotDirection = direction;
@@ -4718,9 +4787,17 @@ namespace TacticForge.Unity3D
             float verticalSpeed = loftedPass
                 ? Mathf.Clamp(-Physics.gravity.y * passFlightTime * 0.5f, 2.8f, 8.6f)
                 : 0f;
-            Vector3 launchVelocity =
-                passDirection * (horizontalSpeed * (loftedPass ? 1.04f : 1.12f)) +
-                Vector3.up * verticalSpeed;
+            Vector3 launchVelocity;
+            if (loftedPass)
+            {
+                launchVelocity = SolveBallLaunchVelocity(
+                    startPosition, endPosition, passFlightTime, 28f);
+            }
+            else
+            {
+                launchVelocity =
+                    passDirection * (horizontalSpeed * 1.12f);
+            }
 
             SetBallKinematic(false);
             ball.position = startPosition;
