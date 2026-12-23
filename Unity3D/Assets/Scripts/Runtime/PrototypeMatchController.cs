@@ -6122,6 +6122,7 @@ namespace TacticForge.Unity3D
         private float challengeAnimationDuration;
         private float challengeContactFraction;
         private bool challengeContactTriggered;
+        private PrototypeFootSide activeChallengeFoot;
         private bool aerialAnimationActive;
         private PrototypeAerialAction activeAerialAction;
         private float aerialAnimationElapsed;
@@ -6814,6 +6815,223 @@ namespace TacticForge.Unity3D
             visualRoot.localScale = Vector3.one * smoothedScale;
         }
 
+        public void BeginChallengeAction(
+            PrototypeChallengeType type, Vector3 ballWorldPosition,
+            float duration, float contactFraction)
+        {
+            if (controlledFallActive || goalkeeperDiveActive ||
+                goalCelebrationActive || kickActive || aerialAnimationActive)
+                return;
+
+            activeChallengeType = type;
+            challengeAnimationElapsed = 0f;
+            challengeAnimationDuration = Mathf.Clamp(duration, 0.28f, 0.85f);
+            challengeContactFraction = Mathf.Clamp(contactFraction, 0.42f, 0.82f);
+            challengeContactTriggered = false;
+            challengeAnimationActive = true;
+
+            Vector3 localBall = visualRoot != null
+                ? visualRoot.InverseTransformPoint(ballWorldPosition)
+                : ballWorldPosition - transform.position;
+            activeChallengeFoot = localBall.x <= 0f
+                ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+        }
+
+        public void CancelChallengeAction()
+        {
+            challengeAnimationActive = false;
+            challengeContactTriggered = false;
+        }
+
+        public void BeginAerialAction(
+            PrototypeAerialAction action, float jumpHeight,
+            float duration, float contactFraction, Vector3 faceDirection)
+        {
+            if (visualRoot == null || controlledFallActive ||
+                goalkeeperDiveActive || goalCelebrationActive ||
+                kickActive || challengeAnimationActive)
+                return;
+
+            activeAerialAction = action;
+            aerialAnimationElapsed = 0f;
+            aerialAnimationDuration = Mathf.Clamp(duration, 0.38f, 0.95f);
+            aerialContactFraction = Mathf.Clamp(contactFraction, 0.42f, 0.88f);
+            aerialJumpHeight = Mathf.Clamp(jumpHeight, 0.12f, 0.62f);
+            aerialContactTriggered = false;
+            aerialAnimationActive = true;
+            SetFacingDirection(faceDirection);
+        }
+
+        public void CancelAerialAction()
+        {
+            aerialAnimationActive = false;
+            aerialContactTriggered = false;
+            if (visualRoot != null)
+                visualRoot.localPosition = Vector3.zero;
+        }
+
+        public void MarkInjured(float severity, float recoveryDays)
+        {
+            injured = true;
+            injurySeverity = Mathf.Max(injurySeverity, Mathf.Clamp01(severity));
+            injuryRecoveryDays = Mathf.Max(
+                injuryRecoveryDays, Mathf.Clamp(recoveryDays, 1f, 42f));
+            contactStagger = Mathf.Max(contactStagger, 0.82f);
+            Debug.Log("[TF3D][INJURY] " + (IsHome ? "HOME" : "AWAY") +
+                " #" + ShirtNumber + " injury severity=" +
+                injurySeverity.ToString("0.00") + ", estimated recovery=" +
+                injuryRecoveryDays.ToString("0") + " days.");
+        }
+
+        private void EvaluateContactInjury(float impactSpeed)
+        {
+            if (injured || impactSpeed < 5.2f || controlledFallActive)
+                return;
+
+            float fatigue = 1f - staminaCondition;
+            float risk = Mathf.Clamp01(
+                (impactSpeed - 5.2f) * 0.012f + fatigue * 0.12f);
+            if (Random.value >= risk)
+                return;
+
+            float severity = Mathf.Clamp01(
+                0.28f + (impactSpeed - 5.2f) * 0.075f + fatigue * 0.32f);
+            float recoveryDays = severity >= 0.72f
+                ? Random.Range(14f, 32f)
+                : Random.Range(2f, 10f);
+            MarkInjured(severity, recoveryDays);
+        }
+
+        private void UpdateChallengeAnimation(float deltaTime)
+        {
+            if (!challengeAnimationActive || visualRoot == null)
+                return;
+
+            challengeAnimationElapsed += deltaTime;
+            float t = Mathf.Clamp01(
+                challengeAnimationElapsed / Mathf.Max(0.01f, challengeAnimationDuration));
+            float contactEnvelope = Mathf.Sin(t * Mathf.PI);
+            float approach = Mathf.SmoothStep(
+                0f, 1f, Mathf.Clamp01(t / Mathf.Max(0.01f, challengeContactFraction)));
+            float recovery = 1f - Mathf.SmoothStep(
+                0f, 1f, Mathf.Clamp01((t - challengeContactFraction) /
+                    Mathf.Max(0.01f, 1f - challengeContactFraction)));
+            float envelope = Mathf.Clamp01(Mathf.Max(approach * 0.88f, contactEnvelope * 0.72f)) *
+                Mathf.Clamp01(recovery + 0.18f);
+            float side = activeChallengeFoot == PrototypeFootSide.Left ? -1f : 1f;
+            Transform swingHip = activeChallengeFoot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform swingKnee = activeChallengeFoot == PrototypeFootSide.Left
+                ? leftKneePivot : rightKneePivot;
+            Transform swingAnkle = activeChallengeFoot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+
+            if (activeChallengeType == PrototypeChallengeType.SlideTackle)
+            {
+                if (bodyLeanPivot != null)
+                {
+                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f - 0.12f * envelope, 0f);
+                    bodyLeanPivot.localRotation = Quaternion.Euler(
+                        22f * envelope, 0f, -side * 22f * envelope);
+                }
+                if (swingHip != null)
+                    swingHip.localRotation = Quaternion.Euler(-18f * envelope, 0f, side * 16f * envelope);
+                if (swingKnee != null)
+                    swingKnee.localRotation = Quaternion.Euler(-64f * envelope, 0f, 0f);
+                if (swingAnkle != null)
+                    swingAnkle.localRotation = Quaternion.Euler(12f * envelope, 0f, 0f);
+            }
+            else if (activeChallengeType == PrototypeChallengeType.ShoulderDuel)
+            {
+                if (bodyLeanPivot != null)
+                {
+                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+                    bodyLeanPivot.localRotation = Quaternion.Euler(
+                        -7f * envelope, 0f, side * 18f * envelope);
+                }
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(-12f * envelope, 0f, -54f * envelope);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(12f * envelope, 0f, 54f * envelope);
+            }
+            else
+            {
+                if (bodyLeanPivot != null)
+                {
+                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+                    bodyLeanPivot.localRotation = Quaternion.Euler(
+                        -10f * envelope, 0f, side * 9f * envelope);
+                }
+                if (swingHip != null)
+                    swingHip.localRotation = Quaternion.Euler(-12f * envelope, 0f, side * 7f * envelope);
+                if (swingKnee != null)
+                    swingKnee.localRotation = Quaternion.Euler(
+                        -Mathf.Lerp(22f, 42f, envelope), 0f, 0f);
+                if (swingAnkle != null)
+                    swingAnkle.localRotation = Quaternion.Euler(
+                        activeChallengeType == PrototypeChallengeType.PokeTackle
+                            ? 16f * envelope : -8f * envelope, 0f, 0f);
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(-14f * envelope, 0f, -22f * envelope);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(14f * envelope, 0f, 22f * envelope);
+            }
+
+            if (!challengeContactTriggered && t >= challengeContactFraction)
+                challengeContactTriggered = true;
+
+            if (t >= 1f)
+            {
+                challengeAnimationActive = false;
+                challengeContactTriggered = false;
+                visualRoot.localPosition = Vector3.zero;
+            }
+        }
+
+        private void UpdateAerialAnimation(float deltaTime)
+        {
+            if (!aerialAnimationActive || visualRoot == null)
+                return;
+
+            aerialAnimationElapsed += deltaTime;
+            float t = Mathf.Clamp01(
+                aerialAnimationElapsed / Mathf.Max(0.01f, aerialAnimationDuration));
+            float jumpEnvelope = Mathf.Sin(t * Mathf.PI);
+            float contactPreparation = Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(t / Mathf.Max(0.01f, aerialContactFraction)));
+            float leanSign = activeAerialAction == PrototypeAerialAction.HeaderClearance
+                ? -1f : 1f;
+
+            visualRoot.localPosition = Vector3.up * (aerialJumpHeight * jumpEnvelope);
+            if (bodyLeanPivot != null)
+            {
+                bodyLeanPivot.localPosition = new Vector3(
+                    0f, 0.82f, 0f);
+                bodyLeanPivot.localRotation = Quaternion.Euler(
+                    Mathf.Lerp(-5f, 15f * leanSign, contactPreparation) * jumpEnvelope,
+                    0f, 0f);
+            }
+
+            float armLift = 28f * jumpEnvelope;
+            if (leftArmPivot != null)
+                leftArmPivot.localRotation = Quaternion.Euler(-armLift, 0f, -14f * jumpEnvelope);
+            if (rightArmPivot != null)
+                rightArmPivot.localRotation = Quaternion.Euler(-armLift, 0f, 14f * jumpEnvelope);
+            if (leftKneePivot != null)
+                leftKneePivot.localRotation = Quaternion.Euler(-16f * jumpEnvelope, 0f, 0f);
+            if (rightKneePivot != null)
+                rightKneePivot.localRotation = Quaternion.Euler(-16f * jumpEnvelope, 0f, 0f);
+
+            if (!aerialContactTriggered && t >= aerialContactFraction)
+                aerialContactTriggered = true;
+            if (t >= 1f)
+            {
+                aerialAnimationActive = false;
+                aerialContactTriggered = false;
+                visualRoot.localPosition = Vector3.zero;
+            }
+        }
+
         public void ApplyTackleImpact(Vector3 knockDirection, float impactSpeed)
         {
             if (controlledFallActive || goalkeeperDiveActive || goalCelebrationActive)
@@ -6841,6 +7059,7 @@ namespace TacticForge.Unity3D
                 (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
             if (impact >= fallThreshold)
                 BeginControlledFall(-knockDirection * impact, impact);
+            EvaluateContactInjury(impact);
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -6869,6 +7088,7 @@ namespace TacticForge.Unity3D
             if (impactSpeed >= fallThreshold && !controlledFallActive &&
                 !goalkeeperDiveActive && !goalCelebrationActive)
                 BeginControlledFall(collision.relativeVelocity, impactSpeed);
+            EvaluateContactInjury(impactSpeed);
         }
 
         private const float LegStanceFraction = 0.58f;
@@ -6934,6 +7154,9 @@ namespace TacticForge.Unity3D
         {
             if (visualRoot == null || controlledFallActive)
                 return;
+
+            CancelChallengeAction();
+            CancelAerialAction();
 
             Vector3 knockDirection = -relativeVelocity;
             knockDirection.y = 0f;
@@ -7343,7 +7566,10 @@ namespace TacticForge.Unity3D
             toTarget.y = 0f;
             float remainingDistance = toTarget.magnitude;
             float staminaSpeedFactor = Mathf.Lerp(0.76f, 1f, staminaCondition);
-            float effectiveMaxSpeed = movementSpeed * staminaSpeedFactor;
+            float injurySpeedFactor = injured
+                ? Mathf.Lerp(1f, 0.58f, injurySeverity) : 1f;
+            float effectiveMaxSpeed = movementSpeed *
+                staminaSpeedFactor * injurySpeedFactor;
 
             float acceleration = Mathf.Lerp(4.0f, 8.0f, accelerationRating / 100f);
             float brakingDeceleration = Mathf.Lerp(5.5f, 9.0f,
@@ -7440,10 +7666,14 @@ namespace TacticForge.Unity3D
 
             // High-intensity running gradually consumes stamina. Better endurance
             // reduces the drain and restores the player's speed ceiling late in a match.
-            if (normalizedSpeed > 0.72f && movementVelocity.magnitude > 4.0f)
+            float accelerationLoad = Mathf.Clamp01(
+                Vector3.Distance(movementVelocity, previousMovementVelocity) /
+                Mathf.Max(0.01f, deltaTime) / 8.5f);
+            if (normalizedSpeed > 0.68f && movementVelocity.magnitude > 3.5f)
             {
-                float drain = Mathf.Lerp(0.00042f, 0.00020f, staminaRating / 100f);
-                staminaCondition = Mathf.Max(0.55f, staminaCondition - drain * deltaTime);
+                float drain = Mathf.Lerp(0.00050f, 0.00024f, staminaRating / 100f);
+                drain *= 1f + accelerationLoad * 0.60f;
+                staminaCondition = Mathf.Max(0.50f, staminaCondition - drain * deltaTime);
             }
             else
             {
@@ -7644,6 +7874,8 @@ namespace TacticForge.Unity3D
                 UpdateControlledFallVisual(deltaTime);
 
             UpdateGoalkeeperDiveVisual();
+            UpdateChallengeAnimation(deltaTime);
+            UpdateAerialAnimation(deltaTime);
         }
     }
 }
