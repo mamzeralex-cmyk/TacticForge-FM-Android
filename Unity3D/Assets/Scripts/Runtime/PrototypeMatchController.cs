@@ -669,6 +669,7 @@ namespace TacticForge.Unity3D
             UpdateBallVisualScale();
             matchSeconds += Time.deltaTime;
             UpdateAdvantageState();
+            TryResolveOffsideInterference();
 
             if (looseBall && looseBallStartedAt < 0f)
                 looseBallStartedAt = Time.time;
@@ -3880,6 +3881,72 @@ namespace TacticForge.Unity3D
                 "m, attackers beyond line=" + offsideAtLastKick.Count + ".");
         }
 
+        private void TryResolveOffsideInterference()
+        {
+            if (!offsideSnapshotValid || ball == null ||
+                deadBallRestartInProgress || !ball.gameObject.activeInHierarchy)
+                return;
+
+            List<PrototypeFootballerAgent> attackers =
+                offsideSnapshotHomeAttack ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> defenders =
+                offsideSnapshotHomeAttack ? awayTeam : homeTeam;
+
+            // Interference by touching/playing the ball or actively challenging
+            // an opponent. Merely standing in an offside position is not penalized.
+            for (int i = 0; i < attackers.Count; i++)
+            {
+                PrototypeFootballerAgent attacker = attackers[i];
+                if (attacker == null || attacker == lastOffsideKicker ||
+                    !offsideAtLastKick.Contains(attacker.ShirtNumber) ||
+                    !attacker.gameObject.activeInHierarchy)
+                    continue;
+
+                float distanceToBall = Vector3.Distance(
+                    attacker.transform.position + Vector3.up * 0.85f,
+                    ball.position);
+                if (ballOwner == attacker ||
+                    (distanceToBall <= 0.95f && ball.position.y <= 2.45f))
+                {
+                    BeginOffsideRestart(
+                        attacker, attacker.transform.position);
+                    return;
+                }
+
+                if (ballOwner != null && ballOwner.IsHome != attacker.IsHome &&
+                    FlatDistance(attacker.transform.position,
+                        ballOwner.transform.position) <= 1.28f)
+                {
+                    BeginOffsideRestart(
+                        attacker, attacker.transform.position);
+                    return;
+                }
+
+                // Interfering with the goalkeeper's line of vision while a shot
+                // is on target is also active involvement, even without a touch.
+                if (shotInProgress && defenders.Count > 0)
+                {
+                    PrototypeFootballerAgent keeper = defenders[0];
+                    if (keeper != null &&
+                        FlatDistance(attacker.transform.position,
+                            keeper.transform.position) <= 1.45f &&
+                        FlatDistance(ball.position, keeper.transform.position) <= 14f)
+                    {
+                        Vector3 shotLine = ball.position - keeper.transform.position;
+                        Vector3 attackerLine =
+                            attacker.transform.position - keeper.transform.position;
+                        if (shotLine.sqrMagnitude > 0.001f &&
+                            Vector3.Dot(shotLine.normalized, attackerLine.normalized) > 0.90f)
+                        {
+                            BeginOffsideRestart(
+                                attacker, attacker.transform.position);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
         private bool CheckOffsideInterference(
             PrototypeFootballerAgent player, Vector3 interferencePoint)
         {
@@ -5181,6 +5248,7 @@ namespace TacticForge.Unity3D
             if (offender == null || fouledPlayer == null)
                 return;
 
+            ClearOffsideSnapshot();
             TryMakeAutomaticSubstitutions();
             bool restartHome = fouledPlayer.IsHome;
             bool penaltyKick = IsInsidePenaltyAreaForDefendingTeam(
@@ -6003,6 +6071,8 @@ namespace TacticForge.Unity3D
         private void BeginOutOfPlayRestart(
             OutOfPlayRestartType restartType, bool restartHome, Vector3 restartPosition)
         {
+            ClearOffsideSnapshot();
+
             // If advantage has not materialized, recall the original foul rather
             // than award a secondary restart for the ball leaving play.
             if (advantageActive)
