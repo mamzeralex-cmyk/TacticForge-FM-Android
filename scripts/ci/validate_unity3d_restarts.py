@@ -86,6 +86,61 @@ require(movement.find("UpdateTeamTacticalTargets(") < movement.find("UpdateLoose
 require("if (!deadBallRestartInProgress && Time.time >= nextTacticalDecisionTime)" in source,
         "normal tactical decisions do not overwrite restart setup")
 
+require("private bool TryAwardChallengeFoul(" in source and
+        "BeginFoulRestart(" in source,
+        "carrier challenges can produce a whistle and a direct free-kick restart")
+require("private bool IsInsidePenaltyAreaForDefendingTeam(" in source and
+        "GoalLineZ - 11f" in source,
+        "fouls inside the defending penalty area are converted to penalty kicks")
+require("private IEnumerator ExecuteFoulRestart(" in source and
+        "FREE KICK — DIRECT SHOT" in source and "PENALTY KICK" in source,
+        "direct free kicks and penalties have separate restart execution")
+require('bool penaltyKick = false, string shotLabel = "SHOT"' in source and
+        "PENALTY — " in source,
+        "penalty shots reuse the physical shot engine and keep their event label")
+require("private IEnumerator ExecuteGoalkeeperPunt(" in source and
+        "GOALKEEPER PUNT — BALL LIVE" in source,
+        "goalkeeper possession is released through a physical punt")
+require("yellowCardsByPlayer" in source and "sentOffPlayerIds" in source and
+        "homeYellowCards" in source and "awayYellowCards" in source and
+        "homeRedCards" in source and "awayRedCards" in source,
+        "yellow/red cards are tracked per player and per team")
+require("offender.gameObject.SetActive(false);" in source and
+        "if (IsPlayerSentOff(player) || player == ballOwner)" in source,
+        "a sent-off player leaves the live match and tactical movement")
+require("if (!IsPlayerSentOff(team[i])" in source and
+        "IsPlayerSentOff(candidate) || candidate == passer" in source,
+        "sent-off players are excluded from restart taker and receiver selection")
+
+def inside_penalty_area(defending_home: bool, x: float, z: float) -> bool:
+    distance_toward_own_goal = -z if defending_home else z
+    return (abs(x) <= 20.16 and
+            52.5 - 16.5 <= distance_toward_own_goal <= 52.5 + 0.05)
+
+penalty_cases = [
+    ((True, 0.0, -45.0), True),
+    ((False, 0.0, 45.0), True),
+    ((True, 0.0, 45.0), False),
+    ((False, 0.0, -45.0), False),
+    ((True, 20.5, -45.0), False),
+    ((True, 0.0, -35.5), False),
+]
+for args, expected in penalty_cases:
+    require(inside_penalty_area(*args) == expected,
+            "penalty-area side/boundary case " + str(args))
+
+def card_transition(yellows: int, straight_red: bool, caution: bool):
+    second_yellow = not straight_red and caution and yellows >= 1
+    next_yellows = yellows + (1 if caution and not straight_red else 0)
+    return next_yellows, straight_red or second_yellow
+
+require(card_transition(0, False, True) == (1, False),
+        "first caution remains a yellow card")
+require(card_transition(1, False, True) == (2, True),
+        "second caution results in a red card")
+require(card_transition(0, True, False) == (0, True),
+        "excessive-force straight red is recorded without a yellow")
+
 def restart_for_exit(side_exit: bool, goal_exit: bool, z: float, last_touch_home: bool):
     if side_exit and not goal_exit:
         return "ThrowIn", not last_touch_home
