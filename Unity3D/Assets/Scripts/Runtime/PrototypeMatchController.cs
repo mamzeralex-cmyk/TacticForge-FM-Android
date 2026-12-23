@@ -65,6 +65,15 @@ namespace TacticForge.Unity3D
             GoalKick
         }
 
+        private enum PrototypeCornerRoutine
+        {
+            NearPostInswinger,
+            FarPostOutswinger,
+            PenaltySpotDelivery,
+            ShortCorner,
+            LowCutback
+        }
+
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> homeBench = new List<PrototypeFootballerAgent>();
@@ -5860,12 +5869,249 @@ namespace TacticForge.Unity3D
                 restartType, restartHome, restartPosition));
         }
 
+        private PrototypeFootballerAgent FindBestRestartOutlet(
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
+            PrototypeFootballerAgent taker,
+            Vector3 restartPosition,
+            float minimumDistance,
+            float maximumDistance)
+        {
+            PrototypeFootballerAgent best = null;
+            float bestScore = float.MinValue;
+            if (team == null)
+                return null;
+
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent candidate = team[i];
+                if (candidate == null || candidate == taker ||
+                    IsPlayerSentOff(candidate) || candidate.IsFallen ||
+                    candidate.Role == PrototypePlayerRole.Goalkeeper)
+                    continue;
+
+                float distance = FlatDistance(candidate.transform.position, restartPosition);
+                if (distance < minimumDistance || distance > maximumDistance)
+                    continue;
+                float pressure = NearestOpponentDistance(
+                    opponents, candidate.transform.position);
+                float forward = Mathf.Abs(candidate.transform.position.z - restartPosition.z);
+                float score =
+                    candidate.PassingRating * 0.32f +
+                    candidate.VisionRating * 0.20f +
+                    candidate.FirstTouchRating * 0.18f +
+                    candidate.DecisionMakingRating * 0.14f +
+                    Mathf.Clamp(pressure, 0f, 9f) * 1.15f -
+                    distance * 0.28f -
+                    Mathf.Abs(forward - 5f) * 0.12f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+            return best;
+        }
+
+        private PrototypeFootballerAgent FindBestCornerRunner(
+            List<PrototypeFootballerAgent> team,
+            HashSet<PrototypeFootballerAgent> assigned,
+            Vector3 target)
+        {
+            PrototypeFootballerAgent best = null;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || player.Role == PrototypePlayerRole.Goalkeeper ||
+                    IsPlayerSentOff(player) || assigned.Contains(player))
+                    continue;
+
+                float roleBonus = player.Role == PrototypePlayerRole.Striker
+                    ? 5.5f
+                    : player.Role == PrototypePlayerRole.CentreBack ? 4.5f
+                    : player.Role == PrototypePlayerRole.Winger ? 2f : 0f;
+                float score =
+                    player.HeadingRating * 0.34f +
+                    player.JumpRating * 0.24f +
+                    player.StrengthRating * 0.13f +
+                    player.PositioningRating * 0.14f +
+                    player.CurrentStaminaRating * 0.10f +
+                    roleBonus -
+                    FlatDistance(player.transform.position, target) * 0.045f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = player;
+                }
+            }
+            if (best != null)
+                assigned.Add(best);
+            return best;
+        }
+
+        private void SetCornerRunner(
+            PrototypeFootballerAgent runner, Vector3 target, int attackDirection)
+        {
+            if (runner == null)
+                return;
+            target.x = Mathf.Clamp(target.x, -29f, 29f);
+            target.z = Mathf.Clamp(target.z, -48f, 48f);
+            runner.SetTarget(target);
+            runner.SetFacingDirection(new Vector3(
+                -target.x * 0.12f, 0f, attackDirection * GoalLineZ - target.z));
+        }
+
+        private PrototypeCornerRoutine SelectCornerRoutine(
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
+            PrototypeFootballerAgent taker,
+            Vector3 cornerPosition)
+        {
+            PrototypeFootballerAgent shortOutlet = FindBestRestartOutlet(
+                team, opponents, taker, cornerPosition, 5f, 14f);
+            float takerPressure = taker != null
+                ? NearestOpponentDistance(opponents, taker.transform.position) : 0f;
+            if (shortOutlet != null && takerPressure > 2.6f &&
+                Random.value < 0.19f)
+                return PrototypeCornerRoutine.ShortCorner;
+
+            float attackingAerial = 0f;
+            float defendingAerial = 0f;
+            int attackingCount = 0;
+            int defendingCount = 0;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || player.Role == PrototypePlayerRole.Goalkeeper ||
+                    IsPlayerSentOff(player))
+                    continue;
+                attackingAerial += player.HeadingRating * 0.55f +
+                    player.JumpRating * 0.45f;
+                attackingCount++;
+            }
+            for (int i = 0; i < opponents.Count; i++)
+            {
+                PrototypeFootballerAgent player = opponents[i];
+                if (player == null || player.Role == PrototypePlayerRole.Goalkeeper ||
+                    IsPlayerSentOff(player))
+                    continue;
+                defendingAerial += player.HeadingRating * 0.55f +
+                    player.JumpRating * 0.45f;
+                defendingCount++;
+            }
+            float aerialAdvantage = attackingCount > 0 && defendingCount > 0
+                ? attackingAerial / attackingCount - defendingAerial / defendingCount
+                : 0f;
+            float draw = Random.value;
+            if (aerialAdvantage > 7f)
+                return draw < 0.62f
+                    ? PrototypeCornerRoutine.NearPostInswinger
+                    : PrototypeCornerRoutine.FarPostOutswinger;
+            if (aerialAdvantage < -5f)
+                return draw < 0.55f
+                    ? PrototypeCornerRoutine.LowCutback
+                    : PrototypeCornerRoutine.PenaltySpotDelivery;
+            if (draw < 0.28f)
+                return PrototypeCornerRoutine.NearPostInswinger;
+            if (draw < 0.52f)
+                return PrototypeCornerRoutine.FarPostOutswinger;
+            if (draw < 0.78f)
+                return PrototypeCornerRoutine.PenaltySpotDelivery;
+            return PrototypeCornerRoutine.LowCutback;
+        }
+
+        private void PrepareCornerRoutine(
+            List<PrototypeFootballerAgent> team,
+            List<PrototypeFootballerAgent> opponents,
+            PrototypeFootballerAgent taker,
+            Vector3 cornerPosition,
+            int attackDirection,
+            PrototypeCornerRoutine routine,
+            out PrototypeFootballerAgent shortOutlet)
+        {
+            HashSet<PrototypeFootballerAgent> assigned =
+                new HashSet<PrototypeFootballerAgent>();
+            shortOutlet = FindBestRestartOutlet(
+                team, opponents, taker, cornerPosition, 5f, 14f);
+            if (shortOutlet != null)
+                assigned.Add(shortOutlet);
+
+            float side = Mathf.Sign(cornerPosition.x);
+            if (Mathf.Abs(side) < 0.01f)
+                side = 1f;
+            float goalZ = attackDirection * GoalLineZ;
+            Vector3 nearPost = new Vector3(
+                side * 4.4f, 0f, goalZ - attackDirection * 7.0f);
+            Vector3 farPost = new Vector3(
+                -side * 4.4f, 0f, goalZ - attackDirection * 5.4f);
+            Vector3 penaltySpot = new Vector3(
+                0f, 0f, goalZ - attackDirection * 11.5f);
+            Vector3 cutbackEdge = new Vector3(
+                -side * 5.2f, 0f, goalZ - attackDirection * 18.5f);
+
+            PrototypeFootballerAgent nearRunner =
+                FindBestCornerRunner(team, assigned, nearPost);
+            PrototypeFootballerAgent farRunner =
+                FindBestCornerRunner(team, assigned, farPost);
+            PrototypeFootballerAgent centralRunner =
+                FindBestCornerRunner(team, assigned, penaltySpot);
+            PrototypeFootballerAgent edgeRunner =
+                FindBestCornerRunner(team, assigned, cutbackEdge);
+
+            SetCornerRunner(nearRunner,
+                routine == PrototypeCornerRoutine.NearPostInswinger
+                    ? nearPost + Vector3.forward * (attackDirection * 1.2f) : nearPost,
+                attackDirection);
+            SetCornerRunner(farRunner, farPost, attackDirection);
+            SetCornerRunner(centralRunner, penaltySpot, attackDirection);
+            SetCornerRunner(edgeRunner, cutbackEdge, attackDirection);
+            if (shortOutlet != null)
+            {
+                Vector3 shortTarget = cornerPosition +
+                    new Vector3(-side * 8.0f, 0f, attackDirection * 5.2f);
+                SetCornerRunner(shortOutlet, shortTarget, attackDirection);
+            }
+
+            // Preserve a small rest-defence structure outside the penalty area:
+            // a holding midfielder stays central and another player protects the
+            // opposite channel against a first-pass counterattack.
+            int restDefence = 0;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || player == taker ||
+                    player.Role == PrototypePlayerRole.Goalkeeper ||
+                    assigned.Contains(player) || IsPlayerSentOff(player))
+                    continue;
+                if (player.Role == PrototypePlayerRole.DefensiveMidfielder ||
+                    player.Role == PrototypePlayerRole.CentralMidfielder)
+                {
+                    Vector3 restTarget = new Vector3(
+                        restDefence == 0 ? -side * 9f : side * 10f,
+                        0f, goalZ - attackDirection * 24f);
+                    SetCornerRunner(player, restTarget, attackDirection);
+                    restDefence++;
+                    if (restDefence >= 2)
+                        break;
+                }
+            }
+
+            Debug.Log("[TF3D][SET-PIECE] Corner routine=" + routine +
+                "; near=" + (nearRunner != null ? nearRunner.ShirtNumber : -1) +
+                "; far=" + (farRunner != null ? farRunner.ShirtNumber : -1) +
+                "; penalty=" + (centralRunner != null ? centralRunner.ShirtNumber : -1) +
+                "; edge=" + (edgeRunner != null ? edgeRunner.ShirtNumber : -1) +
+                "; short=" + (shortOutlet != null ? shortOutlet.ShirtNumber : -1) + ".");
+        }
+
         private IEnumerator ExecuteOutOfPlayRestart(
             OutOfPlayRestartType restartType, bool restartHome, Vector3 restartPosition)
         {
             yield return new WaitForSeconds(0.55f);
 
             List<PrototypeFootballerAgent> team = restartHome ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> opponents = restartHome ? awayTeam : homeTeam;
             if (team == null || team.Count == 0 || ball == null || ballBody == null)
             {
                 deadBallRestartInProgress = false;
@@ -5879,12 +6125,35 @@ namespace TacticForge.Unity3D
             if (taker == null)
                 taker = FindNearestPlayer(team, restartPosition);
 
+            PrototypeCornerRoutine cornerRoutine =
+                restartType == OutOfPlayRestartType.CornerKick
+                    ? SelectCornerRoutine(team, opponents, taker, restartPosition)
+                    : PrototypeCornerRoutine.PenaltySpotDelivery;
+            PrototypeFootballerAgent shortOutlet = null;
+            if (restartType == OutOfPlayRestartType.CornerKick)
+                PrepareCornerRoutine(
+                    team, opponents, taker, restartPosition,
+                    attackDirection, cornerRoutine, out shortOutlet);
+
+            PrototypeFootballerAgent throwReceiver = restartType ==
+                OutOfPlayRestartType.ThrowIn
+                    ? FindBestRestartOutlet(
+                        team, opponents, taker, restartPosition, 4f, 16f)
+                    : null;
+            PrototypeFootballerAgent goalKickReceiver = restartType ==
+                OutOfPlayRestartType.GoalKick
+                    ? FindBestRestartOutlet(
+                        team, opponents, taker, restartPosition, 7f, 25f)
+                    : null;
+
             Vector3 aimDirection;
             Vector3 takerPosition;
             if (restartType == OutOfPlayRestartType.ThrowIn)
             {
-                aimDirection = new Vector3(
-                    -Mathf.Sign(restartPosition.x) * 0.22f, 0f, attackDirection).normalized;
+                aimDirection = throwReceiver != null
+                    ? (throwReceiver.transform.position - restartPosition).normalized
+                    : new Vector3(
+                        -Mathf.Sign(restartPosition.x) * 0.22f, 0f, attackDirection).normalized;
                 takerPosition = restartPosition -
                     Vector3.right * Mathf.Sign(restartPosition.x) * 0.45f;
             }
@@ -5896,9 +6165,11 @@ namespace TacticForge.Unity3D
             }
             else
             {
-                aimDirection = new Vector3(
-                    Mathf.Clamp(-taker.transform.position.x * 0.025f, -0.22f, 0.22f),
-                    0f, attackDirection).normalized;
+                aimDirection = goalKickReceiver != null
+                    ? (goalKickReceiver.transform.position - restartPosition).normalized
+                    : new Vector3(
+                        Mathf.Clamp(-taker.transform.position.x * 0.025f, -0.22f, 0.22f),
+                        0f, attackDirection).normalized;
                 takerPosition = restartPosition - aimDirection * 0.48f;
             }
 
@@ -5914,8 +6185,6 @@ namespace TacticForge.Unity3D
 
             if (restartType == OutOfPlayRestartType.ThrowIn)
             {
-                // Both arms rise behind the head; the ball is released from hand
-                // height with a real Rigidbody trajectory, not a scripted teleport.
                 taker.BeginThrowInPose(aimDirection, 0.72f);
                 yield return new WaitForSeconds(0.48f);
                 Vector3 handRelease = new Vector3(
@@ -5924,7 +6193,21 @@ namespace TacticForge.Unity3D
                     taker.transform.position.z);
                 ball.position = handRelease;
                 SetBallKinematic(false);
-                ballBody.linearVelocity = aimDirection * 7.4f + Vector3.up * 4.65f;
+                if (throwReceiver != null)
+                {
+                    Vector3 target = throwReceiver.transform.position +
+                        throwReceiver.CurrentVelocity * 0.18f + Vector3.up * 1.2f;
+                    Vector3 launch = SolveBallLaunchVelocity(
+                        handRelease, target, 0.62f, 16f);
+                    ballBody.linearVelocity = Vector3.ClampMagnitude(
+                        launch, 16f);
+                    lastActionLabel = "SHORT THROW-IN — TARGETED";
+                }
+                else
+                {
+                    ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;
+                    lastActionLabel = "LONG THROW-IN — BOX DELIVERY";
+                }
             }
             else
             {
@@ -5948,15 +6231,82 @@ namespace TacticForge.Unity3D
                     kickStart = taker.KickBallWorldPosition;
 
                 ball.position = kickStart;
-                Vector3 target = kickStart + aimDirection *
-                    (restartType == OutOfPlayRestartType.CornerKick ? 24f : 32f) +
-                    Vector3.up * (restartType == OutOfPlayRestartType.CornerKick ? 5.5f : 2.4f);
+                Vector3 target;
+                float flightTime;
+                float maximumSpeed;
+                if (restartType == OutOfPlayRestartType.CornerKick &&
+                    cornerRoutine == PrototypeCornerRoutine.ShortCorner &&
+                    shortOutlet != null)
+                {
+                    target = shortOutlet.transform.position +
+                        shortOutlet.CurrentVelocity * 0.18f + Vector3.up * 0.95f;
+                    flightTime = 0.62f;
+                    maximumSpeed = 18f;
+                    lastActionLabel = "SHORT CORNER — QUICK PASS";
+                }
+                else if (restartType == OutOfPlayRestartType.CornerKick)
+                {
+                    float cornerSide = Mathf.Sign(restartPosition.x);
+                    float goalZ = attackDirection * GoalLineZ;
+                    switch (cornerRoutine)
+                    {
+                        case PrototypeCornerRoutine.NearPostInswinger:
+                            target = new Vector3(
+                                cornerSide * 4.0f, 2.15f,
+                                goalZ - attackDirection * 6.0f);
+                            flightTime = 1.10f;
+                            maximumSpeed = 25f;
+                            lastActionLabel = "CORNER — NEAR POST INSWINGER";
+                            break;
+                        case PrototypeCornerRoutine.FarPostOutswinger:
+                            target = new Vector3(
+                                -cornerSide * 4.5f, 2.40f,
+                                goalZ - attackDirection * 4.4f);
+                            flightTime = 1.32f;
+                            maximumSpeed = 25f;
+                            lastActionLabel = "CORNER — FAR POST OUTSWINGER";
+                            break;
+                        case PrototypeCornerRoutine.LowCutback:
+                            target = new Vector3(
+                                -cornerSide * 3.2f, 0.82f,
+                                goalZ - attackDirection * 15.4f);
+                            flightTime = 0.88f;
+                            maximumSpeed = 24f;
+                            lastActionLabel = "CORNER — LOW CUTBACK";
+                            break;
+                        default:
+                            target = new Vector3(
+                                0f, 2.05f, goalZ - attackDirection * 10.8f);
+                            flightTime = 1.18f;
+                            maximumSpeed = 25f;
+                            lastActionLabel = "CORNER — PENALTY SPOT DELIVERY";
+                            break;
+                    }
+                }
+                else if (restartType == OutOfPlayRestartType.GoalKick &&
+                    goalKickReceiver != null)
+                {
+                    target = goalKickReceiver.transform.position +
+                        goalKickReceiver.CurrentVelocity * 0.20f + Vector3.up * 0.85f;
+                    flightTime = 0.82f;
+                    maximumSpeed = 21f;
+                    lastActionLabel = "GOAL KICK — SHORT BUILD-UP";
+                }
+                else
+                {
+                    target = new Vector3(
+                        Random.Range(-11f, 11f), 2.8f, attackDirection * 12f);
+                    flightTime = 2.15f;
+                    maximumSpeed = 28f;
+                    lastActionLabel = "GOAL KICK — LONG DISTRIBUTION";
+                }
+
                 Vector3 launchVelocity = SolveBallLaunchVelocity(
-                    kickStart, target, 1.55f, 30f);
+                    kickStart, target, flightTime, maximumSpeed);
                 SetBallKinematic(false);
                 ballBody.linearVelocity = launchVelocity;
                 ApplyBootStrikeSpin(
-                    foot, aimDirection, launchVelocity.magnitude,
+                    foot, target - kickStart, launchVelocity.magnitude,
                     taker.PassingRating / 100f, false);
             }
 
@@ -5968,10 +6318,15 @@ namespace TacticForge.Unity3D
             looseBall = true;
             looseBallStartedAt = Time.time;
             deadBallRestartInProgress = false;
-            lastActionLabel = restartType == OutOfPlayRestartType.ThrowIn
-                ? "THROW-IN — BALL LIVE"
-                : restartType == OutOfPlayRestartType.CornerKick
-                    ? "CORNER KICK — BALL LIVE" : "GOAL KICK — BALL LIVE";
+            if (restartType == OutOfPlayRestartType.ThrowIn &&
+                throwReceiver == null)
+                lastActionLabel = "LONG THROW-IN — BALL LIVE";
+            else if (restartType == OutOfPlayRestartType.ThrowIn)
+                lastActionLabel = "SHORT THROW-IN — BALL LIVE";
+            else if (restartType == OutOfPlayRestartType.GoalKick)
+                lastActionLabel = goalKickReceiver != null
+                    ? "GOAL KICK — SHORT BUILD-UP"
+                    : "GOAL KICK — LONG DISTRIBUTION";
             nextTacticalDecisionTime = Time.time + 0.05f;
             UpdateTacticalMovement();
         }
