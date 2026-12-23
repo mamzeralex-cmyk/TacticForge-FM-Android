@@ -222,8 +222,9 @@ require("enum PrototypeAttackPattern" in engine and
         "WallPassInitiatorId" in engine and
         "WallPassLinkId" in engine and
         "Start a timed wall pass" in engine and
-        "Return the one-two into the runner's path" in engine,
-        "one-two wall pass has an assigned pair and first/return pass decisions")
+        "Return the one-two into the runner's path" in engine and
+        "Show diagonally as the wall-pass link player" in engine,
+        "one-two wall pass has an assigned pair, support movement and first/return pass decisions")
 
 require("PredictedLaneRisk(" in engine and
         "opponents[i].Position +\n                    opponents[i].Velocity" in engine and
@@ -235,8 +236,9 @@ require("EvaluateExpectedThreat(" in engine and
         "EstimateContinuationValue(" in engine and
         "EstimateExpectedGoalValue(" in engine and
         "threatGain * 20f" in engine and
-        "continuationValue * 0.62f" in engine,
-        "xT, xG heuristic and short continuation search influence pass/shot choice")
+        "continuationValue * 0.62f" in engine and
+        "carryContinuation * 0.45f" in engine,
+        "xT, xG heuristic and short continuation search influence pass/carry/shot choice")
 
 require("enum PrototypeAttackingPlayerStyle" in engine and
         all(value in engine for value in (
