@@ -3051,7 +3051,8 @@ namespace TacticForge.Unity3D
             string clock = minutes.ToString("00") + ":" + seconds.ToString("00");
             GUI.Label(new Rect(left + 12f, top + 5f, panelWidth * 0.28f, panelHeight - 10f),
                 "TFM", hudClockStyle);
-            GUI.Label(new Rect(left + panelWidth * 0.30f, top + 7f, panelWidth * 0.47f, panelHeight - 12f),
+            GUI.Label(new Rect(left + panelWidth * 0.30f, top + 6f,
+                panelWidth * 0.47f, panelHeight * 0.53f),
                 "BLUE  " + homeScore + " - " + awayScore + "  RED", hudBoxStyle);
             GUI.Label(new Rect(left + panelWidth * 0.80f, top + 8f, panelWidth * 0.18f, panelHeight - 12f),
                 clock, hudTextStyle);
