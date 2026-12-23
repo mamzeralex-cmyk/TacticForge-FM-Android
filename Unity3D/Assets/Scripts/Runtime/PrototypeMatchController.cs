@@ -6575,6 +6575,7 @@ namespace TacticForge.Unity3D
                     taker.PassingRating / 100f, false);
             }
 
+            ClearOffsideSnapshot();
             lastTouchHomeTeam = restartHome;
             homePossession = restartHome;
             passInProgress = false;
@@ -6876,6 +6877,15 @@ namespace TacticForge.Unity3D
             bool headerShot = action == PrototypeAerialAction.HeaderShot;
             bool keeperClaim = action == PrototypeAerialAction.GoalkeeperClaim;
             bool keeperPunch = action == PrototypeAerialAction.GoalkeeperPunch;
+
+            if (!keeperClaim && CheckOffsideInterference(winner, ball.position))
+            {
+                winner.CancelAerialAction();
+                if (opponent != null)
+                    opponent.CancelAerialAction();
+                aerialResolutionInProgress = false;
+                yield break;
+            }
             if (headerShot)
             {
                 targetPoint = new Vector3(
@@ -6912,6 +6922,7 @@ namespace TacticForge.Unity3D
                     looseBall = false;
                     looseBallStartedAt = -1f;
                     ball.position = BallPositionFor(winner);
+                    ClearOffsideSnapshot();
                     lastActionLabel = "GOALKEEPER CLAIM — HIGH BALL";
                 }
                 else
@@ -6962,6 +6973,9 @@ namespace TacticForge.Unity3D
 
             if (!keeperClaim)
             {
+                // A header or goalkeeper punch is a new deliberate touch and
+                // establishes the offside line for the receiving team.
+                CaptureOffsideSnapshot(winner.IsHome, winner);
                 SetBallKinematic(false);
                 float flightTime = headerShot ? 0.72f :
                     keeperPunch ? 1.05f :
@@ -7112,6 +7126,13 @@ namespace TacticForge.Unity3D
             float controlRadius = ballSpeed < 0.65f ? 1.55f : 1.15f;
             if (winnerDistance > controlRadius || ball.position.y > 1.45f)
                 return;
+
+            if (CheckOffsideInterference(winner, ball.position))
+                return;
+
+            if (offsideSnapshotValid &&
+                winner.IsHome != offsideSnapshotHomeAttack)
+                ClearOffsideSnapshot();
 
             SetBallKinematic(true);
             ballOwner = winner;
