@@ -10,6 +10,26 @@ namespace TacticForge.Unity3D
         Right
     }
 
+    public enum PrototypeChallengeType
+    {
+        Contain,
+        PokeTackle,
+        StandingBlock,
+        ShoulderDuel,
+        SlideTackle,
+        ShotBlock
+    }
+
+    public enum PrototypeAerialAction
+    {
+        HeaderPass,
+        HeaderClearance,
+        HeaderShot,
+        FlickOn,
+        GoalkeeperClaim,
+        GoalkeeperPunch
+    }
+
     /// <summary>
     /// Builds a lightweight, self-contained 3D football broadcast prototype at runtime.
     /// Geometry is procedural so the first APK does not depend on licensed third-party assets.
@@ -47,6 +67,8 @@ namespace TacticForge.Unity3D
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
+        private readonly List<PrototypeFootballerAgent> homeBench = new List<PrototypeFootballerAgent>();
+        private readonly List<PrototypeFootballerAgent> awayBench = new List<PrototypeFootballerAgent>();
         private readonly List<Vector3> pitchMarkingVertices = new List<Vector3>();
         private readonly List<int> pitchMarkingTriangles = new List<int>();
 
@@ -110,6 +132,26 @@ namespace TacticForge.Unity3D
         private int awayScore;
         private float nextPassTime;
         private float nextTackleEvaluationTime;
+        private float nextAerialAttemptTime;
+        private bool aerialResolutionInProgress;
+        private bool advantageActive;
+        private bool advantageHomeTeam;
+        private float advantageStartedAt;
+        private Vector3 advantageRestartPosition;
+        private PrototypeFootballerAgent advantageOffender;
+        private PrototypeFootballerAgent advantageFouledPlayer;
+        private bool advantageStraightRed;
+        private bool advantageCaution;
+        private readonly HashSet<int> offsideAtLastKick =
+            new HashSet<int>();
+        private bool offsideSnapshotValid;
+        private bool offsideSnapshotHomeAttack;
+        private PrototypeFootballerAgent lastOffsideKicker;
+        private float offsideSnapshotTime;
+        private int homeSubstitutionsUsed;
+        private int awaySubstitutionsUsed;
+        private const int MaximumSubstitutionsPerTeam = 5;
+        private float nextAutomaticSubstitutionTime = 60f;
         private const float TacticalDecisionInterval = 0.25f;
         private static readonly float[] MatchSpeedMultipliers =
             { 1f, 1.5f, 2f, 3f };
