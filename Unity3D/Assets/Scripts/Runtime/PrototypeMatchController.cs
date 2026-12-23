@@ -3815,6 +3815,198 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private void ClearOffsideSnapshot()
+        {
+            offsideAtLastKick.Clear();
+            offsideSnapshotValid = false;
+            lastOffsideKicker = null;
+            offsideSnapshotTime = -1f;
+        }
+
+        private void CaptureOffsideSnapshot(bool attackingHomeTeam)
+        {
+            List<PrototypeFootballerAgent> attackers =
+                attackingHomeTeam ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> defenders =
+                attackingHomeTeam ? awayTeam : homeTeam;
+            int direction = attackingHomeTeam ? 1 : -1;
+            float ballProgress = direction * ball.position.z;
+            float highestDefender = float.NegativeInfinity;
+            float secondHighestDefender = float.NegativeInfinity;
+
+            for (int i = 0; i < defenders.Count; i++)
+            {
+                PrototypeFootballerAgent defender = defenders[i];
+                if (IsPlayerSentOff(defender))
+                    continue;
+                float progress = direction * defender.transform.position.z;
+                if (progress > highestDefender)
+                {
+                    secondHighestDefender = highestDefender;
+                    highestDefender = progress;
+                }
+                else if (progress > secondHighestDefender)
+                {
+                    secondHighestDefender = progress;
+                }
+            }
+
+            if (float.IsNegativeInfinity(secondHighestDefender))
+                secondHighestDefender = GoalLineZ;
+
+            float offsideLine = Mathf.Max(ballProgress, secondHighestDefender);
+            offsideAtLastKick.Clear();
+            for (int i = 0; i < attackers.Count; i++)
+            {
+                PrototypeFootballerAgent attacker = attackers[i];
+                if (IsPlayerSentOff(attacker) ||
+                    attacker.Role == PrototypePlayerRole.Goalkeeper)
+                    continue;
+
+                float attackerProgress = direction * attacker.transform.position.z;
+                if (attackerProgress > offsideLine + 0.10f)
+                    offsideAtLastKick.Add(attacker.ShirtNumber);
+            }
+
+            offsideSnapshotHomeAttack = attackingHomeTeam;
+            offsideSnapshotValid = true;
+            offsideSnapshotTime = Time.time;
+            lastOffsideKicker = ballOwner;
+            Debug.Log("[TF3D][OFFSIDE] Snapshot at kick: " +
+                (attackingHomeTeam ? "HOME" : "AWAY") +
+                ", line=" + offsideLine.ToString("0.0") +
+                "m, attackers beyond line=" + offsideAtLastKick.Count + ".");
+        }
+
+        private bool CheckOffsideInterference(
+            PrototypeFootballerAgent player, Vector3 interferencePoint)
+        {
+            if (!offsideSnapshotValid || player == null ||
+                player.IsHome != offsideSnapshotHomeAttack ||
+                !offsideAtLastKick.Contains(player.ShirtNumber))
+                return false;
+
+            // The position alone is not an offence. The whistle is issued only
+            // when the player actually attempts to play/touch the ball, challenges
+            // an opponent for it, or gains an advantage from the deflection.
+            BeginOffsideRestart(player, interferencePoint);
+            return true;
+        }
+
+        private void BeginOffsideRestart(
+            PrototypeFootballerAgent offendingPlayer,
+            Vector3 offencePosition)
+        {
+            if (offendingPlayer == null)
+                return;
+
+            bool restartHome = !offendingPlayer.IsHome;
+            int attackDirection = restartHome ? 1 : -1;
+            Vector3 restartPosition = new Vector3(
+                Mathf.Clamp(offencePosition.x, -30f, 30f),
+                0f,
+                Mathf.Clamp(offencePosition.z, -49f, 49f));
+
+            ClearOffsideSnapshot();
+            TryMakeAutomaticSubstitutions();
+            StopAllCoroutines();
+            challengeResolutionInProgress = false;
+            aerialResolutionInProgress = false;
+            passInProgress = false;
+            ballOwner = null;
+            intendedReceiver = null;
+            ballCarrierDribbleActive = false;
+            shotInProgress = false;
+            goalAwardedForCurrentShot = false;
+            shotGoalkeeperContact = false;
+            shotGoalkeeperCaught = false;
+            shotDefenderBlocked = false;
+            looseBall = false;
+            looseBallStartedAt = -1f;
+            homePossession = restartHome;
+            lastTouchHomeTeam = !restartHome;
+            deadBallRestartInProgress = true;
+
+            if (ballBody != null)
+            {
+                SetBallKinematic(true);
+                ball.position = restartPosition + Vector3.up * BallRadius;
+            }
+
+            string card = ApplyPendingAdvantageDiscipline();
+            lastActionLabel = string.IsNullOrEmpty(card)
+                ? "OFFSIDE — INDIRECT FREE KICK"
+                : card + " — OFFSIDE INDIRECT FREE KICK";
+            Debug.Log("[TF3D][OFFSIDE] Active offside by " +
+                (offendingPlayer.IsHome ? "HOME" : "AWAY") +
+                " #" + offendingPlayer.ShirtNumber +
+                "; indirect free kick at " + restartPosition + ".");
+            StartCoroutine(ExecuteOffsideRestart(
+                restartHome, restartPosition, attackDirection));
+        }
+
+        private IEnumerator ExecuteOffsideRestart(
+            bool restartHome, Vector3 restartPosition, int attackDirection)
+        {
+            yield return new WaitForSeconds(0.42f);
+            List<PrototypeFootballerAgent> team =
+                restartHome ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> opponents =
+                restartHome ? awayTeam : homeTeam;
+            PrototypeFootballerAgent taker =
+                FindBestSetPieceTaker(team, false);
+            if (taker == null || ball == null || ballBody == null)
+            {
+                deadBallRestartInProgress = false;
+                yield break;
+            }
+
+            Vector3 kickStart = restartPosition + Vector3.up * BallRadius;
+            PrototypeFootballerAgent receiver = FindBestRestartOutlet(
+                team, opponents, taker, restartPosition, 4.5f, 18f);
+            Vector3 target = receiver != null
+                ? receiver.transform.position + receiver.CurrentVelocity * 0.15f
+                : restartPosition + Vector3.forward * (attackDirection * 9f);
+            target.y = BallRadius;
+
+            taker.SetTarget(taker.transform.position);
+            taker.PrepareForKick(target - taker.transform.position);
+            ball.position = kickStart;
+            bool kickStarted = taker.BeginKick(
+                taker.SelectKickFoot(kickStart), kickStart, 0.62f, 0.55f, 0.56f);
+            float wait = 0f;
+            while (kickStarted && !taker.KickContactTriggered && wait < 0.95f)
+            {
+                ball.position = taker.KickBallWorldPosition;
+                wait += Time.deltaTime;
+                yield return null;
+            }
+            if (kickStarted && !taker.KickContactTriggered)
+                taker.CancelKick();
+            else if (kickStarted)
+                kickStart = taker.KickBallWorldPosition;
+
+            ball.position = kickStart;
+            Vector3 launch = SolveBallLaunchVelocity(
+                kickStart, target, 0.70f, 18f);
+            SetBallKinematic(false);
+            ballBody.linearVelocity = launch;
+            ApplyBootStrikeSpin(
+                taker.SelectKickFoot(kickStart), target - kickStart,
+                launch.magnitude, taker.PassingRating / 100f, false);
+            ClearOffsideSnapshot();
+            lastTouchHomeTeam = restartHome;
+            homePossession = restartHome;
+            ballOwner = null;
+            intendedReceiver = null;
+            looseBall = true;
+            looseBallStartedAt = Time.time;
+            deadBallRestartInProgress = false;
+            lastActionLabel = "OFFSIDE INDIRECT FREE KICK — BALL LIVE";
+            nextTacticalDecisionTime = Time.time + 0.05f;
+            UpdateTacticalMovement();
+        }
+
         private static float EstimateDecisionArrivalTime(
             PrototypeDecisionPlayer player, Vector3 target)
         {
