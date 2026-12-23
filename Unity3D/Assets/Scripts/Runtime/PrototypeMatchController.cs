@@ -4993,6 +4993,7 @@ namespace TacticForge.Unity3D
             goalAwardedForCurrentShot = false;
             shotGoalkeeperContact = false;
             shotGoalkeeperCaught = false;
+            shotDefenderBlocked = false;
             looseBall = false;
             looseBallStartedAt = -1f;
             homePossession = restartHome;
@@ -5825,6 +5826,8 @@ namespace TacticForge.Unity3D
             shotInProgress = false;
             goalAwardedForCurrentShot = false;
             shotGoalkeeperContact = false;
+            shotGoalkeeperCaught = false;
+            shotDefenderBlocked = false;
             looseBall = false;
             looseBallStartedAt = -1f;
             deadBallRestartInProgress = true;
