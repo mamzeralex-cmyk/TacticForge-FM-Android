@@ -48,7 +48,17 @@ namespace TacticForge.Unity3D
         CutbackAttack,
         CounterAttack,
         PositionalRotation,
-        FourPlayerCombination
+        FourPlayerCombination,
+        WallPass
+    }
+
+    public enum PrototypeAttackPhase
+    {
+        BuildUp = 0,
+        Progression = 1,
+        FinalThird = 2,
+        BoxEntry = 3,
+        ChanceCreation = 4
     }
 
     [Serializable]
@@ -59,10 +69,20 @@ namespace TacticForge.Unity3D
         public Vector3 Position;
         public Vector3 HomePosition;
         public Vector3 Velocity;
+        public Vector3 FacingDirection;
         public Vector3 MovementTarget;
         public bool HasMovementTarget;
+        public bool HasBall;
         public bool IsGoalkeeper;
         public bool IsOnside;
+        public int PreferredFoot;
+        [Range(0f, 100f)] public float FirstTouch;
+        [Range(0f, 100f)] public float WeakFootQuality;
+        [Range(0f, 100f)] public float DribbleTendency;
+        [Range(0f, 100f)] public float ThroughPassTendency;
+        [Range(0f, 100f)] public float ShootingTendency;
+        [Range(0f, 100f)] public float CrossingTendency;
+        [Range(0f, 100f)] public float OffBallMovementTendency;
 
         // Ratings use a 0-100 scale. The integration layer should populate
         // these from the player's attributes rather than using random values.
@@ -103,6 +123,23 @@ namespace TacticForge.Unity3D
         public Vector3 CoverShadowTarget;
         public int CoverShadowThreatId;
         public bool IsCounterAttack;
+        public PrototypeAttackPhase Phase;
+        public int NearPostRunnerId;
+        public int PenaltySpotRunnerId;
+        public int CutbackEdgeRunnerId;
+        public int ReboundRunnerId;
+        public int SecondBallRunnerId;
+        public int WallPassInitiatorId;
+        public int WallPassLinkId;
+        public PrototypeFootballAction PredictedCarrierAction;
+        public int PredictedReceiverId;
+        public Vector3 PredictedReceivePosition;
+        public float PredictedActionConfidence;
+        [Range(0f, 1f)] public float WidthInstruction;
+        [Range(0f, 1f)] public float DirectnessInstruction;
+        [Range(0f, 1f)] public float TempoInstruction;
+        [Range(0f, 1f)] public float DribbleFreedomInstruction;
+        [Range(0f, 1f)] public float CrossingInstruction;
     }
 
     [Serializable]
@@ -451,10 +488,14 @@ namespace TacticForge.Unity3D
                     leftPost - self.Position, rightPost - self.Position);
                 float anglePenalty = Mathf.Max(0f, 18f - visibleGoalAngle) * 0.95f;
 
+                float expectedGoalValue = EstimateExpectedGoalValue(
+                    self, goalDistance, visibleGoalAngle, shotLaneRisk);
                 float shotScore = 48f +
                     Skill(self.Shooting) * 0.34f +
+                    Skill(self.ShootingTendency) * 0.06f +
                     Skill(self.Composure) * 0.10f +
                     Skill(self.Decisions) * 0.08f +
+                    expectedGoalValue * 24f +
                     targetQuality -
                     goalDistance * 1.15f -
                     shotLaneRisk * 2.1f -
@@ -521,8 +562,18 @@ namespace TacticForge.Unity3D
 
                     float triangleBonus = EvaluateTrianglePassOption(
                         self.Position, receivePoint, teammates, receiver.PlayerId);
+                    float threatGain = EvaluateExpectedThreat(
+                        receivePoint, context.OpponentGoalPosition) -
+                        EvaluateExpectedThreat(self.Position, context.OpponentGoalPosition);
+                    float continuationValue = EstimateContinuationValue(
+                        context, receiver, receivePoint);
                     float passScore = 42f +
-                        Mathf.Clamp(forwardProgress, -12f, 22f) * 0.82f +
+                        Mathf.Clamp(forwardProgress, -12f, 22f) *
+                            (0.82f + Skill(teamPlan.DirectnessInstruction) * 0.20f) +
+                        threatGain * 20f +
+                        continuationValue * 0.62f +
+                        Skill(receiver.FirstTouch) * 0.025f +
+                        Skill(self.ThroughPassTendency) * 0.035f +
                         Mathf.Clamp(receiverSpace, 0f, 12f) * 1.10f +
                         controlAdvantage * 7.5f +
                         Skill(self.Passing) * 0.13f +
@@ -617,6 +668,22 @@ namespace TacticForge.Unity3D
                         passScore += 8f + Skill(self.Decisions) * 0.04f;
                     }
 
+                    if (teamPlan.WallPassInitiatorId == self.PlayerId &&
+                        receiver.PlayerId == teamPlan.WallPassLinkId)
+                    {
+                        passScore += 17f + Skill(self.OffBallMovementTendency) * 0.035f;
+                        passAction = PrototypeFootballAction.Pass;
+                        passReason = "Start a timed wall pass";
+                    }
+                    else if (teamPlan.WallPassLinkId == self.PlayerId &&
+                        receiver.PlayerId == teamPlan.WallPassInitiatorId &&
+                        forwardProgress > 1f && laneRisk < 3.2f)
+                    {
+                        passScore += 25f + Skill(self.Vision) * 0.06f;
+                        passAction = PrototypeFootballAction.ThroughPass;
+                        passReason = "Return the one-two into the runner's path";
+                    }
+
                     Consider(ref best, ref bestScore, passAction,
                         receiver.PlayerId, receivePoint, passScore, passReason);
                 }
@@ -634,7 +701,9 @@ namespace TacticForge.Unity3D
                 float crossRisk = LaneRisk(self.Position, boxTarget, context.Opponents, 2.4f);
                 float crossScore = 49f +
                     Skill(self.Passing) * 0.20f +
-                    Skill(self.Vision) * 0.13f -
+                    Skill(self.Vision) * 0.13f +
+                    Skill(self.CrossingTendency) * 0.055f +
+                    Skill(teamPlan.CrossingInstruction) * 8f -
                     crossRisk * 2.0f -
                     distanceToGoalLine * 0.32f;
 
@@ -661,7 +730,12 @@ namespace TacticForge.Unity3D
             {
                 Vector3 target = dribbleTargets[i];
                 float laneSpace = NearestOpponentDistance(context.Opponents, target);
-                float laneRisk = LaneRisk(self.Position, target, context.Opponents, 2.5f);
+                float predictionHorizon = Mathf.Clamp(
+                    0.20f + FlatDistance(self.Position, target) / 18f,
+                    0.20f, 0.70f);
+                float laneRisk = PredictedLaneRisk(
+                    self.Position, target, context.Opponents,
+                    predictionHorizon, 2.5f);
                 if (laneSpace < 3.2f || laneRisk > 3.0f)
                     continue;
 
@@ -675,8 +749,14 @@ namespace TacticForge.Unity3D
                     Mathf.Clamp(forwardProgress, 0f, 14f) * 0.58f;
                 float openLaneBonus = Mathf.Clamp(laneSpace - 3.2f, 0f, 8f) * 0.35f;
 
+                float threatGain = EvaluateExpectedThreat(
+                    target, context.OpponentGoalPosition) -
+                    EvaluateExpectedThreat(self.Position, context.OpponentGoalPosition);
                 float dribbleScore = 39f +
+                    threatGain * 18f +
                     Skill(self.Dribbling) * 0.27f +
+                    Skill(self.DribbleTendency) * 0.045f +
+                    Skill(teamPlan.DribbleFreedomInstruction) * 5f +
                     Skill(self.Pace) * 0.10f +
                     Skill(self.Decisions) * 0.07f +
                     Mathf.Clamp(laneSpace, 0f, 10f) * 1.0f +
@@ -1191,6 +1271,124 @@ namespace TacticForge.Unity3D
             return ClampPitch(new Vector3(targetX, 0f, targetZ));
         }
 
+        private static float EvaluateExpectedThreat(
+            Vector3 position, Vector3 opponentGoal)
+        {
+            float goalDistance = FlatDistance(position, opponentGoal);
+            float depth = Mathf.Clamp01((52.5f - goalDistance) / 46f);
+            float centrality = 1f - Mathf.Clamp01(Mathf.Abs(position.x) / 34f);
+            return Mathf.Clamp01(
+                Mathf.Pow(depth, 1.55f) * (0.66f + centrality * 0.34f));
+        }
+
+        private static float EstimateExpectedGoalValue(
+            PrototypeDecisionPlayer shooter, float distance,
+            float visibleAngle, float laneRisk)
+        {
+            float range = Mathf.Clamp01((30f - distance) / 27f);
+            float angle = Mathf.Clamp01(visibleAngle / 62f);
+            float technical = Skill(shooter.Shooting) / 100f;
+            float composure = Skill(shooter.Composure) / 100f;
+            float blocked = Mathf.Clamp01(laneRisk / 4f);
+            return Mathf.Clamp01(
+                0.015f + Mathf.Pow(range, 1.35f) *
+                (0.10f + angle * 0.22f + technical * 0.12f +
+                 composure * 0.045f) * (1f - blocked * 0.72f));
+        }
+
+        // Two-ply utility search after a proposed pass: estimate the receiver's
+        // best immediate shot, carry or next pass. It runs only at decision time.
+        private static float EstimateContinuationValue(
+            PrototypeFootballDecisionContext context,
+            PrototypeDecisionPlayer receiver, Vector3 receivePoint)
+        {
+            float startThreat = EvaluateExpectedThreat(
+                receivePoint, context.OpponentGoalPosition);
+            float best = 0f;
+            float shotDistance = FlatDistance(
+                receivePoint, context.OpponentGoalPosition);
+            if (shotDistance <= 22f)
+            {
+                float shotLane = LaneRisk(
+                    receivePoint, context.OpponentGoalPosition,
+                    context.Opponents, 2.0f);
+                best = Mathf.Max(best,
+                    Mathf.Clamp01((22f - shotDistance) / 22f) * 5.5f -
+                    shotLane * 0.75f);
+            }
+
+            if (context.Teammates == null)
+                return Mathf.Clamp(best, 0f, 10f);
+
+            for (int i = 0; i < context.Teammates.Length; i++)
+            {
+                PrototypeDecisionPlayer outlet = context.Teammates[i];
+                if (outlet.PlayerId == receiver.PlayerId ||
+                    outlet.PlayerId == context.Self.PlayerId ||
+                    outlet.IsGoalkeeper || !outlet.IsOnside)
+                    continue;
+
+                Vector3 target = outlet.HasMovementTarget
+                    ? outlet.MovementTarget
+                    : outlet.Position + outlet.Velocity * 0.20f;
+                target = ClampPitch(target);
+                float distance = FlatDistance(receivePoint, target);
+                if (distance < 4f || distance > 30f)
+                    continue;
+
+                float laneRisk = LaneRisk(
+                    receivePoint, target, context.Opponents, 2.0f);
+                float opponentSpace = NearestOpponentDistance(
+                    context.Opponents, target);
+                float ownArrival = TimeToReach(outlet, target);
+                float opponentArrival = NearestOpponentReachTime(
+                    context.Opponents, target);
+                float controlAdvantage = Mathf.Clamp(
+                    opponentArrival - ownArrival, -1.5f, 2f);
+                float threatGain = EvaluateExpectedThreat(
+                    target, context.OpponentGoalPosition) - startThreat;
+                float score = threatGain * 24f +
+                    Mathf.Clamp(opponentSpace, 0f, 10f) * 0.30f +
+                    controlAdvantage * 1.8f -
+                    laneRisk * 1.7f - distance * 0.045f +
+                    Skill(receiver.Vision) * 0.012f;
+                best = Mathf.Max(best, score);
+            }
+
+            Vector3 forward = Vector3.forward * SafeDirection(context.AttackDirection);
+            Vector3 carryPoint = receivePoint + forward * 5.5f;
+            float carrySpace = NearestOpponentDistance(context.Opponents, carryPoint);
+            float carryRisk = LaneRisk(
+                receivePoint, carryPoint, context.Opponents, 2.4f);
+            float carryGain = EvaluateExpectedThreat(
+                carryPoint, context.OpponentGoalPosition) - startThreat;
+            best = Mathf.Max(best,
+                carryGain * 22f + Mathf.Clamp(carrySpace, 0f, 9f) * 0.28f -
+                carryRisk * 1.5f);
+
+            return Mathf.Clamp(best, 0f, 10f);
+        }
+
+        private static float PredictedLaneRisk(
+            Vector3 start, Vector3 end,
+            PrototypeDecisionPlayer[] opponents,
+            float predictionHorizon, float dangerRadius)
+        {
+            if (opponents == null)
+                return 0f;
+
+            float risk = 0f;
+            for (int i = 0; i < opponents.Length; i++)
+            {
+                Vector3 predicted = opponents[i].Position +
+                    opponents[i].Velocity * Mathf.Clamp(predictionHorizon, 0f, 0.85f);
+                float distance = DistanceToSegment(predicted, start, end);
+                if (distance < dangerRadius)
+                    risk += (dangerRadius - distance) / dangerRadius;
+            }
+            return risk;
+        }
+
         private static float EvaluateTrianglePassOption(
             Vector3 carrierPosition,
             Vector3 receiverPosition,
@@ -1377,8 +1575,10 @@ namespace TacticForge.Unity3D
             bool leftSide)
         {
             float lateralOffset = Mathf.Lerp(
-                6.5f, 9.5f,
-                Mathf.Clamp01(FlatDistance(self.Position, context.BallPosition) / 22f));
+                4.5f, 11f,
+                Mathf.Clamp01(context.TeamPlan.WidthInstruction)) *
+                Mathf.Lerp(0.86f, 1.10f,
+                    Mathf.Clamp01(FlatDistance(self.Position, context.BallPosition) / 22f));
             float depthOffset = leftSide ? 5.2f : 7.6f;
             float side = leftSide ? -1f : 1f;
 
@@ -1481,11 +1681,19 @@ namespace TacticForge.Unity3D
             Vector3 forward = towardGoal * 7.5f;
             Vector3 left = new Vector3(-towardGoal.z, 0f, towardGoal.x) * 4.5f;
 
+            // Multiple carry lanes let the AI compare straight bursts, inside/outside
+            // touches and shorter escape touches under changing defender pressure.
             return new[]
             {
                 ClampPitch(start + forward),
                 ClampPitch(start + forward + left),
-                ClampPitch(start + forward - left)
+                ClampPitch(start + forward - left),
+                ClampPitch(start + towardGoal * 5.0f + left * 1.55f),
+                ClampPitch(start + towardGoal * 5.0f - left * 1.55f),
+                ClampPitch(start + towardGoal * 9.0f + left * 0.55f),
+                ClampPitch(start + towardGoal * 9.0f - left * 0.55f),
+                ClampPitch(start + towardGoal * 3.6f - left * 1.9f),
+                ClampPitch(start + towardGoal * 3.6f + left * 1.9f)
             };
         }
 
