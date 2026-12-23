@@ -4634,7 +4634,9 @@ namespace TacticForge.Unity3D
             }
 
             bool sameTeamControlsBall =
-                ballOwner != null && ballOwner.IsHome == advantageHomeTeam;
+                (ballOwner != null && ballOwner.IsHome == advantageHomeTeam) ||
+                (passInProgress && intendedReceiver != null &&
+                 intendedReceiver.IsHome == advantageHomeTeam);
             bool opponentControlsBall =
                 ballOwner != null && ballOwner.IsHome != advantageHomeTeam;
             bool ballHasBeenRecovered = !looseBall && ballOwner != null;
@@ -4738,6 +4740,8 @@ namespace TacticForge.Unity3D
                     Mathf.Clamp(foulPosition.z, -49f, 49f));
 
             StopAllCoroutines();
+            challengeResolutionInProgress = false;
+            aerialResolutionInProgress = false;
             passInProgress = false;
             ballOwner = null;
             intendedReceiver = null;
@@ -5544,9 +5548,31 @@ namespace TacticForge.Unity3D
         private void BeginOutOfPlayRestart(
             OutOfPlayRestartType restartType, bool restartHome, Vector3 restartPosition)
         {
+            // If advantage has not materialized, recall the original foul rather
+            // than award a secondary restart for the ball leaving play.
+            if (advantageActive)
+            {
+                PrototypeFootballerAgent offender = advantageOffender;
+                PrototypeFootballerAgent fouled = advantageFouledPlayer;
+                Vector3 originalFoul = advantageRestartPosition;
+                bool straightRed = advantageStraightRed;
+                bool caution = advantageCaution;
+                float fromBehind = advantageFromBehind;
+                ClearAdvantageState();
+                if (offender != null && fouled != null)
+                {
+                    BeginFoulRestart(
+                        offender, fouled, originalFoul,
+                        straightRed, caution, fromBehind);
+                    return;
+                }
+            }
+
             // A ball that has left the pitch is dead. Cancel the in-flight action so
             // an older pass coroutine cannot reclaim possession after the restart.
             StopAllCoroutines();
+            challengeResolutionInProgress = false;
+            aerialResolutionInProgress = false;
             passInProgress = false;
             ballOwner = null;
             intendedReceiver = null;
