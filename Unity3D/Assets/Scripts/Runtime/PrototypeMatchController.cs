@@ -90,6 +90,12 @@ namespace TacticForge.Unity3D
         private float nextPassTime;
         private float nextTackleEvaluationTime;
         private const float TacticalDecisionInterval = 0.25f;
+        private static readonly float[] MatchSpeedMultipliers =
+            { 1f, 1.5f, 2f, 3f };
+        private static readonly string[] MatchSpeedLabels =
+            { "1x", "1.5x", "2x", "3x" };
+        private int selectedMatchSpeedIndex;
+        private float matchBaseFixedDeltaTime = 0.02f;
         private float nextTacticalDecisionTime;
         private Vector3 lastObservedBallPosition;
         private Vector3 observedBallVelocity;
@@ -111,6 +117,8 @@ namespace TacticForge.Unity3D
         private GUIStyle hudBoxStyle;
         private GUIStyle hudTextStyle;
         private GUIStyle hudClockStyle;
+        private GUIStyle hudSpeedButtonStyle;
+        private GUIStyle hudSpeedSelectedButtonStyle;
         private string startupError;
         private float nextPlayerVisibilityCheck;
         private int lastPlayerVisibilityCount = -1;
@@ -123,12 +131,50 @@ namespace TacticForge.Unity3D
 
         private void Awake()
         {
+            // Start every new match at normal speed and retain Unity's configured
+            // simulation timestep. It must NOT be multiplied by Time.timeScale:
+            // doing so would enlarge each physics step and reduce match fidelity.
+            matchBaseFixedDeltaTime = Time.fixedDeltaTime;
+            Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+            Time.timeScale = 1f;
+            selectedMatchSpeedIndex = 0;
+
             // Lock the runtime player to landscape before the first rendered frame.
             Screen.autorotateToPortrait = false;
             Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
+        }
+
+        private void OnDestroy()
+        {
+            // Do not leak fast-forward into another scene or a restarted match.
+            Time.timeScale = 1f;
+            if (matchBaseFixedDeltaTime > 0f)
+                Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+        }
+
+        private void SetMatchSpeed(int speedIndex)
+        {
+            int safeIndex = Mathf.Clamp(
+                speedIndex, 0, MatchSpeedMultipliers.Length - 1);
+            selectedMatchSpeedIndex = safeIndex;
+
+            // Keep the fixed timestep in GAME seconds. At 2x Unity performs
+            // twice as many 0.02s physics steps per real second, not half as
+            // many larger 0.04s steps. This preserves ball/player physics fidelity.
+            Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+            Time.timeScale = MatchSpeedMultipliers[safeIndex];
+
+            float gamePhysicsHz = 1f / Mathf.Max(0.001f, matchBaseFixedDeltaTime);
+            float realPhysicsHz = gamePhysicsHz * Time.timeScale;
+            Debug.Log("[TF3D][SPEED] Match speed=" +
+                MatchSpeedLabels[safeIndex] +
+                ", fixed timestep=" + matchBaseFixedDeltaTime.ToString("0.000") +
+                " game-seconds, physics=" + realPhysicsHz.ToString("0") +
+                " steps/real-second. AI decision interval remains " +
+                TacticalDecisionInterval.ToString("0.00") + " game-seconds.");
         }
 
         private void Start()
@@ -2640,6 +2686,22 @@ namespace TacticForge.Unity3D
                 hudTextStyle.fontSize = Mathf.Clamp(Screen.width / 76, 12, 19);
                 hudClockStyle = new GUIStyle(hudTextStyle);
                 hudClockStyle.fontSize = Mathf.Clamp(Screen.width / 48, 18, 30);
+
+                hudSpeedButtonStyle = new GUIStyle(GUI.skin.button);
+                hudSpeedButtonStyle.alignment = TextAnchor.MiddleCenter;
+                hudSpeedButtonStyle.fontSize = Mathf.Clamp(Screen.width / 64, 13, 20);
+                hudSpeedButtonStyle.fontStyle = FontStyle.Bold;
+                hudSpeedButtonStyle.normal.textColor = Color.white;
+                hudSpeedButtonStyle.hover.textColor = Color.white;
+                hudSpeedButtonStyle.active.textColor = Color.white;
+
+                hudSpeedSelectedButtonStyle = new GUIStyle(hudSpeedButtonStyle);
+                hudSpeedSelectedButtonStyle.normal.textColor =
+                    new Color(0.42f, 0.92f, 1f);
+                hudSpeedSelectedButtonStyle.hover.textColor =
+                    new Color(0.60f, 0.96f, 1f);
+                hudSpeedSelectedButtonStyle.active.textColor =
+                    new Color(0.42f, 0.92f, 1f);
             }
 
             float left = Screen.width * 0.035f;
@@ -2657,6 +2719,38 @@ namespace TacticForge.Unity3D
                 "BLUE  " + homeScore + " - " + awayScore + "  RED", hudBoxStyle);
             GUI.Label(new Rect(left + panelWidth * 0.80f, top + 8f, panelWidth * 0.18f, panelHeight - 12f),
                 clock, hudTextStyle);
+
+            // Touch-sized match speed control in the opposite HUD corner.
+            // OnGUI buttons work with both mouse input in the Editor and touch on Android.
+            float speedPanelWidth = Screen.width * 0.34f;
+            float speedPanelHeight = Mathf.Max(
+                panelHeight, Screen.height * 0.13f);
+            float speedPanelLeft = Screen.width -
+                Screen.width * 0.035f - speedPanelWidth;
+            GUI.Box(new Rect(speedPanelLeft, top, speedPanelWidth,
+                speedPanelHeight), GUIContent.none, hudBoxStyle);
+
+            float speedLabelWidth = speedPanelWidth * 0.20f;
+            GUI.Label(new Rect(speedPanelLeft + 5f, top + 4f,
+                speedLabelWidth - 8f, speedPanelHeight - 8f),
+                "SPEED", hudTextStyle);
+
+            float speedButtonsLeft = speedPanelLeft + speedLabelWidth;
+            float speedButtonsWidth = speedPanelWidth - speedLabelWidth - 6f;
+            float speedButtonWidth = speedButtonsWidth / MatchSpeedLabels.Length;
+            float speedButtonHeight = speedPanelHeight - 10f;
+            for (int i = 0; i < MatchSpeedLabels.Length; i++)
+            {
+                Rect speedButtonRect = new Rect(
+                    speedButtonsLeft + i * speedButtonWidth,
+                    top + 5f,
+                    speedButtonWidth - 2f,
+                    speedButtonHeight);
+                GUIStyle speedStyle = i == selectedMatchSpeedIndex
+                    ? hudSpeedSelectedButtonStyle : hudSpeedButtonStyle;
+                if (GUI.Button(speedButtonRect, MatchSpeedLabels[i], speedStyle))
+                    SetMatchSpeed(i);
+            }
 
             float barWidth = Screen.width * 0.34f;
             float barHeight = Screen.height * 0.052f;
