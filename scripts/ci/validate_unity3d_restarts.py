@@ -191,6 +191,12 @@ require(movement.find("UpdateTeamTacticalTargets(") < movement.find("UpdateLoose
 require("if (!deadBallRestartInProgress && Time.time >= nextTacticalDecisionTime)" in source,
         "normal tactical decisions do not overwrite restart setup")
 
+restart_scope = source[source.index("private void BeginOutOfPlayRestart("):source.index(
+    "private PrototypeFootballerAgent FindBestRestartOutlet("
+)]
+require("previousPosition" not in restart_scope and "currentPosition" not in restart_scope and
+        '" at " + restartPosition + ".");' in restart_scope,
+        "out-of-play restart logging uses only variables in the method scope")
 require("private bool TryAwardChallengeFoul(" in source and
         "BeginFoulRestart(" in source,
         "carrier challenges can produce a whistle and a direct free-kick restart")

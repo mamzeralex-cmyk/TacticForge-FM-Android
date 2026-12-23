@@ -6413,8 +6413,7 @@ namespace TacticForge.Unity3D
                 ? restartName : pendingCard + " — " + restartName;
             Debug.Log("[TF3D][RESTART] " + restartName +
                 " awarded to " + (restartHome ? "HOME" : "AWAY") +
-                " at " + restartPosition + ". Physics crossing: " +
-                previousPosition + " -> " + currentPosition + ".");
+                " at " + restartPosition + ".");
 
             StartCoroutine(ExecuteOutOfPlayRestart(
                 restartType, restartHome, restartPosition));
