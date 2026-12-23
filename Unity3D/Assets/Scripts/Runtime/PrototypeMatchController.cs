@@ -7247,7 +7247,9 @@ namespace TacticForge.Unity3D
             return position;
         }
 
-        public void Configure(Vector3 startPosition, bool isHome, int shirtNumber, float speed)
+        public void Configure(
+            Vector3 startPosition, bool isHome, int shirtNumber,
+            float speed, bool isGoalkeeper = false)
         {
             homePosition = ClampPlayablePlayerTarget(startPosition);
             targetPosition = homePosition;
@@ -7260,12 +7262,12 @@ namespace TacticForge.Unity3D
 
             // Neutral prototype keeper ratings. These are explicit inputs to the
             // decision model and can later be replaced by real squad attributes.
-            GoalkeeperReaction = shirtNumber == 1 ? 70f : 50f;
-            GoalkeeperAgility = shirtNumber == 1 ? 70f : 50f;
-            GoalkeeperHandling = shirtNumber == 1 ? 70f : 50f;
-            GoalkeeperJump = shirtNumber == 1 ? 70f : 50f;
+            GoalkeeperReaction = isGoalkeeper ? 70f : 50f;
+            GoalkeeperAgility = isGoalkeeper ? 70f : 50f;
+            GoalkeeperHandling = isGoalkeeper ? 70f : 50f;
+            GoalkeeperJump = isGoalkeeper ? 70f : 50f;
 
-            if (shirtNumber == 1)
+            if (isGoalkeeper)
             {
                 // A compact secondary hitbox extends with the dive animation so
                 // the visual goalkeeper reach also exists in the physics scene.
@@ -7288,6 +7290,14 @@ namespace TacticForge.Unity3D
 
             movementSpeed = Mathf.Lerp(5.25f, 7.40f, paceRating / 100f);
             staminaCondition = 1f;
+        }
+
+        public void SetFormationHomePosition(Vector3 formationPosition)
+        {
+            homePosition = ClampPlayablePlayerTarget(formationPosition);
+            homePosition.y = physicsBody != null
+                ? physicsBody.position.y : transform.position.y;
+            targetPosition = homePosition;
         }
 
         public void ConfigureDecisionAttributes(PrototypePlayerRole role, int seed)
