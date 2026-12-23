@@ -2997,8 +2997,11 @@ namespace TacticForge.Unity3D
             int attackDirection,
             bool teamHasPossession)
         {
-            const float assignmentHoldSeconds = 0.85f;
-            const float forceRefreshDistance = 5.5f;
+            // Keep a chosen combination stable long enough to complete its first
+            // and second pass. Ball movement still forces a refresh after a longer
+            // carry or a major change of attacking phase.
+            const float assignmentHoldSeconds = 1.65f;
+            const float forceRefreshDistance = 13f;
 
             bool initialized = teamIsHome
                 ? homeTeamPlanInitialized : awayTeamPlanInitialized;
@@ -3028,6 +3031,9 @@ namespace TacticForge.Unity3D
                         ", underlap=" + nextPlan.UnderlapRunnerId +
                         ", between-lines=" + nextPlan.BetweenLinesRunnerId +
                         ", far-post=" + nextPlan.FarPostRunnerId +
+                        ", link=" + nextPlan.CombinationReceiverId +
+                        ", third-man=" + nextPlan.ThirdManRunnerId +
+                        ", pattern=" + nextPlan.AttackPattern +
                         ", counter=" + nextPlan.IsCounterAttack + ".");
                 }
                 if (teamIsHome)
@@ -3067,6 +3073,10 @@ namespace TacticForge.Unity3D
             plan.BetweenLinesRunnerId = -1;
             plan.StrikerRunnerId = -1;
             plan.FarPostRunnerId = -1;
+            plan.CombinationReceiverId = -1;
+            plan.ThirdManRunnerId = -1;
+            plan.AttackingSide = ballPosition.x >= 0f ? 1 : -1;
+            plan.AttackPattern = PrototypeAttackPattern.Direct;
             plan.CoverShadowThreatId = -1;
             plan.CoverShadowTarget = ballPosition;
 
@@ -3296,6 +3306,8 @@ namespace TacticForge.Unity3D
                 }
             }
 
+            PrototypeAttackPatternCoordinator.Coordinate(
+                ref plan, team, opponents, ballPosition, direction);
             return plan;
         }
 
