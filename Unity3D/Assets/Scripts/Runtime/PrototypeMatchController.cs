@@ -3826,12 +3826,12 @@ namespace TacticForge.Unity3D
             Vector3 target = new Vector3(
                 shotX, shotY, direction * (GoalLineZ + BallRadius + 0.04f));
 
+            shooter.SetTarget(shooter.transform.position);
             shooter.PrepareForKick(target - shooter.transform.position);
             PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition);
             string shotFootLabel = shotFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
             Vector3 start = initialBallPosition;
-            shooter.SetTarget(shooter.transform.position);
             bool shotKickStarted = shooter.BeginKick(
                 shotFoot, start, 0.82f, 0.55f);
 
@@ -4179,11 +4179,11 @@ namespace TacticForge.Unity3D
             intendedReceiver = receiver;
             UpdateTacticalMovement();
 
+            passer.SetTarget(passer.transform.position);
             passer.PrepareForKick(receiverTarget - passer.transform.position);
             PrototypeFootSide passFoot = passer.SelectKickFoot(ball.position);
             string passFootLabel = passFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
-            passer.SetTarget(passer.transform.position);
             Vector3 startPosition = BallPositionFor(passer);
             ball.position = startPosition;
             bool passKickStarted = passer.BeginKick(
