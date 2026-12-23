@@ -139,6 +139,7 @@ namespace TacticForge.Unity3D
         private bool advantageHomeTeam;
         private float advantageStartedAt;
         private Vector3 advantageRestartPosition;
+        private Vector3 advantageInitialBallPosition;
         private PrototypeFootballerAgent advantageOffender;
         private PrototypeFootballerAgent advantageFouledPlayer;
         private bool advantageStraightRed;
@@ -4500,37 +4501,216 @@ namespace TacticForge.Unity3D
         private bool TryAwardChallengeFoul(
             PrototypeFootballerAgent offender,
             PrototypeFootballerAgent fouledPlayer,
-            float approachSpeed)
+            float closingSpeed,
+            PrototypeChallengeType challengeType,
+            float fromBehind,
+            bool defenderPlayedBallFirst)
         {
             if (offender == null || fouledPlayer == null ||
-                Time.time < nextFoulEvaluationTime)
+                Time.time < nextFoulEvaluationTime ||
+                advantageActive)
                 return false;
 
-            nextFoulEvaluationTime = Time.time + 0.70f;
-            Vector3 fromCarrier = offender.transform.position -
-                fouledPlayer.transform.position;
-            fromCarrier.y = 0f;
-            float fromBehind = fromCarrier.sqrMagnitude > 0.001f
-                ? Mathf.Clamp01(-Vector3.Dot(
-                    fouledPlayer.FacingDirection, fromCarrier.normalized))
-                : 0f;
+            nextFoulEvaluationTime = Time.time + 0.62f;
+            float speedRisk = Mathf.Clamp01((closingSpeed - 2.4f) / 4.8f);
+            float techniqueRisk = challengeType == PrototypeChallengeType.SlideTackle
+                ? 0.075f
+                : challengeType == PrototypeChallengeType.ShoulderDuel
+                    ? 0.012f
+                    : challengeType == PrototypeChallengeType.StandingBlock
+                        ? 0.018f : 0.008f;
+            float foulChance = techniqueRisk +
+                speedRisk * (challengeType == PrototypeChallengeType.SlideTackle
+                    ? 0.105f : 0.052f) +
+                fromBehind * (challengeType == PrototypeChallengeType.SlideTackle
+                    ? 0.22f : 0.105f);
 
-            float speedRisk = Mathf.Clamp01((approachSpeed - 2.5f) / 4.5f);
-            float foulChance = Mathf.Clamp(
-                0.025f + speedRisk * 0.045f + fromBehind * 0.12f,
-                0.02f, 0.28f);
-            if (approachSpeed < 1.8f && fromBehind < 0.68f)
+            // A clean touch on the ball first substantially reduces the chance
+            // that a fair challenge is misclassified as a foul.
+            if (defenderPlayedBallFirst)
+                foulChance *= 0.22f;
+
+            // Shoulder-to-shoulder contact is normally legal when both players
+            // are contesting the ball; only excessive force or a late charge risks a whistle.
+            if (challengeType == PrototypeChallengeType.ShoulderDuel &&
+                closingSpeed < 4.5f && fromBehind < 0.28f)
+                foulChance *= 0.18f;
+
+            if (closingSpeed < 1.65f && challengeType != PrototypeChallengeType.SlideTackle)
                 return false;
+
+            foulChance = Mathf.Clamp(foulChance, 0.006f, 0.38f);
             if (Random.value > foulChance)
                 return false;
 
-            bool straightRed = approachSpeed >= 7.2f && fromBehind >= 0.68f;
+            bool excessiveForce = closingSpeed >= 7.0f &&
+                (fromBehind >= 0.48f ||
+                 challengeType == PrototypeChallengeType.SlideTackle);
+            bool dangerousSlide = challengeType == PrototypeChallengeType.SlideTackle &&
+                closingSpeed >= 6.0f && fromBehind >= 0.52f;
+            bool straightRed = excessiveForce || dangerousSlide;
             bool caution = straightRed ||
-                approachSpeed >= 5.0f || fromBehind >= 0.72f;
+                (challengeType == PrototypeChallengeType.SlideTackle &&
+                    (closingSpeed >= 4.4f || fromBehind >= 0.36f)) ||
+                (closingSpeed >= 5.4f && fromBehind >= 0.38f) ||
+                (fromBehind >= 0.66f && closingSpeed >= 3.2f);
+
+            Vector3 foulPosition = ball != null ? ball.position : fouledPlayer.transform.position;
+            bool penaltyKick = IsInsidePenaltyAreaForDefendingTeam(
+                offender.IsHome, foulPosition);
+            if (!straightRed && !penaltyKick &&
+                ShouldPlayAdvantage(fouledPlayer, foulPosition))
+            {
+                BeginAdvantage(
+                    offender, fouledPlayer, foulPosition,
+                    straightRed, caution, fromBehind);
+                return true;
+            }
+
             BeginFoulRestart(
-                offender, fouledPlayer, ball.position,
+                offender, fouledPlayer, foulPosition,
                 straightRed, caution, fromBehind);
             return true;
+        }
+
+        private bool ShouldPlayAdvantage(
+            PrototypeFootballerAgent fouledPlayer, Vector3 foulPosition)
+        {
+            if (fouledPlayer == null || ballOwner != fouledPlayer ||
+                fouledPlayer.IsFallen)
+                return false;
+
+            int direction = fouledPlayer.IsHome ? 1 : -1;
+            float distanceToOpponentGoal =
+                GoalLineZ - direction * foulPosition.z;
+            float nearestOpponent = NearestOpponentDistance(
+                fouledPlayer.IsHome ? awayTeam : homeTeam, foulPosition);
+            bool hasForwardLane = nearestOpponent > 2.0f ||
+                distanceToOpponentGoal <= 24f;
+            bool inPromisingArea = distanceToOpponentGoal <= 38f &&
+                Mathf.Abs(foulPosition.x) <= 29f;
+            return inPromisingArea && hasForwardLane;
+        }
+
+        private void BeginAdvantage(
+            PrototypeFootballerAgent offender,
+            PrototypeFootballerAgent fouledPlayer,
+            Vector3 foulPosition,
+            bool straightRed,
+            bool caution,
+            float fromBehind)
+        {
+            advantageActive = true;
+            advantageHomeTeam = fouledPlayer.IsHome;
+            advantageStartedAt = Time.time;
+            advantageRestartPosition = foulPosition;
+            advantageInitialBallPosition = ball != null
+                ? ball.position : foulPosition;
+            advantageOffender = offender;
+            advantageFouledPlayer = fouledPlayer;
+            advantageStraightRed = straightRed;
+            advantageCaution = caution;
+            advantageFromBehind = fromBehind;
+            lastActionLabel = "ADVANTAGE — PLAY ON";
+            Debug.Log("[TF3D][REFEREE] Advantage to " +
+                (advantageHomeTeam ? "HOME" : "AWAY") +
+                "; foul by #" + offender.ShirtNumber +
+                "; contact=" + fromBehind.ToString("0.00") + " from behind.");
+        }
+
+        private void UpdateAdvantageState()
+        {
+            if (!advantageActive)
+                return;
+
+            float elapsed = Time.time - advantageStartedAt;
+            if (goalAwardedForCurrentShot ||
+                (shotInProgress && activeShotHomeTeam == advantageHomeTeam))
+            {
+                CompleteAdvantage(true);
+                return;
+            }
+
+            bool sameTeamControlsBall =
+                ballOwner != null && ballOwner.IsHome == advantageHomeTeam;
+            bool opponentControlsBall =
+                ballOwner != null && ballOwner.IsHome != advantageHomeTeam;
+            bool ballHasBeenRecovered = !looseBall && ballOwner != null;
+            bool looseBallExpired = looseBall &&
+                looseBallStartedAt >= advantageStartedAt &&
+                Time.time - looseBallStartedAt > 0.95f;
+
+            int direction = advantageHomeTeam ? 1 : -1;
+            float forwardProgress = ball != null
+                ? direction * (ball.position.z - advantageInitialBallPosition.z)
+                : 0f;
+
+            if (sameTeamControlsBall &&
+                elapsed >= 0.78f && forwardProgress >= 1.35f)
+            {
+                CompleteAdvantage(true);
+                return;
+            }
+
+            if (opponentControlsBall || looseBallExpired ||
+                (ballHasBeenRecovered && !sameTeamControlsBall) ||
+                elapsed >= 2.35f)
+            {
+                PrototypeFootballerAgent offender = advantageOffender;
+                PrototypeFootballerAgent fouled = advantageFouledPlayer;
+                Vector3 restart = advantageRestartPosition;
+                bool straightRed = advantageStraightRed;
+                bool caution = advantageCaution;
+                float fromBehind = advantageFromBehind;
+                ClearAdvantageState();
+                Debug.Log("[TF3D][REFEREE] Advantage did not materialize; play recalled.");
+                if (offender != null && fouled != null)
+                {
+                    BeginFoulRestart(
+                        offender, fouled, restart, straightRed, caution, fromBehind);
+                }
+            }
+        }
+
+        private void CompleteAdvantage(bool successful)
+        {
+            if (!advantageActive)
+                return;
+
+            if (successful)
+            {
+                pendingAdvantageOffender = advantageOffender;
+                pendingAdvantageStraightRed = advantageStraightRed;
+                pendingAdvantageCaution = advantageCaution;
+                lastActionLabel = "ADVANTAGE PLAYED";
+                Debug.Log("[TF3D][REFEREE] Advantage materialized; disciplinary decision delayed until next stoppage.");
+            }
+            ClearAdvantageState();
+        }
+
+        private void ClearAdvantageState()
+        {
+            advantageActive = false;
+            advantageOffender = null;
+            advantageFouledPlayer = null;
+            advantageStraightRed = false;
+            advantageCaution = false;
+            advantageFromBehind = 0f;
+        }
+
+        private string ApplyPendingAdvantageDiscipline()
+        {
+            if (pendingAdvantageOffender == null)
+                return string.Empty;
+
+            string notice = AwardDisciplinaryCard(
+                pendingAdvantageOffender,
+                pendingAdvantageStraightRed,
+                pendingAdvantageCaution);
+            pendingAdvantageOffender = null;
+            pendingAdvantageStraightRed = false;
+            pendingAdvantageCaution = false;
+            return notice;
         }
 
         private void BeginFoulRestart(
