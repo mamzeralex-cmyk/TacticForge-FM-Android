@@ -6281,8 +6281,6 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            TryMakeAutomaticSubstitutions();
-
             // A ball that has left the pitch is dead. Cancel the in-flight action so
             // an older pass coroutine cannot reclaim possession after the restart.
             StopAllCoroutines();
