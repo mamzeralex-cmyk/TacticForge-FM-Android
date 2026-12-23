@@ -3449,7 +3449,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < opponents.Count; i++)
             {
                 PrototypeFootballerAgent opponent = opponents[i];
-                if (opponent == null)
+                if (IsPlayerSentOff(opponent))
                     continue;
 
                 nearestDistance = Mathf.Min(nearestDistance,
@@ -4039,13 +4039,14 @@ namespace TacticForge.Unity3D
             return context;
         }
 
-        private static PrototypeFootballerAgent FindTeamPlayerById(
+        private PrototypeFootballerAgent FindTeamPlayerById(
             List<PrototypeFootballerAgent> team, int playerId)
         {
             if (team == null || playerId < 0)
                 return null;
             for (int i = 0; i < team.Count; i++)
-                if (team[i] != null && team[i].ShirtNumber == playerId)
+                if (!IsPlayerSentOff(team[i]) &&
+                    team[i].ShirtNumber == playerId)
                     return team[i];
             return null;
         }
@@ -4062,7 +4063,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < team.Count; i++)
             {
                 PrototypeFootballerAgent candidate = team[i];
-                if (candidate == null || candidate == passer ||
+                if (IsPlayerSentOff(candidate) || candidate == passer ||
                     RoleForShirtNumber(candidate.ShirtNumber) == PrototypePlayerRole.Goalkeeper)
                     continue;
 
@@ -4085,7 +4086,8 @@ namespace TacticForge.Unity3D
                 float crowdPenalty = 0f;
                 for (int j = 0; j < team.Count; j++)
                 {
-                    if (team[j] == null || team[j] == candidate || team[j] == passer)
+                    if (IsPlayerSentOff(team[j]) ||
+                        team[j] == candidate || team[j] == passer)
                         continue;
                     float gap = Vector3.Distance(
                         candidate.transform.position, team[j].transform.position);
@@ -4244,7 +4246,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < teammates.Count; i++)
             {
                 PrototypeFootballerAgent other = teammates[i];
-                if (other == null || other == player)
+                if (IsPlayerSentOff(other) || other == player)
                     continue;
 
                 Vector3 away = playerPosition - other.transform.position;
@@ -4261,7 +4263,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < opponents.Count; i++)
             {
                 PrototypeFootballerAgent other = opponents[i];
-                if (other == null)
+                if (IsPlayerSentOff(other))
                     continue;
 
                 Vector3 away = playerPosition - other.transform.position;
@@ -5481,9 +5483,9 @@ namespace TacticForge.Unity3D
                 kickStart = goalkeeper.KickBallWorldPosition;
 
             Vector3 target = new Vector3(
-                Random.Range(-11f, 11f), 2.8f, attackDirection * 15f);
+                Random.Range(-11f, 11f), 2.8f, attackDirection * 10f);
             Vector3 launchVelocity = SolveBallLaunchVelocity(
-                kickStart, target, 2.25f, 30f);
+                kickStart, target, 2.35f, 30f);
             ball.position = kickStart;
             SetBallKinematic(false);
             ballBody.linearVelocity = launchVelocity;
