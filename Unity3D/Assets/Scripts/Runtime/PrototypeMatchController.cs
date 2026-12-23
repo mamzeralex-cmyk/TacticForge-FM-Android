@@ -4935,6 +4935,7 @@ namespace TacticForge.Unity3D
             if (offender == null || fouledPlayer == null)
                 return;
 
+            TryMakeAutomaticSubstitutions();
             bool restartHome = fouledPlayer.IsHome;
             bool penaltyKick = IsInsidePenaltyAreaForDefendingTeam(
                 offender.IsHome, foulPosition);
@@ -5774,6 +5775,8 @@ namespace TacticForge.Unity3D
                     return;
                 }
             }
+
+            TryMakeAutomaticSubstitutions();
 
             // A ball that has left the pitch is dead. Cancel the in-flight action so
             // an older pass coroutine cannot reclaim possession after the restart.
@@ -6678,6 +6681,7 @@ namespace TacticForge.Unity3D
             {
                 // Let the ball reach and deform the net before the centre restart.
                 yield return new WaitForSeconds(0.95f);
+                TryMakeAutomaticSubstitutions();
                 shotInProgress = false;
                 SetBallKinematic(true);
 
