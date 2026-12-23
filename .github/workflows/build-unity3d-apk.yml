@@ -34,7 +34,7 @@ jobs:
           restore-keys: |
             Unity-Library-Android-
 
-      - name: Validate 3D match-state and restart logic
+      - name: Validate 3D match-state, restarts and attacking AI
         run: python3 scripts/ci/validate_unity3d_restarts.py
 
       - name: Build Android APK with Unity
