@@ -57,6 +57,8 @@ namespace TacticForge.Unity3D
         public Vector3 Position;
         public Vector3 HomePosition;
         public Vector3 Velocity;
+        public Vector3 MovementTarget;
+        public bool HasMovementTarget;
         public bool IsGoalkeeper;
         public bool IsOnside;
 
@@ -474,10 +476,16 @@ namespace TacticForge.Unity3D
                     if (distance < MinimumPassDistance || distance > MaximumUsefulPassDistance)
                         continue;
 
-                    float forwardProgress = direction * (receiver.Position.z - self.Position.z);
-                    Vector3 receivePoint = receiver.Position + receiver.Velocity * 0.28f;
-                    receivePoint += Vector3.forward *
-                        (direction * Mathf.Clamp(forwardProgress * 0.035f, 0f, 1.2f));
+                    Vector3 intendedReceivePosition = receiver.HasMovementTarget
+                        ? receiver.MovementTarget : receiver.Position;
+                    Vector3 receivePoint = Vector3.Lerp(
+                        receiver.Position, intendedReceivePosition, 0.42f) +
+                        receiver.Velocity * 0.22f;
+                    receivePoint = ClampOnsideReceivePoint(
+                        context, receivePoint, direction);
+                    float forwardProgress = direction * (receivePoint.z - self.Position.z);
+                    float receiverRunProgress = direction *
+                        (intendedReceivePosition.z - receiver.Position.z);
                     float receiverSpace = NearestOpponentDistance(context.Opponents, receivePoint);
                     float laneRisk = LaneRisk(self.Position, receivePoint, context.Opponents, 2.0f);
                     float lateralChange = Mathf.Abs(receivePoint.x - self.Position.x);
@@ -495,7 +503,8 @@ namespace TacticForge.Unity3D
                         Skill(self.Vision) * 0.16f +
                         Skill(self.Decisions) * 0.10f -
                         distance * 0.34f -
-                        laneRisk * 3.2f;
+                        laneRisk * 3.2f +
+                        Mathf.Clamp(receiverRunProgress, 0f, 14f) * 0.38f;
 
                     PrototypeFootballAction passAction = PrototypeFootballAction.Pass;
                     string passReason = "Pass to available teammate";
@@ -1340,6 +1349,45 @@ namespace TacticForge.Unity3D
         private static int SafeDirection(int direction)
         {
             return direction < 0 ? -1 : 1;
+        }
+
+        private static Vector3 ClampOnsideReceivePoint(
+            PrototypeFootballDecisionContext context,
+            Vector3 receivePoint,
+            int direction)
+        {
+            float ballProgress = direction * context.BallPosition.z;
+            float highestOpponent = float.NegativeInfinity;
+            float secondHighestOpponent = float.NegativeInfinity;
+
+            if (context.Opponents != null)
+            {
+                for (int i = 0; i < context.Opponents.Length; i++)
+                {
+                    float progress = direction * context.Opponents[i].Position.z;
+                    if (progress > highestOpponent)
+                    {
+                        secondHighestOpponent = highestOpponent;
+                        highestOpponent = progress;
+                    }
+                    else if (progress > secondHighestOpponent)
+                    {
+                        secondHighestOpponent = progress;
+                    }
+                }
+            }
+
+            if (float.IsNegativeInfinity(secondHighestOpponent))
+                secondHighestOpponent = ballProgress;
+
+            float safeOffsideProgress =
+                Mathf.Max(ballProgress, secondHighestOpponent) - 0.75f;
+            float targetProgress = direction * receivePoint.z;
+            if (targetProgress > safeOffsideProgress)
+                receivePoint.z = direction * safeOffsideProgress;
+
+            receivePoint.y = 0f;
+            return receivePoint;
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b)
