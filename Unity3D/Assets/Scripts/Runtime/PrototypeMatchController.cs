@@ -6312,6 +6312,7 @@ namespace TacticForge.Unity3D
                 : restartType == OutOfPlayRestartType.CornerKick
                     ? "CORNER KICK" : "GOAL KICK";
             string pendingCard = ApplyPendingAdvantageDiscipline();
+            TryMakeAutomaticSubstitutions();
             lastActionLabel = string.IsNullOrEmpty(pendingCard)
                 ? restartName : pendingCard + " — " + restartName;
             Debug.Log("[TF3D][RESTART] " + restartName +
@@ -7199,6 +7200,7 @@ namespace TacticForge.Unity3D
                     goalAwardedForCurrentShot = false;
                     shotGoalkeeperContact = false;
                     shotGoalkeeperCaught = false;
+                    shotDefenderBlocked = false;
                     previousPhysicsBallPosition = ball.position;
                     hasPreviousPhysicsBallPosition = true;
                     lastActionLabel = "HEADER SHOT";
