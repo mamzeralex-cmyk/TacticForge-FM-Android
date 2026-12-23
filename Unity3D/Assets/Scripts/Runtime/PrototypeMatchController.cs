@@ -4670,6 +4670,8 @@ namespace TacticForge.Unity3D
                 ? leftLegPivot : rightLegPivot;
             Transform swingAnkle = foot == PrototypeFootSide.Left
                 ? leftAnklePivot : rightAnklePivot;
+            Transform supportHip = foot == PrototypeFootSide.Left
+                ? rightLegPivot : leftLegPivot;
             Transform supportAnkle = foot == PrototypeFootSide.Left
                 ? rightAnklePivot : leftAnklePivot;
 
