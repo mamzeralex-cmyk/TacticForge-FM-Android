@@ -1419,15 +1419,17 @@ namespace TacticForge.Unity3D
 
             float distanceToGoal = 52.5f - direction * ballPosition.z;
             bool wideChannel = Mathf.Abs(ballPosition.x) >= 17f;
-            if (plan.IsCounterAttack)
+            if (wideChannel && distanceToGoal <= 12f)
             {
-                plan.AttackPattern = PrototypeAttackPattern.CounterAttack;
+                // In the final byline zone, a low cutback is more useful than
+                // continuing a generic counter pattern.
+                plan.AttackPattern = PrototypeAttackPattern.CutbackAttack;
                 return;
             }
 
-            if (wideChannel && distanceToGoal <= 15f)
+            if (plan.IsCounterAttack)
             {
-                plan.AttackPattern = PrototypeAttackPattern.CutbackAttack;
+                plan.AttackPattern = PrototypeAttackPattern.CounterAttack;
                 return;
             }
 
