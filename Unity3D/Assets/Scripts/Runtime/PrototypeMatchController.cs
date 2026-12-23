@@ -459,14 +459,36 @@ namespace TacticForge.Unity3D
             UpdateStadiumCrowd();
             UpdateBallVisualScale();
             matchSeconds += Time.deltaTime;
+
+            if (ballOwner != null && ballOwner.IsFallen)
+            {
+                Debug.Log("[TF3D][DUEL] Ball carrier fell; possession becomes a live loose ball.");
+                ballOwner = null;
+                intendedReceiver = null;
+                ballCarrierDribbleActive = false;
+                firstTouchUntil = 0f;
+                looseBall = true;
+                if (ballBody != null && ballBody.isKinematic)
+                    SetBallKinematic(false);
+                nextPassTime = Time.time + 0.25f;
+            }
+
             if (ballOwner != null && !passInProgress)
             {
-                if (ballBody != null && !ballBody.isKinematic)
-                    SetBallKinematic(true);
-                // Do not overwrite the carrier's tactical facing every frame.
-                // The AI may deliberately face a teammate, shield from pressure,
-                // or carry diagonally while the ball attachment follows that facing.
-                ball.position = BallPositionFor(ballOwner);
+                if (ballCarrierDribbleActive)
+                {
+                    UpdatePhysicalDribbleTouches();
+                }
+                else if (Time.time >= firstTouchUntil)
+                {
+                    if (ballBody != null && !ballBody.isKinematic)
+                        SetBallKinematic(true);
+                    // Do not overwrite the carrier's tactical facing every frame.
+                    // The AI may deliberately face a teammate, shield from pressure,
+                    // or carry diagonally while the ball attachment follows that facing.
+                    ball.position = BallPositionFor(ballOwner);
+                }
+
                 TryResolveBallCarrierChallenge();
                 if (ballOwner != null && Time.time >= nextPassTime)
                     StartCoroutine(PlayNextPass());
@@ -2857,6 +2879,206 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private void BeginPhysicalDribble(PrototypeFootballerAgent carrier)
+        {
+            if (carrier == null || ballBody == null || ball == null)
+                return;
+
+            ball.position = BallPositionFor(carrier);
+            SetBallKinematic(false);
+            Vector3 forward = carrier.FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+            forward.Normalize();
+
+            Vector3 initialVelocity =
+                carrier.CurrentVelocity * 0.68f + forward * 1.35f;
+            ballBody.linearVelocity = Vector3.ClampMagnitude(initialVelocity, 9.0f);
+            ApplyRollingSpin(ballBody.linearVelocity, 0.45f);
+            nextBallTouchTime = Time.time + 0.15f;
+        }
+
+        private void UpdatePhysicalDribbleTouches()
+        {
+            if (!ballCarrierDribbleActive || ballOwner == null ||
+                ballBody == null || ball == null)
+                return;
+
+            PrototypeFootballerAgent carrier = ballOwner;
+            if (ballBody.isKinematic)
+                SetBallKinematic(false);
+
+            Vector3 expectedTouch = BallPositionFor(carrier);
+            float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
+            if (ballToTouchDistance > 1.75f ||
+                ball.position.y > 1.65f ||
+                Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 1f ||
+                Mathf.Abs(ball.position.z) > PitchLength * 0.5f + 1f)
+            {
+                ballCarrierDribbleActive = false;
+                ballOwner = null;
+                intendedReceiver = null;
+                looseBall = true;
+                nextPassTime = Time.time + 0.20f;
+                Debug.Log("[TF3D][DRIBBLE] Ball escaped control; loose-ball recovery activated.");
+                return;
+            }
+
+            if (Time.time < nextBallTouchTime)
+                return;
+
+            float controlQuality = Mathf.Clamp01(carrier.DribblingRating / 100f);
+            Vector3 forward = carrier.FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+            forward.Normalize();
+            Vector3 lateral = Vector3.Cross(Vector3.up, forward).normalized;
+
+            // Every touch is a short boot impulse. The ball remains dynamic between
+            // touches and can be tackled or knocked loose instead of following a
+            // transform attachment continuously.
+            SetBallKinematic(true);
+            ball.position = expectedTouch;
+            SetBallKinematic(false);
+
+            float stridePhase = (Time.time - ballCarrierDribbleStartedAt) * 8.5f;
+            float lateralTap = Mathf.Sin(stridePhase) *
+                Mathf.Lerp(0.10f, 0.34f, controlQuality);
+            float forwardTap = Mathf.Lerp(1.05f, 2.15f, controlQuality);
+            Vector3 touchVelocity =
+                carrier.CurrentVelocity * 0.70f +
+                forward * forwardTap + lateral * lateralTap;
+            ballBody.linearVelocity = Vector3.ClampMagnitude(touchVelocity, 9.5f);
+            ApplyRollingSpin(ballBody.linearVelocity, 0.35f);
+
+            float playerSpeed = carrier.CurrentVelocity.magnitude;
+            float speedFactor = Mathf.InverseLerp(0f, 7.5f, playerSpeed);
+            float touchInterval = Mathf.Lerp(0.32f, 0.205f, controlQuality);
+            touchInterval *= Mathf.Lerp(1.08f, 0.90f, speedFactor);
+            nextBallTouchTime = Time.time + touchInterval;
+        }
+
+        private void ApplyRollingSpin(Vector3 velocity, float retainedSideSpin)
+        {
+            if (ballBody == null || velocity.sqrMagnitude < 0.01f)
+                return;
+
+            Vector3 horizontal = velocity;
+            horizontal.y = 0f;
+            float speed = horizontal.magnitude;
+            if (speed < 0.05f)
+                return;
+
+            Vector3 rollingAxis = Vector3.Cross(Vector3.up, horizontal.normalized);
+            Vector3 rollingSpin = rollingAxis *
+                (speed / Mathf.Max(BallRadius, 0.01f));
+            Vector3 sideSpin = Vector3.up *
+                (ballBody.angularVelocity.y * retainedSideSpin);
+            ballBody.angularVelocity = Vector3.ClampMagnitude(
+                rollingSpin + sideSpin, ballBody.maxAngularVelocity);
+        }
+
+        private void ApplyBootStrikeSpin(
+            PrototypeFootSide foot,
+            Vector3 launchDirection,
+            float launchSpeed,
+            float technique,
+            bool powerfulStrike)
+        {
+            if (ballBody == null)
+                return;
+
+            Vector3 direction = launchDirection;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f)
+                direction = Vector3.forward;
+            direction.Normalize();
+
+            Vector3 lateral = Vector3.Cross(Vector3.up, direction).normalized;
+            float footSign = foot == PrototypeFootSide.Right ? 1f : -1f;
+            float strikeOffset = Mathf.Lerp(0.003f, 0.009f,
+                Mathf.Clamp01(technique));
+            if (powerfulStrike)
+                strikeOffset *= 1.12f;
+
+            // A small off-centre boot contact generates spin through angular
+            // momentum. It replaces the old random angular velocity on every shot.
+            Vector3 contactOffset = lateral * (footSign * strikeOffset) -
+                Vector3.up * 0.0045f;
+            Vector3 linearImpulse = direction *
+                (ballBody.mass * Mathf.Max(0f, launchSpeed));
+            float sphereInertia = 0.4f * ballBody.mass *
+                BallRadius * BallRadius;
+            Vector3 angularMomentum = Vector3.Cross(
+                contactOffset, linearImpulse);
+            Vector3 spin = angularMomentum /
+                Mathf.Max(0.0001f, sphereInertia);
+
+            // A little topspin on powerful strikes makes the ball dip naturally.
+            if (powerfulStrike)
+                spin += Vector3.Cross(direction, Vector3.up) *
+                    Mathf.Lerp(1.5f, 4.5f, technique);
+            ballBody.angularVelocity = Vector3.ClampMagnitude(
+                spin, Mathf.Min(32f, ballBody.maxAngularVelocity));
+        }
+
+        private void ApplyFirstTouch(
+            PrototypeFootballerAgent receiver, Vector3 incomingVelocity)
+        {
+            if (receiver == null || ballBody == null || ball == null)
+                return;
+
+            float quality = Mathf.Clamp01(receiver.FirstTouchRating / 100f);
+            Vector3 incomingDirection = incomingVelocity;
+            incomingDirection.y = 0f;
+            if (incomingDirection.sqrMagnitude < 0.01f)
+                incomingDirection = receiver.FacingDirection;
+            incomingDirection.Normalize();
+
+            Vector3 facing = receiver.FacingDirection;
+            facing.y = 0f;
+            if (facing.sqrMagnitude < 0.001f)
+                facing = Vector3.forward * (receiver.IsHome ? 1f : -1f);
+            facing.Normalize();
+
+            Vector3 lateral = Vector3.Cross(Vector3.up, facing).normalized;
+            float incomingSpeed = incomingVelocity.magnitude;
+            float touchLead = Mathf.Lerp(0.96f, 0.40f, quality) *
+                Mathf.Clamp(incomingSpeed / 12f, 0.35f, 1.2f);
+            float footSide = receiver.PreferredFoot == PrototypeFootSide.Left
+                ? -1f : 1f;
+            Vector3 touchPosition = receiver.transform.position +
+                incomingDirection * touchLead + facing * 0.12f +
+                lateral * (footSide * Mathf.Lerp(0.18f, 0.08f, quality)) +
+                Vector3.up * BallRadius;
+
+            SetBallKinematic(true);
+            ball.position = touchPosition;
+            SetBallKinematic(false);
+
+            // A good first touch absorbs more speed and redirects the ball toward
+            // the player's facing; a poor one leaves a longer, less controlled rebound.
+            Vector3 controlledDirection = Vector3.Slerp(
+                incomingDirection, facing,
+                Mathf.Lerp(0.18f, 0.78f, quality));
+            float retainedSpeed = Mathf.Lerp(0.34f, 0.08f, quality);
+            ballBody.linearVelocity =
+                controlledDirection * incomingSpeed * retainedSpeed +
+                receiver.CurrentVelocity * 0.12f;
+            ballBody.linearVelocity = Vector3.ClampMagnitude(
+                ballBody.linearVelocity, 4.6f);
+            ApplyRollingSpin(ballBody.linearVelocity, 0.20f);
+
+            receiver.BeginFirstTouch(incomingVelocity, quality);
+            firstTouchUntil = Time.time + Mathf.Lerp(0.16f, 0.105f, quality);
+            Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
+                ", quality=" + receiver.FirstTouchRating.ToString("0") +
+                ", incoming speed=" + incomingSpeed.ToString("0.0") +
+                "m/s, retained=" + (retainedSpeed * 100f).ToString("0") + "%.");
+        }
+
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
         {
             // Physical sphere centre is one true ball radius above the pitch.
@@ -4269,6 +4491,7 @@ namespace TacticForge.Unity3D
                 passer.SetFacingDirection(carryTarget - passer.transform.position);
                 ballCarrierDribbleActive = true;
                 ballCarrierDribbleStartedAt = Time.time;
+                BeginPhysicalDribble(passer);
                 UpdateTacticalMovement();
                 lastActionLabel = "DRIBBLE — CARRY INTO SPACE";
 
