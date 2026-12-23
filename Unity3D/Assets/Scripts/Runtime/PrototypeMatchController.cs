@@ -628,7 +628,7 @@ namespace TacticForge.Unity3D
                 lastObservedBallPosition = ball.position;
                 hasObservedBallPosition = true;
 
-                if (Time.time >= nextTacticalDecisionTime)
+                if (!deadBallRestartInProgress && Time.time >= nextTacticalDecisionTime)
                 {
                     nextTacticalDecisionTime = Time.time + TacticalDecisionInterval;
                     UpdateTacticalMovement();
@@ -4445,7 +4445,7 @@ namespace TacticForge.Unity3D
         private bool TryHandleBallOutOfPlay(
             Vector3 previousPosition, Vector3 currentPosition)
         {
-            if (ballBody == null || ballBody.isKinematic || deadBallRestartInProgress)
+            if (ballBody == null || deadBallRestartInProgress)
                 return false;
 
             float halfWidth = PitchWidth * 0.5f;
@@ -4578,14 +4578,14 @@ namespace TacticForge.Unity3D
             {
                 aimDirection = new Vector3(
                     -Mathf.Sign(restartPosition.x) * 0.24f, 0f, attackDirection).normalized;
-                takerPosition = restartPosition - aimDirection * 0.85f;
+                takerPosition = restartPosition - aimDirection * 0.48f;
             }
             else
             {
                 aimDirection = new Vector3(
                     Mathf.Clamp(-taker.transform.position.x * 0.025f, -0.22f, 0.22f),
                     0f, attackDirection).normalized;
-                takerPosition = restartPosition - aimDirection * 0.9f;
+                takerPosition = restartPosition - aimDirection * 0.48f;
             }
 
             taker.SetTarget(takerPosition);
