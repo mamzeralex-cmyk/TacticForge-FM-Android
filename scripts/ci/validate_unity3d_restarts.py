@@ -176,4 +176,169 @@ cases = [
 for args, expected in cases:
     require(restart_for_exit(*args) == expected, "restart decision case " + str(args))
 
-print("All Unity 3D restart guardrails passed. Unity build is still required for C# compilation.")
+# ---------------------------------------------------------------------------
+# Attacking AI guardrails. These are structural checks plus formula sanity
+# tests; Unity Android compilation remains the C# compile/integration gate.
+# ---------------------------------------------------------------------------
+ENGINE_SOURCE = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeFootballerDecisionEngine.cs"
+engine = ENGINE_SOURCE.read_text(encoding="utf-8")
+
+engine_depth, engine_minimum, engine_state = brace_balance(engine)
+require((engine_depth, engine_minimum, engine_state) == (0, 0, "code"),
+        "attacking AI C# braces and string/comment delimiters are balanced")
+
+require("enum PrototypeAttackPhase" in engine and all(
+    value in engine for value in (
+        "BuildUp", "Progression", "FinalThird", "BoxEntry", "ChanceCreation"
+    )
+), "attack phase manager covers build-up through box entry")
+
+require("PopulatePredictedCarrierIntent(" in engine and
+        "PredictedCarrierAction" in engine and
+        "PredictedReceiverId" in engine and
+        "Move early into the predicted passing lane" in engine and
+        "if (team[i].HasBall)" in engine,
+        "teammates predict the carrier's next action and move toward the expected lane")
+
+require("BuildOnsideStrikerRunTarget(" in engine and
+        "checkToFeet" in engine and
+        "hasReleaseWindow" in engine and
+        "passFlightTime" in engine and
+        "runTime" in engine,
+        "striker runs check to feet and time the spin behind against passer readiness")
+
+require("NearPostRunnerId" in engine and
+        "PenaltySpotRunnerId" in engine and
+        "FarPostRunnerId" in engine and
+        "CutbackEdgeRunnerId" in engine and
+        "ReboundRunnerId" in engine and
+        "SecondBallRunnerId" in engine and
+        "SelectSecondBallRunner(" in engine,
+        "six penalty-area and second-ball occupation roles are assigned")
+
+require("enum PrototypeAttackPattern" in engine and
+        "WallPass" in engine and
+        "TryAssignWallPass(" in engine and
+        "WallPassInitiatorId" in engine and
+        "WallPassLinkId" in engine and
+        "Start a timed wall pass" in engine and
+        "Return the one-two into the runner's path" in engine,
+        "one-two wall pass has an assigned pair and first/return pass decisions")
+
+require("PredictedLaneRisk(" in engine and
+        "opponents[i].Position +\n                    opponents[i].Velocity" in engine and
+        "private static Vector3[] BuildDribbleTargets(" in engine and
+        engine.count("ClampPitch(start + towardGoal") >= 6,
+        "dribbling evaluates multiple routes against predicted defender positions")
+
+require("EvaluateExpectedThreat(" in engine and
+        "EstimateContinuationValue(" in engine and
+        "EstimateExpectedGoalValue(" in engine and
+        "threatGain * 20f" in engine and
+        "continuationValue * 0.62f" in engine,
+        "xT, xG heuristic and short continuation search influence pass/shot choice")
+
+require("enum PrototypeAttackingPlayerStyle" in engine and
+        all(value in engine for value in (
+            "Playmaker", "DirectRunner", "BallCarrier", "Finisher", "WideCreator"
+        )),
+        "individual attacking archetypes are represented")
+require("self.AttackingStyle == PrototypeAttackingPlayerStyle.Playmaker" in engine and
+        "self.AttackingStyle == PrototypeAttackingPlayerStyle.DirectRunner" in engine and
+        "self.AttackingStyle == PrototypeAttackingPlayerStyle.BallCarrier" in engine and
+        "self.AttackingStyle == PrototypeAttackingPlayerStyle.Finisher" in engine and
+        "self.AttackingStyle == PrototypeAttackingPlayerStyle.WideCreator" in engine,
+        "each attacking archetype affects an actual decision score")
+
+require(all(value in source for value in (
+    "attackWidthInstruction", "attackDirectnessInstruction",
+    "attackTempoInstruction", "attackDribbleFreedomInstruction",
+    "attackCrossingInstruction"
+)), "team attacking instructions have serialized tuning values")
+require(all(value in source for value in (
+    "decisionPlayer.FacingDirection = player.FacingDirection;",
+    "decisionPlayer.HasBall = player == ballOwner;",
+    "decisionPlayer.FirstTouch = player.FirstTouchRating;",
+    "decisionPlayer.WeakFootQuality = player.WeakFootQuality;",
+    "decisionPlayer.DribbleTendency", "decisionPlayer.ThroughPassTendency",
+    "decisionPlayer.ShootingTendency", "decisionPlayer.CrossingTendency",
+    "decisionPlayer.OffBallMovementTendency", "DetermineAttackingStyle(player, role)"
+)), "live player attributes feed the attacking decision context")
+require(all(value in source for value in (
+    "plan.WidthInstruction", "plan.DirectnessInstruction",
+    "plan.TempoInstruction", "plan.DribbleFreedomInstruction",
+    "plan.CrossingInstruction"
+)), "team instructions flow into the tactical plan")
+
+# Keep the cross-class calls explicit. The coordinator is a separate static
+# class, so access modifiers alone do not make unqualified helper calls valid.
+coordinator = engine.split(
+    "public static class PrototypeAttackPatternCoordinator", 1
+)[1]
+shared_helpers = (
+    "BuildDribbleTargets", "PredictedLaneRisk", "EvaluateExpectedThreat",
+    "TimeToReach", "NearestOpponentReachTime", "LaneRisk", "ClampPitch", "Skill"
+)
+for helper in shared_helpers:
+    require("PrototypeFootballerDecisionEngine." + helper + "(" in coordinator and
+            re.search(r"(?<![.A-Za-z0-9_])" + helper + r"\s*\(", coordinator) is None,
+            "attack coordinator calls shared helper explicitly: " + helper)
+
+def clamp01(value: float) -> float:
+    return max(0.0, min(1.0, value))
+
+def expected_threat(x: float, goal_distance: float) -> float:
+    depth = clamp01((52.5 - goal_distance) / 46.0)
+    centrality = 1.0 - clamp01(abs(x) / 34.0)
+    return clamp01((depth ** 1.55) * (0.66 + centrality * 0.34))
+
+require(expected_threat(0.0, 10.0) > expected_threat(0.0, 25.0) >
+        expected_threat(0.0, 40.0),
+        "xT sanity: advancing centrally increases expected threat")
+require(expected_threat(0.0, 18.0) > expected_threat(24.0, 18.0),
+        "xT sanity: central space is valued above an equally deep wide zone")
+
+def attack_phase(goal_distance: float, x: float, z: float) -> str:
+    if goal_distance <= 16.5 and abs(x) <= 20.16:
+        return "BoxEntry"
+    if goal_distance <= 24.0:
+        return "ChanceCreation"
+    if goal_distance <= 36.0:
+        return "FinalThird"
+    if z > -5.0:
+        return "Progression"
+    return "BuildUp"
+
+phase_cases = [
+    ((60.0, 0.0, -7.5), "BuildUp"),
+    ((52.5, 0.0, 0.0), "Progression"),
+    ((34.0, 0.0, 18.5), "FinalThird"),
+    ((20.0, 24.0, 32.5), "ChanceCreation"),
+    ((15.0, 0.0, 37.5), "BoxEntry"),
+]
+for args, expected in phase_cases:
+    require(attack_phase(*args) == expected,
+            "attack phase boundary case " + str(args))
+
+def expected_goal_value(distance: float, visible_angle: float,
+                        shooting: float, composure: float,
+                        lane_risk: float) -> float:
+    range_factor = clamp01((30.0 - distance) / 27.0)
+    angle_factor = clamp01(visible_angle / 62.0)
+    blocked = clamp01(lane_risk / 4.0)
+    return clamp01(
+        0.015 + (range_factor ** 1.35) *
+        (0.10 + angle_factor * 0.22 +
+         shooting / 100.0 * 0.12 + composure / 100.0 * 0.045) *
+        (1.0 - blocked * 0.72)
+    )
+
+require(expected_goal_value(12.0, 55.0, 85.0, 80.0, 0.2) >
+        expected_goal_value(27.0, 20.0, 55.0, 45.0, 2.8),
+        "xG sanity: close, well-angled and unblocked shots score higher")
+require(expected_goal_value(18.0, 45.0, 75.0, 70.0, 0.0) >
+        expected_goal_value(18.0, 45.0, 75.0, 70.0, 4.0),
+        "xG sanity: a blocked shooting lane reduces estimated shot quality")
+
+print("All Unity 3D restart and attacking AI guardrails passed. Unity build is still required for C# compilation.")
+
