@@ -93,10 +93,10 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
         "all starters and substitutes share one kickoff-calibrated scale; per-player resizing is removed")
-require("new Vector3(179.2f, 105.6f, 0f)" in source and
+require("new Vector3(190.4f, 112.2f, 0f)" in source and
         "const float horizontalFieldOfView = 40.2f;" in source and
         "MinimumReadablePlayerHeightPixels = 34f" in source,
-        "long-lens broadcast camera and player-height diagnostics are configured")
+        "slightly wider broadcast framing and player-height diagnostics are configured")
 
 def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: float = 2.16):
     camera = (112.0 * camera_multiplier, 66.0 * camera_multiplier, 0.0)
@@ -120,26 +120,36 @@ def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: fl
     tan_half_vertical = tan_half_horizontal / aspect
 
     projected = []
+    points = []
     for x in (-34.0, 34.0):
         for z in (-52.5, 52.5):
-            relative = (x - camera[0], -camera[1], z)
-            depth = dot(relative, forward)
-            screen_x = 0.5 + 0.5 * dot(relative, right) / (depth * tan_half_horizontal)
-            screen_y = 0.5 + 0.5 * dot(relative, camera_up) / (depth * tan_half_vertical)
-            projected.append((screen_x, screen_y))
+            points.append((x, 0.0, z))
+    # Include both goal frames and the 2.5m net depth, not just pitch corners.
+    for sign in (-1.0, 1.0):
+        for z in (sign * 52.5, sign * 55.0):
+            for x in (-3.74, 3.74):
+                for y in (0.0, 2.52):
+                    points.append((x, y, z))
+    for x, y, z in points:
+        relative = (x - camera[0], y - camera[1], z)
+        depth = dot(relative, forward)
+        screen_x = 0.5 + 0.5 * dot(relative, right) / (depth * tan_half_horizontal)
+        screen_y = 0.5 + 0.5 * dot(relative, camera_up) / (depth * tan_half_vertical)
+        projected.append((screen_x, screen_y))
 
     xs = [point[0] for point in projected]
     ys = [point[1] for point in projected]
     return (min(xs), max(xs), min(ys), max(ys))
 
 old_bounds = pitch_projection(1.0, 66.0)
-new_bounds = pitch_projection(1.6, 40.2)
+new_bounds = pitch_projection(1.7, 40.2)
 require(new_bounds[0] > 0.05 and new_bounds[1] < 0.95 and
         new_bounds[2] > 0.05 and new_bounds[3] < 0.95,
         "long-lens camera keeps all pitch corners safely inside the screen")
-require(abs((old_bounds[1] - old_bounds[0]) -
-            (new_bounds[1] - new_bounds[0])) < 0.01,
-        "long-lens camera preserves full-pitch horizontal framing")
+old_pitch_width = old_bounds[1] - old_bounds[0]
+new_pitch_width = new_bounds[1] - new_bounds[0]
+require(old_pitch_width * 0.90 < new_pitch_width < old_pitch_width * 0.96,
+        "camera moves back slightly and provides extra margin around both goal frames")
 
 def sideline_depth_ratio(camera_multiplier: float) -> float:
     camera_x = 112.0 * camera_multiplier
@@ -148,9 +158,9 @@ def sideline_depth_ratio(camera_multiplier: float) -> float:
     far_distance = math.sqrt((camera_x + 34.0) ** 2 + camera_y ** 2)
     return far_distance / near_distance
 
-require(sideline_depth_ratio(1.6) < sideline_depth_ratio(1.0) and
-        sideline_depth_ratio(1.6) < 1.34,
-        "broadcast telephoto placement reduces near/far player-size spread below 1.34:1")
+require(sideline_depth_ratio(1.7) < sideline_depth_ratio(1.0) and
+        sideline_depth_ratio(1.7) < 1.31,
+        "broadcast camera reduces near/far player-size spread below 1.31:1")
 
 require("enum OutOfPlayRestartType" in source and all(
     value in source for value in ("ThrowIn", "CornerKick", "GoalKick")
