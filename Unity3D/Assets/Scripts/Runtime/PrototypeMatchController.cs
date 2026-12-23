@@ -121,6 +121,7 @@ namespace TacticForge.Unity3D
         private float lastBroadcastAspect = -1f;
         private Transform staticGeometryRoot;
         private bool useStaticGeometryRoot;
+        private bool buildingBenchRosters;
         private PrototypeFootballerAgent ballOwner;
         private bool homePossession = true;
         private bool passInProgress;
@@ -293,6 +294,7 @@ namespace TacticForge.Unity3D
                 BuildTeams();
                 ValidatePlayerModels();
                 ValidatePlayerPhysicsConfiguration();
+                BuildBenchRosters();
                 BuildBall();
                 ValidateBallVisualPhysicsSeparation();
                 ValidateBallPhysicsConfiguration();
@@ -1666,13 +1668,15 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent CreatePlayer(string side, int number, Vector3 position,
             Material shirt, bool isHome)
         {
+            PrototypePlayerRole role = RoleForShirtNumber(number);
             GameObject root = new GameObject(side + " Player " + number.ToString("00"));
             root.transform.position = position;
             // Keep the gameplay root at real world scale. Only the visual child is
             // resized to a screen-space target so player spacing and movement stay real.
             root.transform.localScale = Vector3.one;
             PrototypeFootballerAgent agent = root.AddComponent<PrototypeFootballerAgent>();
-            agent.Configure(position, isHome, number, 6.0f);
+            agent.Configure(position, isHome, number, 6.0f,
+                role == PrototypePlayerRole.Goalkeeper);
             int footSeed = number * 7 + (isHome ? 3 : 1);
             PrototypeFootSide preferredFoot = footSeed % 5 == 0
                 ? PrototypeFootSide.Left : PrototypeFootSide.Right;
@@ -1680,8 +1684,7 @@ namespace TacticForge.Unity3D
             agent.ConfigureFootedness(preferredFoot, weakFootQuality);
             ConfigurePrototypeMovementProfile(agent, number, isHome);
             agent.ConfigureDecisionAttributes(
-                RoleForShirtNumber(number),
-                number * 31 + (isHome ? 11 : 29));
+                role, number * 31 + (isHome ? 11 : 29));
 
             // All 22 footballers use one real-scale physical capsule and a dynamic
             // Rigidbody. The visual child can be enlarged for broadcast readability
@@ -1704,10 +1707,12 @@ namespace TacticForge.Unity3D
             CapsuleCollider playerBodyCollider = root.AddComponent<CapsuleCollider>();
             playerBodyCollider.center = new Vector3(0f, 0.94f, 0f);
             playerBodyCollider.height = 1.88f;
-            playerBodyCollider.radius = number == 1 ? 0.39f : 0.34f;
+            playerBodyCollider.radius = role == PrototypePlayerRole.Goalkeeper
+                ? 0.39f : 0.34f;
             playerBodyCollider.direction = 1;
             playerBodyCollider.sharedMaterial =
-                number == 1 ? goalkeeperPhysicsMaterial : playerPhysicsMaterial;
+                role == PrototypePlayerRole.Goalkeeper
+                    ? goalkeeperPhysicsMaterial : playerPhysicsMaterial;
             agent.ConfigurePhysicsBody(playerBody);
 
             GameObject visualRoot = new GameObject("Player Visual Model");
@@ -2236,7 +2241,8 @@ namespace TacticForge.Unity3D
             // The visual primitives are collider-free after Unity's deferred
             // Destroy pass; gameplay collision remains on the separate root capsule.
 
-            anatomicalFootballerModelsBuilt++;
+            if (!buildingBenchRosters)
+                anatomicalFootballerModelsBuilt++;
             Debug.Log("[TF3D][MODEL] Anatomical player visual passed: " +
                 renderers.Length + " visual parts and " + footballerMeshCache.Count +
                 " shared mesh shapes. Validated " + anatomicalFootballerModelsBuilt +
@@ -3540,7 +3546,18 @@ namespace TacticForge.Unity3D
             switch (shirtNumber)
             {
                 case 1:
+                case 12:
                     return PrototypePlayerRole.Goalkeeper;
+                case 13:
+                    return PrototypePlayerRole.CentreBack;
+                case 14:
+                    return PrototypePlayerRole.FullBack;
+                case 15:
+                    return PrototypePlayerRole.DefensiveMidfielder;
+                case 16:
+                    return PrototypePlayerRole.Winger;
+                case 17:
+                    return PrototypePlayerRole.Striker;
                 case 2:
                 case 5:
                     return PrototypePlayerRole.FullBack;
@@ -3563,7 +3580,7 @@ namespace TacticForge.Unity3D
         private PrototypeDecisionPlayer BuildDecisionPlayer(
             PrototypeFootballerAgent player)
         {
-            PrototypePlayerRole role = RoleForShirtNumber(player.ShirtNumber);
+            PrototypePlayerRole role = player.Role;
             PrototypeDecisionPlayer decisionPlayer = new PrototypeDecisionPlayer();
             decisionPlayer.PlayerId = player.ShirtNumber;
             decisionPlayer.Role = role;
