@@ -8145,7 +8145,24 @@ namespace TacticForge.Unity3D
             Transform swingAnkle = activeChallengeFoot == PrototypeFootSide.Left
                 ? leftAnklePivot : rightAnklePivot;
 
-            if (activeChallengeType == PrototypeChallengeType.SlideTackle)
+            if (activeChallengeType == PrototypeChallengeType.ShotBlock)
+            {
+                if (bodyLeanPivot != null)
+                {
+                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f - 0.07f * envelope, 0f);
+                    bodyLeanPivot.localRotation = Quaternion.Euler(
+                        -18f * envelope, 0f, side * 4f * envelope);
+                }
+                if (swingHip != null)
+                    swingHip.localRotation = Quaternion.Euler(-28f * envelope, 0f, side * 6f * envelope);
+                if (swingKnee != null)
+                    swingKnee.localRotation = Quaternion.Euler(-48f * envelope, 0f, 0f);
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(12f * envelope, 0f, -8f * envelope);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(12f * envelope, 0f, 8f * envelope);
+            }
+            else if (activeChallengeType == PrototypeChallengeType.SlideTackle)
             {
                 if (bodyLeanPivot != null)
                 {
