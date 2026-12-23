@@ -5695,9 +5695,486 @@ namespace TacticForge.Unity3D
             UpdateTacticalMovement();
         }
 
+        private PrototypeFootballerAgent FindBestAerialContestant(
+            List<PrototypeFootballerAgent> team,
+            Vector3 interceptPoint,
+            float timeToContact,
+            bool allowGoalkeeper,
+            out float bestScore,
+            out float bestArrival)
+        {
+            PrototypeFootballerAgent best = null;
+            bestScore = float.MinValue;
+            bestArrival = float.MaxValue;
+            if (team == null)
+                return null;
+
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (IsPlayerSentOff(player) || player.IsFallen ||
+                    player.IsInjured && player.InjurySeverity > 0.88f)
+                    continue;
+
+                bool goalkeeper = player.Role == PrototypePlayerRole.Goalkeeper;
+                if (goalkeeper)
+                {
+                    if (!allowGoalkeeper)
+                        continue;
+                    float ownGoalZ = player.IsHome ? -GoalLineZ : GoalLineZ;
+                    float depth = Mathf.Abs(interceptPoint.z - ownGoalZ);
+                    if (Mathf.Abs(interceptPoint.x) > 20.16f || depth > 16.7f)
+                        continue;
+                }
+
+                float arrival = EstimateDecisionArrivalTime(
+                    BuildDecisionPlayer(player), interceptPoint);
+                if (arrival > timeToContact + 0.14f)
+                    continue;
+
+                float jumpReach = goalkeeper
+                    ? player.GoalkeeperJump : player.JumpRating;
+                float heading = player.HeadingRating;
+                float handling = goalkeeper ? player.GoalkeeperHandling : 0f;
+                float positioning = player.PositioningRating;
+                float strength = player.StrengthRating;
+                float balance = player.BalanceRating;
+                float stamina = player.StaminaCondition;
+                float fatiguePenalty = (1f - stamina) * 13f;
+                float distancePenalty = FlatDistance(
+                    player.transform.position, interceptPoint) * 2.8f;
+                float roleBonus = goalkeeper ? 7f :
+                    player.Role == PrototypePlayerRole.CentreBack ? 2.5f :
+                    player.Role == PrototypePlayerRole.Striker ? 1.5f : 0f;
+                float score = heading * 0.26f +
+                    jumpReach * 0.25f +
+                    positioning * 0.16f +
+                    strength * 0.10f +
+                    balance * 0.08f +
+                    handling * 0.10f +
+                    roleBonus -
+                    Mathf.Max(0f, arrival - timeToContact) * 26f -
+                    distancePenalty -
+                    fatiguePenalty;
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestArrival = arrival;
+                    best = player;
+                }
+            }
+
+            return best;
+        }
+
+        private bool TryResolveAerialDuel()
+        {
+            if (aerialResolutionInProgress || !looseBall ||
+                ball == null || ballBody == null || ballBody.isKinematic ||
+                Time.time < nextAerialAttemptTime)
+                return false;
+
+            Vector3 velocity = ballBody.linearVelocity;
+            if (ball.position.y < 2.25f || velocity.y > 1.6f)
+                return false;
+
+            const float contactHeight = 2.10f;
+            float heightAboveContact = ball.position.y - contactHeight;
+            float discriminant = velocity.y * velocity.y +
+                19.62f * heightAboveContact;
+            if (discriminant <= 0.001f)
+                return false;
+
+            float timeToContact = (velocity.y + Mathf.Sqrt(discriminant)) / 9.81f;
+            if (timeToContact < 0.10f || timeToContact > 1.15f)
+                return false;
+
+            Vector3 interceptPoint = ball.position +
+                velocity * timeToContact +
+                Physics.gravity * (0.5f * timeToContact * timeToContact);
+            interceptPoint.y = contactHeight;
+            interceptPoint.x = Mathf.Clamp(interceptPoint.x, -31f, 31f);
+            interceptPoint.z = Mathf.Clamp(interceptPoint.z, -49f, 49f);
+
+            float homeScore;
+            float homeArrival;
+            float awayScore;
+            float awayArrival;
+            PrototypeFootballerAgent homePlayer = FindBestAerialContestant(
+                homeTeam, interceptPoint, timeToContact, true,
+                out homeScore, out homeArrival);
+            PrototypeFootballerAgent awayPlayer = FindBestAerialContestant(
+                awayTeam, interceptPoint, timeToContact, true,
+                out awayScore, out awayArrival);
+            if (homePlayer == null && awayPlayer == null)
+                return false;
+
+            PrototypeFootballerAgent winner;
+            PrototypeFootballerAgent opponent;
+            float winningScore;
+            float losingScore;
+            if (homePlayer == null)
+            {
+                winner = awayPlayer;
+                opponent = null;
+                winningScore = awayScore;
+                losingScore = float.MinValue;
+            }
+            else if (awayPlayer == null)
+            {
+                winner = homePlayer;
+                opponent = null;
+                winningScore = homeScore;
+                losingScore = float.MinValue;
+            }
+            else if (Mathf.Abs(homeScore - awayScore) < 7.5f)
+            {
+                // In a close duel, timing, body position and a little variation
+                // decide the contest. Player attributes still dominate the result.
+                float homeChance = Mathf.Clamp(
+                    0.50f + (homeScore - awayScore) * 0.012f +
+                    (awayArrival - homeArrival) * 0.08f, 0.36f, 0.64f);
+                bool homeWins = Random.value < homeChance;
+                winner = homeWins ? homePlayer : awayPlayer;
+                opponent = homeWins ? awayPlayer : homePlayer;
+                winningScore = homeWins ? homeScore : awayScore;
+                losingScore = homeWins ? awayScore : homeScore;
+            }
+            else
+            {
+                bool homeWins = homeScore > awayScore;
+                winner = homeWins ? homePlayer : awayPlayer;
+                opponent = homeWins ? awayPlayer : homePlayer;
+                winningScore = homeWins ? homeScore : awayScore;
+                losingScore = homeWins ? awayScore : homeScore;
+            }
+
+            if (winner == null)
+                return false;
+
+            Vector3 towardBall = interceptPoint - winner.transform.position;
+            towardBall.y = 0f;
+            winner.SetTarget(interceptPoint);
+            winner.SetFacingDirection(towardBall);
+            if (opponent != null)
+            {
+                opponent.SetTarget(interceptPoint + new Vector3(
+                    opponent.transform.position.x >= winner.transform.position.x ? 0.55f : -0.55f,
+                    0f, 0.0f));
+                opponent.SetFacingDirection(interceptPoint - opponent.transform.position);
+            }
+
+            float jumpHeight = Mathf.Clamp(
+                0.16f + (winner.JumpRating - 50f) * 0.0065f,
+                0.16f, 0.48f);
+            float duration = 0.68f;
+            float contactFraction = 0.66f;
+
+            bool isGoalkeeper = winner.Role == PrototypePlayerRole.Goalkeeper;
+            bool attackingTeam = winner.IsHome == lastTouchHomeTeam;
+            int attackDirection = winner.IsHome ? 1 : -1;
+            float distanceToOpponentGoal =
+                GoalLineZ - attackDirection * interceptPoint.z;
+            PrototypeAerialAction action;
+            if (isGoalkeeper)
+                action = PrototypeAerialAction.GoalkeeperClaim;
+            else if (!attackingTeam)
+                action = PrototypeAerialAction.HeaderClearance;
+            else if (distanceToOpponentGoal < 18.5f &&
+                Mathf.Abs(interceptPoint.x) < 22f &&
+                winner.ShootingRating >= 56f)
+                action = PrototypeAerialAction.HeaderShot;
+            else if (distanceToOpponentGoal < 35f &&
+                winner.Role == PrototypePlayerRole.Striker &&
+                winner.HeadingRating >= 68f)
+                action = PrototypeAerialAction.FlickOn;
+            else
+                action = PrototypeAerialAction.HeaderPass;
+
+            winner.BeginAerialAction(
+                action, jumpHeight, duration, contactFraction, towardBall);
+            if (opponent != null &&
+                FlatDistance(opponent.transform.position, interceptPoint) < 1.65f)
+            {
+                float loserJump = Mathf.Clamp(
+                    0.12f + (opponent.JumpRating - 55f) * 0.0045f,
+                    0.12f, 0.36f);
+                opponent.BeginAerialAction(
+                    PrototypeAerialAction.HeaderClearance,
+                    loserJump, duration, contactFraction,
+                    interceptPoint - opponent.transform.position);
+            }
+
+            aerialResolutionInProgress = true;
+            nextAerialAttemptTime = Time.time + 0.85f;
+            StartCoroutine(ResolveAerialContact(
+                winner, opponent, action, interceptPoint,
+                timeToContact, duration, contactFraction,
+                winningScore, losingScore));
+            return true;
+        }
+
+        private IEnumerator ResolveAerialContact(
+            PrototypeFootballerAgent winner,
+            PrototypeFootballerAgent opponent,
+            PrototypeAerialAction action,
+            Vector3 predictedIntercept,
+            float timeToContact,
+            float animationDuration,
+            float contactFraction,
+            float winningScore,
+            float losingScore)
+        {
+            // Start the jump so the animated head reaches the ball near the
+            // calculated descending interception point, not at the start of flight.
+            float waitBeforeJump = Mathf.Max(
+                0f, timeToContact - animationDuration * contactFraction);
+            float waitElapsed = 0f;
+            while (waitElapsed < waitBeforeJump)
+            {
+                if (winner == null || !winner.gameObject.activeInHierarchy ||
+                    !looseBall || ball == null)
+                {
+                    aerialResolutionInProgress = false;
+                    yield break;
+                }
+                waitElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            float jumpHeight = Mathf.Clamp(
+                0.16f + (winner.JumpRating - 50f) * 0.0065f,
+                0.16f, 0.48f);
+            winner.BeginAerialAction(
+                action, jumpHeight, animationDuration, contactFraction,
+                ball.position - winner.transform.position);
+
+            float markerElapsed = 0f;
+            float markerLimit = animationDuration * contactFraction + 0.16f;
+            while (markerElapsed < markerLimit &&
+                !winner.AerialContactTriggered)
+            {
+                if (winner == null || !winner.gameObject.activeInHierarchy ||
+                    !looseBall || ball == null)
+                {
+                    winner.CancelAerialAction();
+                    aerialResolutionInProgress = false;
+                    yield break;
+                }
+                markerElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (winner == null || ball == null || ballBody == null ||
+                !looseBall ||
+                FlatDistance(winner.transform.position, ball.position) > 2.05f ||
+                Mathf.Abs(ball.position.y - predictedIntercept.y) > 0.95f)
+            {
+                if (winner != null)
+                    winner.CancelAerialAction();
+                aerialResolutionInProgress = false;
+                yield break;
+            }
+
+            Vector3 targetPoint;
+            bool headerShot = action == PrototypeAerialAction.HeaderShot;
+            bool keeperClaim = action == PrototypeAerialAction.GoalkeeperClaim;
+            bool keeperPunch = action == PrototypeAerialAction.GoalkeeperPunch;
+            if (headerShot)
+            {
+                targetPoint = new Vector3(
+                    Mathf.Clamp(-winner.transform.position.x * 0.20f +
+                        Random.Range(-1.1f, 1.1f), -3.1f, 3.1f),
+                    Random.Range(0.65f, 1.85f),
+                    (winner.IsHome ? 1f : -1f) * (GoalLineZ + BallRadius + 0.05f));
+            }
+            else if (action == PrototypeAerialAction.HeaderPass ||
+                action == PrototypeAerialAction.FlickOn)
+            {
+                PrototypeFootballerAgent receiver =
+                    FindBestAerialHeaderReceiver(winner, predictedIntercept);
+                targetPoint = receiver != null
+                    ? receiver.transform.position + receiver.CurrentVelocity * 0.28f
+                    : predictedIntercept + new Vector3(
+                        Random.Range(-7f, 7f), 0f,
+                        (winner.IsHome ? 1f : -1f) * 10f);
+                targetPoint.y = 1.10f;
+            }
+            else if (keeperClaim)
+            {
+                float catchChance = Mathf.Clamp(
+                    0.42f + winner.GoalkeeperHandling * 0.004f +
+                    winner.GoalkeeperJump * 0.001f, 0.40f, 0.86f);
+                bool caught = Random.value < catchChance &&
+                    ball.position.y <= 3.1f &&
+                    ballBody.linearVelocity.magnitude <= 19f;
+                if (caught)
+                {
+                    SetBallKinematic(true);
+                    ballOwner = winner;
+                    homePossession = winner.IsHome;
+                    looseBall = false;
+                    looseBallStartedAt = -1f;
+                    ball.position = BallPositionFor(winner);
+                    lastActionLabel = "GOALKEEPER CLAIM — HIGH BALL";
+                }
+                else
+                {
+                    keeperPunch = true;
+                    action = PrototypeAerialAction.GoalkeeperPunch;
+                    targetPoint = predictedIntercept +
+                        new Vector3(
+                            Mathf.Sign(winner.transform.position.x == 0f
+                                ? 1f : winner.transform.position.x) * 10f,
+                            1.6f,
+                            winner.IsHome ? 16f : -16f);
+                    targetPoint.y = 2.0f;
+                    goto ApplyAerialImpulse;
+                }
+
+                winner.CancelAerialAction();
+                aerialResolutionInProgress = false;
+                yield break;
+            }
+            else if (keeperPunch)
+            {
+                targetPoint = predictedIntercept + new Vector3(
+                    Mathf.Sign(winner.transform.position.x == 0f
+                        ? 1f : winner.transform.position.x) * 11f,
+                    1.8f, winner.IsHome ? 15f : -15f);
+                targetPoint.y = 2.0f;
+            }
+            else
+            {
+                // Defensive headers clear toward the touchline and away from
+                // the defending goal instead of blindly sending the ball centrally.
+                int awayFromOwnGoal = winner.IsHome ? 1 : -1;
+                float lateral = Mathf.Sign(
+                    predictedIntercept.x == 0f ? 1f : predictedIntercept.x);
+                targetPoint = predictedIntercept +
+                    new Vector3(lateral * 12f, 1.5f, awayFromOwnGoal * 18f);
+                targetPoint.y = 1.2f;
+            }
+
+            ApplyAerialImpulse:
+            if (ballBody == null || ball == null)
+            {
+                aerialResolutionInProgress = false;
+                yield break;
+            }
+
+            if (!keeperClaim)
+            {
+                SetBallKinematic(false);
+                float flightTime = headerShot ? 0.72f :
+                    keeperPunch ? 1.05f :
+                    action == PrototypeAerialAction.HeaderClearance ? 1.10f : 0.78f;
+                Vector3 launchVelocity = SolveBallLaunchVelocity(
+                    ball.position, targetPoint, flightTime, headerShot ? 24f : 22f);
+                float power = Mathf.Clamp01(
+                    (winner.HeadingRating * 0.48f + winner.StrengthRating * 0.20f +
+                     winner.JumpRating * 0.18f + winner.BalanceRating * 0.14f) / 100f);
+                launchVelocity *= Mathf.Lerp(0.78f, 1.08f, power);
+                Vector3 impulse = Vector3.ClampMagnitude(
+                    (launchVelocity - ballBody.linearVelocity) * ballBody.mass,
+                    ballBody.mass * (headerShot ? 8.5f : 7.2f));
+                ballBody.AddForceAtPosition(
+                    impulse, ball.position + Vector3.up * (BallRadius * 0.40f),
+                    ForceMode.Impulse);
+                ApplyRollingSpin(ballBody.linearVelocity, 0.12f);
+
+                lastTouchHomeTeam = winner.IsHome;
+                homePossession = winner.IsHome;
+                looseBall = true;
+                looseBallStartedAt = Time.time;
+                ballOwner = null;
+                intendedReceiver = null;
+                passInProgress = false;
+
+                if (headerShot)
+                {
+                    activeShotHomeTeam = winner.IsHome;
+                    activeShotShooter = winner;
+                    activeShotDirection = winner.IsHome ? 1 : -1;
+                    shotInProgress = true;
+                    goalAwardedForCurrentShot = false;
+                    shotGoalkeeperContact = false;
+                    shotGoalkeeperCaught = false;
+                    previousPhysicsBallPosition = ball.position;
+                    hasPreviousPhysicsBallPosition = true;
+                    lastActionLabel = "HEADER SHOT";
+                }
+                else
+                {
+                    lastActionLabel = keeperPunch
+                        ? "GOALKEEPER PUNCH — BALL CLEARED"
+                        : action == PrototypeAerialAction.HeaderClearance
+                            ? "DEFENSIVE HEADER — CLEARANCE"
+                            : action == PrototypeAerialAction.FlickOn
+                                ? "FLICK-ON — SECOND RUNNER"
+                                : "HEADER — TEAMMATE TARGET";
+                }
+            }
+
+            Debug.Log("[TF3D][AERIAL] " + action +
+                "; winner #" + winner.ShirtNumber +
+                "; score=" + winningScore.ToString("0.0") +
+                "; opponent score=" + losingScore.ToString("0.0") +
+                "; ball target=" + targetPoint + ".");
+            winner.CancelAerialAction();
+            if (opponent != null)
+                opponent.CancelAerialAction();
+            aerialResolutionInProgress = false;
+            nextAerialAttemptTime = Time.time + 0.55f;
+            yield return null;
+        }
+
+        private PrototypeFootballerAgent FindBestAerialHeaderReceiver(
+            PrototypeFootballerAgent passer, Vector3 ballPosition)
+        {
+            List<PrototypeFootballerAgent> team =
+                passer.IsHome ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> opponents =
+                passer.IsHome ? awayTeam : homeTeam;
+            PrototypeFootballerAgent best = null;
+            float bestScore = float.MinValue;
+            int direction = passer.IsHome ? 1 : -1;
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent candidate = team[i];
+                if (candidate == passer || IsPlayerSentOff(candidate) ||
+                    candidate.IsFallen || candidate.Role == PrototypePlayerRole.Goalkeeper)
+                    continue;
+
+                Vector3 target = candidate.transform.position +
+                    candidate.CurrentVelocity * 0.25f;
+                float forward = direction * (target.z - ballPosition.z);
+                float distance = FlatDistance(ballPosition, target);
+                if (distance < 3.5f || distance > 23f)
+                    continue;
+                float pressure = NearestOpponentDistance(opponents, target);
+                float score = forward * 0.42f +
+                    Mathf.Clamp(pressure, 0f, 11f) * 0.65f +
+                    candidate.PositioningRating * 0.14f +
+                    candidate.HeadingRating * 0.10f -
+                    distance * 0.19f -
+                    Mathf.Max(0f, forward < -3f ? -forward - 3f : 0f) * 0.8f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+            return best;
+        }
+
         private void UpdateLooseBallRecovery()
         {
             if (ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
+                return;
+
+            if (TryResolveAerialDuel())
                 return;
 
             // Both teams contest the same predicted landing point. Keep the prediction
