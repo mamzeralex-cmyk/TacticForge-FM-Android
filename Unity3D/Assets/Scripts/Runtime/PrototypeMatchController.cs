@@ -1487,8 +1487,10 @@ namespace TacticForge.Unity3D
             playerBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             playerBody.linearDamping = 0.12f;
             playerBody.angularDamping = 5.0f;
-            playerBody.solverIterations = 8;
-            playerBody.solverVelocityIterations = 2;
+            // Slightly higher contact stability is applied only to the 22 player
+            // bodies; the global Physics solver cost remains unchanged on Android.
+            playerBody.solverIterations = 10;
+            playerBody.solverVelocityIterations = 4;
 
             CapsuleCollider playerBodyCollider = root.AddComponent<CapsuleCollider>();
             playerBodyCollider.center = new Vector3(0f, 0.94f, 0f);
@@ -4574,7 +4576,20 @@ namespace TacticForge.Unity3D
         private float strengthRating = 68f;
         private float staminaRating = 76f;
         private float staminaCondition = 1f;
+        private float firstTouchRating = 62f;
         private float contactStagger;
+        private bool controlledFallActive;
+        private float controlledFallElapsed;
+        private float controlledFallDuration;
+        private float lastFallImpactSpeed;
+        private Quaternion fallRestLocalRotation;
+        private Quaternion fallTargetLocalRotation;
+        private Vector3 fallRestLocalPosition;
+        private bool firstTouchAnimationActive;
+        private float firstTouchAnimationElapsed;
+        private float firstTouchAnimationDuration;
+        private PrototypeFootSide firstTouchAnimationFoot;
+        private float firstTouchAnimationQuality;
         private float gaitDistanceTravelled;
         private Vector3 lastGaitWorldPosition;
         private bool hasLastGaitWorldPosition;
@@ -4645,6 +4660,9 @@ namespace TacticForge.Unity3D
         public float DecisionMakingRating { get { return decisionMakingRating; } }
         public float PositioningRating { get { return positioningRating; } }
         public float TacklingRating { get { return tacklingRating; } }
+        public float FirstTouchRating { get { return firstTouchRating; } }
+        public bool IsFallen { get { return controlledFallActive; } }
+        public float LastFallImpactSpeed { get { return lastFallImpactSpeed; } }
         public float CurrentStaminaRating { get { return staminaRating * staminaCondition; } }
         public float BalanceRating { get { return balanceRating; } }
         public float StrengthRating { get { return strengthRating; } }
@@ -4750,40 +4768,49 @@ namespace TacticForge.Unity3D
             float decisions = 62f;
             float positioning = 62f;
             float tackling = 60f;
+            float firstTouch = 62f;
 
             switch (role)
             {
                 case PrototypePlayerRole.Goalkeeper:
                     passing = 58f; vision = 60f; dribbling = 38f; shooting = 22f;
                     composure = 74f; decisions = 74f; positioning = 78f; tackling = 48f;
+                    firstTouch = 58f;
                     break;
                 case PrototypePlayerRole.CentreBack:
                     passing = 64f; vision = 62f; dribbling = 52f; shooting = 38f;
                     composure = 72f; decisions = 76f; positioning = 82f; tackling = 82f;
+                    firstTouch = 65f;
                     break;
                 case PrototypePlayerRole.FullBack:
                     passing = 69f; vision = 66f; dribbling = 68f; shooting = 48f;
                     composure = 65f; decisions = 70f; positioning = 70f; tackling = 74f;
+                    firstTouch = 70f;
                     break;
                 case PrototypePlayerRole.DefensiveMidfielder:
                     passing = 72f; vision = 72f; dribbling = 62f; shooting = 55f;
                     composure = 72f; decisions = 79f; positioning = 81f; tackling = 80f;
+                    firstTouch = 73f;
                     break;
                 case PrototypePlayerRole.CentralMidfielder:
                     passing = 78f; vision = 76f; dribbling = 70f; shooting = 64f;
                     composure = 74f; decisions = 77f; positioning = 74f; tackling = 65f;
+                    firstTouch = 80f;
                     break;
                 case PrototypePlayerRole.AttackingMidfielder:
                     passing = 76f; vision = 82f; dribbling = 78f; shooting = 70f;
                     composure = 76f; decisions = 79f; positioning = 72f; tackling = 48f;
+                    firstTouch = 84f;
                     break;
                 case PrototypePlayerRole.Winger:
                     passing = 67f; vision = 70f; dribbling = 83f; shooting = 72f;
                     composure = 67f; decisions = 70f; positioning = 74f; tackling = 42f;
+                    firstTouch = 76f;
                     break;
                 case PrototypePlayerRole.Striker:
                     passing = 64f; vision = 65f; dribbling = 72f; shooting = 83f;
                     composure = 79f; decisions = 76f; positioning = 81f; tackling = 36f;
+                    firstTouch = 79f;
                     break;
             }
 
@@ -4795,6 +4822,7 @@ namespace TacticForge.Unity3D
             decisionMakingRating = AttributeVariation(decisions, seed, 23);
             positioningRating = AttributeVariation(positioning, seed, 29);
             tacklingRating = AttributeVariation(tackling, seed, 31);
+            firstTouchRating = AttributeVariation(firstTouch, seed, 41);
         }
 
         private static float AttributeVariation(float baseRating, int seed, int salt)
@@ -5212,6 +5240,14 @@ namespace TacticForge.Unity3D
             float balanceResistance = Mathf.Lerp(1.15f, 0.58f, balanceRating / 100f);
             contactStagger = Mathf.Max(contactStagger,
                 Mathf.Clamp01(rawStagger * balanceResistance));
+
+            // Stronger impacts can take a player off balance. Balance and strength
+            // raise the fall threshold; light shoulder contact only staggers the motor.
+            float fallThreshold = Mathf.Lerp(3.9f, 6.2f,
+                (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
+            if (impactSpeed >= fallThreshold && !controlledFallActive &&
+                !goalkeeperDiveActive && !goalCelebrationActive)
+                BeginControlledFall(collision.relativeVelocity, impactSpeed);
         }
 
         private const float LegStanceFraction = 0.58f;
@@ -5271,6 +5307,163 @@ namespace TacticForge.Unity3D
 
             SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);
             previousPhase = phase;
+        }
+
+        private void BeginControlledFall(Vector3 relativeVelocity, float impactSpeed)
+        {
+            if (visualRoot == null || controlledFallActive)
+                return;
+
+            Vector3 knockDirection = -relativeVelocity;
+            knockDirection.y = 0f;
+            if (knockDirection.sqrMagnitude < 0.001f)
+                knockDirection = -movementVelocity;
+            if (knockDirection.sqrMagnitude < 0.001f)
+                knockDirection = facingDirection;
+            knockDirection.Normalize();
+
+            Vector3 localDirection = visualRoot.InverseTransformDirection(knockDirection);
+            localDirection.y = 0f;
+            localDirection.Normalize();
+            Vector3 tiltAxis = Vector3.Cross(localDirection, Vector3.up);
+            if (tiltAxis.sqrMagnitude < 0.001f)
+                tiltAxis = Vector3.right;
+            else
+                tiltAxis.Normalize();
+
+            controlledFallActive = true;
+            controlledFallElapsed = 0f;
+            controlledFallDuration = Mathf.Clamp(
+                0.54f + impactSpeed * 0.035f -
+                    (balanceRating + strengthRating) * 0.0011f,
+                0.48f, 0.92f);
+            lastFallImpactSpeed = impactSpeed;
+            fallRestLocalRotation = visualRoot.localRotation;
+            fallTargetLocalRotation =
+                Quaternion.AngleAxis(68f, tiltAxis) * fallRestLocalRotation;
+            fallRestLocalPosition = visualRoot.localPosition;
+            contactStagger = 1f;
+            firstTouchAnimationActive = false;
+            kickActive = false;
+            leftFootPlanted = false;
+            rightFootPlanted = false;
+
+            Debug.Log("[TF3D][DUEL] Controlled fall: shirt=" + ShirtNumber +
+                ", impact=" + impactSpeed.ToString("0.0") +
+                "m/s, balance=" + balanceRating.ToString("0") +
+                ", recovery=" + controlledFallDuration.ToString("0.00") + "s.");
+        }
+
+        private void UpdateControlledFallVisual(float deltaTime)
+        {
+            if (visualRoot == null)
+                return;
+
+            controlledFallElapsed += deltaTime;
+            float progress = Mathf.Clamp01(
+                controlledFallElapsed / Mathf.Max(0.01f, controlledFallDuration));
+
+            float fallBlend;
+            if (progress < 0.24f)
+                fallBlend = Mathf.SmoothStep(0f, 1f, progress / 0.24f);
+            else if (progress < 0.70f)
+                fallBlend = 1f;
+            else
+                fallBlend = 1f - Mathf.SmoothStep(
+                    0f, 1f, (progress - 0.70f) / 0.30f);
+
+            visualRoot.localRotation = Quaternion.Slerp(
+                fallRestLocalRotation, fallTargetLocalRotation, fallBlend);
+            visualRoot.localPosition = fallRestLocalPosition +
+                Vector3.down * (0.22f * fallBlend);
+
+            float armSpread = Mathf.Lerp(0f, 64f, fallBlend);
+            if (leftArmPivot != null)
+                leftArmPivot.localRotation = Quaternion.Slerp(
+                    leftArmPivot.localRotation,
+                    Quaternion.Euler(-20f, 0f, -armSpread),
+                    Mathf.Clamp01(deltaTime * 12f));
+            if (rightArmPivot != null)
+                rightArmPivot.localRotation = Quaternion.Slerp(
+                    rightArmPivot.localRotation,
+                    Quaternion.Euler(20f, 0f, armSpread),
+                    Mathf.Clamp01(deltaTime * 12f));
+
+            if (leftKneePivot != null)
+                leftKneePivot.localRotation = Quaternion.Slerp(
+                    leftKneePivot.localRotation,
+                    Quaternion.Euler(-36f * fallBlend, 0f, 0f),
+                    Mathf.Clamp01(deltaTime * 10f));
+            if (rightKneePivot != null)
+                rightKneePivot.localRotation = Quaternion.Slerp(
+                    rightKneePivot.localRotation,
+                    Quaternion.Euler(-30f * fallBlend, 0f, 0f),
+                    Mathf.Clamp01(deltaTime * 10f));
+
+            if (progress >= 1f)
+            {
+                controlledFallActive = false;
+                contactStagger = Mathf.Max(contactStagger, 0.72f);
+                if (visualRoot != null)
+                {
+                    visualRoot.localRotation = fallRestLocalRotation;
+                    visualRoot.localPosition = fallRestLocalPosition;
+                }
+                Debug.Log("[TF3D][DUEL] Recovery complete: shirt=" +
+                    ShirtNumber + ", last impact=" +
+                    lastFallImpactSpeed.ToString("0.0") + "m/s.");
+            }
+        }
+
+        public void BeginFirstTouch(Vector3 incomingVelocity, float controlQuality)
+        {
+            firstTouchAnimationActive = true;
+            firstTouchAnimationElapsed = 0f;
+            firstTouchAnimationQuality = Mathf.Clamp01(controlQuality);
+            firstTouchAnimationDuration = Mathf.Lerp(0.30f, 0.19f,
+                firstTouchAnimationQuality);
+
+            Vector3 incoming = incomingVelocity;
+            incoming.y = 0f;
+            firstTouchAnimationFoot = incoming.sqrMagnitude > 0.01f &&
+                Vector3.Dot(incoming.normalized, FacingDirection) < -0.25f
+                    ? (preferredFoot == PrototypeFootSide.Left
+                        ? PrototypeFootSide.Right : PrototypeFootSide.Left)
+                    : preferredFoot;
+        }
+
+        private void UpdateFirstTouchAnimation(float deltaTime)
+        {
+            firstTouchAnimationElapsed += deltaTime;
+            float progress = Mathf.Clamp01(
+                firstTouchAnimationElapsed / Mathf.Max(0.01f, firstTouchAnimationDuration));
+            float cushion = Mathf.Sin(progress * Mathf.PI);
+            Transform ankle = firstTouchAnimationFoot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            Transform knee = firstTouchAnimationFoot == PrototypeFootSide.Left
+                ? leftKneePivot : rightKneePivot;
+
+            if (ankle != null)
+            {
+                float anklePitch = Mathf.Lerp(-9f, -25f,
+                    firstTouchAnimationQuality) * cushion;
+                ankle.localRotation = Quaternion.Slerp(
+                    ankle.localRotation,
+                    Quaternion.Euler(anklePitch, 0f, 0f),
+                    Mathf.Clamp01(deltaTime * 15f));
+            }
+            if (knee != null)
+            {
+                float kneeFlex = Mathf.Lerp(8f, 18f,
+                    firstTouchAnimationQuality) * cushion;
+                knee.localRotation = Quaternion.Slerp(
+                    knee.localRotation,
+                    Quaternion.Euler(-kneeFlex, 0f, 0f),
+                    Mathf.Clamp01(deltaTime * 12f));
+            }
+
+            if (progress >= 1f)
+                firstTouchAnimationActive = false;
         }
 
         private void UpdateKickAnimation(float deltaTime)
@@ -5538,7 +5731,10 @@ namespace TacticForge.Unity3D
 
             // Slow into a sharp cut instead of instantly killing the velocity vector.
             // Agility controls how quickly the velocity can arc toward the new run lane.
-            float turnRate = Mathf.Lerp(115f, 235f, agilityRating / 100f);
+            float tractionQuality = Mathf.Clamp01(
+                (agilityRating * 0.52f + balanceRating * 0.48f) / 100f);
+            float turnRate = Mathf.Lerp(112f, 228f, agilityRating / 100f) *
+                Mathf.Lerp(0.78f, 1.08f, tractionQuality);
             if (currentSpeed > 0.12f && desiredDirection.sqrMagnitude > 0.001f)
             {
                 float turnAngle = Vector3.Angle(
@@ -5573,7 +5769,22 @@ namespace TacticForge.Unity3D
 
             Vector3 velocityChange = nextVelocity - currentVelocity;
             if (velocityChange.sqrMagnitude > 0.0001f)
-                physicsBody.AddForce(velocityChange, ForceMode.VelocityChange);
+            {
+                // Express the motor command as a real force around a reference
+                // footballer mass. Stronger/heavier players retain momentum better
+                // on contact; the fixed-step braking and acceleration limits remain.
+                Vector3 commandedAcceleration = velocityChange / deltaTime;
+                physicsBody.AddForce(
+                    commandedAcceleration * 78f, ForceMode.Force);
+            }
+
+            if (controlledFallActive)
+            {
+                contactStagger = Mathf.Max(contactStagger, 0.65f);
+                movementVelocity = physicsBody.linearVelocity;
+                movementVelocity.y = 0f;
+                return;
+            }
 
             contactStagger = Mathf.MoveTowards(contactStagger, 0f, deltaTime * 1.75f);
             movementVelocity = physicsBody.linearVelocity;
@@ -5612,6 +5823,9 @@ namespace TacticForge.Unity3D
             // When no explicit look direction is supplied, players naturally face
             // their travel vector. Ball carriers can move laterally while their chest
             // remains oriented toward the attacking direction.
+            if (controlledFallActive)
+                UpdateControlledFallVisual(deltaTime);
+
             Vector3 facing = hasExplicitFacingDirection
                 ? facingDirection
                 : (movementVelocity.sqrMagnitude > 0.04f
@@ -5619,7 +5833,7 @@ namespace TacticForge.Unity3D
                     : FacingDirection);
             facing.y = 0f;
             if (facing.sqrMagnitude > 0.001f && visualRoot != null &&
-                !goalkeeperDiveActive)
+                !goalkeeperDiveActive && !controlledFallActive)
             {
                 Quaternion desiredRotation = Quaternion.LookRotation(
                     facing.normalized, Vector3.up);
@@ -5668,8 +5882,11 @@ namespace TacticForge.Unity3D
             bool kickPoseActive = kickActive;
             if (kickPoseActive)
                 UpdateKickAnimation(deltaTime);
+            if (firstTouchAnimationActive)
+                UpdateFirstTouchAnimation(deltaTime);
 
-            if (!kickPoseActive && normalizedSpeed > 0.035f && !goalkeeperDiveActive)
+            if (!kickPoseActive && !controlledFallActive &&
+                normalizedSpeed > 0.035f && !goalkeeperDiveActive)
             {
                 UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
                     leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
@@ -5678,7 +5895,7 @@ namespace TacticForge.Unity3D
                     rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
                     ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait);
             }
-            else if (!kickPoseActive)
+            else if (!kickPoseActive && !controlledFallActive)
             {
                 // Return both feet to a stable idle stance instead of freezing a foot
                 // in mid-air when the tactical target is reached.
@@ -5722,7 +5939,8 @@ namespace TacticForge.Unity3D
                 : accelerationWorld;
             float bodyPitch = Mathf.Clamp(accelerationLocal.z * 1.35f, -12f, 12f);
             float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.55f, -10f, 10f);
-            if (bodyLeanPivot != null && !goalkeeperDiveActive && !kickPoseActive)
+            if (bodyLeanPivot != null && !goalkeeperDiveActive &&
+                !kickPoseActive && !controlledFallActive)
             {
                 Quaternion leanTarget = Quaternion.Euler(bodyPitch, 0f, bodyRoll);
                 bodyLeanPivot.localRotation = Quaternion.Slerp(
