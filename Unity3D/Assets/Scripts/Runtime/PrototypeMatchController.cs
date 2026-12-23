@@ -4523,6 +4523,9 @@ namespace TacticForge.Unity3D
             ballOwner = null;
             intendedReceiver = null;
             ballCarrierDribbleActive = false;
+            shotInProgress = false;
+            goalAwardedForCurrentShot = false;
+            shotGoalkeeperContact = false;
             looseBall = false;
             looseBallStartedAt = -1f;
             deadBallRestartInProgress = true;
@@ -4572,7 +4575,7 @@ namespace TacticForge.Unity3D
                 aimDirection = new Vector3(
                     -Mathf.Sign(restartPosition.x) * 0.22f, 0f, attackDirection).normalized;
                 takerPosition = restartPosition -
-                    Vector3.right * Mathf.Sign(restartPosition.x) * 0.75f;
+                    Vector3.right * Mathf.Sign(restartPosition.x) * 0.45f;
             }
             else if (restartType == OutOfPlayRestartType.CornerKick)
             {
@@ -4588,7 +4591,7 @@ namespace TacticForge.Unity3D
                 takerPosition = restartPosition - aimDirection * 0.48f;
             }
 
-            taker.SetTarget(takerPosition);
+            taker.SetRestartTarget(takerPosition);
             taker.SetFacingDirection(aimDirection);
             float approachElapsed = 0f;
             while (approachElapsed < 2.4f &&
@@ -5939,6 +5942,18 @@ namespace TacticForge.Unity3D
         public void SetTarget(Vector3 target)
         {
             target = ClampPlayablePlayerTarget(target);
+            targetPosition = new Vector3(target.x, homePosition.y, target.z);
+            hasExplicitFacingDirection = false;
+        }
+
+        public void SetRestartTarget(Vector3 target)
+        {
+            // Restart takers may approach the touchline/corner arc more closely
+            // than normal tactical targets, but still remain inside the physics fence.
+            target.x = Mathf.Clamp(target.x,
+                -PlayerPhysicsHalfWidth + 0.10f, PlayerPhysicsHalfWidth - 0.10f);
+            target.z = Mathf.Clamp(target.z,
+                -PlayerPhysicsHalfLength + 0.10f, PlayerPhysicsHalfLength - 0.10f);
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
             hasExplicitFacingDirection = false;
         }
