@@ -650,6 +650,7 @@ namespace TacticForge.Unity3D
             {
                 SetBallKinematic(true);
                 ball.position = BallPositionFor(goalkeeper);
+                ClearOffsideSnapshot();
                 lastActionLabel = "GOALKEEPER CATCH";
             }
             else
@@ -3987,6 +3988,10 @@ namespace TacticForge.Unity3D
                 Mathf.Clamp(offencePosition.z, -49f, 49f));
 
             ClearOffsideSnapshot();
+            if (advantageActive)
+                CompleteAdvantage(true);
+            else
+                ClearAdvantageState();
             TryMakeAutomaticSubstitutions();
             StopAllCoroutines();
             challengeResolutionInProgress = false;
