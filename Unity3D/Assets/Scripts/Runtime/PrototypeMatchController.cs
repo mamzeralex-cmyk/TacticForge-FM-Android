@@ -31,6 +31,13 @@ namespace TacticForge.Unity3D
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
 
+        private enum OutOfPlayRestartType
+        {
+            ThrowIn,
+            CornerKick,
+            GoalKick
+        }
+
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
         private readonly List<Vector3> pitchMarkingVertices = new List<Vector3>();
@@ -119,6 +126,9 @@ namespace TacticForge.Unity3D
         private bool awayTeamPlanInitialized;
         private PrototypeFootballerAgent intendedReceiver;
         private bool looseBall;
+        private bool lastTouchHomeTeam = true;
+        private bool deadBallRestartInProgress;
+        private float looseBallStartedAt = -1f;
         private float matchSeconds;
         private string lastActionLabel = "KICK-OFF";
         private GUIStyle hudBoxStyle;
@@ -268,6 +278,15 @@ namespace TacticForge.Unity3D
                 {
                     AwardGoalAtLine(crossingDirection, crossingPoint);
                 }
+            }
+
+            // Detect a complete ball crossing after goal-line scoring has had priority.
+            // Without this transition, a missed pass can remain live behind the stands
+            // forever while the match clock continues to advance.
+            if (!deadBallRestartInProgress && !goalAwardedForCurrentShot &&
+                hasPreviousPhysicsBallPosition)
+            {
+                TryHandleBallOutOfPlay(previousPhysicsBallPosition, currentPosition);
             }
 
             previousPhysicsBallPosition = currentPosition;
@@ -496,6 +515,7 @@ namespace TacticForge.Unity3D
                 return;
 
             shotGoalkeeperContact = true;
+            lastTouchHomeTeam = !activeShotHomeTeam;
             Vector3 contactPoint = collision.contactCount > 0
                 ? collision.GetContact(0).point : ball.position;
             float impactSpeed = collision.relativeVelocity.magnitude;
@@ -538,6 +558,11 @@ namespace TacticForge.Unity3D
             UpdateStadiumCrowd();
             UpdateBallVisualScale();
             matchSeconds += Time.deltaTime;
+
+            if (looseBall && looseBallStartedAt < 0f)
+                looseBallStartedAt = Time.time;
+            else if (!looseBall)
+                looseBallStartedAt = -1f;
 
             if (ballOwner != null && ballOwner.IsFallen)
             {
@@ -612,7 +637,7 @@ namespace TacticForge.Unity3D
 
             // Side-line broadcast camera: the long axis of the pitch runs across
             // the screen, like a televised football match. Pan gently along that axis.
-            if (looseBall && !passInProgress)
+            if (looseBall && !passInProgress && !deadBallRestartInProgress)
                 UpdateLooseBallRecovery();
 
             if (broadcastCamera != null)
@@ -4093,16 +4118,14 @@ namespace TacticForge.Unity3D
 
             if (looseBall)
             {
+                // First rebuild both team shapes, then apply the two recovery runs.
+                // The old order applied recovery targets first and immediately
+                // overwrote them with generic defensive targets in the same tick.
+                UpdateTeamTacticalTargets(
+                    homeTeam, awayTeam, true, false);
+                UpdateTeamTacticalTargets(
+                    awayTeam, homeTeam, false, false);
                 UpdateLooseBallRecovery();
-                if (looseBall)
-                {
-                    // Both teams keep their defensive block compact while only
-                    // their fastest outfield player attacks the predicted second ball.
-                    UpdateTeamTacticalTargets(
-                        homeTeam, awayTeam, true, false);
-                    UpdateTeamTacticalTargets(
-                        awayTeam, homeTeam, false, false);
-                }
                 return;
             }
 
@@ -4418,18 +4441,237 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+
+        private bool TryHandleBallOutOfPlay(
+            Vector3 previousPosition, Vector3 currentPosition)
+        {
+            if (ballBody == null || ballBody.isKinematic || deadBallRestartInProgress)
+                return false;
+
+            float halfWidth = PitchWidth * 0.5f;
+            float halfLength = GoalLineZ;
+            bool crossedSide = Mathf.Abs(currentPosition.x) > halfWidth + BallRadius;
+            bool crossedGoal = Mathf.Abs(currentPosition.z) > halfLength + BallRadius;
+            if (!crossedSide && !crossedGoal)
+                return false;
+
+            // Prefer the boundary crossed first in this physics step.
+            float sideT = float.MaxValue;
+            float goalT = float.MaxValue;
+            if (crossedSide)
+            {
+                float sideX = Mathf.Sign(currentPosition.x) * (halfWidth + BallRadius);
+                float dx = currentPosition.x - previousPosition.x;
+                if (Mathf.Abs(dx) > 0.0001f)
+                    sideT = Mathf.Clamp01((sideX - previousPosition.x) / dx);
+            }
+            if (crossedGoal)
+            {
+                float goalZ = Mathf.Sign(currentPosition.z) * (halfLength + BallRadius);
+                float dz = currentPosition.z - previousPosition.z;
+                if (Mathf.Abs(dz) > 0.0001f)
+                    goalT = Mathf.Clamp01((goalZ - previousPosition.z) / dz);
+            }
+
+            bool isGoalLine = crossedGoal && goalT <= sideT;
+            Vector3 crossing = Vector3.Lerp(previousPosition, currentPosition,
+                isGoalLine ? goalT : sideT);
+
+            OutOfPlayRestartType restartType;
+            bool restartHome;
+            if (!isGoalLine)
+            {
+                restartType = OutOfPlayRestartType.ThrowIn;
+                restartHome = !lastTouchHomeTeam;
+                crossing.x = Mathf.Sign(currentPosition.x) * halfWidth;
+                crossing.z = Mathf.Clamp(crossing.z, -halfLength + 1.0f, halfLength - 1.0f);
+            }
+            else
+            {
+                bool defendingHome = currentPosition.z < 0f;
+                bool lastTouchWasDefender = lastTouchHomeTeam == defendingHome;
+                restartType = lastTouchWasDefender
+                    ? OutOfPlayRestartType.CornerKick
+                    : OutOfPlayRestartType.GoalKick;
+                restartHome = lastTouchWasDefender ? !defendingHome : defendingHome;
+                crossing.z = Mathf.Sign(currentPosition.z) * halfLength;
+                crossing.x = Mathf.Clamp(crossing.x, -halfWidth + 0.7f, halfWidth - 0.7f);
+
+                if (restartType == OutOfPlayRestartType.CornerKick)
+                {
+                    crossing.x = Mathf.Sign(crossing.x == 0f ? currentPosition.x : crossing.x) *
+                        (halfWidth - 0.45f);
+                }
+                else
+                {
+                    crossing.x = Mathf.Clamp(crossing.x, -3.2f, 3.2f);
+                    crossing.z = defendingHome ? -45.5f : 45.5f;
+                }
+            }
+
+            BeginOutOfPlayRestart(restartType, restartHome, crossing);
+            return true;
+        }
+
+        private void BeginOutOfPlayRestart(
+            OutOfPlayRestartType restartType, bool restartHome, Vector3 restartPosition)
+        {
+            // A ball that has left the pitch is dead. Cancel the in-flight action so
+            // an older pass coroutine cannot reclaim possession after the restart.
+            StopAllCoroutines();
+            passInProgress = false;
+            ballOwner = null;
+            intendedReceiver = null;
+            ballCarrierDribbleActive = false;
+            looseBall = false;
+            looseBallStartedAt = -1f;
+            deadBallRestartInProgress = true;
+
+            if (ballBody != null)
+            {
+                SetBallKinematic(true);
+                ball.position = restartPosition + Vector3.up * BallRadius;
+            }
+
+            string restartName = restartType == OutOfPlayRestartType.ThrowIn
+                ? "THROW-IN"
+                : restartType == OutOfPlayRestartType.CornerKick
+                    ? "CORNER KICK" : "GOAL KICK";
+            lastActionLabel = restartName;
+            Debug.Log("[TF3D][RESTART] " + restartName +
+                " awarded to " + (restartHome ? "HOME" : "AWAY") +
+                " at " + restartPosition + ".");
+
+            StartCoroutine(ExecuteOutOfPlayRestart(
+                restartType, restartHome, restartPosition));
+        }
+
+        private IEnumerator ExecuteOutOfPlayRestart(
+            OutOfPlayRestartType restartType, bool restartHome, Vector3 restartPosition)
+        {
+            yield return new WaitForSeconds(0.55f);
+
+            List<PrototypeFootballerAgent> team = restartHome ? homeTeam : awayTeam;
+            if (team == null || team.Count == 0 || ball == null || ballBody == null)
+            {
+                deadBallRestartInProgress = false;
+                yield break;
+            }
+
+            int attackDirection = restartHome ? 1 : -1;
+            PrototypeFootballerAgent taker = restartType == OutOfPlayRestartType.GoalKick
+                ? team[0]
+                : FindFastestOutfieldArrival(team, restartPosition);
+            if (taker == null)
+                taker = FindNearestPlayer(team, restartPosition);
+
+            Vector3 aimDirection;
+            Vector3 takerPosition;
+            if (restartType == OutOfPlayRestartType.ThrowIn)
+            {
+                aimDirection = new Vector3(
+                    -Mathf.Sign(restartPosition.x) * 0.22f, 0f, attackDirection).normalized;
+                takerPosition = restartPosition -
+                    Vector3.right * Mathf.Sign(restartPosition.x) * 0.75f;
+            }
+            else if (restartType == OutOfPlayRestartType.CornerKick)
+            {
+                aimDirection = new Vector3(
+                    -Mathf.Sign(restartPosition.x) * 0.24f, 0f, attackDirection).normalized;
+                takerPosition = restartPosition - aimDirection * 0.85f;
+            }
+            else
+            {
+                aimDirection = new Vector3(
+                    Mathf.Clamp(-taker.transform.position.x * 0.025f, -0.22f, 0.22f),
+                    0f, attackDirection).normalized;
+                takerPosition = restartPosition - aimDirection * 0.9f;
+            }
+
+            taker.SetTarget(takerPosition);
+            taker.SetFacingDirection(aimDirection);
+            float approachElapsed = 0f;
+            while (approachElapsed < 2.4f &&
+                Vector3.Distance(taker.transform.position, takerPosition) > 1.05f)
+            {
+                approachElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (restartType == OutOfPlayRestartType.ThrowIn)
+            {
+                // Both arms rise behind the head; the ball is released from hand
+                // height with a real Rigidbody trajectory, not a scripted teleport.
+                taker.BeginThrowInPose(aimDirection, 0.72f);
+                yield return new WaitForSeconds(0.48f);
+                Vector3 handRelease = taker.transform.position +
+                    aimDirection * 0.24f + Vector3.up * 2.02f;
+                ball.position = handRelease;
+                SetBallKinematic(false);
+                ballBody.linearVelocity = aimDirection * 7.4f + Vector3.up * 4.65f;
+            }
+            else
+            {
+                Vector3 kickStart = restartPosition + Vector3.up * BallRadius;
+                ball.position = kickStart;
+                taker.PrepareForKick(aimDirection);
+                PrototypeFootSide foot = taker.SelectKickFoot(kickStart);
+                bool kickStarted = taker.BeginKick(
+                    foot, kickStart, 0.70f, 0.55f,
+                    restartType == OutOfPlayRestartType.CornerKick ? 0.82f : 0.96f);
+                float kickWait = 0f;
+                while (kickStarted && !taker.KickContactTriggered && kickWait < 1.10f)
+                {
+                    ball.position = taker.KickBallWorldPosition;
+                    kickWait += Time.deltaTime;
+                    yield return null;
+                }
+                if (kickStarted && !taker.KickContactTriggered)
+                    taker.CancelKick();
+                else if (kickStarted)
+                    kickStart = taker.KickBallWorldPosition;
+
+                ball.position = kickStart;
+                Vector3 target = kickStart + aimDirection *
+                    (restartType == OutOfPlayRestartType.CornerKick ? 24f : 32f) +
+                    Vector3.up * (restartType == OutOfPlayRestartType.CornerKick ? 5.5f : 2.4f);
+                Vector3 launchVelocity = SolveBallLaunchVelocity(
+                    kickStart, target, 1.55f, 30f);
+                SetBallKinematic(false);
+                ballBody.linearVelocity = launchVelocity;
+                ApplyBootStrikeSpin(
+                    foot, aimDirection, launchVelocity.magnitude,
+                    taker.PassingRating / 100f, false);
+            }
+
+            lastTouchHomeTeam = restartHome;
+            homePossession = restartHome;
+            passInProgress = false;
+            ballOwner = null;
+            intendedReceiver = null;
+            looseBall = true;
+            looseBallStartedAt = Time.time;
+            deadBallRestartInProgress = false;
+            lastActionLabel = restartType == OutOfPlayRestartType.ThrowIn
+                ? "THROW-IN — BALL LIVE"
+                : restartType == OutOfPlayRestartType.CornerKick
+                    ? "CORNER KICK — BALL LIVE" : "GOAL KICK — BALL LIVE";
+            nextTacticalDecisionTime = Time.time + 0.05f;
+            UpdateTacticalMovement();
+        }
+
         private void UpdateLooseBallRecovery()
         {
             if (ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
                 return;
 
-            // Both teams contest a loose ball. The winner is selected from predicted
-            // arrival time, current velocity, acceleration and agility — not from the
-            // side that happened to have possession before the shot or deflection.
+            // Both teams contest the same predicted landing point. Keep the prediction
+            // horizontal so a high or overhit ball does not send runners chasing an
+            // unreachable point above the turf.
+            Vector3 ballVelocity = ballBody != null && !ballBody.isKinematic
+                ? ballBody.linearVelocity : observedBallVelocity;
             Vector3 predictedLanding = ball.position +
-                (ballBody != null && !ballBody.isKinematic
-                    ? ballBody.linearVelocity * 0.16f
-                    : observedBallVelocity * 0.16f);
+                new Vector3(ballVelocity.x, 0f, ballVelocity.z) * 0.18f;
             PrototypeFootballerAgent nearestHome =
                 FindFastestOutfieldArrival(homeTeam, predictedLanding);
             PrototypeFootballerAgent nearestAway =
@@ -4455,9 +4697,12 @@ namespace TacticForge.Unity3D
 
             // A player must actually reach the ball before the possession changes.
             // High balls remain loose until they drop into controllable height.
-            float winnerDistance = Vector3.Distance(
+            float winnerDistance = FlatDistance(
                 winner.transform.position, ball.position);
-            if (winnerDistance > 1.05f || ball.position.y > 1.45f)
+            float ballSpeed = ballBody != null && !ballBody.isKinematic
+                ? ballBody.linearVelocity.magnitude : observedBallVelocity.magnitude;
+            float controlRadius = ballSpeed < 0.65f ? 1.55f : 1.15f;
+            if (winnerDistance > controlRadius || ball.position.y > 1.45f)
                 return;
 
             SetBallKinematic(true);
@@ -4581,6 +4826,7 @@ namespace TacticForge.Unity3D
                 start, target, flightTime, 45f);
 
             activeShotHomeTeam = homePossession;
+            lastTouchHomeTeam = activeShotHomeTeam;
             activeShotDirection = direction;
             activeShotShooter = shooter;
             shotInProgress = true;
@@ -5006,6 +5252,7 @@ namespace TacticForge.Unity3D
                     passDirection * (horizontalSpeed * 1.12f);
             }
 
+            lastTouchHomeTeam = attackingHome;
             SetBallKinematic(false);
             ball.position = startPosition;
             ballBody.linearVelocity = launchVelocity;
@@ -5146,6 +5393,9 @@ namespace TacticForge.Unity3D
         private PrototypeFootSide preferredFoot = PrototypeFootSide.Right;
         private float weakFootQuality = 68f;
         private bool kickActive;
+        private bool throwInPoseActive;
+        private float throwInPoseStartedAt;
+        private float throwInPoseDuration;
         private bool kickContactTriggered;
         private PrototypeFootSide activeKickFoot;
         private float kickElapsed;
@@ -5691,6 +5941,14 @@ namespace TacticForge.Unity3D
             target = ClampPlayablePlayerTarget(target);
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
             hasExplicitFacingDirection = false;
+        }
+
+        public void BeginThrowInPose(Vector3 direction, float duration)
+        {
+            SetFacingDirection(direction);
+            throwInPoseActive = true;
+            throwInPoseStartedAt = Time.time;
+            throwInPoseDuration = Mathf.Max(0.35f, duration);
         }
 
         // Movement and body facing are separate: a player can move laterally
@@ -6641,6 +6899,21 @@ namespace TacticForge.Unity3D
                         armBrace * brace, 0f,
                         activeKickFoot == PrototypeFootSide.Left
                             ? armBalance : -armBalance * 0.35f);
+            }
+
+            if (throwInPoseActive)
+            {
+                float throwTime = Mathf.Clamp01(
+                    (Time.time - throwInPoseStartedAt) / throwInPoseDuration);
+                float lift = Mathf.Sin(throwTime * Mathf.PI);
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(
+                        -118f * lift, 0f, -12f);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(
+                        -118f * lift, 0f, 12f);
+                if (throwTime >= 1f)
+                    throwInPoseActive = false;
             }
 
             if (controlledFallActive)
