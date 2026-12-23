@@ -39,6 +39,16 @@ namespace TacticForge.Unity3D
         GoalkeeperHold
     }
 
+    public enum PrototypeAttackPattern
+    {
+        Direct,
+        ThirdManCombination,
+        OverloadAndSwitch,
+        WideOverlap,
+        CutbackAttack,
+        CounterAttack
+    }
+
     [Serializable]
     public struct PrototypeDecisionPlayer
     {
@@ -76,6 +86,10 @@ namespace TacticForge.Unity3D
         public int BetweenLinesRunnerId;
         public int StrikerRunnerId;
         public int FarPostRunnerId;
+        public int CombinationReceiverId;
+        public int ThirdManRunnerId;
+        public int AttackingSide;
+        public PrototypeAttackPattern AttackPattern;
         public Vector3 CoverShadowTarget;
         public int CoverShadowThreatId;
         public bool IsCounterAttack;
@@ -385,6 +399,7 @@ namespace TacticForge.Unity3D
 
             // Evaluate every available teammate. A pass is rewarded for useful
             // progression, receiver space and a clear passing lane, not just distance.
+            PrototypeTeamTacticalPlan teamPlan = context.TeamPlan;
             PrototypeDecisionPlayer[] teammates = context.Teammates;
             if (teammates != null)
             {
@@ -437,6 +452,38 @@ namespace TacticForge.Unity3D
                         passScore += 4f;
                     }
 
+                    // A third-man pattern is a two-pass sequence: the first carrier
+                    // finds the link player, who then releases the runner beyond them.
+                    if (teamPlan.AttackPattern == PrototypeAttackPattern.ThirdManCombination)
+                    {
+                        if (self.PlayerId == teamPlan.CombinationReceiverId &&
+                            receiver.PlayerId == teamPlan.ThirdManRunnerId &&
+                            laneRisk < 2.8f && forwardProgress > 2f)
+                        {
+                            passAction = PrototypeFootballAction.ThroughPass;
+                            passReason = "Third-man release behind the defence";
+                            passScore += 19f + Skill(self.Vision) * 0.06f;
+                        }
+                        else if (self.PlayerId != teamPlan.ThirdManRunnerId &&
+                            receiver.PlayerId == teamPlan.CombinationReceiverId &&
+                            laneRisk < 3.0f)
+                        {
+                            passReason = "Start the third-man combination";
+                            passScore += 10f + Skill(self.Decisions) * 0.05f;
+                        }
+                    }
+
+                    // When opponents crowd the ball side, reward the available
+                    // far-side winger and prefer a real switch over another short pass.
+                    if (teamPlan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch &&
+                        receiver.PlayerId == teamPlan.FarPostRunnerId &&
+                        receiverSpace >= 7f && laneRisk < 3.0f)
+                    {
+                        passAction = PrototypeFootballAction.SwitchPlay;
+                        passReason = "Switch through the open far-side channel";
+                        passScore += 13f + Skill(self.Vision) * 0.05f;
+                    }
+
                     Consider(ref best, ref bestScore, passAction,
                         receiver.PlayerId, receivePoint, passScore, passReason);
                 }
@@ -459,6 +506,10 @@ namespace TacticForge.Unity3D
                     distanceToGoalLine * 0.32f;
 
                 bool nearByline = distanceToGoalLine < 12f;
+                if (teamPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack &&
+                    nearByline)
+                    crossScore += 16f;
+
                 Consider(ref best, ref bestScore,
                     nearByline ? PrototypeFootballAction.Cutback : PrototypeFootballAction.Cross,
                     -1, boxTarget, crossScore,
@@ -540,10 +591,34 @@ namespace TacticForge.Unity3D
 
             if (self.PlayerId == plan.StrikerRunnerId)
             {
-                target = BuildOnsideStrikerRunTarget(
-                    context, self, direction, plan.IsCounterAttack);
-                reason = "Striker attacks the central channel behind the defence";
+                if (plan.AttackPattern == PrototypeAttackPattern.CutbackAttack)
+                {
+                    target = new Vector3(
+                        Mathf.Clamp(context.BallPosition.x * 0.18f, -5f, 5f),
+                        0f, context.OpponentGoalPosition.z - direction * 11f);
+                    reason = "Striker attacks the central cutback zone";
+                }
+                else
+                {
+                    target = BuildOnsideStrikerRunTarget(
+                        context, self, direction, plan.IsCounterAttack ||
+                            plan.AttackPattern == PrototypeAttackPattern.CounterAttack);
+                    reason = plan.AttackPattern == PrototypeAttackPattern.ThirdManCombination
+                        ? "Third-man runner attacks beyond the link player"
+                        : "Striker attacks the central channel behind the defence";
+                }
                 confidenceBonus = 0.12f;
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.ThirdManCombination &&
+                self.PlayerId == plan.CombinationReceiverId)
+            {
+                // The link player checks toward the ball, creating a short first pass
+                // while the striker continues beyond the defensive line.
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x * 0.42f, -14f, 14f),
+                    0f, context.BallPosition.z + direction * 4.5f);
+                reason = "Show between lines for the third-man wall pass";
+                confidenceBonus = 0.10f;
             }
             else if (self.PlayerId == plan.OverlapRunnerId)
             {
@@ -570,10 +645,29 @@ namespace TacticForge.Unity3D
             }
             else if (self.PlayerId == plan.FarPostRunnerId)
             {
-                target = new Vector3(Mathf.Clamp(-side * 17f, -25f, 25f),
-                    0f, context.OpponentGoalPosition.z - direction * 7.5f);
-                reason = "Attack the far-post space";
-                confidenceBonus = 0.05f;
+                if (plan.AttackPattern == PrototypeAttackPattern.OverloadAndSwitch)
+                {
+                    target = new Vector3(-plan.AttackingSide * 26f, 0f,
+                        context.BallPosition.z + direction * 8f);
+                    reason = "Stay wide in the far-side switch lane";
+                    confidenceBonus = 0.08f;
+                }
+                else
+                {
+                    target = new Vector3(Mathf.Clamp(-side * 17f, -25f, 25f),
+                        0f, context.OpponentGoalPosition.z - direction * 7.5f);
+                    reason = "Attack the far-post space";
+                    confidenceBonus = 0.05f;
+                }
+            }
+            else if (plan.AttackPattern == PrototypeAttackPattern.CutbackAttack &&
+                self.PlayerId == plan.BetweenLinesRunnerId)
+            {
+                target = new Vector3(
+                    Mathf.Clamp(context.BallPosition.x * 0.12f, -5f, 5f),
+                    0f, context.OpponentGoalPosition.z - direction * 17f);
+                reason = "Arrive late at the edge of the box for the cutback";
+                confidenceBonus = 0.07f;
             }
             else
             {
@@ -1220,4 +1314,112 @@ namespace TacticForge.Unity3D
             return decision;
         }
     }
+
+    /// <summary>
+    /// Selects one coherent team attack pattern from live ball position and
+    /// opponent spacing. The controller supplies role-based runner assignments;
+    /// this coordinator gives those assignments a shared purpose for a short
+    /// tactical window instead of letting every player solve in isolation.
+    /// </summary>
+    public static class PrototypeAttackPatternCoordinator
+    {
+        public static void Coordinate(
+            ref PrototypeTeamTacticalPlan plan,
+            PrototypeDecisionPlayer[] team,
+            PrototypeDecisionPlayer[] opponents,
+            Vector3 ballPosition,
+            int attackDirection)
+        {
+            int direction = attackDirection < 0 ? -1 : 1;
+            plan.AttackingSide = Mathf.Abs(ballPosition.x) > 2f
+                ? (ballPosition.x > 0f ? 1 : -1) : 1;
+            plan.CombinationReceiverId = -1;
+            plan.ThirdManRunnerId = plan.StrikerRunnerId;
+
+            if (team == null || team.Length == 0 || !plan.IsCounterAttack)
+            {
+                // Keep selecting a pattern below for settled attacks.
+            }
+
+            if (plan.StrikerRunnerId >= 0 &&
+                plan.BetweenLinesRunnerId >= 0 &&
+                plan.BetweenLinesRunnerId != plan.StrikerRunnerId)
+                plan.CombinationReceiverId = plan.BetweenLinesRunnerId;
+
+            float distanceToGoal = 52.5f - direction * ballPosition.z;
+            bool wideChannel = Mathf.Abs(ballPosition.x) >= 17f;
+            if (plan.IsCounterAttack)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.CounterAttack;
+                return;
+            }
+
+            if (wideChannel && distanceToGoal <= 15f)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.CutbackAttack;
+                return;
+            }
+
+            int ballSidePressure = 0;
+            if (opponents != null)
+            {
+                for (int i = 0; i < opponents.Length; i++)
+                {
+                    PrototypeDecisionPlayer opponent = opponents[i];
+                    int opponentSide = opponent.Position.x >= 0f ? 1 : -1;
+                    float distance = FlatDistance(opponent.Position, ballPosition);
+                    if (opponentSide == plan.AttackingSide &&
+                        distance <= 19f &&
+                        Mathf.Abs(opponent.Position.x - ballPosition.x) <= 16f)
+                        ballSidePressure++;
+                }
+            }
+
+            Vector3 farSideLane = new Vector3(
+                -plan.AttackingSide * 26f, 0f,
+                ballPosition.z + direction * 8f);
+            float farSideSpace = NearestOpponentDistance(opponents, farSideLane);
+            if (ballSidePressure >= 2 && farSideSpace >= 8.5f &&
+                plan.FarPostRunnerId >= 0)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.OverloadAndSwitch;
+                return;
+            }
+
+            if (wideChannel)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.WideOverlap;
+                return;
+            }
+
+            if (plan.CombinationReceiverId >= 0 &&
+                plan.ThirdManRunnerId >= 0)
+            {
+                plan.AttackPattern = PrototypeAttackPattern.ThirdManCombination;
+                return;
+            }
+
+            plan.AttackPattern = PrototypeAttackPattern.Direct;
+        }
+
+        private static float FlatDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
+        }
+
+        private static float NearestOpponentDistance(
+            PrototypeDecisionPlayer[] opponents, Vector3 point)
+        {
+            if (opponents == null || opponents.Length == 0)
+                return 18f;
+
+            float nearest = float.MaxValue;
+            for (int i = 0; i < opponents.Length; i++)
+                nearest = Mathf.Min(nearest, FlatDistance(opponents[i].Position, point));
+            return nearest == float.MaxValue ? 18f : nearest;
+        }
+    }
+
 }
