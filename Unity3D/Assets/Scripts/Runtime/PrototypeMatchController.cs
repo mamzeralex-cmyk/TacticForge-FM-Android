@@ -5691,6 +5691,14 @@ namespace TacticForge.Unity3D
                     {
                         chosenType = PrototypeChallengeType.ShoulderDuel;
                     }
+                    else if (closingSpeed >= 3.8f &&
+                        distanceToBall > 0.62f && distanceToBall <= 1.08f &&
+                        fromBehind < 0.24f &&
+                        candidate.BalanceRating >= 56f &&
+                        candidate.StaminaCondition > 0.55f)
+                    {
+                        chosenType = PrototypeChallengeType.SlideTackle;
+                    }
                     else if (ballExposed && distanceToBall <= 0.88f &&
                         approachAngle <= 72f && fromBehind < 0.48f)
                     {
@@ -5700,13 +5708,6 @@ namespace TacticForge.Unity3D
                         approachAngle <= 58f && fromBehind < 0.30f)
                     {
                         chosenType = PrototypeChallengeType.StandingBlock;
-                    }
-                    else if (closingSpeed >= 3.8f &&
-                        distanceToBall <= 1.08f && fromBehind < 0.24f &&
-                        candidate.BalanceRating >= 56f &&
-                        candidate.StaminaCondition > 0.55f)
-                    {
-                        chosenType = PrototypeChallengeType.SlideTackle;
                     }
                     else
                     {
@@ -5743,7 +5744,20 @@ namespace TacticForge.Unity3D
             challengeResolutionInProgress = true;
             ballCarrierDribbleActive = false;
             carrier.SetTarget(carrier.transform.position);
-            challenger.SetTarget(challenger.transform.position);
+            Vector3 challengeTarget = ball.position;
+            challengeTarget.y = challenger.transform.position.y;
+            if (chosenType == PrototypeChallengeType.ShoulderDuel)
+            {
+                Vector3 shoulderLane = challenger.transform.position -
+                    carrier.transform.position;
+                shoulderLane.y = 0f;
+                if (shoulderLane.sqrMagnitude < 0.001f)
+                    shoulderLane = Vector3.right;
+                challengeTarget = carrier.transform.position +
+                    shoulderLane.normalized * 0.72f;
+                challengeTarget.y = challenger.transform.position.y;
+            }
+            challenger.SetTarget(challengeTarget);
             challenger.SetFacingDirection(ball.position - challenger.transform.position);
             nextPassTime = Time.time + challengeDuration + 0.18f;
             StartCoroutine(ResolvePhysicalChallenge(
@@ -5790,10 +5804,13 @@ namespace TacticForge.Unity3D
             }
 
             if (ballOwner != carrier || challenger == null || carrier == null ||
-                challenger.IsFallen || carrier.IsFallen)
+                challenger.IsFallen || carrier.IsFallen ||
+                !challenger.ChallengeContactTriggered)
             {
-                challenger.CancelChallengeAction();
+                if (challenger != null)
+                    challenger.CancelChallengeAction();
                 challengeResolutionInProgress = false;
+                nextTackleEvaluationTime = Time.time + 0.22f;
                 yield break;
             }
 
@@ -5823,9 +5840,15 @@ namespace TacticForge.Unity3D
             if (closingSpeed < 0.05f)
                 closingSpeed = Mathf.Max(0f, initialClosingSpeed);
 
-            bool defenderPlayedBallFirst =
-                contactDistance <= FlatDistance(ball.position, carrier.transform.position) + 0.08f &&
-                ballExposed && challengeType != PrototypeChallengeType.ShoulderDuel;
+            Vector3 actualToeContact =
+                challenger.GetFootBallContactPosition(challenger.ChallengeFoot);
+            float toeToBallDistance = Vector3.Distance(
+                actualToeContact, ball.position);
+            bool bootContact = challengeType != PrototypeChallengeType.ShoulderDuel &&
+                toeToBallDistance <= 0.42f;
+            bool bodyContact = FlatDistance(
+                challenger.transform.position, carrier.transform.position) <= 1.06f;
+            bool defenderPlayedBallFirst = bootContact && ballExposed;
 
             if (TryAwardChallengeFoul(
                 challenger, carrier, closingSpeed, challengeType,
@@ -5833,6 +5856,22 @@ namespace TacticForge.Unity3D
             {
                 challenger.CancelChallengeAction();
                 challengeResolutionInProgress = false;
+                yield break;
+            }
+
+            // A missed foot challenge is not automatically a tackle. Unless
+            // there was a legal shoulder contest or body-to-body collision,
+            // the carrier keeps the ball and can continue the attack.
+            if (!bootContact && !bodyContact)
+            {
+                challenger.CancelChallengeAction();
+                challengeResolutionInProgress = false;
+                carrier.SetTarget(carrier.transform.position);
+                nextPassTime = Time.time + 0.18f;
+                lastActionLabel = "TACKLE MISSED — CARRIER RETAINS BALL";
+                Debug.Log("[TF3D][DUEL] Missed " + challengeType +
+                    "; toe-to-ball=" + toeToBallDistance.ToString("0.00") +
+                    "m; no possession change.");
                 yield break;
             }
 
