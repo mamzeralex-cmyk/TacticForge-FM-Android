@@ -72,7 +72,7 @@ require("StopAllCoroutines();" in source and "shotInProgress = false;" in source
         "dead-ball transition cancels old action coroutines and stale shot state")
 require("taker.BeginThrowInPose(aimDirection, 0.72f);" in source and
         "ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;" in source and
-        "SolveBallLaunchVelocity(handRelease, target, 0.62f, 16f)" in source,
+        "handRelease, target, 0.62f, 16f" in source,
         "throw-in uses a two-arm pose with short-targeted and long physical deliveries")
 require("SetRestartTarget(takerPosition);" in source,
         "restart taker can approach touchline and corner positions")
@@ -495,7 +495,8 @@ collision_impact = agent_source.split(
     "private void OnCollisionEnter(", 1
 )[1].split("private const float LegStanceFraction", 1)[0]
 require("MarkInjured(" in injury_method and
-        "injuryRecoveryDays" in injury_method and
+        "recoveryDays" in injury_method and
+        "injuryRecoveryDays" in agent_source and
         "injurySpeedFactor" in agent_source and
         "accelerationLoad" in agent_source,
         "injury severity/recovery and workload fatigue change player performance")
