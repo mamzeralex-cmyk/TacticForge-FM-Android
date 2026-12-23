@@ -5839,7 +5839,7 @@ namespace TacticForge.Unity3D
                     }
                     else if (closingSpeed >= 3.8f &&
                         distanceToBall > 0.62f && distanceToBall <= 1.08f &&
-                        fromBehind < 0.24f &&
+                        fromBehind < 0.82f &&
                         candidate.BalanceRating >= 56f &&
                         candidate.StaminaCondition > 0.55f)
                     {
@@ -5979,7 +5979,6 @@ namespace TacticForge.Unity3D
                 ballWasExposed;
             Vector3 toBall = ball.position - challenger.transform.position;
             toBall.y = 0f;
-            float contactDistance = toBall.magnitude;
             float closingSpeed = Mathf.Max(0f, Vector3.Dot(
                 challenger.CurrentVelocity - carrier.CurrentVelocity,
                 toBall.sqrMagnitude > 0.001f ? toBall.normalized : Vector3.zero));
