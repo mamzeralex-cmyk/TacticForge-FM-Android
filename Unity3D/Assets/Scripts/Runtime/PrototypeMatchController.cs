@@ -481,12 +481,29 @@ namespace TacticForge.Unity3D
                 }
                 else if (Time.time >= firstTouchUntil)
                 {
-                    if (ballBody != null && !ballBody.isKinematic)
-                        SetBallKinematic(true);
-                    // Do not overwrite the carrier's tactical facing every frame.
-                    // The AI may deliberately face a teammate, shield from pressure,
-                    // or carry diagonally while the ball attachment follows that facing.
-                    ball.position = BallPositionFor(ballOwner);
+                    Vector3 expectedControlPoint = BallPositionFor(ballOwner);
+                    if (ballBody != null && !ballBody.isKinematic &&
+                        (FlatDistance(ball.position, expectedControlPoint) > 1.45f ||
+                         ball.position.y > 1.25f))
+                    {
+                        // A poor first touch can escape the player. Keep it dynamic
+                        // and let both teams contest the rebound instead of teleporting
+                        // it back to the receiver's boot.
+                        ballOwner = null;
+                        intendedReceiver = null;
+                        looseBall = true;
+                        nextPassTime = Time.time + 0.20f;
+                        Debug.Log("[TF3D][FIRST-TOUCH] Miscontrol; ball released for a live contest.");
+                    }
+                    else
+                    {
+                        if (ballBody != null && !ballBody.isKinematic)
+                            SetBallKinematic(true);
+                        // Do not overwrite the carrier's tactical facing every frame.
+                        // The AI may deliberately face a teammate, shield from pressure,
+                        // or carry diagonally while the ball attachment follows that facing.
+                        ball.position = expectedControlPoint;
+                    }
                 }
 
                 TryResolveBallCarrierChallenge();
@@ -2449,7 +2466,8 @@ namespace TacticForge.Unity3D
                     player.AgilityRating < 1f || player.AgilityRating > 100f ||
                     player.BalanceRating < 1f || player.BalanceRating > 100f ||
                     player.StrengthRating < 1f || player.StrengthRating > 100f ||
-                    player.StaminaRating < 1f || player.StaminaRating > 100f)
+                    player.StaminaRating < 1f || player.StaminaRating > 100f ||
+                    player.FirstTouchRating < 25f || player.FirstTouchRating > 98f)
                 {
                     throw new System.InvalidOperationException(
                         teamName + " player " + player.ShirtNumber +
@@ -5651,6 +5669,9 @@ namespace TacticForge.Unity3D
                 Quaternion.AngleAxis(68f, tiltAxis) * fallRestLocalRotation;
             fallRestLocalPosition = visualRoot.localPosition;
             contactStagger = 1f;
+            supportFootSlip = 0f;
+            leftFootPlantSlip = 0f;
+            rightFootPlantSlip = 0f;
             firstTouchAnimationActive = false;
             kickActive = false;
             leftFootPlanted = false;
@@ -6221,6 +6242,9 @@ namespace TacticForge.Unity3D
                 // in mid-air when the tactical target is reached.
                 leftFootPlanted = false;
                 rightFootPlanted = false;
+                leftFootPlantSlip = 0f;
+                rightFootPlantSlip = 0f;
+                supportFootSlip = 0f;
                 leftPreviousFootPhase = -1f;
                 rightPreviousFootPhase = -1f;
                 if (leftLegPivot != null)
