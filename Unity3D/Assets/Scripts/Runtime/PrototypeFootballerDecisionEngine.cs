@@ -242,8 +242,27 @@ namespace TacticForge.Unity3D
                      self.Role == PrototypePlayerRole.Winger ||
                      self.PlayerId == attackPlan.OverlapRunnerId))
                 {
-                    maxRadius = Mathf.Max(maxRadius, 40f);
+                    maxRadius = Mathf.Max(maxRadius, 46f);
                 }
+
+                // The assigned overlap/underlap players are explicit attacking
+                // runners. Their route must not be clipped back to the original
+                // defensive slot when the ball reaches the opponent half.
+                if (self.PlayerId == attackPlan.OverlapRunnerId &&
+                    (attackPlan.AttackPattern == PrototypeAttackPattern.WideOverlap ||
+                     attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack ||
+                     attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack))
+                    maxRadius = Mathf.Max(maxRadius, 56f);
+
+                if (self.PlayerId == attackPlan.UnderlapRunnerId &&
+                    (attackPlan.AttackPattern == PrototypeAttackPattern.WideOverlap ||
+                     attackPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack ||
+                     attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack))
+                    maxRadius = Mathf.Max(maxRadius, 42f);
+
+                if (attackPlan.AttackPattern == PrototypeAttackPattern.CounterAttack &&
+                    self.PlayerId == attackPlan.FarPostRunnerId)
+                    maxRadius = Mathf.Max(maxRadius, 46f);
             }
 
             Vector3 target = decision.TargetPosition;
@@ -511,6 +530,21 @@ namespace TacticForge.Unity3D
                         passAction = PrototypeFootballAction.SwitchPlay;
                         passReason = "Switch through the open far-side channel";
                         passScore += 13f + Skill(self.Vision) * 0.05f;
+                    }
+
+                    if (teamPlan.AttackPattern == PrototypeAttackPattern.WideOverlap &&
+                        receiver.PlayerId == teamPlan.OverlapRunnerId &&
+                        forwardProgress > 2f && laneRisk < 3.0f)
+                    {
+                        passAction = PrototypeFootballAction.ThroughPass;
+                        passReason = "Release the overlapping full-back";
+                        passScore += 10f + Skill(self.Passing) * 0.04f;
+                    }
+
+                    if (teamPlan.AttackPattern == PrototypeAttackPattern.CounterAttack &&
+                        forwardProgress > 5f && receiverReachTime < opponentReachTime + 0.3f)
+                    {
+                        passScore += 8f + Skill(self.Decisions) * 0.04f;
                     }
 
                     Consider(ref best, ref bestScore, passAction,
