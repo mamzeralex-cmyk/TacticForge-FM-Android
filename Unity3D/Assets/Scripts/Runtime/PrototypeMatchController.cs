@@ -6109,7 +6109,26 @@ namespace TacticForge.Unity3D
         private float staminaRating = 76f;
         private float staminaCondition = 1f;
         private float firstTouchRating = 62f;
+        private float headingRating = 62f;
+        private float jumpRating = 66f;
+        private PrototypePlayerRole assignedRole = PrototypePlayerRole.Striker;
+        private bool injured;
+        private float injurySeverity;
+        private float injuryRecoveryDays;
         private float contactStagger;
+        private bool challengeAnimationActive;
+        private PrototypeChallengeType activeChallengeType;
+        private float challengeAnimationElapsed;
+        private float challengeAnimationDuration;
+        private float challengeContactFraction;
+        private bool challengeContactTriggered;
+        private bool aerialAnimationActive;
+        private PrototypeAerialAction activeAerialAction;
+        private float aerialAnimationElapsed;
+        private float aerialAnimationDuration;
+        private float aerialContactFraction;
+        private float aerialJumpHeight;
+        private bool aerialContactTriggered;
         private bool controlledFallActive;
         private float controlledFallElapsed;
         private float controlledFallDuration;
@@ -6200,8 +6219,17 @@ namespace TacticForge.Unity3D
         public float LastFallImpactSpeed { get { return lastFallImpactSpeed; } }
         public float SupportFootSlip { get { return supportFootSlip; } }
         public float CurrentStaminaRating { get { return staminaRating * staminaCondition; } }
+        public float StaminaCondition { get { return staminaCondition; } }
         public float BalanceRating { get { return balanceRating; } }
         public float StrengthRating { get { return strengthRating; } }
+        public float HeadingRating { get { return headingRating; } }
+        public float JumpRating { get { return jumpRating; } }
+        public bool IsInjured { get { return injured; } }
+        public float InjurySeverity { get { return injurySeverity; } }
+        public float InjuryRecoveryDays { get { return injuryRecoveryDays; } }
+        public PrototypePlayerRole Role { get { return assignedRole; } }
+        public bool ChallengeContactTriggered { get { return challengeContactTriggered; } }
+        public bool AerialContactTriggered { get { return aerialContactTriggered; } }
         public float StaminaRating { get { return staminaRating; } }
         public float PhysicsMass { get { return Mathf.Lerp(68f, 88f, strengthRating / 100f); } }
         public float GoalkeeperReaction { get; private set; }
@@ -6296,7 +6324,10 @@ namespace TacticForge.Unity3D
 
         public void ConfigureDecisionAttributes(PrototypePlayerRole role, int seed)
         {
+            assignedRole = role;
             float passing = 62f;
+            float heading = 62f;
+            float jumping = 66f;
             float vision = 60f;
             float dribbling = 58f;
             float shooting = 58f;
@@ -6311,45 +6342,47 @@ namespace TacticForge.Unity3D
                 case PrototypePlayerRole.Goalkeeper:
                     passing = 58f; vision = 60f; dribbling = 38f; shooting = 22f;
                     composure = 74f; decisions = 74f; positioning = 78f; tackling = 48f;
-                    firstTouch = 58f;
+                    firstTouch = 58f; heading = 54f; jumping = 76f;
                     break;
                 case PrototypePlayerRole.CentreBack:
                     passing = 64f; vision = 62f; dribbling = 52f; shooting = 38f;
                     composure = 72f; decisions = 76f; positioning = 82f; tackling = 82f;
-                    firstTouch = 65f;
+                    firstTouch = 65f; heading = 86f; jumping = 82f;
                     break;
                 case PrototypePlayerRole.FullBack:
                     passing = 69f; vision = 66f; dribbling = 68f; shooting = 48f;
                     composure = 65f; decisions = 70f; positioning = 70f; tackling = 74f;
-                    firstTouch = 70f;
+                    firstTouch = 70f; heading = 64f; jumping = 67f;
                     break;
                 case PrototypePlayerRole.DefensiveMidfielder:
                     passing = 72f; vision = 72f; dribbling = 62f; shooting = 55f;
                     composure = 72f; decisions = 79f; positioning = 81f; tackling = 80f;
-                    firstTouch = 73f;
+                    firstTouch = 73f; heading = 74f; jumping = 73f;
                     break;
                 case PrototypePlayerRole.CentralMidfielder:
                     passing = 78f; vision = 76f; dribbling = 70f; shooting = 64f;
                     composure = 74f; decisions = 77f; positioning = 74f; tackling = 65f;
-                    firstTouch = 80f;
+                    firstTouch = 80f; heading = 63f; jumping = 66f;
                     break;
                 case PrototypePlayerRole.AttackingMidfielder:
                     passing = 76f; vision = 82f; dribbling = 78f; shooting = 70f;
                     composure = 76f; decisions = 79f; positioning = 72f; tackling = 48f;
-                    firstTouch = 84f;
+                    firstTouch = 84f; heading = 52f; jumping = 59f;
                     break;
                 case PrototypePlayerRole.Winger:
                     passing = 67f; vision = 70f; dribbling = 83f; shooting = 72f;
                     composure = 67f; decisions = 70f; positioning = 74f; tackling = 42f;
-                    firstTouch = 76f;
+                    firstTouch = 76f; heading = 49f; jumping = 56f;
                     break;
                 case PrototypePlayerRole.Striker:
                     passing = 64f; vision = 65f; dribbling = 72f; shooting = 83f;
                     composure = 79f; decisions = 76f; positioning = 81f; tackling = 36f;
-                    firstTouch = 79f;
+                    firstTouch = 79f; heading = 82f; jumping = 84f;
                     break;
             }
 
+            headingRating = AttributeVariation(heading, seed, 43);
+            jumpRating = AttributeVariation(jumping, seed, 47);
             passingRating = AttributeVariation(passing, seed, 7);
             visionRating = AttributeVariation(vision, seed, 11);
             dribblingRating = AttributeVariation(dribbling, seed, 13);
