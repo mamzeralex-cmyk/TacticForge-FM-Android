@@ -5007,9 +5007,7 @@ namespace TacticForge.Unity3D
             }
 
             bool sameTeamControlsBall =
-                (ballOwner != null && ballOwner.IsHome == advantageHomeTeam) ||
-                (passInProgress && intendedReceiver != null &&
-                 intendedReceiver.IsHome == advantageHomeTeam);
+                ballOwner != null && ballOwner.IsHome == advantageHomeTeam;
             bool opponentControlsBall =
                 ballOwner != null && ballOwner.IsHome != advantageHomeTeam;
             bool ballHasBeenRecovered = !looseBall && ballOwner != null;
@@ -5023,7 +5021,8 @@ namespace TacticForge.Unity3D
                 : 0f;
 
             if (sameTeamControlsBall &&
-                elapsed >= 0.78f && forwardProgress >= 1.35f)
+                elapsed >= 0.78f &&
+                (forwardProgress >= 1.35f || elapsed >= 1.25f))
             {
                 CompleteAdvantage(true);
                 return;
@@ -5264,7 +5263,6 @@ namespace TacticForge.Unity3D
                 return;
 
             ClearOffsideSnapshot();
-            TryMakeAutomaticSubstitutions();
             bool restartHome = fouledPlayer.IsHome;
             bool penaltyKick = IsInsidePenaltyAreaForDefendingTeam(
                 offender.IsHome, foulPosition);
@@ -5303,6 +5301,7 @@ namespace TacticForge.Unity3D
                 : string.IsNullOrEmpty(cardNotice)
                     ? previousAdvantageCard
                     : previousAdvantageCard + " / " + cardNotice;
+            TryMakeAutomaticSubstitutions();
             lastActionLabel = string.IsNullOrEmpty(allCards)
                 ? restartName : allCards + " — " + restartName;
 
