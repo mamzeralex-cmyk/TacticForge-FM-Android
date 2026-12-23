@@ -608,8 +608,8 @@ namespace TacticForge.Unity3D
             // Outfield and keeper bodies have low bounce and moderate friction so
             // shoulder-to-shoulder contacts separate players without pinballing.
             playerPhysicsMaterial = new PhysicsMaterial("TF3D Footballer Body");
-            playerPhysicsMaterial.dynamicFriction = 0.28f;
-            playerPhysicsMaterial.staticFriction = 0.34f;
+            playerPhysicsMaterial.dynamicFriction = 0.34f;
+            playerPhysicsMaterial.staticFriction = 0.42f;
             playerPhysicsMaterial.bounciness = 0.015f;
             playerPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
             playerPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Minimum;
@@ -2394,8 +2394,13 @@ namespace TacticForge.Unity3D
             Debug.Log("[TF3D][VALIDATION] 22 active players, 22 visual roots, 22 dynamic " +
                 "Rigidbody bodies, 22 CapsuleColliders and 22 unique starting positions verified.");
             Debug.Log("[TF3D][PHYSICS] 22 articulated movement rigs verified: individual acceleration, pace, agility, balance, strength and stamina; distance-driven foot planting, two-bone knee/ankle IK and upper-body lean.");
-            Debug.Log("[TF3D][PHYSICS] Player motor=AddForce/VelocityChange in FixedUpdate; " +
-                "body collision=ContinuousSpeculative; visuals use an independent child transform.");
+            Debug.Log("[TF3D][PHYSICS] Player motor=mass-sensitive force in FixedUpdate; " +
+                "body collision=ContinuousSpeculative; solver=10/4; visuals use an independent child transform.");
+            Debug.Log("[TF3D][ANDROID-CAL] 22 player Rigidbody bodies use per-body solver settings; " +
+                "ball uses ContinuousDynamic CCD and higher angular resolution; fixed timestep=" +
+                Time.fixedDeltaTime.ToString("0.000") + "s; device=" +
+                SystemInfo.processorCount + " CPU cores / " +
+                SystemInfo.systemMemorySize + "MB RAM.");
         }
 
         private void ValidateTeamModels(List<PrototypeFootballerAgent> team,
@@ -2421,6 +2426,8 @@ namespace TacticForge.Unity3D
                 if (playerBody == null || playerBody.isKinematic || playerBody.useGravity ||
                     playerBody.interpolation != RigidbodyInterpolation.Interpolate ||
                     playerBody.collisionDetectionMode != CollisionDetectionMode.ContinuousSpeculative ||
+                     playerBody.solverIterations < 10 ||
+                     playerBody.solverVelocityIterations < 4 ||
                     (playerBody.constraints & requiredConstraints) != requiredConstraints)
                 {
                     throw new System.InvalidOperationException(
@@ -4891,6 +4898,9 @@ namespace TacticForge.Unity3D
         private float rightPreviousFootPhase = -1f;
         private bool leftFootPlanted;
         private bool rightFootPlanted;
+        private float leftFootPlantSlip;
+        private float rightFootPlantSlip;
+        private float supportFootSlip;
         private Vector3 leftFootPlantWorld;
         private Vector3 rightFootPlantWorld;
         private bool goalkeeperDiveActive;
@@ -4957,6 +4967,7 @@ namespace TacticForge.Unity3D
         public float FirstTouchRating { get { return firstTouchRating; } }
         public bool IsFallen { get { return controlledFallActive; } }
         public float LastFallImpactSpeed { get { return lastFallImpactSpeed; } }
+        public float SupportFootSlip { get { return supportFootSlip; } }
         public float CurrentStaminaRating { get { return staminaRating * staminaCondition; } }
         public float BalanceRating { get { return balanceRating; } }
         public float StrengthRating { get { return strengthRating; } }
@@ -5154,6 +5165,9 @@ namespace TacticForge.Unity3D
             movementVelocity = Vector3.zero;
             previousMovementVelocity = Vector3.zero;
             contactStagger = 0f;
+            supportFootSlip = 0f;
+            leftFootPlantSlip = 0f;
+            rightFootPlantSlip = 0f;
             leftFootPlanted = false;
             rightFootPlanted = false;
             leftPreviousFootPhase = -1f;
@@ -6043,8 +6057,11 @@ namespace TacticForge.Unity3D
             // Agility controls how quickly the velocity can arc toward the new run lane.
             float tractionQuality = Mathf.Clamp01(
                 (agilityRating * 0.52f + balanceRating * 0.48f) / 100f);
+            float plantStability = 1f - Mathf.InverseLerp(
+                0.045f, 0.20f, supportFootSlip);
             float turnRate = Mathf.Lerp(112f, 228f, agilityRating / 100f) *
-                Mathf.Lerp(0.78f, 1.08f, tractionQuality);
+                Mathf.Lerp(0.78f, 1.08f, tractionQuality) *
+                Mathf.Lerp(0.68f, 1f, plantStability);
             if (currentSpeed > 0.12f && desiredDirection.sqrMagnitude > 0.001f)
             {
                 float turnAngle = Vector3.Angle(
@@ -6056,7 +6073,8 @@ namespace TacticForge.Unity3D
             // Contacts briefly reduce motor authority. The Rigidbody solver still
             // resolves the collision; balance controls how quickly the player recovers.
             float contactControl = 1f - contactStagger * 0.34f;
-            desiredSpeed *= contactControl;
+            desiredSpeed *= contactControl *
+                Mathf.Lerp(0.86f, 1f, plantStability);
 
             float response = desiredSpeed < currentSpeed - 0.05f
                 ? brakingDeceleration : acceleration;
@@ -6191,6 +6209,11 @@ namespace TacticForge.Unity3D
                 UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
                     rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
                     ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait);
+                leftFootPlantSlip = leftFootPlanted && leftAnklePivot != null
+                    ? Vector3.Distance(leftAnklePivot.position, leftFootPlantWorld) : 0f;
+                rightFootPlantSlip = rightFootPlanted && rightAnklePivot != null
+                    ? Vector3.Distance(rightAnklePivot.position, rightFootPlantWorld) : 0f;
+                supportFootSlip = Mathf.Max(leftFootPlantSlip, rightFootPlantSlip);
             }
             else if (!kickPoseActive && !controlledFallActive)
             {
