@@ -78,6 +78,8 @@ namespace TacticForge.Unity3D
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> homeBench = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayBench = new List<PrototypeFootballerAgent>();
+        private readonly HashSet<PrototypeFootballerAgent> permanentlySubstitutedOut =
+            new HashSet<PrototypeFootballerAgent>();
         private readonly List<Vector3> pitchMarkingVertices = new List<Vector3>();
         private readonly List<int> pitchMarkingTriangles = new List<int>();
 
@@ -1688,8 +1690,6 @@ namespace TacticForge.Unity3D
                     "HOME SUB", shirt, homeBenchPosition, homeShirt, true);
                 PrototypeFootballerAgent awayReserve = CreatePlayer(
                     "AWAY SUB", shirt, awayBenchPosition, awayShirt, false);
-                homeReserve.ConfigureCamera(broadcastCameraComponent);
-                awayReserve.ConfigureCamera(broadcastCameraComponent);
                 homeReserve.gameObject.SetActive(false);
                 awayReserve.gameObject.SetActive(false);
                 homeBench.Add(homeReserve);
@@ -5103,7 +5103,7 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < team.Count; i++)
             {
                 PrototypeFootballerAgent player = team[i];
-                if (IsPlayerSentOff(player) || player == null)
+                if (player == null || IsPlayerSentOff(player))
                     continue;
 
                 float urgency = 0f;
@@ -5136,7 +5136,9 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < bench.Count; i++)
             {
                 PrototypeFootballerAgent reserve = bench[i];
-                if (reserve == null || reserve.gameObject.activeSelf)
+                if (reserve == null || reserve.gameObject.activeSelf ||
+                    permanentlySubstitutedOut.Contains(reserve) ||
+                    reserve.IsInjured || reserve.StaminaCondition < 0.84f)
                     continue;
 
                 float fit = EvaluateSubstitutionRoleFit(
@@ -5174,6 +5176,7 @@ namespace TacticForge.Unity3D
             // system that assumes a fixed-size squad on the pitch.
             team[outgoingIndex] = replacement;
             bench[benchIndex] = outgoing;
+            permanentlySubstitutedOut.Add(outgoing);
             outgoing.gameObject.SetActive(false);
             substitutionsUsed++;
 
