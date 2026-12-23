@@ -111,6 +111,11 @@ require("offender.gameObject.SetActive(false);" in source and
 require("if (!IsPlayerSentOff(team[i])" in source and
         "IsPlayerSentOff(candidate) || candidate == passer" in source,
         "sent-off players are excluded from restart taker and receiver selection")
+require("private PrototypeDecisionPlayer[] BuildActiveDecisionPlayers(" in source and
+        source.count("BuildActiveDecisionPlayers(team)") == 2 and
+        "BuildActiveDecisionPlayers(opponents)" in source and
+        "context.Self = BuildDecisionPlayer(player);" in source,
+        "attacking and defensive decision contexts use only active footballers")
 
 def inside_penalty_area(defending_home: bool, x: float, z: float) -> bool:
     distance_toward_own_goal = -z if defending_home else z
