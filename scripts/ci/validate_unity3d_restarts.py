@@ -408,6 +408,24 @@ require("CaptureOffsideSnapshot(attackingHome, passer);" in source and
         "CaptureOffsideSnapshot(winner.IsHome, winner);" in source,
         "open-play passes, shots and deliberate aerial touches establish a fresh offside phase")
 
+offside_begin = source.split(
+    "private void BeginOffsideRestart(", 1
+)[1].split("private IEnumerator ExecuteOffsideRestart(", 1)[0]
+require("int attackDirection = restartHome ? 1 : -1;" in offside_begin and
+        "StartCoroutine(ExecuteOffsideRestart(\\n                restartHome, restartPosition, attackDirection));" in offside_begin,
+        "offside restart passes a locally defined attack direction to its coroutine")
+require(offside_begin.find("ApplyPendingAdvantageDiscipline()") <
+        offside_begin.find("TryMakeAutomaticSubstitutions();"),
+        "offside delayed discipline is applied before substitution")
+out_restart_begin = source.split(
+    "private void BeginOutOfPlayRestart(", 1
+)[1].split("private PrototypeFootballerAgent FindBestRestartOutlet(", 1)[0]
+require(out_restart_begin.find("ApplyPendingAdvantageDiscipline()") <
+        out_restart_begin.find("TryMakeAutomaticSubstitutions();"),
+        "out-of-play delayed discipline is applied before substitution")
+require('"shotDefenderBlocked = false;" in source.split("if (headerShot)", 1)[1].split("else", 1)[0]',
+        "a new aerial header shot clears stale shot-block state")
+
 # 2. Aerial contests and heading.
 aerial = source.split(
     "private bool TryResolveAerialDuel()", 1
