@@ -342,5 +342,32 @@ require(expected_goal_value(18.0, 45.0, 75.0, 70.0, 0.0) >
         expected_goal_value(18.0, 45.0, 75.0, 70.0, 4.0),
         "xG sanity: a blocked shooting lane reduces estimated shot quality")
 
+
+# ---------------------------------------------------------------------------
+# Build-failure regressions: shared onside cap and live-owner context.
+# ---------------------------------------------------------------------------
+striker_run = engine.split(
+    "private static Vector3 BuildOnsideStrikerRunTarget(", 1
+)[1].split("private static PrototypeFootballDecision DecideDefending(", 1)[0]
+require("float safeOffsideProgress = offsideLine - 0.9f;" in striker_run and
+        striker_run.count("safeOffsideProgress") >= 3 and
+        "offsideLine - 0.9f);" not in striker_run,
+        "timed striker check/run uses one declared offside-safe progress limit")
+
+builder = source.split(
+    "private PrototypeDecisionPlayer BuildDecisionPlayer(", 1
+)[1].split("private static PrototypeAttackingPlayerStyle DetermineAttackingStyle(", 1)[0]
+require("decisionPlayer.HasBall = player == ballOwner;" in builder and
+        "private static PrototypeDecisionPlayer BuildDecisionPlayer(" not in source,
+        "decision context reads the live ball owner from an instance method")
+
+cover_shadow = source.split(
+    "// The cover-shadow target lies between the carrier", 1
+)[1].split("PrototypeDecisionPlayer threat", 1)[0]
+require("int carrierPlayerId = -1;" in cover_shadow and
+        "candidate.PlayerId == carrierPlayerId" in cover_shadow and
+        "bool hasCarrier" not in cover_shadow,
+        "cover-shadow carrier selection has no unused state flag")
+
 print("All Unity 3D restart and attacking AI guardrails passed. Unity build is still required for C# compilation.")
 
