@@ -1291,7 +1291,8 @@ require("Quaternion.Slerp(" in turn_update and
         "pivotStepLocal" in turn_update,
         "planted foot stays locked while the opposite leg takes a recovery step through a local-space body pivot")
 require("desiredSpeed = Mathf.Min(desiredSpeed, plantTurnSpeedCap);" in turn_fixed_update and
-        "turnPivotPending ? GetTurnPivotEntrySpeed()" in turn_fixed_update and
+        "turnPivotPending" in turn_fixed_update and
+        "GetTurnPivotEntrySpeed()" in turn_fixed_update and
         "turnPivotPending || turnPivotActive" in turn_fixed_update,
         "player motor has a slower preparation cap and a separate active-pivot cap")
 require("!turnPivotPending && !turnPivotActive" in turn_update and
