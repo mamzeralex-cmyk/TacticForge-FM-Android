@@ -871,10 +871,12 @@ require("enum PrototypeAttackPattern" in engine and
         "one-two wall pass has an assigned pair, support movement and first/return pass decisions")
 
 require("PredictedLaneRisk(" in engine and
-        "opponents[i].Position +\n                    opponents[i].Velocity" in engine and
+        "Vector3 predictedDisplacement = Vector3.ClampMagnitude(" in engine and
+        "opponents[i].Position + predictedDisplacement" in engine and
+        "safePredictionTime = Mathf.Clamp(predictionHorizon, 0f, 1.30f)" in engine and
         "internal static Vector3[] BuildDribbleTargets(" in engine and
         engine.count("ClampPitch(start + towardGoal") >= 6,
-        "dribbling evaluates multiple routes against predicted defender positions")
+        "dribbling evaluates multiple routes against future defender positions using bounded velocity prediction")
 
 require("EvaluateExpectedThreat(" in engine and
         "EstimateContinuationValue(" in engine and
