@@ -7678,6 +7678,7 @@ namespace TacticForge.Unity3D
                 {
                     SetBallKinematic(true);
                     ballOwner = winner;
+                    intendedReceiver = null;
                     homePossession = winner.IsHome;
                     looseBall = false;
                     looseBallStartedAt = -1f;
