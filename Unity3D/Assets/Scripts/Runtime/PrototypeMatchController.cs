@@ -2982,39 +2982,29 @@ namespace TacticForge.Unity3D
             {
                 float x = side * 0.202f;
                 AppendTwoSidedQuad(vertices, triangles,
-                    new Vector3(x - 0.006f, 0.13f, 0.094f),
-                    new Vector3(x - 0.006f, 0.65f, 0.094f),
-                    new Vector3(x + 0.006f, 0.65f, 0.094f),
-                    new Vector3(x + 0.006f, 0.13f, 0.094f));
-                AppendTwoSidedQuad(vertices, triangles,
-                    new Vector3(x - 0.006f, 0.13f, -0.094f),
-                    new Vector3(x - 0.006f, 0.65f, -0.094f),
-                    new Vector3(x + 0.006f, 0.65f, -0.094f),
-                    new Vector3(x + 0.006f, 0.13f, -0.094f));
+                    new Vector3(x, 0.13f, -0.018f),
+                    new Vector3(x, 0.65f, -0.018f),
+                    new Vector3(x, 0.65f, 0.018f),
+                    new Vector3(x, 0.13f, 0.018f));
 
                 float shortsX = side * 0.268f;
                 AppendTwoSidedQuad(vertices, triangles,
-                    new Vector3(shortsX - 0.005f, -0.155f, -0.022f),
-                    new Vector3(shortsX - 0.005f, 0.025f, -0.022f),
-                    new Vector3(shortsX + 0.005f, 0.025f, -0.022f),
-                    new Vector3(shortsX + 0.005f, -0.155f, -0.022f));
-                AppendTwoSidedQuad(vertices, triangles,
-                    new Vector3(shortsX - 0.005f, -0.155f, 0.022f),
-                    new Vector3(shortsX - 0.005f, 0.025f, 0.022f),
-                    new Vector3(shortsX + 0.005f, 0.025f, 0.022f),
-                    new Vector3(shortsX + 0.005f, -0.155f, 0.022f));
+                    new Vector3(shortsX, -0.155f, -0.018f),
+                    new Vector3(shortsX, 0.025f, -0.018f),
+                    new Vector3(shortsX, 0.025f, 0.018f),
+                    new Vector3(shortsX, -0.155f, 0.018f));
             }
 
             AppendTwoSidedQuad(vertices, triangles,
-                new Vector3(-0.15f, 0.045f, 0.142f),
-                new Vector3(0.15f, 0.045f, 0.142f),
-                new Vector3(0.15f, 0.053f, 0.142f),
-                new Vector3(-0.15f, 0.053f, 0.142f));
+                new Vector3(-0.15f, 0.045f, 0.116f),
+                new Vector3(0.15f, 0.045f, 0.116f),
+                new Vector3(0.15f, 0.053f, 0.116f),
+                new Vector3(-0.15f, 0.053f, 0.116f));
             AppendTwoSidedQuad(vertices, triangles,
-                new Vector3(-0.15f, 0.045f, -0.142f),
-                new Vector3(0.15f, 0.045f, -0.142f),
-                new Vector3(0.15f, 0.053f, -0.142f),
-                new Vector3(-0.15f, 0.053f, -0.142f));
+                new Vector3(-0.15f, 0.045f, -0.116f),
+                new Vector3(0.15f, 0.045f, -0.116f),
+                new Vector3(0.15f, 0.053f, -0.116f),
+                new Vector3(-0.15f, 0.053f, -0.116f));
 
             Mesh mesh = new Mesh();
             mesh.name = "TF3D Tailored Kit Piping";
