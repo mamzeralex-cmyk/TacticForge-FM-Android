@@ -1876,4 +1876,73 @@ require("challengeType == PrototypeChallengeType.PokeTackle ? 0.025f" in physica
 print("All Unity 3D kickoff, restart, pass-lane, goalkeeper, locomotion, match-clock, coordinated-defending and physical-tackle guardrails passed. Unity build remains the C# compilation gate.")
 
 
+# 14. Reference-style footballer visuals.
+anatomical_visual = source.split(
+    "private void BuildAnatomicalFootballerVisual(", 1
+)[1].split("private void BuildFootballerFace(", 1)[0]
+face_builder = source.split(
+    "private void BuildFootballerFace(", 1
+)[1].split("private void BuildFootballerKitDetails(", 1)[0]
+kit_builder = source.split(
+    "private void BuildFootballerKitDetails(", 1
+)[1].split("private void BuildJerseyNumberMesh(", 1)[0]
+number_builder = source.split(
+    "private void BuildJerseyNumberMesh(", 1
+)[1].split("private static void AppendJerseyNumber(", 1)[0]
+number_geometry = source.split(
+    "private static void AppendJerseyNumber(", 1
+)[1].split("private void BuildFootballBootAndSockBands(", 1)[0]
+boot_builder = source.split(
+    "private void BuildFootballBootAndSockBands(", 1
+)[1].split("private void BuildLegacyFootballerVisual(", 1)[0]
+
+require("BuildFootballerFace(" in anatomical_visual and
+        "BuildFootballerKitDetails(" in anatomical_visual and
+        "new Vector3(0.18f, 0.12f, 0.43f)" in source and
+        "kitShortsMaterial = MakeMaterial(" in source and
+        "homeSockMaterial = MakeMaterial(" in source and
+        "awaySockMaterial = MakeMaterial(" in source,
+        "reference violet home shirt, light shorts and team-coloured socks are configured")
+require("Left Eye White" in face_builder and
+        "Right Eye White" in face_builder and
+        "Nose Bridge" in face_builder and
+        "Mouth" in face_builder and
+        "hairStyle" in face_builder and
+        "Short Beard" in face_builder,
+        "footballers have facial landmarks and deterministic hairstyle/beard variation")
+require("Jersey Collar Trim" in kit_builder and
+        "Left Sleeve Cuff" in kit_builder and
+        "Right Sleeve Cuff" in kit_builder and
+        "Club Crest Base" in kit_builder and
+        "BuildJerseyNumberMesh(" in kit_builder,
+        "shirts include collar, sleeve trim, a small crest and player-specific markings")
+require("Jersey Numbers" in number_builder and
+        "front, rear and shorts numbers" in number_builder.lower() and
+        "MeshFilter" in number_builder and
+        "MeshRenderer" in number_builder and
+        "AppendJerseyNumber(" in number_builder and
+        "rearFacing" in number_geometry and
+        "segments[0]" in number_geometry and
+        "segments[6]" in number_geometry,
+        "front, back and shorts numbers are built into one compact per-player mesh")
+require("Sock White Stripe" in boot_builder and
+        "Football boot shape" in boot_builder and
+        "Boot Sole" in boot_builder and
+        "Boot Toe Cap" in boot_builder and
+        "sockMaterial" in anatomical_visual and
+        "bootMaterial" in anatomical_visual,
+        "footballers wear dark team socks with two white hoops and coloured shaped boots")
+require('modelRoot.Find("Upper Body Lean Pivot/Face Details/Left Eye White")' in source and
+        'modelRoot.Find("Upper Body Lean Pivot/Jersey Numbers")' in source and
+        'modelRoot.Find("Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0")' in source and
+        "shadowCasters != 4" in source and
+        "anatomicalFootballerModelsBuilt != 22" in source,
+        "all 22 reference-style player visuals validate without changing the four primary shadow casters")
+require("root.AddComponent<Rigidbody>()" in source and
+        "root.AddComponent<CapsuleCollider>()" in source and
+        "agent.ConfigurePhysicsBody(playerBody);" in source and
+        "agent.ConfigureVisualRoot(visualRoot.transform);" in source,
+        "new visual details remain children of the existing physical player roots")
+
+
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
