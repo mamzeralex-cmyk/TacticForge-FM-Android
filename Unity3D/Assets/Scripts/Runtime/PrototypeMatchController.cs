@@ -10775,14 +10775,26 @@ namespace TacticForge.Unity3D
             // When no explicit look direction is supplied, players naturally face
             // their travel vector. Ball carriers can move laterally while their chest
             // remains oriented toward the attacking direction.
-            Vector3 facing = hasExplicitFacingDirection
-                ? facingDirection
-                : (movementVelocity.sqrMagnitude > 0.04f
-                    ? movementVelocity.normalized
-                    : FacingDirection);
+            if (turnFacingLock)
+            {
+                float velocityAlignment = movementVelocity.sqrMagnitude > 0.25f
+                    ? Vector3.Angle(movementVelocity.normalized, turnPivotTargetForward)
+                    : 180f;
+                if (velocityAlignment < 24f || Time.time >= turnFacingLockUntil)
+                    turnFacingLock = false;
+            }
+
+            Vector3 facing = turnFacingLock || turnPivotActive
+                ? turnPivotTargetForward
+                : (hasExplicitFacingDirection
+                    ? facingDirection
+                    : (movementVelocity.sqrMagnitude > 0.04f
+                        ? movementVelocity.normalized
+                        : FacingDirection));
             facing.y = 0f;
             if (facing.sqrMagnitude > 0.001f && visualRoot != null &&
-                !goalkeeperDiveActive && !controlledFallActive)
+                !goalkeeperDiveActive && !controlledFallActive &&
+                !turnPivotPending && !turnPivotActive)
             {
                 Quaternion desiredRotation = Quaternion.LookRotation(
                     facing.normalized, Vector3.up);
@@ -10809,6 +10821,13 @@ namespace TacticForge.Unity3D
                 Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
             strideLengthWorld = Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
             UpdateGaitDistance(strideLengthWorld);
+            if (turnPivotPending && movementVelocity.magnitude < 0.65f)
+            {
+                // Finish a queued recovery step after the Rigidbody has almost stopped.
+                // This advances the visual gait only; it does not move the physics body.
+                gaitCycleProgress = Mathf.Repeat(
+                    gaitCycleProgress + deltaTime * 0.42f, 1f);
+            }
 
             float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
                 ? visualRoot.lossyScale.x : 1f);
