@@ -982,6 +982,61 @@ require("TryMakeAutomaticSubstitutions();" in source and
         source.index("TryMakeAutomaticSubstitutions();", source.index("AwardDisciplinaryCard(\n                offender, straightRed, caution)")),
         "foul discipline is applied before automatic substitutions at the stoppage")
 
-print("All Unity 3D restart, attacking AI and seven requested match-system guardrails passed. Unity build is still required for C# compilation.")
+# 8. Procedural player locomotion: adaptive stride, grounded foot plant, and idle life.
+gait_method = agent_source.split(
+    "private void UpdateGaitDistance(float strideLengthWorld)", 1
+)[1].split("private void FixedUpdate()", 1)[0]
+leg_method = agent_source.split(
+    "private void UpdateProceduralLeg(", 1
+)[1].split("private void BeginControlledFall(", 1)[0]
+visual_update = agent_source.split("private void Update()", 1)[1]
+require("gaitCycleProgress = Mathf.Repeat(" in gait_method and
+        "travelledDistance /" in gait_method and
+        "Mathf.Max(0.35f, strideLengthWorld)" in gait_method and
+        "gaitCycleProgress = 0f;" in agent_source,
+        "gait phase advances from physical displacement and resets on teleport")
+require("Mathf.Lerp(0.40f, 1.38f, strideBlend)" in visual_update and
+        "Mathf.Lerp(0.94f, 1.06f, paceRating / 100f)" in visual_update and
+        "UpdateGaitDistance(strideLengthWorld);" in visual_update and
+        "Mathf.Repeat(gaitCycleProgress, 1f)" in visual_update,
+        "walk, jog and sprint use speed- and player-attribute-matched stride lengths")
+require("Mathf.Lerp(0.045f, 0.19f," in leg_method and
+        "Mathf.Lerp(8f, 18f, normalizedSpeed)" in leg_method and
+        "footPlanted" in leg_method and
+        "SolveTwoBoneLeg(" in leg_method,
+        "foot lift and toe pitch scale with speed while planted-foot IK remains active")
+require("float idleBlend =" in visual_update and
+        "float idleBreath =" in visual_update and
+        "float idleSway =" in visual_update and
+        "float bodyYaw =" in visual_update and
+        "idleArmMotion" in visual_update,
+        "stationary players breathe, shift weight and counter-balance lateral movement")
+
+def locomotion_stride_length(speed, maximum_speed, pace_rating):
+    normalized = max(0.0, min(1.0, speed / max(0.1, maximum_speed)))
+    t = max(0.0, min(1.0, (normalized - 0.04) / (0.96 - 0.04)))
+    smooth = t * t * (3.0 - 2.0 * t)
+    stride = (0.40 + (1.38 - 0.40) * smooth) * (
+        0.94 + (1.06 - 0.94) * max(0.0, min(1.0, pace_rating / 100.0)))
+    return max(0.38, min(1.46, stride))
+
+locomotion_cases = [(0.5, 6.5), (1.2, 6.5), (3.2, 6.5), (6.2, 6.5)]
+locomotion_samples = [
+    (speed, locomotion_stride_length(speed, maximum, 70.0))
+    for speed, maximum in locomotion_cases
+]
+cadences = [speed / (2.0 * stride) for speed, stride in locomotion_samples]
+require(all(
+    locomotion_samples[i][1] < locomotion_samples[i + 1][1] and
+    cadences[i] < cadences[i + 1]
+    for i in range(len(locomotion_samples) - 1)
+) and
+        0.38 <= locomotion_samples[0][1] <= 0.48 and
+        1.30 <= locomotion_samples[-1][1] <= 1.46 and
+        0.4 < cadences[0] < 0.8 and
+        2.0 < cadences[-1] < 2.5,
+        "locomotion stride/cadence simulation stays ordered from slow movement to sprint")
+
+print("All Unity 3D restart, attacking AI, player-locomotion and match-system guardrails passed. Unity build is still required for C# compilation.")
 
 
