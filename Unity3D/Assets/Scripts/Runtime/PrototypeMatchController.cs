@@ -3052,7 +3052,7 @@ namespace TacticForge.Unity3D
             }
 
             MakeLoftPart("Football boot shape", side + " Boot Upper",
-                new Vector3(0f, 0.055f, 0.095f), bootMaterial, anklePivot, 12,
+                new Vector3(0f, 0.027f, 0.095f), bootMaterial, anklePivot, 12,
                 new BodyProfileRing(0f, 0.070f, 0.120f, 0.015f),
                 new BodyProfileRing(0.035f, 0.078f, 0.160f, 0.020f),
                 new BodyProfileRing(0.085f, 0.064f, 0.145f, 0.018f));
