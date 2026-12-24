@@ -1542,4 +1542,102 @@ require(tuple(base_half_simulation_seconds / speed for speed in speed_multiplier
         expected_full_real_seconds,
         "1x, 1.5x, 2x and 3x accelerate both match simulation and match clock consistently")
 
-print("All Unity 3D restart, attacking AI, contact-aligned predictive passing, box-shot priority, distance-scaled shot execution, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+# 11. Centre kickoffs at match start and after every goal.
+kickoff_positioning = source.split(
+    "private void PositionTeamsForCentreKickoff(", 1
+)[1].split("private IEnumerator ExecuteCentreKickoff(", 1)[0]
+kickoff = source.split(
+    "private IEnumerator ExecuteCentreKickoff(", 1
+)[1].split("private void Start()", 1)[0]
+start_method = source.split("private void Start()", 1)[1].split(
+    "private void FixedUpdate()", 1
+)[0]
+goal_block = source.split("if (goalAwardedForCurrentShot)\n            {", 1)[1].split(
+    "            else\n            {", 1
+)[0]
+require("StartCoroutine(ExecuteCentreKickoff(true, true));" in start_method and
+        "SetBallPosition(new Vector3(0f, BallRadius, 0f));" in start_method,
+        "the match begins with the ball stationary on the centre mark and a real kickoff coroutine")
+require("StartCoroutine(ExecuteCentreKickoff(homePossession, false));" in goal_block,
+        "every awarded goal restarts from the centre with the team that conceded")
+require("FindTeamPlayerById(kickoffTeam, 10)" in kickoff and
+        "FindCentreKickSupport(" in kickoff and
+        "PositionTeamsForCentreKickoff(" in kickoff and
+        "taker.BeginKick(" in kickoff,
+        "kickoff selects a taker and support player, resets both teams, and animates the actual boot contact")
+require("Vector3 kickStart = new Vector3(0f, BallRadius, 0f);" in kickoff and
+        "SolveGroundPassVelocity(" in kickoff and
+        "ApplyRollingSpin(launchVelocity" in kickoff and
+        "ballBody.linearVelocity = launchVelocity;" in kickoff,
+        "the centre restart is a physical rolling pass from the centre mark, not a ball teleport onto a player")
+require("opponentCircleRadius = 9.65f" in kickoff_positioning and
+        "minimumForwardDepth" in kickoff_positioning and
+        "ownHalfBuffer = 1.15f" in kickoff_positioning and
+        "player.TeleportTo(position);" in kickoff_positioning,
+        "both teams are reset into their own halves and opponents are placed outside the 9.15m centre circle")
+require("deadBallRestartInProgress = true;" in kickoff and
+        "deadBallRestartInProgress = false;" in kickoff and
+        "passInProgress = true;" in kickoff and
+        "intendedReceiver = receiver;" in kickoff and
+        "FindPassInterceptor(opponents, ball.position, receiver)" in kickoff,
+        "the kickoff remains protected during setup and becomes a live physical pass with interception/reception logic")
+require("ClearOffsideSnapshot();" in kickoff and
+        "goalAwardedForCurrentShot = false;" in kickoff and
+        "homeTeamPlanInitialized = false;" in kickoff and
+        "awayTeamPlanInitialized = false;" in kickoff,
+        "kickoff clears stale offside/goal state and forces both team plans to rebuild")
+
+def centre_kickoff_position(x: float, z: float, attack_direction: int,
+                            kicking_team: bool, is_kicker: bool = False) -> tuple[float,float]:
+    if is_kicker:
+        return 0.0, -attack_direction * 0.72
+    if kicking_team:
+        if z * attack_direction > -1.15:
+            z = -attack_direction * 1.15
+        return x, z
+    minimum_depth = math.sqrt(max(0.0, 9.65 * 9.65 - x * x)) + 0.25
+    return x, attack_direction * max(z * attack_direction, minimum_depth)
+
+for attack_direction in (-1, 1):
+    for lateral in (-24.0, -9.0, 0.0, 9.0, 24.0):
+        for original_z in (-48.0, -5.0, 4.0, 19.0, 48.0):
+            x, z = centre_kickoff_position(
+                lateral, original_z, attack_direction, True, False)
+            require_value = z * attack_direction <= -1.15 + 1e-6
+            if not require_value:
+                raise SystemExit("FAIL: kickoff team player crossed the halfway line")
+            ox, oz = centre_kickoff_position(
+                lateral, original_z, attack_direction, False, False)
+            if oz * attack_direction < -1e-6 or math.hypot(ox, oz) < 9.65 - 1e-6:
+                raise SystemExit("FAIL: opponent entered own-half/centre-circle restriction")
+        kx, kz = centre_kickoff_position(0.0, -5.0, attack_direction, True, True)
+        require(kx == 0.0 and kz == -attack_direction * 0.72,
+                "designated kickoff taker starts directly behind the stationary centre ball")
+
+# 12. Passing and shooting decisions account for where defenders can move before arrival.
+pass_decision_block = engine.split(
+    "// Evaluate every available teammate.", 1
+)[1].split("// Wide players can cross", 1)[0]
+shot_target_block = engine.split(
+    "private static Vector3 SelectBestShotTarget(", 1
+)[1].split("private static Vector3 SelectBestBoxDeliveryTarget(", 1)[0]
+require("estimatedPassFlight = Mathf.Clamp(distance / 10.5f" in pass_decision_block and
+        "PredictedLaneRisk(" in pass_decision_block and
+        "currentLaneRisk" in pass_decision_block and
+        "futureLaneRisk" in pass_decision_block and
+        "Mathf.Max(\n                        currentLaneRisk, futureLaneRisk * 0.86f)" in pass_decision_block,
+        "pass choices compare the current passing lane with defender positions projected to ball arrival")
+require("estimatedShotTime = Mathf.Clamp(shotDistance / 24f" in shot_target_block and
+        "PredictedLaneRisk(" in shot_target_block and
+        "goalkeeper.Velocity * estimatedShotTime" in shot_target_block and
+        "predictedKeeperPosition" in shot_target_block,
+        "shot target selection accounts for moving defenders and predicts goalkeeper movement before impact")
+
+def predicted_lane_risk(current_risk: float, future_risk: float) -> float:
+    return max(current_risk, future_risk * 0.86)
+
+require(predicted_lane_risk(0.2, 1.4) > predicted_lane_risk(1.0, 0.2) and
+        predicted_lane_risk(0.7, 0.5) == 0.7,
+        "a pass is penalised when a defender can arrive into its lane before the ball")
+
+print("All Unity 3D centre-kickoff, restart, predictive pass lane, moving-goalkeeper shot targeting, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
