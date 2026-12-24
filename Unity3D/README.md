@@ -69,3 +69,8 @@ A successful Unity APK build only confirms that Unity packaged the project. Fina
 ## Out-of-play physics sampling
 
 The ball uses Rigidbody interpolation for smooth rendering, but match-law boundary checks sample `Rigidbody.position` during `FixedUpdate`, never the interpolated Transform. Scripted kinematic touches, kick animations and restart placements go through one setter that synchronizes the Rigidbody, visible Transform and previous crossing-segment origin. The detector treats the ball as out only after its full physical radius crosses the touchline or goal line and calculates the earliest crossed boundary from the sampled physical segment.
+
+
+## Smooth ball-follow broadcast camera
+
+The 3D TV camera now keeps the 1.7x long-lens base pose (190.4m / 112.2m), smoothly pans only along the pitch-length axis using the authoritative Rigidbody ball position, and caps pan at ±8m. Camera and look target move together to preserve the established broadcast angle. Static projection checks cover both ±8m pan extremes and require both goal frames plus the pitch to remain inside the screen safe area. The old per-frame reset to the 112m / 66m close camera pose is removed.

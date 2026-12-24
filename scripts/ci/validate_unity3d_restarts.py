@@ -100,8 +100,9 @@ require("new Vector3(190.4f, 112.2f, 0f)" in source and
         "MinimumReadablePlayerHeightPixels = 34f" in source,
         "slightly wider broadcast framing and player-height diagnostics are configured")
 
-def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: float = 2.16):
-    camera = (112.0 * camera_multiplier, 66.0 * camera_multiplier, 0.0)
+def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: float = 2.16,
+                     pan_z: float = 0.0):
+    camera = (112.0 * camera_multiplier, 66.0 * camera_multiplier, pan_z)
     length = math.sqrt(sum(component * component for component in camera))
     forward = tuple(-component / length for component in camera)
     world_up = (0.0, 1.0, 0.0)
@@ -133,7 +134,7 @@ def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: fl
                 for y in (0.0, 2.52):
                     points.append((x, y, z))
     for x, y, z in points:
-        relative = (x - camera[0], y - camera[1], z)
+        relative = (x - camera[0], y - camera[1], z - camera[2])
         depth = dot(relative, forward)
         screen_x = 0.5 + 0.5 * dot(relative, right) / (depth * tan_half_horizontal)
         screen_y = 0.5 + 0.5 * dot(relative, camera_up) / (depth * tan_half_vertical)
@@ -148,6 +149,25 @@ new_bounds = pitch_projection(1.7, 40.2)
 require(new_bounds[0] > 0.05 and new_bounds[1] < 0.95 and
         new_bounds[2] > 0.05 and new_bounds[3] < 0.95,
         "long-lens camera keeps all pitch corners safely inside the screen")
+
+for pan_z in (-8.0, 8.0):
+    panned_bounds = pitch_projection(1.7, 40.2, pan_z=pan_z)
+    require(panned_bounds[0] > 0.05 and panned_bounds[1] < 0.95 and
+            panned_bounds[2] > 0.05 and panned_bounds[3] < 0.95,
+            "both goal frames and the full pitch remain visible at maximum camera pan")
+
+camera_tracking = source.split("private void UpdateBroadcastCameraTracking()", 1)[1].split(
+    "private void CreateMaterials()", 1
+)[0]
+require("Mathf.SmoothDamp(" in camera_tracking and
+        "BroadcastCameraMaxPanZ" in camera_tracking and
+        "BroadcastCameraFollowFactor" in camera_tracking and
+        "BroadcastCameraBaseX, BroadcastCameraBaseY, 0f) + panOffset" in camera_tracking and
+        "broadcastCamera.LookAt(panOffset);" in camera_tracking and
+        "ApplyBroadcastCameraFraming();" in camera_tracking,
+        "camera smoothly follows the ball along the pitch from the correct long-lens base pose")
+require("new Vector3(112f + focusX, 66f, focusZ)" not in source,
+        "obsolete close-camera reset is removed")
 old_pitch_width = old_bounds[1] - old_bounds[0]
 new_pitch_width = new_bounds[1] - new_bounds[0]
 require(old_pitch_width * 0.90 < new_pitch_width < old_pitch_width * 0.96,

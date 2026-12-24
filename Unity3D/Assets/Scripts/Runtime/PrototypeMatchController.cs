@@ -50,6 +50,11 @@ namespace TacticForge.Unity3D
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
+        private const float BroadcastCameraBaseX = 190.4f;
+        private const float BroadcastCameraBaseY = 112.2f;
+        private const float BroadcastCameraMaxPanZ = 8.0f;
+        private const float BroadcastCameraFollowFactor = 0.22f;
+        private const float BroadcastCameraSmoothTime = 0.55f;
 
         [Header("Team attacking instructions")]
         [SerializeField, Range(0f, 1f)] private float attackWidthInstruction = 0.62f;
@@ -140,6 +145,8 @@ namespace TacticForge.Unity3D
         private Transform broadcastCamera;
         private Camera broadcastCameraComponent;
         private float sharedPlayerVisualScale = 1f;
+        private float broadcastCameraPanZ;
+        private float broadcastCameraPanVelocity;
         private float lastBroadcastAspect = -1f;
         private Transform staticGeometryRoot;
         private bool useStaticGeometryRoot;
@@ -785,26 +792,53 @@ namespace TacticForge.Unity3D
             if (looseBall && !passInProgress && !deadBallRestartInProgress)
                 UpdateLooseBallRecovery();
 
-            if (broadcastCamera != null)
-            {
-                if (ball != null)
-                {
-                    float focusX = Mathf.Clamp(ball.position.x * 0.06f, -1.5f, 1.5f);
-                    float focusZ = Mathf.Clamp(ball.position.z * 0.08f, -4f, 4f);
-                    Vector3 focusPoint = new Vector3(focusX, 0f, focusZ);
-                    Vector3 desiredPosition = new Vector3(112f + focusX, 66f, focusZ);
-                    broadcastCamera.position = Vector3.Lerp(broadcastCamera.position,
-                        desiredPosition, 1.35f * Time.deltaTime);
-                    broadcastCamera.LookAt(focusPoint);
-                    ApplyBroadcastCameraFraming();
+            UpdateBroadcastCameraTracking();
+        }
 
-                    // Re-check the actual player bounds after ball-follow camera motion.
-                    if (Time.time >= nextPlayerVisibilityCheck)
-                    {
-                        nextPlayerVisibilityCheck = Time.time + 2f;
-                        CheckPlayerVisibility(false);
-                    }
-                }
+        private void UpdateBroadcastCameraTracking()
+        {
+            if (broadcastCamera == null || ball == null)
+                return;
+
+            // Rigidbody.position is authoritative for the live ball. The rendered
+            // Transform may be interpolated and is not suitable for camera tracking.
+            Vector3 liveBallPosition = ballBody != null
+                ? ballBody.position : ball.position;
+
+            // Follow only part of the ball's progress along the pitch. The 8m clamp
+            // is chosen so both goal frames remain inside the broadcast safe area
+            // at either end of the pan, even on a wide landscape phone.
+            float targetPanZ = deadBallRestartInProgress
+                ? 0f
+                : Mathf.Clamp(
+                    liveBallPosition.z * BroadcastCameraFollowFactor,
+                    -BroadcastCameraMaxPanZ,
+                    BroadcastCameraMaxPanZ);
+
+            broadcastCameraPanZ = Mathf.SmoothDamp(
+                broadcastCameraPanZ,
+                targetPanZ,
+                ref broadcastCameraPanVelocity,
+                BroadcastCameraSmoothTime,
+                14f,
+                Time.deltaTime);
+
+            // Move camera and look target together. This keeps the established
+            // 1.7x long-lens TV angle and framing; only the view pans along the pitch.
+            Vector3 panOffset = new Vector3(0f, 0f, broadcastCameraPanZ);
+            broadcastCamera.position = new Vector3(
+                BroadcastCameraBaseX, BroadcastCameraBaseY, 0f) + panOffset;
+            broadcastCamera.LookAt(panOffset);
+
+            // Recompute FOV only when the device aspect changes, not on every frame.
+            if (broadcastCameraComponent != null &&
+                Mathf.Abs(broadcastCameraComponent.aspect - lastBroadcastAspect) > 0.001f)
+                ApplyBroadcastCameraFraming();
+
+            if (Time.time >= nextPlayerVisibilityCheck)
+            {
+                nextPlayerVisibilityCheck = Time.time + 2f;
+                CheckPlayerVisibility(false);
             }
         }
 
@@ -2749,7 +2783,10 @@ namespace TacticForge.Unity3D
             camera.enabled = true;
             broadcastCamera = cameraObject.transform;
             broadcastCameraComponent = camera;
-            broadcastCamera.position = new Vector3(190.4f, 112.2f, 0f);
+            broadcastCameraPanZ = 0f;
+            broadcastCameraPanVelocity = 0f;
+            broadcastCamera.position = new Vector3(
+                BroadcastCameraBaseX, BroadcastCameraBaseY, 0f);
             broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
