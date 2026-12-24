@@ -575,7 +575,7 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "Vector3.MoveTowards(" in pass_aim_helper and
         "kickContactDelay + flightTime" in pass_aim_helper and
         "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
-        "distance, strikeQuality, action" in pass_aim_helper and
+        "targetDistance, strikeQuality, action" in pass_aim_helper and
         "targetDistance, arrivalSpeed, 20f" in pass_aim_helper,
         "receiver lead uses the same drag-aware ball flight time plus the receiver's acceleration")
 predictor_call = pass_block.index("PredictPassReceiverTarget(")
