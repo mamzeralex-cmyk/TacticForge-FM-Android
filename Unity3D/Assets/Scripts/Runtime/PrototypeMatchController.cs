@@ -4935,7 +4935,11 @@ namespace TacticForge.Unity3D
             float controlQuality = rawControl * Mathf.Lerp(0.68f, 1f, footQuality);
 
             Vector3 localBall = carrier.transform.InverseTransformPoint(ball.position);
-            PrototypeKickStyle touchStyle = Mathf.Abs(localBall.x) > 0.16f
+            bool ballOnInsideFootSide =
+                touchFoot == PrototypeFootSide.Left
+                    ? localBall.x >= -0.10f
+                    : localBall.x <= 0.10f;
+            PrototypeKickStyle touchStyle = ballOnInsideFootSide
                 ? PrototypeKickStyle.InsideFootPass
                 : PrototypeKickStyle.DrivenInstep;
             float playerSpeed = carrier.CurrentVelocity.magnitude;
@@ -12133,8 +12137,18 @@ namespace TacticForge.Unity3D
                 Vector3 supportTargetLocal =
                     visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) -
                     supportHip.localPosition;
-                SolveTwoBoneLeg(
-                    supportHip, supportKnee, supportAnkle, supportTargetLocal, 0f);
+                if (supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f &&
+                    progress < 0.88f)
+                {
+                    SolveTwoBoneLeg(
+                        supportHip, supportKnee, supportAnkle, supportTargetLocal, 0f);
+                }
+                else
+                {
+                    // Release the support IK before the planted leg is pulled past
+                    // its anatomical reach by the moving pelvis.
+                    dribbleTouchSupportLocked = false;
+                }
             }
 
             Vector3 contactNormal = KickContactNormal(
