@@ -50,18 +50,28 @@ namespace TacticForge.Unity3D
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
-        // Elevated diagonal sideline broadcast angle. The camera looks slightly
-        // downfield instead of straight across the pitch, like the supplied TV view.
-        private const float BroadcastCameraBaseX = 175f;
-        private const float BroadcastCameraBaseY = 145f;
-        private const float BroadcastCameraLookAheadMeters = 14f;
-        private const float BroadcastCameraMaxPanZ = 8.0f;
-        private const float BroadcastCameraFollowFactor = 0.14f;
+        // Side-line television camera: the close profile is lower and tighter,
+        // while the wide profile shows more of the pitch when play is far from goal.
+        // Only the visual camera moves; pitch dimensions and player physics stay fixed.
+        private const float BroadcastCameraBaseX = 158f;
+        private const float BroadcastCameraBaseY = 96f;
+        private const float BroadcastCameraLookAheadMeters = 13f;
+        private const float BroadcastCameraWideBaseX = 180f;
+        private const float BroadcastCameraWideBaseY = 110f;
+        private const float BroadcastCameraWideLookAheadMeters = 16f;
+        private const float BroadcastCameraMaxPanZ = 52f;
+        private const float BroadcastCameraGoalFocusFactor = 0.30f;
         private const float BroadcastCameraVelocityLookAheadTime = 0.55f;
         private const float BroadcastCameraSmoothTime = 0.55f;
-        private const float BroadcastCameraMaxFocusX = 2.5f;
-        private const float BroadcastCameraFocusXFactor = 0.075f;
+        private const float BroadcastCameraMaxFocusX = 4.5f;
+        private const float BroadcastCameraFocusXFactor = 0.11f;
         private const float BroadcastCameraFocusXSmoothTime = 0.62f;
+        private const float BroadcastCameraZoomInGoalDistance = 12f;
+        private const float BroadcastCameraZoomOutGoalDistance = 56f;
+        private const float BroadcastCameraZoomSmoothTime = 0.82f;
+        private const float BroadcastCameraAttackDirectionSmoothTime = 1.65f;
+        private const float BroadcastCameraTightHorizontalFov = 44f;
+        private const float BroadcastCameraWideHorizontalFov = 49f;
 
         [Header("Team attacking instructions")]
         [SerializeField, Range(0f, 1f)] private float attackWidthInstruction = 0.62f;
@@ -156,7 +166,12 @@ namespace TacticForge.Unity3D
         private float broadcastCameraPanVelocity;
         private float broadcastCameraFocusX;
         private float broadcastCameraFocusXVelocity;
+        private float broadcastCameraZoom = 1f;
+        private float broadcastCameraZoomVelocity;
+        private float broadcastCameraAttackDirection = 1f;
+        private float broadcastCameraAttackDirectionVelocity;
         private float lastBroadcastAspect = -1f;
+        private float lastBroadcastZoom = -1f;
         private Transform staticGeometryRoot;
         private bool useStaticGeometryRoot;
         private bool buildingBenchRosters;
@@ -842,62 +857,110 @@ namespace TacticForge.Unity3D
             if (broadcastCamera == null || ball == null)
                 return;
 
-            // Rigidbody.position is authoritative for the live ball. The rendered
-            // Transform may be interpolated and is not suitable for camera tracking.
+            // The ball Rigidbody is authoritative. A short velocity lead lets the
+            // camera anticipate passes without following interpolation jitter.
             Vector3 liveBallPosition = ballBody != null
                 ? ballBody.position : ball.position;
-
-            // Follow a short predicted ball position, not only its current point.
-            // This creates a broadcast operator's gentle anticipation on long passes
-            // without letting a fast clearance whip the camera across the whole field.
             Vector3 liveBallVelocity = ballBody != null
                 ? ballBody.linearVelocity : Vector3.zero;
             float predictedBallZ = liveBallPosition.z +
                 Mathf.Clamp(liveBallVelocity.z * BroadcastCameraVelocityLookAheadTime,
                     -12f, 12f);
-            float targetPanZ = deadBallRestartInProgress
-                ? 0f
-                : Mathf.Clamp(
-                    predictedBallZ * BroadcastCameraFollowFactor,
-                    -BroadcastCameraMaxPanZ,
-                    BroadcastCameraMaxPanZ);
-            float targetFocusX = deadBallRestartInProgress
-                ? 0f
-                : Mathf.Clamp(
-                    liveBallPosition.x * BroadcastCameraFocusXFactor,
-                    -BroadcastCameraMaxFocusX,
-                    BroadcastCameraMaxFocusX);
+
+            // HOME attacks toward +Z and AWAY toward -Z in the current half.
+            // Smooth the direction change so turnovers do not produce a camera snap.
+            float desiredAttackDirection = homePossession ? 1f : -1f;
+            broadcastCameraAttackDirection = Mathf.SmoothDamp(
+                broadcastCameraAttackDirection,
+                desiredAttackDirection,
+                ref broadcastCameraAttackDirectionVelocity,
+                BroadcastCameraAttackDirectionSmoothTime,
+                2f,
+                Time.deltaTime);
+            float attackDirection = Mathf.Clamp(
+                broadcastCameraAttackDirection, -1f, 1f);
+            if (Mathf.Abs(attackDirection) < 0.025f)
+                attackDirection = desiredAttackDirection * 0.025f;
+
+            float attackingGoalZ = attackDirection * GoalLineZ;
+            float distanceToAttackingGoal = Mathf.Abs(
+                attackingGoalZ - predictedBallZ);
+
+            // A wide tactical picture is used while the ball is far from goal.
+            // The camera gradually tightens as play enters the final third/box.
+            float targetZoom = Mathf.InverseLerp(
+                BroadcastCameraZoomInGoalDistance,
+                BroadcastCameraZoomOutGoalDistance,
+                distanceToAttackingGoal);
+            broadcastCameraZoom = Mathf.SmoothDamp(
+                broadcastCameraZoom,
+                targetZoom,
+                ref broadcastCameraZoomVelocity,
+                BroadcastCameraZoomSmoothTime,
+                1.8f,
+                Time.deltaTime);
+            broadcastCameraZoom = Mathf.Clamp01(broadcastCameraZoom);
+
+            // Keep the ball and the attacked goal inside one broadcast composition.
+            // The focus sits 30% of the way from the ball toward the goal; the
+            // attacking goal remains ahead of play instead of being cropped away.
+            float targetPanZ = Mathf.Lerp(
+                predictedBallZ,
+                attackingGoalZ,
+                BroadcastCameraGoalFocusFactor);
+            targetPanZ = Mathf.Clamp(
+                targetPanZ,
+                -BroadcastCameraMaxPanZ,
+                BroadcastCameraMaxPanZ);
+            float targetFocusX = Mathf.Clamp(
+                liveBallPosition.x * BroadcastCameraFocusXFactor,
+                -BroadcastCameraMaxFocusX,
+                BroadcastCameraMaxFocusX);
 
             broadcastCameraPanZ = Mathf.SmoothDamp(
                 broadcastCameraPanZ,
                 targetPanZ,
                 ref broadcastCameraPanVelocity,
                 BroadcastCameraSmoothTime,
-                14f,
+                18f,
                 Time.deltaTime);
             broadcastCameraFocusX = Mathf.SmoothDamp(
                 broadcastCameraFocusX,
                 targetFocusX,
                 ref broadcastCameraFocusXVelocity,
                 BroadcastCameraFocusXSmoothTime,
-                6f,
+                8f,
                 Time.deltaTime);
 
-            // Travel along the touchline while aiming 28m diagonally downfield.
-            // The camera and its look target move together, so the TV angle stays
-            // stable while play drifts through the broadcast frame.
-            broadcastCamera.position = new Vector3(
+            float cameraX = Mathf.Lerp(
                 BroadcastCameraBaseX,
+                BroadcastCameraWideBaseX,
+                broadcastCameraZoom);
+            float cameraY = Mathf.Lerp(
                 BroadcastCameraBaseY,
-                broadcastCameraPanZ - BroadcastCameraLookAheadMeters);
+                BroadcastCameraWideBaseY,
+                broadcastCameraZoom);
+            float cameraLookAhead = Mathf.Lerp(
+                BroadcastCameraLookAheadMeters,
+                BroadcastCameraWideLookAheadMeters,
+                broadcastCameraZoom);
+
+            // The camera stays on the same sideline but turns smoothly with the
+            // attacking direction. It therefore sees the goal being attacked,
+            // not the goal behind the camera after a turnover.
+            broadcastCamera.position = new Vector3(
+                cameraX,
+                cameraY,
+                broadcastCameraPanZ - attackDirection * cameraLookAhead);
             broadcastCamera.LookAt(new Vector3(
                 broadcastCameraFocusX,
                 0f,
-                broadcastCameraPanZ + BroadcastCameraLookAheadMeters));
+                broadcastCameraPanZ + attackDirection * cameraLookAhead));
 
-            // Recompute FOV only when the device aspect changes, not on every frame.
+            // Update the lens only when the screen aspect or zoom profile changes.
             if (broadcastCameraComponent != null &&
-                Mathf.Abs(broadcastCameraComponent.aspect - lastBroadcastAspect) > 0.001f)
+                (Mathf.Abs(broadcastCameraComponent.aspect - lastBroadcastAspect) > 0.001f ||
+                 Mathf.Abs(broadcastCameraZoom - lastBroadcastZoom) > 0.002f))
                 ApplyBroadcastCameraFraming();
 
             if (Time.time >= nextPlayerVisibilityCheck)
@@ -2953,42 +3016,58 @@ namespace TacticForge.Unity3D
             camera.depth = 0f;
             camera.useOcclusionCulling = false;
             camera.renderingPath = RenderingPath.Forward;
-            // Longer-lens sideline TV camera: retain perspective depth while
-            // reducing near/far player-size spread without changing pitch geometry.
             camera.orthographic = false;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
             camera.allowMSAA = false;
             camera.enabled = true;
+
             broadcastCamera = cameraObject.transform;
             broadcastCameraComponent = camera;
-            broadcastCameraPanZ = 0f;
+            broadcastCameraZoom = 1f;
+            broadcastCameraZoomVelocity = 0f;
+            broadcastCameraAttackDirection = homePossession ? 1f : -1f;
+            broadcastCameraAttackDirectionVelocity = 0f;
             broadcastCameraPanVelocity = 0f;
             broadcastCameraFocusX = 0f;
             broadcastCameraFocusXVelocity = 0f;
+
+            float initialBallZ = ball != null ? ball.position.z : 0f;
+            float initialGoalZ = broadcastCameraAttackDirection * GoalLineZ;
+            broadcastCameraPanZ = Mathf.Clamp(
+                Mathf.Lerp(initialBallZ, initialGoalZ, BroadcastCameraGoalFocusFactor),
+                -BroadcastCameraMaxPanZ,
+                BroadcastCameraMaxPanZ);
+
             broadcastCamera.position = new Vector3(
-                BroadcastCameraBaseX,
-                BroadcastCameraBaseY,
-                -BroadcastCameraLookAheadMeters);
+                BroadcastCameraWideBaseX,
+                BroadcastCameraWideBaseY,
+                broadcastCameraPanZ -
+                    broadcastCameraAttackDirection * BroadcastCameraWideLookAheadMeters);
             broadcastCamera.LookAt(new Vector3(
-                0f, 0f, BroadcastCameraLookAheadMeters));
+                0f,
+                0f,
+                broadcastCameraPanZ +
+                    broadcastCameraAttackDirection * BroadcastCameraWideLookAheadMeters));
+
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
             camera.backgroundColor = new Color(0.015f, 0.025f, 0.045f);
         }
 
-
         private void ApplyBroadcastCameraFraming()
         {
             if (broadcastCameraComponent == null || broadcastCamera == null)
                 return;
 
-            // A slightly wider broadcast lens provides safe margins for both goal
-            // frames throughout the diagonal sideline pan on landscape phone screens.
-            // Unity stores vertical FOV, so derive it from the actual screen aspect.
-            const float horizontalFieldOfView = 43.0f;
+            // Convert an authored horizontal TV lens into Unity's vertical FOV.
+            // The camera tightens near the attacking penalty area and widens in midfield.
+            float horizontalFieldOfView = Mathf.Lerp(
+                BroadcastCameraTightHorizontalFov,
+                BroadcastCameraWideHorizontalFov,
+                Mathf.Clamp01(broadcastCameraZoom));
             float aspect = Mathf.Max(0.1f, broadcastCameraComponent.aspect);
             float halfHorizontalFov = horizontalFieldOfView * 0.5f * Mathf.Deg2Rad;
             float verticalFieldOfView = 2f *
@@ -2996,8 +3075,8 @@ namespace TacticForge.Unity3D
 
             broadcastCameraComponent.fieldOfView = verticalFieldOfView;
             lastBroadcastAspect = aspect;
+            lastBroadcastZoom = broadcastCameraZoom;
         }
-
 
         private void ValidatePlayerModels()
         {
@@ -3257,14 +3336,14 @@ namespace TacticForge.Unity3D
                 string maxHeightText = maximumPlayerPixelHeight <= 0f
                     ? "n/a" : maximumPlayerPixelHeight.ToString("F1");
 
-                bool allPlayersReadable = activePlayers == 22 &&
+                // A TV camera deliberately crops the far side of the pitch
+                // during close attacks. Validate all 22 player objects/models, and
+                // validate readability only for silhouettes inside the current frame.
+                bool allPlayerModelsValid = activePlayers == 22 &&
                     modelsWithRenderers == 22 &&
-                    playersInsideFrustum == 22 &&
-                    playersFullyOnScreen == 22 &&
-                    playersBelowReadableHeight == 0 &&
                     playersWithoutVisibleRenderer == 0 &&
                     playersMissingVisualRoot == 0 &&
-                    overlapPairs == 0;
+                    playersBelowReadableHeight == 0;
 
                 string message = "[TF3D][VIS] active=" + activePlayers + "/22, modelsWithRenderers=" +
                     modelsWithRenderers + "/22, insideFrustum=" + playersInsideFrustum +
@@ -3275,7 +3354,7 @@ namespace TacticForge.Unity3D
                     minHeightText + "/" + maxHeightText + ", projectedOverlapPairs=" +
                     overlapPairs + " (bounds approximation, not pixel-perfect occlusion).";
 
-                if (allPlayersReadable)
+                if (allPlayerModelsValid)
                     Debug.Log(message);
                 else
                     Debug.LogWarning(message);
@@ -3362,12 +3441,14 @@ namespace TacticForge.Unity3D
                 }
 
                 modelsWithRenderers++;
-                if (visibleRendererCount == 0)
-                    playersWithoutVisibleRenderer++;
 
                 bool insideFrustum = GeometryUtility.TestPlanesAABB(cameraPlanes, playerBounds);
                 if (insideFrustum)
+                {
                     playersInsideFrustum++;
+                    if (visibleRendererCount == 0)
+                        playersWithoutVisibleRenderer++;
+                }
 
                 Rect viewportRect = new Rect();
                 bool hasViewportRect = TryGetPlayerViewportRect(playerBounds, out viewportRect);
@@ -3383,7 +3464,7 @@ namespace TacticForge.Unity3D
                 float pixelHeight = player.GetProjectedHeightPixels(broadcastCameraComponent);
                 float minimumReadableHeightPixels = Mathf.Max(1f, Screen.height) *
                     PrototypeFootballerAgent.MinimumReadablePlayerHeightScreenFraction;
-                if (pixelHeight < minimumReadableHeightPixels)
+                if (fullyOnScreen && pixelHeight < minimumReadableHeightPixels)
                     playersBelowReadableHeight++;
                 if (pixelHeight > 0f)
                 {
@@ -8923,8 +9004,8 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        public const float TargetPlayerHeightScreenFraction = 0.055f;
-        public const float MinimumReadablePlayerHeightScreenFraction = 0.047f;
+        public const float TargetPlayerHeightScreenFraction = 0.060f;
+        public const float MinimumReadablePlayerHeightScreenFraction = 0.050f;
         public const float MinPlayerVisualScale = 0.65f;
         public const float MaxPlayerVisualScale = 3.0f;
 
