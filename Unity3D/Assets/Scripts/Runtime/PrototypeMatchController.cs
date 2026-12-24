@@ -3217,8 +3217,10 @@ namespace TacticForge.Unity3D
                     "Central-pitch player screen-height calibration is invalid: " +
                     referencePixelHeight);
 
-            float targetPlayerHeightPixels = Mathf.Max(1f, Screen.height) *
-                PrototypeFootballerAgent.TargetPlayerHeightScreenFraction;
+            // The requested player size is an absolute rendered height, not a
+            // percentage of the device resolution. This keeps the 40px target
+            // consistent across Android capture resolutions and aspect ratios.
+            float targetPlayerHeightPixels = PrototypeFootballerAgent.TargetPlayerHeightPixels;
             sharedPlayerVisualScale = Mathf.Clamp(
                 targetPlayerHeightPixels / referencePixelHeight,
                 PrototypeFootballerAgent.MinPlayerVisualScale,
@@ -3232,15 +3234,22 @@ namespace TacticForge.Unity3D
                     "Uniform visual scale must be applied to 22 active players; applied " +
                     scaledPlayers + ".");
 
+            float calibratedPlayerHeightPixels =
+                referencePlayer.GetProjectedHeightPixels(broadcastCameraComponent);
+            if (calibratedPlayerHeightPixels <= 0f ||
+                Mathf.Abs(calibratedPlayerHeightPixels - targetPlayerHeightPixels) > 0.75f)
+                throw new System.InvalidOperationException(
+                    "The 40px player visual target was not reached; calibrated height=" +
+                    calibratedPlayerHeightPixels.ToString("F1") + "px.");
+
             Debug.Log("[TF3D][SCALE] One shared visual scale=" +
                 sharedPlayerVisualScale.ToString("F3") + " applied once to " + scaledPlayers +
                 " players; reference=" + (referencePlayer.IsHome ? "HOME" : "AWAY") +
                 "#" + referencePlayer.ShirtNumber.ToString("00") +
                 ", unscaled reference height=" + referencePixelHeight.ToString("F1") +
-                "px, target=" +
-                targetPlayerHeightPixels.ToString("0") + "px (" +
-                (PrototypeFootballerAgent.TargetPlayerHeightScreenFraction * 100f).ToString("0.0") +
-                "% of screen height). Runtime per-player scaling is disabled.");
+                "px, calibrated height=" + calibratedPlayerHeightPixels.ToString("F1") +
+                "px, target=" + targetPlayerHeightPixels.ToString("0") +
+                "px. Runtime per-player scaling is disabled.");
         }
 
         private static void SelectScaleReference(
@@ -9039,7 +9048,7 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        public const float TargetPlayerHeightScreenFraction = 0.060f;
+        public const float TargetPlayerHeightPixels = 40f;
         public const float MinimumReadablePlayerHeightScreenFraction = 0.050f;
         public const float MinPlayerVisualScale = 0.65f;
         public const float MaxPlayerVisualScale = 3.0f;
