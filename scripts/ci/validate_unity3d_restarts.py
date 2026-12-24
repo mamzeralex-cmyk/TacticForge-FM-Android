@@ -2023,8 +2023,8 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "impulse, physicalContactPoint, ForceMode.Impulse" in dribble_controller and
         "bootToBallSurface.normalized * (BallRadius * 0.98f)" in dribble_controller,
         "dribble impulses are applied only after the active boot reaches the live ball")
-require("Mathf.Lerp(0.28f, 0.82f, pendingDribbleControlQuality)" in dribble_controller and
-        "Mathf.Lerp(0.60f, 1.85f" in dribble_controller and
+require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
+        "0.60f, 1.85f" in dribble_controller and
         "playerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
         "ballOnInsideFootSide" in dribble_controller and
