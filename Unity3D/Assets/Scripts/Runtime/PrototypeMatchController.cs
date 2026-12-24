@@ -8841,9 +8841,12 @@ namespace TacticForge.Unity3D
             Vector3 estimatedKickStart = passer.transform.position +
                 preliminaryPassDirection * 0.65f + Vector3.up * BallRadius;
             const float passKickContactDelay = 0.66f * 0.55f;
-            receiverTarget = PredictPassReceiverTarget(
-                receiver, receiverTarget, estimatedKickStart,
-                decision.Action, passKickContactDelay);
+            if (!isCross)
+            {
+                receiverTarget = PredictPassReceiverTarget(
+                    receiver, receiverTarget, estimatedKickStart,
+                    decision.Action, passKickContactDelay);
+            }
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(receiverFacing);
             intendedReceiver = receiver;
