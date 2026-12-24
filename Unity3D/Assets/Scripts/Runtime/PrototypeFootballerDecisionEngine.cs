@@ -584,11 +584,11 @@ namespace TacticForge.Unity3D
 
                     Vector3 intendedReceivePosition = receiver.HasMovementTarget
                         ? receiver.MovementTarget : receiver.Position;
-                    Vector3 receivePoint = Vector3.Lerp(
-                        receiver.Position, intendedReceivePosition, 0.42f) +
-                        receiver.Velocity * 0.22f;
-                    receivePoint = ClampOnsideReceivePoint(
-                        context, receivePoint, direction);
+                    Vector3 runReceivePoint = Vector3.Lerp(
+                        receiver.Position, intendedReceivePosition, 0.30f) +
+                        receiver.Velocity * 0.08f;
+                    Vector3 receivePoint = ClampOnsideReceivePoint(
+                        context, runReceivePoint, direction);
                     float forwardProgress = direction * (receivePoint.z - self.Position.z);
                     float receiverRunProgress = direction *
                         (intendedReceivePosition.z - receiver.Position.z);
@@ -727,8 +727,15 @@ namespace TacticForge.Unity3D
                         passReason = "Return the one-two into the runner's path";
                     }
 
+                    Vector3 selectedReceivePoint =
+                        passAction == PrototypeFootballAction.ThroughPass
+                            ? receivePoint
+                            : ClampOnsideReceivePoint(
+                                context,
+                                receiver.Position + receiver.Velocity * 0.035f,
+                                direction);
                     Consider(ref best, ref bestScore, passAction,
-                        receiver.PlayerId, receivePoint, passScore, passReason);
+                        receiver.PlayerId, selectedReceivePoint, passScore, passReason);
                 }
             }
 

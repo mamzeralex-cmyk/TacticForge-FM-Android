@@ -207,11 +207,69 @@ require("TryHandleBallOutOfPlay(previousPhysicsBallPosition, currentPosition);" 
 require("StopAllCoroutines();" in source and "shotInProgress = false;" in source,
         "dead-ball transition cancels old action coroutines and stale shot state")
 require("taker.BeginThrowInPose(aimDirection, 0.72f);" in source and
-        "ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;" in source and
-        "handRelease, target, 0.62f, 16f" in source,
-        "throw-in uses a two-arm pose with short-targeted and long physical deliveries")
+        "FindNearestThrowInReceiver(team, taker, restartPosition)" in source and
+        "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in source and
+        "throwDistance / 8.8f" in source and
+        "ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;" in source,
+        "throw-in uses a two-arm pose and targets the nearest teammate's current position")
 require("SetRestartTarget(takerPosition);" in source,
         "restart taker can approach touchline and corner positions")
+
+throw_receiver = source.split(
+    "private PrototypeFootballerAgent FindNearestThrowInReceiver(", 1
+)[1].split("private PrototypeFootballerAgent FindBestRestartOutlet(", 1)[0]
+out_restart_execution = source.split(
+    "private IEnumerator ExecuteOutOfPlayRestart(", 1
+)[1].split("private PrototypeFootballerAgent FindBestAerialContestant(", 1)[0]
+require("candidate.Role == PrototypePlayerRole.Goalkeeper" in throw_receiver and
+        "distance < bestDistance" in throw_receiver and
+        "for (int includeGoalkeeper = 0; includeGoalkeeper <= 1; includeGoalkeeper++)" in throw_receiver,
+        "throw-in recipient is the nearest active outfield teammate, with keeper-only fallback")
+require("FindNearestThrowInReceiver(team, taker, restartPosition)" in out_restart_execution and
+        "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in out_restart_execution and
+        "throwReceiver.CurrentVelocity * 0.18f" not in out_restart_execution and
+        "throwReceiver.SetTarget(receiverPosition);" in out_restart_execution,
+        "throw-in delivery aims to the nearest receiver's current position, not a forward run point")
+
+ground_solver = source.split(
+    "private Vector3 SolveGroundPassVelocity(", 1
+)[1].split("private Vector3 SolveBallLaunchVelocity(", 1)[0]
+play_pass_section = source.split("private IEnumerator PlayNextPass(", 1)[1]
+play_pass_end = play_pass_section.find("\n        private ", 1)
+if play_pass_end < 0:
+    play_pass_end = len(play_pass_section)
+play_pass_section = play_pass_section[:play_pass_end]
+require("Mathf.Exp(exponent)" in ground_solver and
+        "BallRollingResistanceAcceleration" in ground_solver and
+        "BallAirDensity" in ground_solver,
+        "ground-pass speed accounts for quadratic drag and rolling resistance")
+require("SolveGroundPassVelocity(" in play_pass_section and
+        "desiredArrivalSpeed" in play_pass_section and
+        "passFlightTime = distance /" in play_pass_section,
+        "ground passes use distance-specific launch speed and a predicted arrival time")
+
+pass_ai_block = engine.split(
+    "// Evaluate every available teammate.", 1
+)[1].split("// Wide players can cross", 1)[0]
+require("Vector3 selectedReceivePoint =" in pass_ai_block and
+        "passAction == PrototypeFootballAction.ThroughPass" in pass_ai_block and
+        "receiver.Position + receiver.Velocity * 0.035f" in pass_ai_block and
+        "Vector3.Lerp(\n                        receiver.Position, intendedReceivePosition, 0.30f)" in engine,
+        "normal passes go to feet; only through passes use a predicted running point")
+
+def estimated_ground_launch_speed(distance: float, arrival_speed: float) -> float:
+    drag = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
+    rolling = 0.22
+    exponent = min(2.4, max(0.0, 2.0 * drag * distance))
+    launch_squared = ((rolling + drag * arrival_speed * arrival_speed) *
+                      math.exp(exponent) - rolling) / drag
+    return math.sqrt(max(0.0, launch_squared)) * 1.025
+
+short_ground_speed = estimated_ground_launch_speed(5.0, 6.0)
+medium_ground_speed = estimated_ground_launch_speed(15.0, 6.0)
+long_ground_speed = estimated_ground_launch_speed(30.0, 6.0)
+require(5.0 < short_ground_speed < medium_ground_speed < long_ground_speed < 14.0,
+        "calibrated ground-pass launch speed rises with distance without fixed-speed short-pass overhits")
 require("ballBody == null || deadBallRestartInProgress" in source,
         "out-of-play detector does not discard kinematic controlled-ball exits")
 

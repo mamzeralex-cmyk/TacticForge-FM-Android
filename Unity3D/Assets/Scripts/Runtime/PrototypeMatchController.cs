@@ -477,6 +477,39 @@ namespace TacticForge.Unity3D
             return position;
         }
 
+        private Vector3 SolveGroundPassVelocity(
+            Vector3 start,
+            Vector3 target,
+            float desiredArrivalSpeed,
+            float maximumLaunchSpeed)
+        {
+            Vector3 displacement = target - start;
+            displacement.y = 0f;
+            float distance = displacement.magnitude;
+            if (distance < 0.05f)
+                return Vector3.zero;
+
+            float ballMass = ballBody != null
+                ? Mathf.Max(0.05f, ballBody.mass) : 0.43f;
+            float quadraticDrag = 0.5f * BallAirDensity *
+                BallCrossSectionArea * BallDragCoefficient / ballMass;
+            float rollingDeceleration = BallRollingResistanceAcceleration;
+            float arrivalSpeed = Mathf.Clamp(desiredArrivalSpeed, 2.8f, 8.5f);
+
+            // For dv/dt = -(a + k*v^2), integrate distance analytically:
+            // v0^2 = ((a + k*vArrival^2) * exp(2*k*distance) - a) / k.
+            // Short passes therefore launch much slower than long switches.
+            float exponent = Mathf.Clamp(2f * quadraticDrag * distance, 0f, 2.4f);
+            float launchSpeedSquared =
+                ((rollingDeceleration + quadraticDrag * arrivalSpeed * arrivalSpeed) *
+                    Mathf.Exp(exponent) - rollingDeceleration) /
+                Mathf.Max(quadraticDrag, 0.0001f);
+            float launchSpeed = Mathf.Sqrt(Mathf.Max(0f, launchSpeedSquared)) * 1.025f;
+            launchSpeed = Mathf.Clamp(launchSpeed, 3.5f, maximumLaunchSpeed);
+
+            return displacement.normalized * launchSpeed;
+        }
+
         private Vector3 SolveBallLaunchVelocity(
             Vector3 start, Vector3 target, float flightTime,
             float maximumLaunchSpeed)
@@ -4319,7 +4352,7 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent receiver = FindBestRestartOutlet(
                 team, opponents, taker, restartPosition, 4.5f, 18f);
             Vector3 target = receiver != null
-                ? receiver.transform.position + receiver.CurrentVelocity * 0.15f
+                ? receiver.transform.position + receiver.CurrentVelocity * 0.04f
                 : restartPosition + Vector3.forward * (attackDirection * 9f);
             target.y = BallRadius;
 
@@ -5913,7 +5946,7 @@ namespace TacticForge.Unity3D
                 shortOutlet != null)
             {
                 deliveryTarget = shortOutlet.transform.position +
-                    shortOutlet.CurrentVelocity * 0.22f + Vector3.up * 0.92f;
+                    shortOutlet.CurrentVelocity * 0.05f + Vector3.up * 0.92f;
                 deliveryTime = 0.66f;
                 lastActionLabel = "FREE KICK — SHORT PASS";
             }
@@ -6592,6 +6625,60 @@ namespace TacticForge.Unity3D
                 restartType, restartHome, restartPosition));
         }
 
+        private PrototypeFootballerAgent FindNearestThrowInReceiver(
+            List<PrototypeFootballerAgent> team,
+            PrototypeFootballerAgent taker,
+            Vector3 restartPosition)
+        {
+            if (team == null)
+                return null;
+
+            // Prefer the nearest active outfield teammate. Only fall back to the
+            // goalkeeper if every outfield option is removed or outside the range.
+            for (int includeGoalkeeper = 0; includeGoalkeeper <= 1; includeGoalkeeper++)
+            {
+                PrototypeFootballerAgent nearest = null;
+                float bestDistance = float.MaxValue;
+                float maximumDistance = includeGoalkeeper == 0 ? 18f : 28f;
+
+                for (int i = 0; i < team.Count; i++)
+                {
+                    PrototypeFootballerAgent candidate = team[i];
+                    if (candidate == null || candidate == taker ||
+                        IsPlayerSentOff(candidate) || candidate.IsFallen)
+                        continue;
+                    if (includeGoalkeeper == 0 &&
+                        candidate.Role == PrototypePlayerRole.Goalkeeper)
+                        continue;
+                    if (includeGoalkeeper == 1 &&
+                        candidate.Role != PrototypePlayerRole.Goalkeeper)
+                        continue;
+
+                    float distance = FlatDistance(
+                        candidate.transform.position, restartPosition);
+                    if (distance < 1.1f || distance > maximumDistance)
+                        continue;
+
+                    if (distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        nearest = candidate;
+                    }
+                }
+
+                if (nearest != null)
+                {
+                    Debug.Log("[TF3D][THROW-IN] Nearest receiver=#" +
+                        nearest.ShirtNumber + ", distance=" +
+                        bestDistance.ToString("0.0") + "m, keeperFallback=" +
+                        (includeGoalkeeper == 1) + ".");
+                    return nearest;
+                }
+            }
+
+            return null;
+        }
+
         private PrototypeFootballerAgent FindBestRestartOutlet(
             List<PrototypeFootballerAgent> team,
             List<PrototypeFootballerAgent> opponents,
@@ -7000,8 +7087,7 @@ namespace TacticForge.Unity3D
 
             PrototypeFootballerAgent throwReceiver = restartType ==
                 OutOfPlayRestartType.ThrowIn
-                    ? FindBestRestartOutlet(
-                        team, opponents, taker, restartPosition, 4f, 16f)
+                    ? FindNearestThrowInReceiver(team, taker, restartPosition)
                     : null;
             PrototypeFootballerAgent goalKickReceiver = restartType ==
                 OutOfPlayRestartType.GoalKick
@@ -7081,13 +7167,25 @@ namespace TacticForge.Unity3D
                 SetBallKinematic(false);
                 if (throwReceiver != null)
                 {
-                    Vector3 target = throwReceiver.transform.position +
-                        throwReceiver.CurrentVelocity * 0.18f + Vector3.up * 1.2f;
+                    // A normal throw-in is delivered to the nearest teammate's
+                    // current position, not into the space in front of a sprint.
+                    Vector3 receiverPosition = throwReceiver.transform.position;
+                    receiverPosition.y = 0f;
+                    throwReceiver.SetTarget(receiverPosition);
+                    throwReceiver.SetFacingDirection(handRelease - receiverPosition);
+                    taker.SetFacingDirection(receiverPosition - handRelease);
+
+                    Vector3 target = receiverPosition + Vector3.up * 0.92f;
+                    float throwDistance = FlatDistance(handRelease, target);
+                    float throwFlightTime = Mathf.Clamp(
+                        throwDistance / 8.8f, 0.42f, 0.90f);
                     Vector3 launch = SolveBallLaunchVelocity(
-                        handRelease, target, 0.62f, 16f);
+                        handRelease, target, throwFlightTime, 16f);
                     ballBody.linearVelocity = Vector3.ClampMagnitude(
                         launch, 16f);
-                    lastActionLabel = "SHORT THROW-IN — TARGETED";
+                    lastActionLabel = "THROW-IN — TO #" + throwReceiver.ShirtNumber;
+                    Debug.Log("[TF3D][THROW-IN] Delivered to nearest teammate #" +
+                        throwReceiver.ShirtNumber + " at " + target + ".");
                 }
                 else
                 {
@@ -7125,7 +7223,7 @@ namespace TacticForge.Unity3D
                     shortOutlet != null)
                 {
                     target = shortOutlet.transform.position +
-                        shortOutlet.CurrentVelocity * 0.18f + Vector3.up * 0.95f;
+                        shortOutlet.CurrentVelocity * 0.05f + Vector3.up * 0.95f;
                     flightTime = 0.62f;
                     maximumSpeed = 18f;
                     lastActionLabel = "SHORT CORNER — QUICK PASS";
@@ -7173,7 +7271,7 @@ namespace TacticForge.Unity3D
                     goalKickReceiver != null)
                 {
                     target = goalKickReceiver.transform.position +
-                        goalKickReceiver.CurrentVelocity * 0.20f + Vector3.up * 0.85f;
+                        goalKickReceiver.CurrentVelocity * 0.05f + Vector3.up * 0.85f;
                     flightTime = 0.82f;
                     maximumSpeed = 21f;
                     lastActionLabel = "GOAL KICK — SHORT BUILD-UP";
@@ -7521,7 +7619,8 @@ namespace TacticForge.Unity3D
                 PrototypeFootballerAgent receiver =
                     FindBestAerialHeaderReceiver(winner, predictedIntercept);
                 targetPoint = receiver != null
-                    ? receiver.transform.position + receiver.CurrentVelocity * 0.28f
+                    ? receiver.transform.position + receiver.CurrentVelocity *
+                        (action == PrototypeAerialAction.FlickOn ? 0.14f : 0.08f)
                     : predictedIntercept + new Vector3(
                         Random.Range(-7f, 7f), 0f,
                         (winner.IsHome ? 1f : -1f) * 10f);
@@ -7680,7 +7779,7 @@ namespace TacticForge.Unity3D
                     continue;
 
                 Vector3 target = candidate.transform.position +
-                    candidate.CurrentVelocity * 0.25f;
+                    candidate.CurrentVelocity * 0.08f;
                 float forward = direction * (target.z - ballPosition.z);
                 float distance = FlatDistance(ballPosition, target);
                 if (distance < 3.5f || distance > 23f)
@@ -8107,7 +8206,7 @@ namespace TacticForge.Unity3D
             if (shortDistribution)
             {
                 target = outlet.transform.position +
-                    outlet.CurrentVelocity * 0.22f + Vector3.up * 0.85f;
+                    outlet.CurrentVelocity * 0.05f + Vector3.up * 0.85f;
                 flightTime = Mathf.Clamp(
                     FlatDistance(kickStart, target) / 17f, 0.48f, 0.92f);
                 maximumSpeed = 19f;
@@ -8352,20 +8451,20 @@ namespace TacticForge.Unity3D
             // smaller lead; crosses and cutbacks target a scored receiving zone.
             if (decision.Action == PrototypeFootballAction.ThroughPass)
             {
-                receiverTarget += receiver.CurrentVelocity * 0.08f;
-                receiverTarget.z += direction * 0.55f;
+                receiverTarget += receiver.CurrentVelocity * 0.025f;
+                receiverTarget.z += direction * 0.20f;
             }
             else if (decision.Action == PrototypeFootballAction.Pass ||
                      decision.Action == PrototypeFootballAction.SwitchPlay)
             {
-                receiverTarget += receiver.CurrentVelocity * 0.04f;
+                receiverTarget += receiver.CurrentVelocity * 0.015f;
             }
 
             Vector3 receiverFacing =
                 decision.Action == PrototypeFootballAction.Cross ||
                 decision.Action == PrototypeFootballAction.Cutback
                     ? Vector3.forward * direction
-                    : receiverTarget - receiver.transform.position;
+                    : passer.transform.position - receiver.transform.position;
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(receiverFacing);
             intendedReceiver = receiver;
@@ -8411,8 +8510,7 @@ namespace TacticForge.Unity3D
                 ", toe contact error=" + passer.KickContactPositionError.ToString("0.000") +
                 "m, support-foot slip=" + passer.KickSupportFootError.ToString("0.000") + "m.");
 
-            Vector3 endPosition = receiverTarget +
-                receiverFacing.normalized * 0.25f + Vector3.up * BallRadius;
+            Vector3 endPosition = receiverTarget + Vector3.up * BallRadius;
             Vector3 horizontalPass = endPosition - startPosition;
             horizontalPass.y = 0f;
             float distance = horizontalPass.magnitude;
@@ -8431,28 +8529,45 @@ namespace TacticForge.Unity3D
 
             float passSpeed = basePassSpeed *
                 Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f);
-            float passFlightTime = Mathf.Clamp(
-                distance / Mathf.Max(7f, passSpeed), 0.36f, 2.15f);
+            float passFlightTime;
             Vector3 passDirection = horizontalPass.sqrMagnitude > 0.001f
                 ? horizontalPass.normalized : Vector3.forward * direction;
-            float horizontalSpeed = distance / passFlightTime;
-
-            // Ground passes leave the ball on the turf and are slowed by actual
-            // turf friction and aerodynamic drag. Crosses and long switches receive
-            // a ballistic vertical launch; Unity gravity determines the descent.
-            float verticalSpeed = loftedPass
-                ? Mathf.Clamp(-Physics.gravity.y * passFlightTime * 0.5f, 2.8f, 8.6f)
-                : 0f;
             Vector3 launchVelocity;
+
             if (loftedPass)
             {
+                // Crosses and long switches use a ballistic trajectory to the
+                // receiving zone; direct ground passes use the rolling solver below.
+                passFlightTime = Mathf.Clamp(
+                    distance / Mathf.Max(7f, passSpeed), 0.48f, 2.15f);
                 launchVelocity = SolveBallLaunchVelocity(
                     startPosition, endPosition, passFlightTime, 28f);
             }
             else
             {
-                launchVelocity =
-                    passDirection * (horizontalSpeed * 1.12f);
+                float receiverPressure = NearestOpponentDistance(
+                    opponents, receiver.transform.position);
+                float pressureUrgency = 1f -
+                    Mathf.InverseLerp(1.5f, 7f, receiverPressure);
+                float passerQuality = Mathf.Clamp01(
+                    passer.PassingRating / 100f);
+                float receiverControl = Mathf.Clamp01(
+                    receiver.FirstTouchRating / 100f);
+                float desiredArrivalSpeed = Mathf.Lerp(
+                    4.5f, 6.8f,
+                    passerQuality * 0.55f + pressureUrgency * 0.45f);
+                desiredArrivalSpeed +=
+                    Mathf.Clamp01((distance - 8f) / 24f) * 0.75f;
+                desiredArrivalSpeed -= receiverControl * 0.15f;
+                desiredArrivalSpeed = Mathf.Clamp(
+                    desiredArrivalSpeed, 4.0f, 8.2f);
+
+                launchVelocity = SolveGroundPassVelocity(
+                    startPosition, endPosition, desiredArrivalSpeed, 16.5f);
+                float averageGroundSpeed =
+                    (launchVelocity.magnitude + desiredArrivalSpeed) * 0.5f;
+                passFlightTime = distance /
+                    Mathf.Max(2.5f, averageGroundSpeed);
             }
 
             lastTouchHomeTeam = attackingHome;
