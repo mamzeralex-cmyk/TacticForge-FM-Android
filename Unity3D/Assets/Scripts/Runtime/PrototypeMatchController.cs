@@ -2980,19 +2980,21 @@ namespace TacticForge.Unity3D
             List<int> triangles = new List<int>(192);
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * 0.202f;
+                float shirtBottomX = side * 0.205f;
+                float shirtTopX = side * 0.245f;
                 AppendTwoSidedQuad(vertices, triangles,
-                    new Vector3(x, 0.13f, -0.018f),
-                    new Vector3(x, 0.65f, -0.018f),
-                    new Vector3(x, 0.65f, 0.018f),
-                    new Vector3(x, 0.13f, 0.018f));
+                    new Vector3(shirtBottomX, 0.13f, -0.018f),
+                    new Vector3(shirtTopX, 0.65f, -0.018f),
+                    new Vector3(shirtTopX, 0.65f, 0.018f),
+                    new Vector3(shirtBottomX, 0.13f, 0.018f));
 
-                float shortsX = side * 0.268f;
+                float shortsBottomX = side * 0.235f;
+                float shortsTopX = side * 0.272f;
                 AppendTwoSidedQuad(vertices, triangles,
-                    new Vector3(shortsX, -0.155f, -0.018f),
-                    new Vector3(shortsX, 0.025f, -0.018f),
-                    new Vector3(shortsX, 0.025f, 0.018f),
-                    new Vector3(shortsX, -0.155f, 0.018f));
+                    new Vector3(shortsBottomX, -0.155f, -0.018f),
+                    new Vector3(shortsTopX, 0.025f, -0.018f),
+                    new Vector3(shortsTopX, 0.025f, 0.018f),
+                    new Vector3(shortsBottomX, -0.155f, 0.018f));
             }
 
             AppendTwoSidedQuad(vertices, triangles,
