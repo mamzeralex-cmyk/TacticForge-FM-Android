@@ -1162,6 +1162,54 @@ require("float idleBlend =" in visual_update and
         "float bodyYaw =" in visual_update and
         "idleArmMotion" in visual_update,
         "stationary players breathe, shift weight and counter-balance lateral movement")
+require("private Transform leftElbowPivot;" in agent_source and
+        "private Transform rightElbowPivot;" in agent_source and
+        "leftElbowPivot != null && rightElbowPivot != null" in agent_source and
+        'CreatePivot(leftArmPivot, "Left Elbow Pivot"' in source and
+        'CreatePivot(rightArmPivot, "Right Elbow Pivot"' in source and
+        'leftArm.Find("Left Elbow Pivot")' in source and
+        'rightArm.Find("Right Elbow Pivot")' in source and
+        "playerSkin, leftElbow, 14" in source and
+        "playerSkin, rightElbow, 14" in source,
+        "anatomical player models have independent animated elbow joints and forearm meshes")
+require("float baseElbowFlex = Mathf.Lerp(9f, 36f, normalizedSpeed);" in visual_update and
+        "leftElbowPivot.localRotation" in visual_update and
+        "rightElbowPivot.localRotation" in visual_update and
+        "kickElbowFlex" in visual_update,
+        "arm swing adds speed-matched elbow flex and stronger kick bracing")
+require("float heelStrikeBlend =" in leg_method and
+        "float toeOffBlend =" in leg_method and
+        "footPitch = heelStrikeBlend * 5f - toeOffBlend * 12f;" in leg_method,
+        "ankle animation separates heel strike, stable support and toe-off")
+require("float sideClearanceLocal = 0.045f /" in leg_method and
+        "maximumLeftFootOffset" in leg_method and
+        "minimumRightFootOffset" in leg_method,
+        "procedural foot targets preserve a left/right corridor during diagonal movement")
+require("float remainingHeadingAngle = visualRoot != null" in visual_update and
+        "float turnAnticipation = Mathf.Clamp(" in visual_update and
+        "float bodyDrop = 0.022f * landingCompression" in visual_update and
+        "float pushOffRise = 0.017f * toeOffPush" in visual_update,
+        "torso anticipates direction changes and compresses on landing before push-off")
+
+def clamp_foot_to_own_side(hip_x: float, target_x: float, visual_scale: float) -> float:
+    clearance_local = 0.045 / max(0.65, visual_scale)
+    if hip_x < 0:
+        target_x = min(target_x, -clearance_local - hip_x)
+    else:
+        target_x = max(target_x, clearance_local - hip_x)
+    return (hip_x + target_x) * visual_scale
+
+corridor_passed = True
+for visual_scale in (0.65, 1.0, 1.8, 3.0):
+    for hip_x in (-0.14, 0.14):
+        for raw_target_x in (-2.0, -0.5, 0.0, 0.5, 2.0):
+            foot_world_x = clamp_foot_to_own_side(hip_x, raw_target_x, visual_scale)
+            if hip_x < 0:
+                corridor_passed = corridor_passed and foot_world_x <= -0.045 + 1e-6
+            else:
+                corridor_passed = corridor_passed and foot_world_x >= 0.045 - 1e-6
+require(corridor_passed,
+        "numerical lateral-step samples keep both feet on their own side at all supported visual scales")
 
 def locomotion_stride_length(speed, maximum_speed, pace_rating):
     normalized = max(0.0, min(1.0, speed / max(0.1, maximum_speed)))
