@@ -1899,9 +1899,11 @@ boot_builder = source.split(
 require("BuildFootballerFace(" in anatomical_visual and
         "BuildFootballerKitDetails(" in anatomical_visual and
         "new Color(0.18f, 0.12f, 0.43f)" in source and
-        "kitShortsMaterial = MakeMaterial(" in source and
-        "homeSockMaterial = MakeMaterial(" in source and
-        "awaySockMaterial = MakeMaterial(" in source,
+        "kitShortsMaterial = MakePlayerMaterial(" in source and
+        "homeSockMaterial = MakePlayerMaterial(" in source and
+        "awaySockMaterial = MakePlayerMaterial(" in source and
+        "MakePlayerMaterial(Color color, float smoothness)" in source and
+        'material.SetFloat("_Smoothness", Mathf.Clamp01(smoothness))' in source,
         "reference violet home shirt, light shorts and team-coloured socks are configured")
 require("Left Eye White" in face_builder and
         "Right Eye White" in face_builder and
@@ -1943,6 +1945,42 @@ require("root.AddComponent<Rigidbody>()" in source and
         "agent.ConfigurePhysicsBody(playerBody);" in source and
         "agent.ConfigureVisualRoot(visualRoot.transform);" in source,
         "new visual details remain children of the existing physical player roots")
+
+face_pupils = source.split(
+    "private void BuildFacePupilMesh(", 1
+)[1].split("private void BuildFootballerKitDetails(", 1)[0]
+kit_accents = source.split(
+    "private void BuildFootballerKitAccentMesh(", 1
+)[1].split("private static void AppendTwoSidedQuad(", 1)[0]
+boot_details = source.split(
+    "private void BuildBootDetailMesh(", 1
+)[1].split("private static void AppendTransformedBox(", 1)[0]
+require("eyeIrisMaterial" in source and
+        "BuildFacePupilMesh(faceRoot)" in face_builder and
+        "Eye Pupil Mesh" in face_pupils and
+        "0.0048f" in face_pupils and
+        "renderer.sharedMaterial = darkMaterial" in face_pupils,
+        "face close-up uses a separate iris and a compact combined pupil mesh")
+require("BuildFootballerKitAccentMesh(" in kit_builder and
+        "new GameObject(\"Kit Accent Mesh\")" in kit_accents and
+        "AppendTwoSidedQuad(" in kit_accents and
+        "shortsX" in kit_accents and
+        "MeshRenderer" in kit_accents,
+        "shirt and shorts seams are combined into one lightweight accent mesh per player")
+require("BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle)" in anatomical_visual and
+        "new GameObject(\"Boot Detail Mesh\")" in boot_details and
+        "z = 0.135f + lace * 0.035f" in boot_details and
+        "AppendTransformedBox(" in boot_details and
+        "mesh.subMeshCount = 2" in boot_details and
+        "renderer.sharedMaterials = new[] { lineMaterial, darkMaterial }" in boot_details,
+        "boot laces and outsole studs are combined into one two-material mesh per player")
+require('"Upper Body Lean Pivot/Kit Accent Mesh"' in source and
+        '"Upper Body Lean Pivot/Face Details/Eye Pupil Mesh"' in source and
+        '"Boot Detail Mesh"' in source and
+        "kitAccentMesh.GetComponent<MeshFilter>()" in source and
+        "bootDetailMesh.GetComponent<MeshFilter>()" in source,
+        "runtime validation requires the kit, eye and boot detail meshes on each footballer")
+
 
 
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
