@@ -222,6 +222,7 @@ namespace TacticForge.Unity3D
         private float nextBallTouchTime;
         private bool ballDribbleTouchPending;
         private float ballDribbleTouchStartedAt;
+        private float pendingDribbleContactAt;
         private PrototypeFootSide pendingDribbleFoot;
         private PrototypeKickStyle pendingDribbleStyle;
         private float pendingDribbleControlQuality;
@@ -4955,7 +4956,16 @@ namespace TacticForge.Unity3D
                 return;
             }
 
-            carrier.UpdateDribbleTouchBallTarget(ball.position);
+            if (ballDribbleTouchPending && carrier.IsDribbleTouchActive)
+            {
+                float remainingContactTime = Mathf.Clamp(
+                    pendingDribbleContactAt - Time.time, 0f, 0.38f);
+                Vector3 predictedBallContact = PredictBallPositionForLaunch(
+                    ballBody.position, ballBody.linearVelocity,
+                    remainingContactTime, ballBody.angularVelocity);
+                carrier.UpdateDribbleTouchBallTarget(
+                    predictedBallContact, ballBody.position);
+            }
 
             if (ballDribbleTouchPending)
             {
@@ -5026,6 +5036,7 @@ namespace TacticForge.Unity3D
                         "%, ball speed=" +
                         ballBody.linearVelocity.magnitude.ToString("0.0") + "m/s.");
                     ballDribbleTouchPending = false;
+                    pendingDribbleContactAt = 0f;
                     return;
                 }
 
@@ -5036,6 +5047,7 @@ namespace TacticForge.Unity3D
                 {
                     carrier.CancelDribbleTouch();
                     ballDribbleTouchPending = false;
+                    pendingDribbleContactAt = 0f;
                     nextBallTouchTime = Time.time + 0.075f;
                     Debug.Log("[TF3D][DRIBBLE] Missed boot contact; ball remains fully dynamic.");
                 }
@@ -5102,13 +5114,21 @@ namespace TacticForge.Unity3D
             float touchDuration = Mathf.Lerp(0.31f, 0.18f, controlQuality) *
                 Mathf.Lerp(1.08f, 0.92f, Mathf.InverseLerp(0f, 7f, playerSpeed));
 
+            float predictedContactDelay = touchDuration * Mathf.Lerp(
+                0.70f, 0.60f, controlQuality);
+            Vector3 predictedDribbleContactPoint = PredictBallPositionForLaunch(
+                ballBody.position, ballBody.linearVelocity,
+                predictedContactDelay, ballBody.angularVelocity);
             if (!carrier.BeginDribbleTouch(
-                touchFoot, touchStyle, ball.position,
+                touchFoot, touchStyle, predictedDribbleContactPoint,
                 touchDirection, controlQuality, touchDuration))
             {
                 nextBallTouchTime = Time.time + 0.08f;
                 return;
             }
+            carrier.UpdateDribbleTouchBallTarget(
+                predictedDribbleContactPoint, ballBody.position);
+            pendingDribbleContactAt = Time.time + predictedContactDelay;
 
             pendingDribbleFoot = touchFoot;
             pendingDribbleStyle = touchStyle;
@@ -10595,7 +10615,8 @@ namespace TacticForge.Unity3D
         private const float KickToeForwardOffset = 0.25f;
         private const float KickToeVerticalOffset = 0.065f;
         private const float KickBallContactRadius = 0.11f;
-        private const float KickToeContactDistance = 0.20f;
+        private const float KickToeContactDistance = 0.13f;
+        private const float DribbleToeContactDistance = 0.085f;
         private const float KickContactMaximumWait = 0.22f;
         private const float KickContactCorrectionLimit = 0.06f;
         private const float KickMaximumLegReach = 0.695f;
@@ -10666,6 +10687,7 @@ namespace TacticForge.Unity3D
         private PrototypeFootSide activeDribbleTouchFoot;
         private PrototypeKickStyle activeDribbleTouchStyle;
         private Vector3 dribbleTouchBallWorldPosition;
+        private Vector3 dribbleTouchLiveBallWorldPosition;
         private Vector3 dribbleTouchContactPoint;
         private Vector3 dribbleTouchContactNormal;
         private Vector3 dribbleTouchRestAnkleLocal;
@@ -11390,6 +11412,7 @@ namespace TacticForge.Unity3D
                 Mathf.Clamp01(quality));
             dribbleTouchQuality = Mathf.Clamp01(quality);
             dribbleTouchBallWorldPosition = ballWorldPosition;
+            dribbleTouchLiveBallWorldPosition = ballWorldPosition;
             dribbleTouchContactPoint = Vector3.zero;
             dribbleTouchContactNormal = Vector3.zero;
             dribbleTouchContactTriggered = false;
@@ -11400,14 +11423,40 @@ namespace TacticForge.Unity3D
                 visualRoot.InverseTransformPoint(swingAnkle.position) -
                 swingHip.localPosition;
 
+            Transform supportHip = foot == PrototypeFootSide.Left
+                ? rightLegPivot : leftLegPivot;
             Transform supportAnkle = foot == PrototypeFootSide.Left
                 ? rightAnklePivot : leftAnklePivot;
-            dribbleTouchSupportLocked = foot == PrototypeFootSide.Left
-                ? rightFootPlanted : leftFootPlanted;
-            dribbleTouchSupportFootWorld = supportAnkle.position;
+            float supportPhase = foot == PrototypeFootSide.Left
+                ? rightPhase : leftPhase;
+            dribbleTouchSupportLocked = supportPhase < LegStanceFraction &&
+                supportHip != null && supportAnkle != null;
             if (dribbleTouchSupportLocked)
+            {
+                dribbleTouchSupportFootWorld = supportAnkle.position;
                 dribbleTouchSupportFootWorld.y = physicsBody != null
                     ? physicsBody.position.y + 0.045f : transform.position.y + 0.045f;
+                Vector3 supportTargetLocal =
+                    visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) -
+                    supportHip.localPosition;
+                dribbleTouchSupportLocked =
+                    supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f;
+                if (dribbleTouchSupportLocked)
+                {
+                    if (foot == PrototypeFootSide.Left)
+                    {
+                        rightFootPlanted = true;
+                        rightFootPlantWorld = dribbleTouchSupportFootWorld;
+                        rightPreviousFootPhase = supportPhase;
+                    }
+                    else
+                    {
+                        leftFootPlanted = true;
+                        leftFootPlantWorld = dribbleTouchSupportFootWorld;
+                        leftPreviousFootPhase = supportPhase;
+                    }
+                }
+            }
 
             if (foot == PrototypeFootSide.Left)
             {
@@ -11425,10 +11474,14 @@ namespace TacticForge.Unity3D
             return true;
         }
 
-        public void UpdateDribbleTouchBallTarget(Vector3 ballWorldPosition)
+        public void UpdateDribbleTouchBallTarget(
+            Vector3 predictedBallWorldPosition, Vector3 liveBallWorldPosition)
         {
             if (dribbleTouchAnimationActive)
-                dribbleTouchBallWorldPosition = ballWorldPosition;
+            {
+                dribbleTouchBallWorldPosition = predictedBallWorldPosition;
+                dribbleTouchLiveBallWorldPosition = liveBallWorldPosition;
+            }
         }
 
         public bool TryConsumeDribbleTouchContact(
@@ -12423,24 +12476,31 @@ namespace TacticForge.Unity3D
 
             if (bodyLeanPivot != null)
             {
-                float weightShift = Mathf.Sin(progress * Mathf.PI);
-                float side = activeDribbleTouchFoot == PrototypeFootSide.Left
-                    ? 1f : -1f;
+                float loadProgress = Mathf.Clamp01(
+                    progress / Mathf.Max(0.01f, contactTime));
+                float unloadProgress = Mathf.Clamp01(
+                    (progress - contactTime) /
+                        Mathf.Max(0.01f, 1f - contactTime));
+                float supportLoad = Mathf.SmoothStep(0f, 1f, loadProgress) *
+                    (1f - Mathf.SmoothStep(0f, 1f, unloadProgress));
+                float supportLeanSign =
+                    activeDribbleTouchFoot == PrototypeFootSide.Left ? -1f : 1f;
                 bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f - 0.018f * weightShift, 0f);
+                    0f, 0.82f - 0.027f * supportLoad, 0f);
                 bodyLeanPivot.localRotation = Quaternion.Euler(
-                    -2.5f * weightShift, 0f, side * 2.8f * weightShift);
+                    -3.2f * supportLoad, 0f,
+                    supportLeanSign * 5.2f * supportLoad);
             }
 
             if (!dribbleTouchContactTriggered && progress >= contactTime)
             {
                 Vector3 actualToeContact = GetKickBallContactPosition(
                     activeDribbleTouchFoot, activeDribbleTouchStyle);
-                Vector3 expectedToeContact = dribbleTouchBallWorldPosition -
+                Vector3 expectedToeContact = dribbleTouchLiveBallWorldPosition -
                     contactNormal * KickBallContactRadius;
                 float contactError = Vector3.Distance(
                     actualToeContact, expectedToeContact);
-                if (contactError <= 0.22f)
+                if (contactError <= DribbleToeContactDistance)
                 {
                     dribbleTouchContactPoint = actualToeContact;
                     dribbleTouchContactNormal = contactNormal;
@@ -13416,7 +13476,8 @@ namespace TacticForge.Unity3D
             float bodyYaw = Mathf.Clamp(
                 lateralTravel * 4.5f + turnAnticipation, -12f, 12f);
             if (bodyLeanPivot != null && !goalkeeperDiveActive &&
-                !kickPoseActive && !controlledFallActive)
+                !kickPoseActive && !controlledFallActive &&
+                !dribbleTouchAnimationActive)
             {
                 float leftStanceProgress = Mathf.Clamp01(leftPhase / LegStanceFraction);
                 float rightStanceProgress = Mathf.Clamp01(rightPhase / LegStanceFraction);
