@@ -101,8 +101,8 @@ require("private const float BroadcastCameraBaseX = 175f;" in source and
         "private const float BroadcastCameraMaxPanZ = 8.0f;" in source and
         "private const float BroadcastCameraMaxFocusX = 2.5f;" in source and
         "private const float BroadcastCameraFocusXFactor = 0.075f;" in source and
-        "BroadcastCameraPanZ - BroadcastCameraLookAheadMeters" in source and
-        "BroadcastCameraPanZ + BroadcastCameraLookAheadMeters" in source and
+        "broadcastCameraPanZ - BroadcastCameraLookAheadMeters" in source and
+        "broadcastCameraPanZ + BroadcastCameraLookAheadMeters" in source and
         "const float horizontalFieldOfView = 43.0f;" in source and
         "MinimumReadablePlayerHeightPixels = 34f" in source,
         "elevated diagonal broadcast pose, rail travel, safe focus and 43-degree lens are configured")
