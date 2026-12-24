@@ -88,13 +88,14 @@ require(">= halfWidth + BallRadius - 0.002f" in out_of_play and
 
 require("private void ApplyUniformPlayerVisualScale()" in source and
         "referencePlayer.GetProjectedHeightPixels(broadcastCameraComponent)" in source and
-        "PrototypeFootballerAgent.TargetPlayerHeightPixels / referencePixelHeight" in source and
+        "Screen.height) *" in source and
+        "TargetPlayerHeightScreenFraction" in source and
         "player.SetVisualScale(uniformScale);" in source and
         "replacement.SetVisualScale(sharedPlayerVisualScale);" in source and
         "UpdateScreenSpaceVisualScale" not in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
-        "all starters and substitutes share one kickoff-calibrated scale; per-player resizing is removed")
+        "all starters and substitutes share one screen-relative kickoff scale; per-player resizing is removed")
 require("private const float BroadcastCameraBaseX = 175f;" in source and
         "private const float BroadcastCameraBaseY = 145f;" in source and
         "private const float BroadcastCameraLookAheadMeters = 14f;" in source and
@@ -104,8 +105,66 @@ require("private const float BroadcastCameraBaseX = 175f;" in source and
         "broadcastCameraPanZ - BroadcastCameraLookAheadMeters" in source and
         "broadcastCameraPanZ + BroadcastCameraLookAheadMeters" in source and
         "const float horizontalFieldOfView = 43.0f;" in source and
-        "MinimumReadablePlayerHeightPixels = 34f" in source,
+        "TargetPlayerHeightScreenFraction = 0.055f" in source and
+        "MinimumReadablePlayerHeightScreenFraction = 0.047f" in source,
         "elevated diagonal broadcast pose, rail travel, safe focus and 43-degree lens are configured")
+
+# Broadcast reference: preserve a consistent player silhouette size across
+# phone resolutions while letting the camera perspective create only a small
+# natural near/far size difference.
+def projected_player_height_fraction(x: float, z: float, scale: float = 1.0,
+                                     camera_x: float = 175.0, camera_y: float = 145.0,
+                                     pan_z: float = 0.0, look_ahead: float = 14.0,
+                                     horizontal_fov: float = 43.0, aspect: float = 2.16):
+    camera = (camera_x, camera_y, pan_z - look_ahead)
+    focus = (0.0, 0.0, pan_z + look_ahead)
+    delta = tuple(focus[i] - camera[i] for i in range(3))
+    length = math.sqrt(sum(component * component for component in delta))
+    forward = tuple(component / length for component in delta)
+    world_up = (0.0, 1.0, 0.0)
+
+    def dot3(a, b):
+        return sum(a[i] * b[i] for i in range(3))
+
+    right_raw = (forward[2], 0.0, -forward[0])
+    right_length = math.sqrt(dot3(right_raw, right_raw))
+    right = tuple(component / right_length for component in right_raw)
+    camera_up = (
+        right[1] * forward[2] - right[2] * forward[1],
+        right[2] * forward[0] - right[0] * forward[2],
+        right[0] * forward[1] - right[1] * forward[0])
+    tan_half_vertical = math.tan(math.radians(horizontal_fov * 0.5)) / aspect
+
+    screen_y = []
+    for y in (0.02, 2.16):
+        relative = (x - camera[0], y - camera[1], z - camera[2])
+        depth = dot3(relative, forward)
+        screen_y.append(0.5 + 0.5 * dot3(relative, camera_up) /
+                        (depth * tan_half_vertical))
+    return abs(screen_y[1] - screen_y[0]) * scale
+
+target_fraction = 0.055
+reference_unscaled_fraction = projected_player_height_fraction(0.0, 0.0)
+reference_scale = target_fraction / reference_unscaled_fraction
+sample_positions = [
+    (-30.0, -50.0), (-22.0, -50.0), (-12.0, -50.0), (0.0, -50.0),
+    (12.0, -50.0), (22.0, -50.0), (30.0, -50.0),
+    (-30.0, -25.0), (-16.0, -25.0), (0.0, -25.0), (16.0, -25.0),
+    (30.0, -25.0), (-30.0, 0.0), (-16.0, 0.0), (0.0, 0.0),
+    (16.0, 0.0), (30.0, 0.0), (-30.0, 25.0), (0.0, 25.0),
+    (30.0, 25.0), (-20.0, 50.0), (20.0, 50.0)
+]
+projected_sizes = [
+    projected_player_height_fraction(x, z, reference_scale)
+    for x, z in sample_positions
+]
+require(min(projected_sizes) >= 0.047 and max(projected_sizes) <= 0.063,
+        "one shared player scale keeps all 22 broadcast-view silhouettes within the readable screen-height band")
+require("new Vector3(0.255f, 0.305f, 0.255f)" in source and
+        "new Vector3(0.265f, 0.12f, 0.26f)" in source and
+        "new Vector3(0.25f, 0.15f, 0f)" in source and
+        "new Vector3(0.285f, 0.63f, 0f)" in source,
+        "player anatomy uses a smaller head, narrower shoulders and slimmer athletic torso")
 
 def pitch_projection(camera_x: float, camera_y: float, horizontal_fov: float,
                      aspect: float = 2.16, pan_z: float = 0.0, focus_x: float = 0.0,
