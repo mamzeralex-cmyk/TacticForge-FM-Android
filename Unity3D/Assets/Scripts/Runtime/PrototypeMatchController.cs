@@ -153,6 +153,7 @@ namespace TacticForge.Unity3D
         private Material jerseyNumberAwayMaterial;
         private Material homeSockMaterial;
         private Material awaySockMaterial;
+        private Material eyeIrisMaterial;
         private Material[] bootMaterials;
         private Material[] skinToneMaterials;
         private Material[] hairToneMaterials;
@@ -1466,36 +1467,37 @@ namespace TacticForge.Unity3D
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
             // The home kit follows the supplied deep-violet/navy reference.
             // Away players keep a strong red contrast for clear broadcast readability.
-            homeMaterial = MakeMaterial(new Color(0.18f, 0.12f, 0.43f));
-            awayMaterial = MakeMaterial(new Color(0.84f, 0.10f, 0.15f));
-            homeKeeperMaterial = MakeMaterial(new Color(0.98f, 0.72f, 0.08f));
-            awayKeeperMaterial = MakeMaterial(new Color(0.05f, 0.82f, 0.72f));
-            skinMaterial = MakeMaterial(new Color(0.76f, 0.55f, 0.42f));
-            kitShortsMaterial = MakeMaterial(new Color(0.91f, 0.92f, 0.90f));
-            kitTrimMaterial = MakeMaterial(new Color(0.91f, 0.78f, 0.32f));
-            jerseyNumberHomeMaterial = MakeMaterial(new Color(0.98f, 0.84f, 0.36f));
-            jerseyNumberAwayMaterial = MakeMaterial(new Color(0.97f, 0.97f, 0.94f));
-            homeSockMaterial = MakeMaterial(new Color(0.055f, 0.075f, 0.22f));
-            awaySockMaterial = MakeMaterial(new Color(0.20f, 0.055f, 0.075f));
+            homeMaterial = MakePlayerMaterial(new Color(0.18f, 0.12f, 0.43f), 0.10f);
+            awayMaterial = MakePlayerMaterial(new Color(0.84f, 0.10f, 0.15f), 0.10f);
+            homeKeeperMaterial = MakePlayerMaterial(new Color(0.98f, 0.72f, 0.08f), 0.12f);
+            awayKeeperMaterial = MakePlayerMaterial(new Color(0.05f, 0.82f, 0.72f), 0.12f);
+            skinMaterial = MakePlayerMaterial(new Color(0.76f, 0.55f, 0.42f), 0.24f);
+            kitShortsMaterial = MakePlayerMaterial(new Color(0.91f, 0.92f, 0.90f), 0.08f);
+            kitTrimMaterial = MakePlayerMaterial(new Color(0.91f, 0.78f, 0.32f), 0.16f);
+            jerseyNumberHomeMaterial = MakePlayerMaterial(new Color(0.98f, 0.84f, 0.36f), 0.14f);
+            jerseyNumberAwayMaterial = MakePlayerMaterial(new Color(0.97f, 0.97f, 0.94f), 0.14f);
+            homeSockMaterial = MakePlayerMaterial(new Color(0.055f, 0.075f, 0.22f), 0.08f);
+            awaySockMaterial = MakePlayerMaterial(new Color(0.20f, 0.055f, 0.075f), 0.08f);
+            eyeIrisMaterial = MakePlayerMaterial(new Color(0.25f, 0.14f, 0.075f), 0.22f);
             bootMaterials = new[]
             {
-                MakeMaterial(new Color(0.92f, 0.22f, 0.075f)),
-                MakeMaterial(new Color(0.91f, 0.92f, 0.90f)),
-                MakeMaterial(new Color(0.075f, 0.085f, 0.105f))
+                MakePlayerMaterial(new Color(0.92f, 0.22f, 0.075f), 0.34f),
+                MakePlayerMaterial(new Color(0.91f, 0.92f, 0.90f), 0.30f),
+                MakePlayerMaterial(new Color(0.075f, 0.085f, 0.105f), 0.28f)
             };
             skinToneMaterials = new[]
             {
                 skinMaterial,
-                MakeMaterial(new Color(0.91f, 0.70f, 0.55f)),
-                MakeMaterial(new Color(0.66f, 0.45f, 0.34f)),
-                MakeMaterial(new Color(0.48f, 0.32f, 0.25f))
+                MakePlayerMaterial(new Color(0.91f, 0.70f, 0.55f), 0.24f),
+                MakePlayerMaterial(new Color(0.66f, 0.45f, 0.34f), 0.24f),
+                MakePlayerMaterial(new Color(0.48f, 0.32f, 0.25f), 0.24f)
             };
             hairToneMaterials = new[]
             {
-                MakeMaterial(new Color(0.08f, 0.055f, 0.04f)),
-                MakeMaterial(new Color(0.24f, 0.13f, 0.065f)),
-                MakeMaterial(new Color(0.36f, 0.23f, 0.12f)),
-                MakeMaterial(new Color(0.12f, 0.10f, 0.085f))
+                MakePlayerMaterial(new Color(0.08f, 0.055f, 0.04f), 0.06f),
+                MakePlayerMaterial(new Color(0.24f, 0.13f, 0.065f), 0.06f),
+                MakePlayerMaterial(new Color(0.36f, 0.23f, 0.12f), 0.06f),
+                MakePlayerMaterial(new Color(0.12f, 0.10f, 0.085f), 0.06f)
             };
             ballMaterial = MakeMaterial(new Color(0.96f, 0.96f, 0.92f));
             darkMaterial = MakeMaterial(new Color(0.035f, 0.055f, 0.085f));
@@ -1552,6 +1554,14 @@ namespace TacticForge.Unity3D
             netPhysicsMaterial.bounciness = 0.28f;
             netPhysicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
             netPhysicsMaterial.bounceCombine = PhysicsMaterialCombine.Average;
+        }
+
+        private Material MakePlayerMaterial(Color color, float smoothness)
+        {
+            Material material = MakeMaterial(color);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", Mathf.Clamp01(smoothness));
+            return material;
         }
 
         private Material MakeMaterial(Color color)
@@ -2792,7 +2802,7 @@ namespace TacticForge.Unity3D
                 MakePrimitive(PrimitiveType.Sphere,
                     side < 0 ? "Left Pupil" : "Right Pupil",
                     Vector3.zero, new Vector3(0.013f, 0.016f, 0.009f),
-                    eyeDark, faceRoot).transform.localPosition =
+                    eyeIrisMaterial, faceRoot).transform.localPosition =
                         new Vector3(x, 1.124f, 0.151f);
 
                 GameObject brow = MakePrimitive(PrimitiveType.Cube,
@@ -2804,6 +2814,8 @@ namespace TacticForge.Unity3D
                 brow.transform.localRotation = Quaternion.Euler(
                     0f, 0f, side * -5f);
             }
+
+            BuildFacePupilMesh(faceRoot);
 
             MakePrimitive(PrimitiveType.Sphere, "Nose Bridge",
                 Vector3.zero, new Vector3(0.026f, 0.060f, 0.028f),
@@ -2869,6 +2881,53 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private void BuildFacePupilMesh(Transform faceRoot)
+        {
+            if (faceRoot == null)
+                throw new System.ArgumentNullException("faceRoot");
+
+            List<Vector3> vertices = new List<Vector3>(18);
+            List<int> triangles = new List<int>(18);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 center = new Vector3(side * 0.055f, 1.124f, 0.1605f);
+                const int segments = 8;
+                int start = vertices.Count;
+                vertices.Add(center);
+                for (int i = 0; i < segments; i++)
+                {
+                    float angle = i / (float)segments * Mathf.PI * 2f;
+                    vertices.Add(center + new Vector3(
+                        Mathf.Cos(angle) * 0.0048f,
+                        Mathf.Sin(angle) * 0.0065f,
+                        0f));
+                }
+                for (int i = 0; i < segments; i++)
+                {
+                    triangles.Add(start);
+                    triangles.Add(start + 1 + i);
+                    triangles.Add(start + 1 + ((i + 1) % segments));
+                }
+            }
+
+            Mesh mesh = new Mesh();
+            mesh.name = "TF3D Player Eye Pupils";
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject pupilObject = new GameObject("Eye Pupil Mesh");
+            pupilObject.transform.SetParent(faceRoot, false);
+            pupilObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = pupilObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = darkMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
         private void BuildFootballerKitDetails(
             Transform bodyPivot, Material shirt, bool isHome,
             int shirtNumber, Material numberMaterial)
@@ -2906,7 +2965,88 @@ namespace TacticForge.Unity3D
                 bodyPivot).transform.localPosition =
                     new Vector3(-0.115f, 0.385f, 0.164f);
 
+            BuildFootballerKitAccentMesh(
+                bodyPivot, isHome ? kitTrimMaterial : jerseyNumberAwayMaterial);
             BuildJerseyNumberMesh(bodyPivot, shirtNumber, numberMaterial);
+        }
+
+        private void BuildFootballerKitAccentMesh(
+            Transform bodyPivot, Material accentMaterial)
+        {
+            if (bodyPivot == null || accentMaterial == null)
+                throw new System.ArgumentNullException("Footballer kit accent dependencies");
+
+            List<Vector3> vertices = new List<Vector3>(128);
+            List<int> triangles = new List<int>(192);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.202f;
+                AppendTwoSidedQuad(vertices, triangles,
+                    new Vector3(x - 0.006f, 0.13f, 0.094f),
+                    new Vector3(x - 0.006f, 0.65f, 0.094f),
+                    new Vector3(x + 0.006f, 0.65f, 0.094f),
+                    new Vector3(x + 0.006f, 0.13f, 0.094f));
+                AppendTwoSidedQuad(vertices, triangles,
+                    new Vector3(x - 0.006f, 0.13f, -0.094f),
+                    new Vector3(x - 0.006f, 0.65f, -0.094f),
+                    new Vector3(x + 0.006f, 0.65f, -0.094f),
+                    new Vector3(x + 0.006f, 0.13f, -0.094f));
+
+                float shortsX = side * 0.268f;
+                AppendTwoSidedQuad(vertices, triangles,
+                    new Vector3(shortsX - 0.005f, -0.155f, -0.022f),
+                    new Vector3(shortsX - 0.005f, 0.025f, -0.022f),
+                    new Vector3(shortsX + 0.005f, 0.025f, -0.022f),
+                    new Vector3(shortsX + 0.005f, -0.155f, -0.022f));
+                AppendTwoSidedQuad(vertices, triangles,
+                    new Vector3(shortsX - 0.005f, -0.155f, 0.022f),
+                    new Vector3(shortsX - 0.005f, 0.025f, 0.022f),
+                    new Vector3(shortsX + 0.005f, 0.025f, 0.022f),
+                    new Vector3(shortsX + 0.005f, -0.155f, 0.022f));
+            }
+
+            AppendTwoSidedQuad(vertices, triangles,
+                new Vector3(-0.15f, 0.045f, 0.142f),
+                new Vector3(0.15f, 0.045f, 0.142f),
+                new Vector3(0.15f, 0.053f, 0.142f),
+                new Vector3(-0.15f, 0.053f, 0.142f));
+            AppendTwoSidedQuad(vertices, triangles,
+                new Vector3(-0.15f, 0.045f, -0.142f),
+                new Vector3(0.15f, 0.045f, -0.142f),
+                new Vector3(0.15f, 0.053f, -0.142f),
+                new Vector3(-0.15f, 0.053f, -0.142f));
+
+            Mesh mesh = new Mesh();
+            mesh.name = "TF3D Tailored Kit Piping";
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject accentObject = new GameObject("Kit Accent Mesh");
+            accentObject.transform.SetParent(bodyPivot, false);
+            accentObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = accentObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = accentMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private static void AppendTwoSidedQuad(
+            List<Vector3> vertices, List<int> triangles,
+            Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            int start = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            vertices.Add(d);
+            triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
+            triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);
+            triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 1);
+            triangles.Add(start); triangles.Add(start + 3); triangles.Add(start + 2);
         }
 
         private void BuildJerseyNumberMesh(
