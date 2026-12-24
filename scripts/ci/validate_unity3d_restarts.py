@@ -231,7 +231,7 @@ restart_execution = source.split(
 require("player.SetTarget(target);" in restart_shape and
         "player.SetFacingDirection(" in restart_shape and
         "PrototypePlayerRole.Goalkeeper" in restart_shape and
-        "OutOfPlayRestartType.ThrowIn" in restart_shape and
+        restart_shape.count("OutOfPlayRestartType.ThrowIn") >= 3 and
         "OutOfPlayRestartType.CornerKick" in restart_shape and
         "OutOfPlayRestartType.GoalKick" in restart_shape,
         "all restart types assign role/slot-aware movement targets to the full team")

@@ -6904,7 +6904,7 @@ namespace TacticForge.Unity3D
                     target.x = home.x * 0.84f;
                     target.y = 0f;
                 }
-                else if (teamHasRestart)
+                else if (restartType == OutOfPlayRestartType.ThrowIn && teamHasRestart)
                 {
                     // Throw-in support runs form three staggered lines instead of
                     // leaving ten players frozen on their previous open-play targets.
@@ -6915,7 +6915,8 @@ namespace TacticForge.Unity3D
                         home.x * 0.84f, 0f,
                         restartPosition.z + attackDirection * forwardOffset);
                 }
-                else if (player == firstPressingDefender)
+                else if (restartType == OutOfPlayRestartType.ThrowIn &&
+                    !teamHasRestart && player == firstPressingDefender)
                 {
                     // Opponents remain at least two metres inside the touchline and
                     // move into an active, legal pressing distance from the throw.
@@ -6924,7 +6925,7 @@ namespace TacticForge.Unity3D
                         0f,
                         restartPosition.z - attackDirection * 1.2f);
                 }
-                else
+                else if (restartType == OutOfPlayRestartType.ThrowIn)
                 {
                     float defensiveOffset = homeProgress <= -28f ? 9f
                         : homeProgress <= -12f ? 4f
@@ -6932,6 +6933,10 @@ namespace TacticForge.Unity3D
                     target = new Vector3(
                         home.x * 0.80f, 0f,
                         restartPosition.z - attackDirection * defensiveOffset);
+                }
+                else
+                {
+                    target = player.transform.position;
                 }
 
                 target.x = Mathf.Clamp(target.x, -31.5f, 31.5f);
