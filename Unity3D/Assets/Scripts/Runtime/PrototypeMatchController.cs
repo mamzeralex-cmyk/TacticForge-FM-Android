@@ -3028,15 +3028,23 @@ namespace TacticForge.Unity3D
             List<Vector3> vertices, List<int> triangles,
             Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
-            int start = vertices.Count;
+            int frontStart = vertices.Count;
             vertices.Add(a);
             vertices.Add(b);
             vertices.Add(c);
             vertices.Add(d);
-            triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
-            triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);
-            triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 1);
-            triangles.Add(start); triangles.Add(start + 3); triangles.Add(start + 2);
+            triangles.Add(frontStart); triangles.Add(frontStart + 1); triangles.Add(frontStart + 2);
+            triangles.Add(frontStart); triangles.Add(frontStart + 2); triangles.Add(frontStart + 3);
+
+            // Duplicate the back face vertices so RecalculateNormals does not
+            // average opposite normals into a zero vector.
+            int backStart = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            vertices.Add(d);
+            triangles.Add(backStart); triangles.Add(backStart + 2); triangles.Add(backStart + 1);
+            triangles.Add(backStart); triangles.Add(backStart + 3); triangles.Add(backStart + 2);
         }
 
         private void BuildJerseyNumberMesh(
