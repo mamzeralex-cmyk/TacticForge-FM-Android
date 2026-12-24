@@ -1834,6 +1834,46 @@ require(predicted_lane_risk(0.2, 1.4) > predicted_lane_risk(1.0, 0.2) and
         predicted_lane_risk(0.7, 0.5) == 0.7,
         "a pass is penalised when a defender can arrive into its lane before the ball")
 
-print("All Unity 3D centre-kickoff, restart, bounded predictive pass lanes, moving-goalkeeper shot targeting, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+# 13. Coordinated defending and physical ball-winning.
+defensive_plan = source.split(
+    "private PrototypeTeamTacticalPlan BuildTeamTacticalPlan(", 1
+)[1].split("\\n            int ballSide =", 1)[0]
+defensive_decision = engine.split(
+    "private static PrototypeFootballDecision DecideDefending(", 1
+)[1].split("private static Vector3 DefensiveShapeTarget(", 1)[0]
+require("DefensiveBalancerId" in engine and
+        "DefensiveBalancerTarget" in engine and
+        "plan.DefensiveBalancerId = defender.PlayerId" in defensive_plan and
+        "defender.PlayerId == plan.PrimaryPresserId" in defensive_plan and
+        "defender.PlayerId == plan.CoverShadowId" in defensive_plan and
+        "Hold central balance and protect the switch lane" in defensive_decision,
+        "defensive AI assigns separate presser, passing-lane cover and central balancer roles")
+
+require("private const float TackleEvaluationInterval = 0.06f;" in source and
+        "nextTackleEvaluationTime = Time.time + TackleEvaluationInterval;" in source and
+        "distanceToCarrier > 1.85f" in source and
+        "if (distanceToBall > 1.65f)" in source and
+        "nextTackleEvaluationTime = Time.time + 0.08f;" in source,
+        "physical challenge scan is faster, with a wider but bounded engagement envelope and quick miss recovery")
+
+physical_duel = source.split(
+    "private IEnumerator ResolvePhysicalChallenge(", 1
+)[1].split("private PrototypeFootballerAgent FindFastestOutfieldArrival(", 1)[0]
+release_helper = source.split(
+    "private Vector3 SelectTackleBallReleaseDirection(", 1
+)[1].split("private IEnumerator ResolvePhysicalChallenge(", 1)[0]
+require("SelectTackleBallReleaseDirection(" in physical_duel and
+        "NearestOpponentDistance(opposingTeam, projectedPoint)" in release_helper and
+        "tacticalReleaseWeight = cleanWin ? 0.68f : 0.38f" in release_helper and
+        "defenderPlayedBallFirst ? 0.04f : -0.02f" in physical_duel,
+        "a successful tackle directs the loose ball toward forward space and rewards verified ball-first contact")
+require("challengeType == PrototypeChallengeType.PokeTackle ? 0.025f" in physical_duel and
+        "challengeType == PrototypeChallengeType.SlideTackle ? -0.015f" in physical_duel and
+        "challengeType == PrototypeChallengeType.ShoulderDuel ? -0.055f" in physical_duel and
+        "cleanWinChance = Mathf.Clamp(" in physical_duel,
+        "poke, standing, slide and shoulder challenges keep distinct skill/risk outcome profiles")
+
+print("All Unity 3D kickoff, restart, pass-lane, goalkeeper, locomotion, match-clock, coordinated-defending and physical-tackle guardrails passed. Unity build remains the C# compilation gate.")
+
 
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
