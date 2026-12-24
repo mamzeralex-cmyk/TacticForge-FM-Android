@@ -1580,7 +1580,8 @@ require("deadBallRestartInProgress = true;" in kickoff and
         "passInProgress = true;" in kickoff and
         "intendedReceiver = receiver;" in kickoff and
         "FindPassInterceptor(" in kickoff and
-        "opponents, ball.position, receiver)" in kickoff,
+        "opponents, ball.position, receiver)" in kickoff and
+        "lastTouchHomeTeam = interceptor.IsHome;" in kickoff,
         "the kickoff remains protected during setup and becomes a live physical pass with interception/reception logic")
 require("ClearOffsideSnapshot();" in kickoff and
         "goalAwardedForCurrentShot = false;" in kickoff and
@@ -1633,6 +1634,14 @@ require("estimatedShotTime = Mathf.Clamp(shotDistance / 24f" in shot_target_bloc
         "goalkeeper.Velocity * estimatedShotTime" in shot_target_block and
         "predictedKeeperPosition" in shot_target_block,
         "shot target selection accounts for moving defenders and predicts goalkeeper movement before impact")
+predicted_lane_helper = engine.split(
+    "internal static float PredictedLaneRisk(", 1
+)[1].split("private static float EvaluateTrianglePassOption(", 1)[0]
+require("safePredictionTime = Mathf.Clamp(predictionHorizon, 0f, 1.30f)" in predicted_lane_helper and
+        "Vector3.ClampMagnitude(" in predicted_lane_helper and
+        "opponents[i].Velocity * safePredictionTime, 5.2f" in predicted_lane_helper,
+        "future defender lane prediction uses a bounded 1.30-second horizon and realistic maximum shift")
+
 
 def predicted_lane_risk(current_risk: float, future_risk: float) -> float:
     return max(current_risk, future_risk * 0.86)
@@ -1641,4 +1650,4 @@ require(predicted_lane_risk(0.2, 1.4) > predicted_lane_risk(1.0, 0.2) and
         predicted_lane_risk(0.7, 0.5) == 0.7,
         "a pass is penalised when a defender can arrive into its lane before the ball")
 
-print("All Unity 3D centre-kickoff, restart, predictive pass lane, moving-goalkeeper shot targeting, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+print("All Unity 3D centre-kickoff, restart, bounded predictive pass lanes, moving-goalkeeper shot targeting, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
