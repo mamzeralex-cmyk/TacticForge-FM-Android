@@ -9042,6 +9042,7 @@ namespace TacticForge.Unity3D
         private Vector3 leftFootPlantWorld;
         private Vector3 rightFootPlantWorld;
         private bool turnPivotPending;
+        private bool turnPivotPredictedFootPending;
         private bool turnPivotActive;
         private bool turnPivotLeftSupport;
         private Vector3 turnPivotTargetForward;
@@ -9345,6 +9346,7 @@ namespace TacticForge.Unity3D
             previousMovementVelocity = Vector3.zero;
             movementIntentDirection = Vector3.zero;
             turnPivotPending = false;
+            turnPivotPredictedFootPending = false;
             turnPivotActive = false;
             turnFacingLock = false;
             turnPivotElapsed = 0f;
@@ -10455,13 +10457,19 @@ namespace TacticForge.Unity3D
             Vector3 target = targetLocal * (distance / rawDistance);
             Vector3 targetDirection = target / distance;
 
-            // Pick a stable knee-bend plane that still works for forward, backward
-            // and lateral steps. This allows proper side-stepping instead of forcing
-            // the shin to swing only in the player's forward/backward plane.
+            // Keep the knee's bend plane aligned with the footballer's own facing.
+            // A world-fixed +Z hint makes knees bend the wrong way after 90-180 degree
+            // turns; using the visual root axes keeps the leg anatomical in every lane.
+            Vector3 kneeForward = visualRoot != null
+                ? visualRoot.forward : Vector3.forward;
+            Vector3 kneeRight = visualRoot != null
+                ? visualRoot.right : Vector3.right;
             Vector3 bendDirection = Vector3.ProjectOnPlane(
-                Vector3.forward, targetDirection);
+                kneeForward, targetDirection);
             if (bendDirection.sqrMagnitude < 0.001f)
-                bendDirection = Vector3.ProjectOnPlane(Vector3.right, targetDirection);
+                bendDirection = Vector3.ProjectOnPlane(kneeRight, targetDirection);
+            if (bendDirection.sqrMagnitude < 0.001f)
+                bendDirection = Vector3.ProjectOnPlane(Vector3.up, targetDirection);
             bendDirection.Normalize();
 
             float along = (UpperLegLength * UpperLegLength -
@@ -10519,6 +10527,13 @@ namespace TacticForge.Unity3D
                 1f);
         }
 
+        private float GetTurnPivotEntrySpeed()
+        {
+            float turnQuality = Mathf.Clamp01(
+                (agilityRating * 0.65f + balanceRating * 0.35f) / 100f);
+            return Mathf.Lerp(1.05f, 1.65f, turnQuality);
+        }
+
         private float GetTimeUntilNextFootPlant(
             float phase, float strideLengthWorld, float horizontalSpeed)
         {
@@ -10574,15 +10589,26 @@ namespace TacticForge.Unity3D
             targetForward.Normalize();
 
             turnPivotPending = false;
+            turnPivotPredictedFootPending = false;
             turnPivotActive = true;
             turnPivotLeftSupport = leftSupport;
             turnPivotTargetForward = targetForward;
             turnPivotElapsed = 0f;
-            turnPivotDuration = Mathf.Lerp(
-                0.24f, 0.43f, Mathf.InverseLerp(78f, 180f, Mathf.Abs(requestedAngle)));
-            turnPivotStartRotation = visualRoot.rotation;
+            float turnQuality = Mathf.Clamp01(
+                (agilityRating * 0.65f + balanceRating * 0.35f) / 100f);
+            float turnAngleBlend = Mathf.InverseLerp(
+                78f, 180f, Mathf.Abs(requestedAngle));
+            turnPivotDuration = Mathf.Lerp(0.30f, 0.66f, turnAngleBlend) *
+                Mathf.Lerp(1.12f, 0.88f, turnQuality);
+
+            // Match the same local-rotation space used by the normal facing motor.
+            // This prevents a parent/root rotation from being applied twice.
+            turnPivotStartRotation = visualRoot.localRotation;
+            Vector3 targetLocalForward = visualRoot.parent != null
+                ? visualRoot.parent.InverseTransformDirection(turnPivotTargetForward)
+                : turnPivotTargetForward;
             turnPivotTargetRotation = Quaternion.LookRotation(
-                turnPivotTargetForward, Vector3.up);
+                targetLocalForward, Vector3.up);
             turnPivotCooldownUntil = Time.time + turnPivotDuration + 0.30f;
             turnFacingLock = true;
             turnFacingLockUntil = Time.time + 1.05f;
@@ -10708,10 +10734,13 @@ namespace TacticForge.Unity3D
 
             if (turnPivotPending || turnPivotActive)
             {
-                // Brake into the support-foot contact so the planted ankle stays
-                // inside the leg's reachable IK radius while the visual body pivots.
-                float plantTurnSpeedCap = Mathf.Lerp(
-                    0.78f, 1.18f, agilityRating / 100f);
+                // Preparation keeps the normal gait running while momentum is reduced.
+                // The actual pivot begins only once the player reaches a safe support speed.
+                float turnQuality = Mathf.Clamp01(
+                    (agilityRating * 0.65f + balanceRating * 0.35f) / 100f);
+                float plantTurnSpeedCap = turnPivotPending
+                    ? GetTurnPivotEntrySpeed()
+                    : Mathf.Lerp(0.65f, 0.95f, turnQuality);
                 desiredSpeed = Mathf.Min(desiredSpeed, plantTurnSpeedCap);
             }
 
@@ -10767,6 +10796,7 @@ namespace TacticForge.Unity3D
                 // A kick, fall or keeper dive owns the limb rig. Do not leave a
                 // queued planted turn competing with those contact animations.
                 turnPivotPending = false;
+                turnPivotPredictedFootPending = false;
                 turnPivotActive = false;
                 turnFacingLock = false;
             }
@@ -10875,8 +10905,9 @@ namespace TacticForge.Unity3D
             if (kickPoseActive)
                 UpdateKickAnimation(deltaTime);
 
-            // A sharp requested heading change is handled as a separate plant-turn,
-            // not by spinning the whole visual root while both feet continue cycling.
+            // A sharp requested heading change first enters a braking/preparation phase.
+            // Keep normal gait moving during deceleration; do not pin a foot while the
+            // Rigidbody still carries enough momentum to pull the IK chain out of reach.
             if (!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive &&
                 !turnPivotPending && !turnPivotActive &&
                 Time.time >= turnPivotCooldownUntil &&
@@ -10892,50 +10923,99 @@ namespace TacticForge.Unity3D
                         visualRoot.forward, turnIntent, Vector3.up);
                     if (Mathf.Abs(requestedTurnAngle) >= 78f)
                     {
-                        bool leftAvailable = leftFootPlanted &&
-                            leftPhase < LegStanceFraction;
-                        bool rightAvailable = rightFootPlanted &&
-                            rightPhase < LegStanceFraction;
-                        bool useLeftSupport;
-                        if (leftAvailable && rightAvailable)
-                            useLeftSupport = leftPhase <= rightPhase;
-                        else if (leftAvailable)
-                            useLeftSupport = true;
-                        else if (rightAvailable)
-                            useLeftSupport = false;
-                        else
-                        {
-                            float leftContactTime = GetTimeUntilNextFootPlant(
-                                leftPhase, strideLengthWorld, movementVelocity.magnitude);
-                            float rightContactTime = GetTimeUntilNextFootPlant(
-                                rightPhase, strideLengthWorld, movementVelocity.magnitude);
-                            useLeftSupport = leftContactTime <= rightContactTime;
-                        }
-
-                        bool selectedFootAlreadyPlanted = useLeftSupport
-                            ? leftAvailable : rightAvailable;
-                        turnPivotLeftSupport = useLeftSupport;
+                        turnPivotPending = true;
+                        turnPivotPredictedFootPending = false;
                         turnPivotTargetForward = turnIntent;
                         turnPivotPendingAngle = requestedTurnAngle;
-                        if (selectedFootAlreadyPlanted)
+                        Debug.Log("[TF3D][TURN] Preparing plant turn; angle=" +
+                            Mathf.Abs(requestedTurnAngle).ToString("0") +
+                            "deg; braking before support-foot lock.");
+                    }
+                }
+            }
+
+            // While braking, track the latest tactical/facing target. Cancel stale turns
+            // if the requested heading disappears or no longer needs a hard pivot.
+            if (turnPivotPending && !turnPivotActive)
+            {
+                Vector3 currentTurnIntent = hasExplicitFacingDirection
+                    ? facingDirection : movementIntentDirection;
+                currentTurnIntent.y = 0f;
+                if (currentTurnIntent.sqrMagnitude < 0.001f)
+                {
+                    turnPivotPending = false;
+                    turnPivotPredictedFootPending = false;
+                }
+                else
+                {
+                    currentTurnIntent.Normalize();
+                    float latestTurnAngle = Vector3.SignedAngle(
+                        visualRoot.forward, currentTurnIntent, Vector3.up);
+                    float targetDrift = Vector3.Angle(
+                        turnPivotTargetForward, currentTurnIntent);
+
+                    if (Mathf.Abs(latestTurnAngle) < 52f)
+                    {
+                        turnPivotPending = false;
+                        turnPivotPredictedFootPending = false;
+                    }
+                    else
+                    {
+                        if (targetDrift > 24f)
                         {
-                            Vector3 supportWorld = useLeftSupport
-                                ? leftFootPlantWorld : rightFootPlantWorld;
-                            ActivatePlantTurn(
-                                useLeftSupport, supportWorld, turnIntent,
-                                requestedTurnAngle);
+                            turnPivotTargetForward = currentTurnIntent;
+                            turnPivotPendingAngle = latestTurnAngle;
+                            turnPivotPredictedFootPending = false;
                         }
-                        else
+
+                        // Only select/lock the support foot after the motor has reduced
+                        // horizontal speed to a range that the two-bone leg can hold.
+                        if (!turnPivotPredictedFootPending &&
+                            movementVelocity.magnitude <= GetTurnPivotEntrySpeed())
                         {
-                            turnPivotPending = true;
-                            turnPivotPredictedFootWorld = PredictFootPlantWorld(
-                                useLeftSupport,
-                                useLeftSupport ? leftPhase : rightPhase,
-                                stepOffsetLocal, strideLengthWorld, deltaTime);
-                            Debug.Log("[TF3D][TURN] Waiting for predicted " +
-                                (useLeftSupport ? "LEFT" : "RIGHT") +
-                                " foot contact; angle=" +
-                                Mathf.Abs(requestedTurnAngle).ToString("0") + "deg.");
+                            bool leftAvailable = leftFootPlanted &&
+                                leftPhase < LegStanceFraction;
+                            bool rightAvailable = rightFootPlanted &&
+                                rightPhase < LegStanceFraction;
+                            bool useLeftSupport;
+                            if (leftAvailable && rightAvailable)
+                                useLeftSupport = leftPhase <= rightPhase;
+                            else if (leftAvailable)
+                                useLeftSupport = true;
+                            else if (rightAvailable)
+                                useLeftSupport = false;
+                            else
+                            {
+                                float leftContactTime = GetTimeUntilNextFootPlant(
+                                    leftPhase, strideLengthWorld, movementVelocity.magnitude);
+                                float rightContactTime = GetTimeUntilNextFootPlant(
+                                    rightPhase, strideLengthWorld, movementVelocity.magnitude);
+                                useLeftSupport = leftContactTime <= rightContactTime;
+                            }
+
+                            turnPivotLeftSupport = useLeftSupport;
+                            bool supportAlreadyPlanted = useLeftSupport
+                                ? leftAvailable : rightAvailable;
+                            if (supportAlreadyPlanted)
+                            {
+                                Vector3 supportWorld = useLeftSupport
+                                    ? leftFootPlantWorld : rightFootPlantWorld;
+                                ActivatePlantTurn(
+                                    useLeftSupport, supportWorld,
+                                    turnPivotTargetForward, turnPivotPendingAngle);
+                            }
+                            else
+                            {
+                                turnPivotPredictedFootWorld = PredictFootPlantWorld(
+                                    useLeftSupport,
+                                    useLeftSupport ? leftPhase : rightPhase,
+                                    stepOffsetLocal, strideLengthWorld, deltaTime);
+                                turnPivotPredictedFootPending = true;
+                                Debug.Log("[TF3D][TURN] Waiting for predicted " +
+                                    (useLeftSupport ? "LEFT" : "RIGHT") +
+                                    " support contact at " +
+                                    movementVelocity.magnitude.ToString("0.0") + "m/s.");
+                            }
                         }
                     }
                 }
@@ -10949,7 +11029,7 @@ namespace TacticForge.Unity3D
                 plantTurnProgress = Mathf.Clamp01(
                     turnPivotElapsed / Mathf.Max(0.01f, turnPivotDuration));
                 float easedTurnProgress = Mathf.SmoothStep(0f, 1f, plantTurnProgress);
-                visualRoot.rotation = Quaternion.Slerp(
+                visualRoot.localRotation = Quaternion.Slerp(
                     turnPivotStartRotation, turnPivotTargetRotation, easedTurnProgress);
                 finishPlantTurnThisFrame = plantTurnProgress >= 1f;
 
@@ -11015,19 +11095,23 @@ namespace TacticForge.Unity3D
                         leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
                         ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait,
                         normalizedSpeed,
-                        turnPivotPending && turnPivotLeftSupport
+                        turnPivotPending && turnPivotPredictedFootPending &&
+                            turnPivotLeftSupport
                             ? turnPivotPredictedFootWorld : default(Vector3),
-                        turnPivotPending && turnPivotLeftSupport);
+                        turnPivotPending && turnPivotPredictedFootPending &&
+                            turnPivotLeftSupport);
                     UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
                         rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
                         ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait,
                         normalizedSpeed,
-                        turnPivotPending && !turnPivotLeftSupport
+                        turnPivotPending && turnPivotPredictedFootPending &&
+                            !turnPivotLeftSupport
                             ? turnPivotPredictedFootWorld : default(Vector3),
-                        turnPivotPending && !turnPivotLeftSupport);
+                        turnPivotPending && turnPivotPredictedFootPending &&
+                            !turnPivotLeftSupport);
                 }
 
-                if (turnPivotPending)
+                if (turnPivotPending && turnPivotPredictedFootPending)
                 {
                     bool predictedSupportHasTouchedDown = turnPivotLeftSupport
                         ? leftFootPlanted && leftPhase < LegStanceFraction
@@ -11047,6 +11131,7 @@ namespace TacticForge.Unity3D
                     // Resume the distance-driven gait with the pivot foot in stance
                     // and the recovery foot in swing; this avoids an immediate re-cross.
                     turnPivotActive = false;
+                    turnPivotPredictedFootPending = false;
                     gaitCycleProgress = turnPivotLeftSupport ? 0.28f : 0.78f;
                     leftPreviousFootPhase = turnPivotLeftSupport ? 0.28f : 0.78f;
                     rightPreviousFootPhase = turnPivotLeftSupport ? 0.78f : 0.28f;
