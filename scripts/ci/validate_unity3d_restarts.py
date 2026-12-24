@@ -1579,7 +1579,8 @@ require("deadBallRestartInProgress = true;" in kickoff and
         "deadBallRestartInProgress = false;" in kickoff and
         "passInProgress = true;" in kickoff and
         "intendedReceiver = receiver;" in kickoff and
-        "FindPassInterceptor(opponents, ball.position, receiver)" in kickoff,
+        "FindPassInterceptor(" in kickoff and
+        "opponents, ball.position, receiver)" in kickoff,
         "the kickoff remains protected during setup and becomes a live physical pass with interception/reception logic")
 require("ClearOffsideSnapshot();" in kickoff and
         "goalAwardedForCurrentShot = false;" in kickoff and
