@@ -4915,15 +4915,27 @@ namespace TacticForge.Unity3D
                 facing = Vector3.forward * (carrier.IsHome ? 1f : -1f);
             facing.Normalize();
 
-            Vector3 nextControlPoint = expectedTouch + facing * 0.22f;
-            Vector3 touchDirection = nextControlPoint - ball.position;
-            touchDirection.y = 0f;
-            if (touchDirection.sqrMagnitude < 0.04f)
-                touchDirection = facing;
+            Vector3 carryIntent = carrier.GetDesiredMovementDirection();
+            carryIntent.y = 0f;
+            if (carryIntent.sqrMagnitude < 0.001f)
+                carryIntent = facing;
             else
-                touchDirection.Normalize();
+                carryIntent.Normalize();
+            Vector3 lateral = Vector3.Cross(Vector3.up, carryIntent).normalized;
+            float gaitSide = Mathf.Sin(
+                carrier.GetGaitCycleProgress() * Mathf.PI * 2f) * 0.11f;
+            Vector3 nextControlPoint = carrier.transform.position +
+                carryIntent * 0.92f + lateral * gaitSide;
+            Vector3 directionToNextTouch = nextControlPoint - ball.position;
+            directionToNextTouch.y = 0f;
+            if (directionToNextTouch.sqrMagnitude < 0.04f)
+                directionToNextTouch = carryIntent;
+            else
+                directionToNextTouch.Normalize();
+            Vector3 touchDirection = Vector3.Slerp(
+                facing, carryIntent, 0.58f);
             touchDirection = Vector3.Slerp(
-                facing, touchDirection, 0.36f).normalized;
+                touchDirection, directionToNextTouch, 0.42f).normalized;
 
             PrototypeFootSide touchFoot = carrier.SelectDribbleFoot(ball.position);
             float footQuality = touchFoot == carrier.PreferredFoot
@@ -11295,6 +11307,22 @@ namespace TacticForge.Unity3D
             target = ClampPlayablePlayerTarget(target);
             targetPosition = new Vector3(target.x, homePosition.y, target.z);
             hasExplicitFacingDirection = false;
+        }
+
+        public Vector3 GetDesiredMovementDirection()
+        {
+            Vector3 origin = physicsBody != null
+                ? physicsBody.position : transform.position;
+            Vector3 direction = targetPosition - origin;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.04f)
+                return direction.normalized;
+
+            direction = movementIntentDirection;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.001f)
+                return direction.normalized;
+            return FacingDirection;
         }
 
         public void SetRestartTarget(Vector3 target)
