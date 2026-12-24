@@ -1159,10 +1159,13 @@ require("if (bodyContact)" in physical_duel and
         "PrototypeChallengeType.SlideTackle ? 1f" in tackle_impact_block and
         "impactSpeed * 0.42f" in tackle_impact_block,
         "only verified body contact transfers player impact; poke/standing tackles cannot automatically knock the carrier down")
-require("collision.contactCount <= 0" in collision_impact and
-        "Vector3.Project(" in collision_impact and
-        "collisionNormal" in collision_impact and
-        "Mathf.Lerp(5.25f, 7.35f" in collision_impact,
+collision_impact_check = agent_source.split(
+    "private void OnCollisionEnter(", 1
+)[1].split("private const float LegStanceFraction", 1)[0]
+require("collision.contactCount <= 0" in collision_impact_check and
+        "Vector3.Project(" in collision_impact_check and
+        "collisionNormal" in collision_impact_check and
+        "Mathf.Lerp(5.25f, 7.35f" in collision_impact_check,
         "glancing player collisions use normal impact speed and higher fall thresholds")
 require("SolveTwoBoneLeg(" in agent_source and
         "challengeBallWorldPosition" in agent_source and
