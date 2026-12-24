@@ -230,7 +230,7 @@ require("candidate.Role == PrototypePlayerRole.Goalkeeper" in throw_receiver and
 require("FindNearestThrowInReceiver(team, taker, restartPosition)" in out_restart_execution and
         "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in out_restart_execution and
         "throwReceiver.CurrentVelocity * 0.18f" not in out_restart_execution and
-        "throwReceiver.SetTarget(receiverPosition);" not in out_restart_execution and
+        "throwReceiver.SetTarget(receiverPosition);" in out_restart_execution and
         "intendedReceiver = restartType == OutOfPlayRestartType.ThrowIn" in out_restart_execution and
         "throwDistance / 15f" in out_restart_execution,
         "throw-in retains its selected receiver through the live flight and targets that player's current position")
@@ -285,6 +285,15 @@ require("PredictLooseBallLandingPoint(ballVelocity)" in loose_recovery and
         "loose-ball recovery predicts the landing point and preserves the throw-in receiver while opponents contest")
 require("if (looseBall && player == intendedReceiver)" in team_targets,
         "generic tactical movement cannot overwrite the reserved throw-in receiver's run")
+
+find_interceptor = source.split(
+    "private PrototypeFootballerAgent FindPassInterceptor(", 1
+)[1].split("private float BallControlDistance(", 1)[0]
+require("IsBallWithinReceivingControlRange(defender, ballPosition)" in find_interceptor and
+        "BallControlDistance(defender, ballPosition)" in find_interceptor and
+        "closest.y = ballPosition.y;" not in find_interceptor and
+        "bestDistance = 0.92f" not in find_interceptor,
+        "defensive pass interceptions also require boot/chest contact rather than a proximity-only snap")
 
 def predict_dragged_ball_position(start, initial_velocity, duration):
     position = [float(value) for value in start]
