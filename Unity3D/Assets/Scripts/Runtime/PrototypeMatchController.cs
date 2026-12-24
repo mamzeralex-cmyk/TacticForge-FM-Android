@@ -10461,9 +10461,11 @@ namespace TacticForge.Unity3D
             // A world-fixed +Z hint makes knees bend the wrong way after 90-180 degree
             // turns; using the visual root axes keeps the leg anatomical in every lane.
             Vector3 kneeForward = visualRoot != null
-                ? visualRoot.forward : Vector3.forward;
+                ? visualRoot.InverseTransformDirection(visualRoot.forward)
+                : Vector3.forward;
             Vector3 kneeRight = visualRoot != null
-                ? visualRoot.right : Vector3.right;
+                ? visualRoot.InverseTransformDirection(visualRoot.right)
+                : Vector3.right;
             Vector3 bendDirection = Vector3.ProjectOnPlane(
                 kneeForward, targetDirection);
             if (bendDirection.sqrMagnitude < 0.001f)
