@@ -1676,10 +1676,15 @@ namespace TacticForge.Unity3D
                 return 0f;
 
             float risk = 0f;
+            float safePredictionTime = Mathf.Clamp(predictionHorizon, 0f, 1.30f);
             for (int i = 0; i < opponents.Length; i++)
             {
-                Vector3 predicted = opponents[i].Position +
-                    opponents[i].Velocity * Mathf.Clamp(predictionHorizon, 0f, 0.85f);
+                // Project the defender toward the time the ball is expected to
+                // pass through the lane, but cap the straight-line estimate so a
+                // player cannot unrealistically teleport through a sharp turn.
+                Vector3 predictedDisplacement = Vector3.ClampMagnitude(
+                    opponents[i].Velocity * safePredictionTime, 5.2f);
+                Vector3 predicted = opponents[i].Position + predictedDisplacement;
                 float distance = DistanceToSegment(predicted, start, end);
                 if (distance < dangerRadius)
                     risk += (dangerRadius - distance) / dangerRadius;
