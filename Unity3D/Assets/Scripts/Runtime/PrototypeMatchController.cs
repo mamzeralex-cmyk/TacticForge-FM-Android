@@ -8951,6 +8951,7 @@ namespace TacticForge.Unity3D
         private Transform visualRoot;
         private Vector3 movementVelocity;
         private Vector3 previousMovementVelocity;
+        private Vector3 movementIntentDirection;
         private Vector3 facingDirection;
         private bool hasExplicitFacingDirection;
         private PrototypeFootSide preferredFoot = PrototypeFootSide.Right;
@@ -9040,6 +9041,19 @@ namespace TacticForge.Unity3D
         private float supportFootSlip;
         private Vector3 leftFootPlantWorld;
         private Vector3 rightFootPlantWorld;
+        private bool turnPivotPending;
+        private bool turnPivotActive;
+        private bool turnPivotLeftSupport;
+        private Vector3 turnPivotTargetForward;
+        private Vector3 turnPivotPredictedFootWorld;
+        private float turnPivotPendingAngle;
+        private float turnPivotElapsed;
+        private float turnPivotDuration;
+        private float turnPivotCooldownUntil;
+        private Quaternion turnPivotStartRotation;
+        private Quaternion turnPivotTargetRotation;
+        private bool turnFacingLock;
+        private float turnFacingLockUntil;
         private bool goalkeeperDiveActive;
         private bool goalCelebrationActive;
         private float goalCelebrationStartedAt;
@@ -9329,6 +9343,11 @@ namespace TacticForge.Unity3D
 
             movementVelocity = Vector3.zero;
             previousMovementVelocity = Vector3.zero;
+            movementIntentDirection = Vector3.zero;
+            turnPivotPending = false;
+            turnPivotActive = false;
+            turnFacingLock = false;
+            turnPivotElapsed = 0f;
             gaitDistanceTravelled = 0f;
             gaitCycleProgress = 0f;
             contactStagger = 0f;
@@ -10039,7 +10058,9 @@ namespace TacticForge.Unity3D
             Transform hip, Transform knee, Transform ankle,
             float phase, ref float previousPhase,
             ref bool footPlanted, ref Vector3 footPlantWorld,
-            Vector3 stepOffsetLocal, float visualScale, float normalizedSpeed)
+            Vector3 stepOffsetLocal, float visualScale, float normalizedSpeed,
+            Vector3 predictedFootPlantWorld = default(Vector3),
+            bool hasPredictedFootPlant = false)
         {
             if (hip == null || knee == null || ankle == null || visualRoot == null)
                 return;
@@ -10052,7 +10073,9 @@ namespace TacticForge.Unity3D
             {
                 Vector3 contactLocal = new Vector3(0f, -0.62f, 0f) +
                     stepOffsetLocal;
-                footPlantWorld = visualRoot.TransformPoint(hip.localPosition + contactLocal);
+                footPlantWorld = hasPredictedFootPlant
+                    ? predictedFootPlantWorld
+                    : visualRoot.TransformPoint(hip.localPosition + contactLocal);
                 footPlantWorld.y = physicsBody != null
                     ? physicsBody.position.y + 0.06f
                     : transform.position.y + 0.06f;
@@ -10086,7 +10109,15 @@ namespace TacticForge.Unity3D
                 float footLiftLocal = Mathf.Sin(swingProgress * Mathf.PI) *
                     footLiftWorld / Mathf.Max(0.65f, visualScale);
                 ankleTargetLocal = new Vector3(0f, -0.62f, 0f) +
-                    swingOffset + Vector3.up * footLiftLocal;
+                    swingOffset;
+                if (hasPredictedFootPlant)
+                {
+                    Vector3 predictedLocal = visualRoot.InverseTransformPoint(
+                        predictedFootPlantWorld) - hip.localPosition;
+                    ankleTargetLocal = Vector3.Lerp(
+                        ankleTargetLocal, predictedLocal, smoothSwing);
+                }
+                ankleTargetLocal += Vector3.up * footLiftLocal;
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
                     Mathf.Lerp(8f, 18f, normalizedSpeed);
             }
@@ -10094,16 +10125,19 @@ namespace TacticForge.Unity3D
             // Preserve a small left/right corridor in the character's local space.
             // At high lateral travel this keeps knee chains from crossing through
             // the pelvis while still allowing natural side-steps.
-            float sideClearanceLocal = 0.045f / Mathf.Max(0.65f, visualScale);
-            if (hip.localPosition.x < 0f)
+            if (!(stance && footPlanted))
             {
-                float maximumLeftFootOffset = -sideClearanceLocal - hip.localPosition.x;
-                ankleTargetLocal.x = Mathf.Min(ankleTargetLocal.x, maximumLeftFootOffset);
-            }
-            else
-            {
-                float minimumRightFootOffset = sideClearanceLocal - hip.localPosition.x;
-                ankleTargetLocal.x = Mathf.Max(ankleTargetLocal.x, minimumRightFootOffset);
+                float sideClearanceLocal = 0.045f / Mathf.Max(0.65f, visualScale);
+                if (hip.localPosition.x < 0f)
+                {
+                    float maximumLeftFootOffset = -sideClearanceLocal - hip.localPosition.x;
+                    ankleTargetLocal.x = Mathf.Min(ankleTargetLocal.x, maximumLeftFootOffset);
+                }
+                else
+                {
+                    float minimumRightFootOffset = sideClearanceLocal - hip.localPosition.x;
+                    ankleTargetLocal.x = Mathf.Max(ankleTargetLocal.x, minimumRightFootOffset);
+                }
             }
 
             SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);
@@ -10483,6 +10517,93 @@ namespace TacticForge.Unity3D
                 1f);
         }
 
+        private float GetTimeUntilNextFootPlant(
+            float phase, float strideLengthWorld, float horizontalSpeed)
+        {
+            if (phase < LegStanceFraction)
+                return 0f;
+
+            float remainingSwingFraction =
+                (1f - phase) / (1f - LegStanceFraction);
+            float gaitCycleSeconds =
+                2f * Mathf.Max(0.35f, strideLengthWorld) /
+                Mathf.Max(0.65f, horizontalSpeed);
+            return Mathf.Clamp(remainingSwingFraction * gaitCycleSeconds, 0f, 0.28f);
+        }
+
+        private Vector3 PredictFootPlantWorld(
+            bool leftFoot, float phase, Vector3 stepOffsetLocal,
+            float strideLengthWorld, float deltaTime)
+        {
+            float contactTime = GetTimeUntilNextFootPlant(
+                phase, strideLengthWorld, movementVelocity.magnitude);
+            contactTime = Mathf.Clamp(contactTime, 0.015f, 0.28f);
+
+            Vector3 acceleration = (movementVelocity - previousMovementVelocity) /
+                Mathf.Max(0.001f, deltaTime);
+            acceleration.y = 0f;
+            acceleration = Vector3.ClampMagnitude(acceleration, 9.5f);
+
+            Vector3 predictedDisplacement =
+                movementVelocity * contactTime +
+                0.5f * acceleration * contactTime * contactTime;
+            predictedDisplacement = Vector3.ClampMagnitude(
+                predictedDisplacement, 0.55f);
+
+            Transform hip = leftFoot ? leftLegPivot : rightLegPivot;
+            Vector3 contactLocal = hip.localPosition +
+                new Vector3(0f, -0.62f, 0f) + stepOffsetLocal;
+            Vector3 predictedFoot = visualRoot.TransformPoint(contactLocal) +
+                predictedDisplacement;
+            predictedFoot.y = physicsBody != null
+                ? physicsBody.position.y + 0.06f
+                : transform.position.y + 0.06f;
+            return predictedFoot;
+        }
+
+        private void ActivatePlantTurn(
+            bool leftSupport, Vector3 plantedFootWorld,
+            Vector3 targetForward, float requestedAngle)
+        {
+            if (visualRoot == null || targetForward.sqrMagnitude < 0.001f)
+                return;
+
+            targetForward.y = 0f;
+            targetForward.Normalize();
+
+            turnPivotPending = false;
+            turnPivotActive = true;
+            turnPivotLeftSupport = leftSupport;
+            turnPivotTargetForward = targetForward;
+            turnPivotElapsed = 0f;
+            turnPivotDuration = Mathf.Lerp(
+                0.24f, 0.43f, Mathf.InverseLerp(78f, 180f, Mathf.Abs(requestedAngle)));
+            turnPivotStartRotation = visualRoot.rotation;
+            turnPivotTargetRotation = Quaternion.LookRotation(
+                turnPivotTargetForward, Vector3.up);
+            turnPivotCooldownUntil = Time.time + turnPivotDuration + 0.30f;
+            turnFacingLock = true;
+            turnFacingLockUntil = Time.time + 1.05f;
+
+            if (leftSupport)
+            {
+                leftFootPlanted = true;
+                leftFootPlantWorld = plantedFootWorld;
+                leftPreviousFootPhase = 0.28f;
+            }
+            else
+            {
+                rightFootPlanted = true;
+                rightFootPlantWorld = plantedFootWorld;
+                rightPreviousFootPhase = 0.28f;
+            }
+
+            Debug.Log("[TF3D][TURN] Plant pivot " +
+                (leftSupport ? "LEFT" : "RIGHT") +
+                "; angle=" + Mathf.Abs(requestedAngle).ToString("0") +
+                "deg; contact=" + turnPivotDuration.ToString("0.00") + "s.");
+        }
+
         private void FixedUpdate()
         {
             if (physicsBody == null)
@@ -10554,6 +10675,7 @@ namespace TacticForge.Unity3D
                     Mathf.Max(0f, remainingDistance - PlayerStoppingDistance));
                 desiredSpeed = Mathf.Min(effectiveMaxSpeed, brakingSpeed);
             }
+            movementIntentDirection = desiredDirection;
 
             Vector3 currentVelocity = physicsBody.linearVelocity;
             currentVelocity.y = 0f;
