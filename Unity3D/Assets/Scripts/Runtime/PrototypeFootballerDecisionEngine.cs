@@ -648,7 +648,17 @@ namespace TacticForge.Unity3D
                     float receiverRunProgress = direction *
                         (intendedReceivePosition.z - receiver.Position.z);
                     float receiverSpace = NearestOpponentDistance(context.Opponents, receivePoint);
-                    float laneRisk = LaneRisk(self.Position, receivePoint, context.Opponents, 2.0f);
+                    float estimatedPassFlight = Mathf.Clamp(distance / 10.5f, 0.18f, 1.55f);
+                    float currentLaneRisk = LaneRisk(
+                        self.Position, receivePoint, context.Opponents, 2.0f);
+                    float futureLaneRisk = PredictedLaneRisk(
+                        self.Position, receivePoint, context.Opponents,
+                        estimatedPassFlight, 2.0f);
+                    // A lane is not safe just because it is open at the instant
+                    // of release. Compare current blockers with where they can
+                    // move before the ball reaches the receiving corridor.
+                    float laneRisk = Mathf.Max(
+                        currentLaneRisk, futureLaneRisk * 0.86f);
                     float lateralChange = Mathf.Abs(receivePoint.x - self.Position.x);
                     float receiverReachTime = TimeToReach(receiver, receivePoint);
                     float opponentReachTime = NearestOpponentReachTime(
@@ -1791,29 +1801,47 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            float leftRisk = LaneRisk(
-                shooter.Position, leftTarget, context.Opponents, 1.9f);
-            float rightRisk = LaneRisk(
-                shooter.Position, rightTarget, context.Opponents, 1.9f);
+            float shotDistance = FlatDistance(shooter.Position, goalCenter);
+            float estimatedShotTime = Mathf.Clamp(shotDistance / 24f, 0.16f, 0.95f);
+            float leftRisk = Mathf.Max(
+                LaneRisk(shooter.Position, leftTarget, context.Opponents, 1.9f),
+                PredictedLaneRisk(
+                    shooter.Position, leftTarget, context.Opponents,
+                    estimatedShotTime, 1.9f) * 0.88f);
+            float rightRisk = Mathf.Max(
+                LaneRisk(shooter.Position, rightTarget, context.Opponents, 1.9f),
+                PredictedLaneRisk(
+                    shooter.Position, rightTarget, context.Opponents,
+                    estimatedShotTime, 1.9f) * 0.88f);
             float leftScore = -leftRisk * 4.4f;
             float rightScore = -rightRisk * 4.4f;
 
+            Vector3 predictedKeeperPosition = goalkeeper.Position;
             if (hasGoalkeeper)
             {
+                Vector3 keeperDisplacement = Vector3.ClampMagnitude(
+                    goalkeeper.Velocity * estimatedShotTime, 3.2f);
+                predictedKeeperPosition += keeperDisplacement;
+                predictedKeeperPosition.x = Mathf.Clamp(
+                    predictedKeeperPosition.x, -4.1f, 4.1f);
+                predictedKeeperPosition.z = Mathf.Clamp(
+                    predictedKeeperPosition.z, goalCenter.z - direction * 2.6f,
+                    goalCenter.z + direction * 0.7f);
+
                 leftScore += Mathf.Min(
-                    FlatDistance(leftTarget, goalkeeper.Position), 7f) * 1.35f;
+                    FlatDistance(leftTarget, predictedKeeperPosition), 7f) * 1.55f;
                 rightScore += Mathf.Min(
-                    FlatDistance(rightTarget, goalkeeper.Position), 7f) * 1.35f;
+                    FlatDistance(rightTarget, predictedKeeperPosition), 7f) * 1.55f;
             }
 
-            // Prefer a target across the keeper when the keeper is already
-            // shading one side, but do not ignore a blocked shooting lane.
+            // Aim across the keeper's predicted movement, not only his current
+            // position. This avoids repeatedly shooting into the keeper's set stance.
             if (hasGoalkeeper)
             {
-                if (goalkeeper.Position.x < -0.65f)
-                    rightScore += 2.2f;
-                else if (goalkeeper.Position.x > 0.65f)
-                    leftScore += 2.2f;
+                if (predictedKeeperPosition.x < -0.55f)
+                    rightScore += 2.8f;
+                else if (predictedKeeperPosition.x > 0.55f)
+                    leftScore += 2.8f;
             }
 
             targetQuality = Mathf.Max(leftScore, rightScore);
