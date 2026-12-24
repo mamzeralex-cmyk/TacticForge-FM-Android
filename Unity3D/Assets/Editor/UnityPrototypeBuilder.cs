@@ -45,9 +45,9 @@ namespace TacticForge.Unity3D.Editor
                 if (!switched)
                     throw new System.Exception("Unity could not switch the active build target to Android.");
 
-                // Avoid the Vulkan path on older Mali-G76 Android drivers. The current
-                // prototype uses compact Built-in Render Pipeline lit surface shaders
-                // and is validated against OpenGL ES 3 as the deterministic mobile backend.
+                // Avoid the Vulkan path on older Mali-G76 Android drivers. Player and
+                // stadium surfaces use compact Built-in lit shaders; the pitch uses a
+                // direct-color mobile fragment shader. Validate on OpenGL ES 3.
                 PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
                 PlayerSettings.SetGraphicsAPIs(
                     BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });

@@ -228,19 +228,35 @@ lit_shader = LIT_SHADER.read_text(encoding="utf-8")
 grass_shader = GRASS_SHADER.read_text(encoding="utf-8")
 require('#pragma surface surf Standard fullforwardshadows addshadow' in lit_shader and
         "SurfaceOutputStandard" in lit_shader and
-        '#pragma surface surf Standard fullforwardshadows' in grass_shader,
-        "stadium and player materials use real directional lighting and receive/cast shadow passes")
-require("valueNoise(input.worldPos.xz * 2.7)" in grass_shader and
+        "#pragma vertex vert" in grass_shader and
+        "#pragma fragment frag" in grass_shader and
+        '#pragma surface surf Standard fullforwardshadows' not in grass_shader,
+        "stadium and player materials remain lit while the pitch uses a mobile-safe explicit-color shader")
+require("valueNoise(input.worldPos.xz * 1.65)" in grass_shader and
         "input.worldPos.z + 52.5" in grass_shader and
-        "_StripeStrength" in grass_shader and "_GrainStrength" in grass_shader,
-        "pitch grass has world-space mowing bands and subtle procedural turf grain")
+        "_StripeStrength" in grass_shader and "_GrainStrength" in grass_shader and
+        'Fallback "Unlit/Color"' in grass_shader and
+        "return fixed4(saturate(grassColor), _Color.a);" in grass_shader,
+        "pitch grass has visible world-space mowing bands, procedural grain and a direct green fragment output")
 material_factory = source.split("private Material MakeMaterial(Color color)", 1)[1].split(
     "private GameObject MakePrimitive(", 1
 )[0]
 require('Resources.Load<Shader>("TF3D_LitColor")' in material_factory and
         'Resources.Load<Shader>("TF3D_Grass")' in material_factory and
-        "MakeGrassMaterial(new Color(0.065f, 0.37f, 0.145f))" in source,
-        "player, equipment and stadium use lit materials; pitch uses its dedicated grass material")
+        "MakeGrassMaterial(new Color(0.055f, 0.31f, 0.075f, 1f))" in source and
+        'material.SetColor("_Color", color);' in material_factory and
+        'material.SetFloat("_StripeStrength", 0.13f);' in material_factory and
+        'material.SetFloat("_GrainStrength", 0.22f);' in material_factory,
+        "pitch uses a directly configured rich-green material with stronger mowing contrast")
+pitch_validation = source.split(
+    "private void ValidatePitchMaterial(GameObject pitchBase)", 1
+)[1].split("private void CreateCornerFlag", 1)[0]
+require("renderer.sharedMaterial.shader.name != \"TacticForge/Grass\"" in pitch_validation and
+        'HasProperty("_Color")' in pitch_validation and
+        "configuredGrass.g < 0.25f" in pitch_validation and
+        "ValidatePitchMaterial(pitchBase);" in source,
+        "runtime pitch validation rejects a missing, wrong or washed-out grass material")
+
 lighting = source.split("private void BuildLighting()", 1)[1].split(
     "private void BuildBroadcastCamera()", 1
 )[0]

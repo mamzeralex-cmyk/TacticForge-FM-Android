@@ -844,7 +844,7 @@ namespace TacticForge.Unity3D
 
         private void CreateMaterials()
         {
-            grassMaterial = MakeGrassMaterial(new Color(0.065f, 0.37f, 0.145f));
+            grassMaterial = MakeGrassMaterial(new Color(0.055f, 0.31f, 0.075f, 1f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
             homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
             awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
@@ -953,11 +953,11 @@ namespace TacticForge.Unity3D
                     "Resources/TF3D_Grass.shader is missing or unsupported.");
 
             Material material = new Material(shader);
+            material.SetColor("_Color", color);
             material.color = color;
             material.SetFloat("_BandLength", 8.75f);
-            material.SetFloat("_StripeStrength", 0.075f);
-            material.SetFloat("_GrainStrength", 0.14f);
-            material.SetFloat("_Smoothness", 0.08f);
+            material.SetFloat("_StripeStrength", 0.13f);
+            material.SetFloat("_GrainStrength", 0.22f);
             material.enableInstancing = true;
             return material;
         }
@@ -1363,8 +1363,10 @@ namespace TacticForge.Unity3D
 
         private void BuildPitch()
         {
-            MakePrimitive(PrimitiveType.Plane, "105 x 68 metre pitch base", Vector3.zero,
+            GameObject pitchBase = MakePrimitive(
+                PrimitiveType.Plane, "105 x 68 metre pitch base", Vector3.zero,
                 new Vector3(PitchWidth / 10f, 1f, PitchLength / 10f), grassMaterial);
+            ValidatePitchMaterial(pitchBase);
 
             // One thin physical surface matches the visible pitch and keeps the
             // dynamic ball from falling through the procedural Plane.
@@ -1418,6 +1420,35 @@ namespace TacticForge.Unity3D
             // All field markings are emitted as one upward-facing ground mesh.
             // This avoids per-segment cube rotations and prevents missing arc halves.
             FinalizePitchMarkings();
+        }
+
+        private void ValidatePitchMaterial(GameObject pitchBase)
+        {
+            if (pitchBase == null)
+                throw new System.InvalidOperationException("Pitch base was not created.");
+
+            Renderer pitchRenderer = pitchBase.GetComponent<Renderer>();
+            if (pitchRenderer == null || pitchRenderer.sharedMaterial == null ||
+                pitchRenderer.sharedMaterial.shader == null ||
+                pitchRenderer.sharedMaterial.shader.name != "TacticForge/Grass" ||
+                !pitchRenderer.sharedMaterial.HasProperty("_Color"))
+            {
+                throw new System.InvalidOperationException(
+                    "Pitch renderer is not using the packaged TacticForge/Grass material.");
+            }
+
+            Color configuredGrass = pitchRenderer.sharedMaterial.GetColor("_Color");
+            if (configuredGrass.g < 0.25f ||
+                configuredGrass.g <= configuredGrass.r * 2f ||
+                configuredGrass.g <= configuredGrass.b * 1.5f)
+            {
+                throw new System.InvalidOperationException(
+                    "Pitch grass color is not green enough: " + configuredGrass + ".");
+            }
+
+            Debug.Log("[TF3D][PITCH] Green turf material confirmed; color=" +
+                configuredGrass + ", shader=" + pitchRenderer.sharedMaterial.shader.name +
+                ", mowing bands=8.75m.");
         }
 
         private void CreateCornerFlag(float xSign, float zSign)
