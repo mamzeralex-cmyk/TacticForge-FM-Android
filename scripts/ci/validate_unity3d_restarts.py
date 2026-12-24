@@ -1837,7 +1837,7 @@ require(predicted_lane_risk(0.2, 1.4) > predicted_lane_risk(1.0, 0.2) and
 # 13. Coordinated defending and physical ball-winning.
 defensive_plan = source.split(
     "private PrototypeTeamTacticalPlan BuildTeamTacticalPlan(", 1
-)[1].split("\\n            int ballSide =", 1)[0]
+)[1].split("int ballSide =", 1)[0]
 defensive_decision = engine.split(
     "private static PrototypeFootballDecision DecideDefending(", 1
 )[1].split("private static Vector3 DefensiveShapeTarget(", 1)[0]
