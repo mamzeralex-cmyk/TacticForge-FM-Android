@@ -6984,10 +6984,19 @@ namespace TacticForge.Unity3D
                 knockDirection = -challenger.FacingDirection;
             knockDirection.Normalize();
 
-            carrier.ApplyTackleImpact(knockDirection, impactSpeed);
-            if (challengeType == PrototypeChallengeType.ShoulderDuel)
-                challenger.ApplyTackleImpact(-knockDirection,
-                    Mathf.Clamp(impactSpeed * 0.56f, 0.7f, 2.8f));
+            if (bodyContact)
+            {
+                float carrierImpactScale =
+                    challengeType == PrototypeChallengeType.SlideTackle ? 1f :
+                    challengeType == PrototypeChallengeType.ShoulderDuel ? 0.72f :
+                    challengeType == PrototypeChallengeType.StandingBlock ? 0.42f : 0.28f;
+                carrier.ApplyTackleImpact(
+                    knockDirection, impactSpeed * carrierImpactScale);
+
+                if (challengeType == PrototypeChallengeType.ShoulderDuel)
+                    challenger.ApplyTackleImpact(-knockDirection,
+                        Mathf.Clamp(impactSpeed * 0.42f, 0.6f, 2.2f));
+            }
 
             SetBallKinematic(false);
             Vector3 ballEscape = Vector3.zero;
@@ -8593,6 +8602,13 @@ namespace TacticForge.Unity3D
             SetBallKinematic(true);
             Vector3 initialBallPosition = BallPositionFor(shooter);
             SetBallPosition(initialBallPosition);
+            PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition);
+            float shotFootQuality = shotFoot == shooter.PreferredFoot
+                ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
+            float shotPlantQuality = 1f - Mathf.InverseLerp(
+                0.04f, 0.22f, shooter.SupportFootSlip);
+            float shotStrikeQuality = shotFootQuality *
+                Mathf.Lerp(0.72f, 1f, shotPlantQuality);
 
             PrototypeDecisionPlayer shooterRatings = BuildDecisionPlayer(shooter);
             PrototypeFootballerAgent defendingKeeper =
@@ -8608,7 +8624,8 @@ namespace TacticForge.Unity3D
                     ? -Mathf.Sign(keeperLateral) * 2.4f
                     : (shooter.transform.position.x >= 0f ? -2.35f : 2.35f);
             float aimError = Mathf.Lerp(1.05f, 0.24f, shootingQuality) *
-                Mathf.Lerp(1.15f, 0.82f, composureQuality);
+                Mathf.Lerp(1.15f, 0.82f, composureQuality) *
+                Mathf.Lerp(1f, 1.30f, 1f - shotStrikeQuality);
             float shotX = Mathf.Clamp(
                 preferredShotX + Random.Range(-aimError, aimError), -3.25f, 3.25f);
 
@@ -8640,7 +8657,6 @@ namespace TacticForge.Unity3D
 
             shooter.SetTarget(shooter.transform.position);
             shooter.PrepareForKick(target - shooter.transform.position);
-            PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition);
             string shotFootLabel = shotFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
             Vector3 start = initialBallPosition;
@@ -8670,7 +8686,8 @@ namespace TacticForge.Unity3D
             CaptureOffsideSnapshot(shooter.IsHome, shooter);
             float shotDistance = Vector3.Distance(start, target);
             float shotPowerSpeed = Mathf.Lerp(19f, 29f, shootingQuality) *
-                Mathf.Lerp(0.92f, 1.06f, composureQuality);
+                Mathf.Lerp(0.92f, 1.06f, composureQuality) *
+                Mathf.Lerp(0.84f, 1f, shotStrikeQuality);
             float flightTime = Mathf.Clamp(
                 shotDistance / shotPowerSpeed, 0.28f, 1.20f);
 
@@ -8699,7 +8716,7 @@ namespace TacticForge.Unity3D
             ballBody.linearVelocity = initialVelocity;
             ApplyBootStrikeSpin(
                 shotFoot, target - start, initialVelocity.magnitude,
-                shooter.ShootingRating / 100f, true);
+                shooter.ShootingRating / 100f * shotStrikeQuality, true);
             lastActionLabel = (penaltyKick ? "PENALTY — " :
                 shotLabel == "SHOT" ? "SHOT — " : shotLabel + " — ") +
                 shotFootLabel;
@@ -9170,6 +9187,12 @@ namespace TacticForge.Unity3D
             PrototypeFootSide passFoot = passer.SelectKickFoot(ball.position);
             string passFootLabel = passFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
+            float passFootQuality = passFoot == passer.PreferredFoot
+                ? 1f : Mathf.Clamp01(passer.WeakFootQuality / 100f);
+            float passPlantQuality = 1f - Mathf.InverseLerp(
+                0.04f, 0.22f, passer.SupportFootSlip);
+            float passStrikeQuality = passFootQuality *
+                Mathf.Lerp(0.72f, 1f, passPlantQuality);
             Vector3 startPosition = BallPositionFor(passer);
             SetBallPosition(startPosition);
             bool passKickStarted = passer.BeginKick(
@@ -9223,7 +9246,8 @@ namespace TacticForge.Unity3D
                 basePassSpeed = 14.2f;
 
             float passSpeed = basePassSpeed *
-                Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f);
+                Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f) *
+                Mathf.Lerp(0.84f, 1f, passStrikeQuality);
             float passFlightTime;
             Vector3 passDirection = horizontalPass.sqrMagnitude > 0.001f
                 ? horizontalPass.normalized : Vector3.forward * direction;
@@ -9255,7 +9279,8 @@ namespace TacticForge.Unity3D
                     Mathf.Clamp01((distance - 8f) / 24f) * 0.75f;
                 desiredArrivalSpeed -= receiverControl * 0.15f;
                 desiredArrivalSpeed = Mathf.Clamp(
-                    desiredArrivalSpeed, 4.0f, 8.2f);
+                    desiredArrivalSpeed * Mathf.Lerp(0.88f, 1f, passStrikeQuality),
+                    3.6f, 8.2f);
 
                 launchVelocity = SolveGroundPassVelocity(
                     startPosition, endPosition, desiredArrivalSpeed, 16.5f);
@@ -9275,7 +9300,7 @@ namespace TacticForge.Unity3D
             if (loftedPass)
                 ApplyBootStrikeSpin(
                     passFoot, passDirection, launchVelocity.magnitude,
-                    passer.PassingRating / 100f, false);
+                    passer.PassingRating / 100f * passStrikeQuality, false);
             else
                 ApplyRollingSpin(launchVelocity, 0.08f);
 
@@ -10479,7 +10504,7 @@ namespace TacticForge.Unity3D
                     ForceMode.Impulse);
             }
 
-            float fallThreshold = Mathf.Lerp(3.9f, 6.2f,
+            float fallThreshold = Mathf.Lerp(4.7f, 6.8f,
                 (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
             EvaluateContactInjury(impact);
             if (impact >= fallThreshold)
@@ -10496,18 +10521,23 @@ namespace TacticForge.Unity3D
             if (other == null || other == this)
                 return;
 
-            float impactSpeed = collision.relativeVelocity.magnitude;
-            if (impactSpeed < 1.4f)
+            if (collision.contactCount <= 0)
                 return;
 
-            float rawStagger = Mathf.Clamp01((impactSpeed - 1.4f) / 7.0f);
-            float balanceResistance = Mathf.Lerp(1.15f, 0.58f, balanceRating / 100f);
+            Vector3 collisionNormal = collision.GetContact(0).normal;
+            float impactSpeed = Vector3.Project(
+                collision.relativeVelocity, collisionNormal).magnitude;
+            if (impactSpeed < 1.65f)
+                return;
+
+            float rawStagger = Mathf.Clamp01((impactSpeed - 1.65f) / 8.0f);
+            float balanceResistance = Mathf.Lerp(1.10f, 0.58f, balanceRating / 100f);
             contactStagger = Mathf.Max(contactStagger,
                 Mathf.Clamp01(rawStagger * balanceResistance));
 
-            // Stronger impacts can take a player off balance. Balance and strength
-            // raise the fall threshold; light shoulder contact only staggers the motor.
-            float fallThreshold = Mathf.Lerp(3.9f, 6.2f,
+            // A glancing/tangential brush should not produce a fall. Only a
+            // substantial normal impact can override balance and take a player down.
+            float fallThreshold = Mathf.Lerp(5.25f, 7.35f,
                 (balanceRating * 0.65f + strengthRating * 0.35f) / 100f);
             EvaluateContactInjury(impactSpeed);
             if (impactSpeed >= fallThreshold && !controlledFallActive &&
@@ -11178,7 +11208,7 @@ namespace TacticForge.Unity3D
                 (agilityRating * 0.52f + balanceRating * 0.48f) / 100f);
             float plantStability = 1f - Mathf.InverseLerp(
                 0.045f, 0.20f, supportFootSlip);
-            float turnRate = Mathf.Lerp(112f, 228f, agilityRating / 100f) *
+            float turnRate = Mathf.Lerp(100f, 188f, agilityRating / 100f) *
                 Mathf.Lerp(0.78f, 1.08f, tractionQuality) *
                 Mathf.Lerp(0.68f, 1f, plantStability);
             if (currentSpeed > 0.12f && desiredDirection.sqrMagnitude > 0.001f)
@@ -11186,7 +11216,7 @@ namespace TacticForge.Unity3D
                 float turnAngle = Vector3.Angle(
                     currentVelocity.normalized, desiredDirection);
                 float hardCut = Mathf.InverseLerp(55f, 165f, turnAngle);
-                desiredSpeed *= Mathf.Lerp(1f, 0.42f, hardCut);
+                desiredSpeed *= Mathf.Lerp(1f, 0.36f, hardCut);
             }
 
             // Contacts briefly reduce motor authority. The Rigidbody solver still

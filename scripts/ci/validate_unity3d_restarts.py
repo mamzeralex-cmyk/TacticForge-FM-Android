@@ -1151,6 +1151,19 @@ require("carrierResistance" in physical_duel and
         "dangerousSlide" in source and
         "AwardDisciplinaryCard(" in source,
         "duel outcome depends on both players, fatigue, injury and dangerous-contact discipline")
+tackle_impact_block = physical_duel.split(
+    "float carrierImpactScale =", 1
+)[1].split("SetBallKinematic(false);", 1)[0]
+require("if (bodyContact)" in physical_duel and
+        "carrierImpactScale" in tackle_impact_block and
+        "PrototypeChallengeType.SlideTackle ? 1f" in tackle_impact_block and
+        "impactSpeed * 0.42f" in tackle_impact_block,
+        "only verified body contact transfers player impact; poke/standing tackles cannot automatically knock the carrier down")
+require("collision.contactCount <= 0" in collision_impact and
+        "Vector3.Project(" in collision_impact and
+        "collisionNormal" in collision_impact and
+        "Mathf.Lerp(5.25f, 7.35f" in collision_impact,
+        "glancing player collisions use normal impact speed and higher fall thresholds")
 require("SolveTwoBoneLeg(" in agent_source and
         "challengeBallWorldPosition" in agent_source and
         "UpdateChallengeAnimation(deltaTime);" in agent_source and
@@ -1225,6 +1238,27 @@ require("BuildBenchRosters();" in source and
 require(source.count("TryMakeAutomaticSubstitutions();") >= 4 and
         "SUBSTITUTION — " in source,
         "automatic replacements are considered at match stoppages")
+
+# 7. Ball strikes reflect the player's foot and plant quality.
+shot_execution = source.split(
+    "private IEnumerator AttemptShot(", 1
+)[1].split("private IEnumerator PlayNextPass(", 1)[0]
+pass_execution = source.split(
+    "private IEnumerator PlayNextPass(", 1
+)[1].split("private IEnumerator", 1)[0]
+require("shotFootQuality" in shot_execution and
+        "shotPlantQuality" in shot_execution and
+        "shotStrikeQuality" in shot_execution and
+        "Mathf.Lerp(1f, 1.30f, 1f - shotStrikeQuality)" in shot_execution and
+        "Mathf.Lerp(0.84f, 1f, shotStrikeQuality)" in shot_execution,
+        "shot accuracy and power reflect weak-foot quality and planted-foot stability")
+require("passFootQuality" in pass_execution and
+        "passPlantQuality" in pass_execution and
+        "passStrikeQuality" in pass_execution and
+        "Mathf.Lerp(0.88f, 1f, passStrikeQuality)" in pass_execution and
+        "SolveGroundPassVelocity(" in pass_execution and
+        "SolveBallLaunchVelocity(" in pass_execution,
+        "ground/lofted pass power and spin reflect foot quality while retaining physical flight solvers")
 
 # 7. Animation is tied to the physical events rather than decorative triggers.
 require("UpdateChallengeAnimation(deltaTime);" in agent_source and
@@ -1399,6 +1433,9 @@ require("Quaternion.Slerp(" in turn_update and
         "recoverySwingPhase" in turn_update and
         "pivotStepLocal" in turn_update,
         "planted foot stays locked while the opposite leg takes a recovery step through a local-space body pivot")
+require("Mathf.Lerp(100f, 188f, agilityRating / 100f)" in turn_fixed_update and
+        "Mathf.Lerp(1f, 0.36f, hardCut)" in turn_fixed_update,
+        "velocity steering is bounded and high-angle cuts brake harder before changing direction")
 require("desiredSpeed = Mathf.Min(desiredSpeed, plantTurnSpeedCap);" in turn_fixed_update and
         "turnPivotPending" in turn_fixed_update and
         "GetTurnPivotEntrySpeed()" in turn_fixed_update and
