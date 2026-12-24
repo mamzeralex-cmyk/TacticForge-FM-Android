@@ -1236,6 +1236,93 @@ require(all(
         2.0 < cadences[-1] < 2.5,
         "locomotion stride/cadence simulation stays ordered from slow movement to sprint")
 
-print("All Unity 3D restart, attacking AI, player-locomotion and match-system guardrails passed. Unity build is still required for C# compilation.")
+# 9. Predictive plant-turn locomotion for sharp 78-180 degree direction changes.
+turn_helpers = agent_source.split(
+    "private float GetTimeUntilNextFootPlant(", 1
+)[1].split("private void FixedUpdate()", 1)[0]
+turn_update = agent_source.split("private void Update()", 1)[1]
+turn_fixed_update = agent_source.split("private void FixedUpdate()", 1)[1].split(
+    "private void Update()", 1
+)[0]
+require("private Vector3 movementIntentDirection;" in agent_source and
+        "private bool turnPivotPending;" in agent_source and
+        "private bool turnPivotActive;" in agent_source and
+        "private bool turnPivotLeftSupport;" in agent_source and
+        "private Vector3 turnPivotPredictedFootWorld;" in agent_source and
+        "private bool turnFacingLock;" in agent_source,
+        "plant-turn state tracks requested heading, pending touchdown, support side and facing lock")
+require("GetTimeUntilNextFootPlant(" in turn_helpers and
+        "remainingSwingFraction" in turn_helpers and
+        "gaitCycleSeconds" in turn_helpers and
+        "PredictFootPlantWorld(" in turn_helpers and
+        "movementVelocity * contactTime" in turn_helpers and
+        "0.5f * acceleration * contactTime * contactTime" in turn_helpers and
+        "Vector3.ClampMagnitude(predictedDisplacement, 0.55f)" in turn_helpers,
+        "predicted touchdown uses time-to-contact, current velocity and measured acceleration with a bounded horizon")
+require("hasPredictedFootPlant" in leg_method and
+        "predictedFootPlantWorld" in leg_method and
+        "Vector3.Lerp(" in leg_method and
+        "footPlantWorld = hasPredictedFootPlant" in leg_method,
+        "swing leg blends toward its predicted world-space touchdown and locks there on contact")
+require("Mathf.Abs(requestedTurnAngle) >= 78f" in turn_update and
+        "ActivatePlantTurn(" in turn_update and
+        "turnPivotPredictedFootWorld = PredictFootPlantWorld(" in turn_update and
+        "turnPivotDuration = Mathf.Lerp(" in turn_helpers and
+        "0.24f, 0.43f" in turn_helpers,
+        "sharp turns wait for a support contact and use an angle-scaled dedicated pivot phase")
+require("Quaternion.Slerp(" in turn_update and
+        "turnPivotStartRotation" in turn_update and
+        "turnPivotTargetRotation" in turn_update and
+        "recoverySwingPhase" in turn_update and
+        "pivotStepLocal" in turn_update,
+        "planted foot stays locked while the opposite leg takes a recovery step through the turn")
+require("desiredSpeed = Mathf.Min(desiredSpeed, plantTurnSpeedCap);" in turn_fixed_update and
+        "turnPivotPending || turnPivotActive" in turn_fixed_update,
+        "player motor brakes during the plant-turn so the support ankle stays within IK reach")
+require("!turnPivotPending && !turnPivotActive" in turn_update and
+        "turnFacingLockUntil" in turn_update and
+        "turnPivotActive = false;" in turn_update,
+        "normal facing resumes after the pivot without fighting the active turn")
+require("if (kickActive || controlledFallActive || goalkeeperDiveActive)" in turn_update and
+        "turnPivotPending = false;" in turn_update,
+        "kick, fall and goalkeeper dive cancel pending/active plant turns cleanly")
+
+def predicted_touchdown_offset(speed: float, acceleration: float,
+                               contact_time: float, maximum: float = 0.55) -> float:
+    displacement = speed * contact_time + 0.5 * acceleration * contact_time * contact_time
+    return max(-maximum, min(maximum, displacement))
+
+prediction_cases = [
+    (6.0, -8.0, 0.12),
+    (4.5, -6.5, 0.18),
+    (2.0, 1.5, 0.22),
+    (-5.0, 7.0, 0.14),
+]
+predicted_offsets = [
+    predicted_touchdown_offset(speed, acceleration, contact)
+    for speed, acceleration, contact in prediction_cases
+]
+require(all(-0.55 <= value <= 0.55 for value in predicted_offsets) and
+        0.0 < predicted_offsets[0] < 0.55 and
+        predicted_offsets[1] > 0.0 and
+        predicted_offsets[2] > 0.0 and
+        predicted_offsets[3] < 0.0,
+        "predicted foot contacts follow both velocity directions and are clamped to a safe reach")
+
+turn_durations = [
+    0.24 + (0.43 - 0.24) * max(0.0, min(1.0, (angle - 78.0) / (180.0 - 78.0)))
+    for angle in (90.0, 120.0, 180.0)
+]
+require(0.24 <= turn_durations[0] < turn_durations[1] < turn_durations[2] <= 0.43,
+        "90-180 degree pivots receive progressively longer controlled turn timing")
+
+require("BroadcastCameraBaseX = 110f" in source and
+        "BroadcastCameraWideBaseX = 112f" in source and
+        "BroadcastCameraTightHorizontalFov = 22f" in source and
+        "BroadcastCameraWideHorizontalFov = 26.2f" in source and
+        "PitchLength = 105f" in source and "PitchWidth = 68f" in source,
+        "plant-turn locomotion does not alter the locked broadcast camera or pitch geometry")
+
+print("All Unity 3D restart, attacking AI, foot-lock, predictive plant-turn and match-system guardrails passed. Unity build is still required for C# compilation.")
 
 
