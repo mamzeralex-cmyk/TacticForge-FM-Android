@@ -209,9 +209,11 @@ require("StopAllCoroutines();" in source and "shotInProgress = false;" in source
 require("taker.BeginThrowInPose(aimDirection, 0.72f);" in source and
         "FindNearestThrowInReceiver(team, taker, restartPosition)" in source and
         "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in source and
-        "throwDistance / 8.8f" in source and
+        "throwDistance / 15f" in source and
+        "0.65f, 1.20f" in source and
+        "launch, 18f" in source and
         "ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;" in source,
-        "throw-in uses a two-arm pose and targets the nearest teammate's current position")
+        "throw-in uses a two-arm pose and a drag-corrected flight envelope for short and long outlets")
 require("SetRestartTarget(takerPosition);" in source,
         "restart taker can approach touchline and corner positions")
 
@@ -228,8 +230,10 @@ require("candidate.Role == PrototypePlayerRole.Goalkeeper" in throw_receiver and
 require("FindNearestThrowInReceiver(team, taker, restartPosition)" in out_restart_execution and
         "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in out_restart_execution and
         "throwReceiver.CurrentVelocity * 0.18f" not in out_restart_execution and
-        "throwReceiver.SetTarget(receiverPosition);" in out_restart_execution,
-        "throw-in delivery aims to the nearest receiver's current position, not a forward run point")
+        "throwReceiver.SetTarget(receiverPosition);" not in out_restart_execution and
+        "intendedReceiver = restartType == OutOfPlayRestartType.ThrowIn" in out_restart_execution and
+        "throwDistance / 15f" in out_restart_execution,
+        "throw-in retains its selected receiver through the live flight and targets that player's current position")
 
 ground_solver = source.split(
     "private Vector3 SolveGroundPassVelocity(", 1
@@ -247,6 +251,96 @@ require("SolveGroundPassVelocity(" in play_pass_section and
         "desiredArrivalSpeed" in play_pass_section and
         "passFlightTime = distance /" in play_pass_section,
         "ground passes use distance-specific launch speed and a predicted arrival time")
+
+contact_distance = source.split(
+    "private float BallControlDistance(", 1
+)[1].split("private bool IsBallWithinReceivingControlRange(", 1)[0]
+contact_range = source.split(
+    "private bool IsBallWithinReceivingControlRange(", 1
+)[1].split("private void UpdateTacticalMovement()", 1)[0]
+require("GetFootBallContactPosition(PrototypeFootSide.Left)" in contact_distance and
+        "GetFootBallContactPosition(PrototypeFootSide.Right)" in contact_distance and
+        "upperBodyControlPoint" in contact_distance,
+        "receiver contact is measured at the actual boot points or upper-body control point")
+require("0.58f" in contact_range and "0.82f" in contact_range and
+        "ballPosition.y > 2.10f" in contact_range,
+        "receiver control is limited to a tight foot/chest contact envelope")
+require(play_pass_section.count(
+            "IsBallWithinReceivingControlRange(receiver, ball.position)") >= 2 and
+        "receiver.transform.position + Vector3.up * 0.75f" not in play_pass_section and
+        "receiverDistance <= 1.35f" not in play_pass_section and
+        "finalReceiverDistance <= 1.75f" not in play_pass_section,
+        "passes cannot grant possession from a 1.35-1.75m proximity snap")
+
+loose_recovery = source.split(
+    "private void UpdateLooseBallRecovery()", 1
+)[1].split("private IEnumerator AttemptShot(", 1)[0]
+team_targets = source.split(
+    "private void UpdateTeamTacticalTargets(", 1
+)[1].split("private Vector3 CalculateImmediatePlayerSeparation(", 1)[0]
+require("PredictLooseBallLandingPoint(ballVelocity)" in loose_recovery and
+        "reservedReceiver" in loose_recovery and
+        "reservedReceiver.IsHome" in loose_recovery and
+        "BallControlDistance(winner, ball.position)" in loose_recovery,
+        "loose-ball recovery predicts the landing point and preserves the throw-in receiver while opponents contest")
+require("if (looseBall && player == intendedReceiver)" in team_targets,
+        "generic tactical movement cannot overwrite the reserved throw-in receiver's run")
+
+def predict_dragged_ball_position(start, initial_velocity, duration):
+    position = [float(value) for value in start]
+    velocity = [float(value) for value in initial_velocity]
+    steps = max(24, min(180, math.ceil(duration / 0.015)))
+    step = duration / steps
+    drag_scale = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
+    for _ in range(steps):
+        speed = math.sqrt(sum(value * value for value in velocity))
+        acceleration = [0.0, -9.81, 0.0]
+        if speed > 0.05:
+            for axis in range(3):
+                acceleration[axis] -= (
+                    velocity[axis] / speed * drag_scale * speed * speed
+                )
+        for axis in range(3):
+            velocity[axis] += acceleration[axis] * step
+            position[axis] += velocity[axis] * step
+    return position
+
+def solve_throw_for_test(distance):
+    start = (0.0, 2.02, 0.0)
+    target = (distance, 0.92, 0.0)
+    flight_time = max(0.65, min(1.20, distance / 15.0))
+    velocity = [
+        (target[axis] - start[axis] -
+         [0.0, -9.81, 0.0][axis] * 0.5 * flight_time * flight_time) /
+        flight_time
+        for axis in range(3)
+    ]
+    for _ in range(8):
+        predicted = predict_dragged_ball_position(start, velocity, flight_time)
+        error = [target[axis] - predicted[axis] for axis in range(3)]
+        if sum(value * value for value in error) < 0.0225:
+            break
+        velocity = [
+            velocity[axis] + error[axis] / flight_time * 1.12
+            for axis in range(3)
+        ]
+        speed = math.sqrt(sum(value * value for value in velocity))
+        if speed > 18.0:
+            velocity = [value / speed * 18.0 for value in velocity]
+    samples = [
+        predict_dragged_ball_position(start, velocity, flight_time * step / 80.0)[1]
+        for step in range(81)
+    ]
+    predicted = predict_dragged_ball_position(start, velocity, flight_time)
+    miss = math.dist(predicted, target)
+    launch_speed = math.sqrt(sum(value * value for value in velocity))
+    return miss, launch_speed, max(samples)
+
+for throw_distance in (3.0, 5.0, 8.0, 10.0, 12.0, 15.0, 18.0):
+    miss, launch_speed, apex = solve_throw_for_test(throw_distance)
+    require(miss <= 0.16 and launch_speed <= 18.01 and apex > 2.05,
+            "throw-in drag simulation reaches the receiver with a real arc at " +
+            str(int(throw_distance)) + "m")
 
 engine = (ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeFootballerDecisionEngine.cs").read_text(
     encoding="utf-8")
