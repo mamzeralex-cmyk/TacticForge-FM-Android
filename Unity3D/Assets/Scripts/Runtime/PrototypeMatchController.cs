@@ -3135,8 +3135,10 @@ namespace TacticForge.Unity3D
                     "Central-pitch player screen-height calibration is invalid: " +
                     referencePixelHeight);
 
+            float targetPlayerHeightPixels = Mathf.Max(1f, Screen.height) *
+                PrototypeFootballerAgent.TargetPlayerHeightScreenFraction;
             sharedPlayerVisualScale = Mathf.Clamp(
-                PrototypeFootballerAgent.TargetPlayerHeightPixels / referencePixelHeight,
+                targetPlayerHeightPixels / referencePixelHeight,
                 PrototypeFootballerAgent.MinPlayerVisualScale,
                 PrototypeFootballerAgent.MaxPlayerVisualScale);
 
@@ -3154,8 +3156,9 @@ namespace TacticForge.Unity3D
                 "#" + referencePlayer.ShirtNumber.ToString("00") +
                 ", unscaled reference height=" + referencePixelHeight.ToString("F1") +
                 "px, target=" +
-                PrototypeFootballerAgent.TargetPlayerHeightPixels.ToString("0") +
-                "px. Runtime per-player scaling is disabled.");
+                targetPlayerHeightPixels.ToString("0") + "px (" +
+                (PrototypeFootballerAgent.TargetPlayerHeightScreenFraction * 100f).ToString("0.0") +
+                "% of screen height). Runtime per-player scaling is disabled.");
         }
 
         private static void SelectScaleReference(
@@ -3378,7 +3381,9 @@ namespace TacticForge.Unity3D
                     playersFullyOnScreen++;
 
                 float pixelHeight = player.GetProjectedHeightPixels(broadcastCameraComponent);
-                if (pixelHeight < PrototypeFootballerAgent.MinimumReadablePlayerHeightPixels)
+                float minimumReadableHeightPixels = Mathf.Max(1f, Screen.height) *
+                    PrototypeFootballerAgent.MinimumReadablePlayerHeightScreenFraction;
+                if (pixelHeight < minimumReadableHeightPixels)
                     playersBelowReadableHeight++;
                 if (pixelHeight > 0f)
                 {
@@ -8918,8 +8923,8 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        public const float TargetPlayerHeightPixels = 40f;
-        public const float MinimumReadablePlayerHeightPixels = 34f;
+        public const float TargetPlayerHeightScreenFraction = 0.055f;
+        public const float MinimumReadablePlayerHeightScreenFraction = 0.047f;
         public const float MinPlayerVisualScale = 0.65f;
         public const float MaxPlayerVisualScale = 3.0f;
 
