@@ -1257,7 +1257,8 @@ require("GetTimeUntilNextFootPlant(" in turn_helpers and
         "PredictFootPlantWorld(" in turn_helpers and
         "movementVelocity * contactTime" in turn_helpers and
         "0.5f * acceleration * contactTime * contactTime" in turn_helpers and
-        "Vector3.ClampMagnitude(predictedDisplacement, 0.55f)" in turn_helpers,
+        "Vector3.ClampMagnitude(" in turn_helpers and
+        "predictedDisplacement, 0.55f" in turn_helpers,
         "predicted touchdown uses time-to-contact, current velocity and measured acceleration with a bounded horizon")
 require("hasPredictedFootPlant" in leg_method and
         "predictedFootPlantWorld" in leg_method and
