@@ -1987,7 +1987,8 @@ double_sided_quad = source.split(
 require("int frontStart = vertices.Count" in double_sided_quad and
         "int backStart = vertices.Count" in double_sided_quad and
         double_sided_quad.count("vertices.Add(a);") == 2 and
-        "RecalculateNormals" not in double_sided_quad,
+        double_sided_quad.count("vertices.Add(d);") == 2 and
+        "backStart + 3" in double_sided_quad,
         "two-sided kit and lace mesh faces duplicate vertices so backface normals cannot cancel")
 
 
