@@ -324,6 +324,10 @@ out_restart_execution = source.split(
 )[1].split("private PrototypeFootballerAgent FindBestAerialContestant(", 1)[0]
 require("candidate.Role == PrototypePlayerRole.Goalkeeper" in throw_receiver and
         "distance < bestDistance" in throw_receiver and
+        "minimumDistance = 3.5f" in throw_receiver and
+        "includeGoalkeeper == 0 ? 22f : 36f" in throw_receiver and
+        "distance < minimumDistance" in throw_receiver and
+        "candidate == taker" in throw_receiver and
         "for (int includeGoalkeeper = 0; includeGoalkeeper <= 1; includeGoalkeeper++)" in throw_receiver,
         "throw-in recipient is the nearest active outfield teammate, with keeper-only fallback")
 require("FindNearestThrowInReceiver(team, taker, restartPosition)" in out_restart_execution and
@@ -974,6 +978,22 @@ require("headingRating = AttributeVariation(heading, seed, 43);" in agent_source
         "UpdateAerialAnimation(deltaTime);" in agent_source,
         "heading and jumping attributes drive an animated aerial contact")
 
+
+throw_aerial_contest = source.split(
+    "private bool TryResolveAerialDuel()", 1
+)[1].split("private void UpdateLooseBallRecovery()", 1)[0]
+aerial_contestants = source.split(
+    "private PrototypeFootballerAgent FindBestAerialContestant(", 1
+)[1].split("private Vector3 PredictLooseBallLandingPoint(", 1)[0]
+require("reservedThrowReceiver" in throw_aerial_contest and
+        "reserveHomeReceiver" in throw_aerial_contest and
+        "reserveAwayReceiver" in throw_aerial_contest and
+        "reserveHomeReceiver ? reservedThrowReceiver : null" in throw_aerial_contest and
+        "reserveAwayReceiver ? reservedThrowReceiver : null" in throw_aerial_contest and
+        "restrictToRequiredReceiver" in aerial_contestants and
+        "player != requiredReceiver" in aerial_contestants,
+        "a throw-in taker cannot win their own high throw; only the assigned receiver contests for that team")
+
 # 3. Goalkeeper distribution.
 keeper_punt = source.split(
     "private IEnumerator ExecuteGoalkeeperPunt(", 1
@@ -1032,6 +1052,26 @@ require("PrepareCornerRoutine(" in source and
         "FindBestCornerRunner(" in source and
         "FindBestRestartOutlet(" in source,
         "set pieces coordinate runners, short outlets and counterattack protection")
+
+
+corner_prepare = source.split(
+    "private void PrepareCornerRoutine(", 1
+)[1].split("private int PositionPlayersForOutOfPlayRestart(", 1)[0]
+corner_runner = source.split(
+    "private void SetCornerRunner(", 1
+)[1].split("private PrototypeCornerRoutine SelectCornerRoutine(", 1)[0]
+corner_delivery = source.split(
+    "private IEnumerator ExecuteOutOfPlayRestart(", 1
+)[1].split("private PrototypeFootballerAgent FindBestAerialContestant(", 1)[0]
+team_replanning = source.split(
+    "private void UpdateTeamTacticalTargets(", 1
+)[1].split("private PrototypeTeamTacticalPlan GetCachedTeamTacticalPlan(", 1)[0]
+require("cornerRoutineLockedPlayers.Clear();" in corner_prepare and
+        "cornerRoutineLockedPlayers.Add(runner);" in corner_runner and
+        "cornerRoutineLockUntil = Time.time + 3.2f;" in corner_delivery and
+        "cornerRoutineLockedPlayers.Contains(player)" in team_replanning and
+        "Time.time < cornerRoutineLockUntil" in team_replanning,
+        "corner near/far/central/cutback runners keep their assigned lanes through the delivery instead of being overwritten by open-play AI")
 
 # 6. Workload, injury and substitutions.
 injury_method = agent_source.split(
