@@ -251,7 +251,7 @@ require('Resources.Load<Shader>("TF3D_LitColor")' in material_factory and
 pitch_validation = source.split(
     "private void ValidatePitchMaterial(GameObject pitchBase)", 1
 )[1].split("private void CreateCornerFlag", 1)[0]
-require("renderer.sharedMaterial.shader.name != \"TacticForge/Grass\"" in pitch_validation and
+require("pitchRenderer.sharedMaterial.shader.name != \"TacticForge/Grass\"" in pitch_validation and
         'HasProperty("_Color")' in pitch_validation and
         "configuredGrass.g < 0.25f" in pitch_validation and
         "ValidatePitchMaterial(pitchBase);" in source,
