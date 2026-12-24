@@ -393,7 +393,7 @@ namespace TacticForge.Unity3D
                     Vector3 position = player.HomePosition;
                     position.y = 0f;
                     position.x = Mathf.Clamp(
-                        position.x, -PitchHalfWidth + 1.5f, PitchHalfWidth - 1.5f);
+                        position.x, -(PitchWidth * 0.5f) + 1.5f, (PitchWidth * 0.5f) - 1.5f);
 
                     if (player == taker)
                     {
