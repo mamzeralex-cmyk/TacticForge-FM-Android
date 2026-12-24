@@ -747,9 +747,11 @@ challenge = source.split("private void TryResolveBallCarrierChallenge()", 1)[1].
 require(challenge.find("if (!bootContact && !bodyContact)") <
         challenge.find("TryAwardChallengeFoul(") <
         challenge.find("PrototypeDecisionPlayer defenderData = BuildDecisionPlayer(challenger);") and
-        "toeToBallDistance <= 0.42f" in challenge and
+        "PrototypeFootballerAgent.ChallengeToeContactDistance + 0.06f" in challenge and
+        "GetKickBallContactPosition(" in challenge and
+        "UpdateChallengeBallTarget(liveBallTarget)" in challenge and
         "!challenger.ChallengeContactTriggered" in challenge,
-        "duel outcome requires the timed contact marker, measured boot/body contact, then foul and tackle grading")
+        "duel outcome requires live ball tracking, style-specific boot contact and measured contact before foul/tackle grading")
 require("private bool IsInsidePenaltyAreaForDefendingTeam(" in source and
         "GoalLineZ - 11f" in source,
         "fouls inside the defending penalty area are converted to penalty kicks")
