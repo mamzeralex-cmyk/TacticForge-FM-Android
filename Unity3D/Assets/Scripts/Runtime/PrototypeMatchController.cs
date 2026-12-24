@@ -237,6 +237,7 @@ namespace TacticForge.Unity3D
         private int awaySubstitutionsUsed;
         private const int MaximumSubstitutionsPerTeam = 5;
         private const float TacticalDecisionInterval = 0.25f;
+        private const float TackleEvaluationInterval = 0.06f;
         private static readonly float[] MatchSpeedMultipliers =
             { 1f, 1.5f, 2f, 3f };
         private static readonly string[] MatchSpeedLabels =
@@ -5172,6 +5173,8 @@ namespace TacticForge.Unity3D
             plan.AttackPattern = PrototypeAttackPattern.Direct;
             plan.CoverShadowThreatId = -1;
             plan.CoverShadowTarget = ballPosition;
+            plan.DefensiveBalancerId = -1;
+            plan.DefensiveBalancerTarget = ballPosition;
             plan.WidthInstruction = Mathf.Clamp01(attackWidthInstruction);
             plan.DirectnessInstruction = Mathf.Clamp01(attackDirectnessInstruction);
             plan.TempoInstruction = Mathf.Clamp01(attackTempoInstruction);
@@ -5198,9 +5201,22 @@ namespace TacticForge.Unity3D
                         continue;
 
                     float arrival = EstimateDecisionArrivalTime(defender, predictedBall);
-                    if (arrival < fastestArrival)
+                    float pressReadiness =
+                        defender.Tackling * 0.0018f +
+                        defender.Decisions * 0.0010f +
+                        defender.Positioning * 0.0009f +
+                        defender.Acceleration * 0.0007f +
+                        defender.Pace * 0.0006f;
+                    float roleBias =
+                        defender.Role == PrototypePlayerRole.DefensiveMidfielder ? -0.12f :
+                        defender.Role == PrototypePlayerRole.CentralMidfielder ? -0.05f :
+                        defender.Role == PrototypePlayerRole.CentreBack ? -0.03f :
+                        defender.Role == PrototypePlayerRole.Striker ? 0.10f :
+                        defender.Role == PrototypePlayerRole.Winger ? 0.06f : 0f;
+                    float selectionCost = arrival + roleBias - pressReadiness;
+                    if (selectionCost < fastestArrival)
                     {
-                        fastestArrival = arrival;
+                        fastestArrival = selectionCost;
                         plan.PrimaryPresserId = defender.PlayerId;
                     }
                 }
@@ -5283,6 +5299,45 @@ namespace TacticForge.Unity3D
 
                 plan.CoverShadowTarget = Vector3.ClampMagnitude(
                     shadowTarget, 100f);
+
+                // The third defender balances the press triangle 5-8 metres
+                // behind the ball, protecting the central lane and far-side switch.
+                float balanceDepth = Mathf.Clamp(
+                    FlatDistance(ballPosition, ownGoal) * 0.16f, 5f, 8f);
+                Vector3 balancerTarget = ballPosition -
+                    Vector3.forward * (direction * balanceDepth);
+                balancerTarget.x = Mathf.Clamp(ballPosition.x * 0.30f, -9f, 9f);
+                balancerTarget.z = Mathf.Clamp(balancerTarget.z, -49f, 49f);
+
+                float bestBalancerCost = float.MaxValue;
+                for (int i = 0; i < team.Length; i++)
+                {
+                    PrototypeDecisionPlayer defender = team[i];
+                    if (defender.IsGoalkeeper ||
+                        defender.PlayerId == plan.PrimaryPresserId ||
+                        defender.PlayerId == plan.CoverShadowId)
+                        continue;
+
+                    float roleBias =
+                        defender.Role == PrototypePlayerRole.CentreBack ? -0.24f :
+                        defender.Role == PrototypePlayerRole.DefensiveMidfielder ? -0.18f :
+                        defender.Role == PrototypePlayerRole.FullBack ? -0.08f :
+                        defender.Role == PrototypePlayerRole.CentralMidfielder ? -0.04f :
+                        defender.Role == PrototypePlayerRole.Winger ? 0.16f : 0.22f;
+                    float decisionBonus =
+                        defender.Positioning * 0.0012f +
+                        defender.Decisions * 0.0008f;
+                    float arrival = EstimateDecisionArrivalTime(
+                        defender, balancerTarget);
+                    float selectionCost = arrival + roleBias - decisionBonus;
+                    if (selectionCost < bestBalancerCost)
+                    {
+                        bestBalancerCost = selectionCost;
+                        plan.DefensiveBalancerId = defender.PlayerId;
+                    }
+                }
+
+                plan.DefensiveBalancerTarget = balancerTarget;
                 return plan;
             }
 
@@ -6751,7 +6806,7 @@ namespace TacticForge.Unity3D
                 deadBallRestartInProgress || Time.time < nextTackleEvaluationTime)
                 return;
 
-            nextTackleEvaluationTime = Time.time + 0.16f;
+            nextTackleEvaluationTime = Time.time + TackleEvaluationInterval;
             PrototypeFootballerAgent carrier = ballOwner;
             if (carrier.IsFallen || carrier.IsInjured && carrier.InjurySeverity > 0.90f)
                 return;
@@ -6791,12 +6846,14 @@ namespace TacticForge.Unity3D
                 Vector3 toCarrier = carrier.transform.position - candidate.transform.position;
                 toCarrier.y = 0f;
                 float distanceToCarrier = toCarrier.magnitude;
-                if (distanceToCarrier > 1.48f || distanceToCarrier < 0.04f)
+                if (distanceToCarrier > 1.85f || distanceToCarrier < 0.04f)
                     continue;
 
                 Vector3 toBall = ball.position - candidate.transform.position;
                 toBall.y = 0f;
                 float distanceToBall = toBall.magnitude;
+                if (distanceToBall > 1.65f)
+                    continue;
                 Vector3 towardBall = toBall.sqrMagnitude > 0.001f
                     ? toBall.normalized : toCarrier.normalized;
                 Vector3 relativeVelocity = candidate.CurrentVelocity - carrier.CurrentVelocity;
@@ -6820,15 +6877,16 @@ namespace TacticForge.Unity3D
                 float injuryPenalty = candidate.IsInjured
                     ? candidate.InjurySeverity * 16f : 0f;
                 float candidateScore =
-                    candidate.TacklingRating * 0.30f +
-                    candidate.DecisionMakingRating * 0.18f +
-                    candidate.AgilityRating * 0.13f +
-                    candidate.BalanceRating * 0.12f +
-                    candidate.StrengthRating * 0.12f +
-                    candidate.PositioningRating * 0.10f +
-                    Mathf.Clamp(closingSpeed, 0f, 6f) * 2.4f -
-                    distanceToBall * 13f -
-                    approachAngle * 0.055f -
+                    candidate.TacklingRating * 0.34f +
+                    candidate.DecisionMakingRating * 0.17f +
+                    candidate.AgilityRating * 0.12f +
+                    candidate.BalanceRating * 0.11f +
+                    candidate.StrengthRating * 0.11f +
+                    candidate.PositioningRating * 0.11f +
+                    candidate.PaceRating * 0.04f +
+                    Mathf.Clamp(closingSpeed, 0f, 6f) * 2.2f -
+                    distanceToBall * 12f -
+                    approachAngle * 0.050f -
                     fatiguePenalty - injuryPenalty;
 
                 if (candidateScore > bestCandidateScore)
@@ -6839,26 +6897,27 @@ namespace TacticForge.Unity3D
                     chosenFromBehind = fromBehind;
                     chosenBallExposed = ballExposed;
 
-                    if (distanceToBall <= 0.62f &&
-                        sideOn > 0.48f && closingSpeed >= 1.0f)
+                    if (distanceToBall <= 0.72f &&
+                        sideOn > 0.45f && closingSpeed >= 0.65f)
                     {
                         chosenType = PrototypeChallengeType.ShoulderDuel;
                     }
-                    else if (closingSpeed >= 3.8f &&
-                        distanceToBall > 0.62f && distanceToBall <= 1.08f &&
-                        fromBehind < 0.82f &&
-                        candidate.BalanceRating >= 56f &&
+                    else if (closingSpeed >= 4.2f &&
+                        distanceToBall > 0.70f && distanceToBall <= 1.22f &&
+                        fromBehind < 0.72f &&
+                        candidate.TacklingRating >= 52f &&
+                        candidate.BalanceRating >= 55f &&
                         candidate.StaminaCondition > 0.55f)
                     {
                         chosenType = PrototypeChallengeType.SlideTackle;
                     }
-                    else if (ballExposed && distanceToBall <= 0.88f &&
-                        approachAngle <= 72f && fromBehind < 0.48f)
+                    else if (ballExposed && distanceToBall <= 1.02f &&
+                        approachAngle <= 82f && fromBehind < 0.55f)
                     {
                         chosenType = PrototypeChallengeType.PokeTackle;
                     }
-                    else if (distanceToBall <= 0.96f &&
-                        approachAngle <= 58f && fromBehind < 0.30f)
+                    else if (distanceToBall <= 1.05f &&
+                        approachAngle <= 62f && fromBehind < 0.34f)
                     {
                         chosenType = PrototypeChallengeType.StandingBlock;
                     }
@@ -6888,11 +6947,13 @@ namespace TacticForge.Unity3D
             }
 
             float challengeDuration = chosenType == PrototypeChallengeType.SlideTackle
-                ? 0.62f : chosenType == PrototypeChallengeType.ShoulderDuel
-                    ? 0.42f : 0.48f;
+                ? 0.60f : chosenType == PrototypeChallengeType.ShoulderDuel
+                    ? 0.40f : chosenType == PrototypeChallengeType.PokeTackle
+                        ? 0.42f : 0.46f;
             float contactFraction = chosenType == PrototypeChallengeType.SlideTackle
-                ? 0.67f : chosenType == PrototypeChallengeType.ShoulderDuel
-                    ? 0.56f : 0.60f;
+                ? 0.66f : chosenType == PrototypeChallengeType.ShoulderDuel
+                    ? 0.54f : chosenType == PrototypeChallengeType.PokeTackle
+                        ? 0.55f : 0.58f;
 
             challengeResolutionInProgress = true;
             ballCarrierDribbleActive = false;
@@ -6923,6 +6984,64 @@ namespace TacticForge.Unity3D
                 challenger, carrier, chosenType, chosenClosingSpeed,
                 chosenFromBehind, chosenBallExposed,
                 challengeDuration, contactFraction));
+        }
+
+        private Vector3 SelectTackleBallReleaseDirection(
+            PrototypeFootballerAgent challenger,
+            PrototypeFootballerAgent carrier,
+            Vector3 awayFromCarrier,
+            bool cleanWin)
+        {
+            Vector3 attackingForward =
+                Vector3.forward * (challenger.IsHome ? 1f : -1f);
+            Vector3 lateral = Vector3.Cross(Vector3.up, attackingForward);
+            awayFromCarrier.y = 0f;
+            if (awayFromCarrier.sqrMagnitude < 0.001f)
+                awayFromCarrier = attackingForward;
+            awayFromCarrier.Normalize();
+
+            List<PrototypeFootballerAgent> opposingTeam =
+                challenger.IsHome ? awayTeam : homeTeam;
+            Vector3[] directions =
+            {
+                attackingForward,
+                (attackingForward + awayFromCarrier).normalized,
+                (attackingForward + lateral * 0.82f).normalized,
+                (attackingForward - lateral * 0.82f).normalized,
+                awayFromCarrier,
+                (awayFromCarrier + lateral * 0.70f).normalized,
+                (awayFromCarrier - lateral * 0.70f).normalized
+            };
+
+            Vector3 bestDirection = attackingForward;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < directions.Length; i++)
+            {
+                Vector3 direction = directions[i];
+                Vector3 projectedPoint = ball.position + direction * 4.2f;
+                float opponentSpace = Mathf.Min(
+                    NearestOpponentDistance(opposingTeam, projectedPoint), 10f);
+                float forwardProgress = Vector3.Dot(direction, attackingForward);
+                float escapeQuality = Vector3.Dot(direction, awayFromCarrier);
+                float boundaryPenalty =
+                    Mathf.Max(0f, Mathf.Abs(projectedPoint.x) - 31.5f) * 1.1f +
+                    Mathf.Max(0f, Mathf.Abs(projectedPoint.z) - 51.0f) * 1.4f;
+                float score = opponentSpace * 0.28f +
+                    forwardProgress * 1.75f +
+                    escapeQuality * 0.75f -
+                    boundaryPenalty;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestDirection = direction;
+                }
+            }
+
+            float tacticalReleaseWeight = cleanWin ? 0.68f : 0.38f;
+            Vector3 releaseDirection = Vector3.Lerp(
+                awayFromCarrier, bestDirection, tacticalReleaseWeight);
+            return releaseDirection.sqrMagnitude > 0.001f
+                ? releaseDirection.normalized : bestDirection;
         }
 
         private IEnumerator ResolvePhysicalChallenge(
@@ -6975,7 +7094,7 @@ namespace TacticForge.Unity3D
                 if (challenger != null)
                     challenger.CancelChallengeAction();
                 challengeResolutionInProgress = false;
-                nextTackleEvaluationTime = Time.time + 0.22f;
+                nextTackleEvaluationTime = Time.time + 0.08f;
                 yield break;
             }
 
@@ -7077,10 +7196,17 @@ namespace TacticForge.Unity3D
             float injuryPenalty = challenger.IsInjured
                 ? challenger.InjurySeverity * 14f : 0f;
             challengeQuality -= fatiguePenalty + injuryPenalty;
+            float techniqueOutcomeBonus =
+                challengeType == PrototypeChallengeType.PokeTackle ? 0.025f :
+                challengeType == PrototypeChallengeType.StandingBlock ? 0.015f :
+                challengeType == PrototypeChallengeType.SlideTackle ? -0.015f :
+                challengeType == PrototypeChallengeType.ShoulderDuel ? -0.055f : 0f;
+            float measuredBallContactBonus = defenderPlayedBallFirst ? 0.04f : -0.02f;
             float cleanWinChance = Mathf.Clamp(
-                0.31f + (challengeQuality - carrierResistance) * 0.0058f,
+                0.33f + (challengeQuality - carrierResistance) * 0.0060f +
+                techniqueOutcomeBonus + measuredBallContactBonus,
                 0.08f, challengeType == PrototypeChallengeType.ShoulderDuel
-                    ? 0.30f : 0.64f);
+                    ? 0.34f : 0.72f);
 
             float impactSpeed = Mathf.Clamp(
                 1.1f + closingSpeed * 0.36f +
@@ -7115,23 +7241,14 @@ namespace TacticForge.Unity3D
             }
 
             SetBallKinematic(false);
-            Vector3 ballEscape = Vector3.zero;
-            if (challengeType == PrototypeChallengeType.PokeTackle ||
-                challengeType == PrototypeChallengeType.SlideTackle ||
-                challengeType == PrototypeChallengeType.StandingBlock)
-            {
-                ballEscape = (ball.position - challenger.transform.position);
-                ballEscape.y = 0f;
-            }
-            else
-            {
-                ballEscape = ball.position - carrier.transform.position;
-                ballEscape.y = 0f;
-            }
-
+            Vector3 ballEscape = ball.position - carrier.transform.position;
+            ballEscape.y = 0f;
             if (ballEscape.sqrMagnitude < 0.001f)
-                ballEscape = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+                ballEscape = Vector3.forward * (challenger.IsHome ? 1f : -1f);
             ballEscape.Normalize();
+            if (challengeType != PrototypeChallengeType.ShoulderDuel)
+                ballEscape = SelectTackleBallReleaseDirection(
+                    challenger, carrier, ballEscape, cleanWin);
 
             float ballImpulseSpeed = cleanWin
                 ? Mathf.Lerp(2.2f, 4.8f, cleanWinChance)
