@@ -95,10 +95,12 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
         "all starters and substitutes share one kickoff-calibrated scale; per-player resizing is removed")
-require("new Vector3(190.4f, 112.2f, 0f)" in source and
+require("private const float BroadcastCameraBaseX = 190.4f;" in source and
+        "private const float BroadcastCameraBaseY = 112.2f;" in source and
+        "BroadcastCameraBaseX, BroadcastCameraBaseY, 0f" in source and
         "const float horizontalFieldOfView = 40.2f;" in source and
         "MinimumReadablePlayerHeightPixels = 34f" in source,
-        "slightly wider broadcast framing and player-height diagnostics are configured")
+        "long-lens broadcast base constants and player-height diagnostics are configured")
 
 def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: float = 2.16,
                      pan_z: float = 0.0):
