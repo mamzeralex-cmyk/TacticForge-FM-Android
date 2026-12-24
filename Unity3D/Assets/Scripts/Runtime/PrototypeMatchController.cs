@@ -2044,40 +2044,40 @@ namespace TacticForge.Unity3D
             // scaled capsule. Wider shoulders taper naturally into the waist.
             MakeLoftPart("Anatomical torso", "Shirt and Torso",
                 new Vector3(0f, 0f, 0f), shirt, bodyLeanPivot, 20,
-                new BodyProfileRing(-0.04f, 0.19f, 0.12f, 0f),
-                new BodyProfileRing(0.02f, 0.24f, 0.145f, 0.005f),
-                new BodyProfileRing(0.14f, 0.265f, 0.155f, 0.005f),
-                new BodyProfileRing(0.34f, 0.285f, 0.17f, 0.008f),
-                new BodyProfileRing(0.54f, 0.345f, 0.185f, 0.008f),
-                new BodyProfileRing(0.68f, 0.355f, 0.17f, 0.005f),
-                new BodyProfileRing(0.77f, 0.255f, 0.135f, 0f),
-                new BodyProfileRing(0.82f, 0.145f, 0.105f, 0f));
+                new BodyProfileRing(-0.04f, 0.16f, 0.105f, 0f),
+                new BodyProfileRing(0.02f, 0.19f, 0.12f, 0.005f),
+                new BodyProfileRing(0.14f, 0.205f, 0.13f, 0.005f),
+                new BodyProfileRing(0.34f, 0.22f, 0.145f, 0.008f),
+                new BodyProfileRing(0.54f, 0.245f, 0.16f, 0.008f),
+                new BodyProfileRing(0.68f, 0.25f, 0.15f, 0.005f),
+                new BodyProfileRing(0.77f, 0.20f, 0.12f, 0f),
+                new BodyProfileRing(0.82f, 0.12f, 0.09f, 0f));
 
             MakeLoftPart("Neck", "Neck", new Vector3(0f, 0.80f, 0f),
                 playerSkin, bodyLeanPivot, 16,
-                new BodyProfileRing(0f, 0.075f, 0.074f, 0f),
-                new BodyProfileRing(0.08f, 0.082f, 0.078f, 0f),
-                new BodyProfileRing(0.18f, 0.070f, 0.068f, 0f));
+                new BodyProfileRing(0f, 0.055f, 0.055f, 0f),
+                new BodyProfileRing(0.08f, 0.061f, 0.060f, 0f),
+                new BodyProfileRing(0.18f, 0.052f, 0.052f, 0f));
 
             GameObject head = MakePrimitive(PrimitiveType.Sphere, "Head",
-                Vector3.zero, new Vector3(0.355f, 0.425f, 0.345f), playerSkin, bodyLeanPivot);
-            head.transform.localPosition = new Vector3(0f, 1.075f, 0.015f);
+                Vector3.zero, new Vector3(0.255f, 0.305f, 0.255f), playerSkin, bodyLeanPivot);
+            head.transform.localPosition = new Vector3(0f, 1.085f, 0.015f);
             MakePrimitive(PrimitiveType.Sphere, "Left Ear",
-                Vector3.zero, new Vector3(0.075f, 0.12f, 0.07f), playerSkin, bodyLeanPivot)
-                .transform.localPosition = new Vector3(-0.185f, 1.075f, 0.005f);
+                Vector3.zero, new Vector3(0.052f, 0.085f, 0.052f), playerSkin, bodyLeanPivot)
+                .transform.localPosition = new Vector3(-0.132f, 1.085f, 0.005f);
             MakePrimitive(PrimitiveType.Sphere, "Right Ear",
-                Vector3.zero, new Vector3(0.075f, 0.12f, 0.07f), playerSkin, bodyLeanPivot)
-                .transform.localPosition = new Vector3(0.185f, 1.075f, 0.005f);
+                Vector3.zero, new Vector3(0.052f, 0.085f, 0.052f), playerSkin, bodyLeanPivot)
+                .transform.localPosition = new Vector3(0.132f, 1.085f, 0.005f);
 
             // Hair cap and short fringe create a more natural head silhouette.
             GameObject hair = MakePrimitive(PrimitiveType.Sphere, "Hair",
-                Vector3.zero, new Vector3(0.365f, 0.16f, 0.35f), playerHair, bodyLeanPivot);
-            hair.transform.localPosition = new Vector3(0f, 1.315f, -0.025f);
-            MakeLoftPart("Hair fringe", "Hair Fringe", new Vector3(0f, 1.205f, 0.30f),
+                Vector3.zero, new Vector3(0.265f, 0.12f, 0.26f), playerHair, bodyLeanPivot);
+            hair.transform.localPosition = new Vector3(0f, 1.255f, -0.025f);
+            MakeLoftPart("Hair fringe", "Hair Fringe", new Vector3(0f, 1.185f, 0.225f),
                 playerHair, bodyLeanPivot, 14,
-                new BodyProfileRing(-0.025f, 0.22f, 0.055f, 0f),
-                new BodyProfileRing(0.015f, 0.19f, 0.05f, 0f),
-                new BodyProfileRing(0.055f, 0.11f, 0.035f, 0f));
+                new BodyProfileRing(-0.025f, 0.16f, 0.045f, 0f),
+                new BodyProfileRing(0.015f, 0.14f, 0.04f, 0f),
+                new BodyProfileRing(0.055f, 0.085f, 0.03f, 0f));
 
             // Rounded shorts give a clear waist and upper-leg transition.
             MakeLoftPart("Football shorts", "Football Shorts",
@@ -2090,43 +2090,43 @@ namespace TacticForge.Unity3D
             // Arms are shaped as tapered upper-arm and forearm forms. Different
             // shared skin/hair palettes add subtle player-to-player variation.
             Transform leftArmPivot = CreatePivot(bodyLeanPivot, "Left Arm Pivot",
-                new Vector3(-0.35f, 0.63f, 0f));
+                new Vector3(-0.285f, 0.63f, 0f));
             leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -14f);
             MakeLoftPart("Sleeve", "Left Sleeve", new Vector3(-0.02f, -0.10f, 0f),
                 shirt, leftArmPivot, 14,
-                new BodyProfileRing(-0.28f, 0.075f, 0.085f, 0f),
-                new BodyProfileRing(-0.18f, 0.105f, 0.105f, 0f),
-                new BodyProfileRing(-0.02f, 0.12f, 0.12f, 0f),
-                new BodyProfileRing(0.14f, 0.105f, 0.105f, 0f),
-                new BodyProfileRing(0.20f, 0.085f, 0.09f, 0f));
+                new BodyProfileRing(-0.28f, 0.062f, 0.07f, 0f),
+                new BodyProfileRing(-0.18f, 0.082f, 0.082f, 0f),
+                new BodyProfileRing(-0.02f, 0.092f, 0.092f, 0f),
+                new BodyProfileRing(0.14f, 0.082f, 0.082f, 0f),
+                new BodyProfileRing(0.20f, 0.065f, 0.07f, 0f));
             MakeLoftPart("Forearm", "Left Forearm", new Vector3(-0.06f, -0.38f, 0.015f),
                 playerSkin, leftArmPivot, 14,
-                new BodyProfileRing(-0.22f, 0.055f, 0.06f, 0f),
-                new BodyProfileRing(-0.12f, 0.073f, 0.075f, 0f),
-                new BodyProfileRing(0.05f, 0.082f, 0.082f, 0f),
-                new BodyProfileRing(0.22f, 0.095f, 0.095f, 0f));
+                new BodyProfileRing(-0.22f, 0.045f, 0.05f, 0f),
+                new BodyProfileRing(-0.12f, 0.058f, 0.06f, 0f),
+                new BodyProfileRing(0.05f, 0.066f, 0.066f, 0f),
+                new BodyProfileRing(0.22f, 0.075f, 0.075f, 0f));
             GameObject leftHand = MakePrimitive(PrimitiveType.Sphere, "Left Hand",
-                Vector3.zero, new Vector3(0.105f, 0.12f, 0.075f), playerSkin, leftArmPivot);
+                Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, leftArmPivot);
             leftHand.transform.localPosition = new Vector3(-0.09f, -0.59f, 0.025f);
 
             Transform rightArmPivot = CreatePivot(bodyLeanPivot, "Right Arm Pivot",
-                new Vector3(0.35f, 0.63f, 0f));
+                new Vector3(0.285f, 0.63f, 0f));
             rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 14f);
             MakeLoftPart("Sleeve", "Right Sleeve", new Vector3(0.02f, -0.10f, 0f),
                 shirt, rightArmPivot, 14,
-                new BodyProfileRing(-0.28f, 0.075f, 0.085f, 0f),
-                new BodyProfileRing(-0.18f, 0.105f, 0.105f, 0f),
-                new BodyProfileRing(-0.02f, 0.12f, 0.12f, 0f),
-                new BodyProfileRing(0.14f, 0.105f, 0.105f, 0f),
-                new BodyProfileRing(0.20f, 0.085f, 0.09f, 0f));
+                new BodyProfileRing(-0.28f, 0.062f, 0.07f, 0f),
+                new BodyProfileRing(-0.18f, 0.082f, 0.082f, 0f),
+                new BodyProfileRing(-0.02f, 0.092f, 0.092f, 0f),
+                new BodyProfileRing(0.14f, 0.082f, 0.082f, 0f),
+                new BodyProfileRing(0.20f, 0.065f, 0.07f, 0f));
             MakeLoftPart("Forearm", "Right Forearm", new Vector3(0.06f, -0.38f, 0.015f),
                 playerSkin, rightArmPivot, 14,
-                new BodyProfileRing(-0.22f, 0.055f, 0.06f, 0f),
-                new BodyProfileRing(-0.12f, 0.073f, 0.075f, 0f),
-                new BodyProfileRing(0.05f, 0.082f, 0.082f, 0f),
-                new BodyProfileRing(0.22f, 0.095f, 0.095f, 0f));
+                new BodyProfileRing(-0.22f, 0.045f, 0.05f, 0f),
+                new BodyProfileRing(-0.12f, 0.058f, 0.06f, 0f),
+                new BodyProfileRing(0.05f, 0.066f, 0.066f, 0f),
+                new BodyProfileRing(0.22f, 0.075f, 0.075f, 0f));
             GameObject rightHand = MakePrimitive(PrimitiveType.Sphere, "Right Hand",
-                Vector3.zero, new Vector3(0.105f, 0.12f, 0.075f), playerSkin, rightArmPivot);
+                Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, rightArmPivot);
             rightHand.transform.localPosition = new Vector3(0.09f, -0.59f, 0.025f);
 
             // Each leg keeps its existing hip/knee/ankle pivots for the current
@@ -2147,16 +2147,16 @@ namespace TacticForge.Unity3D
 
             MakeLoftPart("Thigh", "Left Thigh", new Vector3(0f, -0.14f, 0f),
                 shortsMaterial, leftLeg, 14,
-                new BodyProfileRing(-0.28f, 0.085f, 0.105f, 0f),
-                new BodyProfileRing(-0.16f, 0.105f, 0.12f, 0f),
-                new BodyProfileRing(0.04f, 0.115f, 0.12f, 0f),
-                new BodyProfileRing(0.22f, 0.12f, 0.12f, 0f));
+                new BodyProfileRing(-0.28f, 0.072f, 0.09f, 0f),
+                new BodyProfileRing(-0.16f, 0.088f, 0.10f, 0f),
+                new BodyProfileRing(0.04f, 0.098f, 0.105f, 0f),
+                new BodyProfileRing(0.22f, 0.102f, 0.105f, 0f));
             MakeLoftPart("Sock and lower leg", "Left Lower Leg", new Vector3(0f, -0.10f, 0f),
                 lineMaterial, leftKnee, 14,
-                new BodyProfileRing(-0.28f, 0.06f, 0.075f, 0f),
-                new BodyProfileRing(-0.12f, 0.075f, 0.085f, 0f),
-                new BodyProfileRing(0.08f, 0.09f, 0.095f, 0f),
-                new BodyProfileRing(0.22f, 0.095f, 0.10f, 0f));
+                new BodyProfileRing(-0.28f, 0.052f, 0.064f, 0f),
+                new BodyProfileRing(-0.12f, 0.063f, 0.072f, 0f),
+                new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
+                new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
             GameObject leftBoot = MakePrimitive(PrimitiveType.Sphere, "Left Boot",
                 Vector3.zero, new Vector3(0.145f, 0.07f, 0.25f), darkMaterial, leftAnkle);
             leftBoot.transform.localPosition = new Vector3(0f, 0.07f, 0.12f);
@@ -2166,16 +2166,16 @@ namespace TacticForge.Unity3D
 
             MakeLoftPart("Thigh", "Right Thigh", new Vector3(0f, -0.14f, 0f),
                 shortsMaterial, rightLeg, 14,
-                new BodyProfileRing(-0.28f, 0.085f, 0.105f, 0f),
-                new BodyProfileRing(-0.16f, 0.105f, 0.12f, 0f),
-                new BodyProfileRing(0.04f, 0.115f, 0.12f, 0f),
-                new BodyProfileRing(0.22f, 0.12f, 0.12f, 0f));
+                new BodyProfileRing(-0.28f, 0.072f, 0.09f, 0f),
+                new BodyProfileRing(-0.16f, 0.088f, 0.10f, 0f),
+                new BodyProfileRing(0.04f, 0.098f, 0.105f, 0f),
+                new BodyProfileRing(0.22f, 0.102f, 0.105f, 0f));
             MakeLoftPart("Sock and lower leg", "Right Lower Leg", new Vector3(0f, -0.10f, 0f),
                 lineMaterial, rightKnee, 14,
-                new BodyProfileRing(-0.28f, 0.06f, 0.075f, 0f),
-                new BodyProfileRing(-0.12f, 0.075f, 0.085f, 0f),
-                new BodyProfileRing(0.08f, 0.09f, 0.095f, 0f),
-                new BodyProfileRing(0.22f, 0.095f, 0.10f, 0f));
+                new BodyProfileRing(-0.28f, 0.052f, 0.064f, 0f),
+                new BodyProfileRing(-0.12f, 0.063f, 0.072f, 0f),
+                new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
+                new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
             GameObject rightBoot = MakePrimitive(PrimitiveType.Sphere, "Right Boot",
                 Vector3.zero, new Vector3(0.145f, 0.07f, 0.25f), darkMaterial, rightAnkle);
             rightBoot.transform.localPosition = new Vector3(0f, 0.07f, 0.12f);
