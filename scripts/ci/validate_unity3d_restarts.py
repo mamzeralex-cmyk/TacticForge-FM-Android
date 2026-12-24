@@ -1242,9 +1242,25 @@ require("SetFacingDirection(direction)" in prepare_kick and
         "RunTurnRate" in kick_alignment and
         "kickElapsed = -EstimateKickAlignmentDelay(facingDirection)" in agent_source,
         "kicker body turns naturally before the swing instead of snapping to target")
+kick_begin = agent_source.split(
+    "public bool BeginKick(", 1
+)[1].split("public void CancelKick(", 1)[0]
 kick_animation = agent_source.split(
     "private void UpdateKickAnimation(", 1
 )[1].split("private void UpdateAerialAnimation(", 1)[0]
+require("strikeTechniqueRating" in kick_animation and
+        "strikeTechniqueQuality" in kick_animation and
+        "personalStrikeSignature" in kick_animation and
+        "activeKickStyle == PrototypeKickStyle.InsideFootPass" in kick_animation and
+        "activeKickStyle == PrototypeKickStyle.DrivenInstep" in kick_animation and
+        "activeKickStyle == PrototypeKickStyle.LoftedInstep" in kick_animation and
+        "activeKickStyle == PrototypeKickStyle.InstepShot" in kick_animation and
+        "backswingPitchLow" in kick_animation and
+        "contactPitchHigh" in kick_animation and
+        "bodyBraceScale" in kick_animation and
+        "supportBackOffset" in kick_begin and
+        "supportLateralOffset" in kick_begin,
+        "passes, driven balls, lofted deliveries and shots have different swing, plant and follow-through profiles, modulated by player technique")
 require("kickContactPositionError <= KickToeContactDistance" in kick_animation and
         "KickContactMaximumWait" in kick_animation and
         "Vector3.ClampMagnitude(" in kick_animation and
@@ -1265,6 +1281,9 @@ require("PrototypeKickStyle.InsideFootPass" in source and
         "PrototypeKickStyle.DrivenInstep" in source and
         "PrototypeKickStyle.LoftedInstep" in source and
         "PrototypeKickStyle.InstepShot" in source and
+        "PrototypeKickStyle.OutsideFootTouch" in source and
+        "OutsideFootContactBlend = 0.66f" in source and
+        "contactSide = -contactSide" in source and
         "KickContactNormal(" in agent_source and
         "KickSurfaceOffset(" in agent_source and
         "GetKickBallContactPosition(" in agent_source,
@@ -2032,7 +2051,9 @@ require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
         "ballOnInsideFootSide" in dribble_controller and
+        "ballAheadForInstep" in dribble_controller and
         "PrototypeKickStyle.InsideFootPass" in dribble_controller and
+        "PrototypeKickStyle.OutsideFootTouch" in dribble_controller and
         "PrototypeKickStyle.DrivenInstep" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with a small skill-scaled push instead of a high fixed minimum")
@@ -2071,6 +2092,11 @@ require("backswingLocal" in dribble_animation and
         "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
         "supportLeanSign * 5.2f * supportLoad" in dribble_animation and
         "0.82f - 0.027f * supportLoad" in dribble_animation and
+        "PrototypeKickStyle.OutsideFootTouch" in dribble_animation and
+        "PrototypeKickStyle.DrivenInstep" in dribble_animation and
+        "dribbleTechniqueQuality" in dribble_animation and
+        "personalTouchSignature" in dribble_animation and
+        "backswingPitch" in dribble_animation and
         "!dribbleTouchAnimationActive" in visual_update and
         "dribbleTouchSupportLocked = false" in dribble_animation and
         "dribbleTouchFailed = true" in dribble_animation,
