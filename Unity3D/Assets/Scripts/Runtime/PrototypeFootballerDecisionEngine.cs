@@ -504,6 +504,9 @@ namespace TacticForge.Unity3D
             float pressure = NearestOpponentDistance(context.Opponents, self.Position);
             float goalDistance = FlatDistance(self.Position, context.OpponentGoalPosition);
             float bestScore = float.MinValue;
+            bool clearBoxFinishingChance = false;
+            Vector3 clearBoxShotTarget = context.OpponentGoalPosition;
+            float clearBoxShotConfidence = 0f;
             PrototypeFootballDecision best = CreateDecision(
                 PrototypeFootballAction.ShieldBall, -1, self.Position, 0f, "Protect possession");
 
@@ -581,6 +584,34 @@ namespace TacticForge.Unity3D
                 // through a crowded defensive line.
                 if (shotLaneRisk < 1.0f)
                     shotScore += 8f;
+
+                // The video showed repeated carries inside the box despite an open
+                // route to goal. A clear central box chance is now a finishing action,
+                // not just another score competing with every combination-pass bonus.
+                bool insideBox = forwardToGoal <= 16.5f &&
+                    Mathf.Abs(self.Position.x) <= 20.16f;
+                bool clearCentralLane = goalDistance <= 20.5f &&
+                    Mathf.Abs(self.Position.x) <= 17.0f &&
+                    visibleGoalAngle >= 16f &&
+                    shotLaneRisk <= 2.35f;
+                if (insideBox && clearCentralLane)
+                {
+                    clearBoxFinishingChance = true;
+                    clearBoxShotTarget = selectedShotTarget;
+                    clearBoxShotConfidence = Mathf.Clamp01(
+                        0.80f + Skill(self.Shooting) * 0.0015f +
+                        Skill(self.Composure) * 0.0007f -
+                        shotLaneRisk * 0.035f);
+                    shotScore += Mathf.Lerp(
+                        26f, 38f, Mathf.InverseLerp(20.5f, 7.5f, goalDistance));
+                }
+                else if (goalDistance <= 25f && visibleGoalAngle >= 20f &&
+                    shotLaneRisk <= 1.35f && Skill(self.Shooting) >= 62f)
+                {
+                    // Good long-range shooting opportunities remain available, but
+                    // only when the shooter has the technique and a genuinely clear lane.
+                    shotScore += 22f;
+                }
 
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Shoot, -1,
@@ -860,6 +891,18 @@ namespace TacticForge.Unity3D
             Consider(ref best, ref bestScore,
                 PrototypeFootballAction.ShieldBall, -1, self.Position,
                 shieldScore, "Shield the ball and wait for support");
+
+            if (clearBoxFinishingChance)
+            {
+                // Commit to the high-value shot rather than allowing repeated
+                // dribble/pass scores to suppress every attempt in the penalty area.
+                PrototypeFootballDecision finish = CreateDecision(
+                    PrototypeFootballAction.Shoot, -1, clearBoxShotTarget,
+                    clearBoxShotConfidence,
+                    "Clear central penalty-area chance — finish now");
+                finish.Confidence = clearBoxShotConfidence;
+                return finish;
+            }
 
             best.Confidence = Mathf.Clamp01((bestScore + 10f) / 100f);
             return best;
