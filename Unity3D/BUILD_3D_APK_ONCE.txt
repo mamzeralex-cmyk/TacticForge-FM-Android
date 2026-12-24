@@ -159,3 +159,5 @@ Retry camera build after correcting the validator's lowercase camera transform m
 2026-12-24: CI validator ordering correction: evaluate the receiver-prediction helper assertions only after pass_aim_helper has been extracted. Gameplay source remains unchanged. One controlled Android APK build only.
 
 2026-12-24: CI validator follow-up: match the receiver predictor's targetDistance variable in the action-aware ground-arrival-speed assertion. No gameplay source changes in this retry. One controlled Android APK build only.
+
+2026-12-24: 3D-only defensive AI upgrade: assign distinct first presser, passing-lane cover and central-balancer roles; shorten live tackle evaluation interval to 0.06s; widen the controlled tackle engagement envelope; refine technique/attribute-based duel outcomes; direct clean pokes toward forward open space. Add CI guardrails for the defensive triangle, contact checks and ball-release selection. Preserve camera, scale, pitch, passing and shot physics. One controlled Android APK build.
