@@ -95,18 +95,23 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
         "all starters and substitutes share one kickoff-calibrated scale; per-player resizing is removed")
-require("private const float BroadcastCameraBaseX = 190.4f;" in source and
-        "private const float BroadcastCameraBaseY = 112.2f;" in source and
+require("private const float BroadcastCameraBaseX = 175f;" in source and
+        "private const float BroadcastCameraBaseY = 125f;" in source and
+        "private const float BroadcastCameraMaxPanZ = 6.0f;" in source and
+        "private const float BroadcastCameraMaxFocusX = 3.0f;" in source and
+        "private const float BroadcastCameraFocusXFactor = 0.10f;" in source and
         "BroadcastCameraBaseX, BroadcastCameraBaseY, 0f" in source and
         "const float horizontalFieldOfView = 40.2f;" in source and
         "MinimumReadablePlayerHeightPixels = 34f" in source,
-        "long-lens broadcast base constants and player-height diagnostics are configured")
+        "elevated broadcast camera base pose, safe focus limits and player-height diagnostics are configured")
 
-def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: float = 2.16,
-                     pan_z: float = 0.0):
-    camera = (112.0 * camera_multiplier, 66.0 * camera_multiplier, pan_z)
-    length = math.sqrt(sum(component * component for component in camera))
-    forward = tuple(-component / length for component in camera)
+def pitch_projection(camera_x: float, camera_y: float, horizontal_fov: float,
+                     aspect: float = 2.16, pan_z: float = 0.0, focus_x: float = 0.0):
+    camera = (camera_x, camera_y, pan_z)
+    focus = (focus_x, 0.0, pan_z)
+    forward_delta = tuple(focus[i] - camera[i] for i in range(3))
+    length = math.sqrt(sum(component * component for component in forward_delta))
+    forward = tuple(component / length for component in forward_delta)
     world_up = (0.0, 1.0, 0.0)
 
     def cross(a, b):
@@ -146,45 +151,50 @@ def pitch_projection(camera_multiplier: float, horizontal_fov: float, aspect: fl
     ys = [point[1] for point in projected]
     return (min(xs), max(xs), min(ys), max(ys))
 
-old_bounds = pitch_projection(1.0, 66.0)
-new_bounds = pitch_projection(1.7, 40.2)
+old_bounds = pitch_projection(190.4, 112.2, 40.2)
+new_bounds = pitch_projection(175.0, 125.0, 40.2)
 require(new_bounds[0] > 0.05 and new_bounds[1] < 0.95 and
         new_bounds[2] > 0.05 and new_bounds[3] < 0.95,
-        "long-lens camera keeps all pitch corners safely inside the screen")
+        "elevated TV camera keeps full pitch and both goal frames inside the screen")
 
-for pan_z in (-8.0, 8.0):
-    panned_bounds = pitch_projection(1.7, 40.2, pan_z=pan_z)
-    require(panned_bounds[0] > 0.05 and panned_bounds[1] < 0.95 and
-            panned_bounds[2] > 0.05 and panned_bounds[3] < 0.95,
-            "both goal frames and the full pitch remain visible at maximum camera pan")
+# Verify all four combinations of maximum longitudinal pan and lateral look-focus.
+for pan_z in (-6.0, 6.0):
+    for focus_x in (-3.0, 3.0):
+        panned_bounds = pitch_projection(
+            175.0, 125.0, 40.2, pan_z=pan_z, focus_x=focus_x)
+        require(panned_bounds[0] > 0.05 and panned_bounds[1] < 0.95 and
+                panned_bounds[2] > 0.05 and panned_bounds[3] < 0.95,
+                "both goals, nets and all pitch corners remain visible at dynamic camera extremes")
 
 camera_tracking = source.split("private void UpdateBroadcastCameraTracking()", 1)[1].split(
     "private void CreateMaterials()", 1
 )[0]
-require("Mathf.SmoothDamp(" in camera_tracking and
+require(camera_tracking.count("Mathf.SmoothDamp(") >= 2 and
         "BroadcastCameraMaxPanZ" in camera_tracking and
         "BroadcastCameraFollowFactor" in camera_tracking and
+        "BroadcastCameraMaxFocusX" in camera_tracking and
+        "BroadcastCameraFocusXFactor" in camera_tracking and
         "BroadcastCameraBaseX, BroadcastCameraBaseY, 0f) + panOffset" in camera_tracking and
-        "broadcastCamera.LookAt(panOffset);" in camera_tracking and
+        "broadcastCamera.LookAt(new Vector3(" in camera_tracking and
+        "broadcastCameraFocusX, 0f, broadcastCameraPanZ" in camera_tracking and
         "ApplyBroadcastCameraFraming();" in camera_tracking,
-        "camera smoothly follows the ball along the pitch from the correct long-lens base pose")
+        "camera smoothly follows the ball on two damped axes while preserving the elevated TV rail")
 require("new Vector3(112f + focusX, 66f, focusZ)" not in source,
         "obsolete close-camera reset is removed")
 old_pitch_width = old_bounds[1] - old_bounds[0]
 new_pitch_width = new_bounds[1] - new_bounds[0]
-require(old_pitch_width * 0.90 < new_pitch_width < old_pitch_width * 0.96,
-        "camera moves back slightly and provides extra margin around both goal frames")
+require(old_pitch_width < new_pitch_width < old_pitch_width * 1.08,
+        "new elevated TV framing fills more of the screen while retaining goal-line margins")
 
-def sideline_depth_ratio(camera_multiplier: float) -> float:
-    camera_x = 112.0 * camera_multiplier
-    camera_y = 66.0 * camera_multiplier
+def sideline_depth_ratio(camera_x: float, camera_y: float) -> float:
     near_distance = math.sqrt((camera_x - 34.0) ** 2 + camera_y ** 2)
     far_distance = math.sqrt((camera_x + 34.0) ** 2 + camera_y ** 2)
     return far_distance / near_distance
 
-require(sideline_depth_ratio(1.7) < sideline_depth_ratio(1.0) and
-        sideline_depth_ratio(1.7) < 1.31,
-        "broadcast camera reduces near/far player-size spread below 1.31:1")
+require(sideline_depth_ratio(175.0, 125.0) <
+        sideline_depth_ratio(190.4, 112.2) and
+        sideline_depth_ratio(175.0, 125.0) < 1.31,
+        "elevated broadcast camera retains a low near/far player-size spread below 1.31:1")
 
 require("enum OutOfPlayRestartType" in source and all(
     value in source for value in ("ThrowIn", "CornerKick", "GoalKick")
