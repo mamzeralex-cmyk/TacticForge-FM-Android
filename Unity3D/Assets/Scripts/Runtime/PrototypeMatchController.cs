@@ -10958,6 +10958,14 @@ namespace TacticForge.Unity3D
 
             float leftPhase = Mathf.Repeat(gaitCycleProgress, 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
+            bool leftSwingAvailable = !leftFootPlanted &&
+                leftPhase >= LegStanceFraction;
+            bool rightSwingAvailable = !rightFootPlanted &&
+                rightPhase >= LegStanceFraction;
+            if (leftSwingAvailable && !rightSwingAvailable)
+                return PrototypeFootSide.Left;
+            if (rightSwingAvailable && !leftSwingAvailable)
+                return PrototypeFootSide.Right;
             if (leftFootPlanted || leftPhase < LegStanceFraction)
                 leftScore += leftFootPlanted ? 0.25f : 0.12f;
             if (rightFootPlanted || rightPhase < LegStanceFraction)
@@ -11177,6 +11185,14 @@ namespace TacticForge.Unity3D
             float reachPenalty = KickReachPenalty(
                 swingHip, ballWorldPosition, visualScale, visualRoot.forward);
             if (reachPenalty > 0.34f)
+                return false;
+
+            float leftPhase = Mathf.Repeat(gaitCycleProgress, 1f);
+            float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
+            bool selectedFootCanSwing = foot == PrototypeFootSide.Left
+                ? !leftFootPlanted && leftPhase >= LegStanceFraction
+                : !rightFootPlanted && rightPhase >= LegStanceFraction;
+            if (movementVelocity.magnitude > 0.55f && !selectedFootCanSwing)
                 return false;
 
             activeDribbleTouchFoot = foot;
