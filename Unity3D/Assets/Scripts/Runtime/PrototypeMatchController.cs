@@ -4940,17 +4940,17 @@ namespace TacticForge.Unity3D
                 return null;
 
             PrototypeFootballerAgent best = null;
-            float bestDistance = 0.92f;
+            float bestDistance = float.MaxValue;
             for (int i = 0; i < defenders.Count; i++)
             {
                 PrototypeFootballerAgent defender = defenders[i];
                 if (defender == null || defender == intendedReceiver ||
                     defender.Role ==
-                        PrototypePlayerRole.Goalkeeper)
+                        PrototypePlayerRole.Goalkeeper ||
+                    !IsBallWithinReceivingControlRange(defender, ballPosition))
                     continue;
-                Vector3 closest = defender.transform.position;
-                closest.y = ballPosition.y;
-                float distance = Vector3.Distance(closest, ballPosition);
+
+                float distance = BallControlDistance(defender, ballPosition);
                 if (distance < bestDistance)
                 {
                     bestDistance = distance;
@@ -7206,6 +7206,9 @@ namespace TacticForge.Unity3D
                     // current position, not into the space in front of a sprint.
                     Vector3 receiverPosition = throwReceiver.transform.position;
                     receiverPosition.y = 0f;
+                    // The receiver's restart-shape target was assigned before
+                    // the throw. Hold the current receiving point for this flight.
+                    throwReceiver.SetTarget(receiverPosition);
                     throwReceiver.SetFacingDirection(handRelease - receiverPosition);
                     taker.SetFacingDirection(receiverPosition - handRelease);
 
