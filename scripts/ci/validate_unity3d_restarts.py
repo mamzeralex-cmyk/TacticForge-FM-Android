@@ -2025,7 +2025,7 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
-        "playerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
+        "contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
         "ballOnInsideFootSide" in dribble_controller and
         "PrototypeKickStyle.InsideFootPass" in dribble_controller and
@@ -2078,6 +2078,12 @@ require("CancelDribbleTouch();" in source.split(
             "public void BeginAerialAction(", 1
         )[1].split("public void CancelAerialAction(", 1)[0],
         "kick, challenge and aerial actions pre-empt dribble IK cleanly")
+
+require("public void CancelKick()" in source and
+        "kickContactTriggered = false;" in source.split(
+            "public void CancelKick()", 1
+        )[1].split("public void ConfigureLimbAnimation(", 1)[0],
+        "kick cancellation API remains available after dribble animation integration")
 
 def dribble_target_speed(player_speed: float, control: float) -> float:
     forward_tap = 0.28 + (0.82 - 0.28) * control
