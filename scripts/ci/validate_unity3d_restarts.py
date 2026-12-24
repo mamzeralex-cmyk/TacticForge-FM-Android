@@ -1898,7 +1898,7 @@ boot_builder = source.split(
 
 require("BuildFootballerFace(" in anatomical_visual and
         "BuildFootballerKitDetails(" in anatomical_visual and
-        "new Vector3(0.18f, 0.12f, 0.43f)" in source and
+        "new Color(0.18f, 0.12f, 0.43f)" in source and
         "kitShortsMaterial = MakeMaterial(" in source and
         "homeSockMaterial = MakeMaterial(" in source and
         "awaySockMaterial = MakeMaterial(" in source,
