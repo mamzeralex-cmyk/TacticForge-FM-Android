@@ -3217,10 +3217,11 @@ namespace TacticForge.Unity3D
                     "Central-pitch player screen-height calibration is invalid: " +
                     referencePixelHeight);
 
-            // The requested player size is an absolute rendered height, not a
-            // percentage of the device resolution. This keeps the 40px target
-            // consistent across Android capture resolutions and aspect ratios.
-            float targetPlayerHeightPixels = PrototypeFootballerAgent.TargetPlayerHeightPixels;
+            // The supplied landscape gameplay capture is 1280x590. A 40px
+            // player in that capture is 6.78% of its height. Use a screen fraction
+            // so native Android render resolutions and downscaled recordings agree.
+            float targetPlayerHeightPixels = Mathf.Max(1f, Screen.height) *
+                PrototypeFootballerAgent.TargetPlayerHeightScreenFraction;
             sharedPlayerVisualScale = Mathf.Clamp(
                 targetPlayerHeightPixels / referencePixelHeight,
                 PrototypeFootballerAgent.MinPlayerVisualScale,
@@ -9048,7 +9049,7 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        public const float TargetPlayerHeightPixels = 40f;
+        public const float TargetPlayerHeightScreenFraction = 0.0678f;
         public const float MinimumReadablePlayerHeightScreenFraction = 0.050f;
         public const float MinPlayerVisualScale = 0.65f;
         public const float MaxPlayerVisualScale = 3.0f;
