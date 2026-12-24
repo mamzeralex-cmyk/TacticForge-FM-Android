@@ -101,3 +101,5 @@ Requested build check after latest match review — one controlled Unity Android
 2026-12-24: Improve 3D footballer realism without changing pitch, camera, scale or gameplay roots: speed-adaptive stride length and cadence, distance-driven gait phase, pace-based individual stride, increased sprint foot clearance and toe pitch, planted-foot IK retained, subtle idle breathing/weight shift and upper-body counterbalance. Add locomotion source and numerical cadence CI guardrails. One controlled Android APK build.
 
 2026-12-24: Match 3D TV broadcast camera to diagonal elevated sideline reference: raise camera rail, add a fixed 28m downfield aiming offset, smoothly pan along the touchline with velocity-aware ball look-ahead, and retain full-pitch plus both-goal visibility at all camera rail extremes. Widen horizontal FOV to 43 degrees for safe margins. Do not change pitch, markings, player positions, scale, physics, or AI. Add camera projection regression checks. One controlled Android APK build.
+
+Retry camera build after correcting the validator's lowercase camera transform match; no gameplay or camera code changes.
