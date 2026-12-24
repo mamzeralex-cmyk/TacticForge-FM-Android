@@ -1810,31 +1810,38 @@ require(kickoff.count("StartCoroutine(ExecuteKickoffCombinationPass(") >= 2 and
         "KICK-OFF — THIRD-MAN LAYOFF" in kickoff and
         "KICK-OFF — FORWARD RUNNER RELEASE" in kickoff,
         "kickoff chains a support layoff and a third-man pass into a forward run") 
-require("EvaluateCentreKickoffLanePressure(" in kickoff and
-        "SelectCentreKickoffLane(" in kickoff and
-        "negativeSidePressure <= positiveSidePressure" in kickoff,
+require("private float EvaluateCentreKickoffLanePressure(" in source and
+        "private int SelectCentreKickoffLane(" in source and
+        "negativeSidePressure <= positiveSidePressure" in source and
+        "SelectCentreKickoffLane(opponents, attackDirection)" in kickoff,
         "kickoff selects the less congested left/right passing lane from live opponent positions")
 require("FindCentreKickoffOnsideDepth(" in kickoff and
-        "secondHighestDefender - 3.2f" in kickoff and
-        "CaptureOffsideSnapshot(kickoffHome, kicker);" in kickoff,
+        "secondHighestDefender - 3.2f" in source and
+        "CaptureOffsideSnapshot(kickoffHome, kicker);" in source,
         "forward run is held behind the second-last defender and each combination pass snapshots offside at contact")
 require("centreKickoffSequenceActive" in source and
         "centreKickoffLockedPlayers.Contains(player)" in source and
         "centreKickoffLockedPlayers.Clear();" in kickoff and
         "if (centreKickoffSequenceActive ||" in source,
         "the scripted receivers and runners keep their routes while generic loose-ball recovery cannot steal the kickoff")
-require("kicker.BeginKick(" in kickoff and
-        "PrototypeKickStyle.InsideFootPass" in kickoff and
-        "kicker.KickContactTriggered" in kickoff and
-        "CaptureOffsideSnapshot(kickoffHome, kicker);" in kickoff and
-        "SolveGroundPassVelocity(" in kickoff and
-        "ApplyRollingSpin(launchVelocity" in kickoff and
-        "FindPassInterceptor(" in kickoff and
-        "ApplyFirstTouch(receiver, incomingVelocity);" in kickoff,
+kickoff_pass_helper = source.split(
+    "private IEnumerator ExecuteKickoffCombinationPass(", 1
+)[1].split("private IEnumerator ExecuteCentreKickoff(", 1)[0]
+require("kicker.BeginKick(" in kickoff_pass_helper and
+        "PrototypeKickStyle.InsideFootPass" in kickoff_pass_helper and
+        "kicker.KickContactTriggered" in kickoff_pass_helper and
+        "CaptureOffsideSnapshot(kickoffHome, kicker);" in kickoff_pass_helper and
+        "SolveGroundPassVelocity(" in kickoff_pass_helper and
+        "ApplyRollingSpin(launchVelocity" in kickoff_pass_helper and
+        "FindPassInterceptor(" in kickoff_pass_helper and
+        "ApplyFirstTouch(receiver, incomingVelocity);" in kickoff_pass_helper,
         "each added kickoff pass is animated, physically released, intercepted and received through the live ball model")
-require("candidate.Role == preferredRole" in kickoff and
-        "candidate.Role == secondaryRole" in kickoff and
-        "candidate.Role == PrototypePlayerRole.Goalkeeper" in kickoff,
+kickoff_option_helper = source.split(
+    "private PrototypeFootballerAgent FindCentreKickoffOption(", 1
+)[1].split("private float EvaluateCentreKickoffLanePressure(", 1)[0]
+require("candidate.Role == preferredRole" in kickoff_option_helper and
+        "candidate.Role == secondaryRole" in kickoff_option_helper and
+        "candidate.Role == PrototypePlayerRole.Goalkeeper" in kickoff_option_helper,
         "kickoff options are selected by player role and never assign the goalkeeper as an outfield receiver")
 
 # 12. Passing and shooting decisions account for where defenders can move before arrival.
