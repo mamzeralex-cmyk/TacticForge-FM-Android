@@ -1154,7 +1154,7 @@ require("PrototypeChallengeType.PokeTackle" in source and
         "five distinct contact techniques are available")
 require("ChallengeContactTriggered" in physical_duel and
         "GetKickBallContactPosition(" in physical_duel and
-        "toeToBallDistance <= " in physical_duel and
+        "toeToBallDistance <=" in physical_duel and
         "PrototypeFootballerAgent.ChallengeToeContactDistance + 0.06f" in physical_duel and
         "UpdateChallengeBallTarget(liveBallTarget)" in physical_duel and
         "bodyContact" in physical_duel and
