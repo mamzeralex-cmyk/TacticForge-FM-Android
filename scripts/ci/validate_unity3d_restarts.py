@@ -544,7 +544,8 @@ prepare_call = pass_block.index("passer.PrepareForKick(")
 begin_kick_call = pass_block.index("passer.BeginKick(")
 release_snapshot = pass_block.index("CaptureOffsideSnapshot(attackingHome, passer);")
 require(prepare_call < predictor_call < begin_kick_call < release_snapshot and
-        "passKickContactDelay = 0.66f * 0.55f" in pass_block and
+        "passKickContactDelay = 0.66f * 0.55f +" in pass_block and
+        "passer.EstimateKickAlignmentDelay(preliminaryPassDirection)" in pass_block and
         "if (!isCross)" in pass_block and
         "PrototypeKickStyle.InsideFootPass" in pass_block and
         "PrototypeKickStyle.LoftedInstep" in pass_block,
@@ -1150,8 +1151,9 @@ require("PrototypeChallengeType.PokeTackle" in source and
         "PrototypeChallengeType.ShotBlock" in source,
         "five distinct contact techniques are available")
 require("ChallengeContactTriggered" in physical_duel and
-        "GetFootBallContactPosition(challenger.ChallengeFoot)" in physical_duel and
-        "toeToBallDistance <= 0.42f" in physical_duel and
+        "GetKickBallContactPosition(" in physical_duel and
+        "toeToBallDistance <= " in physical_duel and
+        "PrototypeFootballerAgent.ChallengeToeContactDistance + 0.06f" in physical_duel and
         "UpdateChallengeBallTarget(liveBallTarget)" in physical_duel and
         "bodyContact" in physical_duel and
         "if (!bootContact && !bodyContact)" in physical_duel and
@@ -1186,6 +1188,28 @@ require("SolveTwoBoneLeg(" in agent_source and
         "HandleBallCollision(Collision collision)" in source and
         "shotDefenderBlocked = true;" in source,
         "tackle foot IK and defender shot blocks animate against physical ball contact")
+prepare_kick = agent_source.split(
+    "public void PrepareForKick(", 1
+)[1].split("public float EstimateKickAlignmentDelay(", 1)[0]
+kick_alignment = agent_source.split(
+    "public float EstimateKickAlignmentDelay(", 1
+)[1].split("public bool BeginKick(", 1)[0]
+require("SetFacingDirection(direction)" in prepare_kick and
+        "Quaternion.LookRotation" not in prepare_kick and
+        "Vector3.Angle(" in kick_alignment and
+        "WalkTurnRate" in kick_alignment and
+        "RunTurnRate" in kick_alignment and
+        "kickElapsed = -EstimateKickAlignmentDelay(facingDirection)" in agent_source,
+        "kicker body turns naturally before the swing instead of snapping to target")
+kick_animation = agent_source.split(
+    "private void UpdateKickAnimation(", 1
+)[1].split("private void UpdateAerialAnimation(", 1)[0]
+require("kickContactPositionError <= KickToeContactDistance" in kick_animation and
+        "KickContactMaximumWait" in kick_animation and
+        "Vector3.ClampMagnitude(" in kick_animation and
+        "KickContactCorrectionLimit" in kick_animation and
+        "ball position left unchanged" in kick_animation,
+        "pass and shot release require measured boot contact and never teleport the ball to a missed foot")
 require("PrototypeKickStyle.InsideFootPass" in source and
         "PrototypeKickStyle.DrivenInstep" in source and
         "PrototypeKickStyle.LoftedInstep" in source and
@@ -1199,16 +1223,23 @@ challenge_animation = agent_source.split(
 )[1].split("private void UpdateAerialAnimation(", 1)[0]
 require("measuredContactDistance" in challenge_animation and
         "ChallengeToeContactDistance" in challenge_animation and
-        "measuredContactDistance <= ChallengeToeContactDistance" in challenge_animation,
-        "tackle contact event only fires when the animated boot reaches the ball")
+        "measuredContactDistance <= ChallengeToeContactDistance" in challenge_animation and
+        "KickContactNormal(" in challenge_animation and
+        "KickSurfaceOffset(" in challenge_animation and
+        "PrototypeKickStyle.InsideFootPass" in challenge_animation and
+        "contactRoll" in challenge_animation,
+        "tackle uses the inside-foot surface and only fires after the boot reaches the ball")
 first_touch_animation = agent_source.split(
     "private void UpdateFirstTouchAnimation(", 1
 )[1].split("private void UpdateKickAnimation(", 1)[0]
 require("firstTouchBallWorldPosition" in first_touch_animation and
         "SolveTwoBoneLeg(" in first_touch_animation and
         "GetReceiveBallContactPosition(" in source and
-        "firstTouchIncomingDirection" in first_touch_animation,
-        "first touch uses a measured inside-foot contact target and an IK cushioning follow-through")
+        "firstTouchIncomingDirection" in first_touch_animation and
+        "UpdateFirstTouchBallTarget(ball.position)" in source and
+        "public void UpdateFirstTouchBallTarget(" in agent_source and
+        "firstTouchLastRootPosition" not in first_touch_animation,
+        "first touch uses live Rigidbody ball position and an IK cushioning follow-through")
 require("float flightTime = EstimateGroundPassFlightTime(" in source and
         "private float EstimateGroundPassFlightTime(" in source and
         "private float CalculateGroundPassArrivalSpeed(" in source,
