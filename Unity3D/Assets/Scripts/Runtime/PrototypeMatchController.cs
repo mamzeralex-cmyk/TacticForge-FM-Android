@@ -36,6 +36,22 @@ namespace TacticForge.Unity3D
     /// </summary>
     public sealed class PrototypeMatchController : MonoBehaviour
     {
+        private enum MatchPeriod
+        {
+            FirstHalf,
+            HalfTime,
+            SecondHalf,
+            FullTime
+        }
+
+        private const float MatchHalfDurationSeconds = 45f * 60f;
+        private const float MatchFullDurationSeconds = 90f * 60f;
+        private const float MatchClockSecondsPerSimulationSecond = 15f;
+        private const float HalfTimeBreakUnscaledSeconds = 4f;
+
+        private MatchPeriod matchPeriod = MatchPeriod.FirstHalf;
+        private float halfTimeBreakRemaining;
+
         private const float PitchLength = 105f;
         private const float PitchWidth = 68f;
         private const float GoalLineZ = 52.5f;
@@ -303,7 +319,10 @@ namespace TacticForge.Unity3D
             // twice as many 0.02s physics steps per real second, not half as
             // many larger 0.04s steps. This preserves ball/player physics fidelity.
             Time.fixedDeltaTime = matchBaseFixedDeltaTime;
-            Time.timeScale = MatchSpeedMultipliers[safeIndex];
+            Time.timeScale = matchPeriod == MatchPeriod.HalfTime ||
+                matchPeriod == MatchPeriod.FullTime
+                    ? 0f
+                    : MatchSpeedMultipliers[safeIndex];
 
             float gamePhysicsHz = 1f / Mathf.Max(0.001f, matchBaseFixedDeltaTime);
             float realPhysicsHz = gamePhysicsHz * Time.timeScale;
@@ -764,11 +783,77 @@ namespace TacticForge.Unity3D
                 ", impactSpeed=" + impactSpeed.ToString("0.0") + ".");
         }
 
+        private void BeginHalfTime()
+        {
+            matchPeriod = MatchPeriod.HalfTime;
+            halfTimeBreakRemaining = HalfTimeBreakUnscaledSeconds;
+            matchSeconds = MatchHalfDurationSeconds;
+            lastActionLabel = "HALF TIME — BREAK";
+            Time.timeScale = 0f;
+            Debug.Log("[TF3D][CLOCK] Half-time at 45:00. Match paused for " +
+                HalfTimeBreakUnscaledSeconds.ToString("0") +
+                " real seconds; second half will resume at the selected speed.");
+        }
+
+        private void BeginSecondHalf()
+        {
+            matchPeriod = MatchPeriod.SecondHalf;
+            halfTimeBreakRemaining = 0f;
+            lastActionLabel = "SECOND HALF — PLAY ON";
+            SetMatchSpeed(selectedMatchSpeedIndex);
+            Debug.Log("[TF3D][CLOCK] Second half started at 45:00.");
+        }
+
+        private void FinishMatch()
+        {
+            matchPeriod = MatchPeriod.FullTime;
+            matchSeconds = MatchFullDurationSeconds;
+            Time.timeScale = 0f;
+
+            string result = homeScore > awayScore
+                ? "BLUE WIN"
+                : awayScore > homeScore ? "RED WIN" : "DRAW";
+            lastActionLabel = "FULL TIME — " + result;
+            Debug.Log("[TF3D][CLOCK] Full time at 90:00. Final score=" +
+                homeScore + "-" + awayScore + ".");
+        }
+
         private void Update()
         {
+            // Half-time is a short real-time intermission. Unity's scaled gameplay,
+            // physics and coroutines stay frozen; only this countdown uses unscaled time.
+            if (matchPeriod == MatchPeriod.HalfTime)
+            {
+                halfTimeBreakRemaining -= Time.unscaledDeltaTime;
+                lastActionLabel = "HALF TIME — " +
+                    Mathf.Max(0, Mathf.CeilToInt(halfTimeBreakRemaining)) + "s";
+                if (halfTimeBreakRemaining <= 0f)
+                    BeginSecondHalf();
+                return;
+            }
+
+            if (matchPeriod == MatchPeriod.FullTime)
+                return;
+
             UpdateStadiumCrowd();
             UpdateBallVisualScale();
-            matchSeconds += Time.deltaTime;
+            matchSeconds += Time.deltaTime *
+                MatchClockSecondsPerSimulationSecond;
+
+            if (matchPeriod == MatchPeriod.FirstHalf &&
+                matchSeconds >= MatchHalfDurationSeconds)
+            {
+                BeginHalfTime();
+                return;
+            }
+
+            if (matchPeriod == MatchPeriod.SecondHalf &&
+                matchSeconds >= MatchFullDurationSeconds)
+            {
+                FinishMatch();
+                return;
+            }
+
             UpdateAdvantageState();
             TryResolveOffsideInterference();
 
@@ -3620,8 +3705,11 @@ namespace TacticForge.Unity3D
             int minutes = Mathf.FloorToInt(matchSeconds / 60f);
             int seconds = Mathf.FloorToInt(matchSeconds % 60f);
             string clock = minutes.ToString("00") + ":" + seconds.ToString("00");
+            string periodLabel = matchPeriod == MatchPeriod.FirstHalf ? "1ST HALF" :
+                matchPeriod == MatchPeriod.HalfTime ? "HALF TIME" :
+                matchPeriod == MatchPeriod.SecondHalf ? "2ND HALF" : "FULL TIME";
             GUI.Label(new Rect(left + 12f, top + 5f, panelWidth * 0.28f, panelHeight - 10f),
-                "TFM", hudClockStyle);
+                periodLabel, hudClockStyle);
             GUI.Label(new Rect(left + panelWidth * 0.30f, top + 6f,
                 panelWidth * 0.47f, panelHeight * 0.53f),
                 "BLUE  " + homeScore + " - " + awayScore + "  RED", hudBoxStyle);
