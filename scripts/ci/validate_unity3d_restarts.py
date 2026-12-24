@@ -1748,10 +1748,12 @@ require("StartCoroutine(ExecuteCentreKickoff(true, true));" in start_method and
 require("StartCoroutine(ExecuteCentreKickoff(homePossession, false));" in goal_block,
         "every awarded goal restarts from the centre with the team that conceded")
 require("FindTeamPlayerById(kickoffTeam, 10)" in kickoff and
-        "FindCentreKickSupport(" in kickoff and
+        "FindCentreKickoffOption(" in kickoff and
         "PositionTeamsForCentreKickoff(" in kickoff and
-        "taker.BeginKick(" in kickoff,
-        "kickoff selects a taker and support player, resets both teams, and animates the actual boot contact")
+        "taker.BeginKick(" in kickoff and
+        "thirdReceiver" in kickoff and "forwardRunner" in kickoff and
+        "decoyRunner" in kickoff,
+        "kickoff assigns distinct taker, support, third-man, forward-runner and decoy roles")
 require("Vector3 kickStart = new Vector3(0f, BallRadius, 0f);" in kickoff and
         "SolveGroundPassVelocity(" in kickoff and
         "ApplyRollingSpin(launchVelocity" in kickoff and
@@ -1802,6 +1804,38 @@ for attack_direction in (-1, 1):
         kx, kz = centre_kickoff_position(0.0, -5.0, attack_direction, True, True)
         require(kx == 0.0 and kz == -attack_direction * 0.72,
                 "designated kickoff taker starts directly behind the stationary centre ball")
+
+
+require(kickoff.count("StartCoroutine(ExecuteKickoffCombinationPass(") >= 2 and
+        "KICK-OFF — THIRD-MAN LAYOFF" in kickoff and
+        "KICK-OFF — FORWARD RUNNER RELEASE" in kickoff,
+        "kickoff chains a support layoff and a third-man pass into a forward run") 
+require("EvaluateCentreKickoffLanePressure(" in kickoff and
+        "SelectCentreKickoffLane(" in kickoff and
+        "negativeSidePressure <= positiveSidePressure" in kickoff,
+        "kickoff selects the less congested left/right passing lane from live opponent positions")
+require("FindCentreKickoffOnsideDepth(" in kickoff and
+        "secondHighestDefender - 3.2f" in kickoff and
+        "CaptureOffsideSnapshot(kickoffHome, kicker);" in kickoff,
+        "forward run is held behind the second-last defender and each combination pass snapshots offside at contact")
+require("centreKickoffSequenceActive" in source and
+        "centreKickoffLockedPlayers.Contains(player)" in source and
+        "centreKickoffLockedPlayers.Clear();" in kickoff and
+        "if (centreKickoffSequenceActive ||" in source,
+        "the scripted receivers and runners keep their routes while generic loose-ball recovery cannot steal the kickoff")
+require("kicker.BeginKick(" in kickoff and
+        "PrototypeKickStyle.InsideFootPass" in kickoff and
+        "kicker.KickContactTriggered" in kickoff and
+        "CaptureOffsideSnapshot(kickoffHome, kicker);" in kickoff and
+        "SolveGroundPassVelocity(" in kickoff and
+        "ApplyRollingSpin(launchVelocity" in kickoff and
+        "FindPassInterceptor(" in kickoff and
+        "ApplyFirstTouch(receiver, incomingVelocity);" in kickoff,
+        "each added kickoff pass is animated, physically released, intercepted and received through the live ball model")
+require("candidate.Role == preferredRole" in kickoff and
+        "candidate.Role == secondaryRole" in kickoff and
+        "candidate.Role == PrototypePlayerRole.Goalkeeper" in kickoff,
+        "kickoff options are selected by player role and never assign the goalkeeper as an outfield receiver")
 
 # 12. Passing and shooting decisions account for where defenders can move before arrival.
 pass_decision_block = engine.split(
