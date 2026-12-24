@@ -1964,7 +1964,8 @@ require("eyeIrisMaterial" in source and
 require("BuildFootballerKitAccentMesh(" in kit_builder and
         "new GameObject(\"Kit Accent Mesh\")" in kit_accents and
         "AppendTwoSidedQuad(" in kit_accents and
-        "shortsX" in kit_accents and
+        "shortsBottomX" in kit_accents and
+        "shortsTopX" in kit_accents and
         "MeshRenderer" in kit_accents,
         "shirt and shorts seams are combined into one lightweight accent mesh per player")
 require("BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle)" in anatomical_visual and
