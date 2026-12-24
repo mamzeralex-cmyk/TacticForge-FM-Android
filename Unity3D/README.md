@@ -59,9 +59,9 @@ The controller creates and checks 11 players per team, but object-count validati
 - forces OpenGL ES 3 instead of allowing an automatic Vulkan selection;
 - loads `TacticForge/UnlitColor` from `Resources` so the shader asset is included in the player build;
 - logs the runtime API/GPU/driver and existing on-screen/frustum diagnostics;
-- calibrates one shared visual scale once from the active player closest to the pitch centre, targeting **40 projected pixels** at that reference point; the same fixed scale is applied to all 22 footballers and is never recalculated while they move. This removes the per-player `UpdateScreenSpaceVisualScale` loop that was changing each model's world size every 0.20 seconds.
-- moves the broadcast camera 1.7× farther from the same pitch-centred sightline and keeps its horizontal field of view at **40.2°**, giving the full pitch and both goal frames slightly more screen margin. The pitch spans about 7% less screen width than the prior 1.6× camera; all four pitch corners and both goal frames remain in the camera frame. Near/far perspective depth spread is reduced to approximately **1.30:1**.
-- applies scale only to the visual child. The 22 gameplay roots, physical CapsuleColliders, Rigidbody masses, player positions, field dimensions, tactical AI and ball physics remain unchanged. The visibility diagnostic now checks a 34-pixel minimum to reflect the controlled perspective range.
+- calibrates one shared visual scale once from the player nearest the pitch centre, targeting **6.0% of screen height**; the same scale is applied to all 22 footballers and is not recalculated during movement. The minimum readable on-screen height is **5.0% of screen height**. This removes the per-player `UpdateScreenSpaceVisualScale` loop that was changing model size every 0.20 seconds.
+- uses a lower diagonal sideline camera with a tight profile of **158m / 96m** and a wide profile of **180m / 110m**. The horizontal field of view transitions from **44° to 49°** as play moves away from or toward the attacking goal.
+- keeps scale only on each visual child. The 22 gameplay roots, physical CapsuleColliders, Rigidbody masses, player positions, field dimensions, tactical AI and ball physics remain unchanged. During close attacks the far end of the pitch can be cropped deliberately; this does not remove or deactivate any of the 22 players.
 
 A successful Unity APK build only confirms that Unity packaged the project. Final confirmation still requires launching the APK on the target Huawei device and checking the live match view for all 22 players.
 
@@ -73,7 +73,7 @@ The ball uses Rigidbody interpolation for smooth rendering, but match-law bounda
 
 ## Smooth ball-follow broadcast camera
 
-The 3D TV camera now keeps the 1.7x long-lens base pose (190.4m / 112.2m), smoothly pans only along the pitch-length axis using the authoritative Rigidbody ball position, and caps pan at ±8m. Camera and look target move together to preserve the established broadcast angle. Static projection checks cover both ±8m pan extremes and require both goal frames plus the pitch to remain inside the screen safe area. The old per-frame reset to the 112m / 66m close camera pose is removed.
+The TV camera uses a lower diagonal sideline angle and follows the authoritative ball Rigidbody with a short velocity lead. Its focus is weighted toward the current attacking goal, so the ball and the goal being attacked stay in the frame. The camera smoothly widens in midfield and tightens as play enters the final third; horizontal FOV transitions from 49° to 44°. When play is far from goal, the wide view keeps the complete pitch and both goals visible. In a close attack, the opposite end may leave the frame intentionally, while the active goal and net remain visible. Camera direction changes are smoothed when the attacking side changes. Only the camera and visual player children are affected: field dimensions, all 22 player objects, movement roots, collision bodies and ball physics remain unchanged. CI projection checks cover both attacking directions, the ball, active goal/net corners and the wide full-pitch view.
 
 
 ## Mobile visual realism pass
