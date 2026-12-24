@@ -2040,9 +2040,11 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "carryIntent = carrier.GetDesiredMovementDirection()" in dribble_controller and
         "nextControlPoint = carrier.transform.position" in dribble_controller,
         "ball control point follows the gait while touch direction follows the tactical movement target")
-require("GetGaitCycleProgress()" in dribble_foot_picker and
+require("gaitCycleProgress" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
         "rightSwingAvailable" in dribble_foot_picker and
+        "leftFootPlanted" in dribble_foot_picker and
+        "rightFootPlanted" in dribble_foot_picker and
         "KickReachPenalty(" in dribble_foot_picker,
         "dribble selects the reachable swing foot and avoids interrupting a planted support step")
 require("KickReachPenalty(" in dribble_agent_api and
