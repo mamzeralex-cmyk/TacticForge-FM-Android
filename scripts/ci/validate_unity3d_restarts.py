@@ -1981,6 +1981,16 @@ require('"Upper Body Lean Pivot/Kit Accent Mesh"' in source and
         "bootDetailMesh.GetComponent<MeshFilter>()" in source,
         "runtime validation requires the kit, eye and boot detail meshes on each footballer")
 
+double_sided_quad = source.split(
+    "private static void AppendTwoSidedQuad(", 1
+)[1].split("private void BuildJerseyNumberMesh(", 1)[0]
+require("int frontStart = vertices.Count" in double_sided_quad and
+        "int backStart = vertices.Count" in double_sided_quad and
+        double_sided_quad.count("vertices.Add(a);") == 2 and
+        "RecalculateNormals" not in double_sided_quad,
+        "two-sided kit and lace mesh faces duplicate vertices so backface normals cannot cancel")
+
+
 
 
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
