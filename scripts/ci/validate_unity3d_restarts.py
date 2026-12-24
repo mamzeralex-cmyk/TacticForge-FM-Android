@@ -363,9 +363,10 @@ require("Mathf.Exp(exponent)" in ground_solver and
         "BallAirDensity" in ground_solver,
         "ground-pass speed accounts for quadratic drag and rolling resistance")
 require("SolveGroundPassVelocity(" in play_pass_section and
-        "desiredArrivalSpeed" in play_pass_section and
-        "passFlightTime = distance /" in play_pass_section,
-        "ground passes use distance-specific launch speed and a predicted arrival time")
+        "CalculateGroundPassArrivalSpeed(" in play_pass_section and
+        "EstimateGroundPassFlightTime(" in play_pass_section and
+        "passFlightTime = EstimateGroundPassFlightTime(" in play_pass_section,
+        "ground passes use distance-specific launch speed and the exact drag/rolling-resistance arrival-time integral")
 
 contact_distance = source.split(
     "private float BallControlDistance(", 1
