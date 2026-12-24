@@ -2039,7 +2039,6 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "carryIntent = carrier.GetDesiredMovementDirection()" in dribble_controller and
         "nextControlPoint = carrier.transform.position" in dribble_controller,
         "ball control point follows the gait while touch direction follows the tactical movement target")
-        "ball control point oscillates with the distance-driven player gait rather than wall-clock time")
 require("GetGaitCycleProgress()" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
         "rightSwingAvailable" in dribble_foot_picker and
