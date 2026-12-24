@@ -1786,3 +1786,5 @@ require(predicted_lane_risk(0.2, 1.4) > predicted_lane_risk(1.0, 0.2) and
         "a pass is penalised when a defender can arrive into its lane before the ball")
 
 print("All Unity 3D centre-kickoff, restart, bounded predictive pass lanes, moving-goalkeeper shot targeting, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+
+# Tackle contact regression guard uses the measured foot surface and tightened radius.
