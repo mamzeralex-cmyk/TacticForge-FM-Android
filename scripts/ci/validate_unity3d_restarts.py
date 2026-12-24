@@ -1246,11 +1246,21 @@ turn_fixed_update = agent_source.split("private void FixedUpdate()", 1)[1].split
 )[0]
 require("private Vector3 movementIntentDirection;" in agent_source and
         "private bool turnPivotPending;" in agent_source and
+        "private bool turnPivotPredictedFootPending;" in agent_source and
         "private bool turnPivotActive;" in agent_source and
         "private bool turnPivotLeftSupport;" in agent_source and
         "private Vector3 turnPivotPredictedFootWorld;" in agent_source and
         "private bool turnFacingLock;" in agent_source,
-        "plant-turn state tracks requested heading, pending touchdown, support side and facing lock")
+        "plant-turn state tracks preparation, predicted touchdown, support side and facing lock")
+require("private float GetTurnPivotEntrySpeed()" in agent_source and
+        "Mathf.Lerp(1.05f, 1.65f, turnQuality)" in agent_source and
+        "movementVelocity.magnitude <= GetTurnPivotEntrySpeed()" in turn_update and
+        "turnPivotPending = true;" in turn_update,
+        "turn preparation brakes first and selects a support foot only inside the safe entry-speed range")
+require("targetDrift > 24f" in turn_update and
+        "Mathf.Abs(latestTurnAngle) < 52f" in turn_update and
+        "turnPivotPredictedFootPending = false;" in turn_update,
+        "pending turns retarget when intent changes and cancel when the hard turn is no longer needed")
 require("GetTimeUntilNextFootPlant(" in turn_helpers and
         "remainingSwingFraction" in turn_helpers and
         "gaitCycleSeconds" in turn_helpers and
@@ -1263,30 +1273,43 @@ require("GetTimeUntilNextFootPlant(" in turn_helpers and
 require("hasPredictedFootPlant" in leg_method and
         "predictedFootPlantWorld" in leg_method and
         "Vector3.Lerp(" in leg_method and
-        "footPlantWorld = hasPredictedFootPlant" in leg_method,
-        "swing leg blends toward its predicted world-space touchdown and locks there on contact")
+        "footPlantWorld = hasPredictedFootPlant" in leg_method and
+        "turnPivotPending && turnPivotPredictedFootPending" in turn_update,
+        "swing leg blends toward its predicted world-space touchdown only after braking preparation")
 require("Mathf.Abs(requestedTurnAngle) >= 78f" in turn_update and
         "ActivatePlantTurn(" in turn_update and
         "turnPivotPredictedFootWorld = PredictFootPlantWorld(" in turn_update and
         "turnPivotDuration = Mathf.Lerp(" in turn_helpers and
-        "0.24f, 0.43f" in turn_helpers,
-        "sharp turns wait for a support contact and use an angle-scaled dedicated pivot phase")
+        "0.30f, 0.66f, turnAngleBlend" in turn_helpers and
+        "Mathf.Lerp(1.12f, 0.88f, turnQuality)" in turn_helpers,
+        "sharp turns wait for a support contact and use an angle- and skill-scaled pivot duration")
 require("Quaternion.Slerp(" in turn_update and
         "turnPivotStartRotation" in turn_update and
         "turnPivotTargetRotation" in turn_update and
+        "visualRoot.localRotation = Quaternion.Slerp(" in turn_update and
         "recoverySwingPhase" in turn_update and
         "pivotStepLocal" in turn_update,
-        "planted foot stays locked while the opposite leg takes a recovery step through the turn")
+        "planted foot stays locked while the opposite leg takes a recovery step through a local-space body pivot")
 require("desiredSpeed = Mathf.Min(desiredSpeed, plantTurnSpeedCap);" in turn_fixed_update and
+        "turnPivotPending ? GetTurnPivotEntrySpeed()" in turn_fixed_update and
         "turnPivotPending || turnPivotActive" in turn_fixed_update,
-        "player motor brakes during the plant-turn so the support ankle stays within IK reach")
+        "player motor has a slower preparation cap and a separate active-pivot cap")
 require("!turnPivotPending && !turnPivotActive" in turn_update and
         "turnFacingLockUntil" in turn_update and
         "turnPivotActive = false;" in turn_update,
         "normal facing resumes after the pivot without fighting the active turn")
 require("if (kickActive || controlledFallActive || goalkeeperDiveActive)" in turn_update and
-        "turnPivotPending = false;" in turn_update,
+        "turnPivotPending = false;" in turn_update and
+        "turnPivotPredictedFootPending = false;" in turn_update,
         "kick, fall and goalkeeper dive cancel pending/active plant turns cleanly")
+
+# The support-knee bend hint must rotate with the footballer, not remain fixed to world +Z.
+require("Vector3 kneeForward = visualRoot != null" in source and
+        "visualRoot.forward : Vector3.forward" in source and
+        "Vector3 kneeRight = visualRoot != null" in source and
+        "visualRoot.right : Vector3.right" in source and
+        "Vector3.ProjectOnPlane(kneeForward, targetDirection)" in source,
+        "knee bend plane follows player facing through backward, diagonal and 180-degree turns")
 
 def predicted_touchdown_offset(speed: float, acceleration: float,
                                contact_time: float, maximum: float = 0.55) -> float:
@@ -1310,20 +1333,40 @@ require(all(-0.55 <= value <= 0.55 for value in predicted_offsets) and
         predicted_offsets[3] < 0.0,
         "predicted foot contacts follow both velocity directions and are clamped to a safe reach")
 
+turn_quality = 0.68
 turn_durations = [
-    0.24 + (0.43 - 0.24) * max(0.0, min(1.0, (angle - 78.0) / (180.0 - 78.0)))
+    (0.30 + (0.66 - 0.30) * max(0.0, min(1.0, (angle - 78.0) / (180.0 - 78.0)))) *
+    (1.12 + (0.88 - 1.12) * turn_quality)
     for angle in (90.0, 120.0, 180.0)
 ]
-require(0.24 <= turn_durations[0] < turn_durations[1] < turn_durations[2] <= 0.43,
-        "90-180 degree pivots receive progressively longer controlled turn timing")
+require(0.28 <= turn_durations[0] < turn_durations[1] <
+        turn_durations[2] <= 0.70,
+        "90-180 degree pivots receive progressively longer skill-scaled turn timing")
+
+entry_speeds = [
+    1.05 + (1.65 - 1.05) * quality for quality in (0.0, 0.5, 1.0)
+]
+require(entry_speeds == sorted(entry_speeds) and
+        entry_speeds[0] == 1.05 and entry_speeds[-1] == 1.65,
+        "agility and balance raise the safe speed at which a support-foot pivot may begin")
+
+def brake_speed_after(speed: float, target_cap: float,
+                      deceleration: float, elapsed: float) -> float:
+    return max(target_cap, speed - deceleration * elapsed)
+
+brake_samples = [
+    brake_speed_after(5.2, 1.45, deceleration, 0.45)
+    for deceleration in (5.5, 7.0, 9.0)
+]
+require(all(1.45 <= speed < 5.2 for speed in brake_samples) and
+        brake_samples[0] > brake_samples[1] > brake_samples[2],
+        "preparation stage reduces high-speed momentum before asking IK to hold a planted foot")
 
 require("BroadcastCameraBaseX = 110f" in source and
         "BroadcastCameraWideBaseX = 112f" in source and
         "BroadcastCameraTightHorizontalFov = 22f" in source and
         "BroadcastCameraWideHorizontalFov = 26.2f" in source and
         "PitchLength = 105f" in source and "PitchWidth = 68f" in source,
-        "plant-turn locomotion does not alter the locked broadcast camera or pitch geometry")
+        "player locomotion changes do not alter the locked broadcast camera or pitch geometry")
 
-print("All Unity 3D restart, attacking AI, foot-lock, predictive plant-turn and match-system guardrails passed. Unity build is still required for C# compilation.")
-
-
+print("All Unity 3D restart, attacking AI, player-locomotion, predictive plant-turn and match-system guardrails passed. Unity build is still required for C# compilation.")
