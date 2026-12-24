@@ -133,6 +133,8 @@ namespace TacticForge.Unity3D
         public PrototypeAttackPattern AttackPattern;
         public Vector3 CoverShadowTarget;
         public int CoverShadowThreatId;
+        public int DefensiveBalancerId;
+        public Vector3 DefensiveBalancerTarget;
         public bool IsCounterAttack;
         public PrototypeAttackPhase Phase;
         public int NearPostRunnerId;
@@ -1377,6 +1379,19 @@ namespace TacticForge.Unity3D
                     PrototypeFootballAction.CoverSpace, plan.CoverShadowThreatId,
                     shadowTarget, coverScore,
                     "Cover the passing shadow behind the first presser");
+            }
+            else if (self.PlayerId == plan.DefensiveBalancerId)
+            {
+                Vector3 balanceTarget = plan.DefensiveBalancerTarget;
+                float balanceDistance = FlatDistance(self.Position, balanceTarget);
+                float balanceScore = 74f +
+                    Skill(self.Positioning) * 0.16f +
+                    Skill(self.Decisions) * 0.12f -
+                    balanceDistance * 0.30f;
+                Consider(ref best, ref bestScore,
+                    PrototypeFootballAction.CoverSpace, -1,
+                    balanceTarget, balanceScore,
+                    "Hold central balance and protect the switch lane");
             }
             else
             {
