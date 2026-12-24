@@ -2167,15 +2167,17 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(-0.02f, 0.092f, 0.092f, 0f),
                 new BodyProfileRing(0.14f, 0.082f, 0.082f, 0f),
                 new BodyProfileRing(0.20f, 0.065f, 0.07f, 0f));
-            MakeLoftPart("Forearm", "Left Forearm", new Vector3(-0.06f, -0.38f, 0.015f),
-                playerSkin, leftArmPivot, 14,
+            Transform leftElbow = CreatePivot(leftArmPivot, "Left Elbow Pivot",
+                new Vector3(-0.02f, -0.28f, 0f));
+            MakeLoftPart("Forearm", "Left Forearm", new Vector3(-0.06f, -0.10f, 0.015f),
+                playerSkin, leftElbow, 14,
                 new BodyProfileRing(-0.22f, 0.045f, 0.05f, 0f),
                 new BodyProfileRing(-0.12f, 0.058f, 0.06f, 0f),
                 new BodyProfileRing(0.05f, 0.066f, 0.066f, 0f),
                 new BodyProfileRing(0.22f, 0.075f, 0.075f, 0f));
             GameObject leftHand = MakePrimitive(PrimitiveType.Sphere, "Left Hand",
-                Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, leftArmPivot);
-            leftHand.transform.localPosition = new Vector3(-0.09f, -0.59f, 0.025f);
+                Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, leftElbow);
+            leftHand.transform.localPosition = new Vector3(-0.09f, -0.31f, 0.025f);
 
             Transform rightArmPivot = CreatePivot(bodyLeanPivot, "Right Arm Pivot",
                 new Vector3(0.285f, 0.63f, 0f));
@@ -2187,15 +2189,17 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(-0.02f, 0.092f, 0.092f, 0f),
                 new BodyProfileRing(0.14f, 0.082f, 0.082f, 0f),
                 new BodyProfileRing(0.20f, 0.065f, 0.07f, 0f));
-            MakeLoftPart("Forearm", "Right Forearm", new Vector3(0.06f, -0.38f, 0.015f),
-                playerSkin, rightArmPivot, 14,
+            Transform rightElbow = CreatePivot(rightArmPivot, "Right Elbow Pivot",
+                new Vector3(0.02f, -0.28f, 0f));
+            MakeLoftPart("Forearm", "Right Forearm", new Vector3(0.06f, -0.10f, 0.015f),
+                playerSkin, rightElbow, 14,
                 new BodyProfileRing(-0.22f, 0.045f, 0.05f, 0f),
                 new BodyProfileRing(-0.12f, 0.058f, 0.06f, 0f),
                 new BodyProfileRing(0.05f, 0.066f, 0.066f, 0f),
                 new BodyProfileRing(0.22f, 0.075f, 0.075f, 0f));
             GameObject rightHand = MakePrimitive(PrimitiveType.Sphere, "Right Hand",
-                Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, rightArmPivot);
-            rightHand.transform.localPosition = new Vector3(0.09f, -0.59f, 0.025f);
+                Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, rightElbow);
+            rightHand.transform.localPosition = new Vector3(0.09f, -0.31f, 0.025f);
 
             // Each leg keeps its existing hip/knee/ankle pivots for the current
             // stride solver, but uses anatomical taper and a rounded boot silhouette.
@@ -2291,12 +2295,14 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Capsule, "Left Sleeve", Vector3.zero,
                 new Vector3(0.19f, 0.25f, 0.19f), shirt, leftArmPivot)
                 .transform.localPosition = new Vector3(-0.02f, -0.10f, 0f);
+            Transform leftElbow = CreatePivot(leftArmPivot, "Left Elbow Pivot",
+                new Vector3(-0.02f, -0.28f, 0f));
             MakePrimitive(PrimitiveType.Capsule, "Left Forearm", Vector3.zero,
-                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, leftArmPivot)
-                .transform.localPosition = new Vector3(-0.06f, -0.38f, 0.015f);
+                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, leftElbow)
+                .transform.localPosition = new Vector3(-0.06f, -0.10f, 0.015f);
             MakePrimitive(PrimitiveType.Sphere, "Left Hand", Vector3.zero,
-                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, leftArmPivot)
-                .transform.localPosition = new Vector3(-0.09f, -0.57f, 0.02f);
+                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, leftElbow)
+                .transform.localPosition = new Vector3(-0.09f, -0.31f, 0.02f);
 
             Transform rightArmPivot = CreatePivot(bodyLeanPivot, "Right Arm Pivot",
                 new Vector3(0.34f, 0.62f, 0f));
@@ -2304,12 +2310,14 @@ namespace TacticForge.Unity3D
             MakePrimitive(PrimitiveType.Capsule, "Right Sleeve", Vector3.zero,
                 new Vector3(0.19f, 0.25f, 0.19f), shirt, rightArmPivot)
                 .transform.localPosition = new Vector3(0.02f, -0.10f, 0f);
+            Transform rightElbow = CreatePivot(rightArmPivot, "Right Elbow Pivot",
+                new Vector3(0.02f, -0.28f, 0f));
             MakePrimitive(PrimitiveType.Capsule, "Right Forearm", Vector3.zero,
-                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, rightArmPivot)
-                .transform.localPosition = new Vector3(0.06f, -0.38f, 0.015f);
+                new Vector3(0.15f, 0.23f, 0.15f), skinMaterial, rightElbow)
+                .transform.localPosition = new Vector3(0.06f, -0.10f, 0.015f);
             MakePrimitive(PrimitiveType.Sphere, "Right Hand", Vector3.zero,
-                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, rightArmPivot)
-                .transform.localPosition = new Vector3(0.09f, -0.57f, 0.02f);
+                new Vector3(0.14f, 0.14f, 0.14f), skinMaterial, rightElbow)
+                .transform.localPosition = new Vector3(0.09f, -0.31f, 0.02f);
 
             Transform leftLeg = CreatePivot(visualRoot, "Left Hip Pivot",
                 new Vector3(-0.14f, 0.68f, 0f));
@@ -8937,6 +8945,8 @@ namespace TacticForge.Unity3D
         private Transform rightAnklePivot;
         private Transform leftArmPivot;
         private Transform rightArmPivot;
+        private Transform leftElbowPivot;
+        private Transform rightElbowPivot;
         private Transform bodyLeanPivot;
         private Transform visualRoot;
         private Vector3 movementVelocity;
@@ -9146,6 +9156,7 @@ namespace TacticForge.Unity3D
                     leftKneePivot != null && rightKneePivot != null &&
                     leftAnklePivot != null && rightAnklePivot != null &&
                     leftArmPivot != null && rightArmPivot != null &&
+                    leftElbowPivot != null && rightElbowPivot != null &&
                     bodyLeanPivot != null;
             }
         }
@@ -9548,6 +9559,8 @@ namespace TacticForge.Unity3D
             rightAnklePivot = rightAnkle;
             leftArmPivot = leftArm;
             rightArmPivot = rightArm;
+            leftElbowPivot = leftArm != null ? leftArm.Find("Left Elbow Pivot") : null;
+            rightElbowPivot = rightArm != null ? rightArm.Find("Right Elbow Pivot") : null;
             bodyLeanPivot = upperBody;
         }
 
@@ -10055,6 +10068,10 @@ namespace TacticForge.Unity3D
                 // the visual model's local space, including its screen-space scale.
                 ankleTargetLocal =
                     visualRoot.InverseTransformPoint(footPlantWorld) - hip.localPosition;
+                float stanceProgress = Mathf.Clamp01(phase / LegStanceFraction);
+                float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.18f, stanceProgress);
+                float toeOffBlend = Mathf.SmoothStep(0.68f, 1f, stanceProgress);
+                footPitch = heelStrikeBlend * 5f - toeOffBlend * 12f;
             }
             else
             {
@@ -10072,6 +10089,21 @@ namespace TacticForge.Unity3D
                     swingOffset + Vector3.up * footLiftLocal;
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
                     Mathf.Lerp(8f, 18f, normalizedSpeed);
+            }
+
+            // Preserve a small left/right corridor in the character's local space.
+            // At high lateral travel this keeps knee chains from crossing through
+            // the pelvis while still allowing natural side-steps.
+            float sideClearanceLocal = 0.045f / Mathf.Max(0.65f, visualScale);
+            if (hip.localPosition.x < 0f)
+            {
+                float maximumLeftFootOffset = -sideClearanceLocal - hip.localPosition.x;
+                ankleTargetLocal.x = Mathf.Min(ankleTargetLocal.x, maximumLeftFootOffset);
+            }
+            else
+            {
+                float minimumRightFootOffset = sideClearanceLocal - hip.localPosition.x;
+                ankleTargetLocal.x = Mathf.Max(ankleTargetLocal.x, minimumRightFootOffset);
             }
 
             SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);
@@ -10745,7 +10777,12 @@ namespace TacticForge.Unity3D
             Vector3 accelerationLocal = visualRoot != null
                 ? visualRoot.InverseTransformDirection(accelerationWorld)
                 : accelerationWorld;
-            float bodyPitch = Mathf.Clamp(accelerationLocal.z * 1.35f, -12f, 12f);
+            float remainingHeadingAngle = visualRoot != null
+                ? Vector3.SignedAngle(visualRoot.forward, facing.normalized, Vector3.up)
+                : 0f;
+            float turnAnticipation = Mathf.Clamp(remainingHeadingAngle * 0.12f, -9f, 9f);
+            float bodyPitch = Mathf.Clamp(
+                accelerationLocal.z * 1.35f + normalizedSpeed * 2.2f, -12f, 14f);
             float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.55f, -10f, 10f);
             float idleBlend = 1f - Mathf.InverseLerp(0.025f, 0.16f, normalizedSpeed);
             float idlePhase = Time.time * 1.65f + ShirtNumber * 0.37f +
@@ -10753,18 +10790,34 @@ namespace TacticForge.Unity3D
             float idleSway = Mathf.Sin(idlePhase * 0.72f) * 1.15f * idleBlend;
             float idleBreath = (0.5f + 0.5f * Mathf.Sin(idlePhase)) *
                 0.008f * idleBlend;
-            float bodyYaw = Mathf.Clamp(lateralTravel * 4.5f, -5f, 5f);
+            float bodyYaw = Mathf.Clamp(
+                lateralTravel * 4.5f + turnAnticipation, -12f, 12f);
             if (bodyLeanPivot != null && !goalkeeperDiveActive &&
                 !kickPoseActive && !controlledFallActive)
             {
+                float leftStanceProgress = Mathf.Clamp01(leftPhase / LegStanceFraction);
+                float rightStanceProgress = Mathf.Clamp01(rightPhase / LegStanceFraction);
+                float leftLandingCompression = leftPhase < LegStanceFraction
+                    ? 1f - Mathf.SmoothStep(0f, 0.20f, leftStanceProgress) : 0f;
+                float rightLandingCompression = rightPhase < LegStanceFraction
+                    ? 1f - Mathf.SmoothStep(0f, 0.20f, rightStanceProgress) : 0f;
+                float leftToeOffPush = leftPhase < LegStanceFraction
+                    ? Mathf.SmoothStep(0.68f, 1f, leftStanceProgress) : 0f;
+                float rightToeOffPush = rightPhase < LegStanceFraction
+                    ? Mathf.SmoothStep(0.68f, 1f, rightStanceProgress) : 0f;
+                float landingCompression = Mathf.Max(
+                    leftLandingCompression, rightLandingCompression);
+                float toeOffPush = Mathf.Max(leftToeOffPush, rightToeOffPush);
                 Quaternion leanTarget = Quaternion.Euler(
                     bodyPitch, bodyYaw + idleSway * 0.22f, bodyRoll + idleSway);
                 bodyLeanPivot.localRotation = Quaternion.Slerp(
                     bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime));
                 float bodyBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
-                    0.022f * normalizedSpeed;
+                    0.012f * normalizedSpeed;
+                float bodyDrop = 0.022f * landingCompression * normalizedSpeed;
+                float pushOffRise = 0.017f * toeOffPush * normalizedSpeed;
                 bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f + bodyBounce + idleBreath, 0f);
+                    0f, 0.82f + bodyBounce - bodyDrop + pushOffRise + idleBreath, 0f);
             }
 
             previousMovementVelocity = movementVelocity;
@@ -10782,6 +10835,19 @@ namespace TacticForge.Unity3D
             float rightArmAngle = Mathf.Lerp(18f, 112f, celebration);
             float idleArmMotion = goalCelebrationActive ? 0f :
                 Mathf.Sin(idlePhase * 0.72f + 0.45f) * 2.2f * idleBlend;
+            float baseElbowFlex = Mathf.Lerp(9f, 36f, normalizedSpeed);
+            float leftElbowFlex = baseElbowFlex + Mathf.Max(0f, -armSwing) * 0.24f;
+            float rightElbowFlex = baseElbowFlex + Mathf.Max(0f, armSwing) * 0.24f;
+            if (leftElbowPivot != null)
+                leftElbowPivot.localRotation = Quaternion.Slerp(
+                    leftElbowPivot.localRotation,
+                    Quaternion.Euler(-leftElbowFlex, 0f, 0f),
+                    1f - Mathf.Exp(-12f * deltaTime));
+            if (rightElbowPivot != null)
+                rightElbowPivot.localRotation = Quaternion.Slerp(
+                    rightElbowPivot.localRotation,
+                    Quaternion.Euler(-rightElbowFlex, 0f, 0f),
+                    1f - Mathf.Exp(-12f * deltaTime));
             if (leftArmPivot != null)
                 leftArmPivot.localRotation = Quaternion.Euler(
                     -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle);
@@ -10805,6 +10871,11 @@ namespace TacticForge.Unity3D
                         armBrace * brace, 0f,
                         activeKickFoot == PrototypeFootSide.Left
                             ? armBalance : -armBalance * 0.35f);
+                float kickElbowFlex = Mathf.Lerp(24f, 40f, kickStrikePower);
+                if (leftElbowPivot != null)
+                    leftElbowPivot.localRotation = Quaternion.Euler(-kickElbowFlex, 0f, 0f);
+                if (rightElbowPivot != null)
+                    rightElbowPivot.localRotation = Quaternion.Euler(-kickElbowFlex, 0f, 0f);
             }
 
             if (throwInPoseActive)
@@ -10818,6 +10889,10 @@ namespace TacticForge.Unity3D
                 if (rightArmPivot != null)
                     rightArmPivot.localRotation = Quaternion.Euler(
                         -118f * lift, 0f, 12f);
+                if (leftElbowPivot != null)
+                    leftElbowPivot.localRotation = Quaternion.Euler(-6f, 0f, 0f);
+                if (rightElbowPivot != null)
+                    rightElbowPivot.localRotation = Quaternion.Euler(-6f, 0f, 0f);
                 if (throwTime >= 1f)
                     throwInPoseActive = false;
             }
