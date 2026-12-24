@@ -50,14 +50,17 @@ namespace TacticForge.Unity3D
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
-        // Elevated, closer sideline framing inspired by a modern TV broadcast.
+        // Elevated diagonal sideline broadcast angle. The camera looks slightly
+        // downfield instead of straight across the pitch, like the supplied TV view.
         private const float BroadcastCameraBaseX = 175f;
-        private const float BroadcastCameraBaseY = 125f;
-        private const float BroadcastCameraMaxPanZ = 6.0f;
-        private const float BroadcastCameraFollowFactor = 0.20f;
-        private const float BroadcastCameraSmoothTime = 0.48f;
-        private const float BroadcastCameraMaxFocusX = 3.0f;
-        private const float BroadcastCameraFocusXFactor = 0.10f;
+        private const float BroadcastCameraBaseY = 145f;
+        private const float BroadcastCameraLookAheadMeters = 14f;
+        private const float BroadcastCameraMaxPanZ = 8.0f;
+        private const float BroadcastCameraFollowFactor = 0.14f;
+        private const float BroadcastCameraVelocityLookAheadTime = 0.55f;
+        private const float BroadcastCameraSmoothTime = 0.55f;
+        private const float BroadcastCameraMaxFocusX = 2.5f;
+        private const float BroadcastCameraFocusXFactor = 0.075f;
         private const float BroadcastCameraFocusXSmoothTime = 0.62f;
 
         [Header("Team attacking instructions")]
@@ -844,12 +847,18 @@ namespace TacticForge.Unity3D
             Vector3 liveBallPosition = ballBody != null
                 ? ballBody.position : ball.position;
 
-            // Follow the ball along the pitch and make a smaller, smooth lateral
-            // focus adjustment. Both axes are clamped to keep both goals in frame.
+            // Follow a short predicted ball position, not only its current point.
+            // This creates a broadcast operator's gentle anticipation on long passes
+            // without letting a fast clearance whip the camera across the whole field.
+            Vector3 liveBallVelocity = ballBody != null
+                ? ballBody.linearVelocity : Vector3.zero;
+            float predictedBallZ = liveBallPosition.z +
+                Mathf.Clamp(liveBallVelocity.z * BroadcastCameraVelocityLookAheadTime,
+                    -12f, 12f);
             float targetPanZ = deadBallRestartInProgress
                 ? 0f
                 : Mathf.Clamp(
-                    liveBallPosition.z * BroadcastCameraFollowFactor,
+                    predictedBallZ * BroadcastCameraFollowFactor,
                     -BroadcastCameraMaxPanZ,
                     BroadcastCameraMaxPanZ);
             float targetFocusX = deadBallRestartInProgress
@@ -874,13 +883,17 @@ namespace TacticForge.Unity3D
                 6f,
                 Time.deltaTime);
 
-            // Keep the side-line camera on its broadcast rail. Pan its look target
-            // on two damped axes so it tracks play without cutting off either goal.
-            Vector3 panOffset = new Vector3(0f, 0f, broadcastCameraPanZ);
+            // Travel along the touchline while aiming 28m diagonally downfield.
+            // The camera and its look target move together, so the TV angle stays
+            // stable while play drifts through the broadcast frame.
             broadcastCamera.position = new Vector3(
-                BroadcastCameraBaseX, BroadcastCameraBaseY, 0f) + panOffset;
+                BroadcastCameraBaseX,
+                BroadcastCameraBaseY,
+                broadcastCameraPanZ - BroadcastCameraLookAheadMeters);
             broadcastCamera.LookAt(new Vector3(
-                broadcastCameraFocusX, 0f, broadcastCameraPanZ));
+                broadcastCameraFocusX,
+                0f,
+                broadcastCameraPanZ + BroadcastCameraLookAheadMeters));
 
             // Recompute FOV only when the device aspect changes, not on every frame.
             if (broadcastCameraComponent != null &&
@@ -2955,8 +2968,11 @@ namespace TacticForge.Unity3D
             broadcastCameraFocusX = 0f;
             broadcastCameraFocusXVelocity = 0f;
             broadcastCamera.position = new Vector3(
-                BroadcastCameraBaseX, BroadcastCameraBaseY, 0f);
-            broadcastCamera.LookAt(new Vector3(0f, 0f, 0f));
+                BroadcastCameraBaseX,
+                BroadcastCameraBaseY,
+                -BroadcastCameraLookAheadMeters);
+            broadcastCamera.LookAt(new Vector3(
+                0f, 0f, BroadcastCameraLookAheadMeters));
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
@@ -2969,10 +2985,10 @@ namespace TacticForge.Unity3D
             if (broadcastCameraComponent == null || broadcastCamera == null)
                 return;
 
-            // Keep a constant horizontal field of view so both goal frames and all
-            // 22 players stay visible on 16:9 and extra-wide landscape phones.
+            // A slightly wider broadcast lens provides safe margins for both goal
+            // frames throughout the diagonal sideline pan on landscape phone screens.
             // Unity stores vertical FOV, so derive it from the actual screen aspect.
-            const float horizontalFieldOfView = 40.2f;
+            const float horizontalFieldOfView = 43.0f;
             float aspect = Mathf.Max(0.1f, broadcastCameraComponent.aspect);
             float halfHorizontalFov = horizontalFieldOfView * 0.5f * Mathf.Deg2Rad;
             float verticalFieldOfView = 2f *
