@@ -524,7 +524,8 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "estimatedFlightTime" in pass_aim_helper and
         "leadFactor" in pass_aim_helper and
         "maximumLead" in pass_aim_helper and
-        "Vector3.ClampMagnitude(receiverVelocity * leadTime, maximumLead)" in pass_aim_helper,
+        "Vector3.ClampMagnitude(" in pass_aim_helper and
+        "receiverVelocity * leadTime, maximumLead)" in pass_aim_helper,
         "receiver lead is based on current velocity, estimated ball flight and action-specific bounded lead")
 require("PredictPassReceiverTarget(" in pass_block and
         "receiver.SetTarget(receiverTarget);" in pass_block and
