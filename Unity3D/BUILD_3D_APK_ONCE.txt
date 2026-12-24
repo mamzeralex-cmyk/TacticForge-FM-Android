@@ -148,3 +148,5 @@ Retry camera build after correcting the validator's lowercase camera transform m
 
 
 2026-12-24: Video-driven pass/shot/tackle contact refinement. Remove instant body-facing snap; estimate and wait for speed/agility-based natural turn-in before the kick, and include alignment delay in receiver lead prediction. Hold the kicking boot on its contact surface until measured toe error is <=0.20m; never warp the ball to a missed boot and cap any contact correction at 0.06m. First-touch IK follows the live Rigidbody ball each frame instead of a frozen player-relative point. Poke/standing tackles use inside-foot contact geometry and a 0.22m toe-contact threshold, with a short contact hold. Preserve pitch/camera/player scale, formations and ball-flight model. Add CI regression assertions. One controlled Android APK build only.
+
+2026-12-24: CI-only retry note: update the tackle contact validator to require the style-specific inside-foot/in-step contact surface and tightened 0.22m tolerance; do not revert the gameplay contact improvements. One controlled Android APK build only.
