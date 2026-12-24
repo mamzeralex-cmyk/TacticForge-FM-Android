@@ -50,17 +50,19 @@ namespace TacticForge.Unity3D
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
-        // Side-line television camera: the close profile is lower and tighter,
-        // while the wide profile shows more of the pitch when play is far from goal.
+        // Low side-line TV camera calibrated from the supplied 16:9 reference:
+        // approximately 14.4 degrees downward, a 26.2-degree wide horizontal lens,
+        // and roughly 53 metres of pitch length across the screen at midfield.
+        // Zoom tightens near the attacking area without changing the regulation pitch.
         // Only the visual camera moves; pitch dimensions and player physics stay fixed.
-        private const float BroadcastCameraBaseX = 158f;
-        private const float BroadcastCameraBaseY = 96f;
-        private const float BroadcastCameraLookAheadMeters = 13f;
-        private const float BroadcastCameraWideBaseX = 180f;
-        private const float BroadcastCameraWideBaseY = 110f;
-        private const float BroadcastCameraWideLookAheadMeters = 16f;
+        private const float BroadcastCameraBaseX = 110f;
+        private const float BroadcastCameraBaseY = 28.2f;
+        private const float BroadcastCameraLookAheadMeters = 10f;
+        private const float BroadcastCameraWideBaseX = 112f;
+        private const float BroadcastCameraWideBaseY = 28.9f;
+        private const float BroadcastCameraWideLookAheadMeters = 10f;
         private const float BroadcastCameraMaxPanZ = 52f;
-        private const float BroadcastCameraGoalFocusFactor = 0.30f;
+        private const float BroadcastCameraGoalFocusFactor = 0.08f;
         private const float BroadcastCameraVelocityLookAheadTime = 0.55f;
         private const float BroadcastCameraSmoothTime = 0.55f;
         private const float BroadcastCameraMaxFocusX = 4.5f;
@@ -70,8 +72,8 @@ namespace TacticForge.Unity3D
         private const float BroadcastCameraZoomOutGoalDistance = 56f;
         private const float BroadcastCameraZoomSmoothTime = 0.82f;
         private const float BroadcastCameraAttackDirectionSmoothTime = 1.65f;
-        private const float BroadcastCameraTightHorizontalFov = 44f;
-        private const float BroadcastCameraWideHorizontalFov = 49f;
+        private const float BroadcastCameraTightHorizontalFov = 22f;
+        private const float BroadcastCameraWideHorizontalFov = 26.2f;
 
         [Header("Team attacking instructions")]
         [SerializeField, Range(0f, 1f)] private float attackWidthInstruction = 0.62f;
@@ -958,7 +960,7 @@ namespace TacticForge.Unity3D
             broadcastCamera.LookAt(new Vector3(
                 broadcastCameraFocusX,
                 0f,
-                broadcastCameraPanZ + attackDirection * cameraLookAhead));
+                broadcastCameraPanZ));
 
             // Update the lens only when the screen aspect or zoom profile changes.
             if (broadcastCameraComponent != null &&
@@ -3051,8 +3053,7 @@ namespace TacticForge.Unity3D
             broadcastCamera.LookAt(new Vector3(
                 0f,
                 0f,
-                broadcastCameraPanZ +
-                    broadcastCameraAttackDirection * BroadcastCameraWideLookAheadMeters));
+                broadcastCameraPanZ));
 
             ApplyBroadcastCameraFraming();
             cameraObject.AddComponent<AudioListener>();
