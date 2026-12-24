@@ -2026,6 +2026,9 @@ require("Mathf.Lerp(0.28f, 0.82f, pendingDribbleControlQuality)" in dribble_cont
         "Mathf.Lerp(0.60f, 1.85f" in dribble_controller and
         "playerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
+        "ballOnInsideFootSide" in dribble_controller and
+        "PrototypeKickStyle.InsideFootPass" in dribble_controller and
+        "PrototypeKickStyle.DrivenInstep" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with a small skill-scaled push instead of a high fixed minimum")
 require("GetGaitCycleProgress()" in dribble_ball_point and
@@ -2049,6 +2052,8 @@ require("backswingLocal" in dribble_animation and
         "SolveTwoBoneLeg(" in dribble_animation and
         "GetKickBallContactPosition(" in dribble_animation and
         "contactError <= 0.22f" in dribble_animation and
+        "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
+        "dribbleTouchSupportLocked = false" in dribble_animation and
         "dribbleTouchFailed = true" in dribble_animation,
         "the swing leg animates preparation/contact/follow-through and reports a missed physical touch")
 require("UpdateDribbleTouchAnimation(deltaTime);" in source and
