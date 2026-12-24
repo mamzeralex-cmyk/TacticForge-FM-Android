@@ -3632,6 +3632,11 @@ namespace TacticForge.Unity3D
                 "Upper Body Lean Pivot/Jersey Numbers");
             Transform collar = modelRoot.Find(
                 "Upper Body Lean Pivot/Jersey Collar Trim");
+            Transform kitAccentMesh = modelRoot.Find(
+                "Upper Body Lean Pivot/Kit Accent Mesh");
+            Transform eyePupilMesh = modelRoot.Find(
+                "Upper Body Lean Pivot/Face Details/Eye Pupil Mesh");
+            Transform bootDetailMesh = modelRoot.Find("Boot Detail Mesh");
             Transform leftSockStripe = modelRoot.Find(
                 "Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0");
             Transform rightSockStripe = modelRoot.Find(
@@ -3640,6 +3645,10 @@ namespace TacticForge.Unity3D
             if (body == null || leftThigh == null || rightThigh == null ||
                 leftLowerLeg == null || rightLowerLeg == null ||
                 faceDetails == null || jerseyNumbers == null || collar == null ||
+                kitAccentMesh == null || eyePupilMesh == null || bootDetailMesh == null ||
+                kitAccentMesh.GetComponent<MeshFilter>() == null ||
+                eyePupilMesh.GetComponent<MeshFilter>() == null ||
+                bootDetailMesh.GetComponent<MeshFilter>() == null ||
                 leftSockStripe == null || rightSockStripe == null ||
                 jerseyNumbers.GetComponent<MeshFilter>() == null ||
                 jerseyNumbers.GetComponent<MeshFilter>().sharedMesh == null ||
