@@ -524,13 +524,18 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "estimatedFlightTime" in pass_aim_helper and
         "leadFactor" in pass_aim_helper and
         "maximumLead" in pass_aim_helper and
+        "kickContactDelay + estimatedFlightTime * leadFactor" in pass_aim_helper and
         "Vector3.ClampMagnitude(" in pass_aim_helper and
         "receiverVelocity * leadTime, maximumLead)" in pass_aim_helper,
-        "receiver lead is based on current velocity, estimated ball flight and action-specific bounded lead")
-require("PredictPassReceiverTarget(" in pass_block and
-        "receiver.SetTarget(receiverTarget);" in pass_block and
-        "CaptureOffsideSnapshot(attackingHome, passer);" in pass_block,
-        "pass target is recomputed after kick run-up and before the offside snapshot at ball release")
+        "receiver lead includes kick contact delay, ball flight, current velocity and action-specific caps")
+predictor_call = pass_block.index("PredictPassReceiverTarget(")
+prepare_call = pass_block.index("passer.PrepareForKick(")
+begin_kick_call = pass_block.index("passer.BeginKick(")
+release_snapshot = pass_block.index("CaptureOffsideSnapshot(attackingHome, passer);")
+require(predictor_call < prepare_call < begin_kick_call < release_snapshot and
+        "passKickContactDelay = 0.66f * 0.55f" in pass_block and
+        "PredictPassReceiverTarget(receiver, receiverTarget, startPosition, decision.Action)" not in pass_block,
+        "receiver intercept is fixed before the passer aligns and begins the kick, keeping animation and ball direction consistent")
 require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
         "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
         "ground passes do not inherit side spin from a previous cross or shot")
@@ -541,8 +546,8 @@ def predicted_receiver_lead(speed: float, distance: float, action: str) -> float
     average_speed = 10.5 if action == "through" else 10.8 if action == "switch" else 8.4
     flight_time = max(0.25, min(1.90, distance / average_speed))
     factor = 0.86 if action == "through" else 0.62 if action == "pass" else 0.48
-    lead_time = max(0.12, min(1.05, flight_time * factor))
-    maximum = 4.8 if action == "through" else 3.6
+    lead_time = max(0.12, min(1.30, 0.363 + flight_time * factor))
+    maximum = 5.2 if action == "through" else 4.0
     return max(-maximum, min(maximum, speed * lead_time))
 
 normal_lead = predicted_receiver_lead(4.5, 12.0, "pass")
@@ -572,6 +577,21 @@ require("Skill(self.ShootingTendency) * 0.09f" in shot_ai_block and
         "if (shotLaneRisk < 1.0f)" in shot_ai_block and
         "shotScore += 8f;" in shot_ai_block,
         "individual shooting tendency and clean shooting lanes influence shot choice")
+require("insideBox && clearCentralLane" in shot_ai_block and
+        "goalDistance <= 20.5f" in shot_ai_block and
+        "visibleGoalAngle >= 16f" in shot_ai_block and
+        "shotLaneRisk <= 2.35f" in shot_ai_block and
+        "clearBoxFinishingChance = true;" in shot_ai_block,
+        "clear central penalty-area chances are detected by range, visible goal angle and blocker risk")
+require("if (clearBoxFinishingChance)" in shot_ai_block and
+        "PrototypeFootballAction.Shoot" in shot_ai_block and
+        "Clear central penalty-area chance — finish now" in shot_ai_block and
+        shot_ai_block.index("if (clearBoxFinishingChance)") > shot_ai_block.index("float shieldScore"),
+        "clear box chance overrides repeated dribble/pass scores and commits to a shot")
+require("goalDistance <= 25f" in shot_ai_block and
+        "shotLaneRisk <= 1.35f" in shot_ai_block and
+        "Skill(self.Shooting) >= 62f" in shot_ai_block,
+        "longer range shots require both shooting quality and a cleaner, wider lane")
 require("private IEnumerator AttemptShot(" in source and
         "SolveBallLaunchVelocity(" in source and
         "ApplyBootStrikeSpin(" in source and
@@ -1505,4 +1525,4 @@ require(tuple(base_half_simulation_seconds / speed for speed in speed_multiplier
         expected_full_real_seconds,
         "1x, 1.5x, 2x and 3x accelerate both match simulation and match clock consistently")
 
-print("All Unity 3D restart, attacking AI, predictive pass receiving, shot selection, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+print("All Unity 3D restart, attacking AI, contact-aligned predictive passing, box-shot priority, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
