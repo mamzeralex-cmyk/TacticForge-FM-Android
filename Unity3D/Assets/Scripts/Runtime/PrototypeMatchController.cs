@@ -213,7 +213,6 @@ namespace TacticForge.Unity3D
         private bool homePossession = true;
         private bool passInProgress;
         private bool ballCarrierDribbleActive;
-        private float ballCarrierDribbleStartedAt;
         private float nextBallTouchTime;
         private bool ballDribbleTouchPending;
         private float ballDribbleTouchStartedAt;
@@ -9968,7 +9967,6 @@ namespace TacticForge.Unity3D
                 passer.SetTarget(carryTarget);
                 passer.SetFacingDirection(carryTarget - passer.transform.position);
                 ballCarrierDribbleActive = true;
-                ballCarrierDribbleStartedAt = Time.time;
                 BeginPhysicalDribble(passer);
                 UpdateTacticalMovement();
                 lastActionLabel = "DRIBBLE — CARRY INTO SPACE";
