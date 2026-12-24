@@ -46,8 +46,8 @@ namespace TacticForge.Unity3D.Editor
                     throw new System.Exception("Unity could not switch the active build target to Android.");
 
                 // Avoid the Vulkan path on older Mali-G76 Android drivers. The current
-                // prototype uses a small forward-compatible unlit shader and is validated
-                // against OpenGL ES 3 as the deterministic mobile backend.
+                // prototype uses compact Built-in Render Pipeline lit surface shaders
+                // and is validated against OpenGL ES 3 as the deterministic mobile backend.
                 PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
                 PlayerSettings.SetGraphicsAPIs(
                     BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });

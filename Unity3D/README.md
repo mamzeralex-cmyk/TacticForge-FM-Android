@@ -74,3 +74,13 @@ The ball uses Rigidbody interpolation for smooth rendering, but match-law bounda
 ## Smooth ball-follow broadcast camera
 
 The 3D TV camera now keeps the 1.7x long-lens base pose (190.4m / 112.2m), smoothly pans only along the pitch-length axis using the authoritative Rigidbody ball position, and caps pan at ±8m. Camera and look target move together to preserve the established broadcast angle. Static projection checks cover both ±8m pan extremes and require both goal frames plus the pitch to remain inside the screen safe area. The old per-frame reset to the 112m / 66m close camera pose is removed.
+
+
+## Mobile visual realism pass
+
+- Replaced the flat unlit material used by players, stands and pitch equipment with a compact Built-in Render Pipeline Standard surface shader. The project remains on its current Built-in pipeline; this avoids an in-place URP migration while existing runtime geometry and shaders are still procedural.
+- Added a dedicated procedural turf shader with alternating 8.75m mowing bands, low-amplitude world-space grain and real diffuse lighting. The 105 x 68 metre pitch mesh, collider and field markings are unchanged.
+- Added a restrained ambient sky/equator/ground gradient and one directional hard-shadow light. Four main renderers per footballer (torso, head and both lower legs) cast shadows; other player parts and static stand meshes do not. This bounds the additional mobile shadow cost.
+- The match ball visual can cast a shadow, while its 0.22m physics collider and ball dynamics remain unchanged. The distant crowd keeps its dedicated low-cost unlit shader.
+- This is a material, lighting and surface-detail pass, not yet a full asset replacement. The repository currently has no imported FBX/GLB player models or authored turf texture maps; the existing anatomical procedural players, 910 crowd impostors, formations, match AI, player scales and camera remain in place. A later model/animation pass will require licensed skinned footballer assets.
+- Android continues to use the Unity 6000.7-supported Gradle 9.3.1 / Android Gradle Plugin 9.1.1 toolchain. Do not pin older plugin versions to work around transient Maven resolution errors.

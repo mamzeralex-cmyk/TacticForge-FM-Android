@@ -219,6 +219,51 @@ restart_scope = source[source.index("private void BeginOutOfPlayRestart("):sourc
 require("previousPosition" not in restart_scope and "currentPosition" not in restart_scope and
         '" at " + restartPosition + ".");' in restart_scope,
         "out-of-play restart logging uses only variables in the method scope")
+
+LIT_SHADER = ROOT / "Unity3D/Assets/Resources/TF3D_LitColor.shader"
+GRASS_SHADER = ROOT / "Unity3D/Assets/Resources/TF3D_Grass.shader"
+require(LIT_SHADER.is_file() and GRASS_SHADER.is_file(),
+        "mobile lit-material and procedural grass shaders are packaged in Resources")
+lit_shader = LIT_SHADER.read_text(encoding="utf-8")
+grass_shader = GRASS_SHADER.read_text(encoding="utf-8")
+require('#pragma surface surf Standard fullforwardshadows addshadow' in lit_shader and
+        "SurfaceOutputStandard" in lit_shader and
+        '#pragma surface surf Standard fullforwardshadows' in grass_shader,
+        "stadium and player materials use real directional lighting and receive/cast shadow passes")
+require("valueNoise(input.worldPos.xz * 2.7)" in grass_shader and
+        "input.worldPos.z + 52.5" in grass_shader and
+        "_StripeStrength" in grass_shader and "_GrainStrength" in grass_shader,
+        "pitch grass has world-space mowing bands and subtle procedural turf grain")
+material_factory = source.split("private Material MakeMaterial(Color color)", 1)[1].split(
+    "private GameObject MakePrimitive(", 1
+)[0]
+require('Resources.Load<Shader>("TF3D_LitColor")' in material_factory and
+        'Resources.Load<Shader>("TF3D_Grass")' in material_factory and
+        "MakeGrassMaterial(new Color(0.065f, 0.37f, 0.145f))" in source,
+        "player, equipment and stadium use lit materials; pitch uses its dedicated grass material")
+lighting = source.split("private void BuildLighting()", 1)[1].split(
+    "private void BuildBroadcastCamera()", 1
+)[0]
+require("directional.shadows = LightShadows.Hard;" in lighting and
+        "QualitySettings.shadowDistance = 265f;" in lighting and
+        "QualitySettings.shadowCascades = 0;" in lighting and
+        "AmbientMode.Trilight" in lighting,
+        "mobile lighting uses one directional light, one low-cost shadow map and ambient gradient")
+player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
+    "private void BuildAnatomicalFootballerVisual(", 1
+)[0]
+require("partName == \"Shirt and Torso\"" in player_lighting and
+        "partName == \"Head\"" in player_lighting and
+        "partName == \"Left Lower Leg\"" in player_lighting and
+        "partName == \"Right Lower Leg\"" in player_lighting and
+        "shadowCasters != 4" in player_lighting and
+        "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
+        "each footballer casts four primary shadows to control Android render cost")
+require("source.includes" not in source and
+        "UpdateBroadcastCameraTracking();" in source and
+        "UpdateScreenSpaceVisualScale" not in source,
+        "existing broadcast tracking and fixed shared player scale remain intact")
+
 require("private bool TryAwardChallengeFoul(" in source and
         "BeginFoulRestart(" in source,
         "carrier challenges can produce a whistle and a direct free-kick restart")

@@ -844,7 +844,7 @@ namespace TacticForge.Unity3D
 
         private void CreateMaterials()
         {
-            grassMaterial = MakeMaterial(new Color(0.065f, 0.37f, 0.145f));
+            grassMaterial = MakeGrassMaterial(new Color(0.065f, 0.37f, 0.145f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
             homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
             awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
@@ -926,21 +926,38 @@ namespace TacticForge.Unity3D
         {
             // Load the shader from Resources so Unity packages it in the Android player.
             // Shader.Find alone is not sufficient: unused shaders can be stripped from builds.
-            Shader shader = Resources.Load<Shader>("TF3D_UnlitColor");
+            Shader shader = Resources.Load<Shader>("TF3D_LitColor");
             if (shader == null)
             {
                 throw new System.Exception(
-                    "Resources/TF3D_UnlitColor.shader was not packaged or could not be loaded.");
+                    "Resources/TF3D_LitColor.shader was not packaged or could not be loaded.");
             }
             if (!shader.isSupported)
             {
                 throw new System.Exception(
-                    "The packaged TacticForge/UnlitColor shader is unsupported by the active graphics API: " +
+                    "The packaged TacticForge/LitColor shader is unsupported by the active graphics API: " +
                     SystemInfo.graphicsDeviceType + ".");
             }
 
             Material material = new Material(shader);
             material.color = color;
+            material.enableInstancing = true;
+            return material;
+        }
+
+        private Material MakeGrassMaterial(Color color)
+        {
+            Shader shader = Resources.Load<Shader>("TF3D_Grass");
+            if (shader == null || !shader.isSupported)
+                throw new System.Exception(
+                    "Resources/TF3D_Grass.shader is missing or unsupported.");
+
+            Material material = new Material(shader);
+            material.color = color;
+            material.SetFloat("_BandLength", 8.75f);
+            material.SetFloat("_StripeStrength", 0.075f);
+            material.SetFloat("_GrainStrength", 0.14f);
+            material.SetFloat("_Smoothness", 0.08f);
             material.enableInstancing = true;
             return material;
         }
@@ -961,7 +978,7 @@ namespace TacticForge.Unity3D
             {
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
+                renderer.receiveShadows = true;
             }
             Collider collider = item.GetComponent<Collider>();
             if (collider != null) Destroy(collider);
@@ -1008,8 +1025,8 @@ namespace TacticForge.Unity3D
                     row % 2 == 0 ? seatRed : seatBlue);
             }
 
-            // Roofs, fascia and a small set of supports. No dynamic lights or shadows
-            // are introduced: the current mobile broadcast lighting remains unchanged.
+            // Roofs, fascia and a small set of supports. Stand geometry stays static
+            // and does not cast shadows; the mobile shadow budget is reserved for players.
             MakePrimitive(PrimitiveType.Cube, "West Stand Roof",
                 new Vector3(-52.5f, 14.0f, 0f), new Vector3(18f, 0.78f, 120f), roofMaterial);
             MakePrimitive(PrimitiveType.Cube, "North Stand Roof",
@@ -1359,9 +1376,9 @@ namespace TacticForge.Unity3D
             pitchCollider.size = new Vector3(PitchWidth, 0.10f, PitchLength);
             pitchCollider.sharedMaterial = turfPhysicsMaterial;
 
-            // The playing surface is deliberately one continuous, uniform green.
-            // No mowing-band overlay cubes are placed over the pitch, so the colour
-            // cannot change in strips or cover the white field markings.
+            // Mowing bands and fine turf grain are generated in TF3D_Grass.shader
+            // from world coordinates. No overlay cubes are placed over the pitch,
+            // so the field markings and the 105 x 68 metre surface remain untouched.
 
             float halfW = PitchWidth * 0.5f;
             float halfL = PitchLength * 0.5f;
@@ -1868,8 +1885,47 @@ namespace TacticForge.Unity3D
             // remain exactly where gameplay expects them.
             BuildAnatomicalFootballerVisual(
                 visualRoot.transform, shirt, isHome, number, agent);
+            ConfigurePlayerVisualLighting(visualRoot.transform);
 
             return agent;
+        }
+
+        private void ConfigurePlayerVisualLighting(Transform visualRoot)
+        {
+            if (visualRoot == null)
+                throw new System.ArgumentNullException("visualRoot");
+
+            Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            int shadowCasters = 0;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null)
+                    continue;
+
+                string partName = renderer.gameObject.name;
+                bool isPrimaryShadowCaster =
+                    partName == "Shirt and Torso" ||
+                    partName == "Head" ||
+                    partName == "Left Lower Leg" ||
+                    partName == "Right Lower Leg";
+
+                renderer.receiveShadows = true;
+                renderer.shadowCastingMode = isPrimaryShadowCaster
+                    ? UnityEngine.Rendering.ShadowCastingMode.On
+                    : UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (isPrimaryShadowCaster)
+                    shadowCasters++;
+            }
+
+            if (shadowCasters != 4)
+                throw new System.InvalidOperationException(
+                    "Each footballer must provide four primary shadow casters; found " +
+                    shadowCasters + " on " + visualRoot.parent.name + ".");
+
+            if (renderers.Length == 0)
+                throw new System.InvalidOperationException(
+                    "Footballer visual has no renderers: " + visualRoot.parent.name + ".");
         }
 
         private void BuildAnatomicalFootballerVisual(
@@ -2241,7 +2297,7 @@ namespace TacticForge.Unity3D
             MeshRenderer renderer = part.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            renderer.receiveShadows = true;
             renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             return part;
@@ -2432,6 +2488,15 @@ namespace TacticForge.Unity3D
 
             Material spotMaterial = MakeMaterial(new Color(0.025f, 0.032f, 0.048f));
             BuildFootballPanelMesh(ballVisualRoot, spotMaterial);
+            Renderer[] ballRenderers = ballVisualRoot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < ballRenderers.Length; i++)
+            {
+                if (ballRenderers[i] == null)
+                    continue;
+                ballRenderers[i].shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.On;
+                ballRenderers[i].receiveShadows = true;
+            }
 
             Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 45% of nearest player height. World-space visual follows physical ball and rolls independently.");
         }
@@ -2749,15 +2814,34 @@ namespace TacticForge.Unity3D
 
         private void BuildLighting()
         {
+            // One directional key light and a restrained ambient gradient give
+            // procedural models real volume without adding expensive fill lights.
             GameObject sun = new GameObject("Stadium Key Light");
             Light directional = sun.AddComponent<Light>();
             directional.type = LightType.Directional;
-            directional.intensity = 1.1f;
-            directional.color = new Color(0.88f, 0.92f, 1f);
-            directional.shadows = LightShadows.None;
+            directional.intensity = 1.08f;
+            directional.color = new Color(1.0f, 0.96f, 0.88f);
+            directional.shadows = LightShadows.Hard;
+            directional.shadowStrength = 0.72f;
+            directional.shadowBias = 0.075f;
+            directional.shadowNormalBias = 0.32f;
+            directional.renderMode = LightRenderMode.ForcePixel;
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
-            RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.61f);
+            // The camera is a long-lens broadcast view far from the pitch.
+            // Keep the shadow map over the play area, but use one low-cost cascade.
+            QualitySettings.shadows = ShadowQuality.HardOnly;
+            QualitySettings.shadowResolution = ShadowResolution.Medium;
+            QualitySettings.shadowProjection = ShadowProjection.StableFit;
+            QualitySettings.shadowCascades = 0;
+            QualitySettings.shadowDistance = 265f;
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.53f, 0.61f, 0.72f);
+            RenderSettings.ambientEquatorColor = new Color(0.40f, 0.46f, 0.40f);
+            RenderSettings.ambientGroundColor = new Color(0.16f, 0.19f, 0.16f);
+            RenderSettings.ambientIntensity = 0.92f;
+            RenderSettings.reflectionIntensity = 0.18f;
         }
 
         private void BuildBroadcastCamera()
