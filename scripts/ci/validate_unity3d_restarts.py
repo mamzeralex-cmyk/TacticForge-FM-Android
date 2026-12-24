@@ -2017,7 +2017,11 @@ dribble_animation = source.split(
 
 require("carrier.BeginDribbleTouch(" in dribble_controller and
         "carrier.TryConsumeDribbleTouchContact(" in dribble_controller and
-        "carrier.UpdateDribbleTouchBallTarget(ball.position)" in dribble_controller and
+        "carrier.UpdateDribbleTouchBallTarget(" in dribble_controller and
+        "predictedBallContact, ballBody.position" in dribble_controller and
+        "PredictBallPositionForLaunch(" in dribble_controller and
+        "pendingDribbleContactAt - Time.time" in dribble_controller and
+        "pendingDribbleContactAt = Time.time + predictedContactDelay" in dribble_controller and
         "carrier.DribbleTouchFailed" in dribble_controller and
         "AddForceAtPosition(" in dribble_controller and
         "impulse, physicalContactPoint, ForceMode.Impulse" in dribble_controller and
@@ -2050,6 +2054,9 @@ require("gaitCycleProgress" in dribble_foot_picker and
 require("KickReachPenalty(" in dribble_agent_api and
         "selectedFootCanSwing" in dribble_agent_api and
         "dribbleTouchSupportLocked" in dribble_agent_api and
+        "supportPhase < LegStanceFraction" in dribble_agent_api and
+        "rightFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_agent_api and
+        "leftFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_agent_api and
         "TryConsumeDribbleTouchContact(" in dribble_agent_api and
         "CancelDribbleTouch()" in dribble_agent_api,
         "dribble touch state validates leg reach, preserves the planted support foot and exposes one-shot contact")
@@ -2057,8 +2064,14 @@ require("backswingLocal" in dribble_animation and
         "followThroughLocal" in dribble_animation and
         "SolveTwoBoneLeg(" in dribble_animation and
         "GetKickBallContactPosition(" in dribble_animation and
-        "contactError <= 0.22f" in dribble_animation and
+        "contactError <= DribbleToeContactDistance" in dribble_animation and
+        "dribbleTouchLiveBallWorldPosition" in dribble_animation and
+        "DribbleToeContactDistance = 0.085f" in agent_source and
+        "KickToeContactDistance = 0.13f" in agent_source and
         "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
+        "supportLeanSign * 5.2f * supportLoad" in dribble_animation and
+        "0.82f - 0.027f * supportLoad" in dribble_animation and
+        "!dribbleTouchAnimationActive" in visual_update and
         "dribbleTouchSupportLocked = false" in dribble_animation and
         "dribbleTouchFailed = true" in dribble_animation,
         "the swing leg animates preparation/contact/follow-through and reports a missed physical touch")
