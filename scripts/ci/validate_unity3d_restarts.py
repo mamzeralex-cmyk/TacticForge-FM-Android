@@ -375,6 +375,29 @@ medium_ground_speed = estimated_ground_launch_speed(15.0, 6.0)
 long_ground_speed = estimated_ground_launch_speed(30.0, 6.0)
 require(5.0 < short_ground_speed < medium_ground_speed < long_ground_speed < 14.0,
         "calibrated ground-pass launch speed rises with distance without fixed-speed short-pass overhits")
+def simulate_ground_pass(distance: float, desired_arrival_speed: float = 6.0):
+    launch_speed = estimated_ground_launch_speed(distance, desired_arrival_speed)
+    flight_time = distance / max(
+        2.5, (launch_speed + desired_arrival_speed) * 0.5)
+    position = 0.0
+    speed = launch_speed
+    elapsed = 0.0
+    fixed_step = 0.01
+    while elapsed < flight_time:
+        step = min(fixed_step, flight_time - elapsed)
+        deceleration = 0.22 + drag * speed * speed
+        speed = max(0.0, speed - deceleration * step)
+        position += speed * step
+        elapsed += step
+    return launch_speed, flight_time, position, speed
+
+for pass_distance in (3.0, 5.0, 8.0, 15.0, 25.0, 30.0):
+    launch_speed, flight_time, travelled, arrival_speed = simulate_ground_pass(pass_distance)
+    require(abs(travelled - pass_distance) <= 0.45 and
+            abs(arrival_speed - 6.0) <= 0.50,
+            "ground-pass drag simulation reaches its receiving zone at " +
+            str(int(pass_distance)) + "m")
+
 require("ballBody == null || deadBallRestartInProgress" in source,
         "out-of-play detector does not discard kinematic controlled-ball exits")
 
