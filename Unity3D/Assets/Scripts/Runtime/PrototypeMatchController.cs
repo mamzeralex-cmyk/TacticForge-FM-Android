@@ -15,7 +15,8 @@ namespace TacticForge.Unity3D
         InsideFootPass,
         DrivenInstep,
         LoftedInstep,
-        InstepShot
+        InstepShot,
+        OutsideFootTouch
     }
 
     public enum PrototypeChallengeType
@@ -5107,9 +5108,12 @@ namespace TacticForge.Unity3D
                 touchFoot == PrototypeFootSide.Left
                     ? localBall.x >= -0.10f
                     : localBall.x <= 0.10f;
-            PrototypeKickStyle touchStyle = ballOnInsideFootSide
-                ? PrototypeKickStyle.InsideFootPass
-                : PrototypeKickStyle.DrivenInstep;
+            bool ballAheadForInstep = localBall.z > 0.28f;
+            PrototypeKickStyle touchStyle = ballAheadForInstep
+                ? PrototypeKickStyle.DrivenInstep
+                : ballOnInsideFootSide
+                    ? PrototypeKickStyle.InsideFootPass
+                    : PrototypeKickStyle.OutsideFootTouch;
             float playerSpeed = carrier.CurrentVelocity.magnitude;
             float touchDuration = Mathf.Lerp(0.31f, 0.18f, controlQuality) *
                 Mathf.Lerp(1.08f, 0.92f, Mathf.InverseLerp(0f, 7f, playerSpeed));
@@ -10621,6 +10625,7 @@ namespace TacticForge.Unity3D
         private const float KickContactCorrectionLimit = 0.06f;
         private const float KickMaximumLegReach = 0.695f;
         private const float InsideFootContactBlend = 0.78f;
+        private const float OutsideFootContactBlend = 0.66f;
         public const float ChallengeToeContactDistance = 0.22f;
 
         private float accelerationRating = 70f;
@@ -11201,15 +11206,22 @@ namespace TacticForge.Unity3D
                 forward = Vector3.forward;
             forward.Normalize();
 
-            if (style != PrototypeKickStyle.InsideFootPass || visualRoot == null)
+            if (visualRoot == null ||
+                (style != PrototypeKickStyle.InsideFootPass &&
+                 style != PrototypeKickStyle.OutsideFootTouch))
                 return forward;
 
-            Vector3 insideFoot = foot == PrototypeFootSide.Left
+            Vector3 contactSide = foot == PrototypeFootSide.Left
                 ? visualRoot.right : -visualRoot.right;
-            insideFoot.y = 0f;
-            insideFoot.Normalize();
-            return (forward * (1f - InsideFootContactBlend) +
-                insideFoot * InsideFootContactBlend).normalized;
+            contactSide.y = 0f;
+            contactSide.Normalize();
+            bool outsideContact = style == PrototypeKickStyle.OutsideFootTouch;
+            if (outsideContact)
+                contactSide = -contactSide;
+            float contactBlend = outsideContact
+                ? OutsideFootContactBlend : InsideFootContactBlend;
+            return (forward * (1f - contactBlend) +
+                contactSide * contactBlend).normalized;
         }
 
         private Vector3 KickSurfaceOffset(
@@ -11222,15 +11234,19 @@ namespace TacticForge.Unity3D
                 forward = Vector3.forward;
             forward.Normalize();
 
-            if (style != PrototypeKickStyle.InsideFootPass || visualRoot == null)
+            if (visualRoot == null ||
+                (style != PrototypeKickStyle.InsideFootPass &&
+                 style != PrototypeKickStyle.OutsideFootTouch))
                 return forward * (KickToeForwardOffset * visualScale);
 
-            Vector3 insideFoot = foot == PrototypeFootSide.Left
+            Vector3 contactSide = foot == PrototypeFootSide.Left
                 ? visualRoot.right : -visualRoot.right;
-            insideFoot.y = 0f;
-            insideFoot.Normalize();
+            contactSide.y = 0f;
+            contactSide.Normalize();
+            if (style == PrototypeKickStyle.OutsideFootTouch)
+                contactSide = -contactSide;
             return forward * (KickToeForwardOffset * visualScale * 0.46f) +
-                insideFoot * (KickToeForwardOffset * visualScale * 0.40f);
+                contactSide * (KickToeForwardOffset * visualScale * 0.40f);
         }
 
         public Vector3 GetKickBallContactPosition(
@@ -11327,10 +11343,18 @@ namespace TacticForge.Unity3D
             // position, but limit the correction so the knee never snaps or stretches.
             float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
             float supportSide = foot == PrototypeFootSide.Left ? 1f : -1f;
+            float supportBackOffset = activeKickStyle == PrototypeKickStyle.InstepShot
+                ? 0.17f : activeKickStyle == PrototypeKickStyle.LoftedInstep
+                    ? 0.15f : activeKickStyle == PrototypeKickStyle.InsideFootPass
+                        ? 0.11f : 0.13f;
+            float supportLateralOffset = activeKickStyle == PrototypeKickStyle.InstepShot
+                ? 0.19f : activeKickStyle == PrototypeKickStyle.LoftedInstep
+                    ? 0.18f : activeKickStyle == PrototypeKickStyle.InsideFootPass
+                        ? 0.14f : 0.16f;
             Vector3 desiredSupportPlant =
                 ballWorldPosition -
-                visualRoot.forward * (0.13f * visualScale) +
-                visualRoot.right * (supportSide * 0.16f * visualScale);
+                visualRoot.forward * (supportBackOffset * visualScale) +
+                visualRoot.right * (supportSide * supportLateralOffset * visualScale);
             desiredSupportPlant.y = physicsBody != null
                 ? physicsBody.position.y + 0.035f
                 : transform.position.y + 0.035f;
@@ -12426,11 +12450,44 @@ namespace TacticForge.Unity3D
             if (reach > KickMaximumLegReach)
                 contactAnkleLocal *= KickMaximumLegReach / Mathf.Max(0.001f, reach);
 
+            float dribbleTechniqueQuality = Mathf.Clamp01(
+                (dribblingRating * 0.58f + firstTouchRating * 0.24f +
+                 balanceRating * 0.18f) / 100f);
+            float personalTouchSignature =
+                (((ShirtNumber * 17 + (IsHome ? 11 : 29)) % 9) - 4) * 0.004f;
+            float touchSwingScale = Mathf.Clamp(
+                Mathf.Lerp(1.12f, 0.90f, dribbleTechniqueQuality) +
+                    personalTouchSignature, 0.86f, 1.14f);
             Vector3 backswingLocal = dribbleTouchRestAnkleLocal +
-                new Vector3(0f, Mathf.Lerp(0.035f, 0.075f, dribbleTouchQuality),
-                    -Mathf.Lerp(0.07f, 0.15f, dribbleTouchQuality));
+                new Vector3(0f,
+                    Mathf.Lerp(0.035f, 0.075f, dribbleTouchQuality) * touchSwingScale,
+                    -Mathf.Lerp(0.07f, 0.15f, dribbleTouchQuality) * touchSwingScale);
             Vector3 followThroughLocal = contactAnkleLocal +
-                new Vector3(0f, 0.012f, Mathf.Lerp(0.045f, 0.11f, dribbleTouchQuality));
+                new Vector3(0f, 0.012f,
+                    Mathf.Lerp(0.045f, 0.11f, dribbleTouchQuality) * touchSwingScale);
+
+            float outerSideSign =
+                activeDribbleTouchFoot == PrototypeFootSide.Left ? -1f : 1f;
+            if (activeDribbleTouchStyle == PrototypeKickStyle.OutsideFootTouch)
+            {
+                backswingLocal += new Vector3(outerSideSign * 0.045f, 0.012f, -0.025f);
+                followThroughLocal += new Vector3(outerSideSign * 0.070f, 0.005f, 0.030f);
+            }
+            else if (activeDribbleTouchStyle == PrototypeKickStyle.DrivenInstep)
+            {
+                backswingLocal += new Vector3(0f, 0.012f, -0.055f);
+                followThroughLocal += new Vector3(0f, 0.010f, 0.075f);
+            }
+
+            float backswingPitch = activeDribbleTouchStyle ==
+                PrototypeKickStyle.DrivenInstep ? -15f :
+                activeDribbleTouchStyle == PrototypeKickStyle.OutsideFootTouch ? -8f : -10f;
+            float contactPitch = activeDribbleTouchStyle ==
+                PrototypeKickStyle.DrivenInstep ? 15f :
+                activeDribbleTouchStyle == PrototypeKickStyle.OutsideFootTouch ? 5f : 7f;
+            float recoveryPitch = activeDribbleTouchStyle ==
+                PrototypeKickStyle.DrivenInstep ? -12f :
+                activeDribbleTouchStyle == PrototypeKickStyle.OutsideFootTouch ? -9f : -5f;
 
             Vector3 ankleTargetLocal;
             float footPitch;
@@ -12440,7 +12497,7 @@ namespace TacticForge.Unity3D
                 float blend = Mathf.SmoothStep(0f, 1f, progress / 0.20f);
                 ankleTargetLocal = Vector3.Lerp(
                     dribbleTouchRestAnkleLocal, backswingLocal, blend);
-                footPitch = Mathf.Lerp(0f, -10f, blend);
+                footPitch = Mathf.Lerp(0f, backswingPitch, blend);
             }
             else if (progress < contactTime)
             {
@@ -12449,7 +12506,7 @@ namespace TacticForge.Unity3D
                         Mathf.Max(0.01f, contactTime - 0.20f));
                 ankleTargetLocal = Vector3.Lerp(
                     backswingLocal, contactAnkleLocal, blend);
-                footPitch = Mathf.Lerp(-10f, 7f, blend);
+                footPitch = Mathf.Lerp(backswingPitch, contactPitch, blend);
             }
             else
             {
@@ -12458,16 +12515,21 @@ namespace TacticForge.Unity3D
                         Mathf.Max(0.01f, 1f - contactTime));
                 ankleTargetLocal = Vector3.Lerp(
                     contactAnkleLocal, followThroughLocal, blend);
-                footPitch = Mathf.Lerp(7f, -5f, blend);
+                footPitch = Mathf.Lerp(contactPitch, recoveryPitch, blend);
             }
 
+            float touchRollProgress = Mathf.Sin(
+                Mathf.Clamp01(progress / Mathf.Max(0.01f, contactTime)) *
+                Mathf.PI * 0.5f);
             if (activeDribbleTouchStyle == PrototypeKickStyle.InsideFootPass)
             {
-                float side = activeDribbleTouchFoot == PrototypeFootSide.Left
+                float insideSide = activeDribbleTouchFoot == PrototypeFootSide.Left
                     ? -1f : 1f;
-                footRoll = side * 13f * Mathf.Sin(
-                    Mathf.Clamp01(progress / Mathf.Max(0.01f, contactTime)) *
-                    Mathf.PI * 0.5f);
+                footRoll = insideSide * 13f * touchRollProgress;
+            }
+            else if (activeDribbleTouchStyle == PrototypeKickStyle.OutsideFootTouch)
+            {
+                footRoll = -outerSideSign * 16f * touchRollProgress;
             }
 
             SolveTwoBoneLeg(
@@ -12577,16 +12639,63 @@ namespace TacticForge.Unity3D
             Vector3 contactAnkleLocal =
                 visualRoot.InverseTransformPoint(contactAnkleWorld) -
                 swingHip.localPosition;
+            float strikeTechniqueRating = activeKickStyle ==
+                PrototypeKickStyle.InstepShot ? shootingRating : passingRating;
+            float strikeTechniqueQuality = Mathf.Clamp01(
+                strikeTechniqueRating / 100f);
+            float personalStrikeSignature =
+                (((ShirtNumber * 13 + (IsHome ? 7 : 3)) % 9) - 4) * 0.004f;
+            float strikeSwingScale = Mathf.Clamp(
+                Mathf.Lerp(1.12f, 0.90f, strikeTechniqueQuality) +
+                    personalStrikeSignature, 0.86f, 1.14f);
             Vector3 backSwingLocal = kickRestSwingAnkleLocal +
                 new Vector3(
                     0f,
-                    Mathf.Lerp(0.10f, 0.18f, kickStrikePower),
-                    Mathf.Lerp(-0.26f, -0.43f, kickStrikePower));
+                    Mathf.Lerp(0.10f, 0.18f, kickStrikePower) * strikeSwingScale,
+                    Mathf.Lerp(-0.26f, -0.43f, kickStrikePower) * strikeSwingScale);
             Vector3 followThroughLocal = contactAnkleLocal +
                 new Vector3(
                     0f,
-                    Mathf.Lerp(0.03f, 0.075f, kickStrikePower),
-                    Mathf.Lerp(0.18f, 0.38f, kickStrikePower));
+                    Mathf.Lerp(0.03f, 0.075f, kickStrikePower) * strikeSwingScale,
+                    Mathf.Lerp(0.18f, 0.38f, kickStrikePower) * strikeSwingScale);
+
+            float kickSideSign =
+                activeKickFoot == PrototypeFootSide.Left ? -1f : 1f;
+            if (activeKickStyle == PrototypeKickStyle.InsideFootPass)
+            {
+                backSwingLocal += new Vector3(kickSideSign * 0.035f, 0f, -0.015f);
+                followThroughLocal += new Vector3(kickSideSign * 0.055f, 0f, 0.025f);
+            }
+            else if (activeKickStyle == PrototypeKickStyle.DrivenInstep)
+            {
+                backSwingLocal += new Vector3(0f, 0.010f, -0.040f);
+                followThroughLocal += new Vector3(0f, 0.015f, 0.055f);
+            }
+            else if (activeKickStyle == PrototypeKickStyle.LoftedInstep)
+            {
+                backSwingLocal += new Vector3(0f, 0.060f, -0.020f);
+                followThroughLocal += new Vector3(0f, 0.110f, 0.080f);
+            }
+            else if (activeKickStyle == PrototypeKickStyle.InstepShot)
+            {
+                backSwingLocal += new Vector3(0f, 0.025f, -0.090f);
+                followThroughLocal += new Vector3(0f, 0.070f, 0.120f);
+            }
+
+            float backswingPitchLow = activeKickStyle ==
+                PrototypeKickStyle.InsideFootPass ? -12f :
+                activeKickStyle == PrototypeKickStyle.LoftedInstep ? -18f : -14f;
+            float backswingPitchHigh = activeKickStyle ==
+                PrototypeKickStyle.InsideFootPass ? -20f :
+                activeKickStyle == PrototypeKickStyle.LoftedInstep ? -31f : -28f;
+            float contactPitchLow = activeKickStyle ==
+                PrototypeKickStyle.LoftedInstep ? 14f : 8f;
+            float contactPitchHigh = activeKickStyle ==
+                PrototypeKickStyle.LoftedInstep ? 24f : 20f;
+            float recoveryPitchLow = activeKickStyle ==
+                PrototypeKickStyle.InstepShot ? -8f : -6f;
+            float recoveryPitchHigh = activeKickStyle ==
+                PrototypeKickStyle.InstepShot ? -14f : -12f;
 
             Vector3 swingTargetLocal;
             float footPitch;
@@ -12597,7 +12706,8 @@ namespace TacticForge.Unity3D
                 swingTargetLocal = Vector3.Lerp(
                     kickRestSwingAnkleLocal, backSwingLocal, t);
                 footPitch = Mathf.Lerp(
-                    0f, Mathf.Lerp(-14f, -28f, kickStrikePower), t);
+                    0f, Mathf.Lerp(backswingPitchLow, backswingPitchHigh,
+                        kickStrikePower), t);
             }
             else if (normalizedTime < kickContactFraction)
             {
@@ -12608,15 +12718,18 @@ namespace TacticForge.Unity3D
                 swingTargetLocal = Vector3.Lerp(
                     backSwingLocal, contactAnkleLocal, t);
                 footPitch = Mathf.Lerp(
-                    Mathf.Lerp(-14f, -28f, kickStrikePower),
-                    Mathf.Lerp(8f, 20f, kickStrikePower), t);
+                    Mathf.Lerp(backswingPitchLow, backswingPitchHigh,
+                        kickStrikePower),
+                    Mathf.Lerp(contactPitchLow, contactPitchHigh,
+                        kickStrikePower), t);
             }
             else if (!kickContactTriggered)
             {
                 // Hold the boot on the measured contact surface. Do not animate
                 // through the ball just because the nominal contact time elapsed.
                 swingTargetLocal = contactAnkleLocal;
-                footPitch = Mathf.Lerp(8f, 20f, kickStrikePower);
+                footPitch = Mathf.Lerp(
+                    contactPitchLow, contactPitchHigh, kickStrikePower);
             }
             else
             {
@@ -12627,8 +12740,10 @@ namespace TacticForge.Unity3D
                 swingTargetLocal = Vector3.Lerp(
                     contactAnkleLocal, followThroughLocal, t);
                 footPitch = Mathf.Lerp(
-                    Mathf.Lerp(8f, 20f, kickStrikePower),
-                    Mathf.Lerp(-6f, -12f, kickStrikePower), t);
+                    Mathf.Lerp(contactPitchLow, contactPitchHigh,
+                        kickStrikePower),
+                    Mathf.Lerp(recoveryPitchLow, recoveryPitchHigh,
+                        kickStrikePower), t);
             }
 
             float kickFootRoll = activeKickStyle ==
@@ -12691,9 +12806,16 @@ namespace TacticForge.Unity3D
             {
                 float brace = Mathf.Sin(normalizedTime * Mathf.PI);
                 float leanSign = activeKickFoot == PrototypeFootSide.Left ? 1f : -1f;
+                float styleLeanBack = activeKickStyle ==
+                    PrototypeKickStyle.LoftedInstep ? 4.5f :
+                    activeKickStyle == PrototypeKickStyle.InstepShot ? 2.2f : 0f;
+                float balanceQuality = Mathf.Clamp01(balanceRating / 100f);
+                float bodyBraceScale = Mathf.Lerp(1.10f, 0.88f, balanceQuality);
                 bodyLeanPivot.localRotation = Quaternion.Euler(
-                    -Mathf.Lerp(4f, 10f, kickStrikePower) * brace,
-                    0f, Mathf.Lerp(3f, 7f, kickStrikePower) * leanSign * brace);
+                    (-Mathf.Lerp(4f, 10f, kickStrikePower) * bodyBraceScale +
+                        styleLeanBack) * brace,
+                    0f, Mathf.Lerp(3f, 7f, kickStrikePower) *
+                        bodyBraceScale * leanSign * brace);
                 bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
             }
 
