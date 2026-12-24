@@ -9348,6 +9348,8 @@ namespace TacticForge.Unity3D
             turnPivotActive = false;
             turnFacingLock = false;
             turnPivotElapsed = 0f;
+            turnPivotCooldownUntil = 0f;
+            turnFacingLockUntil = 0f;
             gaitDistanceTravelled = 0f;
             gaitCycleProgress = 0f;
             contactStagger = 0f;
@@ -10704,6 +10706,15 @@ namespace TacticForge.Unity3D
             desiredSpeed *= contactControl *
                 Mathf.Lerp(0.86f, 1f, plantStability);
 
+            if (turnPivotPending || turnPivotActive)
+            {
+                // Brake into the support-foot contact so the planted ankle stays
+                // inside the leg's reachable IK radius while the visual body pivots.
+                float plantTurnSpeedCap = Mathf.Lerp(
+                    0.78f, 1.18f, agilityRating / 100f);
+                desiredSpeed = Mathf.Min(desiredSpeed, plantTurnSpeedCap);
+            }
+
             float response = desiredSpeed < currentSpeed - 0.05f
                 ? brakingDeceleration : acceleration;
             response *= 1f - contactStagger * 0.24f;
@@ -10749,6 +10760,15 @@ namespace TacticForge.Unity3D
             {
                 Vector3 bodyVelocity = physicsBody.linearVelocity;
                 movementVelocity = new Vector3(bodyVelocity.x, 0f, bodyVelocity.z);
+            }
+
+            if (kickActive || controlledFallActive || goalkeeperDiveActive)
+            {
+                // A kick, fall or keeper dive owns the limb rig. Do not leave a
+                // queued planted turn competing with those contact animations.
+                turnPivotPending = false;
+                turnPivotActive = false;
+                turnFacingLock = false;
             }
 
             float effectiveMaxSpeed = movementSpeed * Mathf.Lerp(0.76f, 1f, staminaCondition);
