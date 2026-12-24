@@ -1632,8 +1632,11 @@ require("estimatedPassFlight = Mathf.Clamp(distance / 10.5f" in pass_decision_bl
 require("estimatedShotTime = Mathf.Clamp(shotDistance / 24f" in shot_target_block and
         "PredictedLaneRisk(" in shot_target_block and
         "goalkeeper.Velocity * estimatedShotTime" in shot_target_block and
-        "predictedKeeperPosition" in shot_target_block,
-        "shot target selection accounts for moving defenders and predicts goalkeeper movement before impact")
+        "predictedKeeperPosition" in shot_target_block and
+        "Mathf.Min(keeperDepthLimitA, keeperDepthLimitB)" in shot_target_block and
+        "Mathf.Max(keeperDepthLimitA, keeperDepthLimitB)" in shot_target_block,
+        "shot target selection predicts defender/keeper movement and keeps goalkeeper depth bounds valid for both attack directions")
+
 predicted_lane_helper = engine.split(
     "internal static float PredictedLaneRisk(", 1
 )[1].split("private static float EvaluateTrianglePassOption(", 1)[0]
@@ -1642,6 +1645,19 @@ require("safePredictionTime = Mathf.Clamp(predictionHorizon, 0f, 1.30f)" in pred
         "opponents[i].Velocity * safePredictionTime, 5.2f" in predicted_lane_helper,
         "future defender lane prediction uses a bounded 1.30-second horizon and realistic maximum shift")
 
+
+def predicted_keeper_depth(goal_z: float, attack_direction: int, current_z: float) -> float:
+    a = goal_z - attack_direction * 2.6
+    b = goal_z + attack_direction * 0.7
+    return max(min(current_z, max(a, b)), min(a, b))
+
+for goal_z, direction in ((52.5, 1), (-52.5, -1)):
+    predicted_z = predicted_keeper_depth(goal_z, direction, goal_z)
+    near = min(goal_z - direction * 2.6, goal_z + direction * 0.7)
+    far = max(goal_z - direction * 2.6, goal_z + direction * 0.7)
+    require(near <= predicted_z <= far,
+            "goalkeeper prediction depth clamp remains ordered for attack direction " +
+            str(direction))
 
 def predicted_lane_risk(current_risk: float, future_risk: float) -> float:
     return max(current_risk, future_risk * 0.86)
