@@ -97,21 +97,23 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
         "all starters and substitutes share one verified 40px capture-equivalent kickoff scale; per-player resizing is removed")
-require("private const float BroadcastCameraBaseX = 158f;" in source and
-        "private const float BroadcastCameraBaseY = 96f;" in source and
-        "private const float BroadcastCameraLookAheadMeters = 13f;" in source and
-        "private const float BroadcastCameraWideBaseX = 180f;" in source and
-        "private const float BroadcastCameraWideBaseY = 110f;" in source and
-        "private const float BroadcastCameraWideLookAheadMeters = 16f;" in source and
+require("private const float BroadcastCameraBaseX = 110f;" in source and
+        "private const float BroadcastCameraBaseY = 28.2f;" in source and
+        "private const float BroadcastCameraLookAheadMeters = 10f;" in source and
+        "private const float BroadcastCameraWideBaseX = 112f;" in source and
+        "private const float BroadcastCameraWideBaseY = 28.9f;" in source and
+        "private const float BroadcastCameraWideLookAheadMeters = 10f;" in source and
         "private const float BroadcastCameraMaxPanZ = 52f;" in source and
-        "private const float BroadcastCameraGoalFocusFactor = 0.30f;" in source and
+        "private const float BroadcastCameraGoalFocusFactor = 0.08f;" in source and
         "private const float BroadcastCameraZoomInGoalDistance = 12f;" in source and
         "private const float BroadcastCameraZoomOutGoalDistance = 56f;" in source and
-        "private const float BroadcastCameraTightHorizontalFov = 44f;" in source and
-        "private const float BroadcastCameraWideHorizontalFov = 49f;" in source and
+        "private const float BroadcastCameraTightHorizontalFov = 22f;" in source and
+        "private const float BroadcastCameraWideHorizontalFov = 26.2f;" in source and
         "TargetPlayerHeightScreenFraction = 0.0678f" in source and
-        "MinimumReadablePlayerHeightScreenFraction = 0.050f" in source,
-        "TV camera profile is preserved and player calibration targets 40px in the 1280x590 reference capture")
+        "MinimumReadablePlayerHeightScreenFraction = 0.050f" in source and
+        "private const float PitchLength = 105f;" in source and
+        "private const float PitchWidth = 68f;" in source,
+        "reference TV camera, 40px player calibration, and regulation pitch dimensions are present")
 
 # TV broadcast camera projection tests.
 # The camera remains wide while play is far from the attacking goal, then tightens
@@ -127,18 +129,18 @@ def broadcast_camera_profile(ball_z: float, attack_direction: float,
     attacking_goal_z = direction * 52.5
     goal_distance = abs(attacking_goal_z - ball_z)
     zoom = clamp((goal_distance - 12.0) / (56.0 - 12.0), 0.0, 1.0)
-    focus_z = ball_z + (attacking_goal_z - ball_z) * 0.30
+    focus_z = ball_z + (attacking_goal_z - ball_z) * 0.08
     focus_x = clamp(ball_x * 0.11, -4.5, 4.5)
-    camera_x = 158.0 + (180.0 - 158.0) * zoom
-    camera_y = 96.0 + (110.0 - 96.0) * zoom
-    look_ahead = 13.0 + (16.0 - 13.0) * zoom
-    horizontal_fov = 44.0 + (49.0 - 44.0) * zoom
+    camera_x = 110.0 + (112.0 - 110.0) * zoom
+    camera_y = 28.2 + (28.9 - 28.2) * zoom
+    look_ahead = 10.0
+    horizontal_fov = 22.0 + (26.2 - 22.0) * zoom
     camera = (camera_x, camera_y, focus_z - direction * look_ahead)
-    focus = (focus_x, 0.0, focus_z + direction * look_ahead)
+    focus = (focus_x, 0.0, focus_z)
     return camera, focus, zoom, horizontal_fov, focus_z, focus_x
 
 
-def camera_basis(profile):
+def camera_basis(profile, aspect=2.16):
     camera, focus, _, horizontal_fov, _, _ = profile
     delta = tuple(focus[i] - camera[i] for i in range(3))
     length = math.sqrt(sum(component * component for component in delta))
@@ -157,12 +159,12 @@ def camera_basis(profile):
     right = tuple(component / right_length for component in right_raw)
     camera_up = cross(right, forward)
     tan_half_horizontal = math.tan(math.radians(horizontal_fov * 0.5))
-    tan_half_vertical = tan_half_horizontal / 2.16
+    tan_half_vertical = tan_half_horizontal / aspect
     return camera, forward, right, camera_up, tan_half_horizontal, tan_half_vertical
 
 
-def project_world_point(point, profile):
-    camera, forward, right, camera_up, tan_half_horizontal, tan_half_vertical = camera_basis(profile)
+def project_world_point(point, profile, aspect=2.16):
+    camera, forward, right, camera_up, tan_half_horizontal, tan_half_vertical = camera_basis(profile, aspect)
 
     def dot3(a, b):
         return sum(a[i] * b[i] for i in range(3))
@@ -176,37 +178,19 @@ def project_world_point(point, profile):
     return screen_x, screen_y, depth
 
 
-def projected_player_height_fraction(x: float, z: float, profile, scale: float = 1.0):
-    feet = project_world_point((x, 0.02, z), profile)
-    head = project_world_point((x, 2.16, z), profile)
+def projected_player_height_fraction(x: float, z: float, profile,
+                                     scale: float = 1.0, aspect: float = 2.16):
+    feet = project_world_point((x, 0.02, z), profile, aspect)
+    head = project_world_point((x, 2.16, z), profile, aspect)
     if feet is None or head is None:
         return None
     return abs(head[1] - feet[1]) * scale
 
 
-def projected_pitch_bounds(profile):
-    points = []
-    for x in (-34.0, 34.0):
-        for z in (-52.5, 52.5):
-            points.append((x, 0.0, z))
-    for sign in (-1.0, 1.0):
-        for z in (sign * 52.5, sign * 55.0):
-            for x in (-3.74, 3.74):
-                for y in (0.0, 2.52):
-                    points.append((x, y, z))
-    projected = [project_world_point(point, profile) for point in points]
-    require(all(point is not None for point in projected),
-            "wide TV camera keeps all pitch corners and both goal frames in front of the lens")
-    projected = [point for point in projected if point is not None]
-    xs = [point[0] for point in projected]
-    ys = [point[1] for point in projected]
-    return min(xs), max(xs), min(ys), max(ys)
-
-
 # Kickoff calibration uses one shared scale for all 22 models. Only the visual
 # child is resized; Rigidbody/capsule dimensions and player spacing remain real.
 initial_profile = broadcast_camera_profile(0.0, 1.0)
-target_fraction = 0.060
+target_fraction = 0.0678
 reference_unscaled_fraction = projected_player_height_fraction(0.0, 0.0, initial_profile)
 reference_scale = target_fraction / reference_unscaled_fraction
 sample_positions = [
@@ -222,42 +206,68 @@ projected_sizes = [
     for x, z in sample_positions
 ]
 require(0.65 <= reference_scale <= 3.0 and
-        all(size is not None and 0.050 <= size <= 0.072 for size in projected_sizes),
-        "one shared player scale keeps all 22 silhouettes readable in the initial broadcast frame")
+        all(size is not None and 0.050 <= size <= 0.105 for size in projected_sizes),
+        "one shared player scale keeps near and far silhouettes readable in the low TV perspective")
 
-# Verify both attacking directions. The active ball and every attacking goal/net
-# corner must remain on-screen through build-up, midfield, final-third and box play.
+# Verify both attacking directions. The ball remains framed throughout play;
+# the attacked goal is required to enter the TV frame only as the ball approaches it.
 for attack_direction in (-1.0, 1.0):
     for ball_z in (-45.0, -20.0, 0.0, 20.0, 45.0):
         for ball_x in (-25.0, 0.0, 25.0):
             profile = broadcast_camera_profile(ball_z, attack_direction, ball_x)
             ball_point = project_world_point((ball_x, 1.0, ball_z), profile)
-            goal_points = [
-                project_world_point((x, y, attack_direction * z), profile)
-                for z in (52.5, 55.0)
-                for x in (-3.74, 3.74)
-                for y in (0.0, 2.52)
-            ]
             ball_visible = (ball_point is not None and
                             0.02 <= ball_point[0] <= 0.98 and
                             0.02 <= ball_point[1] <= 0.98)
-            goal_visible = all(
-                point is not None and
-                0.02 <= point[0] <= 0.98 and
-                0.02 <= point[1] <= 0.98
-                for point in goal_points
-            )
-            require(ball_visible and goal_visible,
-                    "ball and attacked goal/net stay inside the moving camera frame")
+            goal_distance = abs(attack_direction * 52.5 - ball_z)
+            if goal_distance <= 20.0:
+                goal_points = [
+                    project_world_point((x, y, attack_direction * z), profile)
+                    for z in (52.5, 55.0)
+                    for x in (-3.74, 3.74)
+                    for y in (0.0, 2.52)
+                ]
+                goal_visible = all(
+                    point is not None and
+                    0.02 <= point[0] <= 0.98 and
+                    0.02 <= point[1] <= 0.98
+                    for point in goal_points
+                )
+                require(ball_visible and goal_visible,
+                        "ball and attacked goal/net stay in frame in the final third")
+            else:
+                require(ball_visible,
+                        "moving TV frame continues to keep the ball visible during build-up")
 
-# When the ball is far from goal, the zoom returns to the full-pitch broadcast
-# picture. During close attacks, cropping the far goal is intentional.
-for attack_direction, ball_z in ((1.0, -45.0), (-1.0, 45.0)):
-    wide_profile = broadcast_camera_profile(ball_z, attack_direction)
-    bounds = projected_pitch_bounds(wide_profile)
-    require(bounds[0] > 0.05 and bounds[1] < 0.95 and
-            bounds[2] > 0.05 and bounds[3] < 0.95,
-            "wide camera shows the complete pitch and both goals when play is far from goal")
+# Reproduce the supplied 1536x864 reference image. The 9.15m radius centre circle
+# should occupy approximately 531x133 screen pixels, with a 14.4-degree camera
+# elevation and about 53m of pitch length visible across the frame.
+reference_profile = broadcast_camera_profile(0.0, 1.0)
+circle_points = [
+    project_world_point((9.15 * math.sin(step * math.pi / 180.0), 0.0,
+                         9.15 * math.cos(step * math.pi / 180.0)),
+                        reference_profile, 16.0 / 9.0)
+    for step in range(360)
+]
+circle_points = [point for point in circle_points if point is not None]
+circle_width_pixels = (max(point[0] for point in circle_points) -
+                       min(point[0] for point in circle_points)) * 1536.0
+circle_height_pixels = (max(point[1] for point in circle_points) -
+                        min(point[1] for point in circle_points)) * 864.0
+require(520.0 <= circle_width_pixels <= 545.0 and
+        125.0 <= circle_height_pixels <= 140.0,
+        "projected centre circle matches the reference screenshot at approximately 531x133px")
+
+visible_pitch_length = 18.30 * 1536.0 / circle_width_pixels
+require(52.0 <= visible_pitch_length <= 54.0,
+        "midfield broadcast frame shows approximately 53m of pitch length")
+
+camera_position, camera_focus, _, _, _, _ = reference_profile
+camera_delta = tuple(camera_focus[i] - camera_position[i] for i in range(3))
+horizontal_distance = math.sqrt(camera_delta[0] ** 2 + camera_delta[2] ** 2)
+camera_elevation = math.degrees(math.atan2(-camera_delta[1], horizontal_distance))
+require(14.0 <= camera_elevation <= 15.0,
+        "camera elevation matches the reference's low 14.4-degree TV angle")
 
 camera_tracking = source.split("private void UpdateBroadcastCameraTracking()", 1)[1].split(
     "private void CreateMaterials()", 1
@@ -274,8 +284,9 @@ require(camera_tracking.count("Mathf.SmoothDamp(") >= 4 and
         "predictedBallZ" in camera_tracking and
         "broadcastCamera.position = new Vector3(" in camera_tracking and
         "broadcastCamera.LookAt(new Vector3(" in camera_tracking and
+        "broadcastCameraPanZ));" in camera_tracking and
         "ApplyBroadcastCameraFraming();" in camera_tracking,
-        "camera smoothly follows ball and attacked goal, changes zoom and pans in both attack directions")
+        "camera smoothly follows the ball with velocity lookahead and keeps the reference TV angle")
 require("new Vector3(112f + focusX, 66f, focusZ)" not in source,
         "obsolete close-camera reset is removed")
 
@@ -286,9 +297,9 @@ def sideline_depth_ratio(camera_x: float, camera_y: float) -> float:
     return far_distance / near_distance
 
 
-require(sideline_depth_ratio(180.0, 110.0) < 1.34 and
-        sideline_depth_ratio(158.0, 96.0) < 1.40,
-        "broadcast camera preserves natural perspective without an excessive near/far size jump")
+require(1.70 <= sideline_depth_ratio(112.0, 28.9) <= 1.90 and
+        1.70 <= sideline_depth_ratio(110.0, 28.2) <= 1.90,
+        "near/far player scale variation matches the reference low-side broadcast perspective")
 
 require("new Vector3(0.255f, 0.305f, 0.255f)" in source and
         "new Vector3(0.265f, 0.12f, 0.26f)" in source and
