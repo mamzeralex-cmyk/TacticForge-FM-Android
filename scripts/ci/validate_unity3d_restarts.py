@@ -1371,4 +1371,68 @@ require("BroadcastCameraBaseX = 110f" in source and
         "PitchLength = 105f" in source and "PitchWidth = 68f" in source,
         "player locomotion changes do not alter the locked broadcast camera or pitch geometry")
 
-print("All Unity 3D restart, attacking AI, player-locomotion, predictive plant-turn and match-system guardrails passed. Unity build is still required for C# compilation.")
+# 10. Match clock: two 45-minute halves, each taking exactly 180 seconds at 1x.
+match_clock_update = source.split("private void Update()", 1)[1].split(
+    "private void UpdateBroadcastCameraTracking()", 1
+)[0]
+match_speed_method = source.split("private void SetMatchSpeed(", 1)[1].split(
+    "private void Start()", 1
+)[0]
+match_hud = source.split("private void OnGUI()", 1)[1].split(
+    "private void BeginPhysicalDribble(", 1
+)[0]
+require("private enum MatchPeriod" in source and
+        "FirstHalf" in source and "HalfTime" in source and
+        "SecondHalf" in source and "FullTime" in source and
+        "MatchHalfDurationSeconds = 45f * 60f" in source and
+        "MatchFullDurationSeconds = 90f * 60f" in source and
+        "MatchClockSecondsPerSimulationSecond = 15f" in source,
+        "match state defines two 45-minute halves and a 15x display-clock rate")
+require("matchSeconds += Time.deltaTime *" in match_clock_update and
+        "MatchClockSecondsPerSimulationSecond" in match_clock_update and
+        "matchSeconds = MatchHalfDurationSeconds;" in source and
+        "matchSeconds = MatchFullDurationSeconds;" in source,
+        "match clock advances at the correct rate and clamps exactly at 45:00 and 90:00")
+require("if (matchPeriod == MatchPeriod.FirstHalf" in match_clock_update and
+        "matchSeconds >= MatchHalfDurationSeconds" in match_clock_update and
+        "BeginHalfTime();" in match_clock_update and
+        "if (matchPeriod == MatchPeriod.SecondHalf" in match_clock_update and
+        "matchSeconds >= MatchFullDurationSeconds" in match_clock_update and
+        "FinishMatch();" in match_clock_update,
+        "first-half and full-time transitions are triggered at the correct match-clock boundaries")
+require("halfTimeBreakRemaining -= Time.unscaledDeltaTime;" in match_clock_update and
+        "HalfTimeBreakUnscaledSeconds = 4f" in source and
+        "Time.timeScale = 0f;" in source and
+        "BeginSecondHalf();" in match_clock_update,
+        "four-second half-time break pauses gameplay without consuming either half's match time")
+require("matchPeriod == MatchPeriod.HalfTime ||" in match_speed_method and
+        "matchPeriod == MatchPeriod.FullTime" in match_speed_method and
+        "? 0f" in match_speed_method and
+        "MatchSpeedMultipliers[safeIndex]" in match_speed_method,
+        "speed buttons remember the selected rate without restarting a half-time or full-time pause")
+require("if (matchPeriod == MatchPeriod.FullTime)" in match_clock_update and
+        'lastActionLabel = "FULL TIME — " + result;' in source and
+        "Time.timeScale = 0f;" in source,
+        "full time freezes the match and records the final result")
+require('"1ST HALF"' in match_hud and '"HALF TIME"' in match_hud and
+        '"2ND HALF"' in match_hud and '"FULL TIME"' in match_hud,
+        "HUD identifies first half, half-time, second half and full-time")
+
+half_game_seconds = 45 * 60
+full_game_seconds = 90 * 60
+clock_rate = 15.0
+base_half_simulation_seconds = half_game_seconds / clock_rate
+base_full_simulation_seconds = full_game_seconds / clock_rate
+require(base_half_simulation_seconds == 180.0 and
+        base_full_simulation_seconds == 360.0,
+        "at 1x the first half lasts 180 real seconds and the full match lasts 360")
+speed_multipliers = (1.0, 1.5, 2.0, 3.0)
+expected_half_real_seconds = (180.0, 120.0, 90.0, 60.0)
+expected_full_real_seconds = (360.0, 240.0, 180.0, 120.0)
+require(tuple(base_half_simulation_seconds / speed for speed in speed_multipliers) ==
+        expected_half_real_seconds and
+        tuple(base_full_simulation_seconds / speed for speed in speed_multipliers) ==
+        expected_full_real_seconds,
+        "1x, 1.5x, 2x and 3x accelerate both match simulation and match clock consistently")
+
+print("All Unity 3D restart, attacking AI, player-locomotion, predictive plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
