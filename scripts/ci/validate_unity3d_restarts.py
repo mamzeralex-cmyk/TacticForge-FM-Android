@@ -2128,7 +2128,9 @@ require("BallDragTransitionSpeed = 12.19f" in source and
         "0.346f / (1f + Mathf.Exp(exponent))" in air_drag,
         "air drag follows the measured speed-dependent football drag-crisis curve")
 require("Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed" in live_aero and
-        "grounded ? BallDragCoefficient : CalculateBallAirDragCoefficient(speed)" in live_aero and
+        "float dragCoefficient = grounded" in live_aero and
+        "BallDragCoefficient" in live_aero and
+        "CalculateBallAirDragCoefficient(speed)" in live_aero and
         "BallRollingResistanceAcceleration" in live_aero,
         "ground rolling resistance is applied only to settled ground contact, not low airborne bounces")
 require("spinParameter = spinRate * BallRadius / Mathf.Max(speed, 0.1f)" in lift_model and
@@ -2140,7 +2142,9 @@ require("CalculateBallAirDragCoefficient(speed)" in trajectory_predictor and
         "CalculateBallLiftCoefficient(speed, spin)" in trajectory_predictor and
         "Vector3.MoveTowards(" in trajectory_predictor and
         "Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed" in trajectory_predictor and
-        "grounded ? BallDragCoefficient : CalculateBallAirDragCoefficient(speed)" in trajectory_predictor,
+        "float dragCoefficient = grounded" in trajectory_predictor and
+        "BallDragCoefficient" in trajectory_predictor and
+        "CalculateBallAirDragCoefficient(speed)" in trajectory_predictor,
         "trajectory prediction shares live ground contact, speed-dependent drag, Magnus lift and spin decay")
 require("CalculateBootStrikeAngularVelocity(" in launch_solver and
         "PredictBallPositionForLaunch(" in launch_solver and
