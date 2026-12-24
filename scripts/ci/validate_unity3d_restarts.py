@@ -248,6 +248,8 @@ require("SolveGroundPassVelocity(" in play_pass_section and
         "passFlightTime = distance /" in play_pass_section,
         "ground passes use distance-specific launch speed and a predicted arrival time")
 
+engine = (ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeFootballerDecisionEngine.cs").read_text(
+    encoding="utf-8")
 pass_ai_block = engine.split(
     "// Evaluate every available teammate.", 1
 )[1].split("// Wide players can cross", 1)[0]
