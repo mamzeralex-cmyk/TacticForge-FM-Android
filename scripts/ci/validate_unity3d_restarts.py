@@ -158,8 +158,9 @@ projected_sizes = [
     projected_player_height_fraction(x, z, reference_scale)
     for x, z in sample_positions
 ]
-require(min(projected_sizes) >= 0.047 and max(projected_sizes) <= 0.063,
-        "one shared player scale keeps all 22 broadcast-view silhouettes within the readable screen-height band")
+require(0.65 <= reference_scale <= 3.0 and
+        min(projected_sizes) >= 0.047 and max(projected_sizes) <= 0.063,
+        "one shared player scale stays inside visual limits and keeps all 22 broadcast-view silhouettes readable")
 require("new Vector3(0.255f, 0.305f, 0.255f)" in source and
         "new Vector3(0.265f, 0.12f, 0.26f)" in source and
         "new BodyProfileRing(0.68f, 0.25f, 0.15f, 0.005f)" in source and
