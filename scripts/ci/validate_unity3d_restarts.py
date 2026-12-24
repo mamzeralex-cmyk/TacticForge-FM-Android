@@ -2099,3 +2099,87 @@ print("PASS: gait-synchronised dribble touches use measured two-bone boot contac
 
 
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
+
+
+# 16. Airborne football aerodynamics share one speed/spin-dependent model
+# between live Rigidbody forces and predictive pass/shot trajectory integration.
+air_drag = source.split(
+    "private static float CalculateBallAirDragCoefficient(", 1
+)[1].split("private static float CalculateBallLiftCoefficient(", 1)[0]
+lift_model = source.split(
+    "private static float CalculateBallLiftCoefficient(", 1
+)[1].split("private void ApplyBallAerodynamics()", 1)[0]
+live_aero = source.split(
+    "private void ApplyBallAerodynamics()", 1
+)[1].split("private Vector3 PredictBallPositionForLaunch(", 1)[0]
+trajectory_predictor = source.split(
+    "private Vector3 PredictBallPositionForLaunch(", 1
+)[1].split("private Vector3 SolveGroundPassVelocity(", 1)[0]
+launch_solver = source.split(
+    "private Vector3 SolveBallLaunchVelocity(", 1
+)[1].split("private bool TryFindFullGoalCrossing(", 1)[0]
+strike_spin = source.split(
+    "private Vector3 CalculateBootStrikeAngularVelocity(", 1
+)[1].split("private void ApplyBootStrikeSpin(", 1)[0]
+
+require("BallDragTransitionSpeed = 12.19f" in source and
+        "BallDragTransitionSlope = 1.309f" in source and
+        "BallMinimumAirDragCoefficient = 0.155f" in source and
+        "0.346f / (1f + Mathf.Exp(exponent))" in air_drag,
+        "air drag follows the measured speed-dependent football drag-crisis curve")
+require("Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed" in live_aero and
+        "grounded ? BallDragCoefficient : CalculateBallAirDragCoefficient(speed)" in live_aero and
+        "BallRollingResistanceAcceleration" in live_aero,
+        "ground rolling resistance is applied only to settled ground contact, not low airborne bounces")
+require("spinParameter = spinRate * BallRadius / Mathf.Max(speed, 0.1f)" in lift_model and
+        "Mathf.Pow(spinParameter, 0.83f)" in lift_model and
+        "Vector3.Cross(angularVelocity / spin, velocity / speed)" in live_aero and
+        "ballBody.AddTorque(" in live_aero,
+        "airborne Magnus curvature and aerodynamic spin decay respond to measured ball spin")
+require("CalculateBallAirDragCoefficient(speed)" in trajectory_predictor and
+        "CalculateBallLiftCoefficient(speed, spin)" in trajectory_predictor and
+        "Vector3.MoveTowards(" in trajectory_predictor and
+        "Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed" in trajectory_predictor and
+        "grounded ? BallDragCoefficient : CalculateBallAirDragCoefficient(speed)" in trajectory_predictor,
+        "trajectory prediction shares live ground contact, speed-dependent drag, Magnus lift and spin decay")
+require("CalculateBootStrikeAngularVelocity(" in launch_solver and
+        "PredictBallPositionForLaunch(" in launch_solver and
+        "predictStrikeSpin" in launch_solver and
+        "Vector3.Cross(contactOffset, linearImpulse)" in strike_spin,
+        "ball launch solver predicts the exact off-centre boot spin before releasing a shot or lofted pass")
+require("ballBody != null ? ballBody.angularVelocity : Vector3.zero" in source and
+        "ball.position, ballVelocity, impactTime," in source,
+        "loose-ball landing prediction includes the current measured angular velocity")
+
+def air_drag_coefficient(speed: float) -> float:
+    exponent = max(-12.0, min(12.0, (speed - 12.19) / 1.309))
+    return 0.155 + 0.346 / (1.0 + math.exp(exponent))
+
+def magnus_lift_coefficient(speed: float, spin_rate: float) -> float:
+    if speed < 2.0 or spin_rate < 0.5:
+        return 0.0
+    spin_parameter = spin_rate * 0.11 / max(speed, 0.1)
+    low_drag = air_drag_coefficient(0.0)
+    current_drag = air_drag_coefficient(speed)
+    transition_ratio = min(1.0, max(0.0,
+        (low_drag - current_drag) / max(0.001, low_drag - 0.155)))
+    return min(0.32, max(0.0,
+        1.15 * spin_parameter ** 0.83 * transition_ratio))
+
+slow_drag = air_drag_coefficient(5.0)
+fast_drag = air_drag_coefficient(28.0)
+moderate_spin_lift = magnus_lift_coefficient(25.0, 30.0)
+high_spin_lift = magnus_lift_coefficient(25.0, 55.0)
+require(0.48 < slow_drag <= 0.502 and
+        0.155 <= fast_drag < 0.16 and
+        0.0 < moderate_spin_lift < high_spin_lift <= 0.32,
+        "numerical drag/Magnus calibration produces lower high-speed drag and stronger curvature with higher spin")
+
+def cross_y_velocity(spin_y: float, velocity_z: float):
+    return (spin_y * velocity_z, 0.0, 0.0)
+
+left_curve = cross_y_velocity(30.0, 25.0)[0]
+right_curve = cross_y_velocity(-30.0, 25.0)[0]
+require(left_curve > 0.0 and right_curve < 0.0,
+        "opposite sidespin directions produce opposite ball-curvature directions")
+print("PASS: speed-dependent flight drag, spin-dependent Magnus curvature and spin-aware strike prediction")

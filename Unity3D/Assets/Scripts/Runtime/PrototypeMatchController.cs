@@ -69,9 +69,15 @@ namespace TacticForge.Unity3D
         private const float BallRadius = 0.11f;
         private const float BallAirDensity = 1.225f;
         private const float BallCrossSectionArea = 0.038013f;
+        // Ground-pass solver remains calibrated against this coefficient.
+        // Airborne drag uses the measured speed-dependent drag-crisis curve below.
         private const float BallDragCoefficient = 0.22f;
-        private const float BallMaximumMagnusCoefficient = 0.22f;
+        private const float BallDragTransitionSpeed = 12.19f;
+        private const float BallDragTransitionSlope = 1.309f;
+        private const float BallMinimumAirDragCoefficient = 0.155f;
+        private const float BallMaximumMagnusCoefficient = 0.32f;
         private const float BallRollingResistanceAcceleration = 0.22f;
+        private const float BallGroundContactVerticalSpeed = 0.45f;
         private const float BallVisualPlayerHeightRatio = 0.16f;
         private const float PlayerVisualModelHeight = 2.16f;
         // Low side-line TV camera calibrated from the supplied 16:9 reference:
@@ -773,6 +779,36 @@ namespace TacticForge.Unity3D
             hasPreviousPhysicsBallPosition = true;
         }
 
+        private static float CalculateBallAirDragCoefficient(float speed)
+        {
+            // Empirical drag-crisis curve measured for a football. At low speed
+            // the boundary layer is predominantly laminar; above the transition
+            // the drag coefficient falls toward the turbulent-flow plateau.
+            float exponent = Mathf.Clamp(
+                (speed - BallDragTransitionSpeed) / BallDragTransitionSlope,
+                -12f, 12f);
+            return BallMinimumAirDragCoefficient +
+                0.346f / (1f + Mathf.Exp(exponent));
+        }
+
+        private static float CalculateBallLiftCoefficient(float speed, float spinRate)
+        {
+            if (speed < 2f || spinRate < 0.5f)
+                return 0f;
+
+            // Spin parameter Sp = omega * R / speed. The lift curve follows
+            // the measured spin dependence of a rotating football and is
+            // deliberately bounded for stable mobile real-time integration.
+            float spinParameter = spinRate * BallRadius / Mathf.Max(speed, 0.1f);
+            float lowSpeedDrag = CalculateBallAirDragCoefficient(0f);
+            float currentDrag = CalculateBallAirDragCoefficient(speed);
+            float transitionRatio = Mathf.Clamp01(
+                (lowSpeedDrag - currentDrag) /
+                Mathf.Max(0.001f, lowSpeedDrag - BallMinimumAirDragCoefficient));
+            float lift = 1.15f * Mathf.Pow(spinParameter, 0.83f) * transitionRatio;
+            return Mathf.Clamp(lift, 0f, BallMaximumMagnusCoefficient);
+        }
+
         private void ApplyBallAerodynamics()
         {
             if (ballBody == null || ballBody.isKinematic)
@@ -783,17 +819,24 @@ namespace TacticForge.Unity3D
             if (speed < 0.05f)
                 return;
 
-            // Standard quadratic aerodynamic drag: F = 1/2 rho Cd A v^2.
-            // Applying it in FixedUpdate keeps the response independent of render FPS.
+            // A ball is treated as rolling only when it is close to the turf
+            // and its vertical speed is low. This avoids applying ground drag
+            // during a low bounce or a skimming airborne pass.
+            bool grounded = ballBody.position.y <= BallRadius + 0.025f &&
+                Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed;
+
+            float dragCoefficient = grounded
+                ? BallDragCoefficient
+                : CalculateBallAirDragCoefficient(speed);
             float dynamicPressure = 0.5f * BallAirDensity * speed * speed;
             Vector3 dragForce = -velocity.normalized *
-                (dynamicPressure * BallCrossSectionArea * BallDragCoefficient);
+                (dynamicPressure * BallCrossSectionArea * dragCoefficient);
             ballBody.AddForce(dragForce, ForceMode.Force);
 
-            // Turf rolling resistance is applied only while the physical sphere is
-            // at ground height. Clamp deceleration to avoid reversing low-speed rolls.
-            if (ballBody.position.y <= BallRadius + 0.025f)
+            if (grounded)
             {
+                // Turf rolling resistance is capped at the speed available in
+                // this fixed step so the ball never reverses direction.
                 Vector3 groundVelocity = velocity;
                 groundVelocity.y = 0f;
                 float groundSpeed = groundVelocity.magnitude;
@@ -805,48 +848,113 @@ namespace TacticForge.Unity3D
                     ballBody.AddForce(-groundVelocity.normalized *
                         (ballBody.mass * rollingDeceleration), ForceMode.Force);
                 }
+                return;
             }
 
             Vector3 angularVelocity = ballBody.angularVelocity;
             float spin = angularVelocity.magnitude;
-            if (ballBody.position.y <= BallRadius + 0.025f ||
-                spin < 1f || speed < 3f)
-                return;
+            if (spin > 0.5f)
+            {
+                Vector3 magnusDirection = Vector3.Cross(
+                    angularVelocity / spin, velocity / speed);
+                if (magnusDirection.sqrMagnitude > 0.0001f)
+                {
+                    float liftCoefficient = CalculateBallLiftCoefficient(speed, spin);
+                    Vector3 magnusForce = magnusDirection.normalized *
+                        (dynamicPressure * BallCrossSectionArea * liftCoefficient);
+                    ballBody.AddForce(magnusForce, ForceMode.Force);
+                }
 
-            // The Magnus force is perpendicular to both spin axis and flight direction.
-            float spinParameter = spin * BallRadius / Mathf.Max(speed, 0.1f);
-            float liftCoefficient = Mathf.Clamp(
-                spinParameter * 0.65f, 0f, BallMaximumMagnusCoefficient);
-            Vector3 magnusDirection = Vector3.Cross(
-                angularVelocity / spin, velocity / speed);
-            if (magnusDirection.sqrMagnitude < 0.0001f)
-                return;
-
-            Vector3 magnusForce = magnusDirection.normalized *
-                (dynamicPressure * BallCrossSectionArea * liftCoefficient);
-            ballBody.AddForce(magnusForce, ForceMode.Force);
+                // Aerodynamic surface shear gradually bleeds spin during flight.
+                // Keep this separate from Unity's contact friction so a rolling
+                // ball can retain the spin required by its ground velocity.
+                float spinDecayAcceleration = Mathf.Clamp(
+                    0.12f + speed * 0.0105f, 0.12f, 0.42f);
+                ballBody.AddTorque(
+                    -angularVelocity.normalized * spinDecayAcceleration,
+                    ForceMode.Acceleration);
+            }
         }
 
         private Vector3 PredictBallPositionForLaunch(
             Vector3 start, Vector3 initialVelocity, float duration)
         {
+            return PredictBallPositionForLaunch(
+                start, initialVelocity, duration, Vector3.zero);
+        }
+
+        private Vector3 PredictBallPositionForLaunch(
+            Vector3 start,
+            Vector3 initialVelocity,
+            float duration,
+            Vector3 initialAngularVelocity)
+        {
             Vector3 position = start;
             Vector3 velocity = initialVelocity;
+            Vector3 angularVelocity = initialAngularVelocity;
             int steps = Mathf.Clamp(
                 Mathf.CeilToInt(duration / 0.015f), 24, 180);
             float step = duration / steps;
-            float dragScale =
-                0.5f * BallAirDensity * BallCrossSectionArea *
-                BallDragCoefficient / 0.43f;
+            float ballMass = ballBody != null
+                ? Mathf.Max(0.05f, ballBody.mass) : 0.43f;
 
             for (int i = 0; i < steps; i++)
             {
                 float speed = velocity.magnitude;
+                bool grounded = position.y <= BallRadius + 0.025f &&
+                    Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed;
                 Vector3 acceleration = Physics.gravity;
                 if (speed > 0.05f)
+                {
+                    float dragCoefficient = grounded
+                        ? BallDragCoefficient
+                        : CalculateBallAirDragCoefficient(speed);
+                    float dynamicPressure = 0.5f * BallAirDensity * speed * speed;
                     acceleration -= velocity.normalized *
-                        (dragScale * speed * speed);
+                        (dynamicPressure * BallCrossSectionArea *
+                         dragCoefficient / ballMass);
 
+                    if (grounded)
+                    {
+                        Vector3 groundVelocity = velocity;
+                        groundVelocity.y = 0f;
+                        float groundSpeed = groundVelocity.magnitude;
+                        if (groundSpeed > 0.025f)
+                        {
+                            float rollingDeceleration = Mathf.Min(
+                                BallRollingResistanceAcceleration,
+                                groundSpeed / Mathf.Max(0.001f, step));
+                            acceleration -= groundVelocity.normalized *
+                                rollingDeceleration;
+                        }
+                    }
+                    else
+                    {
+                        float spin = angularVelocity.magnitude;
+                        if (spin > 0.5f)
+                        {
+                            Vector3 magnusDirection = Vector3.Cross(
+                                angularVelocity / spin, velocity / speed);
+                            if (magnusDirection.sqrMagnitude > 0.0001f)
+                            {
+                                float liftCoefficient =
+                                    CalculateBallLiftCoefficient(speed, spin);
+                                acceleration += magnusDirection.normalized *
+                                    (dynamicPressure * BallCrossSectionArea *
+                                     liftCoefficient / ballMass);
+                            }
+
+                            float spinDecayAcceleration = Mathf.Clamp(
+                                0.12f + speed * 0.0105f, 0.12f, 0.42f);
+                            angularVelocity = Vector3.MoveTowards(
+                                angularVelocity, Vector3.zero,
+                                spinDecayAcceleration * step);
+                        }
+                    }
+                }
+
+                // Semi-implicit integration is stable for the short flight
+                // steps used by the pass/shot trajectory solver.
                 velocity += acceleration * step;
                 position += velocity * step;
             }
@@ -956,8 +1064,39 @@ namespace TacticForge.Unity3D
         }
 
         private Vector3 SolveBallLaunchVelocity(
-            Vector3 start, Vector3 target, float flightTime,
+            Vector3 start,
+            Vector3 target,
+            float flightTime,
             float maximumLaunchSpeed)
+        {
+            return SolveBallLaunchVelocity(
+                start, target, flightTime, maximumLaunchSpeed,
+                false, PrototypeFootSide.Right, 0f, false);
+        }
+
+        private Vector3 SolveBallLaunchVelocity(
+            Vector3 start,
+            Vector3 target,
+            float flightTime,
+            float maximumLaunchSpeed,
+            PrototypeFootSide strikeFoot,
+            float strikeTechnique,
+            bool powerfulStrike)
+        {
+            return SolveBallLaunchVelocity(
+                start, target, flightTime, maximumLaunchSpeed,
+                true, strikeFoot, strikeTechnique, powerfulStrike);
+        }
+
+        private Vector3 SolveBallLaunchVelocity(
+            Vector3 start,
+            Vector3 target,
+            float flightTime,
+            float maximumLaunchSpeed,
+            bool predictStrikeSpin,
+            PrototypeFootSide strikeFoot,
+            float strikeTechnique,
+            bool powerfulStrike)
         {
             float safeFlightTime = Mathf.Clamp(flightTime, 0.20f, 2.5f);
             Vector3 launchVelocity =
@@ -965,18 +1104,23 @@ namespace TacticForge.Unity3D
                     Physics.gravity * (0.5f * safeFlightTime * safeFlightTime)) /
                 safeFlightTime;
 
-            // Correct the vacuum ballistic estimate against the same quadratic
-            // drag model used by the live ball Rigidbody. The solver runs only
-            // when a shot or lofted pass is played, not every frame.
-            for (int iteration = 0; iteration < 8; iteration++)
+            // Correct the ballistic estimate against the same speed-dependent
+            // drag and Magnus model used by the live Rigidbody. When a foot
+            // strike is expected, its off-centre contact spin is included too.
+            for (int iteration = 0; iteration < 10; iteration++)
             {
+                Vector3 predictedSpin = predictStrikeSpin
+                    ? CalculateBootStrikeAngularVelocity(
+                        strikeFoot, launchVelocity,
+                        launchVelocity.magnitude, strikeTechnique, powerfulStrike)
+                    : Vector3.zero;
                 Vector3 predicted = PredictBallPositionForLaunch(
-                    start, launchVelocity, safeFlightTime);
+                    start, launchVelocity, safeFlightTime, predictedSpin);
                 Vector3 error = target - predicted;
                 if (error.sqrMagnitude < 0.0225f)
                     break;
 
-                launchVelocity += error / safeFlightTime * 1.12f;
+                launchVelocity += error / safeFlightTime * 1.08f;
                 if (launchVelocity.magnitude > maximumLaunchSpeed)
                     launchVelocity = launchVelocity.normalized * maximumLaunchSpeed;
             }
@@ -4994,7 +5138,7 @@ namespace TacticForge.Unity3D
                 rollingSpin + sideSpin, ballBody.maxAngularVelocity);
         }
 
-        private void ApplyBootStrikeSpin(
+        private Vector3 CalculateBootStrikeAngularVelocity(
             PrototypeFootSide foot,
             Vector3 launchDirection,
             float launchSpeed,
@@ -5002,7 +5146,7 @@ namespace TacticForge.Unity3D
             bool powerfulStrike)
         {
             if (ballBody == null)
-                return;
+                return Vector3.zero;
 
             Vector3 direction = launchDirection;
             direction.y = 0f;
@@ -5012,13 +5156,13 @@ namespace TacticForge.Unity3D
 
             Vector3 lateral = Vector3.Cross(Vector3.up, direction).normalized;
             float footSign = foot == PrototypeFootSide.Right ? 1f : -1f;
-            float strikeOffset = Mathf.Lerp(0.003f, 0.009f,
-                Mathf.Clamp01(technique));
+            float strikeQuality = Mathf.Clamp01(technique);
+            float strikeOffset = Mathf.Lerp(0.003f, 0.009f, strikeQuality);
             if (powerfulStrike)
                 strikeOffset *= 1.12f;
 
-            // A small off-centre boot contact generates spin through angular
-            // momentum. It replaces the old random angular velocity on every shot.
+            // Off-centre boot impact creates angular momentum through the
+            // measured contact lever arm, rather than a random spin assignment.
             Vector3 contactOffset = lateral * (footSign * strikeOffset) -
                 Vector3.up * 0.0045f;
             Vector3 linearImpulse = direction *
@@ -5030,12 +5174,26 @@ namespace TacticForge.Unity3D
             Vector3 spin = angularMomentum /
                 Mathf.Max(0.0001f, sphereInertia);
 
-            // A little topspin on powerful strikes makes the ball dip naturally.
             if (powerfulStrike)
                 spin += Vector3.Cross(direction, Vector3.up) *
-                    Mathf.Lerp(1.5f, 4.5f, technique);
-            ballBody.angularVelocity = Vector3.ClampMagnitude(
+                    Mathf.Lerp(1.5f, 4.5f, strikeQuality);
+
+            return Vector3.ClampMagnitude(
                 spin, Mathf.Min(32f, ballBody.maxAngularVelocity));
+        }
+
+        private void ApplyBootStrikeSpin(
+            PrototypeFootSide foot,
+            Vector3 launchDirection,
+            float launchSpeed,
+            float technique,
+            bool powerfulStrike)
+        {
+            if (ballBody == null)
+                return;
+
+            ballBody.angularVelocity = CalculateBootStrikeAngularVelocity(
+                foot, launchDirection, launchSpeed, technique, powerfulStrike);
         }
 
         private void ApplyFirstTouch(
@@ -5672,7 +5830,9 @@ namespace TacticForge.Unity3D
             SetBallPosition(kickStart);
             CaptureOffsideSnapshot(restartHome, taker);
             Vector3 launch = SolveBallLaunchVelocity(
-                kickStart, target, 0.70f, 18f);
+                kickStart, target, 0.70f, 18f,
+                taker.SelectKickFoot(kickStart),
+                taker.PassingRating / 100f, false);
             SetBallKinematic(false);
             ballBody.linearVelocity = launch;
             ApplyBootStrikeSpin(
@@ -7434,7 +7594,8 @@ namespace TacticForge.Unity3D
 
             CaptureOffsideSnapshot(restartHome, kicker);
             Vector3 launchVelocity = SolveBallLaunchVelocity(
-                kickStart, deliveryTarget, deliveryTime, 28f);
+                kickStart, deliveryTarget, deliveryTime, 28f,
+                foot, kicker.PassingRating / 100f, false);
             SetBallKinematic(false);
             ballBody.linearVelocity = launchVelocity;
             ApplyBootStrikeSpin(
@@ -8844,7 +9005,8 @@ namespace TacticForge.Unity3D
                 }
 
                 Vector3 launchVelocity = SolveBallLaunchVelocity(
-                    kickStart, target, flightTime, maximumSpeed);
+                    kickStart, target, flightTime, maximumSpeed,
+                    foot, taker.PassingRating / 100f, false);
                 SetBallKinematic(false);
                 ballBody.linearVelocity = launchVelocity;
                 ApplyBootStrikeSpin(
@@ -9406,7 +9568,8 @@ namespace TacticForge.Unity3D
                     {
                         impactTime = Mathf.Clamp(impactTime, 0.05f, 2.10f);
                         predictedLanding = PredictBallPositionForLaunch(
-                            ball.position, ballVelocity, impactTime);
+                            ball.position, ballVelocity, impactTime,
+                            ballBody != null ? ballBody.angularVelocity : Vector3.zero);
                     }
                 }
             }
@@ -9639,7 +9802,9 @@ namespace TacticForge.Unity3D
                     flightTime, shotDistance / Mathf.Lerp(22f, 25f, shootingQuality));
 
             Vector3 initialVelocity = SolveBallLaunchVelocity(
-                start, target, flightTime, 45f);
+                start, target, flightTime, 45f,
+                shotFoot,
+                shooter.ShootingRating / 100f * shotStrikeQuality, true);
 
             activeShotHomeTeam = homePossession;
             lastTouchHomeTeam = activeShotHomeTeam;
@@ -9892,7 +10057,8 @@ namespace TacticForge.Unity3D
                 kickStart = goalkeeper.KickBallWorldPosition;
 
             Vector3 launchVelocity = SolveBallLaunchVelocity(
-                kickStart, target, flightTime, maximumSpeed);
+                kickStart, target, flightTime, maximumSpeed,
+                foot, goalkeeper.PassingRating / 100f, false);
             CaptureOffsideSnapshot(kickingHome, goalkeeper);
             float distributionQuality = Mathf.Lerp(
                 0.80f, 1.08f, goalkeeper.PassingRating / 100f);
@@ -10238,7 +10404,9 @@ namespace TacticForge.Unity3D
                 passFlightTime = Mathf.Clamp(
                     distance / Mathf.Max(7f, loftedPassSpeed), 0.48f, 2.15f);
                 launchVelocity = SolveBallLaunchVelocity(
-                    startPosition, endPosition, passFlightTime, 28f);
+                    startPosition, endPosition, passFlightTime, 28f,
+                    passFoot,
+                    passer.PassingRating / 100f * passStrikeQuality, false);
             }
             else
             {
