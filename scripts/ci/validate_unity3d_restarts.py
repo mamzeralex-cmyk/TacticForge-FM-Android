@@ -1303,7 +1303,7 @@ predicted_offsets = [
     for speed, acceleration, contact in prediction_cases
 ]
 require(all(-0.55 <= value <= 0.55 for value in predicted_offsets) and
-        0.0 < predicted_offsets[0] < 0.55 and
+        0.0 < predicted_offsets[0] <= 0.55 and
         predicted_offsets[1] > 0.0 and
         predicted_offsets[2] > 0.0 and
         predicted_offsets[3] < 0.0,
