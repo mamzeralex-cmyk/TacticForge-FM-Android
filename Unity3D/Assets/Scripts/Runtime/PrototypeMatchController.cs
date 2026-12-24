@@ -589,6 +589,9 @@ namespace TacticForge.Unity3D
                     looseBall = false;
                     passInProgress = false;
                     homePossession = !kickoffHome;
+                    lastTouchHomeTeam = interceptor.IsHome;
+                    ballCarrierDribbleActive = false;
+                    firstTouchUntil = 0f;
                     SetBallKinematic(false);
                     ApplyFirstTouch(interceptor, incoming);
                     lastActionLabel = "KICK-OFF PASS INTERCEPTED";
