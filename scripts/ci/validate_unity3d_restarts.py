@@ -1065,7 +1065,7 @@ corner_delivery = source.split(
 )[1].split("private PrototypeFootballerAgent FindBestAerialContestant(", 1)[0]
 team_replanning = source.split(
     "private void UpdateTeamTacticalTargets(", 1
-)[1].split("private PrototypeTeamTacticalPlan GetCachedTeamTacticalPlan(", 1)[0]
+)[1].split("private Vector3 CalculateImmediatePlayerSeparation(", 1)[0]
 require("cornerRoutineLockedPlayers.Clear();" in corner_prepare and
         "cornerRoutineLockedPlayers.Add(runner);" in corner_runner and
         "cornerRoutineLockUntil = Time.time + 3.2f;" in corner_delivery and
