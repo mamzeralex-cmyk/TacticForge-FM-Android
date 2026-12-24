@@ -4960,6 +4960,39 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+        private float BallControlDistance(
+            PrototypeFootballerAgent receiver, Vector3 ballPosition)
+        {
+            if (receiver == null)
+                return float.MaxValue;
+
+            float leftFootDistance = Vector3.Distance(
+                ballPosition,
+                receiver.GetFootBallContactPosition(PrototypeFootSide.Left));
+            float rightFootDistance = Vector3.Distance(
+                ballPosition,
+                receiver.GetFootBallContactPosition(PrototypeFootSide.Right));
+            float footDistance = Mathf.Min(leftFootDistance, rightFootDistance);
+            if (ballPosition.y <= 0.90f)
+                return footDistance;
+
+            Vector3 upperBodyControlPoint =
+                receiver.transform.position + Vector3.up * 1.10f;
+            return Mathf.Min(
+                footDistance,
+                Vector3.Distance(ballPosition, upperBodyControlPoint));
+        }
+
+        private bool IsBallWithinReceivingControlRange(
+            PrototypeFootballerAgent receiver, Vector3 ballPosition)
+        {
+            if (receiver == null || ballPosition.y > 2.10f)
+                return false;
+
+            float controlRange = ballPosition.y <= 0.90f ? 0.58f : 0.82f;
+            return BallControlDistance(receiver, ballPosition) <= controlRange;
+        }
+
         private void UpdateTacticalMovement()
         {
             if (ball == null || homeTeam.Count != 11 || awayTeam.Count != 11)
@@ -5009,8 +5042,10 @@ namespace TacticForge.Unity3D
                 if (IsPlayerSentOff(player) || player == ballOwner)
                     continue;
 
-                // Preserve the selected runner's individual through-ball/overlap
-                // target while the pass is travelling to them.
+                // Do not let generic team-shape decisions pull the intended receiver
+                // away from a live pass or the reserved throw-in landing point.
+                if (looseBall && player == intendedReceiver)
+                    continue;
                 if (teamHasPossession && passInProgress && player == intendedReceiver)
                     continue;
 
@@ -7171,21 +7206,25 @@ namespace TacticForge.Unity3D
                     // current position, not into the space in front of a sprint.
                     Vector3 receiverPosition = throwReceiver.transform.position;
                     receiverPosition.y = 0f;
-                    throwReceiver.SetTarget(receiverPosition);
                     throwReceiver.SetFacingDirection(handRelease - receiverPosition);
                     taker.SetFacingDirection(receiverPosition - handRelease);
 
                     Vector3 target = receiverPosition + Vector3.up * 0.92f;
                     float throwDistance = FlatDistance(handRelease, target);
+
+                    // Keep the throw fast enough to reach an 18m outlet without
+                    // flattening the arc into an underpowered, short flight.
                     float throwFlightTime = Mathf.Clamp(
-                        throwDistance / 8.8f, 0.42f, 0.90f);
+                        throwDistance / 15f, 0.65f, 1.20f);
                     Vector3 launch = SolveBallLaunchVelocity(
-                        handRelease, target, throwFlightTime, 16f);
+                        handRelease, target, throwFlightTime, 18f);
                     ballBody.linearVelocity = Vector3.ClampMagnitude(
-                        launch, 16f);
+                        launch, 18f);
                     lastActionLabel = "THROW-IN — TO #" + throwReceiver.ShirtNumber;
                     Debug.Log("[TF3D][THROW-IN] Delivered to nearest teammate #" +
-                        throwReceiver.ShirtNumber + " at " + target + ".");
+                        throwReceiver.ShirtNumber + " at " + target +
+                        ", flight=" + throwFlightTime.ToString("0.00") +
+                        "s, launch=" + ballBody.linearVelocity.magnitude.ToString("0.0") + "m/s.");
                 }
                 else
                 {
@@ -7299,7 +7338,8 @@ namespace TacticForge.Unity3D
             homePossession = restartHome;
             passInProgress = false;
             ballOwner = null;
-            intendedReceiver = null;
+            intendedReceiver = restartType == OutOfPlayRestartType.ThrowIn
+                ? throwReceiver : null;
             looseBall = true;
             looseBallStartedAt = Time.time;
             deadBallRestartInProgress = false;
@@ -7800,6 +7840,39 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+        private Vector3 PredictLooseBallLandingPoint(Vector3 ballVelocity)
+        {
+            Vector3 predictedLanding = ball.position +
+                new Vector3(ballVelocity.x, 0f, ballVelocity.z) * 0.18f;
+
+            // A thrown or lofted ball must be chased toward its landing point,
+            // not merely 18cm of horizontal travel from its current position.
+            if (ballBody != null && !ballBody.isKinematic &&
+                ball.position.y > BallRadius + 0.12f)
+            {
+                float gravity = Mathf.Max(0.1f, Mathf.Abs(Physics.gravity.y));
+                float height = Mathf.Max(0f, ball.position.y - BallRadius);
+                float discriminant = ballVelocity.y * ballVelocity.y +
+                    2f * gravity * height;
+                if (discriminant > 0.001f)
+                {
+                    float impactTime =
+                        (ballVelocity.y + Mathf.Sqrt(discriminant)) / gravity;
+                    if (impactTime > 0.05f)
+                    {
+                        impactTime = Mathf.Clamp(impactTime, 0.05f, 2.10f);
+                        predictedLanding = PredictBallPositionForLaunch(
+                            ball.position, ballVelocity, impactTime);
+                    }
+                }
+            }
+
+            predictedLanding.y = 0f;
+            predictedLanding.x = Mathf.Clamp(predictedLanding.x, -32f, 32f);
+            predictedLanding.z = Mathf.Clamp(predictedLanding.z, -49f, 49f);
+            return predictedLanding;
+        }
+
         private void UpdateLooseBallRecovery()
         {
             if (ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
@@ -7808,23 +7881,30 @@ namespace TacticForge.Unity3D
             if (TryResolveAerialDuel())
                 return;
 
-            // Both teams contest the same predicted landing point. Keep the prediction
-            // horizontal so a high or overhit ball does not send runners chasing an
-            // unreachable point above the turf.
+            // Both teams contest the predicted physical landing point. A restart's
+            // chosen receiver remains the outlet for their team; opponents can still
+            // beat them to the ball and win a genuine interception.
             Vector3 ballVelocity = ballBody != null && !ballBody.isKinematic
                 ? ballBody.linearVelocity : observedBallVelocity;
-            Vector3 predictedLanding = ball.position +
-                new Vector3(ballVelocity.x, 0f, ballVelocity.z) * 0.18f;
+            Vector3 predictedLanding = PredictLooseBallLandingPoint(ballVelocity);
+            PrototypeFootballerAgent reservedReceiver =
+                intendedReceiver != null &&
+                !IsPlayerSentOff(intendedReceiver) &&
+                !intendedReceiver.IsFallen ? intendedReceiver : null;
+            if (reservedReceiver == null && intendedReceiver != null)
+                intendedReceiver = null;
+
             PrototypeFootballerAgent nearestHome =
-                FindFastestOutfieldArrival(homeTeam, predictedLanding);
+                reservedReceiver != null && reservedReceiver.IsHome
+                    ? reservedReceiver
+                    : FindFastestOutfieldArrival(homeTeam, predictedLanding);
             PrototypeFootballerAgent nearestAway =
-                FindFastestOutfieldArrival(awayTeam, predictedLanding);
+                reservedReceiver != null && !reservedReceiver.IsHome
+                    ? reservedReceiver
+                    : FindFastestOutfieldArrival(awayTeam, predictedLanding);
+
             if (nearestHome == null || nearestAway == null)
                 return;
-
-            predictedLanding.y = 0f;
-            predictedLanding.x = Mathf.Clamp(predictedLanding.x, -32f, 32f);
-            predictedLanding.z = Mathf.Clamp(predictedLanding.z, -49f, 49f);
 
             nearestHome.SetTarget(predictedLanding);
             nearestAway.SetTarget(predictedLanding);
@@ -7840,11 +7920,8 @@ namespace TacticForge.Unity3D
 
             // A player must actually reach the ball before the possession changes.
             // High balls remain loose until they drop into controllable height.
-            float winnerDistance = FlatDistance(
-                winner.transform.position, ball.position);
-            float ballSpeed = ballBody != null && !ballBody.isKinematic
-                ? ballBody.linearVelocity.magnitude : observedBallVelocity.magnitude;
-            float controlRadius = ballSpeed < 0.65f ? 1.55f : 1.15f;
+            float winnerDistance = BallControlDistance(winner, ball.position);
+            float controlRadius = ball.position.y <= 0.90f ? 0.58f : 0.82f;
             if (winnerDistance > controlRadius || ball.position.y > 1.45f)
                 return;
 
@@ -8613,9 +8690,8 @@ namespace TacticForge.Unity3D
                     yield break;
                 }
 
-                float receiverDistance = Vector3.Distance(
-                    ball.position, receiver.transform.position + Vector3.up * 0.75f);
-                if (receiverDistance <= 1.35f && ball.position.y <= 2.35f)
+                float receiverDistance = BallControlDistance(receiver, ball.position);
+                if (IsBallWithinReceivingControlRange(receiver, ball.position))
                 {
                     receiverReachedBall = true;
                     break;
@@ -8629,10 +8705,9 @@ namespace TacticForge.Unity3D
                 yield return null;
             }
 
-            float finalReceiverDistance = Vector3.Distance(
-                ball.position, receiver.transform.position + Vector3.up * 0.75f);
+            float finalReceiverDistance = BallControlDistance(receiver, ball.position);
             receiverReachedBall = receiverReachedBall ||
-                (finalReceiverDistance <= 1.75f && ball.position.y <= 2.35f);
+                IsBallWithinReceivingControlRange(receiver, ball.position);
 
             if (!receiverReachedBall)
             {
