@@ -471,11 +471,11 @@ engine = (ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeFootballerDecisionEngi
 pass_ai_block = engine.split(
     "// Evaluate every available teammate.", 1
 )[1].split("// Wide players can cross", 1)[0]
-require("Vector3 selectedReceivePoint =" in pass_ai_block and
-        "passAction == PrototypeFootballAction.ThroughPass" in pass_ai_block and
-        "receiver.Position + receiver.Velocity * 0.035f" in pass_ai_block and
-        "Vector3.Lerp(\n                        receiver.Position, intendedReceivePosition, 0.30f)" in engine,
-        "normal passes go to feet; only through passes use a predicted running point")
+require("Vector3 selectedReceivePoint = receivePoint;" in pass_ai_block and
+        "Vector3.Lerp(\n                        receiver.Position, intendedReceivePosition, 0.30f)" in engine and
+        "receiver.Velocity * 0.08f" in engine and
+        "receiver.Position + receiver.Velocity * 0.035f" not in pass_ai_block,
+        "all pass types retain the AI-scored future receive point instead of reverting to stale receiver feet")
 
 def estimated_ground_launch_speed(distance: float, arrival_speed: float) -> float:
     drag = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
@@ -514,6 +514,75 @@ for pass_distance in (3.0, 5.0, 8.0, 15.0, 25.0, 30.0):
             abs(arrival_speed - 6.0) <= 0.50,
             "ground-pass drag simulation reaches its receiving zone at " +
             str(int(pass_distance)) + "m")
+
+# Pass aim is recalculated at the actual boot-contact frame.
+pass_aim_helper = source.split("private Vector3 PredictPassReceiverTarget(", 1)[1].split(
+    "private PrototypeFootballerAgent FindPassInterceptor(", 1
+)[0]
+pass_block = source.split("private IEnumerator PlayNextPass()", 1)[1]
+require("receiver.CurrentVelocity" in pass_aim_helper and
+        "estimatedFlightTime" in pass_aim_helper and
+        "leadFactor" in pass_aim_helper and
+        "maximumLead" in pass_aim_helper and
+        "Vector3.ClampMagnitude(receiverVelocity * leadTime, maximumLead)" in pass_aim_helper,
+        "receiver lead is based on current velocity, estimated ball flight and action-specific bounded lead")
+require("PredictPassReceiverTarget(" in pass_block and
+        "receiver.SetTarget(receiverTarget);" in pass_block and
+        "CaptureOffsideSnapshot(attackingHome, passer);" in pass_block,
+        "pass target is recomputed after kick run-up and before the offside snapshot at ball release")
+require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
+        "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
+        "ground passes do not inherit side spin from a previous cross or shot")
+require("ballPosition.y <= 0.90f ? 0.74f : 0.94f" in source,
+        "receiver control radius tolerates normal frame-to-frame ball travel without auto-teleporting the ball")
+
+def predicted_receiver_lead(speed: float, distance: float, action: str) -> float:
+    average_speed = 10.5 if action == "through" else 10.8 if action == "switch" else 8.4
+    flight_time = max(0.25, min(1.90, distance / average_speed))
+    factor = 0.86 if action == "through" else 0.62 if action == "pass" else 0.48
+    lead_time = max(0.12, min(1.05, flight_time * factor))
+    maximum = 4.8 if action == "through" else 3.6
+    return max(-maximum, min(maximum, speed * lead_time))
+
+normal_lead = predicted_receiver_lead(4.5, 12.0, "pass")
+through_lead = predicted_receiver_lead(4.5, 18.0, "through")
+switch_lead = predicted_receiver_lead(4.5, 22.0, "switch")
+require(0.0 < normal_lead < through_lead and
+        0.0 < switch_lead < through_lead and
+        predicted_receiver_lead(0.0, 12.0, "pass") == 0.0 and
+        predicted_receiver_lead(8.0, 38.0, "through") <= 4.8,
+        "short, switch and through passes lead moving receivers proportionally without exceeding safe lead limits")
+
+# Shot selection must consider a wider, but still quality-gated, shooting range.
+shot_ai_block = engine.split(
+    "private static PrototypeFootballDecision DecideOnBall(", 1
+)[1].split("private static PrototypeFootballDecision DecideAttackingMovement(", 1)[0]
+require("goalDistance <= 34f" in shot_ai_block and
+        "goalDistance > 29f" in shot_ai_block and
+        "shotLaneRisk <= 1.8f" in shot_ai_block and
+        "Skill(self.Shooting) >= 68f" in shot_ai_block,
+        "outside-the-box attempts are allowed only with a strong shooter and a clean lane")
+require("insidePenaltyArea" in shot_ai_block and
+        "shotScore += 18f;" in shot_ai_block and
+        "Mathf.Abs(self.Position.x) <= 20.16f" in shot_ai_block and
+        "Mathf.Abs(self.Position.x) <= 9f" in shot_ai_block,
+        "clear penalty-area and central shooting chances receive explicit finishing priority")
+require("Skill(self.ShootingTendency) * 0.09f" in shot_ai_block and
+        "if (shotLaneRisk < 1.0f)" in shot_ai_block and
+        "shotScore += 8f;" in shot_ai_block,
+        "individual shooting tendency and clean shooting lanes influence shot choice")
+require("private IEnumerator AttemptShot(" in source and
+        "SolveBallLaunchVelocity(" in source and
+        "ApplyBootStrikeSpin(" in source and
+        "shotInProgress = true;" in source,
+        "selected shots still execute through the physical ball-flight and goalkeeper-reaction path")
+
+require("BroadcastCameraBaseX = 110f" in source and
+        "BroadcastCameraWideBaseX = 112f" in source and
+        "BroadcastCameraTightHorizontalFov = 22f" in source and
+        "BroadcastCameraWideHorizontalFov = 26.2f" in source and
+        "PitchLength = 105f" in source and "PitchWidth = 68f" in source,
+        "passing and shooting updates preserve the locked camera and regulation pitch")
 
 require("ballBody == null || deadBallRestartInProgress" in source,
         "out-of-play detector does not discard kinematic controlled-ball exits")
@@ -1435,4 +1504,4 @@ require(tuple(base_half_simulation_seconds / speed for speed in speed_multiplier
         expected_full_real_seconds,
         "1x, 1.5x, 2x and 3x accelerate both match simulation and match clock consistently")
 
-print("All Unity 3D restart, attacking AI, player-locomotion, predictive plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+print("All Unity 3D restart, attacking AI, predictive pass receiving, shot selection, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
