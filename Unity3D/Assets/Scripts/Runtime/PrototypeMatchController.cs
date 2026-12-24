@@ -4826,14 +4826,14 @@ namespace TacticForge.Unity3D
                         forward = Vector3.forward * (carrier.IsHome ? 1f : -1f);
                     forward.Normalize();
 
-                    Vector3 lateral = Vector3.Cross(Vector3.up, forward).normalized;
+                    Vector3 contactLateral = Vector3.Cross(Vector3.up, forward).normalized;
                     Vector3 desiredDirection = pendingDribbleDirection;
                     desiredDirection.y = 0f;
                     if (desiredDirection.sqrMagnitude < 0.001f)
                         desiredDirection = forward;
                     desiredDirection.Normalize();
 
-                    float playerSpeed = carrier.CurrentVelocity.magnitude;
+                    float contactPlayerSpeed = carrier.CurrentVelocity.magnitude;
                     float forwardTap = Mathf.Lerp(
                         0.28f, 0.82f, pendingDribbleControlQuality);
                     float lateralTap = Mathf.Sin(
@@ -4842,9 +4842,9 @@ namespace TacticForge.Unity3D
                     Vector3 targetVelocity =
                         carrier.CurrentVelocity * 0.92f +
                         desiredDirection * forwardTap +
-                        lateral * lateralTap;
+                        contactLateral * lateralTap;
                     float maximumCarrySpeed = Mathf.Clamp(
-                        playerSpeed + Mathf.Lerp(0.75f, 1.35f,
+                        contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f,
                             pendingDribbleControlQuality),
                         1.8f, 8.4f);
                     targetVelocity = Vector3.ClampMagnitude(
@@ -4867,7 +4867,7 @@ namespace TacticForge.Unity3D
                         impulse, physicalContactPoint, ForceMode.Impulse);
                     ApplyRollingSpin(ballBody.linearVelocity, 0.72f);
 
-                    float speedFactor = Mathf.InverseLerp(0f, 7.5f, playerSpeed);
+                    float speedFactor = Mathf.InverseLerp(0f, 7.5f, contactPlayerSpeed);
                     float touchInterval = Mathf.Lerp(
                         0.31f, 0.19f, pendingDribbleControlQuality);
                     touchInterval *= Mathf.Lerp(1.02f, 0.84f, speedFactor);
@@ -11282,6 +11282,16 @@ namespace TacticForge.Unity3D
             dribbleTouchContactConsumed = false;
             dribbleTouchFailed = false;
             dribbleTouchSupportLocked = false;
+        }
+
+        public void CancelKick()
+        {
+            kickActive = false;
+            kickContactTriggered = false;
+            leftFootPlanted = false;
+            rightFootPlanted = false;
+            leftPreviousFootPhase = -1f;
+            rightPreviousFootPhase = -1f;
         }
 
         public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
