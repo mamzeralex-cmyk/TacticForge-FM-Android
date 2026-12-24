@@ -5185,6 +5185,7 @@ namespace TacticForge.Unity3D
                 return plan;
 
             int direction = attackDirection < 0 ? -1 : 1;
+            Vector3 ownGoal = new Vector3(0f, 0f, -direction * GoalLineZ);
             plan.IsCounterAttack = teamHasPossession &&
                 direction * ballPosition.z < -7f &&
                 (opponents == null ||
