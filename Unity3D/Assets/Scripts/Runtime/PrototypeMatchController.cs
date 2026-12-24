@@ -232,6 +232,9 @@ namespace TacticForge.Unity3D
         private bool homeTeamPlanInitialized;
         private bool awayTeamPlanInitialized;
         private PrototypeFootballerAgent intendedReceiver;
+        private readonly HashSet<PrototypeFootballerAgent> cornerRoutineLockedPlayers =
+            new HashSet<PrototypeFootballerAgent>();
+        private float cornerRoutineLockUntil;
         private bool looseBall;
         private bool lastTouchHomeTeam = true;
         private bool deadBallRestartInProgress;
@@ -5150,6 +5153,9 @@ namespace TacticForge.Unity3D
                     continue;
                 if (teamHasPossession && passInProgress && player == intendedReceiver)
                     continue;
+                if (Time.time < cornerRoutineLockUntil &&
+                    cornerRoutineLockedPlayers.Contains(player))
+                    continue;
 
                 PrototypeFootballDecisionContext context =
                     new PrototypeFootballDecisionContext();
@@ -6725,6 +6731,8 @@ namespace TacticForge.Unity3D
             // A ball that has left the pitch is dead. Cancel the in-flight action so
             // an older pass coroutine cannot reclaim possession after the restart.
             StopAllCoroutines();
+            cornerRoutineLockedPlayers.Clear();
+            cornerRoutineLockUntil = 0f;
             challengeResolutionInProgress = false;
             aerialResolutionInProgress = false;
             passInProgress = false;
@@ -6776,7 +6784,8 @@ namespace TacticForge.Unity3D
             {
                 PrototypeFootballerAgent nearest = null;
                 float bestDistance = float.MaxValue;
-                float maximumDistance = includeGoalkeeper == 0 ? 18f : 28f;
+                float minimumDistance = 3.5f;
+                float maximumDistance = includeGoalkeeper == 0 ? 22f : 36f;
 
                 for (int i = 0; i < team.Count; i++)
                 {
@@ -6793,7 +6802,7 @@ namespace TacticForge.Unity3D
 
                     float distance = FlatDistance(
                         candidate.transform.position, restartPosition);
-                    if (distance < 1.1f || distance > maximumDistance)
+                    if (distance < minimumDistance || distance > maximumDistance)
                         continue;
 
                     if (distance < bestDistance)
@@ -6907,6 +6916,7 @@ namespace TacticForge.Unity3D
             runner.SetTarget(target);
             runner.SetFacingDirection(new Vector3(
                 -target.x * 0.12f, 0f, attackDirection * GoalLineZ - target.z));
+            cornerRoutineLockedPlayers.Add(runner);
         }
 
         private PrototypeCornerRoutine SelectCornerRoutine(
@@ -6977,6 +6987,7 @@ namespace TacticForge.Unity3D
             PrototypeCornerRoutine routine,
             out PrototypeFootballerAgent shortOutlet)
         {
+            cornerRoutineLockedPlayers.Clear();
             HashSet<PrototypeFootballerAgent> assigned =
                 new HashSet<PrototypeFootballerAgent>();
             shortOutlet = FindBestRestartOutlet(
@@ -7457,6 +7468,13 @@ namespace TacticForge.Unity3D
                 lastActionLabel = goalKickReceiver != null
                     ? "GOAL KICK — SHORT BUILD-UP"
                     : "GOAL KICK — LONG DISTRIBUTION";
+            if (restartType == OutOfPlayRestartType.CornerKick)
+                cornerRoutineLockUntil = Time.time + 3.2f;
+            else
+            {
+                cornerRoutineLockedPlayers.Clear();
+                cornerRoutineLockUntil = 0f;
+            }
             nextTacticalDecisionTime = Time.time + 0.05f;
             UpdateTacticalMovement();
         }
@@ -7467,7 +7485,9 @@ namespace TacticForge.Unity3D
             float timeToContact,
             bool allowGoalkeeper,
             out float bestScore,
-            out float bestArrival)
+            out float bestArrival,
+            PrototypeFootballerAgent requiredReceiver = null,
+            bool restrictToRequiredReceiver = false)
         {
             PrototypeFootballerAgent best = null;
             bestScore = float.MinValue;
@@ -7478,6 +7498,8 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < team.Count; i++)
             {
                 PrototypeFootballerAgent player = team[i];
+                if (restrictToRequiredReceiver && player != requiredReceiver)
+                    continue;
                 if (IsPlayerSentOff(player) || player.IsFallen ||
                     player.IsInjured && player.InjurySeverity > 0.88f)
                     continue;
@@ -7567,12 +7589,25 @@ namespace TacticForge.Unity3D
             float homeArrival;
             float awayScore;
             float awayArrival;
+            PrototypeFootballerAgent reservedThrowReceiver =
+                intendedReceiver != null && looseBall &&
+                intendedReceiver.gameObject.activeInHierarchy &&
+                !IsPlayerSentOff(intendedReceiver) && !intendedReceiver.IsFallen
+                    ? intendedReceiver : null;
+            bool reserveHomeReceiver = reservedThrowReceiver != null &&
+                reservedThrowReceiver.IsHome;
+            bool reserveAwayReceiver = reservedThrowReceiver != null &&
+                !reservedThrowReceiver.IsHome;
             PrototypeFootballerAgent homePlayer = FindBestAerialContestant(
                 homeTeam, interceptPoint, timeToContact, true,
-                out homeScore, out homeArrival);
+                out homeScore, out homeArrival,
+                reserveHomeReceiver ? reservedThrowReceiver : null,
+                reserveHomeReceiver);
             PrototypeFootballerAgent awayPlayer = FindBestAerialContestant(
                 awayTeam, interceptPoint, timeToContact, true,
-                out awayScore, out awayArrival);
+                out awayScore, out awayArrival,
+                reserveAwayReceiver ? reservedThrowReceiver : null,
+                reserveAwayReceiver);
             if (homePlayer == null && awayPlayer == null)
                 return false;
 
