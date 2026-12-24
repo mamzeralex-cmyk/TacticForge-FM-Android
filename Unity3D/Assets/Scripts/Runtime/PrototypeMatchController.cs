@@ -147,6 +147,13 @@ namespace TacticForge.Unity3D
         private Material homeKeeperMaterial;
         private Material awayKeeperMaterial;
         private Material skinMaterial;
+        private Material kitShortsMaterial;
+        private Material kitTrimMaterial;
+        private Material jerseyNumberHomeMaterial;
+        private Material jerseyNumberAwayMaterial;
+        private Material homeSockMaterial;
+        private Material awaySockMaterial;
+        private Material[] bootMaterials;
         private Material[] skinToneMaterials;
         private Material[] hairToneMaterials;
         private readonly Dictionary<string, Mesh> footballerMeshCache =
@@ -1457,11 +1464,25 @@ namespace TacticForge.Unity3D
         {
             grassMaterial = MakeGrassMaterial(new Color(0.055f, 0.31f, 0.075f, 1f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
-            homeMaterial = MakeMaterial(new Color(0.08f, 0.32f, 0.95f));
-            awayMaterial = MakeMaterial(new Color(0.92f, 0.13f, 0.12f));
+            // The home kit follows the supplied deep-violet/navy reference.
+            // Away players keep a strong red contrast for clear broadcast readability.
+            homeMaterial = MakeMaterial(new Color(0.18f, 0.12f, 0.43f));
+            awayMaterial = MakeMaterial(new Color(0.84f, 0.10f, 0.15f));
             homeKeeperMaterial = MakeMaterial(new Color(0.98f, 0.72f, 0.08f));
             awayKeeperMaterial = MakeMaterial(new Color(0.05f, 0.82f, 0.72f));
             skinMaterial = MakeMaterial(new Color(0.76f, 0.55f, 0.42f));
+            kitShortsMaterial = MakeMaterial(new Color(0.91f, 0.92f, 0.90f));
+            kitTrimMaterial = MakeMaterial(new Color(0.91f, 0.78f, 0.32f));
+            jerseyNumberHomeMaterial = MakeMaterial(new Color(0.98f, 0.84f, 0.36f));
+            jerseyNumberAwayMaterial = MakeMaterial(new Color(0.97f, 0.97f, 0.94f));
+            homeSockMaterial = MakeMaterial(new Color(0.055f, 0.075f, 0.22f));
+            awaySockMaterial = MakeMaterial(new Color(0.20f, 0.055f, 0.075f));
+            bootMaterials = new[]
+            {
+                MakeMaterial(new Color(0.92f, 0.22f, 0.075f)),
+                MakeMaterial(new Color(0.91f, 0.92f, 0.90f)),
+                MakeMaterial(new Color(0.075f, 0.085f, 0.105f))
+            };
             skinToneMaterials = new[]
             {
                 skinMaterial,
@@ -2584,7 +2605,16 @@ namespace TacticForge.Unity3D
             Material playerSkin = skinToneMaterials[appearanceSeed % skinToneMaterials.Length];
             Material playerHair = hairToneMaterials[
                 (shirtNumber * 3 + (isHome ? 0 : 1)) % hairToneMaterials.Length];
-            Material shortsMaterial = isHome ? lineMaterial : darkMaterial;
+            Material shortsMaterial = kitShortsMaterial;
+            Material sockMaterial = isHome ? homeSockMaterial : awaySockMaterial;
+            Material numberMaterial = isHome
+                ? jerseyNumberHomeMaterial : jerseyNumberAwayMaterial;
+            Material bootMaterial = bootMaterials[
+                (shirtNumber + (isHome ? 0 : 1)) % bootMaterials.Length];
+            bodyLeanPivot.localScale = new Vector3(
+                0.965f + ((shirtNumber * 7 + (isHome ? 1 : 2)) % 5) * 0.0175f,
+                0.985f + ((shirtNumber * 3 + (isHome ? 2 : 1)) % 4) * 0.008f,
+                0.97f + ((shirtNumber * 5 + (isHome ? 1 : 3)) % 5) * 0.015f);
 
             // Chest, abdomen and shoulders use one continuous loft instead of a
             // scaled capsule. Wider shoulders taper naturally into the waist.
@@ -2624,6 +2654,11 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(-0.025f, 0.16f, 0.045f, 0f),
                 new BodyProfileRing(0.015f, 0.14f, 0.04f, 0f),
                 new BodyProfileRing(0.055f, 0.085f, 0.03f, 0f));
+
+            BuildFootballerFace(
+                bodyLeanPivot, playerSkin, playerHair, shirtNumber, isHome);
+            BuildFootballerKitDetails(
+                bodyLeanPivot, shirt, isHome, shirtNumber, numberMaterial);
 
             // Rounded shorts give a clear waist and upper-leg transition.
             MakeLoftPart("Football shorts", "Football Shorts",
@@ -2702,17 +2737,13 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(0.04f, 0.098f, 0.105f, 0f),
                 new BodyProfileRing(0.22f, 0.102f, 0.105f, 0f));
             MakeLoftPart("Sock and lower leg", "Left Lower Leg", new Vector3(0f, -0.10f, 0f),
-                lineMaterial, leftKnee, 14,
+                sockMaterial, leftKnee, 14,
                 new BodyProfileRing(-0.28f, 0.052f, 0.064f, 0f),
                 new BodyProfileRing(-0.12f, 0.063f, 0.072f, 0f),
                 new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
                 new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
-            GameObject leftBoot = MakePrimitive(PrimitiveType.Sphere, "Left Boot",
-                Vector3.zero, new Vector3(0.145f, 0.07f, 0.25f), darkMaterial, leftAnkle);
-            leftBoot.transform.localPosition = new Vector3(0f, 0.07f, 0.12f);
-            MakePrimitive(PrimitiveType.Cube, "Left Boot Sole", Vector3.zero,
-                new Vector3(0.22f, 0.025f, 0.30f), darkMaterial, leftAnkle)
-                .transform.localPosition = new Vector3(0f, 0.02f, 0.12f);
+            BuildFootballBootAndSockBands(leftKnee, leftAnkle, "Left", bootMaterial);
+
 
             MakeLoftPart("Thigh", "Right Thigh", new Vector3(0f, -0.14f, 0f),
                 shortsMaterial, rightLeg, 14,
@@ -2721,22 +2752,318 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(0.04f, 0.098f, 0.105f, 0f),
                 new BodyProfileRing(0.22f, 0.102f, 0.105f, 0f));
             MakeLoftPart("Sock and lower leg", "Right Lower Leg", new Vector3(0f, -0.10f, 0f),
-                lineMaterial, rightKnee, 14,
+                sockMaterial, rightKnee, 14,
                 new BodyProfileRing(-0.28f, 0.052f, 0.064f, 0f),
                 new BodyProfileRing(-0.12f, 0.063f, 0.072f, 0f),
                 new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
                 new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
-            GameObject rightBoot = MakePrimitive(PrimitiveType.Sphere, "Right Boot",
-                Vector3.zero, new Vector3(0.145f, 0.07f, 0.25f), darkMaterial, rightAnkle);
-            rightBoot.transform.localPosition = new Vector3(0f, 0.07f, 0.12f);
-            MakePrimitive(PrimitiveType.Cube, "Right Boot Sole", Vector3.zero,
-                new Vector3(0.22f, 0.025f, 0.30f), darkMaterial, rightAnkle)
-                .transform.localPosition = new Vector3(0f, 0.02f, 0.12f);
+            BuildFootballBootAndSockBands(rightKnee, rightAnkle, "Right", bootMaterial);
+
 
             agent.ConfigureLimbAnimation(leftLeg, rightLeg,
                 leftKnee, rightKnee, leftAnkle, rightAnkle,
                 leftArmPivot, rightArmPivot, bodyLeanPivot);
             ValidateFootballerVisualModel(visualRoot.transform);
+        }
+
+        private void BuildFootballerFace(
+            Transform bodyPivot, Material playerSkin, Material playerHair,
+            int shirtNumber, bool isHome)
+        {
+            if (bodyPivot == null || playerSkin == null || playerHair == null)
+                throw new System.ArgumentNullException("Footballer face dependencies");
+
+            GameObject faceRootObject = new GameObject("Face Details");
+            Transform faceRoot = faceRootObject.transform;
+            faceRoot.SetParent(bodyPivot, false);
+
+            // Low-poly facial landmarks are deliberately subtle at broadcast range,
+            // but make the player read as a person in close-up and replay framing.
+            Material eyeWhite = lineMaterial;
+            Material eyeDark = darkMaterial;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.055f;
+                MakePrimitive(PrimitiveType.Sphere,
+                    side < 0 ? "Left Eye White" : "Right Eye White",
+                    Vector3.zero, new Vector3(0.034f, 0.022f, 0.014f),
+                    eyeWhite, faceRoot).transform.localPosition =
+                        new Vector3(x, 1.125f, 0.139f);
+                MakePrimitive(PrimitiveType.Sphere,
+                    side < 0 ? "Left Pupil" : "Right Pupil",
+                    Vector3.zero, new Vector3(0.013f, 0.016f, 0.009f),
+                    eyeDark, faceRoot).transform.localPosition =
+                        new Vector3(x, 1.124f, 0.151f);
+
+                GameObject brow = MakePrimitive(PrimitiveType.Cube,
+                    side < 0 ? "Left Eyebrow" : "Right Eyebrow",
+                    Vector3.zero, new Vector3(0.048f, 0.009f, 0.012f),
+                    playerHair, faceRoot);
+                brow.transform.localPosition =
+                    new Vector3(x, 1.158f, 0.137f);
+                brow.transform.localRotation = Quaternion.Euler(
+                    0f, 0f, side * -5f);
+            }
+
+            MakePrimitive(PrimitiveType.Sphere, "Nose Bridge",
+                Vector3.zero, new Vector3(0.026f, 0.060f, 0.028f),
+                playerSkin, faceRoot).transform.localPosition =
+                    new Vector3(0f, 1.075f, 0.151f);
+            MakePrimitive(PrimitiveType.Sphere, "Nose Tip",
+                Vector3.zero, new Vector3(0.033f, 0.026f, 0.025f),
+                playerSkin, faceRoot).transform.localPosition =
+                    new Vector3(0f, 1.052f, 0.165f);
+            MakePrimitive(PrimitiveType.Cube, "Mouth",
+                Vector3.zero, new Vector3(0.047f, 0.006f, 0.008f),
+                eyeDark, faceRoot).transform.localPosition =
+                    new Vector3(0f, 1.022f, 0.147f);
+
+            // Distinct hair silhouettes keep the 22 players from looking cloned.
+            int hairStyle = (shirtNumber * 3 + (isHome ? 1 : 2)) % 3;
+            if (hairStyle == 0)
+            {
+                for (int spike = -1; spike <= 1; spike++)
+                {
+                    MakePrimitive(PrimitiveType.Sphere, "Short Hair Ridge " + spike,
+                        Vector3.zero, new Vector3(0.072f, 0.045f, 0.105f),
+                        playerHair, faceRoot).transform.localPosition =
+                            new Vector3(spike * 0.065f, 1.305f, -0.01f);
+                }
+            }
+            else if (hairStyle == 1)
+            {
+                MakePrimitive(PrimitiveType.Sphere, "Swept Hair Volume",
+                    Vector3.zero, new Vector3(0.19f, 0.075f, 0.18f),
+                    playerHair, faceRoot).transform.localPosition =
+                        new Vector3(0.035f, 1.295f, -0.045f);
+                MakePrimitive(PrimitiveType.Sphere, "Hair Sideburn Left",
+                    Vector3.zero, new Vector3(0.035f, 0.095f, 0.07f),
+                    playerHair, faceRoot).transform.localPosition =
+                        new Vector3(-0.112f, 1.12f, -0.005f);
+                MakePrimitive(PrimitiveType.Sphere, "Hair Sideburn Right",
+                    Vector3.zero, new Vector3(0.035f, 0.095f, 0.07f),
+                    playerHair, faceRoot).transform.localPosition =
+                        new Vector3(0.112f, 1.12f, -0.005f);
+            }
+            else
+            {
+                for (int curl = 0; curl < 5; curl++)
+                {
+                    float angle = curl / 5f * Mathf.PI * 2f;
+                    MakePrimitive(PrimitiveType.Sphere, "Curled Hair " + curl,
+                        Vector3.zero, new Vector3(0.075f, 0.055f, 0.075f),
+                        playerHair, faceRoot).transform.localPosition =
+                            new Vector3(Mathf.Cos(angle) * 0.13f,
+                                1.285f + (curl % 2) * 0.018f,
+                                Mathf.Sin(angle) * 0.11f - 0.02f);
+                }
+            }
+
+            if ((shirtNumber + (isHome ? 0 : 1)) % 5 == 0)
+            {
+                MakeLoftPart("Short beard shape", "Short Beard",
+                    new Vector3(0f, 0.985f, 0.09f), playerHair, faceRoot, 12,
+                    new BodyProfileRing(0f, 0.075f, 0.025f, 0f),
+                    new BodyProfileRing(0.035f, 0.10f, 0.025f, 0f),
+                    new BodyProfileRing(0.07f, 0.075f, 0.025f, 0f));
+            }
+        }
+
+        private void BuildFootballerKitDetails(
+            Transform bodyPivot, Material shirt, bool isHome,
+            int shirtNumber, Material numberMaterial)
+        {
+            if (bodyPivot == null || shirt == null || numberMaterial == null)
+                throw new System.ArgumentNullException("Footballer kit dependencies");
+
+            // Collar and sleeve cuffs give the shirt a tailored, layered silhouette.
+            MakePrimitive(PrimitiveType.Cylinder, "Jersey Collar Trim",
+                Vector3.zero, new Vector3(0.112f, 0.012f, 0.112f),
+                kitTrimMaterial, bodyPivot).transform.localPosition =
+                    new Vector3(0f, 0.765f, 0.005f);
+
+            Transform leftSleeveBand = MakePrimitive(
+                PrimitiveType.Cylinder, "Left Sleeve Cuff",
+                Vector3.zero, new Vector3(0.085f, 0.010f, 0.085f),
+                kitTrimMaterial, bodyPivot).transform;
+            leftSleeveBand.localPosition = new Vector3(-0.30f, 0.54f, 0f);
+            leftSleeveBand.localRotation = Quaternion.Euler(0f, 0f, 18f);
+
+            Transform rightSleeveBand = MakePrimitive(
+                PrimitiveType.Cylinder, "Right Sleeve Cuff",
+                Vector3.zero, new Vector3(0.085f, 0.010f, 0.085f),
+                kitTrimMaterial, bodyPivot).transform;
+            rightSleeveBand.localPosition = new Vector3(0.30f, 0.54f, 0f);
+            rightSleeveBand.localRotation = Quaternion.Euler(0f, 0f, -18f);
+
+            GameObject crest = MakePrimitive(PrimitiveType.Cube, "Club Crest Base",
+                Vector3.zero, new Vector3(0.052f, 0.065f, 0.010f),
+                kitTrimMaterial, bodyPivot);
+            crest.transform.localPosition = new Vector3(-0.115f, 0.385f, 0.157f);
+            MakePrimitive(PrimitiveType.Cube, "Club Crest Centre",
+                Vector3.zero, new Vector3(0.018f, 0.039f, 0.004f),
+                isHome ? jerseyNumberHomeMaterial : jerseyNumberAwayMaterial,
+                bodyPivot).transform.localPosition =
+                    new Vector3(-0.115f, 0.385f, 0.164f);
+
+            BuildJerseyNumberMesh(bodyPivot, shirtNumber, numberMaterial);
+        }
+
+        private void BuildJerseyNumberMesh(
+            Transform bodyPivot, int shirtNumber, Material numberMaterial)
+        {
+            List<Vector3> vertices = new List<Vector3>(192);
+            List<int> triangles = new List<int>(288);
+            string label = Mathf.Clamp(shirtNumber, 0, 99).ToString("00");
+
+            // Front, rear and shorts numbers are built into one small mesh per player.
+            AppendJerseyNumber(vertices, triangles, label,
+                0f, 0.415f, 0.164f, 0.050f, 0.126f, 0.011f,
+                false, true);
+            AppendJerseyNumber(vertices, triangles, label,
+                0f, 0.415f, -0.158f, 0.050f, 0.126f, 0.011f,
+                true, false);
+            AppendJerseyNumber(vertices, triangles, label,
+                0.125f, -0.075f, 0.145f, 0.022f, 0.055f, 0.006f,
+                false, true);
+
+            if (vertices.Count == 0 || triangles.Count == 0)
+                throw new System.InvalidOperationException(
+                    "Jersey number mesh did not generate any visible geometry.");
+
+            Mesh mesh = new Mesh();
+            mesh.name = "TF3D Player " + label + " jersey numbers";
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject numberObject = new GameObject("Jersey Numbers");
+            numberObject.transform.SetParent(bodyPivot, false);
+            MeshFilter filter = numberObject.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer renderer = numberObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = numberMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private static void AppendJerseyNumber(
+            List<Vector3> vertices, List<int> triangles, string label,
+            float centerX, float centerY, float z,
+            float digitWidth, float digitHeight, float thickness,
+            bool rearFacing, bool shortsNumber)
+        {
+            float spacing = digitWidth * (shortsNumber ? 0.22f : 0.25f);
+            float totalWidth = digitWidth * 2f + spacing;
+            for (int digitIndex = 0; digitIndex < label.Length; digitIndex++)
+            {
+                int digit = label[digitIndex] - '0';
+                string segments = digit == 0 ? "1110111" :
+                    digit == 1 ? "0010010" :
+                    digit == 2 ? "1011101" :
+                    digit == 3 ? "1011011" :
+                    digit == 4 ? "0111010" :
+                    digit == 5 ? "1101011" :
+                    digit == 6 ? "1101111" :
+                    digit == 7 ? "1010010" :
+                    digit == 8 ? "1111111" : "1111011";
+                float x = centerX - totalWidth * 0.5f +
+                    digitWidth * 0.5f + digitIndex * (digitWidth + spacing);
+                float topY = centerY + digitHeight * 0.5f;
+                float bottomY = centerY - digitHeight * 0.5f;
+                float middleY = centerY;
+
+                if (segments[0] == '1')
+                    AppendJerseyQuad(vertices, triangles, x, topY - thickness * 0.5f,
+                        digitWidth, thickness, z, rearFacing);
+                if (segments[1] == '1')
+                    AppendJerseyQuad(vertices, triangles,
+                        x - digitWidth * 0.5f + thickness * 0.5f,
+                        (topY + middleY) * 0.5f,
+                        thickness, digitHeight * 0.5f, z, rearFacing);
+                if (segments[2] == '1')
+                    AppendJerseyQuad(vertices, triangles,
+                        x + digitWidth * 0.5f - thickness * 0.5f,
+                        (topY + middleY) * 0.5f,
+                        thickness, digitHeight * 0.5f, z, rearFacing);
+                if (segments[3] == '1')
+                    AppendJerseyQuad(vertices, triangles, x, middleY,
+                        digitWidth, thickness, z, rearFacing);
+                if (segments[4] == '1')
+                    AppendJerseyQuad(vertices, triangles,
+                        x - digitWidth * 0.5f + thickness * 0.5f,
+                        (middleY + bottomY) * 0.5f,
+                        thickness, digitHeight * 0.5f, z, rearFacing);
+                if (segments[5] == '1')
+                    AppendJerseyQuad(vertices, triangles,
+                        x + digitWidth * 0.5f - thickness * 0.5f,
+                        (middleY + bottomY) * 0.5f,
+                        thickness, digitHeight * 0.5f, z, rearFacing);
+                if (segments[6] == '1')
+                    AppendJerseyQuad(vertices, triangles, x, bottomY + thickness * 0.5f,
+                        digitWidth, thickness, z, rearFacing);
+            }
+        }
+
+        private static void AppendJerseyQuad(
+            List<Vector3> vertices, List<int> triangles,
+            float centerX, float centerY, float width, float height,
+            float z, bool rearFacing)
+        {
+            int start = vertices.Count;
+            float left = rearFacing ? centerX + width * 0.5f : centerX - width * 0.5f;
+            float right = rearFacing ? centerX - width * 0.5f : centerX + width * 0.5f;
+            float bottom = centerY - height * 0.5f;
+            float top = centerY + height * 0.5f;
+            vertices.Add(new Vector3(left, bottom, z));
+            vertices.Add(new Vector3(right, bottom, z));
+            vertices.Add(new Vector3(right, top, z));
+            vertices.Add(new Vector3(left, top, z));
+            if (!rearFacing)
+            {
+                triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
+                triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);
+            }
+            else
+            {
+                triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 1);
+                triangles.Add(start); triangles.Add(start + 3); triangles.Add(start + 2);
+            }
+        }
+
+        private void BuildFootballBootAndSockBands(
+            Transform kneePivot, Transform anklePivot, string side, Material bootMaterial)
+        {
+            if (kneePivot == null || anklePivot == null || bootMaterial == null)
+                throw new System.ArgumentNullException("Football boot dependencies");
+
+            // Two white hoops echo the classic football sock design in the reference.
+            for (int band = 0; band < 2; band++)
+            {
+                float y = band == 0 ? 0.075f : 0.115f;
+                GameObject stripe = MakePrimitive(
+                    PrimitiveType.Cylinder, side + " Sock White Stripe " + band,
+                    Vector3.zero, new Vector3(0.145f, 0.009f, 0.145f),
+                    lineMaterial, kneePivot);
+                stripe.transform.localPosition = new Vector3(0f, y, 0f);
+            }
+
+            MakeLoftPart("Football boot shape", side + " Boot Upper",
+                new Vector3(0f, 0.055f, 0.095f), bootMaterial, anklePivot, 12,
+                new BodyProfileRing(0f, 0.070f, 0.120f, 0.015f),
+                new BodyProfileRing(0.035f, 0.078f, 0.160f, 0.020f),
+                new BodyProfileRing(0.085f, 0.064f, 0.145f, 0.018f));
+            MakePrimitive(PrimitiveType.Cube, side + " Boot Sole",
+                Vector3.zero, new Vector3(0.145f, 0.018f, 0.285f),
+                darkMaterial, anklePivot).transform.localPosition =
+                    new Vector3(0f, 0.020f, 0.115f);
+            MakePrimitive(PrimitiveType.Sphere, side + " Boot Toe Cap",
+                Vector3.zero, new Vector3(0.122f, 0.052f, 0.078f),
+                bootMaterial, anklePivot).transform.localPosition =
+                    new Vector3(0f, 0.062f, 0.215f);
         }
 
         private void BuildLegacyFootballerVisual(
@@ -3066,8 +3393,23 @@ namespace TacticForge.Unity3D
             Transform leftLowerLeg = modelRoot.Find("Left Hip Pivot/Left Knee Pivot/Left Lower Leg");
             Transform rightLowerLeg = modelRoot.Find("Right Hip Pivot/Right Knee Pivot/Right Lower Leg");
 
+            Transform faceDetails = modelRoot.Find(
+                "Upper Body Lean Pivot/Face Details/Left Eye White");
+            Transform jerseyNumbers = modelRoot.Find(
+                "Upper Body Lean Pivot/Jersey Numbers");
+            Transform collar = modelRoot.Find(
+                "Upper Body Lean Pivot/Jersey Collar Trim");
+            Transform leftSockStripe = modelRoot.Find(
+                "Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0");
+            Transform rightSockStripe = modelRoot.Find(
+                "Right Hip Pivot/Right Knee Pivot/Right Sock White Stripe 0");
+
             if (body == null || leftThigh == null || rightThigh == null ||
                 leftLowerLeg == null || rightLowerLeg == null ||
+                faceDetails == null || jerseyNumbers == null || collar == null ||
+                leftSockStripe == null || rightSockStripe == null ||
+                jerseyNumbers.GetComponent<MeshFilter>() == null ||
+                jerseyNumbers.GetComponent<MeshFilter>().sharedMesh == null ||
                 body.GetComponent<MeshFilter>() == null ||
                 body.GetComponent<MeshRenderer>() == null ||
                 body.GetComponent<MeshFilter>().sharedMesh == null)
