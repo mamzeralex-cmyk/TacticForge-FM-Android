@@ -58,6 +58,13 @@ namespace TacticForge.Unity3D
         private const float MatchClockSecondsPerSimulationSecond = 15f;
         private const float HalfTimeBreakUnscaledSeconds = 4f;
 
+        private sealed class CentreKickoffPassResult
+        {
+            public bool Controlled;
+            public bool Intercepted;
+            public PrototypeFootballerAgent ControllingPlayer;
+        }
+
         private MatchPeriod matchPeriod = MatchPeriod.FirstHalf;
         private float halfTimeBreakRemaining;
 
@@ -282,6 +289,9 @@ namespace TacticForge.Unity3D
         private PrototypeFootballerAgent intendedReceiver;
         private readonly HashSet<PrototypeFootballerAgent> cornerRoutineLockedPlayers =
             new HashSet<PrototypeFootballerAgent>();
+        private readonly HashSet<PrototypeFootballerAgent> centreKickoffLockedPlayers =
+            new HashSet<PrototypeFootballerAgent>();
+        private bool centreKickoffSequenceActive;
         private float cornerRoutineLockUntil;
         private bool looseBall;
         private bool lastTouchHomeTeam = true;
@@ -364,10 +374,15 @@ namespace TacticForge.Unity3D
                 TacticalDecisionInterval.ToString("0.00") + " game-seconds.");
         }
 
-        private PrototypeFootballerAgent FindCentreKickSupport(
+        private PrototypeFootballerAgent FindCentreKickoffOption(
             List<PrototypeFootballerAgent> team,
-            PrototypeFootballerAgent taker,
-            Vector3 desiredSupportPosition)
+            PrototypeFootballerAgent excludedA,
+            PrototypeFootballerAgent excludedB,
+            PrototypeFootballerAgent excludedC,
+            PrototypeFootballerAgent excludedD,
+            Vector3 desiredPosition,
+            PrototypePlayerRole preferredRole,
+            PrototypePlayerRole secondaryRole)
         {
             if (team == null)
                 return null;
@@ -377,17 +392,17 @@ namespace TacticForge.Unity3D
             for (int i = 0; i < team.Count; i++)
             {
                 PrototypeFootballerAgent candidate = team[i];
-                if (candidate == null || candidate == taker ||
-                    IsPlayerSentOff(candidate) ||
+                if (candidate == null || candidate == excludedA ||
+                    candidate == excludedB || candidate == excludedC ||
+                    candidate == excludedD || IsPlayerSentOff(candidate) ||
                     candidate.Role == PrototypePlayerRole.Goalkeeper)
                     continue;
 
-                float score = FlatDistance(candidate.HomePosition, desiredSupportPosition);
-                if (candidate.Role == PrototypePlayerRole.CentralMidfielder ||
-                    candidate.Role == PrototypePlayerRole.AttackingMidfielder)
-                    score -= 2.5f;
-                else if (candidate.Role == PrototypePlayerRole.Striker)
-                    score -= 1.0f;
+                float score = FlatDistance(candidate.HomePosition, desiredPosition);
+                if (candidate.Role == preferredRole)
+                    score -= 3.2f;
+                else if (candidate.Role == secondaryRole)
+                    score -= 1.7f;
 
                 if (score < bestScore)
                 {
@@ -398,14 +413,111 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+        private float EvaluateCentreKickoffLanePressure(
+            List<PrototypeFootballerAgent> opponents,
+            int laneSide,
+            int attackDirection)
+        {
+            Vector3 laneStart = new Vector3(0f, 0f, -attackDirection * 3f);
+            Vector3 laneEnd = new Vector3(
+                laneSide * 12f, 0f, attackDirection * 17f);
+            Vector3 laneSegment = laneEnd - laneStart;
+            float segmentLengthSquared = Mathf.Max(
+                0.001f, laneSegment.sqrMagnitude);
+            float pressure = 0f;
+
+            for (int i = 0; i < opponents.Count; i++)
+            {
+                PrototypeFootballerAgent opponent = opponents[i];
+                if (opponent == null || IsPlayerSentOff(opponent))
+                    continue;
+
+                Vector3 relative = opponent.transform.position - laneStart;
+                relative.y = 0f;
+                float along = Mathf.Clamp01(
+                    Vector3.Dot(relative, laneSegment) / segmentLengthSquared);
+                Vector3 nearestLanePoint = laneStart + laneSegment * along;
+                float distance = FlatDistance(
+                    opponent.transform.position, nearestLanePoint);
+                float proximity = 1f - Mathf.Clamp01(distance / 7f);
+                float forwardThreat = Mathf.Lerp(
+                    0.75f, 1.25f,
+                    Mathf.Clamp01(
+                        attackDirection * opponent.transform.position.z / 28f));
+                pressure += proximity * forwardThreat;
+            }
+
+            return pressure;
+        }
+
+        private int SelectCentreKickoffLane(
+            List<PrototypeFootballerAgent> opponents,
+            int attackDirection)
+        {
+            float negativeSidePressure = EvaluateCentreKickoffLanePressure(
+                opponents, -1, attackDirection);
+            float positiveSidePressure = EvaluateCentreKickoffLanePressure(
+                opponents, 1, attackDirection);
+            return negativeSidePressure <= positiveSidePressure ? -1 : 1;
+        }
+
+        private float FindCentreKickoffOnsideDepth(
+            List<PrototypeFootballerAgent> opponents,
+            int attackDirection,
+            float maximumDepth)
+        {
+            float highestDefender = float.NegativeInfinity;
+            float secondHighestDefender = float.NegativeInfinity;
+
+            for (int i = 0; i < opponents.Count; i++)
+            {
+                PrototypeFootballerAgent opponent = opponents[i];
+                if (opponent == null || IsPlayerSentOff(opponent))
+                    continue;
+
+                float progress = attackDirection * opponent.transform.position.z;
+                if (progress > highestDefender)
+                {
+                    secondHighestDefender = highestDefender;
+                    highestDefender = progress;
+                }
+                else if (progress > secondHighestDefender)
+                {
+                    secondHighestDefender = progress;
+                }
+            }
+
+            if (float.IsNegativeInfinity(secondHighestDefender))
+                return Mathf.Clamp(maximumDepth, 1.5f, 18f);
+
+            // Keep the run a few metres behind the second-last opponent. The
+            // margin leaves room for defenders to step forward during the routine.
+            return Mathf.Clamp(
+                Mathf.Min(maximumDepth, secondHighestDefender - 3.2f),
+                1.5f, maximumDepth);
+        }
+
         private void PositionTeamsForCentreKickoff(
             bool kickoffHome,
             PrototypeFootballerAgent taker,
             PrototypeFootballerAgent receiver,
+            PrototypeFootballerAgent thirdReceiver,
+            PrototypeFootballerAgent forwardRunner,
+            PrototypeFootballerAgent decoyRunner,
+            int laneSide,
             int attackDirection)
         {
             const float ownHalfBuffer = 1.15f;
             const float opponentCircleRadius = 9.65f;
+
+            Vector3 receiverPosition = new Vector3(
+                laneSide * 2.8f, 0f, -attackDirection * 4.25f);
+            Vector3 thirdPosition = new Vector3(
+                laneSide * 7.1f, 0f, -attackDirection * 8.6f);
+            Vector3 runnerPosition = new Vector3(
+                laneSide * 10.2f, 0f, -attackDirection * 13.1f);
+            Vector3 decoyPosition = new Vector3(
+                -laneSide * 9.3f, 0f, -attackDirection * 10.7f);
 
             for (int teamIndex = 0; teamIndex < 2; teamIndex++)
             {
@@ -423,30 +535,40 @@ namespace TacticForge.Unity3D
                     Vector3 position = player.HomePosition;
                     position.y = 0f;
                     position.x = Mathf.Clamp(
-                        position.x, -(PitchWidth * 0.5f) + 1.5f, (PitchWidth * 0.5f) - 1.5f);
+                        position.x, -(PitchWidth * 0.5f) + 1.5f,
+                        (PitchWidth * 0.5f) - 1.5f);
 
                     if (player == taker)
                     {
-                        // Only the designated kicker approaches the centre mark.
                         position = new Vector3(0f, 0f, -attackDirection * 0.72f);
                     }
                     else if (player == receiver)
                     {
-                        // The support option starts a few metres behind the ball,
-                        // so the first pass has an obvious legal backward outlet.
-                        position = new Vector3(0f, 0f, -attackDirection * 3.25f);
+                        position = receiverPosition;
+                    }
+                    else if (player == thirdReceiver)
+                    {
+                        position = thirdPosition;
+                    }
+                    else if (player == forwardRunner)
+                    {
+                        position = runnerPosition;
+                    }
+                    else if (player == decoyRunner)
+                    {
+                        position = decoyPosition;
                     }
                     else if (isKickingTeam)
                     {
-                        // Every other player from the kicking team stays in their
-                        // own half until the ball has been kicked and clearly moves.
+                        // Every other player from the kicking team remains in
+                        // their own half until the ball has been kicked.
                         if (position.z * attackDirection > -ownHalfBuffer)
                             position.z = -attackDirection * ownHalfBuffer;
                     }
                     else
                     {
-                        // Opponents stay in their own half and outside the full
-                        // 9.15m centre circle, with a small numerical safety margin.
+                        // Opponents remain in their own half and at least 9.15m
+                        // from the centre mark, with a 0.25m safety margin.
                         float lateralSquared = position.x * position.x;
                         float minimumForwardDepth = Mathf.Sqrt(Mathf.Max(
                             0f, opponentCircleRadius * opponentCircleRadius -
@@ -460,7 +582,9 @@ namespace TacticForge.Unity3D
                     player.SetTarget(position);
                     Vector3 facing = player.IsHome
                         ? Vector3.forward : Vector3.back;
-                    if (player == taker || player == receiver)
+                    if (player == taker || player == receiver ||
+                        player == thirdReceiver || player == forwardRunner ||
+                        player == decoyRunner)
                         facing = Vector3.forward * attackDirection;
                     else if (!isKickingTeam)
                         facing = -Vector3.forward * attackDirection;
@@ -469,118 +593,118 @@ namespace TacticForge.Unity3D
             }
         }
 
-        private IEnumerator ExecuteCentreKickoff(
-            bool kickoffHome, bool initialKickoff)
+        private void CompleteCentreKickoffSequence()
         {
-            if (ball == null || ballBody == null)
-                yield break;
-
-            deadBallRestartInProgress = true;
-            passInProgress = false;
-            ballOwner = null;
-            intendedReceiver = null;
-            ballCarrierDribbleActive = false;
-            looseBall = false;
-            shotInProgress = false;
-            goalAwardedForCurrentShot = false;
-            ClearOffsideSnapshot();
-            SetBallKinematic(true);
-            homePossession = kickoffHome;
-
-            int attackDirection = kickoffHome ? 1 : -1;
-            List<PrototypeFootballerAgent> kickoffTeam =
-                kickoffHome ? homeTeam : awayTeam;
-            List<PrototypeFootballerAgent> opponents =
-                kickoffHome ? awayTeam : homeTeam;
-
-            // Shirt #10 is the designated central taker unless he is unavailable.
-            PrototypeFootballerAgent taker = FindTeamPlayerById(kickoffTeam, 10);
-            if (taker == null || IsPlayerSentOff(taker))
-                taker = FindNearestPlayer(kickoffTeam, Vector3.zero);
-
-            if (taker == null)
-            {
-                deadBallRestartInProgress = false;
-                lastActionLabel = "KICK-OFF ERROR — NO AVAILABLE TAKER";
-                Debug.LogError("[TF3D][KICKOFF] No eligible player for centre restart.");
-                yield break;
-            }
-
-            Vector3 supportPosition = new Vector3(
-                0f, 0f, -attackDirection * 3.25f);
-            PrototypeFootballerAgent receiver = FindCentreKickSupport(
-                kickoffTeam, taker, supportPosition);
-            if (receiver == null)
-            {
-                deadBallRestartInProgress = false;
-                lastActionLabel = "KICK-OFF ERROR — NO SUPPORT PLAYER";
-                Debug.LogError("[TF3D][KICKOFF] No eligible outfield support player.");
-                yield break;
-            }
-
-            PositionTeamsForCentreKickoff(
-                kickoffHome, taker, receiver, attackDirection);
-
+            centreKickoffSequenceActive = false;
+            centreKickoffLockedPlayers.Clear();
             homeTeamPlanInitialized = false;
             awayTeamPlanInitialized = false;
-            nextTacticalDecisionTime = Time.time + 0.35f;
-            nextTackleEvaluationTime = Time.time + 0.45f;
-            nextPassTime = Time.time + 0.60f;
+            nextTacticalDecisionTime = Time.time + 0.05f;
+            UpdateTacticalMovement();
+        }
 
-            // The ball is physically stationary on the centre mark, not attached
-            // to the taker's normal 0.65m dribble/control offset.
-            Vector3 kickStart = new Vector3(0f, BallRadius, 0f);
+        private IEnumerator ExecuteKickoffCombinationPass(
+            PrototypeFootballerAgent kicker,
+            PrototypeFootballerAgent receiver,
+            List<PrototypeFootballerAgent> opponents,
+            bool kickoffHome,
+            int attackDirection,
+            float desiredArrivalSpeed,
+            string actionLabel,
+            CentreKickoffPassResult result)
+        {
+            result.Controlled = false;
+            result.Intercepted = false;
+            result.ControllingPlayer = null;
+
+            if (kicker == null || receiver == null ||
+                ball == null || ballBody == null ||
+                IsPlayerSentOff(kicker) || IsPlayerSentOff(receiver))
+                yield break;
+
+            float firstTouchWait = 0f;
+            while (Time.time < firstTouchUntil + 0.035f &&
+                firstTouchWait < 0.65f && !deadBallRestartInProgress)
+            {
+                firstTouchWait += Time.deltaTime;
+                yield return null;
+            }
+
+            if (deadBallRestartInProgress || ballOwner != kicker ||
+                kicker.IsFallen)
+                yield break;
+
+            ballCarrierDribbleActive = false;
             SetBallKinematic(true);
+            Vector3 kickStart = BallPositionFor(kicker);
             SetBallPosition(kickStart);
-            lastActionLabel = initialKickoff
-                ? "KICK-OFF — MATCH START"
-                : "CENTRE KICK-OFF — " + (kickoffHome ? "BLUE" : "RED");
-
-            yield return new WaitForSeconds(initialKickoff ? 0.35f : 0.45f);
-
-            taker.SetTarget(taker.transform.position);
+            kicker.SetTarget(kicker.transform.position);
             receiver.SetTarget(receiver.transform.position);
-            taker.SetFacingDirection(receiver.transform.position - taker.transform.position);
-            receiver.SetFacingDirection(Vector3.forward * attackDirection);
-            taker.PrepareForKick(receiver.transform.position - taker.transform.position);
+            Vector3 intendedDirection =
+                receiver.transform.position - kicker.transform.position;
+            kicker.PrepareForKick(intendedDirection);
 
-            PrototypeFootSide kickoffFoot = taker.SelectKickFoot(kickStart);
-            bool kickStarted = taker.BeginKick(
-                kickoffFoot, kickStart, 0.72f, 0.55f, 0.44f);
+            PrototypeFootSide kickFoot = kicker.SelectKickFoot(kickStart);
+            bool kickStarted = kicker.BeginKick(
+                kickFoot, kickStart, 0.66f, 0.56f, 0.62f,
+                PrototypeKickStyle.InsideFootPass);
 
             float kickWait = 0f;
-            while (kickStarted && !taker.KickContactTriggered && kickWait < 1.10f)
+            while (kickStarted && !kicker.KickContactTriggered &&
+                kickWait < 1.10f)
             {
-                SetBallPosition(taker.KickBallWorldPosition);
+                SetBallPosition(kicker.KickBallWorldPosition);
                 kickWait += Time.deltaTime;
                 yield return null;
             }
 
-            if (kickStarted && !taker.KickContactTriggered)
+            if (!kickStarted || !kicker.KickContactTriggered)
             {
-                taker.CancelKick();
-                Debug.LogWarning("[TF3D][KICKOFF] Contact animation timed out; using centre spot as the fallback strike point.");
+                if (kickStarted)
+                    kicker.CancelKick();
+                ballOwner = kicker;
+                SetBallKinematic(true);
+                SetBallPosition(BallPositionFor(kicker));
+                passInProgress = false;
+                intendedReceiver = null;
+                looseBall = false;
+                nextPassTime = Time.time + 0.12f;
+                lastActionLabel = "KICK-OFF — COMBINATION PASS HELD";
+                Debug.LogWarning(
+                    "[TF3D][KICKOFF] Combination pass retained by #"
+                    + kicker.ShirtNumber + " because boot contact was not verified.");
+                yield break;
             }
-            else if (kickStarted)
-            {
-                kickStart = taker.KickBallWorldPosition;
-            }
 
-            if (initialKickoff)
-                matchSeconds = 0f;
-
-            Vector3 receivePoint = receiver.transform.position +
-                Vector3.up * BallRadius;
-            Vector3 launchVelocity = SolveGroundPassVelocity(
-                kickStart, receivePoint, 4.8f, 12.5f);
-            if (launchVelocity.sqrMagnitude < 0.01f)
-                launchVelocity = -Vector3.forward * attackDirection * 7.5f;
-
+            kickStart = kicker.KickBallWorldPosition;
             SetBallPosition(kickStart);
+
+            float initialDistance = FlatDistance(
+                kickStart, receiver.transform.position);
+            float predictedFlightTime = EstimateGroundPassFlightTime(
+                initialDistance, desiredArrivalSpeed, 19f);
+            Vector3 predictedReceiverPosition =
+                receiver.transform.position + receiver.CurrentVelocity *
+                Mathf.Clamp(predictedFlightTime * 0.72f, 0f, 0.85f);
+            predictedReceiverPosition.x = Mathf.Clamp(
+                predictedReceiverPosition.x, -31f, 31f);
+            predictedReceiverPosition.z = Mathf.Clamp(
+                predictedReceiverPosition.z, -49f, 49f);
+            Vector3 receivePoint =
+                predictedReceiverPosition + Vector3.up * BallRadius;
+
+            Vector3 launchVelocity = SolveGroundPassVelocity(
+                kickStart, receivePoint, desiredArrivalSpeed, 19f);
+            if (launchVelocity.sqrMagnitude < 0.01f)
+                launchVelocity = (receivePoint - kickStart).normalized * 6.8f;
+
+            // Snapshot the offside line at the actual strike, not when the
+            // kicker first begins turning toward the receiver.
+            CaptureOffsideSnapshot(kickoffHome, kicker);
             SetBallKinematic(false);
             ballBody.linearVelocity = launchVelocity;
             ballBody.angularVelocity = Vector3.zero;
-            ApplyRollingSpin(launchVelocity, 0.04f);
+            ApplyRollingSpin(launchVelocity, 0.035f);
 
             lastTouchHomeTeam = kickoffHome;
             homePossession = kickoffHome;
@@ -589,23 +713,21 @@ namespace TacticForge.Unity3D
             looseBall = true;
             looseBallStartedAt = Time.time;
             passInProgress = true;
-            deadBallRestartInProgress = false;
-            nextTacticalDecisionTime = Time.time + 0.32f;
-            lastActionLabel = "KICK-OFF — " + (kickoffHome ? "BLUE" : "RED");
+            lastActionLabel = actionLabel;
+            nextTacticalDecisionTime = Time.time + 0.12f;
 
-            Debug.Log("[TF3D][KICKOFF] " +
-                (kickoffHome ? "BLUE" : "RED") +
-                " centre kick: taker #" + taker.ShirtNumber +
-                " -> support #" + receiver.ShirtNumber +
-                "; ball began at centre mark; opponent circle radius=" +
-                "9.65m; launch=" + launchVelocity.magnitude.ToString("0.0") + "m/s.");
-
-            taker.SetTarget(taker.HomePosition);
+            Debug.Log("[TF3D][KICKOFF] " + actionLabel +
+                ": #" + kicker.ShirtNumber + " -> #" + receiver.ShirtNumber +
+                ", distance=" + initialDistance.ToString("0.0") +
+                "m, launch=" + launchVelocity.magnitude.ToString("0.0") + "m/s.");
 
             float receiveWait = 0f;
-            float receiveTimeout = 1.65f;
+            float receiveTimeout = Mathf.Clamp(
+                predictedFlightTime + 0.75f, 0.95f, 3.0f);
             bool receiverReachedBall = false;
-            while (receiveWait < receiveTimeout)
+
+            while (receiveWait < receiveTimeout &&
+                !deadBallRestartInProgress)
             {
                 receiveWait += Time.deltaTime;
 
@@ -614,20 +736,25 @@ namespace TacticForge.Unity3D
                 if (interceptor != null)
                 {
                     Vector3 incoming = ballBody.linearVelocity;
-                    ballOwner = interceptor;
+                    passInProgress = false;
                     intendedReceiver = null;
                     looseBall = false;
-                    passInProgress = false;
-                    homePossession = !kickoffHome;
+                    ballOwner = interceptor;
+                    homePossession = interceptor.IsHome;
                     lastTouchHomeTeam = interceptor.IsHome;
                     ballCarrierDribbleActive = false;
                     firstTouchUntil = 0f;
                     SetBallKinematic(false);
                     ApplyFirstTouch(interceptor, incoming);
-                    lastActionLabel = "KICK-OFF PASS INTERCEPTED";
                     nextPassTime = Time.time + 0.55f;
-                    ClearOffsideSnapshot();
-                    UpdateTacticalMovement();
+                    result.Controlled = true;
+                    result.Intercepted = true;
+                    result.ControllingPlayer = interceptor;
+                    lastActionLabel = "KICK-OFF COMBINATION INTERCEPTED";
+                    Debug.Log(
+                        "[TF3D][KICKOFF] Opponent #"
+                        + interceptor.ShirtNumber +
+                        " read and intercepted the combination.");
                     yield break;
                 }
 
@@ -644,22 +771,26 @@ namespace TacticForge.Unity3D
                 yield return null;
             }
 
+            if (deadBallRestartInProgress)
+                yield break;
+
             passInProgress = false;
             intendedReceiver = null;
-            ClearOffsideSnapshot();
-
             if (receiverReachedBall)
             {
                 Vector3 incomingVelocity = ballBody.linearVelocity;
                 ballOwner = receiver;
                 homePossession = kickoffHome;
                 looseBall = false;
-                receiver.SetFacingDirection(Vector3.forward * attackDirection);
+                receiver.SetFacingDirection(launchVelocity.normalized);
                 ApplyFirstTouch(receiver, incomingVelocity);
-                nextPassTime = Time.time + 0.55f;
-                lastActionLabel = "KICK-OFF — " + (kickoffHome ? "BLUE" : "RED");
-                Debug.Log("[TF3D][KICKOFF] Support #" + receiver.ShirtNumber +
-                    " controlled the opening pass.");
+                nextPassTime = Time.time + 0.35f;
+                lastActionLabel = actionLabel + " — CONTROLLED";
+                result.Controlled = true;
+                result.ControllingPlayer = receiver;
+                Debug.Log(
+                    "[TF3D][KICKOFF] #"
+                    + receiver.ShirtNumber + " controlled " + actionLabel + ".");
             }
             else
             {
@@ -668,11 +799,335 @@ namespace TacticForge.Unity3D
                 looseBallStartedAt = Time.time;
                 nextPassTime = Time.time + 0.18f;
                 lastActionLabel = "KICK-OFF — LOOSE BALL";
-                Debug.LogWarning("[TF3D][KICKOFF] Opening pass was not controlled; live loose-ball contest started.");
+                Debug.LogWarning(
+                    "[TF3D][KICKOFF] " + actionLabel +
+                    " was not controlled; the sequence ends in a live contest.");
             }
 
             nextTacticalDecisionTime = Time.time + 0.08f;
-            UpdateTacticalMovement();
+        }
+
+        private IEnumerator ExecuteCentreKickoff(
+            bool kickoffHome, bool initialKickoff)
+        {
+            if (ball == null || ballBody == null)
+                yield break;
+
+            centreKickoffSequenceActive = true;
+            centreKickoffLockedPlayers.Clear();
+            deadBallRestartInProgress = true;
+            passInProgress = false;
+            ballOwner = null;
+            intendedReceiver = null;
+            ballCarrierDribbleActive = false;
+            looseBall = false;
+            firstTouchUntil = 0f;
+            shotInProgress = false;
+            goalAwardedForCurrentShot = false;
+            ClearOffsideSnapshot();
+            SetBallKinematic(true);
+            homePossession = kickoffHome;
+
+            int attackDirection = kickoffHome ? 1 : -1;
+            List<PrototypeFootballerAgent> kickoffTeam =
+                kickoffHome ? homeTeam : awayTeam;
+            List<PrototypeFootballerAgent> opponents =
+                kickoffHome ? awayTeam : homeTeam;
+
+            // Shirt #10 remains the preferred taker; the fallback uses the nearest
+            // available outfield support option if that player is unavailable.
+            PrototypeFootballerAgent taker = FindTeamPlayerById(kickoffTeam, 10);
+            if (taker == null || IsPlayerSentOff(taker) ||
+                taker.Role == PrototypePlayerRole.Goalkeeper)
+                taker = FindCentreKickoffOption(
+                    kickoffTeam, null, null, null, null, Vector3.zero,
+                    PrototypePlayerRole.CentralMidfielder,
+                    PrototypePlayerRole.DefensiveMidfielder);
+
+            if (taker == null)
+            {
+                deadBallRestartInProgress = false;
+                lastActionLabel = "KICK-OFF ERROR — NO AVAILABLE TAKER";
+                CompleteCentreKickoffSequence();
+                Debug.LogError("[TF3D][KICKOFF] No eligible player for centre restart.");
+                yield break;
+            }
+
+            int laneSide = SelectCentreKickoffLane(opponents, attackDirection);
+            Vector3 supportPosition = new Vector3(
+                laneSide * 2.8f, 0f, -attackDirection * 4.25f);
+            Vector3 thirdPosition = new Vector3(
+                laneSide * 7.1f, 0f, -attackDirection * 8.6f);
+            Vector3 runnerPosition = new Vector3(
+                laneSide * 10.2f, 0f, -attackDirection * 13.1f);
+            Vector3 decoyPosition = new Vector3(
+                -laneSide * 9.3f, 0f, -attackDirection * 10.7f);
+
+            PrototypeFootballerAgent receiver = FindCentreKickoffOption(
+                kickoffTeam, taker, null, null, null, supportPosition,
+                PrototypePlayerRole.CentralMidfielder,
+                PrototypePlayerRole.DefensiveMidfielder);
+            PrototypeFootballerAgent thirdReceiver = FindCentreKickoffOption(
+                kickoffTeam, taker, receiver, null, null, thirdPosition,
+                PrototypePlayerRole.Winger,
+                PrototypePlayerRole.CentralMidfielder);
+            PrototypeFootballerAgent forwardRunner = FindCentreKickoffOption(
+                kickoffTeam, taker, receiver, thirdReceiver, null, runnerPosition,
+                PrototypePlayerRole.Striker,
+                PrototypePlayerRole.Winger);
+            PrototypeFootballerAgent decoyRunner = FindCentreKickoffOption(
+                kickoffTeam, taker, receiver, thirdReceiver, forwardRunner,
+                decoyPosition, PrototypePlayerRole.Winger,
+                PrototypePlayerRole.AttackingMidfielder);
+
+            if (receiver == null)
+            {
+                deadBallRestartInProgress = false;
+                lastActionLabel = "KICK-OFF ERROR — NO SUPPORT PLAYER";
+                CompleteCentreKickoffSequence();
+                Debug.LogError("[TF3D][KICKOFF] No eligible outfield support player.");
+                yield break;
+            }
+
+            centreKickoffLockedPlayers.Add(taker);
+            centreKickoffLockedPlayers.Add(receiver);
+            if (thirdReceiver != null)
+                centreKickoffLockedPlayers.Add(thirdReceiver);
+            if (forwardRunner != null)
+                centreKickoffLockedPlayers.Add(forwardRunner);
+            if (decoyRunner != null)
+                centreKickoffLockedPlayers.Add(decoyRunner);
+
+            PositionTeamsForCentreKickoff(
+                kickoffHome, taker, receiver, thirdReceiver,
+                forwardRunner, decoyRunner, laneSide, attackDirection);
+
+            Vector3 openingDirection =
+                receiver.transform.position - taker.transform.position;
+            receiver.SetFacingDirection(openingDirection);
+            if (thirdReceiver != null)
+                thirdReceiver.SetFacingDirection(Vector3.forward * attackDirection);
+            if (forwardRunner != null)
+                forwardRunner.SetFacingDirection(Vector3.forward * attackDirection);
+            if (decoyRunner != null)
+                decoyRunner.SetFacingDirection(Vector3.forward * attackDirection);
+
+            homeTeamPlanInitialized = false;
+            awayTeamPlanInitialized = false;
+            nextTacticalDecisionTime = Time.time + 0.35f;
+            nextTackleEvaluationTime = Time.time + 0.45f;
+            nextPassTime = Time.time + 0.60f;
+
+            // The ball is physically stationary on the centre mark; the taker's
+            // first contact is animated before the rolling Rigidbody launch.
+            Vector3 kickStart = new Vector3(0f, BallRadius, 0f);
+            SetBallKinematic(true);
+            SetBallPosition(kickStart);
+            lastActionLabel = initialKickoff
+                ? "KICK-OFF — MATCH START"
+                : "CENTRE KICK-OFF — " + (kickoffHome ? "BLUE" : "RED");
+
+            yield return new WaitForSeconds(initialKickoff ? 0.35f : 0.45f);
+
+            taker.SetTarget(taker.transform.position);
+            receiver.SetTarget(receiver.transform.position);
+            taker.SetFacingDirection(openingDirection);
+            taker.PrepareForKick(openingDirection);
+
+            PrototypeFootSide kickoffFoot = taker.SelectKickFoot(kickStart);
+            bool kickStarted = taker.BeginKick(
+                kickoffFoot, kickStart, 0.72f, 0.55f, 0.44f);
+
+            float kickWait = 0f;
+            while (kickStarted && !taker.KickContactTriggered &&
+                kickWait < 1.10f)
+            {
+                SetBallPosition(taker.KickBallWorldPosition);
+                kickWait += Time.deltaTime;
+                yield return null;
+            }
+
+            if (kickStarted && !taker.KickContactTriggered)
+            {
+                taker.CancelKick();
+                Debug.LogWarning(
+                    "[TF3D][KICKOFF] Contact animation timed out; using the centre spot as the fallback strike point.");
+            }
+            else if (kickStarted)
+            {
+                kickStart = taker.KickBallWorldPosition;
+            }
+
+            if (initialKickoff)
+                matchSeconds = 0f;
+
+            Vector3 receivePoint = receiver.transform.position +
+                Vector3.up * BallRadius;
+            Vector3 launchVelocity = SolveGroundPassVelocity(
+                kickStart, receivePoint, 6.2f, 16.5f);
+            if (launchVelocity.sqrMagnitude < 0.01f)
+                launchVelocity = -Vector3.forward * attackDirection * 7.5f;
+
+            SetBallPosition(kickStart);
+            CaptureOffsideSnapshot(kickoffHome, taker);
+            SetBallKinematic(false);
+            ballBody.linearVelocity = launchVelocity;
+            ballBody.angularVelocity = Vector3.zero;
+            ApplyRollingSpin(launchVelocity, 0.04f);
+
+            lastTouchHomeTeam = kickoffHome;
+            homePossession = kickoffHome;
+            ballOwner = null;
+            intendedReceiver = receiver;
+            looseBall = true;
+            looseBallStartedAt = Time.time;
+            passInProgress = true;
+            deadBallRestartInProgress = false;
+            nextTacticalDecisionTime = Time.time + 0.20f;
+            lastActionLabel = "KICK-OFF — OPENING DIAGONAL PASS";
+
+            Debug.Log("[TF3D][KICKOFF] " +
+                (kickoffHome ? "BLUE" : "RED") +
+                " centre routine: taker #" + taker.ShirtNumber +
+                " -> support #" + receiver.ShirtNumber +
+                (thirdReceiver == null ? string.Empty :
+                    " -> third man #" + thirdReceiver.ShirtNumber) +
+                (forwardRunner == null ? string.Empty :
+                    " -> runner #" + forwardRunner.ShirtNumber) +
+                "; selected lane=" + (laneSide < 0 ? "LEFT" : "RIGHT") +
+                "; opponent circle radius=9.65m.");
+
+            taker.SetTarget(taker.HomePosition);
+
+            float receiveWait = 0f;
+            float receiveTimeout = 1.75f;
+            bool receiverReachedBall = false;
+            while (receiveWait < receiveTimeout && !deadBallRestartInProgress)
+            {
+                receiveWait += Time.deltaTime;
+
+                PrototypeFootballerAgent interceptor = FindPassInterceptor(
+                    opponents, ball.position, receiver);
+                if (interceptor != null)
+                {
+                    Vector3 incoming = ballBody.linearVelocity;
+                    passInProgress = false;
+                    intendedReceiver = null;
+                    looseBall = false;
+                    ballOwner = interceptor;
+                    homePossession = interceptor.IsHome;
+                    lastTouchHomeTeam = interceptor.IsHome;
+                    ballCarrierDribbleActive = false;
+                    firstTouchUntil = 0f;
+                    SetBallKinematic(false);
+                    ApplyFirstTouch(interceptor, incoming);
+                    nextPassTime = Time.time + 0.55f;
+                    lastActionLabel = "KICK-OFF PASS INTERCEPTED";
+                    CompleteCentreKickoffSequence();
+                    yield break;
+                }
+
+                if (IsBallWithinReceivingControlRange(receiver, ball.position))
+                {
+                    receiverReachedBall = true;
+                    break;
+                }
+
+                if (receiveWait > 0.45f &&
+                    ballBody.linearVelocity.magnitude < 0.65f)
+                    break;
+
+                yield return null;
+            }
+
+            if (deadBallRestartInProgress)
+            {
+                CompleteCentreKickoffSequence();
+                yield break;
+            }
+
+            passInProgress = false;
+            intendedReceiver = null;
+            ClearOffsideSnapshot();
+
+            if (!receiverReachedBall)
+            {
+                ballOwner = null;
+                looseBall = true;
+                looseBallStartedAt = Time.time;
+                nextPassTime = Time.time + 0.18f;
+                lastActionLabel = "KICK-OFF — OPENING PASS LOOSE";
+                CompleteCentreKickoffSequence();
+                yield break;
+            }
+
+            Vector3 incomingVelocity = ballBody.linearVelocity;
+            ballOwner = receiver;
+            homePossession = kickoffHome;
+            looseBall = false;
+            receiver.SetFacingDirection(launchVelocity.normalized);
+            ApplyFirstTouch(receiver, incomingVelocity);
+            nextPassTime = Time.time + 0.35f;
+            lastActionLabel = "KICK-OFF — OPENING PASS CONTROLLED";
+
+            float onsideRunDepth = FindCentreKickoffOnsideDepth(
+                opponents, attackDirection, 15f);
+            if (forwardRunner != null)
+            {
+                forwardRunner.SetTarget(new Vector3(
+                    laneSide * 11.6f, 0f, attackDirection * onsideRunDepth));
+            }
+            if (decoyRunner != null)
+            {
+                float decoyDepth = Mathf.Max(1.5f, onsideRunDepth - 3.0f);
+                decoyRunner.SetTarget(new Vector3(
+                    -laneSide * 9.0f, 0f, attackDirection * decoyDepth));
+            }
+
+            Debug.Log("[TF3D][KICKOFF] First pass controlled. Forward run depth=" +
+                onsideRunDepth.ToString("0.0") +
+                "m, with a second runner pulling the opposite channel.");
+
+            if (thirdReceiver != null)
+            {
+                CentreKickoffPassResult secondPass =
+                    new CentreKickoffPassResult();
+                yield return StartCoroutine(ExecuteKickoffCombinationPass(
+                    receiver, thirdReceiver, opponents, kickoffHome,
+                    attackDirection, 7.1f, "KICK-OFF — THIRD-MAN LAYOFF",
+                    secondPass));
+
+                if (!secondPass.Controlled ||
+                    secondPass.ControllingPlayer != thirdReceiver)
+                {
+                    CompleteCentreKickoffSequence();
+                    yield break;
+                }
+
+                if (forwardRunner != null)
+                {
+                    // Re-check the defensive line just before the through pass.
+                    float safeDepth = FindCentreKickoffOnsideDepth(
+                        opponents, attackDirection, 15f);
+                    float currentProgress =
+                        attackDirection * forwardRunner.transform.position.z;
+                    if (currentProgress > safeDepth)
+                    {
+                        forwardRunner.SetTarget(new Vector3(
+                            laneSide * 11.6f, 0f,
+                            attackDirection * safeDepth));
+                    }
+
+                    CentreKickoffPassResult thirdPass =
+                        new CentreKickoffPassResult();
+                    yield return StartCoroutine(ExecuteKickoffCombinationPass(
+                        thirdReceiver, forwardRunner, opponents, kickoffHome,
+                        attackDirection, 8.5f,
+                        "KICK-OFF — FORWARD RUNNER RELEASE", thirdPass));
+                }
+            }
+
+            CompleteCentreKickoffSequence();
         }
 
         private void Start()
@@ -6644,6 +7099,9 @@ namespace TacticForge.Unity3D
                 PrototypeFootballerAgent player = team[i];
                 if (IsPlayerSentOff(player) || player == ballOwner)
                     continue;
+                if (centreKickoffSequenceActive &&
+                    centreKickoffLockedPlayers.Contains(player))
+                    continue;
 
                 // Do not let generic team-shape decisions pull the intended receiver
                 // away from a live pass or the reserved throw-in landing point.
@@ -9606,7 +10064,11 @@ namespace TacticForge.Unity3D
 
         private void UpdateLooseBallRecovery()
         {
-            if (ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
+            // The scripted centre-kick sequence owns its live receiver/interception
+            // checks. Generic loose-ball recovery must not steal the ball or redirect
+            // the designated runner before that short pattern has resolved.
+            if (centreKickoffSequenceActive ||
+                ball == null || homeTeam.Count == 0 || awayTeam.Count == 0)
                 return;
 
             if (TryResolveAerialDuel())
