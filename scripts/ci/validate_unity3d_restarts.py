@@ -2019,7 +2019,8 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "carrier.UpdateDribbleTouchBallTarget(ball.position)" in dribble_controller and
         "carrier.DribbleTouchFailed" in dribble_controller and
         "AddForceAtPosition(" in dribble_controller and
-        "impulse, actualBootContact, ForceMode.Impulse" in dribble_controller,
+        "impulse, physicalContactPoint, ForceMode.Impulse" in dribble_controller and
+        "bootToBallSurface.normalized * (BallRadius * 0.98f)" in dribble_controller,
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("Mathf.Lerp(0.28f, 0.82f, pendingDribbleControlQuality)" in dribble_controller and
         "Mathf.Lerp(0.60f, 1.85f" in dribble_controller and
@@ -2029,7 +2030,8 @@ require("Mathf.Lerp(0.28f, 0.82f, pendingDribbleControlQuality)" in dribble_cont
         "dribble touch speed follows player velocity with a small skill-scaled push instead of a high fixed minimum")
 require("GetGaitCycleProgress()" in dribble_ball_point and
         "Mathf.Sin(phase) * 0.13f" in dribble_ball_point and
-        "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point,
+        "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point and
+        "ballCarrierDribbleStartedAt" not in source,
         "ball control point oscillates with the distance-driven player gait rather than wall-clock time")
 require("GetGaitCycleProgress()" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
