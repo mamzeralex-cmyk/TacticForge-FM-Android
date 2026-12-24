@@ -10855,15 +10855,185 @@ namespace TacticForge.Unity3D
             if (kickPoseActive)
                 UpdateKickAnimation(deltaTime);
 
-            if (!kickPoseActive && !controlledFallActive &&
-                normalizedSpeed > 0.035f && !goalkeeperDiveActive)
+            // A sharp requested heading change is handled as a separate plant-turn,
+            // not by spinning the whole visual root while both feet continue cycling.
+            if (!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive &&
+                !turnPivotPending && !turnPivotActive &&
+                Time.time >= turnPivotCooldownUntil &&
+                movementVelocity.magnitude >= 0.65f && visualRoot != null)
             {
-                UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
-                    leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
-                    ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait, normalizedSpeed);
-                UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
-                    rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
-                    ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait, normalizedSpeed);
+                Vector3 turnIntent = hasExplicitFacingDirection
+                    ? facingDirection : movementIntentDirection;
+                turnIntent.y = 0f;
+                if (turnIntent.sqrMagnitude > 0.001f)
+                {
+                    turnIntent.Normalize();
+                    float requestedTurnAngle = Vector3.SignedAngle(
+                        visualRoot.forward, turnIntent, Vector3.up);
+                    if (Mathf.Abs(requestedTurnAngle) >= 78f)
+                    {
+                        bool leftAvailable = leftFootPlanted &&
+                            leftPhase < LegStanceFraction;
+                        bool rightAvailable = rightFootPlanted &&
+                            rightPhase < LegStanceFraction;
+                        bool useLeftSupport;
+                        if (leftAvailable && rightAvailable)
+                            useLeftSupport = leftPhase <= rightPhase;
+                        else if (leftAvailable)
+                            useLeftSupport = true;
+                        else if (rightAvailable)
+                            useLeftSupport = false;
+                        else
+                        {
+                            float leftContactTime = GetTimeUntilNextFootPlant(
+                                leftPhase, strideLengthWorld, movementVelocity.magnitude);
+                            float rightContactTime = GetTimeUntilNextFootPlant(
+                                rightPhase, strideLengthWorld, movementVelocity.magnitude);
+                            useLeftSupport = leftContactTime <= rightContactTime;
+                        }
+
+                        bool selectedFootAlreadyPlanted = useLeftSupport
+                            ? leftAvailable : rightAvailable;
+                        turnPivotLeftSupport = useLeftSupport;
+                        turnPivotTargetForward = turnIntent;
+                        turnPivotPendingAngle = requestedTurnAngle;
+                        if (selectedFootAlreadyPlanted)
+                        {
+                            Vector3 supportWorld = useLeftSupport
+                                ? leftFootPlantWorld : rightFootPlantWorld;
+                            ActivatePlantTurn(
+                                useLeftSupport, supportWorld, turnIntent,
+                                requestedTurnAngle);
+                        }
+                        else
+                        {
+                            turnPivotPending = true;
+                            turnPivotPredictedFootWorld = PredictFootPlantWorld(
+                                useLeftSupport,
+                                useLeftSupport ? leftPhase : rightPhase,
+                                stepOffsetLocal, strideLengthWorld, deltaTime);
+                            Debug.Log("[TF3D][TURN] Waiting for predicted " +
+                                (useLeftSupport ? "LEFT" : "RIGHT") +
+                                " foot contact; angle=" +
+                                Mathf.Abs(requestedTurnAngle).ToString("0") + "deg.");
+                        }
+                    }
+                }
+            }
+
+            bool finishPlantTurnThisFrame = false;
+            float plantTurnProgress = 0f;
+            if (turnPivotActive)
+            {
+                turnPivotElapsed += deltaTime;
+                plantTurnProgress = Mathf.Clamp01(
+                    turnPivotElapsed / Mathf.Max(0.01f, turnPivotDuration));
+                float easedTurnProgress = Mathf.SmoothStep(0f, 1f, plantTurnProgress);
+                visualRoot.rotation = Quaternion.Slerp(
+                    turnPivotStartRotation, turnPivotTargetRotation, easedTurnProgress);
+                finishPlantTurnThisFrame = plantTurnProgress >= 1f;
+
+                float supportPhase = 0.28f;
+                float recoverySwingPhase = Mathf.Lerp(
+                    LegStanceFraction + 0.015f, 0.985f, plantTurnProgress);
+                if (turnPivotLeftSupport)
+                {
+                    leftPhase = supportPhase;
+                    rightPhase = recoverySwingPhase;
+                }
+                else
+                {
+                    rightPhase = supportPhase;
+                    leftPhase = recoverySwingPhase;
+                }
+            }
+
+            if (!kickPoseActive && !controlledFallActive &&
+                (normalizedSpeed > 0.035f || turnPivotPending || turnPivotActive) &&
+                !goalkeeperDiveActive)
+            {
+                if (turnPivotActive)
+                {
+                    // Hold the support boot in world space while the body rotates.
+                    // The opposite leg performs one recovery step into the new lane.
+                    Vector3 pivotStepLocal = visualRoot.InverseTransformDirection(
+                        turnPivotTargetForward * 0.28f) / visualScaleForGait;
+                    pivotStepLocal.x = Mathf.Clamp(
+                        pivotStepLocal.x, -0.16f / visualScaleForGait,
+                        0.16f / visualScaleForGait);
+
+                    if (turnPivotLeftSupport)
+                    {
+                        leftFootPlanted = true;
+                        leftPreviousFootPhase = 0.28f;
+                        UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
+                            leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
+                            ref leftFootPlantWorld, stepOffsetLocal,
+                            visualScaleForGait, normalizedSpeed);
+                        UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
+                            rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
+                            ref rightFootPlantWorld, pivotStepLocal,
+                            visualScaleForGait, normalizedSpeed);
+                    }
+                    else
+                    {
+                        rightFootPlanted = true;
+                        rightPreviousFootPhase = 0.28f;
+                        UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
+                            rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
+                            ref rightFootPlantWorld, stepOffsetLocal,
+                            visualScaleForGait, normalizedSpeed);
+                        UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
+                            leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
+                            ref leftFootPlantWorld, pivotStepLocal,
+                            visualScaleForGait, normalizedSpeed);
+                    }
+                }
+                else
+                {
+                    UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
+                        leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
+                        ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait,
+                        normalizedSpeed,
+                        turnPivotPending && turnPivotLeftSupport
+                            ? turnPivotPredictedFootWorld : default(Vector3),
+                        turnPivotPending && turnPivotLeftSupport);
+                    UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
+                        rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
+                        ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait,
+                        normalizedSpeed,
+                        turnPivotPending && !turnPivotLeftSupport
+                            ? turnPivotPredictedFootWorld : default(Vector3),
+                        turnPivotPending && !turnPivotLeftSupport);
+                }
+
+                if (turnPivotPending)
+                {
+                    bool predictedSupportHasTouchedDown = turnPivotLeftSupport
+                        ? leftFootPlanted && leftPhase < LegStanceFraction
+                        : rightFootPlanted && rightPhase < LegStanceFraction;
+                    if (predictedSupportHasTouchedDown)
+                    {
+                        Vector3 actualPlant = turnPivotLeftSupport
+                            ? leftFootPlantWorld : rightFootPlantWorld;
+                        ActivatePlantTurn(
+                            turnPivotLeftSupport, actualPlant,
+                            turnPivotTargetForward, turnPivotPendingAngle);
+                    }
+                }
+
+                if (finishPlantTurnThisFrame)
+                {
+                    // Resume the distance-driven gait with the pivot foot in stance
+                    // and the recovery foot in swing; this avoids an immediate re-cross.
+                    turnPivotActive = false;
+                    gaitCycleProgress = turnPivotLeftSupport ? 0.28f : 0.78f;
+                    leftPreviousFootPhase = turnPivotLeftSupport ? 0.28f : 0.78f;
+                    rightPreviousFootPhase = turnPivotLeftSupport ? 0.78f : 0.28f;
+                    turnFacingLock = true;
+                    turnFacingLockUntil = Time.time + 0.85f;
+                }
+
                 leftFootPlantSlip = leftFootPlanted && leftAnklePivot != null
                     ? Vector3.Distance(leftAnklePivot.position, leftFootPlantWorld) : 0f;
                 rightFootPlantSlip = rightFootPlanted && rightAnklePivot != null
