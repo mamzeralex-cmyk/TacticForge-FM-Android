@@ -8356,7 +8356,17 @@ namespace TacticForge.Unity3D
             SetBallPosition(start);
             CaptureOffsideSnapshot(shooter.IsHome, shooter);
             float shotDistance = Vector3.Distance(start, target);
-            float flightTime = Mathf.Clamp(shotDistance / 28f, 0.72f, 1.40f);
+            float shotPowerSpeed = Mathf.Lerp(19f, 29f, shootingQuality) *
+                Mathf.Lerp(0.92f, 1.06f, composureQuality);
+            float flightTime = Mathf.Clamp(
+                shotDistance / shotPowerSpeed, 0.28f, 1.20f);
+
+            // A deliberate high finish needs a little more air time; low shots use
+            // the shortest physically reasonable flight so they do not float toward goal.
+            if (shotY > 1.50f)
+                flightTime = Mathf.Max(
+                    flightTime, shotDistance / Mathf.Lerp(22f, 25f, shootingQuality));
+
             Vector3 initialVelocity = SolveBallLaunchVelocity(
                 start, target, flightTime, 45f);
 
