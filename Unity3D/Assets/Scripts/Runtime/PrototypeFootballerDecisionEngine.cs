@@ -511,7 +511,7 @@ namespace TacticForge.Unity3D
             // and is close enough for a realistic attempt. The range bonus makes a clear
             // scoring chance competitive with a safe sideways pass, especially inside the box.
             float forwardToGoal = direction * (context.OpponentGoalPosition.z - self.Position.z);
-            if (goalDistance <= 29f && forwardToGoal > 0f)
+            if (goalDistance <= 34f && forwardToGoal > 0f)
             {
                 float shotLaneRisk = LaneRisk(self.Position,
                     context.OpponentGoalPosition, context.Opponents, 2.2f);
@@ -533,7 +533,7 @@ namespace TacticForge.Unity3D
                         ? 4.5f : 0f;
                 float shotScore = 48f + styleFinisherBonus +
                     Skill(self.Shooting) * 0.34f +
-                    Skill(self.ShootingTendency) * 0.06f +
+                    Skill(self.ShootingTendency) * 0.09f +
                     Skill(self.Composure) * 0.10f +
                     Skill(self.Decisions) * 0.08f +
                     expectedGoalValue * 24f +
@@ -542,6 +542,30 @@ namespace TacticForge.Unity3D
                     shotLaneRisk * 2.1f -
                     anglePenalty -
                     pressure * 0.45f;
+
+                // Make a clear penalty-area chance compete with the attractive
+                // short-pass bonuses in combination patterns. A player should
+                // finish when the goal is open, not keep recycling forever.
+                float goalLineDepth = direction *
+                    (context.OpponentGoalPosition.z - self.Position.z);
+                bool insidePenaltyArea = goalLineDepth >= 0f &&
+                    goalLineDepth <= 16.5f &&
+                    Mathf.Abs(self.Position.x) <= 20.16f;
+                if (insidePenaltyArea)
+                    shotScore += 18f;
+                else if (goalDistance <= 23f)
+                    shotScore += 8f;
+
+                if (goalDistance > 29f)
+                    shotScore -= (goalDistance - 29f) * 4.2f;
+                if (goalDistance <= 32f && shotLaneRisk <= 1.8f &&
+                    Skill(self.Shooting) >= 68f)
+                    shotScore += 7f;
+                if (Mathf.Abs(self.Position.x) <= 9f &&
+                    goalDistance <= 27f)
+                    shotScore += 6f;
+                if (pressure <= 2.5f && goalDistance <= 22f)
+                    shotScore += 4f;
 
                 if (goalDistance <= 24f)
                 {
@@ -556,7 +580,7 @@ namespace TacticForge.Unity3D
                 // Reward an open sight of goal without forcing speculative shots
                 // through a crowded defensive line.
                 if (shotLaneRisk < 1.0f)
-                    shotScore += 5f;
+                    shotScore += 8f;
 
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Shoot, -1,
@@ -727,13 +751,10 @@ namespace TacticForge.Unity3D
                         passReason = "Return the one-two into the runner's path";
                     }
 
-                    Vector3 selectedReceivePoint =
-                        passAction == PrototypeFootballAction.ThroughPass
-                            ? receivePoint
-                            : ClampOnsideReceivePoint(
-                                context,
-                                receiver.Position + receiver.Velocity * 0.035f,
-                                direction);
+                    // Preserve the scored run/space point for every pass type.
+                    // Previously only through-balls used it; ordinary passes threw
+                    // away the predicted route and aimed at the receiver's current feet.
+                    Vector3 selectedReceivePoint = receivePoint;
                     Consider(ref best, ref bestScore, passAction,
                         receiver.PlayerId, selectedReceivePoint, passScore, passReason);
                 }
