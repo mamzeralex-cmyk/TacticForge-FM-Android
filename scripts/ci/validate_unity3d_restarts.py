@@ -383,9 +383,11 @@ def simulate_ground_pass(distance: float, desired_arrival_speed: float = 6.0):
     speed = launch_speed
     elapsed = 0.0
     fixed_step = 0.01
+    drag_coefficient = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
+    rolling_deceleration = 0.22
     while elapsed < flight_time:
         step = min(fixed_step, flight_time - elapsed)
-        deceleration = 0.22 + drag * speed * speed
+        deceleration = rolling_deceleration + drag_coefficient * speed * speed
         speed = max(0.0, speed - deceleration * step)
         position += speed * step
         elapsed += step
