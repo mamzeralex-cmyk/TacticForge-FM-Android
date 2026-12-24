@@ -857,7 +857,7 @@ namespace TacticForge.Unity3D
             float quadraticDrag = 0.5f * BallAirDensity *
                 BallCrossSectionArea * BallDragCoefficient / ballMass;
             float rollingDeceleration = BallRollingResistanceAcceleration;
-            float arrivalSpeed = Mathf.Clamp(desiredArrivalSpeed, 2.8f, 8.5f);
+            float arrivalSpeed = Mathf.Clamp(desiredArrivalSpeed, 2.8f, 12.0f);
 
             // For dv/dt = -(a + k*v^2), integrate distance analytically:
             // v0^2 = ((a + k*vArrival^2) * exp(2*k*distance) - a) / k.
@@ -884,7 +884,7 @@ namespace TacticForge.Unity3D
             float quadraticDrag = 0.5f * BallAirDensity *
                 BallCrossSectionArea * BallDragCoefficient / ballMass;
             float rollingDeceleration = BallRollingResistanceAcceleration;
-            float arrivalSpeed = Mathf.Clamp(desiredArrivalSpeed, 2.8f, 8.5f);
+            float arrivalSpeed = Mathf.Clamp(desiredArrivalSpeed, 2.8f, 12.0f);
             float exponent = Mathf.Clamp(
                 2f * quadraticDrag * distance, 0f, 2.4f);
             float launchSpeedSquared =
@@ -910,7 +910,8 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent receiver,
             List<PrototypeFootballerAgent> opponents,
             float distance,
-            float strikeQuality)
+            float strikeQuality,
+            PrototypeFootballAction action)
         {
             float receiverPressure = NearestOpponentDistance(
                 opponents, receiver.transform.position);
@@ -920,14 +921,24 @@ namespace TacticForge.Unity3D
                 passer.PassingRating / 100f);
             float receiverControl = Mathf.Clamp01(
                 receiver.FirstTouchRating / 100f);
-            float desiredArrivalSpeed = Mathf.Lerp(
-                4.5f, 6.8f,
-                passerQuality * 0.55f + pressureUrgency * 0.45f);
-            desiredArrivalSpeed +=
-                Mathf.Clamp01((distance - 8f) / 24f) * 0.75f;
-            desiredArrivalSpeed -= receiverControl * 0.15f;
-            desiredArrivalSpeed *= Mathf.Lerp(0.88f, 1f, strikeQuality);
-            return Mathf.Clamp(desiredArrivalSpeed, 3.6f, 8.2f);
+
+            // A normal short pass should arrive at a usable playing pace instead
+            // of crawling into the teammate. Distance sets the base pace; action,
+            // passing skill and pressure then add the correct amount of urgency.
+            float distanceBlend = Mathf.InverseLerp(3f, 26f, distance);
+            float desiredArrivalSpeed = Mathf.Lerp(7.7f, 9.7f, distanceBlend);
+            if (action == PrototypeFootballAction.ThroughPass)
+                desiredArrivalSpeed += 1.25f;
+            else if (action == PrototypeFootballAction.SwitchPlay)
+                desiredArrivalSpeed += 0.95f;
+            else if (action == PrototypeFootballAction.Cutback)
+                desiredArrivalSpeed += 0.45f;
+
+            desiredArrivalSpeed += Mathf.Lerp(0f, 0.75f, pressureUrgency);
+            desiredArrivalSpeed += Mathf.Lerp(-0.15f, 0.55f, passerQuality);
+            desiredArrivalSpeed -= Mathf.Lerp(0.10f, 0.45f, receiverControl);
+            desiredArrivalSpeed *= Mathf.Lerp(0.92f, 1f, strikeQuality);
+            return Mathf.Clamp(desiredArrivalSpeed, 7.0f, 11.8f);
         }
 
         private Vector3 SolveBallLaunchVelocity(
@@ -5568,9 +5579,9 @@ namespace TacticForge.Unity3D
             for (int iteration = 0; iteration < 3; iteration++)
             {
                 float arrivalSpeed = CalculateGroundPassArrivalSpeed(
-                    passer, receiver, opponents, targetDistance, strikeQuality);
+                    passer, receiver, opponents, targetDistance, strikeQuality, action);
                 float flightTime = EstimateGroundPassFlightTime(
-                    targetDistance, arrivalSpeed, 16.5f);
+                    targetDistance, arrivalSpeed, 20f);
                 float leadTime = Mathf.Clamp(
                     kickContactDelay + flightTime, 0.12f, 2.10f);
 
@@ -9395,17 +9406,17 @@ namespace TacticForge.Unity3D
             bool loftedPass =
                 decision.Action == PrototypeFootballAction.Cross ||
                 (decision.Action == PrototypeFootballAction.SwitchPlay && distance > 17f);
-            float basePassSpeed = 13.2f;
+            float baseLoftedPassSpeed = 13.2f;
             if (decision.Action == PrototypeFootballAction.ThroughPass)
-                basePassSpeed = 17.0f;
+                baseLoftedPassSpeed = 17.0f;
             else if (decision.Action == PrototypeFootballAction.SwitchPlay)
-                basePassSpeed = 18.5f;
+                baseLoftedPassSpeed = 18.5f;
             else if (decision.Action == PrototypeFootballAction.Cross)
-                basePassSpeed = 16.0f;
+                baseLoftedPassSpeed = 16.0f;
             else if (decision.Action == PrototypeFootballAction.Cutback)
-                basePassSpeed = 14.2f;
+                baseLoftedPassSpeed = 14.2f;
 
-            float passSpeed = basePassSpeed *
+            float loftedPassSpeed = baseLoftedPassSpeed *
                 Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f) *
                 Mathf.Lerp(0.84f, 1f, passStrikeQuality);
             float passFlightTime;
@@ -9418,18 +9429,22 @@ namespace TacticForge.Unity3D
                 // Crosses and long switches use a ballistic trajectory to the
                 // receiving zone; direct ground passes use the rolling solver below.
                 passFlightTime = Mathf.Clamp(
-                    distance / Mathf.Max(7f, passSpeed), 0.48f, 2.15f);
+                    distance / Mathf.Max(7f, loftedPassSpeed), 0.48f, 2.15f);
                 launchVelocity = SolveBallLaunchVelocity(
                     startPosition, endPosition, passFlightTime, 28f);
             }
             else
             {
                 float desiredArrivalSpeed = CalculateGroundPassArrivalSpeed(
-                    passer, receiver, opponents, distance, passStrikeQuality);
+                    passer, receiver, opponents, distance,
+                    passStrikeQuality, decision.Action);
+                // Ground passes use the action-specific arrival target, not a
+                // one-size-fits-all low speed. The 20m/s ceiling leaves headroom
+                // for a long, driven pass without forcing every short pass to it.
                 launchVelocity = SolveGroundPassVelocity(
-                    startPosition, endPosition, desiredArrivalSpeed, 16.5f);
+                    startPosition, endPosition, desiredArrivalSpeed, 20f);
                 passFlightTime = EstimateGroundPassFlightTime(
-                    distance, desiredArrivalSpeed, 16.5f);
+                    distance, desiredArrivalSpeed, 20f);
             }
 
             lastTouchHomeTeam = attackingHome;

@@ -360,13 +360,18 @@ if play_pass_end < 0:
 play_pass_section = play_pass_section[:play_pass_end]
 require("Mathf.Exp(exponent)" in ground_solver and
         "BallRollingResistanceAcceleration" in ground_solver and
-        "BallAirDensity" in ground_solver,
-        "ground-pass speed accounts for quadratic drag and rolling resistance")
+        "BallAirDensity" in ground_solver and
+        "desiredArrivalSpeed, 2.8f, 12.0f" in ground_solver,
+        "ground-pass speed accounts for quadratic drag and the faster arrival-speed range")
 require("SolveGroundPassVelocity(" in play_pass_section and
         "CalculateGroundPassArrivalSpeed(" in play_pass_section and
         "EstimateGroundPassFlightTime(" in play_pass_section and
-        "passFlightTime = EstimateGroundPassFlightTime(" in play_pass_section,
-        "ground passes use distance-specific launch speed and the exact drag/rolling-resistance arrival-time integral")
+        "passFlightTime = EstimateGroundPassFlightTime(" in play_pass_section and
+        "passStrikeQuality, decision.Action" in play_pass_section and
+        "desiredArrivalSpeed, 20f" in play_pass_section and
+        "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
+        "distance, strikeQuality, action" in pass_aim_helper,
+        "ground passes and receiver prediction share the action-specific faster arrival profile and exact drag/rolling-resistance timing")
 
 contact_distance = source.split(
     "private float BallControlDistance(", 1
@@ -478,9 +483,24 @@ require("Vector3 selectedReceivePoint = receivePoint;" in pass_ai_block and
         "receiver.Position + receiver.Velocity * 0.035f" not in pass_ai_block,
         "all pass types retain the AI-scored future receive point instead of reverting to stale receiver feet")
 
+def estimated_ground_arrival_speed(distance: float, action: str,
+                                   passer_quality: float = 0.65,
+                                   pressure_urgency: float = 0.40,
+                                   receiver_control: float = 0.60,
+                                   strike_quality: float = 0.90) -> float:
+    distance_blend = min(1.0, max(0.0, (distance - 3.0) / (26.0 - 3.0)))
+    desired = 7.7 + (9.7 - 7.7) * distance_blend
+    desired += {"through": 1.25, "switch": 0.95, "cutback": 0.45}.get(action, 0.0)
+    desired += 0.75 * pressure_urgency
+    desired += -0.15 + (0.55 + 0.15) * passer_quality
+    desired -= 0.10 + (0.45 - 0.10) * receiver_control
+    desired *= 0.92 + 0.08 * strike_quality
+    return min(11.8, max(7.0, desired))
+
 def estimated_ground_launch_speed(distance: float, arrival_speed: float) -> float:
     drag = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
     rolling = 0.22
+    arrival_speed = min(12.0, max(2.8, arrival_speed))
     exponent = min(2.4, max(0.0, 2.0 * drag * distance))
     launch_squared = ((rolling + drag * arrival_speed * arrival_speed) *
                       math.exp(exponent) - rolling) / drag
@@ -496,12 +516,7 @@ def estimated_ground_flight_time(distance: float, arrival_speed: float) -> float
         (math.atan(launch_speed * root) -
          math.atan(arrival_speed * root)) / time_scale))
 
-short_ground_speed = estimated_ground_launch_speed(5.0, 6.0)
-medium_ground_speed = estimated_ground_launch_speed(15.0, 6.0)
-long_ground_speed = estimated_ground_launch_speed(30.0, 6.0)
-require(5.0 < short_ground_speed < medium_ground_speed < long_ground_speed < 14.0,
-        "calibrated ground-pass launch speed rises with distance without fixed-speed short-pass overhits")
-def simulate_ground_pass(distance: float, desired_arrival_speed: float = 6.0):
+def simulate_ground_pass(distance: float, desired_arrival_speed: float):
     launch_speed = estimated_ground_launch_speed(distance, desired_arrival_speed)
     flight_time = estimated_ground_flight_time(distance, desired_arrival_speed)
     position = 0.0
@@ -518,14 +533,37 @@ def simulate_ground_pass(distance: float, desired_arrival_speed: float = 6.0):
         elapsed += step
     return launch_speed, flight_time, position, speed
 
+short_ground_speed = estimated_ground_launch_speed(
+    5.0, estimated_ground_arrival_speed(5.0, "pass"))
+medium_ground_speed = estimated_ground_launch_speed(
+    15.0, estimated_ground_arrival_speed(15.0, "pass"))
+long_ground_speed = estimated_ground_launch_speed(
+    30.0, estimated_ground_arrival_speed(30.0, "pass"))
+require(7.0 < short_ground_speed < medium_ground_speed < long_ground_speed < 18.0,
+        "ground-pass launch pace rises with distance while retaining a safe short-pass speed")
+require(estimated_ground_arrival_speed(12.0, "through") >
+        estimated_ground_arrival_speed(12.0, "pass") and
+        estimated_ground_arrival_speed(12.0, "switch") >
+        estimated_ground_arrival_speed(12.0, "pass") and
+        estimated_ground_arrival_speed(12.0, "cutback") >
+        estimated_ground_arrival_speed(12.0, "pass"),
+        "through passes, switches and cutbacks use faster profiles than a standard pass")
+
 for pass_distance in (3.0, 5.0, 8.0, 15.0, 25.0, 30.0):
-    launch_speed, flight_time, travelled, arrival_speed = simulate_ground_pass(pass_distance)
+    target_arrival = estimated_ground_arrival_speed(pass_distance, "pass")
+    launch_speed, flight_time, travelled, arrival_speed = simulate_ground_pass(
+        pass_distance, target_arrival)
     require(abs(travelled - pass_distance) <= 0.08 and
-            abs(arrival_speed - 6.0) <= 0.05,
-            "analytical ground-pass flight time reaches the exact receiving distance at " +
+            abs(arrival_speed - target_arrival) <= 0.05,
+            "faster analytical ground pass still reaches the exact target at " +
             str(int(pass_distance)) + "m")
-require(estimated_ground_flight_time(30.0, 6.0) > 3.5,
-        "long ground passes retain their full drag-aware flight time instead of a three-second clamp")
+require(estimated_ground_flight_time(10.0,
+            estimated_ground_arrival_speed(10.0, "pass")) < 1.30 and
+        estimated_ground_flight_time(10.0, 6.0) > 1.45,
+        "ten-metre standard pass is materially quicker than the old low-pace profile")
+require(estimated_ground_flight_time(30.0,
+            estimated_ground_arrival_speed(30.0, "pass")) < 2.70,
+        "long standard ground passes retain realistic drag-aware travel time")
 
 # Pass aim is recalculated at the actual boot-contact frame.
 pass_aim_helper = source.split("private Vector3 PredictPassReceiverTarget(", 1)[1].split(
@@ -1212,6 +1250,16 @@ require("kickContactPositionError <= KickToeContactDistance" in kick_animation a
         "KickContactCorrectionLimit" in kick_animation and
         "ball position left unchanged" in kick_animation,
         "pass and shot release require measured boot contact and never teleport the ball to a missed foot")
+arrival_speed_method = source.split(
+    "private float CalculateGroundPassArrivalSpeed(", 1
+)[1].split("private Vector3 SolveBallLaunchVelocity(", 1)[0]
+require("Mathf.Lerp(7.7f, 9.7f, distanceBlend)" in arrival_speed_method and
+        "ThroughPass" in arrival_speed_method and
+        "SwitchPlay" in arrival_speed_method and
+        "Cutback" in arrival_speed_method and
+        "Mathf.Clamp(desiredArrivalSpeed, 7.0f, 11.8f)" in arrival_speed_method and
+        "Mathf.Lerp(4.5f, 6.8f" not in arrival_speed_method,
+        "ground-pass arrival pace scales by distance, pass intent, pressure and player skill")
 require("PrototypeKickStyle.InsideFootPass" in source and
         "PrototypeKickStyle.DrivenInstep" in source and
         "PrototypeKickStyle.LoftedInstep" in source and

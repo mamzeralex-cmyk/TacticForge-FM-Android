@@ -152,3 +152,6 @@ Retry camera build after correcting the validator's lowercase camera transform m
 2026-12-24: CI-only retry note: update the tackle contact validator to require the style-specific inside-foot/in-step contact surface and tightened 0.22m tolerance; do not revert the gameplay contact improvements. One controlled Android APK build only.
 
 2026-12-24: Validator follow-up only: match the multiline C# toeToBallDistance comparison without requiring a trailing space. No gameplay source changes in this retry. One controlled Android APK build only.
+
+
+2026-12-24: Video-driven ground-pass tempo correction. The previous code calculated passSpeed values (13.2m/s standard, 17m/s through ball) but did not use them in the ground-pass solver; ordinary ground passes instead targeted only 4.5-6.8m/s arrival speed. Replace this with action-aware receiving pace: 7.7-9.7m/s distance baseline, with separate through/switch/cutback boosts, plus passing skill, receiver control and pressure modifiers. Extend the shared analytical drag solver to 12m/s arrival speed and 20m/s launch ceiling; use the same profile for receiver prediction and release. Keep short-pass control, first touch, ball drag, rolling resistance, camera and player scale unchanged. Add numerical integration CI checks for 3-30m passes and faster 10m travel time. One controlled Android APK build only.
