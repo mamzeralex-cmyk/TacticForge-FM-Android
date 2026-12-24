@@ -3347,7 +3347,7 @@ namespace TacticForge.Unity3D
 
                 string message = "[TF3D][VIS] active=" + activePlayers + "/22, modelsWithRenderers=" +
                     modelsWithRenderers + "/22, insideFrustum=" + playersInsideFrustum +
-                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, below34px=" +
+                    "/22, fullyOnScreen=" + playersFullyOnScreen + "/22, belowReadablePx=" +
                     playersBelowReadableHeight + ", renderersNotVisible=" +
                     playersWithoutVisibleRenderer + ", missingVisualRoot=" +
                     playersMissingVisualRoot + ", playerHeightPx[min/max]=" +
