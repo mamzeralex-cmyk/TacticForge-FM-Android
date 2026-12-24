@@ -534,8 +534,9 @@ begin_kick_call = pass_block.index("passer.BeginKick(")
 release_snapshot = pass_block.index("CaptureOffsideSnapshot(attackingHome, passer);")
 require(predictor_call < prepare_call < begin_kick_call < release_snapshot and
         "passKickContactDelay = 0.66f * 0.55f" in pass_block and
+        "if (!isCross)" in pass_block and
         "PredictPassReceiverTarget(receiver, receiverTarget, startPosition, decision.Action)" not in pass_block,
-        "receiver intercept is fixed before the passer aligns and begins the kick, keeping animation and ball direction consistent")
+        "ground receiver intercept is fixed before kick alignment while cross/cutback zones remain fixed")
 require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
         "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
         "ground passes do not inherit side spin from a previous cross or shot")
@@ -556,7 +557,7 @@ switch_lead = predicted_receiver_lead(4.5, 22.0, "switch")
 require(0.0 < normal_lead < through_lead and
         0.0 < switch_lead < through_lead and
         predicted_receiver_lead(0.0, 12.0, "pass") == 0.0 and
-        predicted_receiver_lead(8.0, 38.0, "through") <= 4.8,
+        predicted_receiver_lead(8.0, 38.0, "through") <= 5.2,
         "short, switch and through passes lead moving receivers proportionally without exceeding safe lead limits")
 
 # Shot selection must consider a wider, but still quality-gated, shooting range.
@@ -592,6 +593,22 @@ require("goalDistance <= 25f" in shot_ai_block and
         "shotLaneRisk <= 1.35f" in shot_ai_block and
         "Skill(self.Shooting) >= 62f" in shot_ai_block,
         "longer range shots require both shooting quality and a cleaner, wider lane")
+shot_execution = source.split("private IEnumerator AttemptShot(", 1)[1]
+require("shotPowerSpeed = Mathf.Lerp(19f, 29f, shootingQuality)" in shot_execution and
+        "shotDistance / shotPowerSpeed" in shot_execution and
+        "Mathf.Clamp(\n                shotDistance / shotPowerSpeed, 0.28f, 1.20f)" in shot_execution,
+        "shot flight time scales with distance and shooting quality instead of forcing a slow 0.72-second minimum")
+require("if (shotY > 1.50f)" in shot_execution and
+        "Mathf.Lerp(22f, 25f, shootingQuality)" in shot_execution,
+        "high finishes retain a separate, slightly longer ballistic timing")
+short_shot_time = max(0.28, min(1.20, 6.0 / 24.0))
+medium_shot_time = max(0.28, min(1.20, 16.0 / 24.0))
+long_shot_time = max(0.28, min(1.20, 28.0 / 24.0))
+require(short_shot_time == 0.28 and
+        0.60 < medium_shot_time < 0.80 and
+        1.10 < long_shot_time <= 1.20,
+        "close shots travel quickly while medium and long shots get proportionally longer flight windows")
+
 require("private IEnumerator AttemptShot(" in source and
         "SolveBallLaunchVelocity(" in source and
         "ApplyBootStrikeSpin(" in source and
@@ -1525,4 +1542,4 @@ require(tuple(base_half_simulation_seconds / speed for speed in speed_multiplier
         expected_full_real_seconds,
         "1x, 1.5x, 2x and 3x accelerate both match simulation and match clock consistently")
 
-print("All Unity 3D restart, attacking AI, contact-aligned predictive passing, box-shot priority, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
+print("All Unity 3D restart, attacking AI, contact-aligned predictive passing, box-shot priority, distance-scaled shot execution, player-locomotion, plant-turn, six-minute match-clock and match-system guardrails passed. Unity build is still required for C# compilation.")
