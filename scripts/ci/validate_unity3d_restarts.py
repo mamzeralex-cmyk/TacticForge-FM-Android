@@ -377,7 +377,7 @@ require("GetFootBallContactPosition(PrototypeFootSide.Left)" in contact_distance
         "GetFootBallContactPosition(PrototypeFootSide.Right)" in contact_distance and
         "upperBodyControlPoint" in contact_distance,
         "receiver contact is measured at the actual boot points or upper-body control point")
-require("0.58f" in contact_range and "0.82f" in contact_range and
+require("0.74f" in contact_range and "0.94f" in contact_range and
         "ballPosition.y > 2.10f" in contact_range,
         "receiver control is limited to a tight foot/chest contact envelope")
 require(play_pass_section.count(
