@@ -1829,9 +1829,12 @@ namespace TacticForge.Unity3D
                 predictedKeeperPosition += keeperDisplacement;
                 predictedKeeperPosition.x = Mathf.Clamp(
                     predictedKeeperPosition.x, -4.1f, 4.1f);
+                float keeperDepthLimitA = goalCenter.z - direction * 2.6f;
+                float keeperDepthLimitB = goalCenter.z + direction * 0.7f;
                 predictedKeeperPosition.z = Mathf.Clamp(
-                    predictedKeeperPosition.z, goalCenter.z - direction * 2.6f,
-                    goalCenter.z + direction * 0.7f);
+                    predictedKeeperPosition.z,
+                    Mathf.Min(keeperDepthLimitA, keeperDepthLimitB),
+                    Mathf.Max(keeperDepthLimitA, keeperDepthLimitB));
 
                 leftScore += Mathf.Min(
                     FlatDistance(leftTarget, predictedKeeperPosition), 7f) * 1.55f;
