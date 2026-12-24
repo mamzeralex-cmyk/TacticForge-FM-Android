@@ -2768,7 +2768,7 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
                 new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
             BuildFootballBootAndSockBands(rightKnee, rightAnkle, "Right", bootMaterial);
-
+            BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle);
 
             agent.ConfigureLimbAnimation(leftLeg, rightLeg,
                 leftKnee, rightKnee, leftAnkle, rightAnkle,
@@ -3204,6 +3204,99 @@ namespace TacticForge.Unity3D
                 Vector3.zero, new Vector3(0.122f, 0.052f, 0.078f),
                 bootMaterial, anklePivot).transform.localPosition =
                     new Vector3(0f, 0.062f, 0.215f);
+        }
+
+        private void BuildBootDetailMesh(
+            Transform visualRoot, Transform leftAnkle, Transform rightAnkle)
+        {
+            if (visualRoot == null || leftAnkle == null || rightAnkle == null)
+                throw new System.ArgumentNullException("Boot detail dependencies");
+
+            List<Vector3> vertices = new List<Vector3>(256);
+            List<int> laceTriangles = new List<int>(96);
+            List<int> studTriangles = new List<int>(192);
+            Transform[] ankles = { leftAnkle, rightAnkle };
+
+            for (int foot = 0; foot < ankles.Length; foot++)
+            {
+                Transform ankle = ankles[foot];
+                for (int lace = 0; lace < 3; lace++)
+                {
+                    float z = 0.135f + lace * 0.035f;
+                    Vector3 a = visualRoot.InverseTransformPoint(
+                        ankle.TransformPoint(new Vector3(-0.034f, 0.118f, z - 0.006f)));
+                    Vector3 b = visualRoot.InverseTransformPoint(
+                        ankle.TransformPoint(new Vector3(0.034f, 0.118f, z - 0.006f)));
+                    Vector3 c = visualRoot.InverseTransformPoint(
+                        ankle.TransformPoint(new Vector3(0.034f, 0.118f, z + 0.006f)));
+                    Vector3 d = visualRoot.InverseTransformPoint(
+                        ankle.TransformPoint(new Vector3(-0.034f, 0.118f, z + 0.006f)));
+                    AppendTwoSidedQuad(vertices, laceTriangles, a, b, c, d);
+                }
+
+                for (int row = 0; row < 2; row++)
+                {
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 center = new Vector3(
+                            side * 0.040f, 0.013f, 0.055f + row * 0.105f);
+                        AppendTransformedBox(
+                            vertices, studTriangles, visualRoot, ankle,
+                            center, new Vector3(0.018f, 0.012f, 0.026f));
+                    }
+                }
+            }
+
+            Mesh mesh = new Mesh();
+            mesh.name = "TF3D Boot Laces And Studs";
+            mesh.SetVertices(vertices);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(laceTriangles, 0);
+            mesh.SetTriangles(studTriangles, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject details = new GameObject("Boot Detail Mesh");
+            details.transform.SetParent(visualRoot, false);
+            details.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = details.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = new[] { lineMaterial, darkMaterial };
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        private static void AppendTransformedBox(
+            List<Vector3> vertices, List<int> triangles,
+            Transform visualRoot, Transform localRoot,
+            Vector3 center, Vector3 size)
+        {
+            Vector3 half = size * 0.5f;
+            Vector3[] local =
+            {
+                center + new Vector3(-half.x, -half.y, -half.z),
+                center + new Vector3( half.x, -half.y, -half.z),
+                center + new Vector3( half.x,  half.y, -half.z),
+                center + new Vector3(-half.x,  half.y, -half.z),
+                center + new Vector3(-half.x, -half.y,  half.z),
+                center + new Vector3( half.x, -half.y,  half.z),
+                center + new Vector3( half.x,  half.y,  half.z),
+                center + new Vector3(-half.x,  half.y,  half.z)
+            };
+            int start = vertices.Count;
+            for (int i = 0; i < local.Length; i++)
+                vertices.Add(visualRoot.InverseTransformPoint(
+                    localRoot.TransformPoint(local[i])));
+
+            int[] faces =
+            {
+                0,2,1, 0,3,2, 4,5,6, 4,6,7,
+                0,1,5, 0,5,4, 1,2,6, 1,6,5,
+                2,3,7, 2,7,6, 3,0,4, 3,4,7
+            };
+            for (int i = 0; i < faces.Length; i++)
+                triangles.Add(start + faces[i]);
         }
 
         private void BuildLegacyFootballerVisual(
