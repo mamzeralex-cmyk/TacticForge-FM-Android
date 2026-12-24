@@ -8870,6 +8870,7 @@ namespace TacticForge.Unity3D
         private PrototypeFootSide firstTouchAnimationFoot;
         private float firstTouchAnimationQuality;
         private float gaitDistanceTravelled;
+        private float gaitCycleProgress;
         private Vector3 lastGaitWorldPosition;
         private bool hasLastGaitWorldPosition;
         private float leftPreviousFootPhase = -1f;
@@ -9169,6 +9170,8 @@ namespace TacticForge.Unity3D
 
             movementVelocity = Vector3.zero;
             previousMovementVelocity = Vector3.zero;
+            gaitDistanceTravelled = 0f;
+            gaitCycleProgress = 0f;
             contactStagger = 0f;
             supportFootSlip = 0f;
             leftFootPlantSlip = 0f;
@@ -9875,7 +9878,7 @@ namespace TacticForge.Unity3D
             Transform hip, Transform knee, Transform ankle,
             float phase, ref float previousPhase,
             ref bool footPlanted, ref Vector3 footPlantWorld,
-            Vector3 stepOffsetLocal, float visualScale)
+            Vector3 stepOffsetLocal, float visualScale, float normalizedSpeed)
         {
             if (hip == null || knee == null || ankle == null || visualRoot == null)
                 return;
@@ -9913,13 +9916,14 @@ namespace TacticForge.Unity3D
                 float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
                 Vector3 swingOffset = Vector3.Lerp(
                     -stepOffsetLocal, stepOffsetLocal, smoothSwing);
-                float footLiftWorld = Mathf.Lerp(0.07f, 0.14f,
-                    Mathf.Clamp01(movementVelocity.magnitude / Mathf.Max(0.1f, movementSpeed)));
+                float footLiftWorld = Mathf.Lerp(0.045f, 0.19f,
+                    Mathf.SmoothStep(0.04f, 1f, normalizedSpeed));
                 float footLiftLocal = Mathf.Sin(swingProgress * Mathf.PI) *
                     footLiftWorld / Mathf.Max(0.65f, visualScale);
                 ankleTargetLocal = new Vector3(0f, -0.62f, 0f) +
                     swingOffset + Vector3.up * footLiftLocal;
-                footPitch = -Mathf.Sin(swingProgress * Mathf.PI) * 12f;
+                footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
+                    Mathf.Lerp(8f, 18f, normalizedSpeed);
             }
 
             SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);
@@ -10270,7 +10274,7 @@ namespace TacticForge.Unity3D
                 Quaternion.Euler(footPitch, 0f, 0f);
         }
 
-        private void UpdateGaitDistance()
+        private void UpdateGaitDistance(float strideLengthWorld)
         {
             if (physicsBody == null || visualRoot == null)
                 return;
@@ -10287,7 +10291,16 @@ namespace TacticForge.Unity3D
             displacement.y = 0f;
             lastGaitWorldPosition = currentPosition;
 
-            gaitDistanceTravelled += displacement.magnitude;
+            float travelledDistance = displacement.magnitude;
+            gaitDistanceTravelled += travelledDistance;
+
+            // Advance the gait by the distance actually travelled, but scale each
+            // half-cycle to the player's current stride length. This keeps cadence
+            // and foot travel matched at walking, jogging and sprinting speeds.
+            gaitCycleProgress = Mathf.Repeat(
+                gaitCycleProgress + travelledDistance /
+                    (2f * Mathf.Max(0.35f, strideLengthWorld)),
+                1f);
         }
 
         private void FixedUpdate()
@@ -10478,8 +10491,6 @@ namespace TacticForge.Unity3D
                     visualRoot.localRotation, desiredRotation, turnRate * deltaTime);
             }
 
-            UpdateGaitDistance();
-
             Vector3 localVelocity = visualRoot != null
                 ? visualRoot.InverseTransformDirection(movementVelocity)
                 : movementVelocity;
@@ -10488,12 +10499,19 @@ namespace TacticForge.Unity3D
             float lateralTravel = Mathf.Clamp(
                 localVelocity.x / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
 
-            const float strideLengthWorld = 1.05f;
+            // Shorten the stride for walking and lengthen it for sprinting. Pace
+            // gives each player a small individual stride signature without
+            // changing the calibrated on-screen player scale or physics collider.
+            float strideBlend = Mathf.SmoothStep(0.04f, 0.96f, normalizedSpeed);
+            float strideLengthWorld = Mathf.Lerp(0.40f, 1.38f, strideBlend) *
+                Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
+            strideLengthWorld = Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
+            UpdateGaitDistance(strideLengthWorld);
+
             float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
                 ? visualRoot.lossyScale.x : 1f);
             float stepLengthLocal = strideLengthWorld / visualScaleForGait;
-            float leftPhase = Mathf.Repeat(
-                gaitDistanceTravelled / (2f * strideLengthWorld), 1f);
+            float leftPhase = Mathf.Repeat(gaitCycleProgress, 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
 
             Vector3 strideDirectionLocal = localVelocity.sqrMagnitude > 0.02f
@@ -10521,10 +10539,10 @@ namespace TacticForge.Unity3D
             {
                 UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
                     leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
-                    ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait);
+                    ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait, normalizedSpeed);
                 UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
                     rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
-                    ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait);
+                    ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait, normalizedSpeed);
                 leftFootPlantSlip = leftFootPlanted && leftAnklePivot != null
                     ? Vector3.Distance(leftAnklePivot.position, leftFootPlantWorld) : 0f;
                 rightFootPlantSlip = rightFootPlanted && rightAnklePivot != null
@@ -10573,7 +10591,7 @@ namespace TacticForge.Unity3D
             float lateralSwing = 13f * normalizedSpeed * lateralTravel;
 
             // Estimate horizontal acceleration in body-local space and lean only the
-            // upper torso. Feet and physical Rigidbody remain upright and stable.
+            // upper torso. A small counter-yaw balances lateral running and sharp cuts.
             Vector3 accelerationWorld = (movementVelocity - previousMovementVelocity) /
                 Mathf.Max(0.001f, deltaTime);
             Vector3 accelerationLocal = visualRoot != null
@@ -10581,15 +10599,24 @@ namespace TacticForge.Unity3D
                 : accelerationWorld;
             float bodyPitch = Mathf.Clamp(accelerationLocal.z * 1.35f, -12f, 12f);
             float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.55f, -10f, 10f);
+            float idleBlend = 1f - Mathf.InverseLerp(0.025f, 0.16f, normalizedSpeed);
+            float idlePhase = Time.time * 1.65f + ShirtNumber * 0.37f +
+                (IsHome ? 0f : 1.13f);
+            float idleSway = Mathf.Sin(idlePhase * 0.72f) * 1.15f * idleBlend;
+            float idleBreath = (0.5f + 0.5f * Mathf.Sin(idlePhase)) *
+                0.008f * idleBlend;
+            float bodyYaw = Mathf.Clamp(lateralTravel * 4.5f, -5f, 5f);
             if (bodyLeanPivot != null && !goalkeeperDiveActive &&
                 !kickPoseActive && !controlledFallActive)
             {
-                Quaternion leanTarget = Quaternion.Euler(bodyPitch, 0f, bodyRoll);
+                Quaternion leanTarget = Quaternion.Euler(
+                    bodyPitch, bodyYaw + idleSway * 0.22f, bodyRoll + idleSway);
                 bodyLeanPivot.localRotation = Quaternion.Slerp(
                     bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime));
                 float bodyBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
-                    0.025f * normalizedSpeed;
-                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f + bodyBounce, 0f);
+                    0.022f * normalizedSpeed;
+                bodyLeanPivot.localPosition = new Vector3(
+                    0f, 0.82f + bodyBounce + idleBreath, 0f);
             }
 
             previousMovementVelocity = movementVelocity;
@@ -10605,12 +10632,14 @@ namespace TacticForge.Unity3D
             }
             float leftArmAngle = Mathf.Lerp(-18f, -112f, celebration);
             float rightArmAngle = Mathf.Lerp(18f, 112f, celebration);
+            float idleArmMotion = goalCelebrationActive ? 0f :
+                Mathf.Sin(idlePhase * 0.72f + 0.45f) * 2.2f * idleBlend;
             if (leftArmPivot != null)
                 leftArmPivot.localRotation = Quaternion.Euler(
-                    -armSwing - lateralSwing * 0.35f, 0f, leftArmAngle);
+                    -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle);
             if (rightArmPivot != null)
                 rightArmPivot.localRotation = Quaternion.Euler(
-                    armSwing + lateralSwing * 0.35f, 0f, rightArmAngle);
+                    armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
 
             if (kickPoseActive)
             {
