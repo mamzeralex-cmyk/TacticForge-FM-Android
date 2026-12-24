@@ -5143,6 +5143,52 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+        private Vector3 PredictPassReceiverTarget(
+            PrototypeFootballerAgent receiver,
+            Vector3 tacticalReceivePoint,
+            Vector3 ballStart,
+            PrototypeFootballAction action)
+        {
+            if (receiver == null)
+                return tacticalReceivePoint;
+
+            Vector3 receiverPosition = receiver.transform.position;
+            receiverPosition.y = 0f;
+            Vector3 receiverVelocity = receiver.CurrentVelocity;
+            receiverVelocity.y = 0f;
+
+            float targetDistance = FlatDistance(ballStart, tacticalReceivePoint);
+            float estimatedAverageSpeed = action == PrototypeFootballAction.ThroughPass
+                ? 10.5f
+                : action == PrototypeFootballAction.SwitchPlay ? 10.8f : 8.4f;
+            float estimatedFlightTime = Mathf.Clamp(
+                targetDistance / estimatedAverageSpeed, 0.25f, 1.90f);
+
+            float leadFactor = action == PrototypeFootballAction.ThroughPass
+                ? 0.86f
+                : action == PrototypeFootballAction.Pass ? 0.62f : 0.48f;
+            float leadTime = Mathf.Clamp(
+                estimatedFlightTime * leadFactor, 0.12f, 1.05f);
+            float maximumLead = action == PrototypeFootballAction.ThroughPass
+                ? 4.8f : 3.6f;
+            Vector3 velocityLead = Vector3.ClampMagnitude(
+                receiverVelocity * leadTime, maximumLead);
+
+            // Retain a little of the AI's tactical run point, but do not aim at
+            // the old position that the receiver has already left during the kick run-up.
+            Vector3 tacticalOffset = tacticalReceivePoint - receiverPosition;
+            tacticalOffset.y = 0f;
+            tacticalOffset = Vector3.ClampMagnitude(
+                tacticalOffset, action == PrototypeFootballAction.ThroughPass ? 3.0f : 2.2f);
+
+            Vector3 predicted = receiverPosition +
+                velocityLead + tacticalOffset * 0.55f;
+            predicted.x = Mathf.Clamp(predicted.x, -31f, 31f);
+            predicted.z = Mathf.Clamp(predicted.z, -49f, 49f);
+            predicted.y = 0f;
+            return predicted;
+        }
+
         private PrototypeFootballerAgent FindPassInterceptor(
             List<PrototypeFootballerAgent> defenders,
             Vector3 ballPosition,
@@ -5201,7 +5247,7 @@ namespace TacticForge.Unity3D
             if (receiver == null || ballPosition.y > 2.10f)
                 return false;
 
-            float controlRange = ballPosition.y <= 0.90f ? 0.58f : 0.82f;
+            float controlRange = ballPosition.y <= 0.90f ? 0.74f : 0.94f;
             return BallControlDistance(receiver, ballPosition) <= controlRange;
         }
 
@@ -8772,22 +8818,10 @@ namespace TacticForge.Unity3D
             receiverTarget.z = Mathf.Clamp(receiverTarget.z, -49f, 49f);
             receiverTarget.y = 0f;
 
-            // Through balls lead a runner by current velocity. Normal passes use a
-            // smaller lead; crosses and cutbacks target a scored receiving zone.
-            if (decision.Action == PrototypeFootballAction.ThroughPass)
-            {
-                receiverTarget += receiver.CurrentVelocity * 0.025f;
-                receiverTarget.z += direction * 0.20f;
-            }
-            else if (decision.Action == PrototypeFootballAction.Pass ||
-                     decision.Action == PrototypeFootballAction.SwitchPlay)
-            {
-                receiverTarget += receiver.CurrentVelocity * 0.015f;
-            }
-
             Vector3 receiverFacing =
                 decision.Action == PrototypeFootballAction.Cross ||
-                decision.Action == PrototypeFootballAction.Cutback
+                decision.Action == PrototypeFootballAction.Cutback ||
+                decision.Action == PrototypeFootballAction.ThroughPass
                     ? Vector3.forward * direction
                     : passer.transform.position - receiver.transform.position;
             receiver.SetTarget(receiverTarget);
@@ -8825,6 +8859,24 @@ namespace TacticForge.Unity3D
             else if (passKickStarted)
             {
                 startPosition = passer.KickBallWorldPosition;
+            }
+
+            // The receiver moved during the passer's kick animation. Recalculate
+            // the intercept point at the actual contact frame using current velocity
+            // and estimated ball travel time, rather than aiming at stale coordinates.
+            if (!isCross)
+            {
+                Vector3 previousReceiveTarget = receiverTarget;
+                receiverTarget = PredictPassReceiverTarget(
+                    receiver, previousReceiveTarget, startPosition, decision.Action);
+                receiver.SetTarget(receiverTarget);
+                if (decision.Action == PrototypeFootballAction.ThroughPass)
+                    receiver.SetFacingDirection(Vector3.forward * direction);
+
+                Debug.Log("[TF3D][PASS AIM] type=" + decision.Action +
+                    ", receiver=#" + receiver.ShirtNumber +
+                    ", velocity=" + receiver.CurrentVelocity.ToString("F1") +
+                    ", target=" + receiverTarget.ToString("F1") + ".");
             }
 
             SetBallPosition(startPosition);
@@ -8898,6 +8950,9 @@ namespace TacticForge.Unity3D
             lastTouchHomeTeam = attackingHome;
             SetBallKinematic(false);
             SetBallPosition(startPosition);
+            // Do not carry angular momentum from a previous cross/shot into a
+            // simple ground pass. A fresh rolling spin is derived from this pass.
+            ballBody.angularVelocity = Vector3.zero;
             ballBody.linearVelocity = launchVelocity;
             if (loftedPass)
                 ApplyBootStrikeSpin(
