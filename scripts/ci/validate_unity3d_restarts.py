@@ -521,22 +521,22 @@ pass_aim_helper = source.split("private Vector3 PredictPassReceiverTarget(", 1)[
 )[0]
 pass_block = source.split("private IEnumerator PlayNextPass()", 1)[1]
 require("receiver.CurrentVelocity" in pass_aim_helper and
-        "estimatedFlightTime" in pass_aim_helper and
-        "leadFactor" in pass_aim_helper and
-        "maximumLead" in pass_aim_helper and
-        "kickContactDelay + estimatedFlightTime * leadFactor" in pass_aim_helper and
-        "Vector3.ClampMagnitude(" in pass_aim_helper and
-        "receiverVelocity * leadTime, maximumLead)" in pass_aim_helper,
-        "receiver lead includes kick contact delay, ball flight, current velocity and action-specific caps")
+        "EstimateGroundPassFlightTime(" in pass_aim_helper and
+        "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
+        "receiver.AccelerationRating" in pass_aim_helper and
+        "Vector3.MoveTowards(" in pass_aim_helper and
+        "kickContactDelay + flightTime" in pass_aim_helper,
+        "receiver lead uses the same drag-aware ball flight time plus the receiver's acceleration")
 predictor_call = pass_block.index("PredictPassReceiverTarget(")
 prepare_call = pass_block.index("passer.PrepareForKick(")
 begin_kick_call = pass_block.index("passer.BeginKick(")
 release_snapshot = pass_block.index("CaptureOffsideSnapshot(attackingHome, passer);")
-require(predictor_call < prepare_call < begin_kick_call < release_snapshot and
+require(prepare_call < predictor_call < begin_kick_call < release_snapshot and
         "passKickContactDelay = 0.66f * 0.55f" in pass_block and
         "if (!isCross)" in pass_block and
-        "PredictPassReceiverTarget(receiver, receiverTarget, startPosition, decision.Action)" not in pass_block,
-        "ground receiver intercept is fixed before kick alignment while cross/cutback zones remain fixed")
+        "PrototypeKickStyle.InsideFootPass" in pass_block and
+        "PrototypeKickStyle.LoftedInstep" in pass_block,
+        "kicker aligns before receiver prediction; each pass uses its correct foot-contact style")
 require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
         "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
         "ground passes do not inherit side spin from a previous cross or shot")
@@ -1140,10 +1140,11 @@ require("PrototypeChallengeType.PokeTackle" in source and
 require("ChallengeContactTriggered" in physical_duel and
         "GetFootBallContactPosition(challenger.ChallengeFoot)" in physical_duel and
         "toeToBallDistance <= 0.42f" in physical_duel and
+        "UpdateChallengeBallTarget(liveBallTarget)" in physical_duel and
         "bodyContact" in physical_duel and
         "if (!bootContact && !bodyContact)" in physical_duel and
         "TACKLE MISSED — CARRIER RETAINS BALL" in physical_duel,
-        "a missed tackle keeps the carrier's ball; only measured boot/body contact can resolve a duel")
+        "a missed tackle keeps the carrier's ball; tackle foot tracks the live predicted ball and must physically reach it")
 require("carrierResistance" in physical_duel and
         "cleanWinChance" in physical_duel and
         "challenger.StaminaCondition" in physical_duel and
@@ -1173,6 +1174,33 @@ require("SolveTwoBoneLeg(" in agent_source and
         "HandleBallCollision(Collision collision)" in source and
         "shotDefenderBlocked = true;" in source,
         "tackle foot IK and defender shot blocks animate against physical ball contact")
+require("PrototypeKickStyle.InsideFootPass" in source and
+        "PrototypeKickStyle.DrivenInstep" in source and
+        "PrototypeKickStyle.LoftedInstep" in source and
+        "PrototypeKickStyle.InstepShot" in source and
+        "KickContactNormal(" in agent_source and
+        "KickSurfaceOffset(" in agent_source and
+        "GetKickBallContactPosition(" in agent_source,
+        "short pass, driven pass, lofted delivery and shot use distinct physical contact surfaces")
+challenge_animation = agent_source.split(
+    "private void UpdateChallengeAnimation(", 1
+)[1].split("private void UpdateAerialAnimation(", 1)[0]
+require("measuredContactDistance" in challenge_animation and
+        "ChallengeToeContactDistance" in challenge_animation and
+        "measuredContactDistance <= ChallengeToeContactDistance" in challenge_animation,
+        "tackle contact event only fires when the animated boot reaches the ball")
+first_touch_animation = agent_source.split(
+    "private void UpdateFirstTouchAnimation(", 1
+)[1].split("private void UpdateKickAnimation(", 1)[0]
+require("firstTouchBallWorldPosition" in first_touch_animation and
+        "SolveTwoBoneLeg(" in first_touch_animation and
+        "GetReceiveBallContactPosition(" in source and
+        "firstTouchIncomingDirection" in first_touch_animation,
+        "first touch uses a measured inside-foot contact target and an IK cushioning follow-through")
+require("float flightTime = EstimateGroundPassFlightTime(" in source and
+        "private float EstimateGroundPassFlightTime(" in source and
+        "private float CalculateGroundPassArrivalSpeed(" in source,
+        "pass receiver prediction and released ball share the same ground-flight model")
 
 # 5. Tactical set pieces.
 require(all(value in source for value in (
@@ -1250,18 +1278,22 @@ pass_execution = source.split(
     "private IEnumerator PlayNextPass(", 1
 )[1].split("private IEnumerator", 1)[0]
 require("shotFootQuality" in shot_execution and
-        "shotPlantQuality" in shot_execution and
-        "shotStrikeQuality" in shot_execution and
-        "Mathf.Lerp(1f, 1.30f, 1f - shotStrikeQuality)" in shot_execution and
+        "measuredPlantQuality" in shot_execution and
+        "measuredContactQuality" in shot_execution and
+        "KickSupportFootError" in shot_execution and
+        "KickContactPositionError" in shot_execution and
+        "PrototypeKickStyle.InstepShot" in shot_execution and
         "Mathf.Lerp(0.84f, 1f, shotStrikeQuality)" in shot_execution,
-        "shot accuracy and power reflect weak-foot quality and planted-foot stability")
+        "shot accuracy and power use the actual measured support-foot and boot-contact errors")
 require("passFootQuality" in pass_execution and
-        "passPlantQuality" in pass_execution and
         "passStrikeQuality" in pass_execution and
-        "Mathf.Lerp(0.88f, 1f, passStrikeQuality)" in pass_execution and
+        "KickSupportFootError" in pass_execution and
+        "KickContactPositionError" in pass_execution and
+        "PrototypeKickStyle.InsideFootPass" in pass_execution and
+        "EstimateGroundPassFlightTime(" in pass_execution and
         "SolveGroundPassVelocity(" in pass_execution and
         "SolveBallLaunchVelocity(" in pass_execution,
-        "ground/lofted pass power and spin reflect foot quality while retaining physical flight solvers")
+        "passes use contact-specific foot style, measured planting/contact and drag-consistent flight timing")
 
 # 7. Animation is tied to the physical events rather than decorative triggers.
 require("UpdateChallengeAnimation(deltaTime);" in agent_source and

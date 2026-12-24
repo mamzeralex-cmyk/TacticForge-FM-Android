@@ -10,6 +10,14 @@ namespace TacticForge.Unity3D
         Right
     }
 
+    public enum PrototypeKickStyle
+    {
+        InsideFootPass,
+        DrivenInstep,
+        LoftedInstep,
+        InstepShot
+    }
+
     public enum PrototypeChallengeType
     {
         Contain,
@@ -863,6 +871,63 @@ namespace TacticForge.Unity3D
             launchSpeed = Mathf.Clamp(launchSpeed, 3.5f, maximumLaunchSpeed);
 
             return displacement.normalized * launchSpeed;
+        }
+
+        private float EstimateGroundPassFlightTime(
+            float distance, float desiredArrivalSpeed, float maximumLaunchSpeed)
+        {
+            if (distance < 0.05f)
+                return 0f;
+
+            float ballMass = ballBody != null
+                ? Mathf.Max(0.05f, ballBody.mass) : 0.43f;
+            float quadraticDrag = 0.5f * BallAirDensity *
+                BallCrossSectionArea * BallDragCoefficient / ballMass;
+            float rollingDeceleration = BallRollingResistanceAcceleration;
+            float arrivalSpeed = Mathf.Clamp(desiredArrivalSpeed, 2.8f, 8.5f);
+            float exponent = Mathf.Clamp(
+                2f * quadraticDrag * distance, 0f, 2.4f);
+            float launchSpeedSquared =
+                ((rollingDeceleration + quadraticDrag * arrivalSpeed * arrivalSpeed) *
+                    Mathf.Exp(exponent) - rollingDeceleration) /
+                Mathf.Max(quadraticDrag, 0.0001f);
+            float launchSpeed = Mathf.Sqrt(Mathf.Max(0f, launchSpeedSquared)) * 1.025f;
+            launchSpeed = Mathf.Clamp(launchSpeed, 3.5f, maximumLaunchSpeed);
+
+            // Exact time integral for dv/dt = -(rollingDeceleration + k*v^2).
+            float root = Mathf.Sqrt(quadraticDrag /
+                Mathf.Max(0.0001f, rollingDeceleration));
+            float timeScale = Mathf.Sqrt(
+                Mathf.Max(0.000001f, rollingDeceleration * quadraticDrag));
+            float flightTime = (
+                Mathf.Atan(launchSpeed * root) -
+                Mathf.Atan(arrivalSpeed * root)) / timeScale;
+            return Mathf.Clamp(flightTime, 0.08f, 3.0f);
+        }
+
+        private float CalculateGroundPassArrivalSpeed(
+            PrototypeFootballerAgent passer,
+            PrototypeFootballerAgent receiver,
+            List<PrototypeFootballerAgent> opponents,
+            float distance,
+            float strikeQuality)
+        {
+            float receiverPressure = NearestOpponentDistance(
+                opponents, receiver.transform.position);
+            float pressureUrgency = 1f -
+                Mathf.InverseLerp(1.5f, 7f, receiverPressure);
+            float passerQuality = Mathf.Clamp01(
+                passer.PassingRating / 100f);
+            float receiverControl = Mathf.Clamp01(
+                receiver.FirstTouchRating / 100f);
+            float desiredArrivalSpeed = Mathf.Lerp(
+                4.5f, 6.8f,
+                passerQuality * 0.55f + pressureUrgency * 0.45f);
+            desiredArrivalSpeed +=
+                Mathf.Clamp01((distance - 8f) / 24f) * 0.75f;
+            desiredArrivalSpeed -= receiverControl * 0.15f;
+            desiredArrivalSpeed *= Mathf.Lerp(0.88f, 1f, strikeQuality);
+            return Mathf.Clamp(desiredArrivalSpeed, 3.6f, 8.2f);
         }
 
         private Vector3 SolveBallLaunchVelocity(
@@ -4329,7 +4394,7 @@ namespace TacticForge.Unity3D
 
             // The ball stays at its real arrival position. Cushioning is a boot
             // impulse at the selected foot side, not a snap to a synthetic waypoint.
-            Vector3 footContact = receiver.GetFootBallContactPosition(touchFoot);
+            Vector3 footContact = receiver.GetReceiveBallContactPosition(touchFoot);
             Vector3 contactOffset = footContact - ball.position;
             if (contactOffset.sqrMagnitude < 0.0001f)
                 contactOffset = Vector3.down * (BallRadius * 0.55f);
@@ -4348,7 +4413,8 @@ namespace TacticForge.Unity3D
             ballBody.angularVelocity = Vector3.ClampMagnitude(
                 ballBody.angularVelocity, ballBody.maxAngularVelocity);
 
-            receiver.BeginFirstTouch(liveIncomingVelocity, quality, touchFoot);
+            receiver.BeginFirstTouch(
+                liveIncomingVelocity, quality, touchFoot, ball.position);
             firstTouchUntil = Time.time + Mathf.Lerp(0.12f, 0.25f, quality);
             Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
                 ", foot=" + (touchFoot == PrototypeFootSide.Left ? "LEFT" : "RIGHT") +
@@ -5461,9 +5527,12 @@ namespace TacticForge.Unity3D
             Vector3 tacticalReceivePoint,
             Vector3 ballStart,
             PrototypeFootballAction action,
-            float kickContactDelay)
+            float kickContactDelay,
+            PrototypeFootballerAgent passer,
+            List<PrototypeFootballerAgent> opponents,
+            float strikeQuality)
         {
-            if (receiver == null)
+            if (receiver == null || passer == null)
                 return tacticalReceivePoint;
 
             Vector3 receiverPosition = receiver.transform.position;
@@ -5471,38 +5540,53 @@ namespace TacticForge.Unity3D
             Vector3 receiverVelocity = receiver.CurrentVelocity;
             receiverVelocity.y = 0f;
 
-            float targetDistance = FlatDistance(ballStart, tacticalReceivePoint);
-            float estimatedAverageSpeed = action == PrototypeFootballAction.ThroughPass
-                ? 10.5f
-                : action == PrototypeFootballAction.SwitchPlay ? 10.8f : 8.4f;
-            float estimatedFlightTime = Mathf.Clamp(
-                targetDistance / estimatedAverageSpeed, 0.25f, 1.90f);
-
-            float leadFactor = action == PrototypeFootballAction.ThroughPass
-                ? 0.86f
-                : action == PrototypeFootballAction.Pass ? 0.62f : 0.48f;
-            // The ball does not leave on the first frame of the kick animation.
-            // Predict both the run-up/contact delay and the time the ball is in flight.
-            float leadTime = Mathf.Clamp(
-                kickContactDelay + estimatedFlightTime * leadFactor,
-                0.12f, 1.30f);
-            float maximumLead = action == PrototypeFootballAction.ThroughPass
-                ? 5.2f : 4.0f;
-            Vector3 velocityLead = Vector3.ClampMagnitude(
-                receiverVelocity * leadTime, maximumLead);
-
-            // Retain a little of the AI's tactical run point, but do not aim at
-            // the old position that the receiver has already left during the kick run-up.
             Vector3 tacticalOffset = tacticalReceivePoint - receiverPosition;
             tacticalOffset.y = 0f;
             tacticalOffset = Vector3.ClampMagnitude(
-                tacticalOffset, action == PrototypeFootballAction.ThroughPass ? 3.0f : 2.2f);
+                tacticalOffset,
+                action == PrototypeFootballAction.ThroughPass ? 3.0f : 2.2f);
 
-            Vector3 predicted = receiverPosition +
-                velocityLead + tacticalOffset * 0.55f;
-            predicted.x = Mathf.Clamp(predicted.x, -31f, 31f);
-            predicted.z = Mathf.Clamp(predicted.z, -49f, 49f);
-            predicted.y = 0f;
+            Vector3 runDirection = tacticalOffset.sqrMagnitude > 0.04f
+                ? tacticalOffset.normalized
+                : (receiverVelocity.sqrMagnitude > 0.04f
+                    ? receiverVelocity.normalized : Vector3.zero);
+            float acceleration = Mathf.Lerp(
+                4f, 8f, receiver.AccelerationRating / 100f);
+            float maximumSpeed = receiver.MovementSpeed *
+                Mathf.Lerp(0.76f, 1f, receiver.StaminaCondition);
+            float maximumLead = action == PrototypeFootballAction.ThroughPass
+                ? 5.2f : 3.7f;
+
+            Vector3 predicted = tacticalReceivePoint;
+            float targetDistance = FlatDistance(ballStart, predicted);
+            // Re-evaluate the exact drag-aware ball time after moving the target.
+            // This couples receiver acceleration and ball travel rather than using
+            // a fixed average-speed guess unrelated to the live ground-pass solver.
+            for (int iteration = 0; iteration < 3; iteration++)
+            {
+                float arrivalSpeed = CalculateGroundPassArrivalSpeed(
+                    passer, receiver, opponents, targetDistance, strikeQuality);
+                float flightTime = EstimateGroundPassFlightTime(
+                    targetDistance, arrivalSpeed, 16.5f);
+                float leadTime = Mathf.Clamp(
+                    kickContactDelay + flightTime, 0.12f, 2.10f);
+
+                Vector3 desiredVelocity = runDirection * maximumSpeed;
+                Vector3 projectedVelocity = Vector3.MoveTowards(
+                    receiverVelocity, desiredVelocity, acceleration * leadTime);
+                Vector3 averageVelocity =
+                    (receiverVelocity + projectedVelocity) * 0.5f;
+                Vector3 velocityLead = Vector3.ClampMagnitude(
+                    averageVelocity * leadTime, maximumLead);
+
+                predicted = receiverPosition +
+                    velocityLead + tacticalOffset * 0.45f;
+                predicted.x = Mathf.Clamp(predicted.x, -31f, 31f);
+                predicted.z = Mathf.Clamp(predicted.z, -49f, 49f);
+                predicted.y = 0f;
+                targetDistance = FlatDistance(ballStart, predicted);
+            }
+
             return predicted;
         }
 
@@ -6799,7 +6883,13 @@ namespace TacticForge.Unity3D
             challengeResolutionInProgress = true;
             ballCarrierDribbleActive = false;
             carrier.SetTarget(carrier.transform.position);
-            Vector3 challengeTarget = ball.position;
+            Vector3 approachDirection = ball.position -
+                challenger.transform.position;
+            approachDirection.y = 0f;
+            if (approachDirection.sqrMagnitude < 0.001f)
+                approachDirection = challenger.FacingDirection;
+            approachDirection.Normalize();
+            Vector3 challengeTarget = ball.position - approachDirection * 0.38f;
             challengeTarget.y = challenger.transform.position.y;
             if (chosenType == PrototypeChallengeType.ShoulderDuel)
             {
@@ -6855,6 +6945,12 @@ namespace TacticForge.Unity3D
                 }
 
                 elapsed += Time.deltaTime;
+                float remainingContactTime = Mathf.Max(0f, contactTime - elapsed);
+                Vector3 liveBallTarget = ball.position;
+                if (ballBody != null && !ballBody.isKinematic)
+                    liveBallTarget += ballBody.linearVelocity *
+                        Mathf.Min(remainingContactTime, 0.14f);
+                challenger.UpdateChallengeBallTarget(liveBallTarget);
                 yield return null;
             }
 
@@ -8605,10 +8701,7 @@ namespace TacticForge.Unity3D
             PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition);
             float shotFootQuality = shotFoot == shooter.PreferredFoot
                 ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
-            float shotPlantQuality = 1f - Mathf.InverseLerp(
-                0.04f, 0.22f, shooter.SupportFootSlip);
-            float shotStrikeQuality = shotFootQuality *
-                Mathf.Lerp(0.72f, 1f, shotPlantQuality);
+            float shotStrikeQuality = shotFootQuality;
 
             PrototypeDecisionPlayer shooterRatings = BuildDecisionPlayer(shooter);
             PrototypeFootballerAgent defendingKeeper =
@@ -8657,11 +8750,16 @@ namespace TacticForge.Unity3D
 
             shooter.SetTarget(shooter.transform.position);
             shooter.PrepareForKick(target - shooter.transform.position);
+            shotFoot = shooter.SelectKickFoot(initialBallPosition);
+            shotFootQuality = shotFoot == shooter.PreferredFoot
+                ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
+            shotStrikeQuality = shotFootQuality;
             string shotFootLabel = shotFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
             Vector3 start = initialBallPosition;
             bool shotKickStarted = shooter.BeginKick(
-                shotFoot, start, 0.82f, 0.55f, 1.0f);
+                shotFoot, start, 0.82f, 0.55f, 1.0f,
+                PrototypeKickStyle.InstepShot);
 
             float shotKickWait = 0f;
             while (shotKickStarted && !shooter.KickContactTriggered &&
@@ -8683,6 +8781,21 @@ namespace TacticForge.Unity3D
             }
 
             SetBallPosition(start);
+            if (shotKickStarted && shooter.KickContactTriggered)
+            {
+                float measuredPlantQuality = 1f - Mathf.InverseLerp(
+                    0.025f, 0.18f, shooter.KickSupportFootError);
+                float measuredContactQuality = 1f - Mathf.InverseLerp(
+                    0.015f, 0.15f, shooter.KickContactPositionError);
+                shotStrikeQuality = shotFootQuality *
+                    Mathf.Lerp(0.66f, 1f, measuredPlantQuality) *
+                    Mathf.Lerp(0.76f, 1f, measuredContactQuality);
+                float contactDispersion = Mathf.Lerp(
+                    0.04f, 0.42f, 1f - shotStrikeQuality);
+                target.x = Mathf.Clamp(
+                    target.x + Random.Range(-contactDispersion, contactDispersion),
+                    -3.25f, 3.25f);
+            }
             CaptureOffsideSnapshot(shooter.IsHome, shooter);
             float shotDistance = Vector3.Distance(start, target);
             float shotPowerSpeed = Mathf.Lerp(19f, 29f, shootingQuality) *
@@ -9159,44 +9272,71 @@ namespace TacticForge.Unity3D
                     ? Vector3.forward * direction
                     : passer.transform.position - receiver.transform.position;
 
-            // Predict the receiver before the kicker chooses his body/boot direction.
-            // Kick contact occurs partway through the animation, then the ball still
-            // needs flight time to arrive. Keeping this target fixed through release
-            // makes the visual strike direction match the physical ball trajectory.
+            // Align the body before selecting the usable foot. Short passes present
+            // the inside surface; driven balls and crosses use the instep.
             Vector3 preliminaryPassDirection = receiverTarget - passer.transform.position;
             preliminaryPassDirection.y = 0f;
             if (preliminaryPassDirection.sqrMagnitude < 0.001f)
                 preliminaryPassDirection = Vector3.forward * direction;
             preliminaryPassDirection.Normalize();
-            Vector3 estimatedKickStart = passer.transform.position +
-                preliminaryPassDirection * 0.65f + Vector3.up * BallRadius;
-            const float passKickContactDelay = 0.66f * 0.55f;
-            if (!isCross)
-            {
-                receiverTarget = PredictPassReceiverTarget(
-                    receiver, receiverTarget, estimatedKickStart,
-                    decision.Action, passKickContactDelay);
-            }
-            receiver.SetTarget(receiverTarget);
-            receiver.SetFacingDirection(receiverFacing);
-            intendedReceiver = receiver;
-            UpdateTacticalMovement();
-
             passer.SetTarget(passer.transform.position);
-            passer.PrepareForKick(receiverTarget - passer.transform.position);
+            passer.PrepareForKick(preliminaryPassDirection);
             PrototypeFootSide passFoot = passer.SelectKickFoot(ball.position);
-            string passFootLabel = passFoot == PrototypeFootSide.Left
-                ? "LEFT FOOT" : "RIGHT FOOT";
             float passFootQuality = passFoot == passer.PreferredFoot
                 ? 1f : Mathf.Clamp01(passer.WeakFootQuality / 100f);
             float passPlantQuality = 1f - Mathf.InverseLerp(
                 0.04f, 0.22f, passer.SupportFootSlip);
             float passStrikeQuality = passFootQuality *
                 Mathf.Lerp(0.72f, 1f, passPlantQuality);
+
+            float plannedPassDistance = FlatDistance(
+                passer.transform.position, receiverTarget);
+            bool plannedLoftedPass = decision.Action == PrototypeFootballAction.Cross ||
+                (decision.Action == PrototypeFootballAction.SwitchPlay &&
+                    plannedPassDistance > 17f);
+            PrototypeKickStyle passKickStyle = plannedLoftedPass
+                ? PrototypeKickStyle.LoftedInstep
+                : decision.Action == PrototypeFootballAction.ThroughPass ||
+                    plannedPassDistance > 16f
+                    ? PrototypeKickStyle.DrivenInstep
+                    : PrototypeKickStyle.InsideFootPass;
+
+            // Estimate ball arrival using the same rolling-resistance and quadratic-
+            // drag model used after release. Include the kick's contact delay and the
+            // receiver's acceleration toward the tactical receiving point.
+            const float passKickContactDelay = 0.66f * 0.55f;
+            Vector3 estimatedKickStart = BallPositionFor(passer);
+            if (!isCross)
+            {
+                receiverTarget = PredictPassReceiverTarget(
+                    receiver, receiverTarget, estimatedKickStart,
+                    decision.Action, passKickContactDelay,
+                    passer, opponents, passStrikeQuality);
+            }
+            receiverTarget.x = Mathf.Clamp(receiverTarget.x, -31f, 31f);
+            receiverTarget.z = Mathf.Clamp(receiverTarget.z, -49f, 49f);
+            receiverTarget.y = 0f;
+            receiver.SetTarget(receiverTarget);
+            receiver.SetFacingDirection(receiverFacing);
+            intendedReceiver = receiver;
+            UpdateTacticalMovement();
+
+            passer.PrepareForKick(receiverTarget - passer.transform.position);
+            PrototypeFootSide alignedPassFoot = passer.SelectKickFoot(ball.position);
+            if (alignedPassFoot != passFoot)
+            {
+                passFoot = alignedPassFoot;
+                passFootQuality = passFoot == passer.PreferredFoot
+                    ? 1f : Mathf.Clamp01(passer.WeakFootQuality / 100f);
+                passStrikeQuality = passFootQuality *
+                    Mathf.Lerp(0.72f, 1f, passPlantQuality);
+            }
+            string passFootLabel = passFoot == PrototypeFootSide.Left
+                ? "LEFT FOOT" : "RIGHT FOOT";
             Vector3 startPosition = BallPositionFor(passer);
             SetBallPosition(startPosition);
             bool passKickStarted = passer.BeginKick(
-                passFoot, startPosition, 0.66f, 0.55f, 0.48f);
+                passFoot, startPosition, 0.66f, 0.55f, 0.48f, passKickStyle);
 
             // Keep the player and ball linked during the run-up. The ball is released
             // only after the selected boot reaches the shared contact-time marker.
@@ -9221,6 +9361,16 @@ namespace TacticForge.Unity3D
             }
 
             SetBallPosition(startPosition);
+            if (passKickStarted && passer.KickContactTriggered)
+            {
+                float measuredPlantQuality = 1f - Mathf.InverseLerp(
+                    0.025f, 0.18f, passer.KickSupportFootError);
+                float measuredContactQuality = 1f - Mathf.InverseLerp(
+                    0.015f, 0.15f, passer.KickContactPositionError);
+                passStrikeQuality = passFootQuality *
+                    Mathf.Lerp(0.66f, 1f, measuredPlantQuality) *
+                    Mathf.Lerp(0.76f, 1f, measuredContactQuality);
+            }
             CaptureOffsideSnapshot(attackingHome, passer);
             lastActionLabel = "PASS — " + passFootLabel;
             Debug.Log("[TF3D][KICK] Pass released with " + passFootLabel +
@@ -9264,30 +9414,12 @@ namespace TacticForge.Unity3D
             }
             else
             {
-                float receiverPressure = NearestOpponentDistance(
-                    opponents, receiver.transform.position);
-                float pressureUrgency = 1f -
-                    Mathf.InverseLerp(1.5f, 7f, receiverPressure);
-                float passerQuality = Mathf.Clamp01(
-                    passer.PassingRating / 100f);
-                float receiverControl = Mathf.Clamp01(
-                    receiver.FirstTouchRating / 100f);
-                float desiredArrivalSpeed = Mathf.Lerp(
-                    4.5f, 6.8f,
-                    passerQuality * 0.55f + pressureUrgency * 0.45f);
-                desiredArrivalSpeed +=
-                    Mathf.Clamp01((distance - 8f) / 24f) * 0.75f;
-                desiredArrivalSpeed -= receiverControl * 0.15f;
-                desiredArrivalSpeed = Mathf.Clamp(
-                    desiredArrivalSpeed * Mathf.Lerp(0.88f, 1f, passStrikeQuality),
-                    3.6f, 8.2f);
-
+                float desiredArrivalSpeed = CalculateGroundPassArrivalSpeed(
+                    passer, receiver, opponents, distance, passStrikeQuality);
                 launchVelocity = SolveGroundPassVelocity(
                     startPosition, endPosition, desiredArrivalSpeed, 16.5f);
-                float averageGroundSpeed =
-                    (launchVelocity.magnitude + desiredArrivalSpeed) * 0.5f;
-                passFlightTime = distance /
-                    Mathf.Max(2.5f, averageGroundSpeed);
+                passFlightTime = EstimateGroundPassFlightTime(
+                    distance, desiredArrivalSpeed, 16.5f);
             }
 
             lastTouchHomeTeam = attackingHome;
@@ -9448,6 +9580,7 @@ namespace TacticForge.Unity3D
         private float throwInPoseDuration;
         private bool kickContactTriggered;
         private PrototypeFootSide activeKickFoot;
+        private PrototypeKickStyle activeKickStyle;
         private float kickElapsed;
         private float kickDuration;
         private float kickContactFraction;
@@ -9463,6 +9596,8 @@ namespace TacticForge.Unity3D
         private const float KickToeVerticalOffset = 0.065f;
         private const float KickBallContactRadius = 0.11f;
         private const float KickMaximumLegReach = 0.695f;
+        private const float InsideFootContactBlend = 0.78f;
+        private const float ChallengeToeContactDistance = 0.42f;
 
         private float accelerationRating = 70f;
         private float paceRating = 70f;
@@ -9514,6 +9649,9 @@ namespace TacticForge.Unity3D
         private float firstTouchAnimationDuration;
         private PrototypeFootSide firstTouchAnimationFoot;
         private float firstTouchAnimationQuality;
+        private Vector3 firstTouchBallWorldPosition;
+        private Vector3 firstTouchLastRootPosition;
+        private Vector3 firstTouchIncomingDirection;
         private float gaitDistanceTravelled;
         private float gaitCycleProgress;
         private Vector3 lastGaitWorldPosition;
@@ -9940,6 +10078,70 @@ namespace TacticForge.Unity3D
                 ? PrototypeFootSide.Left : PrototypeFootSide.Right;
         }
 
+        private Vector3 KickContactNormal(
+            PrototypeFootSide foot, PrototypeKickStyle style)
+        {
+            Vector3 forward = visualRoot != null
+                ? visualRoot.forward : FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+            forward.Normalize();
+
+            if (style != PrototypeKickStyle.InsideFootPass || visualRoot == null)
+                return forward;
+
+            Vector3 insideFoot = foot == PrototypeFootSide.Left
+                ? visualRoot.right : -visualRoot.right;
+            insideFoot.y = 0f;
+            insideFoot.Normalize();
+            return (forward * (1f - InsideFootContactBlend) +
+                insideFoot * InsideFootContactBlend).normalized;
+        }
+
+        private Vector3 KickSurfaceOffset(
+            PrototypeFootSide foot, PrototypeKickStyle style, float visualScale)
+        {
+            Vector3 forward = visualRoot != null
+                ? visualRoot.forward : FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+            forward.Normalize();
+
+            if (style != PrototypeKickStyle.InsideFootPass || visualRoot == null)
+                return forward * (KickToeForwardOffset * visualScale);
+
+            Vector3 insideFoot = foot == PrototypeFootSide.Left
+                ? visualRoot.right : -visualRoot.right;
+            insideFoot.y = 0f;
+            insideFoot.Normalize();
+            return forward * (KickToeForwardOffset * visualScale * 0.46f) +
+                insideFoot * (KickToeForwardOffset * visualScale * 0.40f);
+        }
+
+        public Vector3 GetKickBallContactPosition(
+            PrototypeFootSide foot, PrototypeKickStyle style)
+        {
+            Transform ankle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            if (ankle == null)
+                return transform.position + FacingDirection * 0.55f +
+                    Vector3.up * 0.11f;
+
+            float visualScale = Mathf.Max(0.65f,
+                visualRoot != null ? visualRoot.lossyScale.x : 1f);
+            return ankle.position +
+                KickSurfaceOffset(foot, style, visualScale) +
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+        }
+
+        public Vector3 GetReceiveBallContactPosition(PrototypeFootSide foot)
+        {
+            return GetKickBallContactPosition(
+                foot, PrototypeKickStyle.InsideFootPass);
+        }
+
         public Vector3 GetFootBallContactPosition(PrototypeFootSide foot)
         {
             Transform ankle = foot == PrototypeFootSide.Left
@@ -9974,7 +10176,8 @@ namespace TacticForge.Unity3D
 
         public bool BeginKick(
             PrototypeFootSide foot, Vector3 ballWorldPosition,
-            float duration, float contactFraction, float strikePower)
+            float duration, float contactFraction, float strikePower,
+            PrototypeKickStyle style = PrototypeKickStyle.DrivenInstep)
         {
             if (visualRoot == null || leftLegPivot == null || rightLegPivot == null ||
                 leftKneePivot == null || rightKneePivot == null ||
@@ -9982,6 +10185,7 @@ namespace TacticForge.Unity3D
                 return false;
 
             activeKickFoot = foot;
+            activeKickStyle = style;
             kickDuration = Mathf.Clamp(duration, 0.40f, 1.25f);
             kickContactFraction = Mathf.Clamp(contactFraction, 0.38f, 0.72f);
             kickStrikePower = Mathf.Clamp01(strikePower);
@@ -10239,6 +10443,11 @@ namespace TacticForge.Unity3D
                 ? PrototypeFootSide.Left : PrototypeFootSide.Right;
         }
 
+        public void UpdateChallengeBallTarget(Vector3 ballWorldPosition)
+        {
+            challengeBallWorldPosition = ballWorldPosition;
+        }
+
         public void CancelChallengeAction()
         {
             challengeAnimationActive = false;
@@ -10426,8 +10635,21 @@ namespace TacticForge.Unity3D
                     ankleTarget, contactPitch);
             }
 
-            if (!challengeContactTriggered && t >= challengeContactFraction)
+            if (!challengeContactTriggered && t >= challengeContactFraction &&
+                activeChallengeType != PrototypeChallengeType.ShoulderDuel)
+            {
+                Vector3 measuredToe = GetFootBallContactPosition(activeChallengeFoot);
+                float measuredContactDistance = Vector3.Distance(
+                    measuredToe, challengeBallWorldPosition);
+                if (measuredContactDistance <= ChallengeToeContactDistance)
+                    challengeContactTriggered = true;
+            }
+            else if (!challengeContactTriggered &&
+                t >= challengeContactFraction &&
+                activeChallengeType == PrototypeChallengeType.ShoulderDuel)
+            {
                 challengeContactTriggered = true;
+            }
 
             if (t >= 1f)
             {
@@ -10753,44 +10975,79 @@ namespace TacticForge.Unity3D
 
         public void BeginFirstTouch(
             Vector3 incomingVelocity, float controlQuality,
-            PrototypeFootSide contactFoot)
+            PrototypeFootSide contactFoot, Vector3 ballWorldPosition)
         {
             firstTouchAnimationActive = true;
             firstTouchAnimationElapsed = 0f;
             firstTouchAnimationQuality = Mathf.Clamp01(controlQuality);
-            firstTouchAnimationDuration = Mathf.Lerp(0.30f, 0.19f,
+            firstTouchAnimationDuration = Mathf.Lerp(0.32f, 0.21f,
                 firstTouchAnimationQuality);
             firstTouchAnimationFoot = contactFoot;
+            firstTouchBallWorldPosition = ballWorldPosition;
+            firstTouchLastRootPosition = physicsBody != null
+                ? physicsBody.position : transform.position;
+            firstTouchIncomingDirection = incomingVelocity;
+            firstTouchIncomingDirection.y = 0f;
+            if (firstTouchIncomingDirection.sqrMagnitude > 0.001f)
+                firstTouchIncomingDirection.Normalize();
+            else
+                firstTouchIncomingDirection = FacingDirection;
         }
 
         private void UpdateFirstTouchAnimation(float deltaTime)
         {
+            if (visualRoot == null)
+                return;
+
+            Vector3 rootPosition = physicsBody != null
+                ? physicsBody.position : transform.position;
+            Vector3 rootDelta = rootPosition - firstTouchLastRootPosition;
+            rootDelta.y = 0f;
+            firstTouchBallWorldPosition += rootDelta;
+            firstTouchLastRootPosition = rootPosition;
+
             firstTouchAnimationElapsed += deltaTime;
             float progress = Mathf.Clamp01(
-                firstTouchAnimationElapsed / Mathf.Max(0.01f, firstTouchAnimationDuration));
+                firstTouchAnimationElapsed /
+                    Mathf.Max(0.01f, firstTouchAnimationDuration));
             float cushion = Mathf.Sin(progress * Mathf.PI);
-            Transform ankle = firstTouchAnimationFoot == PrototypeFootSide.Left
-                ? leftAnklePivot : rightAnklePivot;
-            Transform knee = firstTouchAnimationFoot == PrototypeFootSide.Left
+            float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
+            Transform swingHip = firstTouchAnimationFoot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform swingKnee = firstTouchAnimationFoot == PrototypeFootSide.Left
                 ? leftKneePivot : rightKneePivot;
+            Transform swingAnkle = firstTouchAnimationFoot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
 
-            if (ankle != null)
+            Vector3 contactNormal = KickContactNormal(
+                firstTouchAnimationFoot, PrototypeKickStyle.InsideFootPass);
+            Vector3 surfaceOffset = KickSurfaceOffset(
+                firstTouchAnimationFoot, PrototypeKickStyle.InsideFootPass,
+                visualScale);
+            Vector3 contactSurface = firstTouchBallWorldPosition -
+                contactNormal * KickBallContactRadius;
+            Vector3 ankleWorld = contactSurface - surfaceOffset -
+                Vector3.up * (KickToeVerticalOffset * visualScale);
+
+            // The receiving foot yields with the incoming ball instead of snapping
+            // through it. Better control uses a smaller, quicker cushioning action.
+            ankleWorld += firstTouchIncomingDirection *
+                (Mathf.Lerp(0.075f, 0.025f, firstTouchAnimationQuality) * cushion);
+            Vector3 ankleTargetLocal =
+                visualRoot.InverseTransformPoint(ankleWorld) - swingHip.localPosition;
+            float anklePitch = Mathf.Lerp(-6f, -20f,
+                firstTouchAnimationQuality) * cushion;
+            SolveTwoBoneLeg(
+                swingHip, swingKnee, swingAnkle, ankleTargetLocal, anklePitch,
+                (firstTouchAnimationFoot == PrototypeFootSide.Left ? -1f : 1f) *
+                    7f * cushion);
+
+            if (bodyLeanPivot != null)
             {
-                float anklePitch = Mathf.Lerp(-9f, -25f,
-                    firstTouchAnimationQuality) * cushion;
-                ankle.localRotation = Quaternion.Slerp(
-                    ankle.localRotation,
-                    Quaternion.Euler(anklePitch, 0f, 0f),
-                    Mathf.Clamp01(deltaTime * 15f));
-            }
-            if (knee != null)
-            {
-                float kneeFlex = Mathf.Lerp(8f, 18f,
-                    firstTouchAnimationQuality) * cushion;
-                knee.localRotation = Quaternion.Slerp(
-                    knee.localRotation,
-                    Quaternion.Euler(-kneeFlex, 0f, 0f),
-                    Mathf.Clamp01(deltaTime * 12f));
+                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+                bodyLeanPivot.localRotation = Quaternion.Euler(
+                    3f * cushion, 0f,
+                    Mathf.Lerp(1f, 3f, firstTouchAnimationQuality) * cushion);
             }
 
             if (progress >= 1f)
@@ -10834,9 +11091,13 @@ namespace TacticForge.Unity3D
                 supportHip, supportKnee, supportAnkle,
                 supportTargetLocal, 0f);
 
+            Vector3 contactNormal = KickContactNormal(
+                activeKickFoot, activeKickStyle);
+            Vector3 contactSurfaceOffset = KickSurfaceOffset(
+                activeKickFoot, activeKickStyle, visualScale);
             Vector3 contactAnkleWorld = kickBallWorldPosition -
-                visualRoot.forward *
-                    ((KickToeForwardOffset * visualScale) + KickBallContactRadius) -
+                contactNormal * KickBallContactRadius -
+                contactSurfaceOffset -
                 Vector3.up * (KickToeVerticalOffset * visualScale);
             Vector3 contactAnkleLocal =
                 visualRoot.InverseTransformPoint(contactAnkleWorld) -
@@ -10888,24 +11149,36 @@ namespace TacticForge.Unity3D
                     Mathf.Lerp(-6f, -12f, kickStrikePower), t);
             }
 
+            float kickFootRoll = activeKickStyle ==
+                PrototypeKickStyle.InsideFootPass
+                    ? (activeKickFoot == PrototypeFootSide.Left ? -1f : 1f) *
+                        22f * Mathf.Sin(normalizedTime * Mathf.PI)
+                    : 0f;
+            if (activeKickStyle == PrototypeKickStyle.LoftedInstep)
+                kickFootRoll += (activeKickFoot == PrototypeFootSide.Left ? -1f : 1f) *
+                    5f * Mathf.Sin(normalizedTime * Mathf.PI);
+
             SolveTwoBoneLeg(
                 swingHip, swingKnee, swingAnkle,
-                swingTargetLocal, footPitch);
+                swingTargetLocal, footPitch, kickFootRoll);
 
             if (!kickContactTriggered && normalizedTime >= kickContactFraction)
             {
                 // Sample the boot after IK has solved this frame. The ball centre is
                 // placed one physical radius ahead of the toe, so the boot meets the
                 // back surface rather than passing through the sphere centre.
-                Vector3 actualToeContact = GetFootBallContactPosition(activeKickFoot);
+                Vector3 actualToeContact = GetKickBallContactPosition(
+                    activeKickFoot, activeKickStyle);
+                Vector3 contactNormal = KickContactNormal(
+                    activeKickFoot, activeKickStyle);
                 Vector3 expectedToeContact = kickBallWorldPosition -
-                    visualRoot.forward * KickBallContactRadius;
+                    contactNormal * KickBallContactRadius;
                 kickContactPositionError = Vector3.Distance(
                     actualToeContact, expectedToeContact);
                 kickSupportFootError = Vector3.Distance(
                     supportAnkle.position, kickSupportFootWorld);
                 kickBallWorldPosition = actualToeContact +
-                    visualRoot.forward * KickBallContactRadius;
+                    contactNormal * KickBallContactRadius;
 
                 kickContactTriggered = true;
                 Debug.Log("[TF3D][KICK] " + activeKickFoot +
@@ -10936,7 +11209,7 @@ namespace TacticForge.Unity3D
         }
 
         private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
-            Vector3 targetLocal, float footPitch)
+            Vector3 targetLocal, float footPitch, float footRoll = 0f)
         {
             float rawDistance = targetLocal.magnitude;
             if (rawDistance < 0.0001f)
@@ -10988,7 +11261,7 @@ namespace TacticForge.Unity3D
             // only the small toe-off pitch during the swing phase.
             ankle.localRotation =
                 Quaternion.Inverse(hipRotation * kneeRotation) *
-                Quaternion.Euler(footPitch, 0f, 0f);
+                Quaternion.Euler(footPitch, 0f, footRoll);
         }
 
         private void UpdateGaitDistance(float strideLengthWorld)
