@@ -4859,8 +4859,13 @@ namespace TacticForge.Unity3D
                         Mathf.Lerp(0.60f, 1.85f,
                             pendingDribbleControlQuality));
                     Vector3 impulse = velocityCorrection * ballBody.mass;
+                    Vector3 bootToBallSurface = actualBootContact - ball.position;
+                    if (bootToBallSurface.sqrMagnitude < 0.001f)
+                        bootToBallSurface = -contactNormal;
+                    Vector3 physicalContactPoint = ball.position +
+                        bootToBallSurface.normalized * (BallRadius * 0.98f);
                     ballBody.AddForceAtPosition(
-                        impulse, actualBootContact, ForceMode.Impulse);
+                        impulse, physicalContactPoint, ForceMode.Impulse);
                     ApplyRollingSpin(ballBody.linearVelocity, 0.72f);
 
                     float speedFactor = Mathf.InverseLerp(0f, 7.5f, playerSpeed);
