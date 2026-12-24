@@ -2023,7 +2023,8 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("Mathf.Lerp(0.28f, 0.82f, pendingDribbleControlQuality)" in dribble_controller and
         "Mathf.Lerp(0.60f, 1.85f" in dribble_controller and
-        "Mathf.Clamp(playerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
+        "playerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
+        "maximumCarrySpeed" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with a small skill-scaled push instead of a high fixed minimum")
 require("GetGaitCycleProgress()" in dribble_ball_point and
