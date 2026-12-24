@@ -220,6 +220,31 @@ require("previousPosition" not in restart_scope and "currentPosition" not in res
         '" at " + restartPosition + ".");' in restart_scope,
         "out-of-play restart logging uses only variables in the method scope")
 
+# Dead-ball player movement: open-play decisions pause during the stoppage, but
+# every active field player must receive a restart-shape target for both teams.
+restart_shape = source.split(
+    "private int PositionPlayersForOutOfPlayRestart(", 1
+)[1].split("private IEnumerator ExecuteOutOfPlayRestart(", 1)[0]
+restart_execution = source.split(
+    "private IEnumerator ExecuteOutOfPlayRestart(", 1
+)[1].split("private PrototypeFootballerAgent FindBestAerialContestant(", 1)[0]
+require("player.SetTarget(target);" in restart_shape and
+        "player.SetFacingDirection(" in restart_shape and
+        "PrototypePlayerRole.Goalkeeper" in restart_shape and
+        "OutOfPlayRestartType.ThrowIn" in restart_shape and
+        "OutOfPlayRestartType.CornerKick" in restart_shape and
+        "OutOfPlayRestartType.GoalKick" in restart_shape,
+        "all restart types assign role/slot-aware movement targets to the full team")
+require(restart_execution.find("PositionPlayersForOutOfPlayRestart(") <
+        restart_execution.find("taker.SetRestartTarget(takerPosition);") and
+        restart_execution.count("PositionPlayersForOutOfPlayRestart(") == 2 and
+        "FindFastestOutfieldArrival(opponents, restartPosition)" in restart_execution and
+        "attackingSetPieceMovers" in restart_execution and
+        "defendingSetPieceMovers" in restart_execution,
+        "both teams move into restart shape before the taker begins the restart")
+require("if (!deadBallRestartInProgress && Time.time >= nextTacticalDecisionTime)" in source,
+        "open-play tactical replanning remains paused during dead-ball setup")
+
 LIT_SHADER = ROOT / "Unity3D/Assets/Resources/TF3D_LitColor.shader"
 GRASS_SHADER = ROOT / "Unity3D/Assets/Resources/TF3D_Grass.shader"
 require(LIT_SHADER.is_file() and GRASS_SHADER.is_file(),

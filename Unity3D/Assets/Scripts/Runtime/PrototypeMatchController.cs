@@ -6807,6 +6807,145 @@ namespace TacticForge.Unity3D
                 "; short=" + (shortOutlet != null ? shortOutlet.ShirtNumber : -1) + ".");
         }
 
+        private int PositionPlayersForOutOfPlayRestart(
+            List<PrototypeFootballerAgent> team,
+            PrototypeFootballerAgent taker,
+            PrototypeFootballerAgent designatedOutlet,
+            OutOfPlayRestartType restartType,
+            Vector3 restartPosition,
+            int attackDirection,
+            bool teamHasRestart,
+            PrototypeFootballerAgent firstPressingDefender)
+        {
+            if (team == null)
+                return 0;
+
+            int assigned = 0;
+            int outfieldOrdinal = 0;
+            float side = Mathf.Sign(restartPosition.x);
+            if (Mathf.Abs(side) < 0.01f)
+                side = 1f;
+
+            // Keep the selected short outlet available instead of sending it away
+            // with the rest of the team shape.
+            if (designatedOutlet != null && designatedOutlet != taker &&
+                !IsPlayerSentOff(designatedOutlet))
+            {
+                designatedOutlet.SetTarget(designatedOutlet.transform.position);
+                designatedOutlet.SetFacingDirection(
+                    restartPosition - designatedOutlet.transform.position);
+                assigned++;
+            }
+
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || player == taker || player == designatedOutlet ||
+                    IsPlayerSentOff(player))
+                    continue;
+
+                Vector3 home = player.HomePosition;
+                float homeProgress = home.z * attackDirection;
+                Vector3 target = Vector3.zero;
+
+                if (player.Role == PrototypePlayerRole.Goalkeeper)
+                {
+                    float keeperZ = restartType == OutOfPlayRestartType.CornerKick &&
+                        !teamHasRestart
+                        ? -attackDirection * (GoalLineZ - 0.65f)
+                        : -attackDirection * (GoalLineZ - 1.6f);
+                    target = new Vector3(0f, 0f, keeperZ);
+                }
+                else if (restartType == OutOfPlayRestartType.CornerKick)
+                {
+                    float goalZ = teamHasRestart
+                        ? attackDirection * GoalLineZ
+                        : -attackDirection * GoalLineZ;
+                    float depth;
+                    float targetX = home.x * 0.82f;
+
+                    if (teamHasRestart)
+                    {
+                        float forwardRating = Mathf.InverseLerp(
+                            -35f, -5f, homeProgress);
+                        depth = Mathf.Lerp(26f, 7f, forwardRating);
+                        target.z = goalZ - attackDirection * depth;
+                    }
+                    else
+                    {
+                        depth = outfieldOrdinal < 2 ? 5.8f
+                            : outfieldOrdinal < 5 ? 9.0f
+                            : outfieldOrdinal < 8 ? 14.0f : 20.0f;
+                        target.z = goalZ + attackDirection * depth;
+                    }
+
+                    target.x = targetX;
+                    target.y = 0f;
+                    outfieldOrdinal++;
+                }
+                else if (restartType == OutOfPlayRestartType.GoalKick)
+                {
+                    float offset;
+                    if (teamHasRestart)
+                    {
+                        offset = homeProgress <= -28f ? 10f
+                            : homeProgress <= -12f ? 19f
+                            : homeProgress <= -2f ? 28f : 35f;
+                        target.z = restartPosition.z + attackDirection * offset;
+                    }
+                    else
+                    {
+                        offset = homeProgress <= -28f ? 30f
+                            : homeProgress <= -12f ? 24f
+                            : homeProgress <= -2f ? 19f : 16f;
+                        target.z = restartPosition.z - attackDirection * offset;
+                    }
+
+                    target.x = home.x * 0.84f;
+                    target.y = 0f;
+                }
+                else if (teamHasRestart)
+                {
+                    // Throw-in support runs form three staggered lines instead of
+                    // leaving ten players frozen on their previous open-play targets.
+                    float forwardOffset = homeProgress <= -28f ? -16f
+                        : homeProgress <= -12f ? -7f
+                        : homeProgress <= -2f ? 3f : 9f;
+                    target = new Vector3(
+                        home.x * 0.84f, 0f,
+                        restartPosition.z + attackDirection * forwardOffset);
+                }
+                else if (player == firstPressingDefender)
+                {
+                    // Opponents remain at least two metres inside the touchline and
+                    // move into an active, legal pressing distance from the throw.
+                    target = new Vector3(
+                        side * (PitchWidth * 0.5f - 2.4f),
+                        0f,
+                        restartPosition.z - attackDirection * 1.2f);
+                }
+                else
+                {
+                    float defensiveOffset = homeProgress <= -28f ? 9f
+                        : homeProgress <= -12f ? 4f
+                        : homeProgress <= -2f ? -1f : -7f;
+                    target = new Vector3(
+                        home.x * 0.80f, 0f,
+                        restartPosition.z - attackDirection * defensiveOffset);
+                }
+
+                target.x = Mathf.Clamp(target.x, -31.5f, 31.5f);
+                target.z = Mathf.Clamp(target.z, -47.5f, 47.5f);
+                player.SetTarget(target);
+                player.SetFacingDirection(teamHasRestart
+                    ? Vector3.forward * attackDirection
+                    : restartPosition - player.transform.position);
+                assigned++;
+            }
+
+            return assigned;
+        }
+
         private IEnumerator ExecuteOutOfPlayRestart(
             OutOfPlayRestartType restartType, bool restartHome, Vector3 restartPosition)
         {
@@ -6832,10 +6971,6 @@ namespace TacticForge.Unity3D
                     ? SelectCornerRoutine(team, opponents, taker, restartPosition)
                     : PrototypeCornerRoutine.PenaltySpotDelivery;
             PrototypeFootballerAgent shortOutlet = null;
-            if (restartType == OutOfPlayRestartType.CornerKick)
-                PrepareCornerRoutine(
-                    team, opponents, taker, restartPosition,
-                    attackDirection, cornerRoutine, out shortOutlet);
 
             PrototypeFootballerAgent throwReceiver = restartType ==
                 OutOfPlayRestartType.ThrowIn
@@ -6847,6 +6982,29 @@ namespace TacticForge.Unity3D
                     ? FindBestRestartOutlet(
                         team, opponents, taker, restartPosition, 7f, 25f)
                     : null;
+
+            // Dead-ball play pauses open-play decisions, not player movement. Give
+            // both teams explicit restart slots so they jog into shape while the
+            // taker approaches the ball and the restart animation is prepared.
+            int attackingSetPieceMovers = PositionPlayersForOutOfPlayRestart(
+                team, taker, throwReceiver != null ? throwReceiver : goalKickReceiver,
+                restartType, restartPosition, attackDirection, true, null);
+            PrototypeFootballerAgent firstPressingDefender =
+                restartType == OutOfPlayRestartType.ThrowIn
+                    ? FindFastestOutfieldArrival(opponents, restartPosition)
+                    : null;
+            int defendingSetPieceMovers = PositionPlayersForOutOfPlayRestart(
+                opponents, null, null, restartType, restartPosition,
+                -attackDirection, false, firstPressingDefender);
+
+            if (restartType == OutOfPlayRestartType.CornerKick)
+                PrepareCornerRoutine(
+                    team, opponents, taker, restartPosition,
+                    attackDirection, cornerRoutine, out shortOutlet);
+
+            Debug.Log("[TF3D][RESTART] Set-piece movement targets assigned: attacking=" +
+                attackingSetPieceMovers + ", defending=" + defendingSetPieceMovers +
+                ", restart=" + restartType + ".");
 
             Vector3 aimDirection;
             Vector3 takerPosition;
