@@ -5147,7 +5147,8 @@ namespace TacticForge.Unity3D
             PrototypeFootballerAgent receiver,
             Vector3 tacticalReceivePoint,
             Vector3 ballStart,
-            PrototypeFootballAction action)
+            PrototypeFootballAction action,
+            float kickContactDelay)
         {
             if (receiver == null)
                 return tacticalReceivePoint;
@@ -5167,10 +5168,13 @@ namespace TacticForge.Unity3D
             float leadFactor = action == PrototypeFootballAction.ThroughPass
                 ? 0.86f
                 : action == PrototypeFootballAction.Pass ? 0.62f : 0.48f;
+            // The ball does not leave on the first frame of the kick animation.
+            // Predict both the run-up/contact delay and the time the ball is in flight.
             float leadTime = Mathf.Clamp(
-                estimatedFlightTime * leadFactor, 0.12f, 1.05f);
+                kickContactDelay + estimatedFlightTime * leadFactor,
+                0.12f, 1.30f);
             float maximumLead = action == PrototypeFootballAction.ThroughPass
-                ? 4.8f : 3.6f;
+                ? 5.2f : 4.0f;
             Vector3 velocityLead = Vector3.ClampMagnitude(
                 receiverVelocity * leadTime, maximumLead);
 
@@ -8824,6 +8828,22 @@ namespace TacticForge.Unity3D
                 decision.Action == PrototypeFootballAction.ThroughPass
                     ? Vector3.forward * direction
                     : passer.transform.position - receiver.transform.position;
+
+            // Predict the receiver before the kicker chooses his body/boot direction.
+            // Kick contact occurs partway through the animation, then the ball still
+            // needs flight time to arrive. Keeping this target fixed through release
+            // makes the visual strike direction match the physical ball trajectory.
+            Vector3 preliminaryPassDirection = receiverTarget - passer.transform.position;
+            preliminaryPassDirection.y = 0f;
+            if (preliminaryPassDirection.sqrMagnitude < 0.001f)
+                preliminaryPassDirection = Vector3.forward * direction;
+            preliminaryPassDirection.Normalize();
+            Vector3 estimatedKickStart = passer.transform.position +
+                preliminaryPassDirection * 0.65f + Vector3.up * BallRadius;
+            const float passKickContactDelay = 0.66f * 0.55f;
+            receiverTarget = PredictPassReceiverTarget(
+                receiver, receiverTarget, estimatedKickStart,
+                decision.Action, passKickContactDelay);
             receiver.SetTarget(receiverTarget);
             receiver.SetFacingDirection(receiverFacing);
             intendedReceiver = receiver;
@@ -8859,24 +8879,6 @@ namespace TacticForge.Unity3D
             else if (passKickStarted)
             {
                 startPosition = passer.KickBallWorldPosition;
-            }
-
-            // The receiver moved during the passer's kick animation. Recalculate
-            // the intercept point at the actual contact frame using current velocity
-            // and estimated ball travel time, rather than aiming at stale coordinates.
-            if (!isCross)
-            {
-                Vector3 previousReceiveTarget = receiverTarget;
-                receiverTarget = PredictPassReceiverTarget(
-                    receiver, previousReceiveTarget, startPosition, decision.Action);
-                receiver.SetTarget(receiverTarget);
-                if (decision.Action == PrototypeFootballAction.ThroughPass)
-                    receiver.SetFacingDirection(Vector3.forward * direction);
-
-                Debug.Log("[TF3D][PASS AIM] type=" + decision.Action +
-                    ", receiver=#" + receiver.ShirtNumber +
-                    ", velocity=" + receiver.CurrentVelocity.ToString("F1") +
-                    ", target=" + receiverTarget.ToString("F1") + ".");
             }
 
             SetBallPosition(startPosition);
