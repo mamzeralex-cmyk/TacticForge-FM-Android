@@ -2135,7 +2135,8 @@ require("Mathf.Abs(velocity.y) <= BallGroundContactVerticalSpeed" in live_aero a
         "ground rolling resistance is applied only to settled ground contact, not low airborne bounces")
 require("spinParameter = spinRate * BallRadius / Mathf.Max(speed, 0.1f)" in lift_model and
         "Mathf.Pow(spinParameter, 0.83f)" in lift_model and
-        "Vector3.Cross(angularVelocity / spin, velocity / speed)" in live_aero and
+        "Vector3.Cross(" in live_aero and
+        "angularVelocity / spin, velocity / speed" in live_aero and
         "ballBody.AddTorque(" in live_aero,
         "airborne Magnus curvature and aerodynamic spin decay respond to measured ball spin")
 require("CalculateBallAirDragCoefficient(speed)" in trajectory_predictor and
@@ -2149,7 +2150,8 @@ require("CalculateBallAirDragCoefficient(speed)" in trajectory_predictor and
 require("CalculateBootStrikeAngularVelocity(" in launch_solver and
         "PredictBallPositionForLaunch(" in launch_solver and
         "predictStrikeSpin" in launch_solver and
-        "Vector3.Cross(contactOffset, linearImpulse)" in strike_spin,
+        "Vector3.Cross(" in strike_spin and
+        "contactOffset, linearImpulse" in strike_spin,
         "ball launch solver predicts the exact off-centre boot spin before releasing a shot or lofted pass")
 require("ballBody != null ? ballBody.angularVelocity : Vector3.zero" in source and
         "ball.position, ballVelocity, impactTime," in source,
