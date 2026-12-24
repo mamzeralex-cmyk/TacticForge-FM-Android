@@ -368,9 +368,7 @@ require("SolveGroundPassVelocity(" in play_pass_section and
         "EstimateGroundPassFlightTime(" in play_pass_section and
         "passFlightTime = EstimateGroundPassFlightTime(" in play_pass_section and
         "passStrikeQuality, decision.Action" in play_pass_section and
-        "desiredArrivalSpeed, 20f" in play_pass_section and
-        "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
-        "distance, strikeQuality, action" in pass_aim_helper,
+        "desiredArrivalSpeed, 20f" in play_pass_section,
         "ground passes and receiver prediction share the action-specific faster arrival profile and exact drag/rolling-resistance timing")
 
 contact_distance = source.split(
@@ -575,7 +573,10 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
         "receiver.AccelerationRating" in pass_aim_helper and
         "Vector3.MoveTowards(" in pass_aim_helper and
-        "kickContactDelay + flightTime" in pass_aim_helper,
+        "kickContactDelay + flightTime" in pass_aim_helper and
+        "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
+        "distance, strikeQuality, action" in pass_aim_helper and
+        "targetDistance, arrivalSpeed, 20f" in pass_aim_helper,
         "receiver lead uses the same drag-aware ball flight time plus the receiver's acceleration")
 predictor_call = pass_block.index("PredictPassReceiverTarget(")
 prepare_call = pass_block.index("passer.PrepareForKick(")
