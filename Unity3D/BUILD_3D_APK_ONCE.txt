@@ -143,3 +143,5 @@ Retry camera build after correcting the validator's lowercase camera transform m
 2026-12-24: Update the ground-pass CI assertion to validate the new shared analytical rolling-resistance/quadratic-drag flight-time integral rather than the removed average-speed estimate. Gameplay source remains unchanged. One controlled Android APK build only.
 
 2026-12-24: Remove the 2.5% launch-speed fudge from both the ground-pass solver and its analytical flight-time predictor. The fudge caused the predictor to calculate a longer travel distance than the physical pass target, especially on short passes. Extend the analytic flight-time ceiling to five seconds for long switches. Replace average-speed CI timing with numerical integration of the same quadratic-drag/rolling-resistance equations; verify distance and arrival speed at 3-30m. One controlled Android APK build only.
+
+2026-12-24: Remove a nested duplicate local declaration of contactNormal in UpdateKickAnimation; reuse the already calculated kick contact normal. This prevents a C# local-variable shadowing compile error. One controlled Android APK build only.

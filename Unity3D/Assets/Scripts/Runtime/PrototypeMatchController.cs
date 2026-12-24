@@ -11169,8 +11169,6 @@ namespace TacticForge.Unity3D
                 // back surface rather than passing through the sphere centre.
                 Vector3 actualToeContact = GetKickBallContactPosition(
                     activeKickFoot, activeKickStyle);
-                Vector3 contactNormal = KickContactNormal(
-                    activeKickFoot, activeKickStyle);
                 Vector3 expectedToeContact = kickBallWorldPosition -
                     contactNormal * KickBallContactRadius;
                 kickContactPositionError = Vector3.Distance(
