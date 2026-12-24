@@ -1994,4 +1994,88 @@ require("int frontStart = vertices.Count" in double_sided_quad and
 
 
 
+# 15. Dribbling is driven by animated boot contact, not a timer-based ball nudge.
+dribble_controller = source.split(
+    "private void UpdatePhysicalDribbleTouches(", 1
+)[1].split("private void ApplyRollingSpin(", 1)[0]
+dribble_begin = source.split(
+    "private void BeginPhysicalDribble(", 1
+)[1].split("private void UpdatePhysicalDribbleTouches(", 1)[0]
+dribble_ball_point = source.split(
+    "private Vector3 BallPositionFor(", 1
+)[1].split("private PrototypeFootballerAgent FindNearestPlayer(", 1)[0]
+dribble_foot_picker = source.split(
+    "public PrototypeFootSide SelectDribbleFoot(", 1
+)[1].split("private Vector3 KickContactNormal(", 1)[0]
+dribble_agent_api = source.split(
+    "public bool BeginDribbleTouch(", 1
+)[1].split("public void ConfigureLimbAnimation(", 1)[0]
+dribble_animation = source.split(
+    "private void UpdateDribbleTouchAnimation(", 1
+)[1].split("private void UpdateKickAnimation(", 1)[0]
+
+require("carrier.BeginDribbleTouch(" in dribble_controller and
+        "carrier.TryConsumeDribbleTouchContact(" in dribble_controller and
+        "carrier.UpdateDribbleTouchBallTarget(ball.position)" in dribble_controller and
+        "carrier.DribbleTouchFailed" in dribble_controller and
+        "AddForceAtPosition(" in dribble_controller and
+        "impulse, actualBootContact, ForceMode.Impulse" in dribble_controller,
+        "dribble impulses are applied only after the active boot reaches the live ball")
+require("Mathf.Lerp(0.28f, 0.82f, pendingDribbleControlQuality)" in dribble_controller and
+        "Mathf.Lerp(0.60f, 1.85f" in dribble_controller and
+        "Mathf.Clamp(playerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
+        "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
+        "dribble touch speed follows player velocity with a small skill-scaled push instead of a high fixed minimum")
+require("GetGaitCycleProgress()" in dribble_ball_point and
+        "Mathf.Sin(phase) * 0.13f" in dribble_ball_point and
+        "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point,
+        "ball control point oscillates with the distance-driven player gait rather than wall-clock time")
+require("GetGaitCycleProgress()" in dribble_foot_picker and
+        "leftSwingAvailable" in dribble_foot_picker and
+        "rightSwingAvailable" in dribble_foot_picker and
+        "KickReachPenalty(" in dribble_foot_picker,
+        "dribble selects the reachable swing foot and avoids interrupting a planted support step")
+require("KickReachPenalty(" in dribble_agent_api and
+        "selectedFootCanSwing" in dribble_agent_api and
+        "dribbleTouchSupportLocked" in dribble_agent_api and
+        "TryConsumeDribbleTouchContact(" in dribble_agent_api and
+        "CancelDribbleTouch()" in dribble_agent_api,
+        "dribble touch state validates leg reach, preserves the planted support foot and exposes one-shot contact")
+require("backswingLocal" in dribble_animation and
+        "followThroughLocal" in dribble_animation and
+        "SolveTwoBoneLeg(" in dribble_animation and
+        "GetKickBallContactPosition(" in dribble_animation and
+        "contactError <= 0.22f" in dribble_animation and
+        "dribbleTouchFailed = true" in dribble_animation,
+        "the swing leg animates preparation/contact/follow-through and reports a missed physical touch")
+require("UpdateDribbleTouchAnimation(deltaTime);" in source and
+        "UpdateFirstTouchAnimation(deltaTime);" in source and
+        source.index("UpdateFirstTouchAnimation(deltaTime);") <
+            source.index("UpdateDribbleTouchAnimation(deltaTime);") <
+            source.index("// Arms are driven by the same distance phase as the feet"),
+        "dribble IK is applied after gait and first-touch posing so it owns the final foot contact pose")
+require("CancelDribbleTouch();" in source.split(
+    "public bool BeginKick(", 1
+)[1].split("public void CancelKick(", 1)[0] and
+        "CancelDribbleTouch();" in source.split(
+            "public void BeginChallengeAction(", 1
+        )[1].split("public void UpdateChallengeBallTarget(", 1)[0] and
+        "CancelDribbleTouch();" in source.split(
+            "public void BeginAerialAction(", 1
+        )[1].split("public void CancelAerialAction(", 1)[0],
+        "kick, challenge and aerial actions pre-empt dribble IK cleanly")
+
+def dribble_target_speed(player_speed: float, control: float) -> float:
+    forward_tap = 0.28 + (0.82 - 0.28) * control
+    lateral_tap = 0.095 * control
+    candidate = (0.92 * player_speed + forward_tap) ** 2 + lateral_tap ** 2
+    max_speed = min(8.4, max(1.8, player_speed + 0.75 + 0.60 * control))
+    return min(candidate ** 0.5, max_speed)
+
+assert 0.25 < dribble_target_speed(0.0, 0.5) < 1.0
+assert dribble_target_speed(2.0, 0.8) < 4.0
+assert dribble_target_speed(6.0, 0.9) < 8.0
+print("PASS: gait-synchronised dribble touches use measured two-bone boot contact and controlled ball-speed targets")
+
+
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
