@@ -867,7 +867,7 @@ namespace TacticForge.Unity3D
                 ((rollingDeceleration + quadraticDrag * arrivalSpeed * arrivalSpeed) *
                     Mathf.Exp(exponent) - rollingDeceleration) /
                 Mathf.Max(quadraticDrag, 0.0001f);
-            float launchSpeed = Mathf.Sqrt(Mathf.Max(0f, launchSpeedSquared)) * 1.025f;
+            float launchSpeed = Mathf.Sqrt(Mathf.Max(0f, launchSpeedSquared));
             launchSpeed = Mathf.Clamp(launchSpeed, 3.5f, maximumLaunchSpeed);
 
             return displacement.normalized * launchSpeed;
@@ -891,7 +891,7 @@ namespace TacticForge.Unity3D
                 ((rollingDeceleration + quadraticDrag * arrivalSpeed * arrivalSpeed) *
                     Mathf.Exp(exponent) - rollingDeceleration) /
                 Mathf.Max(quadraticDrag, 0.0001f);
-            float launchSpeed = Mathf.Sqrt(Mathf.Max(0f, launchSpeedSquared)) * 1.025f;
+            float launchSpeed = Mathf.Sqrt(Mathf.Max(0f, launchSpeedSquared));
             launchSpeed = Mathf.Clamp(launchSpeed, 3.5f, maximumLaunchSpeed);
 
             // Exact time integral for dv/dt = -(rollingDeceleration + k*v^2).
@@ -902,7 +902,7 @@ namespace TacticForge.Unity3D
             float flightTime = (
                 Mathf.Atan(launchSpeed * root) -
                 Mathf.Atan(arrivalSpeed * root)) / timeScale;
-            return Mathf.Clamp(flightTime, 0.08f, 3.0f);
+            return Mathf.Clamp(flightTime, 0.08f, 5.0f);
         }
 
         private float CalculateGroundPassArrivalSpeed(

@@ -484,7 +484,17 @@ def estimated_ground_launch_speed(distance: float, arrival_speed: float) -> floa
     exponent = min(2.4, max(0.0, 2.0 * drag * distance))
     launch_squared = ((rolling + drag * arrival_speed * arrival_speed) *
                       math.exp(exponent) - rolling) / drag
-    return math.sqrt(max(0.0, launch_squared)) * 1.025
+    return math.sqrt(max(0.0, launch_squared))
+
+def estimated_ground_flight_time(distance: float, arrival_speed: float) -> float:
+    drag = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
+    rolling = 0.22
+    launch_speed = estimated_ground_launch_speed(distance, arrival_speed)
+    root = math.sqrt(drag / rolling)
+    time_scale = math.sqrt(rolling * drag)
+    return max(0.08, min(5.0,
+        (math.atan(launch_speed * root) -
+         math.atan(arrival_speed * root)) / time_scale))
 
 short_ground_speed = estimated_ground_launch_speed(5.0, 6.0)
 medium_ground_speed = estimated_ground_launch_speed(15.0, 6.0)
@@ -493,8 +503,7 @@ require(5.0 < short_ground_speed < medium_ground_speed < long_ground_speed < 14.
         "calibrated ground-pass launch speed rises with distance without fixed-speed short-pass overhits")
 def simulate_ground_pass(distance: float, desired_arrival_speed: float = 6.0):
     launch_speed = estimated_ground_launch_speed(distance, desired_arrival_speed)
-    flight_time = distance / max(
-        2.5, (launch_speed + desired_arrival_speed) * 0.5)
+    flight_time = estimated_ground_flight_time(distance, desired_arrival_speed)
     position = 0.0
     speed = launch_speed
     elapsed = 0.0
@@ -511,10 +520,12 @@ def simulate_ground_pass(distance: float, desired_arrival_speed: float = 6.0):
 
 for pass_distance in (3.0, 5.0, 8.0, 15.0, 25.0, 30.0):
     launch_speed, flight_time, travelled, arrival_speed = simulate_ground_pass(pass_distance)
-    require(abs(travelled - pass_distance) <= 0.45 and
-            abs(arrival_speed - 6.0) <= 0.50,
-            "ground-pass drag simulation reaches its receiving zone at " +
+    require(abs(travelled - pass_distance) <= 0.08 and
+            abs(arrival_speed - 6.0) <= 0.05,
+            "analytical ground-pass flight time reaches the exact receiving distance at " +
             str(int(pass_distance)) + "m")
+require(estimated_ground_flight_time(30.0, 6.0) > 3.5,
+        "long ground passes retain their full drag-aware flight time instead of a three-second clamp")
 
 # Pass aim is recalculated at the actual boot-contact frame.
 pass_aim_helper = source.split("private Vector3 PredictPassReceiverTarget(", 1)[1].split(
