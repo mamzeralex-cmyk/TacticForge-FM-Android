@@ -88,14 +88,14 @@ require(">= halfWidth + BallRadius - 0.002f" in out_of_play and
 
 require("private void ApplyUniformPlayerVisualScale()" in source and
         "referencePlayer.GetProjectedHeightPixels(broadcastCameraComponent)" in source and
-        "Screen.height) *" in source and
-        "TargetPlayerHeightScreenFraction" in source and
+        "float targetPlayerHeightPixels = PrototypeFootballerAgent.TargetPlayerHeightPixels;" in source and
+        "Mathf.Abs(calibratedPlayerHeightPixels - targetPlayerHeightPixels) > 0.75f" in source and
         "player.SetVisualScale(uniformScale);" in source and
         "replacement.SetVisualScale(sharedPlayerVisualScale);" in source and
         "UpdateScreenSpaceVisualScale" not in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
-        "all starters and substitutes share one screen-relative kickoff scale; per-player resizing is removed")
+        "all starters and substitutes share one verified 40px kickoff scale; per-player resizing is removed")
 require("private const float BroadcastCameraBaseX = 158f;" in source and
         "private const float BroadcastCameraBaseY = 96f;" in source and
         "private const float BroadcastCameraLookAheadMeters = 13f;" in source and
@@ -108,9 +108,9 @@ require("private const float BroadcastCameraBaseX = 158f;" in source and
         "private const float BroadcastCameraZoomOutGoalDistance = 56f;" in source and
         "private const float BroadcastCameraTightHorizontalFov = 44f;" in source and
         "private const float BroadcastCameraWideHorizontalFov = 49f;" in source and
-        "TargetPlayerHeightScreenFraction = 0.060f" in source and
+        "TargetPlayerHeightPixels = 40f" in source and
         "MinimumReadablePlayerHeightScreenFraction = 0.050f" in source,
-        "lower diagonal TV camera has a smooth attack zoom, active-goal framing and larger screen-calibrated players")
+        "TV camera profile is preserved and player calibration targets exactly 40 rendered pixels")
 
 # TV broadcast camera projection tests.
 # The camera remains wide while play is far from the attacking goal, then tightens
