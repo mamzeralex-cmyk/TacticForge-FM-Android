@@ -1305,11 +1305,12 @@ require("if (kickActive || controlledFallActive || goalkeeperDiveActive)" in tur
 
 # The support-knee bend hint must rotate with the footballer, not remain fixed to world +Z.
 require("Vector3 kneeForward = visualRoot != null" in source and
-        "visualRoot.forward : Vector3.forward" in source and
+        "visualRoot.InverseTransformDirection(visualRoot.forward)" in source and
         "Vector3 kneeRight = visualRoot != null" in source and
-        "visualRoot.right : Vector3.right" in source and
-        "Vector3.ProjectOnPlane(kneeForward, targetDirection)" in source,
-        "knee bend plane follows player facing through backward, diagonal and 180-degree turns")
+        "visualRoot.InverseTransformDirection(visualRoot.right)" in source and
+        "Vector3.ProjectOnPlane(" in source and
+        "kneeForward, targetDirection" in source,
+        "knee IK hint is expressed in the same model-local coordinate frame as the ankle target and follows player facing")
 
 def predicted_touchdown_offset(speed: float, acceleration: float,
                                contact_time: float, maximum: float = 0.55) -> float:
