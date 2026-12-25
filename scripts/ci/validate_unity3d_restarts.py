@@ -691,7 +691,12 @@ require("SelectKickFoot(\n                ballWorldPosition, PrototypeKickStyle.
         "Vector3.Cross(Vector3.up, desiredForward)" in kick_contact_geometry and
         "InsideFootContactBlend" in kick_contact_geometry and
         "OutsideFootContactBlend" in kick_contact_geometry and
-        "KickBallContactRadius / visualScale" in kick_contact_geometry,
+        "KickBallContactRadius / visualScale" in kick_contact_geometry and
+        "Vector3 hipOffsetWorld = hip.position - visualRoot.position" in kick_contact_geometry and
+        "Vector3.Dot(hipOffsetWorld, desiredRight)" in kick_contact_geometry and
+        "Vector3.Dot(hipOffsetWorld, desiredForward)" in kick_contact_geometry and
+        "- hipLocalInDesiredFrame" in kick_contact_geometry and
+        "- hip.localPosition" not in kick_contact_geometry,
         "kick foot selection predicts the exact style-specific ankle contact point in the commanded body frame")
 kick_reach_guard = source.split(
     "private bool IsKickContactReachable(", 1
@@ -1736,7 +1741,9 @@ require("passFootQuality" in pass_execution and
         "SolveGroundPassVelocity(" in pass_execution and
         "SolveBallLaunchVelocity(" in pass_execution and
         "if (!passKickStarted || !passer.KickContactTriggered)" in pass_execution and
-        "PASS CONTACT MISSED — KEEP POSSESSION" in pass_execution,
+        "PASS KICK NOT STARTED — KEEP BALL" in pass_execution and
+        "PASS FOOT CONTACT MISSED — KEEP BALL" in pass_execution and
+        "animated boot contact timed out" in pass_execution,
         "passes use contact-specific foot style, measured planting/contact and drag-consistent flight timing")
 
 # 7. Animation is tied to the physical events rather than decorative triggers.
