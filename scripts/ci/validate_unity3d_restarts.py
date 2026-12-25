@@ -1445,8 +1445,11 @@ require("PrototypeFirstTouchIntent.Shield" in first_touch_controller and
 require("physicalContactTolerance" in first_touch_controller and
         "contactDistance > physicalContactTolerance" in first_touch_controller and
         "ballBody.AddForceAtPosition(" in first_touch_controller and
-        "receiver.BeginFirstTouch(" in first_touch_controller,
-        "possession/impulse is granted only after measured contact at the selected body surface")
+        "receiver.BeginFirstTouch(" in first_touch_controller and
+        "ballCarrierDribbleActive =\n                receiveSurface ==" in first_touch_controller and
+        "PrototypeReceiveSurface.OutsideFoot" in first_touch_controller and
+        "nextBallTouchTime = Time.time + 0.12f" in first_touch_controller,
+        "measured first foot contact transitions to live rolling close control; aerial cushions stay separate")
 require("firstTouchAnimationSurface" in first_touch_animation and
         "PrototypeReceiveSurface.OutsideFoot" in first_touch_animation and
         "PrototypeReceiveSurface.Thigh" in first_touch_animation and
@@ -2312,7 +2315,7 @@ require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "Mathf.Lerp(1f, 0.70f, pendingDribblePressure)" in dribble_controller and
         "Mathf.Lerp(1f, 0.58f, pendingDribblePressure)" in dribble_controller and
         "pendingDribbleEscapeDirection" in dribble_controller and
-        "contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
+        "contactPlayerSpeed + Mathf.Lerp(0.55f, 1.05f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
         "ballOnInsideFootSide" in dribble_controller and
         "ballAheadForInstep" in dribble_controller and
@@ -2320,9 +2323,10 @@ require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "PrototypeKickStyle.OutsideFootTouch" in dribble_controller and
         "PrototypeKickStyle.DrivenInstep" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
-        "dribble touch speed follows player velocity with a small skill-scaled push instead of a high fixed minimum")
+        "dribble touch speed follows player velocity with smaller controlled pushes under a pressure-aware cap")
 require("GetGaitCycleProgress()" in dribble_ball_point and
-        "Mathf.Sin(phase) * 0.13f" in dribble_ball_point and
+        "Mathf.Lerp(0.38f, 0.62f, speedBlend)" in dribble_ball_point and
+        "Mathf.Lerp(0.045f, 0.075f, speedBlend)" in dribble_ball_point and
         "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point and
         "ballCarrierDribbleStartedAt" not in source and
         "GetDesiredMovementDirection()" in source and
@@ -2334,7 +2338,7 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "Mathf.InverseLerp(30f, 100f, turnAngle)" in dribble_controller and
         "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
         "Mathf.Lerp(0.58f, 0.72f, sharpTurnBlend)" in dribble_controller,
-        "ball control point follows gait and tightens its lead when a defender closes")
+        "ball control lane stays inside boot reach with shorter speed-scaled lead and reduced lateral sway")
 require("gaitCycleProgress" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
         "rightSwingAvailable" in dribble_foot_picker and
@@ -2343,8 +2347,10 @@ require("gaitCycleProgress" in dribble_foot_picker and
         "KickReachPenalty(" in dribble_foot_picker and
         "hasSuccessfulDribbleFoot" in dribble_foot_picker and
         "lastSuccessfulDribbleFoot == PrototypeFootSide.Left" in dribble_foot_picker and
-        "return alternatingFootAvailable;" in dribble_foot_picker,
-        "dribble alternates the last successful boot and waits when the opposite foot is planted or unreachable")
+        "if (alternatingFootAvailable)" in dribble_foot_picker and
+        "lastSuccessfulDribbleTouchTime >= 0.26f" in dribble_foot_picker and
+        "selectedFoot = lastSuccessfulDribbleFoot;" in dribble_foot_picker,
+        "dribble alternates boots when possible but uses a timed same-foot recovery rather than letting the ball escape")
 require("KickReachPenalty(" in dribble_agent_api and
         "dribbleTouchDesiredDirection" in dribble_agent_api and
         "selectedFootCanSwing" in dribble_agent_api and
@@ -2357,9 +2363,12 @@ require("KickReachPenalty(" in dribble_agent_api and
         "dribble touch state validates leg reach, preserves the planted support foot and exposes one-shot contact")
 require("hasSuccessfulDribbleFoot" in agent_source and
         "lastSuccessfulDribbleFoot" in agent_source and
+        "lastSuccessfulDribbleTouchTime" in agent_source and
+        "lastSuccessfulDribbleTouchTime = Time.time;" in agent_source and
         "public void RegisterSuccessfulDribbleTouch(" in agent_source and
-        "hasSuccessfulDribbleFoot = false;" in source,
-        "successful touch history is stored per footballer and resets on teleport")
+        "hasSuccessfulDribbleFoot = false;" in source and
+        "lastSuccessfulDribbleTouchTime = 0f;" in source,
+        "successful touch history is timestamped per footballer and resets on teleport")
 
 require("backswingLocal" in dribble_animation and
         "followThroughLocal" in dribble_animation and
@@ -2432,6 +2441,37 @@ print("PASS: gait-synchronised dribble uses measured boot contact, tighter press
 
 
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
+
+
+# 15a. Ball rendering and contact animation remain independent of player screen compensation.
+ball_visual_setup = source.split(
+    "private void BuildBall()", 1
+)[1].split("private void BuildFootballPanelMesh(", 1)[0]
+ball_visual_validation = source.split(
+    "private void ValidateBallVisualPhysicsSeparation()", 1
+)[1].split("private void ValidateBallPhysicsConfiguration()", 1)[0]
+far_scale_update = source.split(
+    "private void UpdateTeamFarPlayerVisualReadabilityScale(", 1
+)[1].split("private static void SelectScaleReference(", 1)[0]
+require("private float ballVisualDiameter = BallRadius * 2f;" in source and
+        "ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;" in ball_visual_setup and
+        "Mathf.Abs(ballVisualDiameter - BallRadius * 2f)" in ball_visual_validation and
+        "UpdateBallVisualScale" not in source and
+        "nextBallVisualScaleUpdate" not in source and
+        "BallVisualPlayerHeightRatio" not in source,
+        "visible football keeps a fixed regulation-size world diameter and never scales with the nearest player")
+require("player.HasActiveBallContactAnimation" in far_scale_update and
+        "public bool HasActiveBallContactAnimation" in agent_source and
+        "public bool IsFirstTouchAnimationActive" in agent_source and
+        "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller,
+        "player display compensation pauses during live ball-contact poses so foot IK targets stay stable")
+require("maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl)" in dribble_controller and
+        "ballToTouchDistance > 0.92f" in dribble_controller and
+        "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller and
+        "carrier.CurrentVelocity * 0.88f + forward * 0.24f" in dribble_begin and
+        "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
+        "live dribble keeps the ball closer, starts touches sooner and avoids a strong first push")
+print("PASS: fixed-size ball rendering, stable contact IK, live first touch and compact close-control envelope")
 
 
 # 16. Airborne football aerodynamics share one speed/spin-dependent model
