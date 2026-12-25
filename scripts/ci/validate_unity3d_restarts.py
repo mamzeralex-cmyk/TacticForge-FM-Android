@@ -414,7 +414,7 @@ require("GetReceiveSurfaceContactPosition(" in contact_distance and
         "PrototypeReceiveSurface.Chest" in contact_distance and
         "PrototypeReceiveSurface.Head" in contact_distance,
         "receiver control distance uses the exact selected foot or body contact surface")
-receive_foot_helper = agent_source.split(
+receive_foot_helper = source.split(
     "public PrototypeFootSide SelectReceiveFoot(", 1
 )[1].split("public Vector3 GetFootBallContactPosition(", 1)[0]
 require("GetReceiveSurfaceContactPosition(" in receive_foot_helper and
