@@ -335,6 +335,7 @@ namespace TacticForge.Unity3D
         private GUIStyle hudSpeedSelectedButtonStyle;
         private string startupError;
         private float nextPlayerVisibilityCheck;
+        private float nextFarPlayerVisualScaleUpdate;
         private int lastPlayerVisibilityCount = -1;
         private int lastPlayerOverlapPairs = -1;
         private int lastPlayersFullyOnScreen = -1;
@@ -1881,6 +1882,8 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
+            UpdateFarPlayerVisualReadabilityScale();
+
             // Half-time is a short real-time intermission. Unity's scaled gameplay,
             // physics and coroutines stay frozen; only this countdown uses unscaled time.
             if (matchPeriod == MatchPeriod.HalfTime)
@@ -3430,10 +3433,10 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(0.22f, 0.109f, 0.111f, 0f));
             MakeLoftPart("Sock and lower leg", "Left Lower Leg", new Vector3(0f, -0.10f, 0f),
                 sockMaterial, leftKnee, 14,
-                new BodyProfileRing(-0.28f, 0.056f, 0.068f, 0f),
-                new BodyProfileRing(-0.12f, 0.068f, 0.076f, 0f),
-                new BodyProfileRing(0.08f, 0.080f, 0.083f, 0f),
-                new BodyProfileRing(0.22f, 0.084f, 0.087f, 0f));
+                new BodyProfileRing(-0.28f, 0.060f, 0.070f, 0f),
+                new BodyProfileRing(-0.12f, 0.073f, 0.080f, 0f),
+                new BodyProfileRing(0.08f, 0.086f, 0.088f, 0f),
+                new BodyProfileRing(0.22f, 0.090f, 0.092f, 0f));
             BuildFootballBootAndSockBands(leftKnee, leftAnkle, "Left", bootMaterial);
 
 
@@ -3445,10 +3448,10 @@ namespace TacticForge.Unity3D
                 new BodyProfileRing(0.22f, 0.109f, 0.111f, 0f));
             MakeLoftPart("Sock and lower leg", "Right Lower Leg", new Vector3(0f, -0.10f, 0f),
                 sockMaterial, rightKnee, 14,
-                new BodyProfileRing(-0.28f, 0.056f, 0.068f, 0f),
-                new BodyProfileRing(-0.12f, 0.068f, 0.076f, 0f),
-                new BodyProfileRing(0.08f, 0.080f, 0.083f, 0f),
-                new BodyProfileRing(0.22f, 0.084f, 0.087f, 0f));
+                new BodyProfileRing(-0.28f, 0.060f, 0.070f, 0f),
+                new BodyProfileRing(-0.12f, 0.073f, 0.080f, 0f),
+                new BodyProfileRing(0.08f, 0.086f, 0.088f, 0f),
+                new BodyProfileRing(0.22f, 0.090f, 0.092f, 0f));
             BuildFootballBootAndSockBands(rightKnee, rightAnkle, "Right", bootMaterial);
             BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle);
 
@@ -3868,7 +3871,7 @@ namespace TacticForge.Unity3D
                 float y = band == 0 ? 0.075f : 0.115f;
                 GameObject stripe = MakePrimitive(
                     PrimitiveType.Cylinder, side + " Sock White Stripe " + band,
-                    Vector3.zero, new Vector3(0.145f, 0.009f, 0.145f),
+                    Vector3.zero, new Vector3(0.148f, 0.013f, 0.148f),
                     lineMaterial, kneePivot);
                 stripe.transform.localPosition = new Vector3(0f, y, 0f);
             }
@@ -4976,6 +4979,8 @@ namespace TacticForge.Unity3D
             // The supplied landscape gameplay capture is 1280x590. A 44px
             // player in that capture is 7.46% of its height. Use a screen fraction
             // so native Android render resolutions and downscaled recordings agree.
+            // This establishes one shared baseline; a separate visual-only pass below
+            // gently compensates distant silhouettes without scaling physics roots.
             float targetPlayerHeightPixels = Mathf.Max(1f, Screen.height) *
                 PrototypeFootballerAgent.TargetPlayerHeightScreenFraction;
             sharedPlayerVisualScale = Mathf.Clamp(
@@ -4999,14 +5004,72 @@ namespace TacticForge.Unity3D
                     "The 44px player visual target was not reached; calibrated height=" +
                     calibratedPlayerHeightPixels.ToString("F1") + "px.");
 
-            Debug.Log("[TF3D][SCALE] One shared visual scale=" +
-                sharedPlayerVisualScale.ToString("F3") + " applied once to " + scaledPlayers +
+            Debug.Log("[TF3D][SCALE] Shared baseline visual scale=" +
+                sharedPlayerVisualScale.ToString("F3") + " applied to " + scaledPlayers +
                 " players; reference=" + (referencePlayer.IsHome ? "HOME" : "AWAY") +
                 "#" + referencePlayer.ShirtNumber.ToString("00") +
-                ", unscaled reference height=" + referencePixelHeight.ToString("F1") +
-                "px, calibrated height=" + calibratedPlayerHeightPixels.ToString("F1") +
+                ", calibrated height=" + calibratedPlayerHeightPixels.ToString("F1") +
                 "px, target=" + targetPlayerHeightPixels.ToString("0") +
-                "px. Runtime per-player scaling is disabled.");
+                "px. Far-player visual-only compensation is capped at +40%; " +
+                "Rigidbody and CapsuleCollider dimensions remain unchanged.");
+        }
+
+        private void UpdateFarPlayerVisualReadabilityScale()
+        {
+            if (broadcastCameraComponent == null || sharedPlayerVisualScale <= 0f ||
+                Time.unscaledTime < nextFarPlayerVisualScaleUpdate)
+                return;
+
+            nextFarPlayerVisualScaleUpdate = Time.unscaledTime + 0.10f;
+            float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.054f;
+            UpdateTeamFarPlayerVisualReadabilityScale(homeTeam, targetHeightPixels);
+            UpdateTeamFarPlayerVisualReadabilityScale(awayTeam, targetHeightPixels);
+        }
+
+        private void UpdateTeamFarPlayerVisualReadabilityScale(
+            List<PrototypeFootballerAgent> team, float targetHeightPixels)
+        {
+            if (team == null)
+                return;
+
+            for (int i = 0; i < team.Count; i++)
+            {
+                PrototypeFootballerAgent player = team[i];
+                if (player == null || !player.HasVisualModel)
+                    continue;
+
+                float desiredScale = sharedPlayerVisualScale;
+                Vector3 viewportCenter = broadcastCameraComponent.WorldToViewportPoint(
+                    player.transform.position + Vector3.up);
+                bool relevantOnScreen = viewportCenter.z > broadcastCameraComponent.nearClipPlane &&
+                    viewportCenter.x >= -0.10f && viewportCenter.x <= 1.10f &&
+                    viewportCenter.y >= -0.10f && viewportCenter.y <= 1.10f;
+
+                if (relevantOnScreen)
+                {
+                    float currentVisualScale = Mathf.Max(0.001f, player.VisualScale);
+                    float currentProjectedHeight =
+                        player.GetProjectedHeightPixels(broadcastCameraComponent);
+                    float baselineProjectedHeight = currentProjectedHeight *
+                        sharedPlayerVisualScale / currentVisualScale;
+
+                    if (baselineProjectedHeight > 0.1f &&
+                        baselineProjectedHeight < targetHeightPixels)
+                    {
+                        float compensation = Mathf.Clamp(
+                            targetHeightPixels / baselineProjectedHeight,
+                            1f, 1.40f);
+                        desiredScale = Mathf.Min(
+                            PrototypeFootballerAgent.MaxPlayerVisualScale,
+                            sharedPlayerVisualScale * compensation);
+                    }
+                }
+
+                float smoothedScale = Mathf.Lerp(
+                    player.VisualScale, desiredScale, 0.32f);
+                if (Mathf.Abs(smoothedScale - player.VisualScale) > 0.002f)
+                    player.SetVisualScale(smoothedScale);
+            }
         }
 
         private static void SelectScaleReference(
