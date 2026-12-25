@@ -607,6 +607,18 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "kickContactDelay + flightTime" in pass_aim_helper and
         "targetDistance, action, strikeQuality" in pass_aim_helper,
         "receiver lead uses the same action-specific flight time plus the receiver's acceleration")
+require("5.2f : 3.0f" in pass_aim_helper and
+        "tacticalOffset * 0.34f" in pass_aim_helper,
+        "standard passes use a tighter run-ahead envelope while through balls retain a larger lane lead")
+pass_receive_target = source.split(
+    "private Vector3 BuildPassReceiveBallTarget(", 1
+)[1].split("private IEnumerator PlayNextPass()", 1)[0]
+require("receiver.FacingDirection" in pass_receive_target and
+        "receiver.PreferredFoot" in pass_receive_target and
+        "PassReceiveForwardOffset" in pass_receive_target and
+        "PassReceiveFootSideOffset" in pass_receive_target and
+        "Vector3 endPosition = BuildPassReceiveBallTarget(receiver, receiverTarget);" in play_pass_section,
+        "pass flight ends in front of the receiver's selected boot rather than at the body root")
 require("PredictPassReceiverTarget(" in pass_block and
         pass_block.count("receiverTarget = PredictPassReceiverTarget(") == 2,
         "pass target is predicted before the swing and refreshed after physical contact")
@@ -1451,6 +1463,9 @@ require("physicalContactTolerance" in first_touch_controller and
         "receiver.RegisterSuccessfulDribbleTouch(touchFoot);" in first_touch_controller and
         "nextBallTouchTime = Time.time + 0.12f" in first_touch_controller,
         "measured first foot contact transitions to live rolling close control; aerial cushions stay separate")
+require("firstTouchUntil = Time.time + Mathf.Lerp(0.34f, 0.20f, quality);" in first_touch_controller and
+        "firstTouchAnimationDuration = Mathf.Lerp(0.34f, 0.20f," in agent_source,
+        "dynamic ball control window lasts exactly as long as the visible first-touch cushion animation")
 require("firstTouchAnimationSurface" in first_touch_animation and
         "PrototypeReceiveSurface.OutsideFoot" in first_touch_animation and
         "PrototypeReceiveSurface.Thigh" in first_touch_animation and
