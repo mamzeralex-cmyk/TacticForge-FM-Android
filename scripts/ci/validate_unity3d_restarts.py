@@ -410,9 +410,8 @@ contact_range = source.split(
 require("GetReceiveSurfaceContactPosition(" in contact_distance and
         "receiver.SelectGroundReceiveSurface(" in contact_distance and
         "ReceiveSurfaceForBallHeight(ballPosition.y)" in contact_distance and
-        "PrototypeReceiveSurface.Thigh" in contact_distance and
-        "PrototypeReceiveSurface.Chest" in contact_distance and
-        "PrototypeReceiveSurface.Head" in contact_distance,
+        "Vector3 bodyContact = receiver.GetReceiveSurfaceContactPosition(" in contact_distance and
+        "PrototypeFootSide.Right" in contact_distance,
         "receiver control distance uses the same nearest inside/outside boot or aerial body contact surface")
 receive_foot_helper = source.split(
     "public PrototypeFootSide SelectReceiveFoot(", 1
