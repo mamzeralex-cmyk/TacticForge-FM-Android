@@ -245,3 +245,4 @@ Re-run the Unity Android validator/build after updating the early anatomy guard 
 2026-12-25: Correct false pass-foot reach failures: project hip offset into commanded facing frame before IK reach selection; distinguish kick-start rejection from animated boot-contact timeout in match HUD/logs. Keep all prior ball handling fixes. Run CI checks and one controlled Unity Android APK build.
 2026-12-25: Narrow kick-contact CI assertion to GetKickContactAnkleTargetLocal only; exclude the separate dribble contact helper.
 2026-12-25: Make kick-contact frame assertion tolerate normal C# line wrapping while still rejecting hip.localPosition subtraction.
+2026-12-25: Project pass end-points from neutral foot pivots, reduce ordinary receive lead, and move standing kick pocket inside the measured ankle reach envelope.
