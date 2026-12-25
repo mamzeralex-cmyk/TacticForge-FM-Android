@@ -2167,18 +2167,24 @@ boot_builder = source.split(
 
 require("BuildFootballerFace(" in anatomical_visual and
         "BuildFootballerKitDetails(" in anatomical_visual and
-        "new BodyProfileRing(0.54f, 0.26f, 0.166f" in anatomical_visual and
-        "new BodyProfileRing(0.68f, 0.265f, 0.156f" in anatomical_visual and
+        "new BodyProfileRing(0.54f, 0.285f, 0.181f" in anatomical_visual and
+        "new BodyProfileRing(0.68f, 0.288f, 0.177f" in anatomical_visual and
+        "new BodyProfileRing(0.14f, 0.225f, 0.142f" in anatomical_visual and
         "new BodyProfileRing(-0.28f, 0.077f, 0.094f" in anatomical_visual and
         "new BodyProfileRing(-0.28f, 0.060f, 0.070f" in anatomical_visual and
         "new BodyProfileRing(0.22f, 0.090f, 0.092f" in anatomical_visual and
+        "new Vector3(-0.285f, 0.63f, 0f)" in anatomical_visual and
+        "new Vector3(0.285f, 0.63f, 0f)" in anatomical_visual and
+        "torsoMesh.bounds.size.x < 0.565f" in source and
+        "torsoMesh.bounds.size.y < 0.80f" in source and
+        "torsoMesh.bounds.size.z < 0.355f" in source and
         "new Color(0.18f, 0.12f, 0.43f)" in source and
         "kitShortsMaterial = MakePlayerMaterial(" in source and
         "homeSockMaterial = MakePlayerMaterial(" in source and
         "awaySockMaterial = MakePlayerMaterial(" in source and
         "MakePlayerMaterial(Color color, float smoothness)" in source and
         'material.SetFloat("_Smoothness", Mathf.Clamp01(smoothness))' in source,
-        "anatomical body proportions and team kit palettes remain intact with clearer calf/sock silhouettes")
+        "footballers use a wider, deeper upper torso, tapered abdomen, unchanged arm anchors and runtime mesh bounds, while kit palettes and leg silhouettes remain intact")
 require("Left Eye White" in face_builder and
         "Right Eye White" in face_builder and
         "Nose Bridge" in face_builder and
@@ -2455,13 +2461,16 @@ ball_visual_validation = source.split(
 far_scale_update = source.split(
     "private void UpdateTeamFarPlayerVisualReadabilityScale(", 1
 )[1].split("private static void SelectScaleReference(", 1)[0]
-require("private float ballVisualDiameter = BallRadius * 2f;" in source and
+require("private const float BallVisualDiameter = 0.275f;" in source and
+        "private float ballVisualDiameter = BallVisualDiameter;" in source and
         "ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;" in ball_visual_setup and
-        "Mathf.Abs(ballVisualDiameter - BallRadius * 2f)" in ball_visual_validation and
+        "Mathf.Abs(ballVisualDiameter - BallVisualDiameter)" in ball_visual_validation and
+        "Mathf.Abs(collider.radius - BallRadius)" in ball_visual_validation and
+        "BallRadius = 0.11f" in source and
         "UpdateBallVisualScale" not in source and
         "nextBallVisualScaleUpdate" not in source and
         "BallVisualPlayerHeightRatio" not in source,
-        "visible football keeps a fixed regulation-size world diameter and never scales with the nearest player")
+        "visible football renders 25% larger than the regulation 0.22m physics ball while collider and rolling/flight physics remain unchanged")
 require("player.HasActiveBallContactAnimation" in far_scale_update and
         "public bool HasActiveBallContactAnimation" in agent_source and
         "public bool IsFirstTouchAnimationActive" in agent_source and
@@ -2473,7 +2482,11 @@ require("maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl)" in dri
         "carrier.CurrentVelocity * 0.88f + forward * 0.24f" in dribble_begin and
         "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
         "live dribble keeps the ball closer, starts touches sooner and avoids a strong first push")
-print("PASS: fixed-size ball rendering, stable contact IK, live first touch and compact close-control envelope")
+visible_ball_diameter = 0.275
+physical_ball_diameter = 0.11 * 2.0
+require(abs(visible_ball_diameter / physical_ball_diameter - 1.25) < 0.0001,
+        "broadcast ball render is exactly 25% larger than the physical sphere")
+print("PASS: 25% larger visible ball, stable contact IK, live first touch and compact close-control envelope")
 
 
 # 16. Airborne football aerodynamics share one speed/spin-dependent model
