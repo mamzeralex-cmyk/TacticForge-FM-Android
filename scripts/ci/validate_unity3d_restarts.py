@@ -98,7 +98,7 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "UpdateScreenSpaceVisualScale" not in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
-        "all starters and substitutes share one verified 40px capture-equivalent kickoff scale; per-player resizing is removed")
+        "all starters and substitutes share one verified 44px capture-equivalent kickoff scale; per-player resizing is removed")
 require("private const float BroadcastCameraBaseX = 110f;" in source and
         "private const float BroadcastCameraBaseY = 28.2f;" in source and
         "private const float BroadcastCameraLookAheadMeters = 10f;" in source and
@@ -111,11 +111,12 @@ require("private const float BroadcastCameraBaseX = 110f;" in source and
         "private const float BroadcastCameraZoomOutGoalDistance = 56f;" in source and
         "private const float BroadcastCameraTightHorizontalFov = 22f;" in source and
         "private const float BroadcastCameraWideHorizontalFov = 26.2f;" in source and
-        "TargetPlayerHeightScreenFraction = 0.0678f" in source and
+        "TargetPlayerHeightScreenFraction = 0.0746f" in source and
+        "MaxPlayerVisualScale = 3.3f" in source and
         "MinimumReadablePlayerHeightScreenFraction = 0.050f" in source and
         "private const float PitchLength = 105f;" in source and
         "private const float PitchWidth = 68f;" in source,
-        "reference TV camera, 40px player calibration, and regulation pitch dimensions are present")
+        "reference TV camera, 44px player calibration, and regulation pitch dimensions are present")
 
 # TV broadcast camera projection tests.
 # The camera remains wide while play is far from the attacking goal, then tightens
@@ -2062,6 +2063,9 @@ boot_builder = source.split(
 
 require("BuildFootballerFace(" in anatomical_visual and
         "BuildFootballerKitDetails(" in anatomical_visual and
+        "new BodyProfileRing(0.54f, 0.26f, 0.166f" in anatomical_visual and
+        "new BodyProfileRing(0.68f, 0.265f, 0.156f" in anatomical_visual and
+        "new BodyProfileRing(-0.28f, 0.077f, 0.094f" in anatomical_visual and
         "new Color(0.18f, 0.12f, 0.43f)" in source and
         "kitShortsMaterial = MakePlayerMaterial(" in source and
         "homeSockMaterial = MakePlayerMaterial(" in source and
@@ -2193,6 +2197,9 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
+        "pendingDribblePressure" in dribble_controller and
+        "pressureTouchScale" in dribble_controller and
+        "pendingDribbleEscapeDirection" in dribble_controller and
         "contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
         "ballOnInsideFootSide" in dribble_controller and
@@ -2208,8 +2215,10 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "ballCarrierDribbleStartedAt" not in source and
         "GetDesiredMovementDirection()" in source and
         "carryIntent = carrier.GetDesiredMovementDirection()" in dribble_controller and
-        "nextControlPoint = carrier.transform.position" in dribble_controller,
-        "ball control point follows the gait while touch direction follows the tactical movement target")
+        "nextControlPoint = carrier.transform.position" in dribble_controller and
+        "controlLead = Mathf.Lerp(0.92f, 0.68f, tightControl)" in dribble_controller and
+        "lateralControl = Mathf.Lerp(0.11f, 0.08f, tightControl)" in dribble_controller,
+        "ball control point follows gait and tightens its lead when a defender closes")
 require("gaitCycleProgress" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
         "rightSwingAvailable" in dribble_foot_picker and
@@ -2218,6 +2227,7 @@ require("gaitCycleProgress" in dribble_foot_picker and
         "KickReachPenalty(" in dribble_foot_picker,
         "dribble selects the reachable swing foot and avoids interrupting a planted support step")
 require("KickReachPenalty(" in dribble_agent_api and
+        "dribbleTouchDesiredDirection" in dribble_agent_api and
         "selectedFootCanSwing" in dribble_agent_api and
         "dribbleTouchSupportLocked" in dribble_agent_api and
         "supportPhase < LegStanceFraction" in dribble_agent_api and
@@ -2236,6 +2246,7 @@ require("backswingLocal" in dribble_animation and
         "KickToeContactDistance = 0.13f" in agent_source and
         "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
         "supportLeanSign * 5.2f * supportLoad" in dribble_animation and
+        "turnLoad * supportLoad" in dribble_animation and
         "0.82f - 0.027f * supportLoad" in dribble_animation and
         "PrototypeKickStyle.OutsideFootTouch" in dribble_animation and
         "PrototypeKickStyle.DrivenInstep" in dribble_animation and
@@ -2269,17 +2280,20 @@ require("public void CancelKick()" in source and
         )[1].split("public void ConfigureLimbAnimation(", 1)[0],
         "kick cancellation API remains available after dribble animation integration")
 
-def dribble_target_speed(player_speed: float, control: float) -> float:
-    forward_tap = 0.28 + (0.82 - 0.28) * control
-    lateral_tap = 0.095 * control
+def dribble_target_speed(player_speed: float, control: float, pressure: float = 0.0) -> float:
+    pressure = clamp(pressure, 0.0, 1.0)
+    forward_tap = (0.28 + (0.82 - 0.28) * control) * (1.0 - 0.40 * pressure)
+    lateral_tap = 0.095 * control * (1.0 + 0.40 * pressure)
     candidate = (0.92 * player_speed + forward_tap) ** 2 + lateral_tap ** 2
-    max_speed = min(8.4, max(1.8, player_speed + 0.75 + 0.60 * control))
+    carry_boost = (0.75 + 0.60 * control) * (1.0 - 0.34 * pressure)
+    max_speed = min(8.4, max(1.6, player_speed + carry_boost))
     return min(candidate ** 0.5, max_speed)
 
 assert 0.25 < dribble_target_speed(0.0, 0.5) < 1.0
 assert dribble_target_speed(2.0, 0.8) < 4.0
 assert dribble_target_speed(6.0, 0.9) < 8.0
-print("PASS: gait-synchronised dribble touches use measured two-bone boot contact and controlled ball-speed targets")
+assert dribble_target_speed(2.0, 0.8, 1.0) < dribble_target_speed(2.0, 0.8, 0.0)
+print("PASS: gait-synchronised dribble uses measured boot contact, tighter pressure touches and controlled ball-speed targets")
 
 
 # Tackle contact regression guard uses the measured foot surface and tightened radius.
@@ -2402,6 +2416,15 @@ require("attackingGoalDepth <= 22.5f" in wide_delivery and
         "PrototypeFootballAction.Cross" in wide_delivery and
         "PredictedLaneRisk(" in wide_delivery,
         "wide final-third carriers prioritise a live onside box runner using the predicted delivery lane")
+
+require("float tightControl = 1f - Mathf.InverseLerp(2.4f, 6.2f, pressureDistance)" in dribble_controller and
+        "float maximumControlDistance = Mathf.Lerp(1.75f, 1.55f, tightControl)" in dribble_controller and
+        "float leftSpace = NearestOpponentDistance(" in dribble_controller and
+        "float rightSpace = NearestOpponentDistance(" in dribble_controller and
+        "tightControl < 0.24f" in dribble_controller and
+        "pendingDribblePressure * 0.32f" in dribble_controller and
+        "escapeDirection" in dribble_controller,
+        "close control reads nearby defenders, chooses the more open side, keeps instep pushes for open space and reduces ball impulse under pressure")
 
 require("if (nearByline)" in on_ball_decisions and
         "crossScore += 18f" in on_ball_decisions and
