@@ -11500,7 +11500,9 @@ namespace TacticForge.Unity3D
         private float kickStrikePower;
         private Vector3 kickBallWorldPosition;
         private Vector3 kickLastRootPosition;
+        private Vector3 kickSupportFootStartWorld;
         private Vector3 kickSupportFootWorld;
+        private bool kickSupportPlantInitialized;
         private Vector3 kickRestSwingAnkleLocal;
         private float kickContactPositionError;
         private float kickSupportFootError;
@@ -12262,8 +12264,6 @@ namespace TacticForge.Unity3D
                 ? leftLegPivot : rightLegPivot;
             Transform swingAnkle = foot == PrototypeFootSide.Left
                 ? leftAnklePivot : rightAnklePivot;
-            Transform supportHip = foot == PrototypeFootSide.Left
-                ? rightLegPivot : leftLegPivot;
             Transform supportAnkle = foot == PrototypeFootSide.Left
                 ? rightAnklePivot : leftAnklePivot;
 
@@ -12271,44 +12271,16 @@ namespace TacticForge.Unity3D
                 visualRoot.InverseTransformPoint(swingAnkle.position) -
                 swingHip.localPosition;
 
-            // Replant the support boot subtly toward the classic beside-the-ball
-            // position, but limit the correction so the knee never snaps or stretches.
+            // Keep the support boot planted during the body-alignment phase.
+            // Its beside-the-ball target is calculated only after the torso has
+            // completed its natural turn, then eased into place by the kick timeline.
             float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
-            float supportSide = foot == PrototypeFootSide.Left ? 1f : -1f;
-            float supportBackOffset = activeKickStyle == PrototypeKickStyle.InstepShot
-                ? 0.17f : activeKickStyle == PrototypeKickStyle.LoftedInstep
-                    ? 0.15f : activeKickStyle == PrototypeKickStyle.InsideFootPass
-                        ? 0.11f : 0.13f;
-            float supportLateralOffset = activeKickStyle == PrototypeKickStyle.InstepShot
-                ? 0.19f : activeKickStyle == PrototypeKickStyle.LoftedInstep
-                    ? 0.18f : activeKickStyle == PrototypeKickStyle.InsideFootPass
-                        ? 0.14f : 0.16f;
-            Vector3 desiredSupportPlant =
-                ballWorldPosition -
-                visualRoot.forward * (supportBackOffset * visualScale) +
-                visualRoot.right * (supportSide * supportLateralOffset * visualScale);
-            desiredSupportPlant.y = physicsBody != null
+            kickSupportFootStartWorld = supportAnkle.position;
+            kickSupportFootStartWorld.y = physicsBody != null
                 ? physicsBody.position.y + 0.035f
                 : transform.position.y + 0.035f;
-
-            Vector3 currentSupportPlant = supportAnkle.position;
-            currentSupportPlant.y = desiredSupportPlant.y;
-            kickSupportFootWorld = Vector3.MoveTowards(
-                currentSupportPlant, desiredSupportPlant, 0.12f * visualScale);
-
-            Vector3 supportTargetLocal =
-                visualRoot.InverseTransformPoint(kickSupportFootWorld) -
-                supportHip.localPosition;
-            float supportReach = supportTargetLocal.magnitude;
-            if (supportReach > KickMaximumLegReach)
-            {
-                // Project the anchor onto the two-bone leg's reachable sphere.
-                // This guarantees the IK target and the measured plant point agree.
-                supportTargetLocal =
-                    supportTargetLocal.normalized * KickMaximumLegReach;
-                kickSupportFootWorld = visualRoot.TransformPoint(
-                    supportHip.localPosition + supportTargetLocal);
-            }
+            kickSupportFootWorld = kickSupportFootStartWorld;
+            kickSupportPlantInitialized = false;
 
             kickContactPositionError = 0f;
             kickSupportFootError = 0f;
@@ -12467,6 +12439,7 @@ namespace TacticForge.Unity3D
         {
             kickActive = false;
             kickContactTriggered = false;
+            kickSupportPlantInitialized = false;
             leftFootPlanted = false;
             rightFootPlanted = false;
             leftPreviousFootPhase = -1f;
@@ -13659,8 +13632,27 @@ namespace TacticForge.Unity3D
             float normalizedTime = Mathf.Clamp01(kickElapsed / kickDuration);
             float backSwingEnd = kickContactFraction * 0.46f;
 
+            if (!kickSupportPlantInitialized && kickElapsed >= 0f)
+            {
+                // Calculate the plant against the final body heading, not the
+                // pre-turn heading captured when the kick was requested.
+                PrepareKickSupportPlant(supportHip, visualScale);
+                kickSupportPlantInitialized = true;
+            }
+
+            // The support boot glides into its beside-the-ball plant early in the
+            // backswing. It is fully settled before the striking foot reaches contact.
+            float supportPlantEndFraction = Mathf.Clamp(
+                kickContactFraction * 0.40f, 0.12f, 0.24f);
+            float supportPlantProgress = kickSupportPlantInitialized
+                ? Mathf.SmoothStep(0f, 1f,
+                    Mathf.Clamp01(normalizedTime / supportPlantEndFraction))
+                : 0f;
+            Vector3 supportPlantWorld = Vector3.Lerp(
+                kickSupportFootStartWorld, kickSupportFootWorld,
+                supportPlantProgress);
             Vector3 supportTargetLocal =
-                visualRoot.InverseTransformPoint(kickSupportFootWorld) -
+                visualRoot.InverseTransformPoint(supportPlantWorld) -
                 supportHip.localPosition;
             SolveTwoBoneLeg(
                 supportHip, supportKnee, supportAnkle,
@@ -13864,6 +13856,62 @@ namespace TacticForge.Unity3D
                 rightFootPlanted = false;
                 leftPreviousFootPhase = -1f;
                 rightPreviousFootPhase = -1f;
+            }
+        }
+
+        private void PrepareKickSupportPlant(
+            Transform supportHip, float visualScale)
+        {
+            if (supportHip == null || visualRoot == null)
+                return;
+
+            Vector3 forward = visualRoot.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = FacingDirection;
+            forward.Normalize();
+
+            Vector3 right = visualRoot.right;
+            right.y = 0f;
+            if (right.sqrMagnitude < 0.001f)
+                right = Vector3.right;
+            right.Normalize();
+
+            float supportSide = activeKickFoot == PrototypeFootSide.Left ? 1f : -1f;
+            float supportBackOffset = activeKickStyle == PrototypeKickStyle.InstepShot
+                ? 0.17f : activeKickStyle == PrototypeKickStyle.LoftedInstep
+                    ? 0.15f : activeKickStyle == PrototypeKickStyle.InsideFootPass
+                        ? 0.11f : 0.13f;
+            float supportLateralOffset = activeKickStyle == PrototypeKickStyle.InstepShot
+                ? 0.19f : activeKickStyle == PrototypeKickStyle.LoftedInstep
+                    ? 0.18f : activeKickStyle == PrototypeKickStyle.InsideFootPass
+                        ? 0.14f : 0.16f;
+
+            Vector3 desiredSupportPlant =
+                kickBallWorldPosition -
+                forward * (supportBackOffset * visualScale) +
+                right * (supportSide * supportLateralOffset * visualScale);
+            desiredSupportPlant.y = physicsBody != null
+                ? physicsBody.position.y + 0.035f
+                : transform.position.y + 0.035f;
+
+            Vector3 currentSupportPlant = kickSupportFootStartWorld;
+            currentSupportPlant.y = desiredSupportPlant.y;
+            kickSupportFootStartWorld = currentSupportPlant;
+            kickSupportFootWorld = Vector3.MoveTowards(
+                currentSupportPlant, desiredSupportPlant, 0.12f * visualScale);
+
+            Vector3 supportTargetLocal =
+                visualRoot.InverseTransformPoint(kickSupportFootWorld) -
+                supportHip.localPosition;
+            float supportReach = supportTargetLocal.magnitude;
+            if (supportReach > KickMaximumLegReach)
+            {
+                // Keep the IK target and the measured final plant point identical.
+                supportTargetLocal =
+                    supportTargetLocal.normalized * KickMaximumLegReach;
+                kickSupportFootWorld = visualRoot.TransformPoint(
+                    supportHip.localPosition + supportTargetLocal);
             }
         }
 
