@@ -679,7 +679,7 @@ kick_foot_api = source.split(
 )[1].split("public bool TrySelectDribbleFoot(", 1)[0]
 kick_contact_geometry = source.split(
     "private Vector3 GetKickContactAnkleTargetLocal(", 1
-)[1].split("public float GetGaitCycleProgress()", 1)[0]
+)[1].split("private bool IsKickContactReachable(", 1)[0]
 require("SelectKickFoot(\n                ballWorldPosition, PrototypeKickStyle.DrivenInstep)" in kick_foot_api and
         "PrototypeKickStyle style" in kick_foot_api and
         "KickContactTargetReach(" in kick_foot_api and
