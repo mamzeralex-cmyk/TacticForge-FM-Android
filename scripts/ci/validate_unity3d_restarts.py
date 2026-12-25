@@ -2419,7 +2419,7 @@ def dribble_target_speed(player_speed: float, control: float, pressure: float = 
     forward_tap = (0.28 + (0.82 - 0.28) * control) * (1.0 - 0.52 * pressure)
     lateral_tap = 0.095 * control * (1.0 + 0.40 * pressure) * (1.0 - 0.30 * pressure)
     candidate = (0.92 * player_speed + forward_tap) ** 2 + lateral_tap ** 2
-    carry_boost = (0.75 + 0.60 * control) * (1.0 - 0.42 * pressure)
+    carry_boost = (0.55 + 0.50 * control) * (1.0 - 0.42 * pressure)
     max_speed = min(8.4, max(1.6, player_speed + carry_boost))
     return min(candidate ** 0.5, max_speed)
 
@@ -2437,6 +2437,7 @@ assert 0.25 < dribble_target_speed(0.0, 0.5) < 1.0
 assert dribble_target_speed(2.0, 0.8) < 4.0
 assert dribble_target_speed(6.0, 0.9) < 8.0
 assert dribble_target_speed(2.0, 0.8, 1.0) < dribble_target_speed(2.0, 0.8, 0.0)
+assert dribble_target_speed(2.0, 0.8) <= 2.0 + 0.55 + 0.50 * 0.8
 print("PASS: gait-synchronised dribble uses measured boot contact, tighter pressure touches and controlled ball-speed targets")
 
 
