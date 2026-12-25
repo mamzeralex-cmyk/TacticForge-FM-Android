@@ -5738,7 +5738,8 @@ namespace TacticForge.Unity3D
                 touchDirection, directionToNextTouch, 0.42f).normalized;
 
             PrototypeFootSide touchFoot;
-            if (!carrier.TrySelectDribbleFoot(ball.position, out touchFoot))
+            if (!carrier.TrySelectDribbleFoot(
+                ball.position, out touchFoot, tightControl < 0.24f))
             {
                 nextBallTouchTime = Time.time + 0.045f;
                 return;
@@ -5751,8 +5752,8 @@ namespace TacticForge.Unity3D
                  carrier.BalanceRating * 0.14f) / 100f);
             float controlQuality = rawControl * Mathf.Lerp(0.68f, 1f, footQuality);
 
-            PrototypeKickStyle touchStyle =
-                carrier.GetDribbleTouchStyle(touchFoot, ball.position);
+            PrototypeKickStyle touchStyle = carrier.GetDribbleTouchStyle(
+                touchFoot, ball.position, tightControl < 0.24f);
             float playerSpeed = carrier.CurrentVelocity.magnitude;
             Vector3 escapeDirection = carryIntent;
             if (tightControl > 0.05f)
@@ -12363,12 +12364,13 @@ namespace TacticForge.Unity3D
         }
 
         public PrototypeKickStyle GetDribbleTouchStyle(
-            PrototypeFootSide foot, Vector3 ballWorldPosition)
+            PrototypeFootSide foot, Vector3 ballWorldPosition,
+            bool openSpace)
         {
             Vector3 localBall = visualRoot != null
                 ? visualRoot.InverseTransformPoint(ballWorldPosition)
                 : transform.InverseTransformPoint(ballWorldPosition);
-            bool ballAheadForInstep = localBall.z > 0.28f &&
+            bool ballAheadForInstep = openSpace && localBall.z > 0.28f &&
                 CurrentVelocity.magnitude > 3.5f;
             if (ballAheadForInstep)
                 return PrototypeKickStyle.DrivenInstep;
@@ -12413,16 +12415,17 @@ namespace TacticForge.Unity3D
         }
 
         public bool TrySelectDribbleFoot(
-            Vector3 ballWorldPosition, out PrototypeFootSide selectedFoot)
+            Vector3 ballWorldPosition, out PrototypeFootSide selectedFoot,
+            bool openSpace = false)
         {
             selectedFoot = preferredFoot;
             if (visualRoot == null || leftAnklePivot == null || rightAnklePivot == null)
                 return false;
 
             PrototypeKickStyle leftStyle = GetDribbleTouchStyle(
-                PrototypeFootSide.Left, ballWorldPosition);
+                PrototypeFootSide.Left, ballWorldPosition, openSpace);
             PrototypeKickStyle rightStyle = GetDribbleTouchStyle(
-                PrototypeFootSide.Right, ballWorldPosition);
+                PrototypeFootSide.Right, ballWorldPosition, openSpace);
             float leftReach = DribbleContactTargetReach(
                 PrototypeFootSide.Left, ballWorldPosition, leftStyle);
             float rightReach = DribbleContactTargetReach(
