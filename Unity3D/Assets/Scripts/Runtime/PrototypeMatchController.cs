@@ -14961,7 +14961,7 @@ namespace TacticForge.Unity3D
                     bodyLeanPivot.localRotation = Quaternion.Euler(
                         torsoPitch, 0f, 0f);
                     bodyLeanPivot.localPosition = new Vector3(
-                        0f, 0.82f - 0.018f * Mathf.Abs(torsoPitch), 0f);
+                        0f, 0.82f - 0.0015f * Mathf.Abs(torsoPitch), 0f);
                 }
 
                 // Release at the end of the forward arm drive. Store the exact
