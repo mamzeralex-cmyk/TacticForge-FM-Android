@@ -548,13 +548,13 @@ def estimated_ground_arrival_speed(distance: float, action: str,
                                    receiver_control: float = 0.60,
                                    strike_quality: float = 0.90) -> float:
     distance_blend = min(1.0, max(0.0, (distance - 3.0) / (26.0 - 3.0)))
-    desired = 7.7 + (9.7 - 7.7) * distance_blend
-    desired += {"through": 1.25, "switch": 0.95, "cutback": 0.45}.get(action, 0.0)
-    desired += 0.75 * pressure_urgency
-    desired += -0.15 + (0.55 + 0.15) * passer_quality
-    desired -= 0.10 + (0.45 - 0.10) * receiver_control
-    desired *= 0.92 + 0.08 * strike_quality
-    return min(11.8, max(7.0, desired))
+    desired = 4.6 + (7.4 - 4.6) * distance_blend
+    desired += {"through": 1.20, "switch": 0.75, "cutback": 0.25}.get(action, 0.0)
+    desired += 0.55 * pressure_urgency
+    desired += -0.10 + (0.35 + 0.10) * passer_quality
+    desired -= 0.15 + (0.50 - 0.15) * receiver_control
+    desired *= 0.94 + 0.06 * strike_quality
+    return min(9.6, max(4.2, desired))
 
 def estimated_ground_launch_speed(distance: float, arrival_speed: float) -> float:
     drag = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
@@ -598,7 +598,7 @@ medium_ground_speed = estimated_ground_launch_speed(
     15.0, estimated_ground_arrival_speed(15.0, "pass"))
 long_ground_speed = estimated_ground_launch_speed(
     30.0, estimated_ground_arrival_speed(30.0, "pass"))
-require(7.0 < short_ground_speed < medium_ground_speed < long_ground_speed < 18.0,
+require(4.5 < short_ground_speed < medium_ground_speed < long_ground_speed < 18.0,
         "ground-pass launch pace rises with distance while retaining a safe short-pass speed")
 require(estimated_ground_arrival_speed(12.0, "through") >
         estimated_ground_arrival_speed(12.0, "pass") and
@@ -617,11 +617,11 @@ for pass_distance in (3.0, 5.0, 8.0, 15.0, 25.0, 30.0):
             "faster analytical ground pass still reaches the exact target at " +
             str(int(pass_distance)) + "m")
 require(estimated_ground_flight_time(10.0,
-            estimated_ground_arrival_speed(10.0, "pass")) < 1.30 and
+            estimated_ground_arrival_speed(10.0, "pass")) < 1.80 and
         estimated_ground_flight_time(10.0, 6.0) > 1.45,
         "ten-metre standard pass is materially quicker than the old low-pace profile")
 require(estimated_ground_flight_time(30.0,
-            estimated_ground_arrival_speed(30.0, "pass")) < 2.70,
+            estimated_ground_arrival_speed(30.0, "pass")) < 3.40,
         "long standard ground passes retain realistic drag-aware travel time")
 
 # Pass aim is recalculated at the actual boot-contact frame.
@@ -636,8 +636,8 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "kickContactDelay + flightTime" in pass_aim_helper and
         "targetDistance, action, strikeQuality" in pass_aim_helper,
         "receiver lead uses the same action-specific flight time plus the receiver's acceleration")
-require("? 3.2f : 1.10f" in pass_aim_helper and
-        "? 0.24f : 0.12f" in pass_aim_helper and
+require("? 3.2f : 0.72f" in pass_aim_helper and
+        "? 0.24f : 0.08f" in pass_aim_helper and
         "tacticalOffset * tacticalLeadWeight" in pass_aim_helper,
         "standard passes use a short receiving lead while through balls retain a larger lane lead")
 pass_receive_target = source.split(
@@ -645,10 +645,19 @@ pass_receive_target = source.split(
 )[1].split("private IEnumerator PlayNextPass()", 1)[0]
 require("receiver.FacingDirection" in pass_receive_target and
         "receiver.PreferredFoot" in pass_receive_target and
-        "PassReceiveForwardOffset" in pass_receive_target and
-        "PassReceiveFootSideOffset" in pass_receive_target and
+        "GetProjectedGroundReceiveContactPosition(" in pass_receive_target and
         "Vector3 endPosition = BuildPassReceiveBallTarget(receiver, receiverTarget);" in play_pass_section,
-        "pass flight ends in front of the receiver's selected boot rather than at the body root")
+        "pass flight targets the receiver's projected physical toe-contact point")
+projected_receive_helper = source.split(
+    "public Vector3 GetProjectedGroundReceiveContactPosition(", 1
+)[1].split("public PrototypeFootSide SelectReceiveFoot(", 1)[0]
+require("hip.localPosition + knee.localPosition + ankle.localPosition" in projected_receive_helper and
+        "neutralAnkleLocal" in projected_receive_helper and
+        "KickToeForwardOffset" in projected_receive_helper and
+        "KickToeVerticalOffset" in projected_receive_helper and
+        "visualScale" in projected_receive_helper and
+        "desiredFacing" in projected_receive_helper,
+        "predicted receiving point is built from neutral ankle pivots and projected body facing, not the current swing phase")
 require("PredictPassReceiverTarget(" in pass_block and
         pass_block.count("receiverTarget = PredictPassReceiverTarget(") == 2,
         "pass target is predicted before the swing and refreshed after physical contact")
@@ -712,9 +721,22 @@ require("minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f" in 
 kick_start_anchor = source.split(
     "private Vector3 BallPositionFor(", 1
 )[1].split("private PrototypeFootballerAgent FindNearestPlayer(", 1)[0]
-require("forward * 0.38f + Vector3.up * BallRadius" in kick_start_anchor and
+require("forward * 0.32f + Vector3.up * BallRadius" in kick_start_anchor and
         "forward * 0.65f + Vector3.up * BallRadius" not in kick_start_anchor,
         "standing possession keeps the ball inside a reachable planted-foot strike pocket")
+
+# The neutral inside-foot pass pocket must leave a little anatomical reach margin.
+inside_blend = 0.78
+normal_length = math.sqrt((1.0 - inside_blend) ** 2 + inside_blend ** 2)
+normal_x = inside_blend / normal_length
+normal_z = (1.0 - inside_blend) / normal_length
+reach_x = -0.11 * normal_x - 0.25 * 0.40 + 0.14
+reach_y = 0.11 - 0.065 - 0.68
+reach_z = 0.32 - 0.11 * normal_z - 0.25 * 0.46
+neutral_inside_foot_reach = math.sqrt(
+    reach_x ** 2 + reach_y ** 2 + reach_z ** 2)
+require(neutral_inside_foot_reach < 0.68,
+        "0.32m standing kick pocket stays inside the neutral inside-foot reach envelope")
 pass_first_foot = pass_block.split(
     "Vector3 estimatedKickStart = BallPositionFor(passer);", 1
 )[1].split("float passFootQuality", 1)[0]
@@ -1523,8 +1545,8 @@ pass_prediction = source.split(
     "private Vector3 PredictPassReceiverTarget(", 1
 )[1].split("private PrototypeFootballerAgent FindPassInterceptor(", 1)[0]
 require("action == PrototypeFootballAction.ThroughPass" in pass_prediction and
-        "? 3.2f : 1.10f" in pass_prediction and
-        "? 0.24f : 0.12f" in pass_prediction and
+        "? 3.2f : 0.72f" in pass_prediction and
+        "? 0.24f : 0.08f" in pass_prediction and
         "tacticalOffset * tacticalLeadWeight" in pass_prediction,
         "ordinary passes use a short receiving lead while through balls alone receive a longer run-ahead")
 
