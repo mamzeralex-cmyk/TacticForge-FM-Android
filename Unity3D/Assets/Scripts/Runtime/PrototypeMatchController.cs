@@ -5634,10 +5634,12 @@ namespace TacticForge.Unity3D
             else
                 carryIntent.Normalize();
             Vector3 lateral = Vector3.Cross(Vector3.up, carryIntent).normalized;
+            float controlLead = Mathf.Lerp(0.92f, 0.68f, tightControl);
+            float lateralControl = Mathf.Lerp(0.11f, 0.08f, tightControl);
             float gaitSide = Mathf.Sin(
-                carrier.GetGaitCycleProgress() * Mathf.PI * 2f) * 0.11f;
+                carrier.GetGaitCycleProgress() * Mathf.PI * 2f) * lateralControl;
             Vector3 nextControlPoint = carrier.transform.position +
-                carryIntent * 0.92f + lateral * gaitSide;
+                carryIntent * controlLead + lateral * gaitSide;
             Vector3 directionToNextTouch = nextControlPoint - ball.position;
             directionToNextTouch.y = 0f;
             if (directionToNextTouch.sqrMagnitude < 0.04f)
