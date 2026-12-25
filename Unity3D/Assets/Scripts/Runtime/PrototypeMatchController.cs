@@ -12597,8 +12597,8 @@ namespace TacticForge.Unity3D
 
         public void BeginThrowInPose(Vector3 direction, float duration)
         {
-            SetFacingDirection(direction);
             SetTarget(transform.position);
+            SetFacingDirection(direction);
             throwInPoseActive = true;
             throwInReleaseTriggered = false;
             throwInReleaseWorldPosition = Vector3.zero;
