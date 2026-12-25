@@ -2533,6 +2533,22 @@ require("goalSideAlignment" in dribble_face_up and
         "carrier.GetDesiredMovementDirection()" in dribble_begin,
         "face-up dribbling aims the torso toward a nearby goal-side defender while ball velocity and touch targets follow the independent run lane")
 
+dribble_agent_api = source.split(
+    "public bool BeginDribbleTouch(", 1
+)[1].split("public void UpdateDribbleTouchBallTarget(", 1)[0]
+face_up_refresh = dribble_controller.index(
+    "carrier.SetFacingDirection(SelectDribbleFaceUpDirection(")
+first_touch_guard = dribble_controller.index(
+    "if (carrier.IsFirstTouchAnimationActive)")
+touch_anchor_refresh = dribble_controller.index(
+    "Vector3 expectedTouch = BallPositionFor(carrier);")
+require("dribbleTouchDesiredDirection = touchDirection" in dribble_agent_api and
+        "SetFacingDirection(touchDirection)" not in dribble_agent_api and
+        face_up_refresh > first_touch_guard and
+        face_up_refresh < touch_anchor_refresh and
+        "carrier.SetFacingDirection(SelectDribbleFaceUpDirection(" in dribble_controller,
+        "ball-touch direction never overrides torso facing; face-up heading is refreshed every live carry after the first-touch animation")
+
 require("GetGaitCycleProgress()" in dribble_ball_point and
         "Mathf.Lerp(0.34f, 0.54f, speedBlend)" in dribble_ball_point and
         "Mathf.Lerp(0.035f, 0.060f, speedBlend)" in dribble_ball_point and
