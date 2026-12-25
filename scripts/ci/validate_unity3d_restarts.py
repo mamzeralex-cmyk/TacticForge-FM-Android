@@ -2602,16 +2602,30 @@ require("gaitCycleProgress" in dribble_foot_picker and
         "lastSuccessfulDribbleTouchTime >= 0.26f" in dribble_foot_picker and
         "selectedFoot = lastSuccessfulDribbleFoot;" in dribble_foot_picker,
         "dribble alternates boots when possible but uses a timed same-foot recovery rather than letting the ball escape")
-require("IsDribbleContactReachable(" in dribble_agent_api and
-        "dribbleTouchDesiredDirection" in dribble_agent_api and
-        "selectedFootCanSwing" in dribble_agent_api and
-        "dribbleTouchSupportLocked" in dribble_agent_api and
-        "supportPhase < LegStanceFraction" in dribble_agent_api and
-        "rightFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_agent_api and
-        "leftFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_agent_api and
-        "TryConsumeDribbleTouchContact(" in dribble_agent_api and
-        "CancelDribbleTouch()" in dribble_agent_api,
-        "dribble touch state validates leg reach, preserves the planted support foot and exposes one-shot contact")
+dribble_touch_begin = source.split(
+    "public bool BeginDribbleTouch(", 1
+)[1].split("public void UpdateDribbleTouchBallTarget(", 1)[0]
+dribble_touch_consume = source.split(
+    "public bool TryConsumeDribbleTouchContact(", 1
+)[1].split("public void CancelDribbleTouch(", 1)[0]
+dribble_touch_cancel = source.split(
+    "public void CancelDribbleTouch(", 1
+)[1].split("public void CancelKick(", 1)[0]
+require("IsDribbleContactReachable(" in dribble_touch_begin and
+        "dribbleTouchDesiredDirection = touchDirection" in dribble_touch_begin and
+        "selectedFootCanSwing" in dribble_touch_begin and
+        "dribbleTouchSupportLocked" in dribble_touch_begin and
+        "supportPhase < LegStanceFraction" in dribble_touch_begin and
+        "rightFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_touch_begin and
+        "leftFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_touch_begin and
+        "SetFacingDirection(touchDirection)" not in dribble_touch_begin,
+        "dribble touch validates leg reach and support-foot plant without changing torso facing")
+require("dribbleTouchContactTriggered" in dribble_touch_consume and
+        "dribbleTouchContactConsumed" in dribble_touch_consume and
+        "dribbleTouchContactConsumed = true" in dribble_touch_consume and
+        "dribbleTouchAnimationActive = false" in dribble_touch_cancel and
+        "dribbleTouchContactTriggered = false" in dribble_touch_cancel,
+        "dribble boot contact is consumed once and touch cancellation clears the active state")
 require("hasSuccessfulDribbleFoot" in agent_source and
         "lastSuccessfulDribbleFoot" in agent_source and
         "lastSuccessfulDribbleTouchTime" in agent_source and
