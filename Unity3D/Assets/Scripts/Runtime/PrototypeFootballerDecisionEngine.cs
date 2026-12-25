@@ -590,22 +590,22 @@ namespace TacticForge.Unity3D
                 // The video showed repeated carries inside the box despite an open
                 // route to goal. A clear central box chance is now a finishing action,
                 // not just another score competing with every combination-pass bonus.
-                bool insideBox = forwardToGoal <= 16.5f &&
+                bool insideBox = forwardToGoal <= 18.5f &&
                     Mathf.Abs(self.Position.x) <= 20.16f;
-                bool clearCentralLane = goalDistance <= 20.5f &&
-                    Mathf.Abs(self.Position.x) <= 17.0f &&
-                    visibleGoalAngle >= 16f &&
-                    shotLaneRisk <= 2.35f;
+                bool clearCentralLane = goalDistance <= 22.5f &&
+                    Mathf.Abs(self.Position.x) <= 18.0f &&
+                    visibleGoalAngle >= 13f &&
+                    shotLaneRisk <= 2.75f;
                 if (insideBox && clearCentralLane)
                 {
                     clearBoxFinishingChance = true;
                     clearBoxShotTarget = selectedShotTarget;
                     clearBoxShotConfidence = Mathf.Clamp01(
-                        0.80f + Skill(self.Shooting) * 0.0015f +
-                        Skill(self.Composure) * 0.0007f -
-                        shotLaneRisk * 0.035f);
+                        0.78f + Skill(self.Shooting) * 0.0016f +
+                        Skill(self.Composure) * 0.0008f -
+                        shotLaneRisk * 0.030f);
                     shotScore += Mathf.Lerp(
-                        26f, 38f, Mathf.InverseLerp(20.5f, 7.5f, goalDistance));
+                        30f, 42f, Mathf.InverseLerp(22.5f, 7.5f, goalDistance));
                 }
                 else if (goalDistance <= 25f && visibleGoalAngle >= 20f &&
                     shotLaneRisk <= 1.35f && Skill(self.Shooting) >= 62f)
@@ -825,6 +825,11 @@ namespace TacticForge.Unity3D
                     distanceToGoalLine * 0.32f;
 
                 bool nearByline = distanceToGoalLine < 12f;
+                // The live ball position is more important than a cached attack
+                // pattern here: the plan may still be inside its combination hold
+                // window even though the carrier has already reached the byline.
+                if (nearByline)
+                    crossScore += 18f;
                 if (teamPlan.AttackPattern == PrototypeAttackPattern.CutbackAttack &&
                     nearByline)
                     crossScore += 16f;
@@ -835,6 +840,70 @@ namespace TacticForge.Unity3D
                     nearByline ? PrototypeFootballAction.Cutback : PrototypeFootballAction.Cross,
                     -1, boxTarget, crossScore,
                     nearByline ? "Cut back from the byline" : "Cross into the penalty area");
+            }
+
+            // In the final wide channel, stop rewarding another dribble once the
+            // carrier is within crossing distance. Prefer the actual box runner's
+            // lane, not a stale pattern label or a fixed point in an empty box.
+            float attackingGoalDepth = direction *
+                (context.OpponentGoalPosition.z - self.Position.z);
+            bool wideFinalThird = Mathf.Abs(self.Position.x) >= 15.5f &&
+                attackingGoalDepth > 0f && attackingGoalDepth <= 22.5f;
+            if (wideFinalThird)
+            {
+                int penaltyAreaRunnerCount = 0;
+                if (teammates != null)
+                {
+                    for (int i = 0; i < teammates.Length; i++)
+                    {
+                        PrototypeDecisionPlayer runner = teammates[i];
+                        if (runner.PlayerId == self.PlayerId ||
+                            runner.IsGoalkeeper || !runner.IsOnside)
+                            continue;
+
+                        Vector3 runnerTarget = runner.HasMovementTarget
+                            ? runner.MovementTarget : runner.Position;
+                        float runnerGoalDepth = direction *
+                            (context.OpponentGoalPosition.z - runnerTarget.z);
+                        if (Mathf.Abs(runnerTarget.x) <= 20.16f &&
+                            runnerGoalDepth >= -0.1f &&
+                            runnerGoalDepth <= 16.7f &&
+                            FlatDistance(self.Position, runnerTarget) <= 36f)
+                            penaltyAreaRunnerCount++;
+                    }
+                }
+
+                bool nearByline = attackingGoalDepth <= 12f;
+                if (penaltyAreaRunnerCount > 0)
+                {
+                    Vector3 deliveryTarget = SelectBestBoxDeliveryTarget(
+                        context, self, direction, nearByline);
+                    float deliveryDistance = FlatDistance(
+                        self.Position, deliveryTarget);
+                    float deliveryHorizon = Mathf.Clamp(
+                        deliveryDistance / 17f, 0.20f, 1.10f);
+                    float deliveryRisk = Mathf.Max(
+                        LaneRisk(self.Position, deliveryTarget,
+                            context.Opponents, 2.4f),
+                        PredictedLaneRisk(self.Position, deliveryTarget,
+                            context.Opponents, deliveryHorizon, 2.4f) * 0.88f);
+
+                    if (deliveryRisk <= 4.0f)
+                    {
+                        float deliveryConfidence = Mathf.Clamp01(
+                            0.62f + Skill(self.Passing) * 0.0014f +
+                            Skill(self.Vision) * 0.0010f +
+                            Mathf.Min(penaltyAreaRunnerCount, 3) * 0.035f -
+                            deliveryRisk * 0.025f);
+                        return CreateDecision(
+                            nearByline ? PrototypeFootballAction.Cutback :
+                                PrototypeFootballAction.Cross,
+                            -1, deliveryTarget, deliveryConfidence,
+                            nearByline
+                                ? "Final-third priority: cut back to a live box runner"
+                                : "Final-third priority: deliver to a live box runner");
+                    }
+                }
             }
 
             // Dribbling competes with passing when a carrier has a real 1v1 lane.
@@ -887,6 +956,14 @@ namespace TacticForge.Unity3D
                     laneRisk * 2.2f -
                     pressure * 0.45f +
                     duelBonus + wideLaneBonus + progressionBonus;
+
+                // Near the wide byline the next useful action is normally a
+                // cutback, cross or recycle pass. Penalise carrying toward the
+                // boundary so a player cannot dribble the ball out while waiting
+                // for a cached attack pattern to refresh.
+                if (Mathf.Abs(self.Position.x) >= 15.5f &&
+                    attackingGoalDepth > 0f && attackingGoalDepth <= 9.0f)
+                    dribbleScore -= 26f;
 
                 Consider(ref best, ref bestScore,
                     PrototypeFootballAction.Dribble, -1, target,
