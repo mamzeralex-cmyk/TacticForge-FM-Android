@@ -11587,6 +11587,8 @@ namespace TacticForge.Unity3D
         private Vector3 dribbleTouchBallWorldPosition;
         private Vector3 dribbleTouchLiveBallWorldPosition;
         private Vector3 dribbleTouchDesiredDirection;
+        private PrototypeFootSide lastSuccessfulDribbleFoot;
+        private bool hasSuccessfulDribbleFoot;
         private Vector3 dribbleTouchContactPoint;
         private Vector3 dribbleTouchContactNormal;
         private Vector3 dribbleTouchRestAnkleLocal;
@@ -11927,6 +11929,8 @@ namespace TacticForge.Unity3D
             turnFacingLockUntil = 0f;
             gaitDistanceTravelled = 0f;
             gaitCycleProgress = 0f;
+            hasSuccessfulDribbleFoot = false;
+            lastSuccessfulDribbleFoot = preferredFoot;
             contactStagger = 0f;
             supportFootSlip = 0f;
             leftFootPlantSlip = 0f;
@@ -12055,10 +12059,12 @@ namespace TacticForge.Unity3D
             return gaitCycleProgress;
         }
 
-        public PrototypeFootSide SelectDribbleFoot(Vector3 ballWorldPosition)
+        public bool TrySelectDribbleFoot(
+            Vector3 ballWorldPosition, out PrototypeFootSide selectedFoot)
         {
+            selectedFoot = preferredFoot;
             if (visualRoot == null || leftAnklePivot == null || rightAnklePivot == null)
-                return preferredFoot;
+                return false;
 
             float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
             Vector3 forward = visualRoot.forward;
@@ -12069,25 +12075,22 @@ namespace TacticForge.Unity3D
 
             Vector3 leftToe = GetFootBallContactPosition(PrototypeFootSide.Left);
             Vector3 rightToe = GetFootBallContactPosition(PrototypeFootSide.Right);
+            float leftReachPenalty = KickReachPenalty(
+                leftLegPivot, ballWorldPosition, visualScale, forward);
+            float rightReachPenalty = KickReachPenalty(
+                rightLegPivot, ballWorldPosition, visualScale, forward);
             float leftScore = Vector3.Distance(leftToe, ballWorldPosition) +
-                KickReachPenalty(leftLegPivot, ballWorldPosition, visualScale, forward);
+                leftReachPenalty;
             float rightScore = Vector3.Distance(rightToe, ballWorldPosition) +
-                KickReachPenalty(rightLegPivot, ballWorldPosition, visualScale, forward);
+                rightReachPenalty;
 
             float leftPhase = Mathf.Repeat(gaitCycleProgress, 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
-            bool leftSwingAvailable = !leftFootPlanted &&
-                leftPhase >= LegStanceFraction;
-            bool rightSwingAvailable = !rightFootPlanted &&
-                rightPhase >= LegStanceFraction;
-            if (leftSwingAvailable && !rightSwingAvailable)
-                return PrototypeFootSide.Left;
-            if (rightSwingAvailable && !leftSwingAvailable)
-                return PrototypeFootSide.Right;
-            if (leftFootPlanted || leftPhase < LegStanceFraction)
-                leftScore += leftFootPlanted ? 0.25f : 0.12f;
-            if (rightFootPlanted || rightPhase < LegStanceFraction)
-                rightScore += rightFootPlanted ? 0.25f : 0.12f;
+            bool moving = movementVelocity.magnitude > 0.55f;
+            bool leftSwingAvailable = !moving ||
+                (!leftFootPlanted && leftPhase >= LegStanceFraction);
+            bool rightSwingAvailable = !moving ||
+                (!rightFootPlanted && rightPhase >= LegStanceFraction);
 
             float weakFootPenalty = Mathf.Lerp(
                 0.025f, 0.14f, 1f - weakFootQuality / 100f);
@@ -12096,8 +12099,33 @@ namespace TacticForge.Unity3D
             else
                 leftScore += weakFootPenalty;
 
-            return leftScore <= rightScore
-                ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+            // Prefer the opposite boot after a confirmed touch. If it is still
+            // planted or outside the two-bone reach envelope, wait for its swing phase.
+            if (hasSuccessfulDribbleFoot)
+            {
+                selectedFoot = lastSuccessfulDribbleFoot == PrototypeFootSide.Left
+                    ? PrototypeFootSide.Right : PrototypeFootSide.Left;
+                bool alternatingFootAvailable = selectedFoot == PrototypeFootSide.Left
+                    ? leftSwingAvailable && leftReachPenalty <= 0.34f
+                    : rightSwingAvailable && rightReachPenalty <= 0.34f;
+                return alternatingFootAvailable;
+            }
+
+            bool leftUsable = leftSwingAvailable && leftReachPenalty <= 0.34f;
+            bool rightUsable = rightSwingAvailable && rightReachPenalty <= 0.34f;
+            if (!leftUsable && !rightUsable)
+                return false;
+            if (leftUsable && (!rightUsable || leftScore <= rightScore))
+                selectedFoot = PrototypeFootSide.Left;
+            else
+                selectedFoot = PrototypeFootSide.Right;
+            return true;
+        }
+
+        public void RegisterSuccessfulDribbleTouch(PrototypeFootSide foot)
+        {
+            lastSuccessfulDribbleFoot = foot;
+            hasSuccessfulDribbleFoot = true;
         }
 
         private Vector3 KickContactNormal(
