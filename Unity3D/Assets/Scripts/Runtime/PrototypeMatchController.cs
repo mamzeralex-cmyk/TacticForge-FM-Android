@@ -109,6 +109,7 @@ namespace TacticForge.Unity3D
         private const float BallGroundContactVerticalSpeed = 0.45f;
         private const float GroundBallControlContactTolerance = 0.40f;
         private const float AerialBallControlContactTolerance = 0.46f;
+        private const float DribbleControlGraceSeconds = 0.28f;
         // Aim the ball at the receiving boot's natural contact lane, not the
         // centre of the receiver's pelvis. This removes the common pass-behind-foot miss.
         private const float PassReceiveForwardOffset = 0.30f;
@@ -254,6 +255,7 @@ namespace TacticForge.Unity3D
         private float nextBallTouchTime;
         private bool ballDribbleTouchPending;
         private float ballDribbleTouchStartedAt;
+        private float dribbleControlLostAt = -1f;
         private float pendingDribbleContactAt;
         private PrototypeFootSide pendingDribbleFoot;
         private PrototypeKickStyle pendingDribbleStyle;
@@ -1565,23 +1567,23 @@ namespace TacticForge.Unity3D
             float receiverControl = Mathf.Clamp01(
                 receiver.FirstTouchRating / 100f);
 
-            // A normal short pass should arrive at a usable playing pace instead
-            // of crawling into the teammate. Distance sets the base pace; action,
-            // passing skill and pressure then add the correct amount of urgency.
+            // Short ground passes must be cushioned into the receiving player's stride.
+            // Do not launch every short pass at a fixed fast minimum: that causes the
+            // ball to outrun a receiver who is trying to meet a measured boot contact.
             float distanceBlend = Mathf.InverseLerp(3f, 26f, distance);
-            float desiredArrivalSpeed = Mathf.Lerp(7.7f, 9.7f, distanceBlend);
+            float desiredArrivalSpeed = Mathf.Lerp(4.6f, 7.4f, distanceBlend);
             if (action == PrototypeFootballAction.ThroughPass)
-                desiredArrivalSpeed += 1.25f;
+                desiredArrivalSpeed += 1.20f;
             else if (action == PrototypeFootballAction.SwitchPlay)
-                desiredArrivalSpeed += 0.95f;
+                desiredArrivalSpeed += 0.75f;
             else if (action == PrototypeFootballAction.Cutback)
-                desiredArrivalSpeed += 0.45f;
+                desiredArrivalSpeed += 0.25f;
 
-            desiredArrivalSpeed += Mathf.Lerp(0f, 0.75f, pressureUrgency);
-            desiredArrivalSpeed += Mathf.Lerp(-0.15f, 0.55f, passerQuality);
-            desiredArrivalSpeed -= Mathf.Lerp(0.10f, 0.45f, receiverControl);
-            desiredArrivalSpeed *= Mathf.Lerp(0.92f, 1f, strikeQuality);
-            return Mathf.Clamp(desiredArrivalSpeed, 7.0f, 11.8f);
+            desiredArrivalSpeed += Mathf.Lerp(0f, 0.55f, pressureUrgency);
+            desiredArrivalSpeed += Mathf.Lerp(-0.10f, 0.35f, passerQuality);
+            desiredArrivalSpeed -= Mathf.Lerp(0.15f, 0.50f, receiverControl);
+            desiredArrivalSpeed *= Mathf.Lerp(0.94f, 1f, strikeQuality);
+            return Mathf.Clamp(desiredArrivalSpeed, 4.2f, 9.6f);
         }
 
         private Vector3 SolveBallLaunchVelocity(
@@ -5483,6 +5485,7 @@ namespace TacticForge.Unity3D
             if (carrier == null || ballBody == null || ball == null)
                 return;
 
+            dribbleControlLostAt = -1f;
             SetBallPosition(BallPositionFor(carrier));
             SetBallKinematic(false);
             Vector3 forward = carrier.FacingDirection;
@@ -5524,20 +5527,45 @@ namespace TacticForge.Unity3D
 
             Vector3 expectedTouch = BallPositionFor(carrier);
             float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
-            float maximumControlDistance = Mathf.Lerp(1.28f, 1.14f, tightControl);
-            if (ballToTouchDistance > maximumControlDistance ||
-                ball.position.y > 1.65f ||
+            float maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl);
+            bool ballOutsidePitch =
                 Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 1f ||
-                Mathf.Abs(ball.position.z) > PitchLength * 0.5f + 1f)
+                Mathf.Abs(ball.position.z) > PitchLength * 0.5f + 1f;
+            bool ballClearlyEscaped =
+                ballToTouchDistance > maximumControlDistance + 0.85f;
+            if (ballToTouchDistance > maximumControlDistance)
+            {
+                if (dribbleControlLostAt < 0f)
+                    dribbleControlLostAt = Time.time;
+            }
+            else
+            {
+                dribbleControlLostAt = -1f;
+            }
+
+            // Do not end a dribble because one rendered frame crosses the control
+            // radius while the next boot contact is still being animated. Keep the
+            // ball dynamic during this short grace window; a clearly escaped ball,
+            // high bounce or out-of-pitch ball is still released immediately.
+            float controlDistanceExcess = Mathf.Max(
+                0f, ballToTouchDistance - maximumControlDistance);
+            float controlGrace = Mathf.Lerp(
+                DribbleControlGraceSeconds, 0.14f,
+                Mathf.Clamp01(controlDistanceExcess / 0.75f));
+            bool controlLostTooLong = dribbleControlLostAt >= 0f &&
+                Time.time - dribbleControlLostAt >= controlGrace;
+            if (ballClearlyEscaped || controlLostTooLong ||
+                ball.position.y > 1.65f || ballOutsidePitch)
             {
                 carrier.CancelDribbleTouch();
                 ballDribbleTouchPending = false;
+                dribbleControlLostAt = -1f;
                 ballCarrierDribbleActive = false;
                 ballOwner = null;
                 intendedReceiver = null;
                 looseBall = true;
                 nextPassTime = Time.time + 0.20f;
-                Debug.Log("[TF3D][DRIBBLE] Ball escaped control; loose-ball recovery activated.");
+                Debug.Log("[TF3D][DRIBBLE] Ball escaped control after measured grace; loose-ball recovery activated.");
                 return;
             }
 
@@ -5618,6 +5646,7 @@ namespace TacticForge.Unity3D
                     ballBody.AddForceAtPosition(
                         impulse, physicalContactPoint, ForceMode.Impulse);
                     carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot);
+                    dribbleControlLostAt = -1f;
                     ApplyRollingSpin(ballBody.linearVelocity, 0.72f);
 
                     float speedFactor = Mathf.InverseLerp(0f, 7.5f, contactPlayerSpeed);
@@ -5905,18 +5934,21 @@ namespace TacticForge.Unity3D
 
             PrototypeReceiveSurface receiveSurface =
                 ReceiveSurfaceForBallHeight(ball.position.y);
-            if (receiveSurface == PrototypeReceiveSurface.InsideFoot)
+            PrototypeFootSide touchFoot;
+            if (receiveSurface == PrototypeReceiveSurface.InsideFoot ||
+                receiveSurface == PrototypeReceiveSurface.OutsideFoot)
             {
-                Vector3 bodyRight = Vector3.Cross(Vector3.up, facing).normalized;
-                float lateralSource = Vector3.Dot(sourceDirection, bodyRight);
-                if (Mathf.Abs(lateralSource) > 0.42f)
-                    receiveSurface = PrototypeReceiveSurface.OutsideFoot;
+                // Pick the nearest of both feet and both ground-contact surfaces.
+                // BallControlDistance uses this exact selector, so the nomination
+                // gate and the physical first-touch gate cannot disagree.
+                receiveSurface = receiver.SelectGroundReceiveSurface(
+                    ball.position, out touchFoot);
             }
-
-            // Receiving uses the same nearest-foot choice as the control-range
-            // check; kick-foot preference must not redirect a live first touch.
-            PrototypeFootSide touchFoot =
-                receiver.SelectReceiveFoot(receiveSurface, ball.position);
+            else
+            {
+                touchFoot = receiver.SelectReceiveFoot(
+                    receiveSurface, ball.position);
+            }
             float footQuality = touchFoot == receiver.PreferredFoot
                 ? 1f : Mathf.Clamp01(receiver.WeakFootQuality / 100f);
 
@@ -6083,6 +6115,7 @@ namespace TacticForge.Unity3D
                 receiveSurface == PrototypeReceiveSurface.OutsideFoot;
             if (ballCarrierDribbleActive)
             {
+                dribbleControlLostAt = -1f;
                 // Treat the measured reception as the first successful control
                 // touch so the next live dribble naturally prefers the opposite boot.
                 receiver.RegisterSuccessfulDribbleTouch(touchFoot);
@@ -7327,8 +7360,13 @@ namespace TacticForge.Unity3D
                 4f, 8f, receiver.AccelerationRating / 100f);
             float maximumSpeed = receiver.MovementSpeed *
                 Mathf.Lerp(0.76f, 1f, receiver.StaminaCondition);
+            // Ordinary passes lead only into the receiver's next step. A through
+            // ball gets a larger lane lead; applying that same velocity lead to a
+            // short pass was sending the ball several metres beyond a teammate.
             float maximumLead = action == PrototypeFootballAction.ThroughPass
-                ? 5.2f : 3.0f;
+                ? 3.2f : 1.10f;
+            float tacticalLeadWeight = action == PrototypeFootballAction.ThroughPass
+                ? 0.24f : 0.12f;
 
             Vector3 predicted = tacticalReceivePoint;
             float targetDistance = FlatDistance(ballStart, predicted);
@@ -7351,7 +7389,7 @@ namespace TacticForge.Unity3D
                     averageVelocity * leadTime, maximumLead);
 
                 predicted = receiverPosition +
-                    velocityLead + tacticalOffset * 0.34f;
+                    velocityLead + tacticalOffset * tacticalLeadWeight;
                 predicted.x = Mathf.Clamp(predicted.x, -31f, 31f);
                 predicted.z = Mathf.Clamp(predicted.z, -49f, 49f);
                 predicted.y = 0f;
@@ -7398,20 +7436,20 @@ namespace TacticForge.Unity3D
 
             PrototypeReceiveSurface surface =
                 ReceiveSurfaceForBallHeight(ballPosition.y);
-            if (surface == PrototypeReceiveSurface.Thigh ||
-                surface == PrototypeReceiveSurface.Chest ||
-                surface == PrototypeReceiveSurface.Head)
+            if (surface == PrototypeReceiveSurface.InsideFoot ||
+                surface == PrototypeReceiveSurface.OutsideFoot)
             {
-                Vector3 bodyContact = receiver.GetReceiveSurfaceContactPosition(
-                    surface, PrototypeFootSide.Right);
-                return Vector3.Distance(ballPosition, bodyContact);
+                PrototypeFootSide receiveFoot;
+                surface = receiver.SelectGroundReceiveSurface(
+                    ballPosition, out receiveFoot);
+                return Vector3.Distance(
+                    ballPosition,
+                    receiver.GetReceiveSurfaceContactPosition(surface, receiveFoot));
             }
 
-            PrototypeFootSide receiveFoot =
-                receiver.SelectReceiveFoot(surface, ballPosition);
-            return Vector3.Distance(
-                ballPosition,
-                receiver.GetReceiveSurfaceContactPosition(surface, receiveFoot));
+            Vector3 bodyContact = receiver.GetReceiveSurfaceContactPosition(
+                surface, PrototypeFootSide.Right);
+            return Vector3.Distance(ballPosition, bodyContact);
         }
 
         private bool IsBallWithinReceivingControlRange(
@@ -12457,6 +12495,41 @@ namespace TacticForge.Unity3D
                 return preferredFoot;
             return leftDistance < rightDistance
                 ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+        }
+
+        public PrototypeReceiveSurface SelectGroundReceiveSurface(
+            Vector3 ballWorldPosition, out PrototypeFootSide selectedFoot)
+        {
+            selectedFoot = preferredFoot;
+            PrototypeReceiveSurface bestSurface = PrototypeReceiveSurface.InsideFoot;
+            float bestScore = float.MaxValue;
+
+            // Ground receptions can use the inside or outside of either boot.
+            // Choose one physical contact point once and reuse it for both range
+            // nomination and the actual first-touch animation/impulse.
+            for (int surfaceIndex = 0; surfaceIndex < 2; surfaceIndex++)
+            {
+                PrototypeReceiveSurface surface = surfaceIndex == 0
+                    ? PrototypeReceiveSurface.InsideFoot
+                    : PrototypeReceiveSurface.OutsideFoot;
+                for (int footIndex = 0; footIndex < 2; footIndex++)
+                {
+                    PrototypeFootSide foot = footIndex == 0
+                        ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+                    Vector3 contact = GetReceiveSurfaceContactPosition(surface, foot);
+                    float distance = Vector3.Distance(ballWorldPosition, contact);
+                    float preferredFootTieBreak = foot == preferredFoot ? 0f : 0.012f;
+                    float score = distance + preferredFootTieBreak;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestSurface = surface;
+                        selectedFoot = foot;
+                    }
+                }
+            }
+
+            return bestSurface;
         }
 
         public Vector3 GetFootBallContactPosition(PrototypeFootSide foot)
