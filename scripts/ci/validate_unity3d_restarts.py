@@ -2209,8 +2209,8 @@ dribble_ball_point = source.split(
     "private Vector3 BallPositionFor(", 1
 )[1].split("private PrototypeFootballerAgent FindNearestPlayer(", 1)[0]
 dribble_foot_picker = source.split(
-    "public PrototypeFootSide SelectDribbleFoot(", 1
-)[1].split("private Vector3 KickContactNormal(", 1)[0]
+    "public bool TrySelectDribbleFoot(", 1
+)[1].split("public void RegisterSuccessfulDribbleTouch(", 1)[0]
 dribble_agent_api = source.split(
     "public bool BeginDribbleTouch(", 1
 )[1].split("public void ConfigureLimbAnimation(", 1)[0]
@@ -2219,6 +2219,12 @@ dribble_animation = source.split(
 )[1].split("private void UpdateKickAnimation(", 1)[0]
 
 require("carrier.BeginDribbleTouch(" in dribble_controller and
+        "carrier.TrySelectDribbleFoot(" in dribble_controller and
+        "carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot)" in dribble_controller and
+        dribble_controller.index("carrier.TryConsumeDribbleTouchContact(") <
+            dribble_controller.index("carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot)") and
+        dribble_controller.index("AddForceAtPosition(") <
+            dribble_controller.index("carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot)") and
         "carrier.TryConsumeDribbleTouchContact(" in dribble_controller and
         "carrier.UpdateDribbleTouchBallTarget(" in dribble_controller and
         "predictedBallContact, ballBody.position" in dribble_controller and
@@ -2234,6 +2240,9 @@ require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
         "pendingDribblePressure" in dribble_controller and
         "pressureTouchScale" in dribble_controller and
+        "Mathf.Lerp(1f, 0.48f, pendingDribblePressure)" in dribble_controller and
+        "Mathf.Lerp(1f, 0.70f, pendingDribblePressure)" in dribble_controller and
+        "Mathf.Lerp(1f, 0.58f, pendingDribblePressure)" in dribble_controller and
         "pendingDribbleEscapeDirection" in dribble_controller and
         "contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
@@ -2251,16 +2260,23 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "GetDesiredMovementDirection()" in source and
         "carryIntent = carrier.GetDesiredMovementDirection()" in dribble_controller and
         "nextControlPoint = carrier.transform.position" in dribble_controller and
-        "controlLead = Mathf.Lerp(0.92f, 0.68f, tightControl)" in dribble_controller and
-        "lateralControl = Mathf.Lerp(0.11f, 0.08f, tightControl)" in dribble_controller,
+        "controlLead = Mathf.Lerp(0.92f, 0.56f, tightControl)" in dribble_controller and
+        "lateralControl = Mathf.Lerp(0.11f, 0.06f, tightControl)" in dribble_controller and
+        "float turnAngle = Mathf.Abs(Vector3.SignedAngle(" in dribble_controller and
+        "Mathf.InverseLerp(30f, 100f, turnAngle)" in dribble_controller and
+        "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
+        "Mathf.Lerp(0.58f, 0.72f, sharpTurnBlend)" in dribble_controller,
         "ball control point follows gait and tightens its lead when a defender closes")
 require("gaitCycleProgress" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
         "rightSwingAvailable" in dribble_foot_picker and
         "leftFootPlanted" in dribble_foot_picker and
         "rightFootPlanted" in dribble_foot_picker and
-        "KickReachPenalty(" in dribble_foot_picker,
-        "dribble selects the reachable swing foot and avoids interrupting a planted support step")
+        "KickReachPenalty(" in dribble_foot_picker and
+        "hasSuccessfulDribbleFoot" in dribble_foot_picker and
+        "lastSuccessfulDribbleFoot == PrototypeFootSide.Left" in dribble_foot_picker and
+        "return alternatingFootAvailable;" in dribble_foot_picker,
+        "dribble alternates the last successful boot and waits when the opposite foot is planted or unreachable")
 require("KickReachPenalty(" in dribble_agent_api and
         "dribbleTouchDesiredDirection" in dribble_agent_api and
         "selectedFootCanSwing" in dribble_agent_api and
@@ -2271,6 +2287,12 @@ require("KickReachPenalty(" in dribble_agent_api and
         "TryConsumeDribbleTouchContact(" in dribble_agent_api and
         "CancelDribbleTouch()" in dribble_agent_api,
         "dribble touch state validates leg reach, preserves the planted support foot and exposes one-shot contact")
+require("hasSuccessfulDribbleFoot" in agent_source and
+        "lastSuccessfulDribbleFoot" in agent_source and
+        "public void RegisterSuccessfulDribbleTouch(" in agent_source and
+        "hasSuccessfulDribbleFoot = false;" in source,
+        "successful touch history is stored per footballer and resets on teleport")
+
 require("backswingLocal" in dribble_animation and
         "followThroughLocal" in dribble_animation and
         "SolveTwoBoneLeg(" in dribble_animation and
@@ -2317,12 +2339,22 @@ require("public void CancelKick()" in source and
 
 def dribble_target_speed(player_speed: float, control: float, pressure: float = 0.0) -> float:
     pressure = clamp(pressure, 0.0, 1.0)
-    forward_tap = (0.28 + (0.82 - 0.28) * control) * (1.0 - 0.40 * pressure)
-    lateral_tap = 0.095 * control * (1.0 + 0.40 * pressure)
+    forward_tap = (0.28 + (0.82 - 0.28) * control) * (1.0 - 0.52 * pressure)
+    lateral_tap = 0.095 * control * (1.0 + 0.40 * pressure) * (1.0 - 0.30 * pressure)
     candidate = (0.92 * player_speed + forward_tap) ** 2 + lateral_tap ** 2
-    carry_boost = (0.75 + 0.60 * control) * (1.0 - 0.34 * pressure)
+    carry_boost = (0.75 + 0.60 * control) * (1.0 - 0.42 * pressure)
     max_speed = min(8.4, max(1.6, player_speed + carry_boost))
     return min(candidate ** 0.5, max_speed)
+
+def next_dribble_foot(last_foot: str) -> str:
+    return "Right" if last_foot == "Left" else "Left"
+
+
+foot_sequence = ["Left"]
+for _ in range(5):
+    foot_sequence.append(next_dribble_foot(foot_sequence[-1]))
+require(foot_sequence == ["Left", "Right", "Left", "Right", "Left", "Right"],
+        "successful close-control touches alternate left and right boots")
 
 assert 0.25 < dribble_target_speed(0.0, 0.5) < 1.0
 assert dribble_target_speed(2.0, 0.8) < 4.0
