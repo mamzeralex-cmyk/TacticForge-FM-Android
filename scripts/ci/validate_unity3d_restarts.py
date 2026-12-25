@@ -648,6 +648,19 @@ require("receiver.FacingDirection" in pass_receive_target and
         "GetProjectedGroundReceiveContactPosition(" in pass_receive_target and
         "Vector3 endPosition = BuildPassReceiveBallTarget(receiver, receiverTarget);" in play_pass_section,
         "pass flight targets the receiver's projected physical toe-contact point")
+receiver_facing_helper = source.split(
+    "private Vector3 CalculateOpenReceiveFacing(", 1
+)[1].split("private Vector3 BuildPassReceiveBallTarget(", 1)[0]
+require("sourceDirection" in receiver_facing_helper and
+        "attackDirection" in receiver_facing_helper and
+        "Vector3.Slerp(" in receiver_facing_helper and
+        "0.40f" in receiver_facing_helper and
+        "nearestPressure" in receiver_facing_helper and
+        "freeSide" in receiver_facing_helper and
+        "pressureBlend" in receiver_facing_helper and
+        "CalculateOpenReceiveFacing(" in play_pass_section,
+        "standard receivers open their hips toward attack and bias the stance away from nearby pressure")
+
 projected_receive_helper = source.split(
     "public Vector3 GetProjectedGroundReceiveContactPosition(", 1
 )[1].split("public PrototypeFootSide SelectReceiveFoot(", 1)[0]
