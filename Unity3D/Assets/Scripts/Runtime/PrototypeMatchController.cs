@@ -7178,6 +7178,39 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+        private float EstimatePassFlightTime(
+            PrototypeFootballerAgent passer,
+            PrototypeFootballerAgent receiver,
+            List<PrototypeFootballerAgent> opponents,
+            float distance,
+            PrototypeFootballAction action,
+            float strikeQuality)
+        {
+            if (distance < 0.05f)
+                return 0f;
+
+            // Receiver prediction and the released ball must use the same flight
+            // profile. Long switches and crosses are airborne; through balls,
+            // cutbacks and ordinary passes use the ground-roll solver.
+            bool lofted = action == PrototypeFootballAction.Cross ||
+                (action == PrototypeFootballAction.SwitchPlay && distance > 17f);
+            if (lofted)
+            {
+                float baseSpeed = action == PrototypeFootballAction.Cross ? 16.0f : 18.5f;
+                float loftedSpeed = baseSpeed *
+                    Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f) *
+                    Mathf.Lerp(0.84f, 1f, strikeQuality);
+                return Mathf.Clamp(
+                    distance / Mathf.Max(7f, loftedSpeed), 0.48f, 2.15f);
+            }
+
+            float desiredArrivalSpeed = CalculateGroundPassArrivalSpeed(
+                passer, receiver, opponents, distance, strikeQuality, action);
+            float flightTime = EstimateGroundPassFlightTime(
+                distance, desiredArrivalSpeed, 20f);
+            return flightTime;
+        }
+
         private Vector3 PredictPassReceiverTarget(
             PrototypeFootballerAgent receiver,
             Vector3 tacticalReceivePoint,
@@ -7220,10 +7253,8 @@ namespace TacticForge.Unity3D
             // a fixed average-speed guess unrelated to the live ground-pass solver.
             for (int iteration = 0; iteration < 3; iteration++)
             {
-                float arrivalSpeed = CalculateGroundPassArrivalSpeed(
-                    passer, receiver, opponents, targetDistance, strikeQuality, action);
-                float flightTime = EstimateGroundPassFlightTime(
-                    targetDistance, arrivalSpeed, 20f);
+                float flightTime = EstimatePassFlightTime(
+                    passer, receiver, opponents, targetDistance, action, strikeQuality);
                 float leadTime = Mathf.Clamp(
                     kickContactDelay + flightTime, 0.12f, 2.10f);
 
@@ -10608,18 +10639,29 @@ namespace TacticForge.Unity3D
                 yield return null;
             }
 
-            if (shotKickStarted && !shooter.KickContactTriggered)
+            if (!shotKickStarted || !shooter.KickContactTriggered)
             {
-                Debug.LogWarning("[TF3D][KICK] Shot contact animation timed out; using the current ball position.");
-                shooter.CancelKick();
-            }
-            else if (shotKickStarted)
-            {
-                start = shooter.KickBallWorldPosition;
+                if (shotKickStarted)
+                    shooter.CancelKick();
+
+                // A shot is not released unless the selected boot actually reaches
+                // the ball. Retain the ball at the player instead of creating a
+                // visually disconnected launch from an unverified contact.
+                SetBallKinematic(true);
+                ballOwner = shooter;
+                homePossession = shooter.IsHome;
+                intendedReceiver = null;
+                looseBall = false;
+                ballCarrierDribbleActive = false;
+                SetBallPosition(BallPositionFor(shooter));
+                lastActionLabel = "SHOT CONTACT MISSED — KEEP POSSESSION";
+                nextPassTime = Time.time + 0.65f;
+                Debug.LogWarning("[TF3D][KICK] Shot cancelled: no measured boot contact; possession retained.");
+                yield break;
             }
 
+            start = shooter.KickBallWorldPosition;
             SetBallPosition(start);
-            if (shotKickStarted && shooter.KickContactTriggered)
             {
                 float measuredPlantQuality = 1f - Mathf.InverseLerp(
                     0.025f, 0.18f, shooter.KickSupportFootError);
@@ -11147,10 +11189,11 @@ namespace TacticForge.Unity3D
             float passKickContactDelay = 0.66f * 0.55f +
                 passer.EstimateKickAlignmentDelay(preliminaryPassDirection);
             Vector3 estimatedKickStart = BallPositionFor(passer);
+            Vector3 tacticalReceivePoint = receiverTarget;
             if (!isCross)
             {
                 receiverTarget = PredictPassReceiverTarget(
-                    receiver, receiverTarget, estimatedKickStart,
+                    receiver, tacticalReceivePoint, estimatedKickStart,
                     decision.Action, passKickContactDelay,
                     passer, opponents, passStrikeQuality);
             }
@@ -11191,18 +11234,30 @@ namespace TacticForge.Unity3D
                 yield return null;
             }
 
-            if (passKickStarted && !passer.KickContactTriggered)
+            if (!passKickStarted || !passer.KickContactTriggered)
             {
-                Debug.LogWarning("[TF3D][KICK] Pass contact animation timed out; using the current ball position.");
-                passer.CancelKick();
-            }
-            else if (passKickStarted)
-            {
-                startPosition = passer.KickBallWorldPosition;
+                if (passKickStarted)
+                    passer.CancelKick();
+
+                // Do not launch a ghost pass when the boot misses. Restore controlled
+                // possession at the carrier and let the next decision retry safely.
+                SetBallKinematic(true);
+                ballOwner = passer;
+                homePossession = attackingHome;
+                intendedReceiver = null;
+                looseBall = false;
+                ballCarrierDribbleActive = false;
+                SetBallPosition(BallPositionFor(passer));
+                passInProgress = false;
+                nextPassTime = Time.time + 0.55f;
+                lastActionLabel = "PASS CONTACT MISSED — KEEP POSSESSION";
+                Debug.LogWarning("[TF3D][KICK] Pass cancelled: no measured boot contact; possession retained.");
+                UpdateTacticalMovement();
+                yield break;
             }
 
+            startPosition = passer.KickBallWorldPosition;
             SetBallPosition(startPosition);
-            if (passKickStarted && passer.KickContactTriggered)
             {
                 float measuredPlantQuality = 1f - Mathf.InverseLerp(
                     0.025f, 0.18f, passer.KickSupportFootError);
@@ -11212,6 +11267,22 @@ namespace TacticForge.Unity3D
                     Mathf.Lerp(0.66f, 1f, measuredPlantQuality) *
                     Mathf.Lerp(0.76f, 1f, measuredContactQuality);
             }
+
+            // The receiver may have accelerated, checked or changed lane during
+            // the kicker's turn and backswing. Recalculate from the measured
+            // contact frame, using the final strike quality and no extra kick delay.
+            if (!isCross)
+            {
+                receiverTarget = PredictPassReceiverTarget(
+                    receiver, tacticalReceivePoint, startPosition, decision.Action,
+                    0f, passer, opponents, passStrikeQuality);
+                receiverTarget.x = Mathf.Clamp(receiverTarget.x, -31f, 31f);
+                receiverTarget.z = Mathf.Clamp(receiverTarget.z, -49f, 49f);
+                receiverTarget.y = 0f;
+                receiver.SetTarget(receiverTarget);
+                receiver.SetFacingDirection(receiverFacing);
+            }
+
             CaptureOffsideSnapshot(attackingHome, passer);
             lastActionLabel = "PASS — " + passFootLabel;
             Debug.Log("[TF3D][KICK] Pass released with " + passFootLabel +
@@ -11226,20 +11297,8 @@ namespace TacticForge.Unity3D
             bool loftedPass =
                 decision.Action == PrototypeFootballAction.Cross ||
                 (decision.Action == PrototypeFootballAction.SwitchPlay && distance > 17f);
-            float baseLoftedPassSpeed = 13.2f;
-            if (decision.Action == PrototypeFootballAction.ThroughPass)
-                baseLoftedPassSpeed = 17.0f;
-            else if (decision.Action == PrototypeFootballAction.SwitchPlay)
-                baseLoftedPassSpeed = 18.5f;
-            else if (decision.Action == PrototypeFootballAction.Cross)
-                baseLoftedPassSpeed = 16.0f;
-            else if (decision.Action == PrototypeFootballAction.Cutback)
-                baseLoftedPassSpeed = 14.2f;
-
-            float loftedPassSpeed = baseLoftedPassSpeed *
-                Mathf.Lerp(0.88f, 1.10f, passer.PassingRating / 100f) *
-                Mathf.Lerp(0.84f, 1f, passStrikeQuality);
-            float passFlightTime;
+            float passFlightTime = EstimatePassFlightTime(
+                passer, receiver, opponents, distance, decision.Action, passStrikeQuality);
             Vector3 passDirection = horizontalPass.sqrMagnitude > 0.001f
                 ? horizontalPass.normalized : Vector3.forward * direction;
             Vector3 launchVelocity;
@@ -11248,8 +11307,6 @@ namespace TacticForge.Unity3D
             {
                 // Crosses and long switches use a ballistic trajectory to the
                 // receiving zone; direct ground passes use the rolling solver below.
-                passFlightTime = Mathf.Clamp(
-                    distance / Mathf.Max(7f, loftedPassSpeed), 0.48f, 2.15f);
                 launchVelocity = SolveBallLaunchVelocity(
                     startPosition, endPosition, passFlightTime, 28f,
                     passFoot,
@@ -11265,8 +11322,6 @@ namespace TacticForge.Unity3D
                 // for a long, driven pass without forcing every short pass to it.
                 launchVelocity = SolveGroundPassVelocity(
                     startPosition, endPosition, desiredArrivalSpeed, 20f);
-                passFlightTime = EstimateGroundPassFlightTime(
-                    distance, desiredArrivalSpeed, 20f);
             }
 
             lastTouchHomeTeam = attackingHome;
