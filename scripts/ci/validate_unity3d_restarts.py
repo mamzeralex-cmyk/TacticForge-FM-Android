@@ -1354,10 +1354,13 @@ require("firstTouchAnimationSurface" in first_touch_animation and
         "PrototypeReceiveSurface.Head" in first_touch_animation and
         "SolveTwoBoneLeg(" in first_touch_animation,
         "receiving animation differentiates inside/outside foot, thigh, chest and head contact")
+kickoff_first_touch_block = source.split(
+    "private IEnumerator ExecuteCentreKickoff(", 1
+)[1].split("private void Start()", 1)[0]
 require("if (!ApplyFirstTouch(receiver, incomingVelocity))" in play_pass_section and
         "PASS — FIRST TOUCH MISSED" in play_pass_section and
         "ApplyFirstTouch(winner, incomingVelocity)" in loose_recovery and
-        "if (!ApplyFirstTouch(interceptor, incoming))" in kickoff,
+        "if (!ApplyFirstTouch(interceptor, incoming))" in kickoff_first_touch_block,
         "normal passes, loose-ball recoveries and kickoff interceptions retain a live ball after missed physical contact")
 def receiving_body_open_quality(angle: float) -> float:
     return 1.0 - min(1.0, max(0.0, abs(angle - 72.0) / 108.0))
