@@ -14913,35 +14913,38 @@ namespace TacticForge.Unity3D
                 if (throwTime < 0.24f)
                 {
                     float lift = Mathf.SmoothStep(0f, 1f, throwTime / 0.24f);
-                    shoulderPitch = Mathf.Lerp(0f, -20f, lift);
-                    shoulderSpread = Mathf.Lerp(18f, 88f, lift);
-                    elbowFlex = Mathf.Lerp(10f, 34f, lift);
+                    // In this rig the upper arm hangs along local -Y. Rotation
+                    // around X lifts it overhead; the small Z spread keeps both
+                    // hands separated around the ball instead of making a T-pose.
+                    shoulderPitch = Mathf.Lerp(0f, -112f, lift);
+                    shoulderSpread = Mathf.Lerp(14f, 18f, lift);
+                    elbowFlex = Mathf.Lerp(10f, 20f, lift);
                     torsoPitch = Mathf.Lerp(0f, -3f, lift);
                 }
                 else if (throwTime < 0.52f)
                 {
                     float load = Mathf.SmoothStep(
                         0f, 1f, (throwTime - 0.24f) / 0.28f);
-                    shoulderPitch = Mathf.Lerp(-20f, -43f, load);
-                    shoulderSpread = Mathf.Lerp(88f, 96f, load);
-                    elbowFlex = Mathf.Lerp(34f, 56f, load);
+                    shoulderPitch = Mathf.Lerp(-112f, -190f, load);
+                    shoulderSpread = Mathf.Lerp(18f, 24f, load);
+                    elbowFlex = Mathf.Lerp(20f, 54f, load);
                     torsoPitch = Mathf.Lerp(-3f, -8f, load);
                 }
                 else if (throwTime < 0.68f)
                 {
                     float drive = Mathf.SmoothStep(
                         0f, 1f, (throwTime - 0.52f) / 0.16f);
-                    shoulderPitch = Mathf.Lerp(-43f, 18f, drive);
-                    shoulderSpread = Mathf.Lerp(96f, 78f, drive);
-                    elbowFlex = Mathf.Lerp(56f, 8f, drive);
+                    shoulderPitch = Mathf.Lerp(-190f, -78f, drive);
+                    shoulderSpread = Mathf.Lerp(24f, 14f, drive);
+                    elbowFlex = Mathf.Lerp(54f, 8f, drive);
                     torsoPitch = Mathf.Lerp(-8f, 11f, drive);
                 }
                 else
                 {
                     float follow = Mathf.SmoothStep(
                         0f, 1f, (throwTime - 0.68f) / 0.32f);
-                    shoulderPitch = Mathf.Lerp(18f, 27f, follow);
-                    shoulderSpread = Mathf.Lerp(78f, 58f, follow);
+                    shoulderPitch = Mathf.Lerp(-78f, -52f, follow);
+                    shoulderSpread = Mathf.Lerp(14f, 10f, follow);
                     elbowFlex = Mathf.Lerp(8f, 4f, follow);
                     torsoPitch = Mathf.Lerp(11f, 3f, follow);
                 }
