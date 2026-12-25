@@ -408,20 +408,37 @@ contact_range = source.split(
     "private bool IsBallWithinReceivingControlRange(", 1
 )[1].split("private void UpdateTacticalMovement()", 1)[0]
 require("GetReceiveSurfaceContactPosition(" in contact_distance and
+        "receiver.SelectReceiveFoot(surface, ballPosition)" in contact_distance and
         "ReceiveSurfaceForBallHeight(ballPosition.y)" in contact_distance and
         "PrototypeReceiveSurface.Thigh" in contact_distance and
         "PrototypeReceiveSurface.Chest" in contact_distance and
         "PrototypeReceiveSurface.Head" in contact_distance,
-        "receiver contact geometry selects a boot, thigh, chest or head surface from ball height")
-require("0.46f" in contact_range and "0.54f" in contact_range and
+        "receiver control distance uses the exact selected foot or body contact surface")
+receive_foot_helper = agent_source.split(
+    "public PrototypeFootSide SelectReceiveFoot(", 1
+)[1].split("public Vector3 GetFootBallContactPosition(", 1)[0]
+require("GetReceiveSurfaceContactPosition(" in receive_foot_helper and
+        "PrototypeFootSide.Left" in receive_foot_helper and
+        "PrototypeFootSide.Right" in receive_foot_helper and
+        "leftDistance < rightDistance" in receive_foot_helper,
+        "first-touch foot selection always chooses the nearest real receiving boot")
+require("GroundBallControlContactTolerance" in contact_range and
+        "AerialBallControlContactTolerance" in contact_range and
         "ballPosition.y > 2.10f" in contact_range,
-        "receiver nomination uses a bounded approach envelope before measured physical contact")
+        "receiver range uses the same physical contact tolerance as first touch")
 require(play_pass_section.count(
             "IsBallWithinReceivingControlRange(receiver, ball.position)") >= 2 and
         "receiver.transform.position + Vector3.up * 0.75f" not in play_pass_section and
         "receiverDistance <= 1.35f" not in play_pass_section and
         "finalReceiverDistance <= 1.75f" not in play_pass_section,
         "passes cannot grant possession from a 1.35-1.75m proximity snap")
+interception_branch = play_pass_section.split(
+    "if (interceptor != null)", 1
+)[1].split("float receiverDistance", 1)[0]
+require("ApplyFirstTouch(interceptor, interceptorIncomingVelocity)" in interception_branch and
+        "SetBallPosition(BallPositionFor(interceptor))" not in interception_branch and
+        "PASS INTERCEPTED — POSSESSION WON" in interception_branch,
+        "pass interceptions keep the live ball position and use measured first touch instead of snapping to the player anchor")
 
 loose_recovery = source.split(
     "private void UpdateLooseBallRecovery()", 1
@@ -432,8 +449,11 @@ team_targets = source.split(
 require("PredictLooseBallLandingPoint(ballVelocity)" in loose_recovery and
         "reservedReceiver" in loose_recovery and
         "reservedReceiver.IsHome" in loose_recovery and
-        "BallControlDistance(winner, ball.position)" in loose_recovery,
-        "loose-ball recovery predicts the landing point and preserves the throw-in receiver while opponents contest")
+        "BallControlDistance(winner, ball.position)" in loose_recovery and
+        "GroundBallControlContactTolerance" in loose_recovery and
+        "AerialBallControlContactTolerance" in loose_recovery and
+        "winner.SetFacingDirection(Vector3.forward" not in loose_recovery,
+        "loose-ball recovery preserves its measured receiving foot, contact tolerance and pre-touch body orientation")
 require("if (looseBall && player == intendedReceiver)" in team_targets,
         "generic tactical movement cannot overwrite the reserved throw-in receiver's run")
 
@@ -1455,14 +1475,19 @@ require("PrototypeFirstTouchIntent.Shield" in first_touch_controller and
         "nearestPressure" in first_touch_controller,
         "first touch chooses cushion, touch into space, shield, turn-out or aerial-settle from defensive pressure")
 require("physicalContactTolerance" in first_touch_controller and
+        "GroundBallControlContactTolerance" in first_touch_controller and
+        "AerialBallControlContactTolerance" in first_touch_controller and
         "contactDistance > physicalContactTolerance" in first_touch_controller and
         "ballBody.AddForceAtPosition(" in first_touch_controller and
         "receiver.BeginFirstTouch(" in first_touch_controller and
         "ballCarrierDribbleActive =\n                receiveSurface ==" in first_touch_controller and
         "PrototypeReceiveSurface.OutsideFoot" in first_touch_controller and
         "receiver.RegisterSuccessfulDribbleTouch(touchFoot);" in first_touch_controller and
-        "nextBallTouchTime = Time.time + 0.12f" in first_touch_controller,
-        "measured first foot contact transitions to live rolling close control; aerial cushions stay separate")
+        "nextBallTouchTime = Time.time + 0.12f" in first_touch_controller and
+        "receiver.SelectReceiveFoot(receiveSurface, ball.position)" in first_touch_controller and
+        first_touch_controller.index("ReceiveSurfaceForBallHeight(ball.position.y)") <
+            first_touch_controller.index("receiver.SelectReceiveFoot(receiveSurface, ball.position)"),
+        "measured first foot contact uses the same nearest boot selected by the possession-range test")
 require("firstTouchUntil = Time.time + Mathf.Lerp(0.34f, 0.20f, quality);" in first_touch_controller and
         "firstTouchAnimationDuration = Mathf.Lerp(0.34f, 0.20f," in agent_source,
         "dynamic ball control window lasts exactly as long as the visible first-touch cushion animation")
