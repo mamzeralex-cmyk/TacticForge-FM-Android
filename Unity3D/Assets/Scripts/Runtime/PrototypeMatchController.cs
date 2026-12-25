@@ -3328,6 +3328,24 @@ namespace TacticForge.Unity3D
 
             BuildFootballerFace(
                 bodyLeanPivot, playerSkin, playerHair, shirtNumber, isHome);
+
+            // The head and all facial landmarks rotate together around the neck.
+            // SetParent(..., true) preserves the existing low-poly model geometry.
+            Transform headPivot = CreatePivot(
+                bodyLeanPivot, "Head Pivot", new Vector3(0f, 1.085f, 0.015f));
+            string[] headPartNames =
+            {
+                "Head", "Left Ear", "Right Ear", "Hair",
+                "Hair Fringe", "Face Details"
+            };
+            for (int headPartIndex = 0;
+                headPartIndex < headPartNames.Length; headPartIndex++)
+            {
+                Transform headPart = bodyLeanPivot.Find(headPartNames[headPartIndex]);
+                if (headPart != null)
+                    headPart.SetParent(headPivot, true);
+            }
+
             BuildFootballerKitDetails(
                 bodyLeanPivot, shirt, isHome, shirtNumber, numberMaterial);
 
@@ -3433,7 +3451,7 @@ namespace TacticForge.Unity3D
 
             agent.ConfigureLimbAnimation(leftLeg, rightLeg,
                 leftKnee, rightKnee, leftAnkle, rightAnkle,
-                leftArmPivot, rightArmPivot, bodyLeanPivot);
+                leftArmPivot, rightArmPivot, bodyLeanPivot, headPivot);
             ValidateFootballerVisualModel(visualRoot.transform);
         }
 
@@ -4287,8 +4305,10 @@ namespace TacticForge.Unity3D
             Transform leftLowerLeg = modelRoot.Find("Left Hip Pivot/Left Knee Pivot/Left Lower Leg");
             Transform rightLowerLeg = modelRoot.Find("Right Hip Pivot/Right Knee Pivot/Right Lower Leg");
 
+            Transform headRig = modelRoot.Find(
+                "Upper Body Lean Pivot/Head Pivot/Head");
             Transform faceDetails = modelRoot.Find(
-                "Upper Body Lean Pivot/Face Details/Left Eye White");
+                "Upper Body Lean Pivot/Head Pivot/Face Details/Left Eye White");
             Transform jerseyNumbers = modelRoot.Find(
                 "Upper Body Lean Pivot/Jersey Numbers");
             Transform collar = modelRoot.Find(
@@ -4305,7 +4325,8 @@ namespace TacticForge.Unity3D
 
             if (body == null || leftThigh == null || rightThigh == null ||
                 leftLowerLeg == null || rightLowerLeg == null ||
-                faceDetails == null || jerseyNumbers == null || collar == null ||
+                headRig == null || faceDetails == null ||
+                jerseyNumbers == null || collar == null ||
                 kitAccentMesh == null || eyePupilMesh == null || bootDetailMesh == null ||
                 kitAccentMesh.GetComponent<MeshFilter>() == null ||
                 eyePupilMesh.GetComponent<MeshFilter>() == null ||
@@ -9798,6 +9819,67 @@ namespace TacticForge.Unity3D
             return best;
         }
 
+        private bool TryPredictAerialContactPoint(
+            Vector3 startPosition,
+            Vector3 initialVelocity,
+            Vector3 initialAngularVelocity,
+            float contactHeight,
+            out float contactTime,
+            out Vector3 interceptPoint)
+        {
+            contactTime = 0f;
+            interceptPoint = startPosition;
+            if (startPosition.y <= contactHeight)
+                return false;
+
+            // Scan the real drag/Magnus prediction in short intervals, then
+            // refine the descending height crossing with a bounded binary search.
+            float previousTime = 0f;
+            float previousHeight = startPosition.y;
+            const float sampleStep = 0.06f;
+            const float maximumFlightCheck = 1.20f;
+
+            for (float sampleTime = sampleStep;
+                sampleTime <= maximumFlightCheck + 0.001f;
+                sampleTime += sampleStep)
+            {
+                Vector3 samplePosition = PredictBallPositionForLaunch(
+                    startPosition, initialVelocity, sampleTime,
+                    initialAngularVelocity);
+                if (previousHeight > contactHeight &&
+                    samplePosition.y <= contactHeight)
+                {
+                    float low = previousTime;
+                    float high = sampleTime;
+                    for (int iteration = 0; iteration < 6; iteration++)
+                    {
+                        float middle = (low + high) * 0.5f;
+                        Vector3 middlePosition = PredictBallPositionForLaunch(
+                            startPosition, initialVelocity, middle,
+                            initialAngularVelocity);
+                        if (middlePosition.y > contactHeight)
+                            low = middle;
+                        else
+                            high = middle;
+                    }
+
+                    contactTime = high;
+                    interceptPoint = PredictBallPositionForLaunch(
+                        startPosition, initialVelocity, contactTime,
+                        initialAngularVelocity);
+                    interceptPoint.y = contactHeight;
+                    interceptPoint.x = Mathf.Clamp(interceptPoint.x, -31f, 31f);
+                    interceptPoint.z = Mathf.Clamp(interceptPoint.z, -49f, 49f);
+                    return true;
+                }
+
+                previousTime = sampleTime;
+                previousHeight = samplePosition.y;
+            }
+
+            return false;
+        }
+
         private bool TryResolveAerialDuel()
         {
             if (aerialResolutionInProgress || !looseBall ||
@@ -9809,23 +9891,22 @@ namespace TacticForge.Unity3D
             if (ball.position.y < 2.25f || velocity.y > 1.6f)
                 return false;
 
-            const float contactHeight = 2.10f;
-            float heightAboveContact = ball.position.y - contactHeight;
-            float discriminant = velocity.y * velocity.y +
-                19.62f * heightAboveContact;
-            if (discriminant <= 0.001f)
+            const float contactHeight = 2.04f;
+            float timeToContact;
+            Vector3 interceptPoint;
+            Vector3 angularVelocity = ballBody.angularVelocity;
+            if (!TryPredictAerialContactPoint(
+                ball.position, velocity, angularVelocity,
+                contactHeight, out timeToContact, out interceptPoint))
+            {
+                nextAerialAttemptTime = Time.time + 0.12f;
                 return false;
-
-            float timeToContact = (velocity.y + Mathf.Sqrt(discriminant)) / 9.81f;
+            }
             if (timeToContact < 0.10f || timeToContact > 1.15f)
+            {
+                nextAerialAttemptTime = Time.time + 0.12f;
                 return false;
-
-            Vector3 interceptPoint = ball.position +
-                velocity * timeToContact +
-                Physics.gravity * (0.5f * timeToContact * timeToContact);
-            interceptPoint.y = contactHeight;
-            interceptPoint.x = Mathf.Clamp(interceptPoint.x, -31f, 31f);
-            interceptPoint.z = Mathf.Clamp(interceptPoint.z, -49f, 49f);
+            }
 
             float homeScore;
             float homeArrival;
@@ -10003,14 +10084,32 @@ namespace TacticForge.Unity3D
                 yield return null;
             }
 
+            bool isGoalkeeper = winner != null &&
+                winner.Role == PrototypePlayerRole.Goalkeeper;
+            Vector3 measuredContactPoint = winner != null
+                ? isGoalkeeper
+                    ? winner.transform.position + Vector3.up * 1.36f
+                    : winner.HeadContactPosition
+                : Vector3.zero;
+            float measuredContactDistance = winner != null && ball != null
+                ? Vector3.Distance(measuredContactPoint, ball.position)
+                : float.MaxValue;
+            float maximumContactDistance = isGoalkeeper ? 0.82f : 0.48f;
             if (winner == null || ball == null || ballBody == null ||
                 !looseBall ||
-                FlatDistance(winner.transform.position, ball.position) > 2.05f ||
-                Mathf.Abs(ball.position.y - predictedIntercept.y) > 0.95f)
+                Mathf.Abs(ball.position.y - predictedIntercept.y) > 0.56f ||
+                measuredContactDistance > maximumContactDistance)
             {
                 if (winner != null)
                     winner.CancelAerialAction();
+                if (opponent != null)
+                    opponent.CancelAerialAction();
                 aerialResolutionInProgress = false;
+                nextAerialAttemptTime = Time.time + 0.12f;
+                lastActionLabel = "AERIAL CHALLENGE — MISSED CONTACT";
+                Debug.Log("[TF3D][AERIAL] Header/contact not reached; live ball remains in play. " +
+                    "Measured surface distance=" +
+                    measuredContactDistance.ToString("0.00") + "m.");
                 yield break;
             }
 
@@ -10132,10 +10231,21 @@ namespace TacticForge.Unity3D
                 Vector3 impulse = Vector3.ClampMagnitude(
                     (launchVelocity - ballBody.linearVelocity) * ballBody.mass,
                     ballBody.mass * (headerShot ? 8.5f : 7.2f));
+                Vector3 strikeSurfacePosition = keeperPunch || isGoalkeeper
+                    ? winner.transform.position + Vector3.up * 1.36f
+                    : winner.HeadContactPosition;
+                Vector3 strikeOffset = Vector3.ClampMagnitude(
+                    strikeSurfacePosition - ball.position,
+                    BallRadius * 0.82f);
+                if (strikeOffset.sqrMagnitude < 0.0001f)
+                    strikeOffset = Vector3.down * (BallRadius * 0.45f);
                 ballBody.AddForceAtPosition(
-                    impulse, ball.position + Vector3.up * (BallRadius * 0.40f),
+                    impulse, ball.position + strikeOffset,
                     ForceMode.Impulse);
-                ApplyRollingSpin(ballBody.linearVelocity, 0.12f);
+                // Do not impose ground-rolling spin on a header in flight.
+                // The off-centre head/hand impulse supplies the contact torque.
+                ballBody.angularVelocity = Vector3.ClampMagnitude(
+                    ballBody.angularVelocity, ballBody.maxAngularVelocity);
 
                 lastTouchHomeTeam = winner.IsHome;
                 homePossession = winner.IsHome;
@@ -11266,6 +11376,7 @@ namespace TacticForge.Unity3D
         private Transform leftElbowPivot;
         private Transform rightElbowPivot;
         private Transform bodyLeanPivot;
+        private Transform headPivot;
         private Transform visualRoot;
         private Vector3 movementVelocity;
         private Vector3 previousMovementVelocity;
@@ -11471,6 +11582,16 @@ namespace TacticForge.Unity3D
         public float SupportFootSlip { get { return supportFootSlip; } }
         public float CurrentStaminaRating { get { return staminaRating * staminaCondition; } }
         public float StaminaCondition { get { return staminaCondition; } }
+        public Vector3 HeadContactPosition
+        {
+            get
+            {
+                return headPivot != null
+                    ? headPivot.position
+                    : transform.position + Vector3.up * 1.82f;
+            }
+        }
+        public bool HasHeadContactRig { get { return headPivot != null; } }
         public float BalanceRating { get { return balanceRating; } }
         public float StrengthRating { get { return strengthRating; } }
         public float HeadingRating { get { return headingRating; } }
@@ -11958,6 +12079,8 @@ namespace TacticForge.Unity3D
             if (surface == PrototypeReceiveSurface.OutsideFoot)
                 return GetKickBallContactPosition(
                     foot, PrototypeKickStyle.OutsideFootTouch);
+            if (surface == PrototypeReceiveSurface.Head && headPivot != null)
+                return headPivot.position;
 
             Vector3 forward = FacingDirection;
             forward.y = 0f;
@@ -12248,7 +12371,8 @@ namespace TacticForge.Unity3D
         public void ConfigureLimbAnimation(Transform leftLeg, Transform rightLeg,
             Transform leftKnee, Transform rightKnee,
             Transform leftAnkle, Transform rightAnkle,
-            Transform leftArm, Transform rightArm, Transform upperBody)
+            Transform leftArm, Transform rightArm, Transform upperBody,
+            Transform head = null)
         {
             leftLegPivot = leftLeg;
             rightLegPivot = rightLeg;
@@ -12261,6 +12385,7 @@ namespace TacticForge.Unity3D
             leftElbowPivot = leftArm != null ? leftArm.Find("Left Elbow Pivot") : null;
             rightElbowPivot = rightArm != null ? rightArm.Find("Right Elbow Pivot") : null;
             bodyLeanPivot = upperBody;
+            headPivot = head;
         }
 
         public void SetTarget(Vector3 target)
@@ -12483,6 +12608,8 @@ namespace TacticForge.Unity3D
             aerialContactTriggered = false;
             if (visualRoot != null)
                 visualRoot.localPosition = Vector3.zero;
+            if (headPivot != null)
+                headPivot.localRotation = Quaternion.identity;
         }
 
         public void MarkInjured(float severity, float recoveryDays)
@@ -12711,6 +12838,21 @@ namespace TacticForge.Unity3D
                     0f, 0f);
             }
 
+            if (headPivot != null)
+            {
+                // Brace the neck and present the forehead into the flight path.
+                // Clearances lean through the ball; flick-ons stay softer.
+                float headPitch = activeAerialAction ==
+                    PrototypeAerialAction.HeaderClearance ? -12f :
+                    activeAerialAction == PrototypeAerialAction.HeaderShot ? -8f :
+                    activeAerialAction == PrototypeAerialAction.FlickOn ? 5f : 2f;
+                float headYaw = activeAerialAction ==
+                    PrototypeAerialAction.FlickOn ? 5f : 0f;
+                headPivot.localRotation = Quaternion.Euler(
+                    headPitch * contactPreparation * jumpEnvelope,
+                    headYaw * contactPreparation * jumpEnvelope, 0f);
+            }
+
             float armLift = 28f * jumpEnvelope;
             if (leftArmPivot != null)
                 leftArmPivot.localRotation = Quaternion.Euler(-armLift, 0f, -14f * jumpEnvelope);
@@ -12728,6 +12870,8 @@ namespace TacticForge.Unity3D
                 aerialAnimationActive = false;
                 aerialContactTriggered = false;
                 visualRoot.localPosition = Vector3.zero;
+                if (headPivot != null)
+                    headPivot.localRotation = Quaternion.identity;
             }
         }
 
@@ -13100,6 +13244,32 @@ namespace TacticForge.Unity3D
                         22f * cushion, 0f, 0f);
             }
 
+            if (firstTouchAnimationSurface == PrototypeReceiveSurface.Head &&
+                headPivot != null)
+            {
+                // A head receive softens the neck at contact, then guides the
+                // forehead so the ball drops into the player's next stride.
+                float headCushion = Mathf.Lerp(7f, 3f,
+                    firstTouchAnimationQuality) * cushion;
+                headPivot.localRotation = Quaternion.Euler(
+                    headCushion, 0f, 0f);
+            }
+
+            if (firstTouchAnimationSurface == PrototypeReceiveSurface.Chest ||
+                firstTouchAnimationSurface == PrototypeReceiveSurface.Head)
+            {
+                float armBrace = firstTouchAnimationSurface ==
+                    PrototypeReceiveSurface.Chest ? 18f : 12f;
+                if (firstTouchAnimationIntent == PrototypeFirstTouchIntent.Shield)
+                    armBrace += 7f;
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(
+                        -armBrace * cushion, 0f, -16f * cushion);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(
+                        -armBrace * cushion, 0f, 16f * cushion);
+            }
+
             if (bodyLeanPivot != null)
             {
                 float pitch = firstTouchAnimationSurface == PrototypeReceiveSurface.Head
@@ -13123,7 +13293,11 @@ namespace TacticForge.Unity3D
             }
 
             if (progress >= 1f)
+            {
                 firstTouchAnimationActive = false;
+                if (headPivot != null)
+                    headPivot.localRotation = Quaternion.identity;
+            }
         }
 
         private void UpdateDribbleTouchAnimation(float deltaTime)
