@@ -653,6 +653,9 @@ receiver_facing_helper = source.split(
 )[1].split("private Vector3 BuildPassReceiveBallTarget(", 1)[0]
 require("sourceDirection" in receiver_facing_helper and
         "attackDirection" in receiver_facing_helper and
+        "Vector3.SignedAngle(" in receiver_facing_helper and
+        "Quaternion.AngleAxis(" in receiver_facing_helper and
+        "Mathf.Abs(openAngle) > 179.5f" in receiver_facing_helper and
         "Vector3.Slerp(" in receiver_facing_helper and
         "0.40f" in receiver_facing_helper and
         "nearestPressure" in receiver_facing_helper and
