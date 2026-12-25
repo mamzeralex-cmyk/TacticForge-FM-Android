@@ -673,7 +673,8 @@ namespace TacticForge.Unity3D
                 receiver.transform.position - kicker.transform.position;
             kicker.PrepareForKick(intendedDirection);
 
-            PrototypeFootSide kickFoot = kicker.SelectKickFoot(kickStart);
+            PrototypeFootSide kickFoot = kicker.SelectKickFoot(
+                kickStart, PrototypeKickStyle.InsideFootPass);
             bool kickStarted = kicker.BeginKick(
                 kickFoot, kickStart, 0.66f, 0.56f, 0.62f,
                 PrototypeKickStyle.InsideFootPass);
@@ -6162,8 +6163,10 @@ namespace TacticForge.Unity3D
                     lateral * lateralTouch + Vector3.up * BallRadius;
             }
 
+            // Keep the standing carrier's kick pocket near the planted foot.
+            // A 0.65m lead stretched the leg chain before a pass or shot could start.
             return owner.transform.position +
-                forward * 0.65f + Vector3.up * BallRadius;
+                forward * 0.38f + Vector3.up * BallRadius;
         }
 
         private PrototypeFootballerAgent FindNearestPlayer(
@@ -10709,7 +10712,7 @@ namespace TacticForge.Unity3D
             SetBallKinematic(true);
             Vector3 initialBallPosition = BallPositionFor(shooter);
             SetBallPosition(initialBallPosition);
-            PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition);
+            PrototypeFootSide shotFoot = shooter.SelectKickFoot(initialBallPosition, PrototypeKickStyle.InstepShot);
             float shotFootQuality = shotFoot == shooter.PreferredFoot
                 ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
             float shotStrikeQuality = shotFootQuality;
@@ -10761,7 +10764,7 @@ namespace TacticForge.Unity3D
 
             shooter.SetTarget(shooter.transform.position);
             shooter.PrepareForKick(target - shooter.transform.position);
-            shotFoot = shooter.SelectKickFoot(initialBallPosition);
+            shotFoot = shooter.SelectKickFoot(initialBallPosition, PrototypeKickStyle.InstepShot);
             shotFootQuality = shotFoot == shooter.PreferredFoot
                 ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
             shotStrikeQuality = shotFootQuality;
@@ -11329,13 +11332,6 @@ namespace TacticForge.Unity3D
             preliminaryPassDirection.Normalize();
             passer.SetTarget(passer.transform.position);
             passer.PrepareForKick(preliminaryPassDirection);
-            PrototypeFootSide passFoot = passer.SelectKickFoot(ball.position);
-            float passFootQuality = passFoot == passer.PreferredFoot
-                ? 1f : Mathf.Clamp01(passer.WeakFootQuality / 100f);
-            float passPlantQuality = 1f - Mathf.InverseLerp(
-                0.04f, 0.22f, passer.SupportFootSlip);
-            float passStrikeQuality = passFootQuality *
-                Mathf.Lerp(0.72f, 1f, passPlantQuality);
 
             float plannedPassDistance = FlatDistance(
                 passer.transform.position, receiverTarget);
@@ -11349,12 +11345,24 @@ namespace TacticForge.Unity3D
                     ? PrototypeKickStyle.DrivenInstep
                     : PrototypeKickStyle.InsideFootPass;
 
+            // Align the physical ball with the carrier before choosing a boot. Do
+            // not score a foot against the previous dribble frame's stale ball pose.
+            Vector3 estimatedKickStart = BallPositionFor(passer);
+            SetBallPosition(estimatedKickStart);
+            PrototypeFootSide passFoot = passer.SelectKickFoot(
+                estimatedKickStart, passKickStyle);
+            float passFootQuality = passFoot == passer.PreferredFoot
+                ? 1f : Mathf.Clamp01(passer.WeakFootQuality / 100f);
+            float passPlantQuality = 1f - Mathf.InverseLerp(
+                0.04f, 0.22f, passer.SupportFootSlip);
+            float passStrikeQuality = passFootQuality *
+                Mathf.Lerp(0.72f, 1f, passPlantQuality);
+
             // Estimate ball arrival using the same rolling-resistance and quadratic-
             // drag model used after release. Include the kick's contact delay and the
             // receiver's acceleration toward the tactical receiving point.
             float passKickContactDelay = 0.66f * 0.55f +
                 passer.EstimateKickAlignmentDelay(preliminaryPassDirection);
-            Vector3 estimatedKickStart = BallPositionFor(passer);
             Vector3 tacticalReceivePoint = receiverTarget;
             if (!isCross)
             {
@@ -11372,7 +11380,10 @@ namespace TacticForge.Unity3D
             UpdateTacticalMovement();
 
             passer.PrepareForKick(receiverTarget - passer.transform.position);
-            PrototypeFootSide alignedPassFoot = passer.SelectKickFoot(ball.position);
+            Vector3 startPosition = BallPositionFor(passer);
+            SetBallPosition(startPosition);
+            PrototypeFootSide alignedPassFoot = passer.SelectKickFoot(
+                startPosition, passKickStyle);
             if (alignedPassFoot != passFoot)
             {
                 passFoot = alignedPassFoot;
@@ -11383,8 +11394,6 @@ namespace TacticForge.Unity3D
             }
             string passFootLabel = passFoot == PrototypeFootSide.Left
                 ? "LEFT FOOT" : "RIGHT FOOT";
-            Vector3 startPosition = BallPositionFor(passer);
-            SetBallPosition(startPosition);
             bool passKickStarted = passer.BeginKick(
                 passFoot, startPosition, 0.66f, 0.55f, 0.48f, passKickStyle);
 
@@ -12238,47 +12247,109 @@ namespace TacticForge.Unity3D
 
         public PrototypeFootSide SelectKickFoot(Vector3 ballWorldPosition)
         {
-            if (visualRoot == null || leftAnklePivot == null || rightAnklePivot == null)
+            return SelectKickFoot(
+                ballWorldPosition, PrototypeKickStyle.DrivenInstep);
+        }
+
+        public PrototypeFootSide SelectKickFoot(
+            Vector3 ballWorldPosition, PrototypeKickStyle style)
+        {
+            if (visualRoot == null || leftLegPivot == null || rightLegPivot == null ||
+                leftAnklePivot == null || rightAnklePivot == null)
                 return preferredFoot;
 
-            float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
-            Vector3 forward = visualRoot.forward;
-            Vector3 leftToe = leftAnklePivot.position +
-                forward * (KickToeForwardOffset * visualScale) +
-                Vector3.up * (KickToeVerticalOffset * visualScale);
-            Vector3 rightToe = rightAnklePivot.position +
-                forward * (KickToeForwardOffset * visualScale) +
-                Vector3.up * (KickToeVerticalOffset * visualScale);
+            // Score the exact ankle target used by UpdateKickAnimation. Inside-foot
+            // passes and instep strikes have different contact normals and offsets;
+            // a generic forward-toe estimate can choose the wrong leg.
+            float leftReach = KickContactTargetReach(
+                PrototypeFootSide.Left, ballWorldPosition, style);
+            float rightReach = KickContactTargetReach(
+                PrototypeFootSide.Right, ballWorldPosition, style);
+            float reachableLimit =
+                KickMaximumLegReach + KickToeContactDistance * 0.90f;
+            bool leftReachable = leftReach <= reachableLimit;
+            bool rightReachable = rightReach <= reachableLimit;
 
-            Vector2 ballXZ = new Vector2(ballWorldPosition.x, ballWorldPosition.z);
-            float leftScore = Vector2.Distance(
-                ballXZ, new Vector2(leftToe.x, leftToe.z));
-            float rightScore = Vector2.Distance(
-                ballXZ, new Vector2(rightToe.x, rightToe.z));
-
-            // A foot that is visually close but outside the two-bone chain's
-            // reachable envelope is a poor contact choice. Penalize the unreachable
-            // side so the selected boot can actually meet the ball.
-            leftScore += KickReachPenalty(
-                leftLegPivot, ballWorldPosition, visualScale, forward);
-            rightScore += KickReachPenalty(
-                rightLegPivot, ballWorldPosition, visualScale, forward);
+            if (leftReachable && !rightReachable)
+                return PrototypeFootSide.Left;
+            if (rightReachable && !leftReachable)
+                return PrototypeFootSide.Right;
 
             float weakFootPenalty = Mathf.Lerp(
-                0.04f, 0.24f, 1f - weakFootQuality / 100f);
-            if (preferredFoot == PrototypeFootSide.Left)
-                rightScore += weakFootPenalty;
-            else
-                leftScore += weakFootPenalty;
-
-            Vector3 localBall = visualRoot.InverseTransformPoint(ballWorldPosition);
-            if (localBall.x > 0.10f)
-                leftScore += 0.10f * visualScale;
-            else if (localBall.x < -0.10f)
-                rightScore += 0.10f * visualScale;
-
+                0.012f, 0.075f, 1f - weakFootQuality / 100f);
+            float leftScore = leftReach +
+                (preferredFoot == PrototypeFootSide.Left ? 0f : weakFootPenalty);
+            float rightScore = rightReach +
+                (preferredFoot == PrototypeFootSide.Right ? 0f : weakFootPenalty);
             return leftScore <= rightScore
                 ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+        }
+
+        private float KickContactTargetReach(
+            PrototypeFootSide foot, Vector3 ballWorldPosition,
+            PrototypeKickStyle style)
+        {
+            return GetKickContactAnkleTargetLocal(
+                foot, ballWorldPosition, style).magnitude;
+        }
+
+        private Vector3 GetKickContactAnkleTargetLocal(
+            PrototypeFootSide foot, Vector3 ballWorldPosition,
+            PrototypeKickStyle style)
+        {
+            Transform hip = foot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            if (visualRoot == null || hip == null)
+                return Vector3.one * 100f;
+
+            float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
+            Vector3 desiredForward = FacingDirection;
+            desiredForward.y = 0f;
+            if (desiredForward.sqrMagnitude < 0.001f)
+                desiredForward = visualRoot.forward;
+            desiredForward.y = 0f;
+            desiredForward.Normalize();
+            Vector3 desiredRight =
+                Vector3.Cross(Vector3.up, desiredForward).normalized;
+
+            // Evaluate reach in the body frame the player is turning toward. This
+            // keeps foot choice stable during the natural pre-kick body alignment.
+            Vector3 ballOffset = ballWorldPosition - visualRoot.position;
+            Vector3 ballLocal = new Vector3(
+                Vector3.Dot(ballOffset, desiredRight),
+                ballOffset.y,
+                Vector3.Dot(ballOffset, desiredForward)) / visualScale;
+
+            Vector3 contactSide = foot == PrototypeFootSide.Left
+                ? Vector3.right : Vector3.left;
+            Vector3 contactNormal;
+            Vector3 surfaceOffset;
+            if (style == PrototypeKickStyle.InsideFootPass ||
+                style == PrototypeKickStyle.OutsideFootTouch)
+            {
+                bool outsideContact = style == PrototypeKickStyle.OutsideFootTouch;
+                if (outsideContact)
+                    contactSide = -contactSide;
+                float contactBlend = outsideContact
+                    ? OutsideFootContactBlend : InsideFootContactBlend;
+                contactNormal = (
+                    Vector3.forward * (1f - contactBlend) +
+                    contactSide * contactBlend).normalized;
+                surfaceOffset =
+                    Vector3.forward * (KickToeForwardOffset * 0.46f) +
+                    contactSide * (KickToeForwardOffset * 0.40f);
+            }
+            else
+            {
+                contactNormal = Vector3.forward;
+                surfaceOffset = Vector3.forward * KickToeForwardOffset;
+            }
+
+            return ballLocal -
+                contactNormal * (KickBallContactRadius / visualScale) -
+                surfaceOffset -
+                Vector3.up * KickToeVerticalOffset -
+                hip.localPosition;
         }
 
         public float GetGaitCycleProgress()
