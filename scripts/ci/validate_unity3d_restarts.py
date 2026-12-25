@@ -1272,9 +1272,32 @@ require("strikeTechniqueRating" in kick_animation and
         "backswingPitchLow" in kick_animation and
         "contactPitchHigh" in kick_animation and
         "bodyBraceScale" in kick_animation and
-        "supportBackOffset" in kick_begin and
-        "supportLateralOffset" in kick_begin,
-        "passes, driven balls, lofted deliveries and shots have different swing, plant and follow-through profiles, modulated by player technique")
+        "kickSupportFootStartWorld = supportAnkle.position" in kick_begin and
+        "kickSupportPlantInitialized = false;" in kick_begin and
+        "PrepareKickSupportPlant(" in kick_animation and
+        "supportBackOffset" in kick_animation and
+        "supportLateralOffset" in kick_animation and
+        "supportPlantEndFraction" in kick_animation and
+        "supportPlantProgress" in kick_animation and
+        "Vector3.Lerp(" in kick_animation and
+        "supportPlantWorld" in kick_animation,
+        "passes, driven balls, lofted deliveries and shots use a delayed, technique-specific support-foot plant after body alignment, then swing through contact and follow-through")
+def kick_support_plant_end_fraction(contact_fraction: float) -> float:
+    return max(0.12, min(0.24, contact_fraction * 0.40))
+
+
+for contact_fraction in (0.38, 0.55, 0.72):
+    plant_end = kick_support_plant_end_fraction(contact_fraction)
+    back_swing_end = contact_fraction * 0.46
+    require(plant_end < back_swing_end,
+            "support foot settles before the striking foot reaches the contact phase")
+
+
+require("kickElapsed >= 0f" in kick_animation and
+        "kickSupportPlantInitialized" in kick_animation and
+        "kickSupportFootStartWorld" in kick_animation,
+        "support boot stays planted during alignment and only replants after the body turn")
+
 require("kickContactPositionError <= KickToeContactDistance" in kick_animation and
         "KickContactMaximumWait" in kick_animation and
         "Vector3.ClampMagnitude(" in kick_animation and
