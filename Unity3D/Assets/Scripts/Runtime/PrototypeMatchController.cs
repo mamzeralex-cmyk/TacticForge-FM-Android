@@ -5522,7 +5522,7 @@ namespace TacticForge.Unity3D
 
             Vector3 expectedTouch = BallPositionFor(carrier);
             float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
-            float maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl);
+            float maximumControlDistance = Mathf.Lerp(1.28f, 1.14f, tightControl);
             if (ballToTouchDistance > maximumControlDistance ||
                 ball.position.y > 1.65f ||
                 Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 1f ||
@@ -5581,7 +5581,7 @@ namespace TacticForge.Unity3D
                     float pressureTouchScale = Mathf.Lerp(
                         1f, 0.48f, pendingDribblePressure);
                     float forwardTap = Mathf.Lerp(
-                        0.28f, 0.82f, pendingDribbleControlQuality) * pressureTouchScale;
+                        0.24f, 0.68f, pendingDribbleControlQuality) * pressureTouchScale;
                     float lateralTap = Mathf.Sin(
                         carrier.GetGaitCycleProgress() * Mathf.PI * 2f) *
                         Mathf.Lerp(0.015f, 0.095f, pendingDribbleControlQuality) *
@@ -5660,7 +5660,7 @@ namespace TacticForge.Unity3D
             if (carrier.IsDribbleTouchActive || Time.time < nextBallTouchTime)
                 return;
 
-            if (ballToTouchDistance > 0.92f)
+            if (ballToTouchDistance > 0.84f)
             {
                 nextBallTouchTime = Time.time + 0.045f;
                 return;
@@ -5684,9 +5684,9 @@ namespace TacticForge.Unity3D
             float sharpTurnBlend = Mathf.Clamp01(
                 Mathf.InverseLerp(30f, 100f, turnAngle));
             float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend);
-            float controlLead = Mathf.Lerp(0.92f, 0.56f, tightControl) *
+            float controlLead = Mathf.Lerp(0.78f, 0.48f, tightControl) *
                 turnAwareLead;
-            float lateralControl = Mathf.Lerp(0.11f, 0.06f, tightControl);
+            float lateralControl = Mathf.Lerp(0.085f, 0.045f, tightControl);
             float gaitSide = Mathf.Sin(
                 carrier.GetGaitCycleProgress() * Mathf.PI * 2f) * lateralControl;
             Vector3 nextControlPoint = carrier.transform.position +
@@ -6114,10 +6114,10 @@ namespace TacticForge.Unity3D
                     0f, 6.5f, owner.CurrentVelocity.magnitude);
                 // Keep the dribble lane inside normal boot reach: a short,
                 // speed-dependent lead with only a small side-to-side stride sway.
-                float forwardTouch = Mathf.Lerp(0.38f, 0.62f, speedBlend) +
-                    Mathf.Cos(phase * 0.5f) * 0.020f;
+                float forwardTouch = Mathf.Lerp(0.34f, 0.54f, speedBlend) +
+                    Mathf.Cos(phase * 0.5f) * 0.016f;
                 float lateralTouch = Mathf.Sin(phase) *
-                    Mathf.Lerp(0.045f, 0.075f, speedBlend);
+                    Mathf.Lerp(0.035f, 0.060f, speedBlend);
                 return owner.transform.position + forward * forwardTouch +
                     lateral * lateralTouch + Vector3.up * BallRadius;
             }
@@ -11694,6 +11694,8 @@ namespace TacticForge.Unity3D
         private bool firstTouchAnimationActive;
         private float firstTouchAnimationElapsed;
         private float firstTouchAnimationDuration;
+        private float firstTouchAnimationApproachFraction;
+        private Vector3 firstTouchRestAnkleLocal;
         private PrototypeFootSide firstTouchAnimationFoot;
         private float firstTouchAnimationQuality;
         private Vector3 firstTouchBallWorldPosition;
@@ -13457,6 +13459,8 @@ namespace TacticForge.Unity3D
             firstTouchAnimationQuality = Mathf.Clamp01(controlQuality);
             firstTouchAnimationDuration = Mathf.Lerp(0.34f, 0.20f,
                 firstTouchAnimationQuality);
+            firstTouchAnimationApproachFraction = Mathf.Lerp(
+                0.50f, 0.42f, firstTouchAnimationQuality);
             firstTouchAnimationFoot = contactFoot;
             firstTouchAnimationSurface = contactSurface;
             firstTouchAnimationIntent = touchIntent;
@@ -13467,6 +13471,16 @@ namespace TacticForge.Unity3D
                 firstTouchIncomingDirection.Normalize();
             else
                 firstTouchIncomingDirection = FacingDirection;
+
+            Transform receiveHip = contactFoot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform receiveAnkle = contactFoot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            firstTouchRestAnkleLocal = visualRoot != null &&
+                receiveHip != null && receiveAnkle != null
+                    ? visualRoot.InverseTransformPoint(receiveAnkle.position) -
+                        receiveHip.localPosition
+                    : Vector3.zero;
         }
 
         public void UpdateFirstTouchBallTarget(Vector3 ballWorldPosition)
@@ -13510,26 +13524,56 @@ namespace TacticForge.Unity3D
                     firstTouchAnimationFoot, receiveStyle, visualScale);
                 Vector3 contactSurface = firstTouchBallWorldPosition -
                     contactNormal * KickBallContactRadius;
-                Vector3 ankleWorld = contactSurface - surfaceOffset -
+                Vector3 contactAnkleWorld = contactSurface - surfaceOffset -
                     Vector3.up * (KickToeVerticalOffset * visualScale);
+                Vector3 contactAnkleLocal =
+                    visualRoot.InverseTransformPoint(contactAnkleWorld) -
+                    swingHip.localPosition;
 
                 float yieldDistance =
                     Mathf.Lerp(0.085f, 0.025f, firstTouchAnimationQuality);
                 if (firstTouchAnimationIntent == PrototypeFirstTouchIntent.Shield)
                     yieldDistance *= 1.18f;
-                ankleWorld += firstTouchIncomingDirection *
-                    (yieldDistance * cushion);
+                Vector3 yieldAnkleWorld = contactAnkleWorld +
+                    firstTouchIncomingDirection * yieldDistance;
+                Vector3 yieldAnkleLocal =
+                    visualRoot.InverseTransformPoint(yieldAnkleWorld) -
+                    swingHip.localPosition;
 
-                Vector3 ankleTargetLocal =
-                    visualRoot.InverseTransformPoint(ankleWorld) - swingHip.localPosition;
-                float anklePitch = Mathf.Lerp(-4f, -19f,
-                    firstTouchAnimationQuality) * cushion;
+                float approachFraction = Mathf.Clamp(
+                    firstTouchAnimationApproachFraction, 0.30f, 0.58f);
+                Vector3 ankleTargetLocal;
+                float anklePitch;
                 float ankleRoll = firstTouchAnimationSurface ==
                     PrototypeReceiveSurface.OutsideFoot ? 10f : -7f;
+                if (progress < approachFraction)
+                {
+                    float approach = Mathf.SmoothStep(
+                        0f, 1f, progress / Mathf.Max(0.01f, approachFraction));
+                    ankleTargetLocal = Vector3.Lerp(
+                        firstTouchRestAnkleLocal, contactAnkleLocal, approach);
+                    anklePitch = Mathf.Lerp(
+                        0f, Mathf.Lerp(-4f, -19f,
+                            firstTouchAnimationQuality), approach);
+                    ankleRoll *= approach;
+                }
+                else
+                {
+                    float cushionProgress = Mathf.SmoothStep(
+                        0f, 1f, (progress - approachFraction) /
+                            Mathf.Max(0.01f, 1f - approachFraction));
+                    ankleTargetLocal = Vector3.Lerp(
+                        contactAnkleLocal, yieldAnkleLocal, cushionProgress);
+                    anklePitch = Mathf.Lerp(
+                        Mathf.Lerp(-4f, -19f, firstTouchAnimationQuality),
+                        -2f, cushionProgress);
+                    ankleRoll *= 1f - cushionProgress * 0.45f;
+                }
+
                 SolveTwoBoneLeg(
                     swingHip, swingKnee, swingAnkle, ankleTargetLocal, anklePitch,
                     (firstTouchAnimationFoot == PrototypeFootSide.Left ? -1f : 1f) *
-                        ankleRoll * cushion);
+                        ankleRoll);
             }
             else if (firstTouchAnimationSurface == PrototypeReceiveSurface.Thigh)
             {
@@ -13586,7 +13630,7 @@ namespace TacticForge.Unity3D
                         ? (firstTouchAnimationFoot == PrototypeFootSide.Left ? -7f : 7f)
                         : 0f;
                 bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f - 0.025f * cushion, 0f);
+                    0f, 0.82f - 0.034f * cushion, 0f);
                 bodyLeanPivot.localRotation = Quaternion.Euler(
                     pitch * cushion, yaw * cushion, roll * cushion);
             }
