@@ -2539,6 +2539,11 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "carryDirection = owner.GetDesiredMovementDirection()" in dribble_ball_point and
         "carryDirection * forwardTouch" in dribble_ball_point and
         "forward * forwardTouch" not in dribble_ball_point and
+        "float facingTurnAngle = Mathf.Abs(Vector3.SignedAngle(" in dribble_ball_point and
+        "float sharpTurnBlend = Mathf.Clamp01(" in dribble_ball_point and
+        "Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_ball_point and
+        "* turnAwareLead" in dribble_ball_point and
+        "Mathf.Lerp(1f, 0.72f, sharpTurnBlend)" in dribble_ball_point and
         "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point and
         "ballCarrierDribbleStartedAt" not in source and
         "GetDesiredMovementDirection()" in source and
@@ -2551,6 +2556,15 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
         "Mathf.Lerp(0.58f, 0.84f, sharpTurnBlend)" in dribble_controller,
         "ball control lane stays inside boot reach with shorter speed-scaled lead and reduced lateral sway")
+def dribble_turn_lead(turn_angle: float) -> float:
+    blend = min(1.0, max(0.0, (turn_angle - 30.0) / (100.0 - 30.0)))
+    return 1.0 + (0.62 - 1.0) * blend
+
+require(dribble_turn_lead(0.0) == 1.0 and
+        dribble_turn_lead(90.0) < 0.75 and
+        dribble_turn_lead(120.0) == 0.62,
+        "side-on carries shorten the ball lead enough to preserve a reachable foot contact")
+
 require("PrototypeKickStyle.DrivenInstep" in dribble_style and
         "PrototypeKickStyle.InsideFootPass" in dribble_style and
         "PrototypeKickStyle.OutsideFootTouch" in dribble_style and
