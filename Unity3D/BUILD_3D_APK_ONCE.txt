@@ -231,3 +231,5 @@ Re-run the Unity Android validator/build after updating the early anatomy guard 
 
 
 2026-12-25: Video-review correction build 3/3. Unify ground/aerial first-touch distance checks with the exact selected receiving boot/body contact point; choose receive foot by nearest physical boot instead of kick-preference foot; preserve receiver facing between range check and contact; use identical ground/aerial tolerances for pass reception and loose-ball recovery; replace pass-interception ball teleport with measured live-Rigidbody first touch and leave the ball loose on a missed contact. Run updated Unity regression validator, then build and upload exactly one Android APK. Do not start overlapping builds.
+
+2026-12-25: Retry video-review first-touch/interception APK after correcting the validator's undefined agent_source reference to the already-loaded PrototypeMatchController source. Gameplay source remains unchanged from video-review correction pass 3. Re-run every Unity regression guard, then compile and upload exactly one Android APK if all guards pass. No overlapping build.
