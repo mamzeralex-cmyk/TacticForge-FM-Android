@@ -683,13 +683,27 @@ kick_contact_geometry = source.split(
 require("SelectKickFoot(\n                ballWorldPosition, PrototypeKickStyle.DrivenInstep)" in kick_foot_api and
         "PrototypeKickStyle style" in kick_foot_api and
         "KickContactTargetReach(" in kick_foot_api and
-        "reachableLimit" in kick_foot_api and
+        "minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f" in kick_foot_api and
+        "maximumReach = KickMaximumLegReach - 0.015f" in kick_foot_api and
+        "leftReachable" in kick_foot_api and
+        "rightReachable" in kick_foot_api and
         "desiredForward = FacingDirection" in kick_contact_geometry and
         "Vector3.Cross(Vector3.up, desiredForward)" in kick_contact_geometry and
         "InsideFootContactBlend" in kick_contact_geometry and
         "OutsideFootContactBlend" in kick_contact_geometry and
         "KickBallContactRadius / visualScale" in kick_contact_geometry,
         "kick foot selection predicts the exact style-specific ankle contact point in the commanded body frame")
+kick_reach_guard = source.split(
+    "private bool IsKickContactReachable(", 1
+)[1].split("public float GetGaitCycleProgress()", 1)[0]
+kick_begin_guard = source.split(
+    "public bool BeginKick(", 1
+)[1].split("public bool IsDribbleTouchActive", 1)[0]
+require("minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f" in kick_reach_guard and
+        "maximumReach = KickMaximumLegReach - 0.015f" in kick_reach_guard and
+        "if (!IsKickContactReachable(foot, ballWorldPosition, style))" in kick_begin_guard and
+        "KickContactTargetReach(foot, ballWorldPosition, style)" in kick_begin_guard,
+        "kick animation starts only when the selected foot can physically reach the ball")
 kick_start_anchor = source.split(
     "private Vector3 BallPositionFor(", 1
 )[1].split("private PrototypeFootballerAgent FindNearestPlayer(", 1)[0]
