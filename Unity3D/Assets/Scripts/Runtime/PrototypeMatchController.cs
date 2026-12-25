@@ -11116,6 +11116,73 @@ namespace TacticForge.Unity3D
             UpdateTacticalMovement();
         }
 
+        private Vector3 CalculateOpenReceiveFacing(
+            PrototypeFootballerAgent receiver,
+            PrototypeFootballerAgent passer,
+            List<PrototypeFootballerAgent> opponents,
+            Vector3 attackDirection)
+        {
+            if (receiver == null)
+                return attackDirection;
+
+            Vector3 sourceDirection = passer != null
+                ? passer.transform.position - receiver.transform.position
+                : -attackDirection;
+            sourceDirection.y = 0f;
+            if (sourceDirection.sqrMagnitude < 0.001f)
+                sourceDirection = -attackDirection;
+            sourceDirection.Normalize();
+
+            attackDirection.y = 0f;
+            if (attackDirection.sqrMagnitude < 0.001f)
+                attackDirection = Vector3.forward * (receiver.IsHome ? 1f : -1f);
+            attackDirection.Normalize();
+
+            // Receive side-on: keep the ball source in peripheral vision while
+            // opening the hips toward the attacking direction. This decouples
+            // facing from the receiver's run target and gives the first touch
+            // room to continue forward instead of killing the next action.
+            Vector3 openFacing = Vector3.Slerp(
+                sourceDirection, attackDirection, 0.40f).normalized;
+
+            PrototypeFootballerAgent nearestPressure = null;
+            float pressureDistance = float.MaxValue;
+            if (opponents != null)
+            {
+                for (int i = 0; i < opponents.Count; i++)
+                {
+                    PrototypeFootballerAgent opponent = opponents[i];
+                    if (opponent == null || IsPlayerSentOff(opponent))
+                        continue;
+                    float distance = FlatDistance(
+                        receiver.transform.position, opponent.transform.position);
+                    if (distance < pressureDistance)
+                    {
+                        pressureDistance = distance;
+                        nearestPressure = opponent;
+                    }
+                }
+            }
+
+            if (nearestPressure != null && pressureDistance < 4.0f)
+            {
+                Vector3 freeSide = receiver.transform.position -
+                    nearestPressure.transform.position;
+                freeSide.y = 0f;
+                if (freeSide.sqrMagnitude > 0.001f)
+                {
+                    freeSide.Normalize();
+                    float pressureBlend = Mathf.Lerp(
+                        0.08f, 0.22f,
+                        Mathf.InverseLerp(4.0f, 0.75f, pressureDistance));
+                    openFacing = Vector3.Slerp(
+                        openFacing, freeSide, pressureBlend).normalized;
+                }
+            }
+
+            return openFacing;
+        }
+
         private Vector3 BuildPassReceiveBallTarget(
             PrototypeFootballerAgent receiver, Vector3 receiverRootTarget)
         {
@@ -11299,12 +11366,14 @@ namespace TacticForge.Unity3D
             receiverTarget.z = Mathf.Clamp(receiverTarget.z, -49f, 49f);
             receiverTarget.y = 0f;
 
+            Vector3 attackFacing = Vector3.forward * direction;
             Vector3 receiverFacing =
                 decision.Action == PrototypeFootballAction.Cross ||
                 decision.Action == PrototypeFootballAction.Cutback ||
                 decision.Action == PrototypeFootballAction.ThroughPass
-                    ? Vector3.forward * direction
-                    : passer.transform.position - receiver.transform.position;
+                    ? attackFacing
+                    : CalculateOpenReceiveFacing(
+                        receiver, passer, opponents, attackFacing);
 
             // Align the body before selecting the usable foot. Short passes present
             // the inside surface; driven balls and crosses use the instep.
