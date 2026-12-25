@@ -366,13 +366,18 @@ require("Mathf.Exp(exponent)" in ground_solver and
         "BallAirDensity" in ground_solver and
         "desiredArrivalSpeed, 2.8f, 12.0f" in ground_solver,
         "ground-pass speed accounts for quadratic drag and the faster arrival-speed range")
+pass_flight_helper = source.split(
+    "private float EstimatePassFlightTime(", 1
+)[1].split("private Vector3 PredictPassReceiverTarget(", 1)[0]
 require("SolveGroundPassVelocity(" in play_pass_section and
-        "CalculateGroundPassArrivalSpeed(" in play_pass_section and
-        "EstimateGroundPassFlightTime(" in play_pass_section and
-        "passFlightTime = EstimateGroundPassFlightTime(" in play_pass_section and
-        "passStrikeQuality, decision.Action" in play_pass_section and
-        "desiredArrivalSpeed, 20f" in play_pass_section,
-        "ground passes and receiver prediction share the action-specific faster arrival profile and exact drag/rolling-resistance timing")
+        "CalculateGroundPassArrivalSpeed(" in pass_flight_helper and
+        "EstimateGroundPassFlightTime(" in pass_flight_helper and
+        "EstimatePassFlightTime(" in play_pass_section and
+        "PrototypeFootballAction.Cross" in pass_flight_helper and
+        "PrototypeFootballAction.SwitchPlay" in pass_flight_helper and
+        "distance > 17f" in pass_flight_helper and
+        "desiredArrivalSpeed, 20f" in pass_flight_helper,
+        "receiver prediction and released passes share exact ground/lofted flight-time profiles")
 
 contact_distance = source.split(
     "private float BallControlDistance(", 1
@@ -574,26 +579,29 @@ pass_aim_helper = source.split("private Vector3 PredictPassReceiverTarget(", 1)[
 )[0]
 pass_block = source.split("private IEnumerator PlayNextPass()", 1)[1]
 require("receiver.CurrentVelocity" in pass_aim_helper and
-        "EstimateGroundPassFlightTime(" in pass_aim_helper and
-        "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
+        "EstimatePassFlightTime(" in pass_aim_helper and
         "receiver.AccelerationRating" in pass_aim_helper and
         "Vector3.MoveTowards(" in pass_aim_helper and
         "kickContactDelay + flightTime" in pass_aim_helper and
-        "CalculateGroundPassArrivalSpeed(" in pass_aim_helper and
-        "targetDistance, strikeQuality, action" in pass_aim_helper and
-        "targetDistance, arrivalSpeed, 20f" in pass_aim_helper,
-        "receiver lead uses the same drag-aware ball flight time plus the receiver's acceleration")
+        "targetDistance, action, strikeQuality" in pass_aim_helper,
+        "receiver lead uses the same action-specific flight time plus the receiver's acceleration")
+require("PredictPassReceiverTarget(" in pass_block and
+        pass_block.count("receiverTarget = PredictPassReceiverTarget(") == 2,
+        "pass target is predicted before the swing and refreshed after physical contact")
 predictor_call = pass_block.index("PredictPassReceiverTarget(")
 prepare_call = pass_block.index("passer.PrepareForKick(")
 begin_kick_call = pass_block.index("passer.BeginKick(")
 release_snapshot = pass_block.index("CaptureOffsideSnapshot(attackingHome, passer);")
-require(prepare_call < predictor_call < begin_kick_call < release_snapshot and
+post_contact_prediction = pass_block.rindex("receiverTarget = PredictPassReceiverTarget(")
+contact_guard = pass_block.index("if (!passKickStarted || !passer.KickContactTriggered)")
+require(prepare_call < predictor_call < begin_kick_call < contact_guard < post_contact_prediction < release_snapshot and
         "passKickContactDelay = 0.66f * 0.55f +" in pass_block and
         "passer.EstimateKickAlignmentDelay(preliminaryPassDirection)" in pass_block and
-        "if (!isCross)" in pass_block and
+        "tacticalReceivePoint" in pass_block and
+        "0f, passer, opponents, passStrikeQuality" in pass_block and
         "PrototypeKickStyle.InsideFootPass" in pass_block and
         "PrototypeKickStyle.LoftedInstep" in pass_block,
-        "kicker aligns before receiver prediction; each pass uses its correct foot-contact style")
+        "kicker aligns before initial lead; receiver lead is refreshed at verified boot contact")
 require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
         "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
         "ground passes do not inherit side spin from a previous cross or shot")
@@ -1501,16 +1509,20 @@ require("shotFootQuality" in shot_execution and
         "KickSupportFootError" in shot_execution and
         "KickContactPositionError" in shot_execution and
         "PrototypeKickStyle.InstepShot" in shot_execution and
-        "Mathf.Lerp(0.84f, 1f, shotStrikeQuality)" in shot_execution,
+        "Mathf.Lerp(0.84f, 1f, shotStrikeQuality)" in shot_execution and
+        "if (!shotKickStarted || !shooter.KickContactTriggered)" in shot_execution and
+        "SHOT CONTACT MISSED — KEEP POSSESSION" in shot_execution,
         "shot accuracy and power use the actual measured support-foot and boot-contact errors")
 require("passFootQuality" in pass_execution and
         "passStrikeQuality" in pass_execution and
         "KickSupportFootError" in pass_execution and
         "KickContactPositionError" in pass_execution and
         "PrototypeKickStyle.InsideFootPass" in pass_execution and
-        "EstimateGroundPassFlightTime(" in pass_execution and
+        "EstimatePassFlightTime(" in pass_execution and
         "SolveGroundPassVelocity(" in pass_execution and
-        "SolveBallLaunchVelocity(" in pass_execution,
+        "SolveBallLaunchVelocity(" in pass_execution and
+        "if (!passKickStarted || !passer.KickContactTriggered)" in pass_execution and
+        "PASS CONTACT MISSED — KEEP POSSESSION" in pass_execution,
         "passes use contact-specific foot style, measured planting/contact and drag-consistent flight timing")
 
 # 7. Animation is tied to the physical events rather than decorative triggers.
