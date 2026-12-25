@@ -3292,8 +3292,9 @@ namespace TacticForge.Unity3D
                 0.97f + ((shirtNumber * 5 + (isHome ? 1 : 3)) % 5) * 0.015f);
 
             // Chest, abdomen and shoulders use one continuous loft instead of a
-            // scaled capsule. The slightly fuller shoulder/chest profile reads more
-            // clearly at the low sideline broadcast distance while keeping a tapered waist.
+            // scaled capsule. A broader, deeper upper chest and sloped shoulder shelf
+            // read as an athletic torso at broadcast distance; the abdomen still tapers
+            // cleanly into the waist and the original limb pivots remain untouched.
             MakeLoftPart("Anatomical torso", "Shirt and Torso",
                 new Vector3(0f, 0f, 0f), shirt, bodyLeanPivot, 20,
                 new BodyProfileRing(-0.04f, 0.17f, 0.109f, 0f),
@@ -3642,12 +3643,12 @@ namespace TacticForge.Unity3D
             GameObject crest = MakePrimitive(PrimitiveType.Cube, "Club Crest Base",
                 Vector3.zero, new Vector3(0.052f, 0.065f, 0.010f),
                 kitTrimMaterial, bodyPivot);
-            crest.transform.localPosition = new Vector3(-0.115f, 0.385f, 0.157f);
+            crest.transform.localPosition = new Vector3(-0.115f, 0.385f, 0.183f);
             MakePrimitive(PrimitiveType.Cube, "Club Crest Centre",
                 Vector3.zero, new Vector3(0.018f, 0.039f, 0.004f),
                 isHome ? jerseyNumberHomeMaterial : jerseyNumberAwayMaterial,
                 bodyPivot).transform.localPosition =
-                    new Vector3(-0.115f, 0.385f, 0.164f);
+                    new Vector3(-0.115f, 0.385f, 0.191f);
 
             BuildFootballerKitAccentMesh(
                 bodyPivot, isHome ? kitTrimMaterial : jerseyNumberAwayMaterial);
@@ -3682,15 +3683,15 @@ namespace TacticForge.Unity3D
             }
 
             AppendTwoSidedQuad(vertices, triangles,
-                new Vector3(-0.15f, 0.045f, 0.116f),
-                new Vector3(0.15f, 0.045f, 0.116f),
-                new Vector3(0.15f, 0.053f, 0.116f),
-                new Vector3(-0.15f, 0.053f, 0.116f));
+                new Vector3(-0.15f, 0.045f, 0.145f),
+                new Vector3(0.15f, 0.045f, 0.145f),
+                new Vector3(0.15f, 0.053f, 0.145f),
+                new Vector3(-0.15f, 0.053f, 0.145f));
             AppendTwoSidedQuad(vertices, triangles,
-                new Vector3(-0.15f, 0.045f, -0.116f),
-                new Vector3(0.15f, 0.045f, -0.116f),
-                new Vector3(0.15f, 0.053f, -0.116f),
-                new Vector3(-0.15f, 0.053f, -0.116f));
+                new Vector3(-0.15f, 0.045f, -0.145f),
+                new Vector3(0.15f, 0.045f, -0.145f),
+                new Vector3(0.15f, 0.053f, -0.145f),
+                new Vector3(-0.15f, 0.053f, -0.145f));
 
             Mesh mesh = new Mesh();
             mesh.name = "TF3D Tailored Kit Piping";
@@ -3742,10 +3743,10 @@ namespace TacticForge.Unity3D
 
             // Front, rear and shorts numbers are built into one small mesh per player.
             AppendJerseyNumber(vertices, triangles, label,
-                0f, 0.415f, 0.164f, 0.050f, 0.126f, 0.011f,
+                0f, 0.415f, 0.190f, 0.050f, 0.126f, 0.011f,
                 false, true);
             AppendJerseyNumber(vertices, triangles, label,
-                0f, 0.415f, -0.158f, 0.050f, 0.126f, 0.011f,
+                0f, 0.415f, -0.190f, 0.050f, 0.126f, 0.011f,
                 true, false);
             AppendJerseyNumber(vertices, triangles, label,
                 0.125f, -0.075f, 0.145f, 0.022f, 0.055f, 0.006f,
