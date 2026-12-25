@@ -5595,6 +5595,15 @@ namespace TacticForge.Unity3D
             if (carrier.IsFirstTouchAnimationActive)
                 return;
 
+            // FIFA-style contextual face-up is maintained throughout the carry,
+            // not just on the frame the dribble action begins. The body tracks the
+            // nearest goal-side defender while movement and ball touches keep their
+            // own independent run/exit direction.
+            Vector3 attackDirection = carrier.IsHome
+                ? Vector3.forward : Vector3.back;
+            carrier.SetFacingDirection(SelectDribbleFaceUpDirection(
+                carrier, defenders, attackDirection));
+
             Vector3 expectedTouch = BallPositionFor(carrier);
             float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
             float maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl);
@@ -13071,14 +13080,13 @@ namespace TacticForge.Unity3D
                 rightPreviousFootPhase = -1f;
             }
 
-            // Do not rotate or plant-turn the body underneath an active toe
-            // contact. The facing request is applied after this short touch cycle.
+            // The touch direction controls the boot/ball impulse only. Keep the
+            // torso's independent face-up heading; overwriting it here makes every
+            // lateral dribble touch turn the whole player toward the ball's exit lane.
             turnPivotPending = false;
             turnPivotPredictedFootPending = false;
             turnPivotActive = false;
             turnFacingLock = false;
-            if (touchDirection.sqrMagnitude > 0.001f)
-                SetFacingDirection(touchDirection);
             return true;
         }
 
