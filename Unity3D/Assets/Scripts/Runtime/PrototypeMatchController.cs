@@ -19,6 +19,24 @@ namespace TacticForge.Unity3D
         OutsideFootTouch
     }
 
+    public enum PrototypeReceiveSurface
+    {
+        InsideFoot,
+        OutsideFoot,
+        Thigh,
+        Chest,
+        Head
+    }
+
+    public enum PrototypeFirstTouchIntent
+    {
+        Cushion,
+        TouchIntoSpace,
+        Shield,
+        TurnOut,
+        AerialSettle
+    }
+
     public enum PrototypeChallengeType
     {
         Contain,
@@ -745,7 +763,17 @@ namespace TacticForge.Unity3D
                     ballCarrierDribbleActive = false;
                     firstTouchUntil = 0f;
                     SetBallKinematic(false);
-                    ApplyFirstTouch(interceptor, incoming);
+                    if (!ApplyFirstTouch(interceptor, incoming))
+                    {
+                        ballOwner = null;
+                        looseBall = true;
+                        looseBallStartedAt = Time.time;
+                        result.Controlled = false;
+                        result.Intercepted = false;
+                        result.ControllingPlayer = null;
+                        lastActionLabel = "KICK-OFF — DEFLECTION LOOSE";
+                        yield break;
+                    }
                     nextPassTime = Time.time + 0.55f;
                     result.Controlled = true;
                     result.Intercepted = true;
@@ -783,7 +811,16 @@ namespace TacticForge.Unity3D
                 homePossession = kickoffHome;
                 looseBall = false;
                 receiver.SetFacingDirection(launchVelocity.normalized);
-                ApplyFirstTouch(receiver, incomingVelocity);
+                if (!ApplyFirstTouch(receiver, incomingVelocity))
+                {
+                    ballOwner = null;
+                    looseBall = true;
+                    looseBallStartedAt = Time.time;
+                    result.Controlled = false;
+                    result.ControllingPlayer = null;
+                    lastActionLabel = "KICK-OFF — DEFLECTION LOOSE";
+                    yield break;
+                }
                 nextPassTime = Time.time + 0.35f;
                 lastActionLabel = actionLabel + " — CONTROLLED";
                 result.Controlled = true;
@@ -1020,9 +1057,18 @@ namespace TacticForge.Unity3D
                     ballCarrierDribbleActive = false;
                     firstTouchUntil = 0f;
                     SetBallKinematic(false);
-                    ApplyFirstTouch(interceptor, incoming);
-                    nextPassTime = Time.time + 0.55f;
-                    lastActionLabel = "KICK-OFF PASS INTERCEPTED";
+                    if (!ApplyFirstTouch(interceptor, incoming))
+                    {
+                        ballOwner = null;
+                        looseBall = true;
+                        looseBallStartedAt = Time.time;
+                        lastActionLabel = "KICK-OFF — DEFLECTION LOOSE";
+                    }
+                    else
+                    {
+                        nextPassTime = Time.time + 0.55f;
+                        lastActionLabel = "KICK-OFF PASS INTERCEPTED";
+                    }
                     CompleteCentreKickoffSequence();
                     yield break;
                 }
@@ -1066,7 +1112,16 @@ namespace TacticForge.Unity3D
             homePossession = kickoffHome;
             looseBall = false;
             receiver.SetFacingDirection(launchVelocity.normalized);
-            ApplyFirstTouch(receiver, incomingVelocity);
+            if (!ApplyFirstTouch(receiver, incomingVelocity))
+            {
+                ballOwner = null;
+                looseBall = true;
+                looseBallStartedAt = Time.time;
+                nextPassTime = Time.time + 0.18f;
+                lastActionLabel = "KICK-OFF — OPENING TOUCH MISSED";
+                CompleteCentreKickoffSequence();
+                yield break;
+            }
             nextPassTime = Time.time + 0.35f;
             lastActionLabel = "KICK-OFF — OPENING PASS CONTROLLED";
 
@@ -5675,11 +5730,23 @@ namespace TacticForge.Unity3D
                 foot, launchDirection, launchSpeed, technique, powerfulStrike);
         }
 
-        private void ApplyFirstTouch(
+        private static PrototypeReceiveSurface ReceiveSurfaceForBallHeight(
+            float ballHeight)
+        {
+            if (ballHeight <= 0.34f)
+                return PrototypeReceiveSurface.InsideFoot;
+            if (ballHeight <= 0.82f)
+                return PrototypeReceiveSurface.Thigh;
+            if (ballHeight <= 1.52f)
+                return PrototypeReceiveSurface.Chest;
+            return PrototypeReceiveSurface.Head;
+        }
+
+        private bool ApplyFirstTouch(
             PrototypeFootballerAgent receiver, Vector3 incomingVelocity)
         {
             if (receiver == null || ballBody == null || ball == null)
-                return;
+                return false;
 
             Vector3 liveIncomingVelocity = ballBody.linearVelocity.sqrMagnitude > 0.04f
                 ? ballBody.linearVelocity : incomingVelocity;
@@ -5693,74 +5760,196 @@ namespace TacticForge.Unity3D
                 incomingDirection = Vector3.forward * (receiver.IsHome ? 1f : -1f);
             incomingDirection.Normalize();
 
+            // Compare body orientation with the ball source, not its travel vector.
+            Vector3 sourceDirection = -incomingDirection;
             Vector3 facing = receiver.FacingDirection;
             facing.y = 0f;
             if (facing.sqrMagnitude < 0.001f)
                 facing = Vector3.forward * (receiver.IsHome ? 1f : -1f);
             facing.Normalize();
 
+            float incomingAngle = Vector3.Angle(sourceDirection, facing);
+            float openBodyQuality = 1f - Mathf.Clamp01(
+                Mathf.Abs(incomingAngle - 72f) / 108f);
+            float incomingSpeed = liveIncomingVelocity.magnitude;
+            float speedStress = Mathf.InverseLerp(7.5f, 19f, incomingSpeed);
+
             PrototypeFootSide touchFoot = receiver.SelectKickFoot(ball.position);
             float footQuality = touchFoot == receiver.PreferredFoot
                 ? 1f : Mathf.Clamp01(receiver.WeakFootQuality / 100f);
-            float incomingAngle = Vector3.Angle(incomingDirection, facing);
-            float awkwardAngle = Mathf.InverseLerp(35f, 150f, incomingAngle);
-            float incomingSpeed = liveIncomingVelocity.magnitude;
-            float speedStress = Mathf.InverseLerp(8f, 23f, incomingSpeed);
-            float skillQuality = Mathf.Clamp01(receiver.FirstTouchRating / 100f);
-            float quality = skillQuality *
-                Mathf.Lerp(0.70f, 1f, footQuality) *
-                Mathf.Lerp(1f, 0.74f, awkwardAngle) *
-                Mathf.Lerp(1f, 0.82f, speedStress);
+            PrototypeReceiveSurface receiveSurface =
+                ReceiveSurfaceForBallHeight(ball.position.y);
+            if (receiveSurface == PrototypeReceiveSurface.InsideFoot)
+            {
+                Vector3 bodyRight = Vector3.Cross(Vector3.up, facing).normalized;
+                float lateralSource = Vector3.Dot(sourceDirection, bodyRight);
+                if (Mathf.Abs(lateralSource) > 0.42f)
+                    receiveSurface = PrototypeReceiveSurface.OutsideFoot;
+            }
 
-            Vector3 controlledDirection = Vector3.Slerp(
-                incomingDirection, facing, Mathf.Lerp(0.12f, 0.76f, quality));
-            controlledDirection.y = 0f;
-            if (controlledDirection.sqrMagnitude < 0.001f)
-                controlledDirection = facing;
-            controlledDirection.Normalize();
+            List<PrototypeFootballerAgent> opponents =
+                receiver.IsHome ? awayTeam : homeTeam;
+            PrototypeFootballerAgent nearestPressure = null;
+            float pressureDistance = float.MaxValue;
+            if (opponents != null)
+            {
+                for (int i = 0; i < opponents.Count; i++)
+                {
+                    PrototypeFootballerAgent opponent = opponents[i];
+                    if (opponent == null || IsPlayerSentOff(opponent))
+                        continue;
+                    float distance = FlatDistance(
+                        receiver.transform.position, opponent.transform.position);
+                    if (distance < pressureDistance)
+                    {
+                        pressureDistance = distance;
+                        nearestPressure = opponent;
+                    }
+                }
+            }
 
-            float retainedSpeed = Mathf.Lerp(0.43f, 0.105f, quality);
+            float technicalQuality = (
+                receiver.FirstTouchRating * 0.46f +
+                receiver.AgilityRating * 0.14f +
+                receiver.BalanceRating * 0.22f +
+                receiver.ComposureRating * 0.18f) / 100f;
+            float awarenessQuality = (
+                receiver.VisionRating + receiver.DecisionMakingRating) / 200f;
+            float pressureQuality = pressureDistance == float.MaxValue
+                ? 1f
+                : Mathf.Lerp(0.76f, 1f,
+                    Mathf.Clamp01((pressureDistance - 0.85f) / 4.0f));
+            float footOrAerialQuality =
+                receiveSurface == PrototypeReceiveSurface.InsideFoot ||
+                receiveSurface == PrototypeReceiveSurface.OutsideFoot
+                    ? Mathf.Lerp(0.70f, 1f, footQuality)
+                    : Mathf.Lerp(0.72f, 1f,
+                        receiver.HeadingRating / 100f);
+
+            float quality = Mathf.Clamp01(
+                technicalQuality *
+                Mathf.Lerp(0.78f, 1f, openBodyQuality) *
+                Mathf.Lerp(1f, 0.82f, speedStress) *
+                pressureQuality *
+                footOrAerialQuality);
+
+            PrototypeFirstTouchIntent touchIntent;
+            if (receiveSurface == PrototypeReceiveSurface.Thigh ||
+                receiveSurface == PrototypeReceiveSurface.Chest ||
+                receiveSurface == PrototypeReceiveSurface.Head)
+            {
+                touchIntent = PrototypeFirstTouchIntent.AerialSettle;
+            }
+            else if (pressureDistance <= 1.65f)
+            {
+                touchIntent = PrototypeFirstTouchIntent.Shield;
+            }
+            else if (incomingAngle >= 118f && awarenessQuality >= 0.58f &&
+                receiver.AgilityRating >= 62f)
+            {
+                touchIntent = PrototypeFirstTouchIntent.TurnOut;
+            }
+            else if (pressureDistance >= 3.2f && awarenessQuality >= 0.56f)
+            {
+                touchIntent = PrototypeFirstTouchIntent.TouchIntoSpace;
+            }
+            else
+            {
+                touchIntent = PrototypeFirstTouchIntent.Cushion;
+            }
+
+            Vector3 exitDirection = facing;
+            if (nearestPressure != null && pressureDistance < 3.0f)
+            {
+                Vector3 awayFromPressure =
+                    receiver.transform.position - nearestPressure.transform.position;
+                awayFromPressure.y = 0f;
+                if (awayFromPressure.sqrMagnitude > 0.001f)
+                {
+                    awayFromPressure.Normalize();
+                    float shieldBlend = touchIntent ==
+                        PrototypeFirstTouchIntent.Shield ? 0.72f : 0.34f;
+                    exitDirection = Vector3.Slerp(
+                        facing, awayFromPressure, shieldBlend).normalized;
+                }
+            }
+            else if (touchIntent == PrototypeFirstTouchIntent.TurnOut)
+            {
+                Vector3 turnDirection = Vector3.Cross(Vector3.up, sourceDirection);
+                if (Vector3.Dot(turnDirection, facing) < 0f)
+                    turnDirection = -turnDirection;
+                if (turnDirection.sqrMagnitude > 0.001f)
+                    exitDirection = Vector3.Slerp(
+                        facing, turnDirection.normalized, 0.42f).normalized;
+            }
+
+            float retainedSpeed = Mathf.Lerp(0.44f, 0.12f, quality);
             Vector3 targetVelocity =
-                controlledDirection * incomingPlanar.magnitude * retainedSpeed +
-                receiver.CurrentVelocity * 0.14f;
+                exitDirection * incomingPlanar.magnitude * retainedSpeed +
+                receiver.CurrentVelocity * 0.12f;
+            float verticalRetention =
+                receiveSurface == PrototypeReceiveSurface.InsideFoot ||
+                receiveSurface == PrototypeReceiveSurface.OutsideFoot
+                    ? Mathf.Lerp(0.34f, 0.12f, quality)
+                    : Mathf.Lerp(0.16f, 0.05f, quality);
             targetVelocity.y = Mathf.Clamp(
-                liveIncomingVelocity.y * Mathf.Lerp(0.52f, 0.16f, quality),
-                -1.25f, 1.85f);
-            targetVelocity = Vector3.ClampMagnitude(targetVelocity, 5.2f);
+                liveIncomingVelocity.y * verticalRetention,
+                -0.75f, 0.80f);
+            targetVelocity = Vector3.ClampMagnitude(targetVelocity, 4.8f);
+
+            Vector3 contactPosition =
+                receiver.GetReceiveSurfaceContactPosition(receiveSurface, touchFoot);
+            float contactDistance = Vector3.Distance(ball.position, contactPosition);
+            float physicalContactTolerance =
+                receiveSurface == PrototypeReceiveSurface.InsideFoot ||
+                receiveSurface == PrototypeReceiveSurface.OutsideFoot
+                    ? 0.40f : 0.46f;
+
+            // Nomination range does not grant possession; actual surface contact does.
+            if (contactDistance > physicalContactTolerance)
+            {
+                Debug.Log(
+                    "[TF3D][FIRST-TOUCH] No physical contact for #" +
+                    receiver.ShirtNumber + ", surface=" + receiveSurface +
+                    ", distance=" + contactDistance.ToString("0.00") + "m.");
+                return false;
+            }
 
             if (ballBody.isKinematic)
                 SetBallKinematic(false);
 
-            // The ball stays at its real arrival position. Cushioning is a boot
-            // impulse at the selected foot side, not a snap to a synthetic waypoint.
-            Vector3 footContact = receiver.GetReceiveBallContactPosition(touchFoot);
-            Vector3 contactOffset = footContact - ball.position;
+            Vector3 contactOffset = contactPosition - ball.position;
             if (contactOffset.sqrMagnitude < 0.0001f)
                 contactOffset = Vector3.down * (BallRadius * 0.55f);
             contactOffset = Vector3.ClampMagnitude(
-                contactOffset, BallRadius * 0.76f);
+                contactOffset, BallRadius * 0.88f);
 
             Vector3 velocityCorrection = Vector3.ClampMagnitude(
                 targetVelocity - ballBody.linearVelocity,
-                Mathf.Lerp(4.5f, 18f, quality));
+                Mathf.Lerp(3.8f, 13.5f, quality));
             Vector3 impulse = velocityCorrection * ballBody.mass;
             ballBody.AddForceAtPosition(
                 impulse, ball.position + contactOffset, ForceMode.Impulse);
 
-            // Foot-to-ball contact damps excess spin in proportion to control quality.
-            ballBody.angularVelocity *= Mathf.Lerp(0.90f, 0.58f, quality);
+            ballBody.angularVelocity *= Mathf.Lerp(0.92f, 0.66f, quality);
             ballBody.angularVelocity = Vector3.ClampMagnitude(
                 ballBody.angularVelocity, ballBody.maxAngularVelocity);
 
             receiver.BeginFirstTouch(
-                liveIncomingVelocity, quality, touchFoot, ball.position);
-            firstTouchUntil = Time.time + Mathf.Lerp(0.12f, 0.25f, quality);
+                liveIncomingVelocity, quality, touchFoot, ball.position,
+                receiveSurface, touchIntent);
+            firstTouchUntil = Time.time + Mathf.Lerp(0.14f, 0.27f, quality);
             Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
+                ", surface=" + receiveSurface +
+                ", intent=" + touchIntent +
                 ", foot=" + (touchFoot == PrototypeFootSide.Left ? "LEFT" : "RIGHT") +
                 ", quality=" + (quality * 100f).ToString("0") +
-                ", incoming speed=" + incomingSpeed.ToString("0.0") +
-                "m/s, retained=" + (retainedSpeed * 100f).ToString("0") +
-                "%, angle=" + incomingAngle.ToString("0") + "deg.");
+                ", pressure=" +
+                (pressureDistance == float.MaxValue
+                    ? "none" : pressureDistance.ToString("0.0") + "m") +
+                ", incoming angle=" + incomingAngle.ToString("0") +
+                "deg, retained=" + (retainedSpeed * 100f).ToString("0") + "%.");
+            return true;
         }
 
         private Vector3 BallPositionFor(PrototypeFootballerAgent owner)
@@ -7024,21 +7213,26 @@ namespace TacticForge.Unity3D
             if (receiver == null)
                 return float.MaxValue;
 
+            PrototypeReceiveSurface surface =
+                ReceiveSurfaceForBallHeight(ballPosition.y);
+            if (surface == PrototypeReceiveSurface.Thigh ||
+                surface == PrototypeReceiveSurface.Chest ||
+                surface == PrototypeReceiveSurface.Head)
+            {
+                Vector3 bodyContact = receiver.GetReceiveSurfaceContactPosition(
+                    surface, PrototypeFootSide.Right);
+                return Vector3.Distance(ballPosition, bodyContact);
+            }
+
             float leftFootDistance = Vector3.Distance(
                 ballPosition,
-                receiver.GetFootBallContactPosition(PrototypeFootSide.Left));
+                receiver.GetReceiveSurfaceContactPosition(
+                    surface, PrototypeFootSide.Left));
             float rightFootDistance = Vector3.Distance(
                 ballPosition,
-                receiver.GetFootBallContactPosition(PrototypeFootSide.Right));
-            float footDistance = Mathf.Min(leftFootDistance, rightFootDistance);
-            if (ballPosition.y <= 0.90f)
-                return footDistance;
-
-            Vector3 upperBodyControlPoint =
-                receiver.transform.position + Vector3.up * 1.10f;
-            return Mathf.Min(
-                footDistance,
-                Vector3.Distance(ballPosition, upperBodyControlPoint));
+                receiver.GetReceiveSurfaceContactPosition(
+                    surface, PrototypeFootSide.Right));
+            return Mathf.Min(leftFootDistance, rightFootDistance);
         }
 
         private bool IsBallWithinReceivingControlRange(
@@ -7047,7 +7241,8 @@ namespace TacticForge.Unity3D
             if (receiver == null || ballPosition.y > 2.10f)
                 return false;
 
-            float controlRange = ballPosition.y <= 0.90f ? 0.74f : 0.94f;
+            // Nomination range is separate from the measured physical contact gate.
+            float controlRange = ballPosition.y <= 0.34f ? 0.46f : 0.54f;
             return BallControlDistance(receiver, ballPosition) <= controlRange;
         }
 
@@ -10114,25 +10309,34 @@ namespace TacticForge.Unity3D
             // A player must actually reach the ball before the possession changes.
             // High balls remain loose until they drop into controllable height.
             float winnerDistance = BallControlDistance(winner, ball.position);
-            float controlRadius = ball.position.y <= 0.90f ? 0.58f : 0.82f;
-            if (winnerDistance > controlRadius || ball.position.y > 1.45f)
+            float controlRadius = ball.position.y <= 0.34f ? 0.42f : 0.48f;
+            if (winnerDistance > controlRadius || ball.position.y > 2.10f)
                 return;
 
             if (CheckOffsideInterference(winner, ball.position))
                 return;
 
             // The legal recovery ends the previous offside phase.
+            Vector3 incomingVelocity = ballBody != null
+                ? ballBody.linearVelocity : Vector3.zero;
             ClearOffsideSnapshot();
-            SetBallKinematic(true);
             ballOwner = winner;
             intendedReceiver = null;
             ballCarrierDribbleActive = false;
             looseBall = false;
             homePossession = winner.IsHome;
-            SetBallPosition(BallPositionFor(winner));
             winner.SetFacingDirection(Vector3.forward *
                 (homePossession ? 1f : -1f));
             winner.SetTarget(winner.transform.position);
+            if (!ApplyFirstTouch(winner, incomingVelocity))
+            {
+                ballOwner = null;
+                looseBall = true;
+                looseBallStartedAt = Time.time;
+                nextPassTime = Time.time + 0.12f;
+                lastActionLabel = "LOOSE BALL — CONTACT NOT CONTROLLED";
+                return;
+            }
             nextPassTime = Time.time + 0.85f;
             lastActionLabel = homePossession
                 ? "HOME TEAM WINS THE LOOSE BALL"
@@ -11005,7 +11209,17 @@ namespace TacticForge.Unity3D
             ballCarrierDribbleActive = false;
             looseBall = false;
             receiver.SetFacingDirection(Vector3.forward * direction);
-            ApplyFirstTouch(receiver, incomingVelocity);
+            if (!ApplyFirstTouch(receiver, incomingVelocity))
+            {
+                ballOwner = null;
+                looseBall = true;
+                looseBallStartedAt = Time.time;
+                passInProgress = false;
+                nextPassTime = Time.time + 0.18f;
+                lastActionLabel = "PASS — FIRST TOUCH MISSED";
+                UpdateTacticalMovement();
+                yield break;
+            }
 
             switch (decision.Action)
             {
@@ -11142,6 +11356,8 @@ namespace TacticForge.Unity3D
         private float firstTouchAnimationQuality;
         private Vector3 firstTouchBallWorldPosition;
         private Vector3 firstTouchIncomingDirection;
+        private PrototypeReceiveSurface firstTouchAnimationSurface;
+        private PrototypeFirstTouchIntent firstTouchAnimationIntent;
         private bool dribbleTouchAnimationActive;
         private bool dribbleTouchContactTriggered;
         private bool dribbleTouchContactConsumed;
@@ -11731,6 +11947,34 @@ namespace TacticForge.Unity3D
         {
             return GetKickBallContactPosition(
                 foot, PrototypeKickStyle.InsideFootPass);
+        }
+
+        public Vector3 GetReceiveSurfaceContactPosition(
+            PrototypeReceiveSurface surface, PrototypeFootSide foot)
+        {
+            if (surface == PrototypeReceiveSurface.InsideFoot)
+                return GetKickBallContactPosition(
+                    foot, PrototypeKickStyle.InsideFootPass);
+            if (surface == PrototypeReceiveSurface.OutsideFoot)
+                return GetKickBallContactPosition(
+                    foot, PrototypeKickStyle.OutsideFootTouch);
+
+            Vector3 forward = FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = IsHome ? Vector3.forward : Vector3.back;
+            forward.Normalize();
+
+            float scale = Mathf.Max(0.65f,
+                visualRoot != null ? visualRoot.lossyScale.y : 1f);
+            float height = surface == PrototypeReceiveSurface.Thigh
+                ? 0.84f
+                : surface == PrototypeReceiveSurface.Chest ? 1.23f : 1.73f;
+            float forwardOffset = surface == PrototypeReceiveSurface.Head
+                ? 0.035f : 0.11f;
+            return transform.position +
+                Vector3.up * (height * scale) +
+                forward * (forwardOffset * scale);
         }
 
         public Vector3 GetFootBallContactPosition(PrototypeFootSide foot)
@@ -12760,15 +13004,19 @@ namespace TacticForge.Unity3D
 
         public void BeginFirstTouch(
             Vector3 incomingVelocity, float controlQuality,
-            PrototypeFootSide contactFoot, Vector3 ballWorldPosition)
+            PrototypeFootSide contactFoot, Vector3 ballWorldPosition,
+            PrototypeReceiveSurface contactSurface,
+            PrototypeFirstTouchIntent touchIntent)
         {
             CancelDribbleTouch();
             firstTouchAnimationActive = true;
             firstTouchAnimationElapsed = 0f;
             firstTouchAnimationQuality = Mathf.Clamp01(controlQuality);
-            firstTouchAnimationDuration = Mathf.Lerp(0.32f, 0.21f,
+            firstTouchAnimationDuration = Mathf.Lerp(0.34f, 0.20f,
                 firstTouchAnimationQuality);
             firstTouchAnimationFoot = contactFoot;
+            firstTouchAnimationSurface = contactSurface;
+            firstTouchAnimationIntent = touchIntent;
             firstTouchBallWorldPosition = ballWorldPosition;
             firstTouchIncomingDirection = incomingVelocity;
             firstTouchIncomingDirection.y = 0f;
@@ -12802,35 +13050,76 @@ namespace TacticForge.Unity3D
             Transform swingAnkle = firstTouchAnimationFoot == PrototypeFootSide.Left
                 ? leftAnklePivot : rightAnklePivot;
 
-            Vector3 contactNormal = KickContactNormal(
-                firstTouchAnimationFoot, PrototypeKickStyle.InsideFootPass);
-            Vector3 surfaceOffset = KickSurfaceOffset(
-                firstTouchAnimationFoot, PrototypeKickStyle.InsideFootPass,
-                visualScale);
-            Vector3 contactSurface = firstTouchBallWorldPosition -
-                contactNormal * KickBallContactRadius;
-            Vector3 ankleWorld = contactSurface - surfaceOffset -
-                Vector3.up * (KickToeVerticalOffset * visualScale);
+            bool footReceive =
+                firstTouchAnimationSurface == PrototypeReceiveSurface.InsideFoot ||
+                firstTouchAnimationSurface == PrototypeReceiveSurface.OutsideFoot;
 
-            // The receiving foot yields with the incoming ball instead of snapping
-            // through it. Better control uses a smaller, quicker cushioning action.
-            ankleWorld += firstTouchIncomingDirection *
-                (Mathf.Lerp(0.075f, 0.025f, firstTouchAnimationQuality) * cushion);
-            Vector3 ankleTargetLocal =
-                visualRoot.InverseTransformPoint(ankleWorld) - swingHip.localPosition;
-            float anklePitch = Mathf.Lerp(-6f, -20f,
-                firstTouchAnimationQuality) * cushion;
-            SolveTwoBoneLeg(
-                swingHip, swingKnee, swingAnkle, ankleTargetLocal, anklePitch,
-                (firstTouchAnimationFoot == PrototypeFootSide.Left ? -1f : 1f) *
-                    7f * cushion);
+            if (footReceive && swingHip != null &&
+                swingKnee != null && swingAnkle != null)
+            {
+                PrototypeKickStyle receiveStyle =
+                    firstTouchAnimationSurface == PrototypeReceiveSurface.OutsideFoot
+                        ? PrototypeKickStyle.OutsideFootTouch
+                        : PrototypeKickStyle.InsideFootPass;
+                Vector3 contactNormal = KickContactNormal(
+                    firstTouchAnimationFoot, receiveStyle);
+                Vector3 surfaceOffset = KickSurfaceOffset(
+                    firstTouchAnimationFoot, receiveStyle, visualScale);
+                Vector3 contactSurface = firstTouchBallWorldPosition -
+                    contactNormal * KickBallContactRadius;
+                Vector3 ankleWorld = contactSurface - surfaceOffset -
+                    Vector3.up * (KickToeVerticalOffset * visualScale);
+
+                float yieldDistance =
+                    Mathf.Lerp(0.085f, 0.025f, firstTouchAnimationQuality);
+                if (firstTouchAnimationIntent == PrototypeFirstTouchIntent.Shield)
+                    yieldDistance *= 1.18f;
+                ankleWorld += firstTouchIncomingDirection *
+                    (yieldDistance * cushion);
+
+                Vector3 ankleTargetLocal =
+                    visualRoot.InverseTransformPoint(ankleWorld) - swingHip.localPosition;
+                float anklePitch = Mathf.Lerp(-4f, -19f,
+                    firstTouchAnimationQuality) * cushion;
+                float ankleRoll = firstTouchAnimationSurface ==
+                    PrototypeReceiveSurface.OutsideFoot ? 10f : -7f;
+                SolveTwoBoneLeg(
+                    swingHip, swingKnee, swingAnkle, ankleTargetLocal, anklePitch,
+                    (firstTouchAnimationFoot == PrototypeFootSide.Left ? -1f : 1f) *
+                        ankleRoll * cushion);
+            }
+            else if (firstTouchAnimationSurface == PrototypeReceiveSurface.Thigh)
+            {
+                if (swingHip != null)
+                    swingHip.localRotation = Quaternion.Euler(
+                        -18f * cushion, 0f,
+                        (firstTouchAnimationFoot == PrototypeFootSide.Left ? -1f : 1f) *
+                            5f * cushion);
+                if (swingKnee != null)
+                    swingKnee.localRotation = Quaternion.Euler(
+                        22f * cushion, 0f, 0f);
+            }
 
             if (bodyLeanPivot != null)
             {
-                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+                float pitch = firstTouchAnimationSurface == PrototypeReceiveSurface.Head
+                    ? -7f
+                    : firstTouchAnimationSurface == PrototypeReceiveSurface.Chest
+                        ? 8f
+                        : firstTouchAnimationSurface == PrototypeReceiveSurface.Thigh
+                            ? 4f : 2f;
+                float roll = firstTouchAnimationIntent == PrototypeFirstTouchIntent.Shield
+                    ? (firstTouchAnimationFoot == PrototypeFootSide.Left ? -7f : 7f)
+                    : firstTouchAnimationIntent == PrototypeFirstTouchIntent.TurnOut
+                        ? 5f : 1.5f;
+                float yaw = firstTouchAnimationIntent ==
+                    PrototypeFirstTouchIntent.TurnOut
+                        ? (firstTouchAnimationFoot == PrototypeFootSide.Left ? -7f : 7f)
+                        : 0f;
+                bodyLeanPivot.localPosition = new Vector3(
+                    0f, 0.82f - 0.025f * cushion, 0f);
                 bodyLeanPivot.localRotation = Quaternion.Euler(
-                    3f * cushion, 0f,
-                    Mathf.Lerp(1f, 3f, firstTouchAnimationQuality) * cushion);
+                    pitch * cushion, yaw * cushion, roll * cushion);
             }
 
             if (progress >= 1f)
