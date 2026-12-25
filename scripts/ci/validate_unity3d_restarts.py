@@ -2398,8 +2398,8 @@ require("int frontStart = vertices.Count" in double_sided_quad and
 
 
 # 15. Dribbling is driven by animated boot contact, not a timer-based ball nudge.
-require("[DefaultExecutionOrder(-200)]\\n    public sealed class PrototypeMatchController" in source and
-        "[DefaultExecutionOrder(200)]\\n    public sealed class PrototypeFootballerAgent" in source,
+require("[DefaultExecutionOrder(-200)]\n    public sealed class PrototypeMatchController" in source and
+        "[DefaultExecutionOrder(200)]\n    public sealed class PrototypeFootballerAgent" in source,
         "controller refreshes interpolated ball pose before footballer IK updates")
 dribble_controller = source.split(
     "private void UpdatePhysicalDribbleTouches(", 1
@@ -2440,7 +2440,7 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "carrier.DribbleTouchFailed" in dribble_controller and
         "AddForceAtPosition(" in dribble_controller and
         "impulse, physicalContactPoint, ForceMode.Impulse" in dribble_controller and
-        "ballBody.position -\\n                        contactNormal * (BallRadius * 0.98f)" in dribble_controller,
+        "ballBody.position -\n                        contactNormal * (BallRadius * 0.98f)" in dribble_controller,
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
