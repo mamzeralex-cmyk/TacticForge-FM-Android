@@ -95,10 +95,21 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "Mathf.Abs(calibratedPlayerHeightPixels - targetPlayerHeightPixels) > 0.75f" in source and
         "player.SetVisualScale(uniformScale);" in source and
         "replacement.SetVisualScale(sharedPlayerVisualScale);" in source and
+        "private void UpdateFarPlayerVisualReadabilityScale()" in source and
+        "private void UpdateTeamFarPlayerVisualReadabilityScale(" in source and
+        "private float nextFarPlayerVisualScaleUpdate;" in source and
+        "Time.unscaledTime < nextFarPlayerVisualScaleUpdate" in source and
+        "float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.054f;" in source and
+        "targetHeightPixels / baselineProjectedHeight" in source and
+        "1f, 1.40f" in source and
+        "player.SetVisualScale(smoothedScale);" in source and
+        "baselineProjectedHeight < targetHeightPixels" in source and
+        "viewportCenter.x >= -0.10f" in source and
+        "UpdateFarPlayerVisualReadabilityScale();" in source and
         "UpdateScreenSpaceVisualScale" not in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
-        "all starters and substitutes share one verified 44px capture-equivalent kickoff scale; per-player resizing is removed")
+        "far-side player visuals receive smooth, bounded screen-space readability compensation while the kickoff calibration remains consistent")
 require("private const float BroadcastCameraBaseX = 110f;" in source and
         "private const float BroadcastCameraBaseY = 28.2f;" in source and
         "private const float BroadcastCameraLookAheadMeters = 10f;" in source and
@@ -2155,13 +2166,15 @@ require("BuildFootballerFace(" in anatomical_visual and
         "new BodyProfileRing(0.54f, 0.26f, 0.166f" in anatomical_visual and
         "new BodyProfileRing(0.68f, 0.265f, 0.156f" in anatomical_visual and
         "new BodyProfileRing(-0.28f, 0.077f, 0.094f" in anatomical_visual and
+        "new BodyProfileRing(-0.28f, 0.060f, 0.070f" in anatomical_visual and
+        "new BodyProfileRing(0.22f, 0.090f, 0.092f" in anatomical_visual and
         "new Color(0.18f, 0.12f, 0.43f)" in source and
         "kitShortsMaterial = MakePlayerMaterial(" in source and
         "homeSockMaterial = MakePlayerMaterial(" in source and
         "awaySockMaterial = MakePlayerMaterial(" in source and
         "MakePlayerMaterial(Color color, float smoothness)" in source and
         'material.SetFloat("_Smoothness", Mathf.Clamp01(smoothness))' in source,
-        "reference violet home shirt, light shorts and team-coloured socks are configured")
+        "anatomical body proportions and team kit palettes remain intact with clearer calf/sock silhouettes")
 require("Left Eye White" in face_builder and
         "Right Eye White" in face_builder and
         "Nose Bridge" in face_builder and
@@ -2185,12 +2198,13 @@ require("Jersey Numbers" in number_builder and
         "segments[6]" in number_geometry,
         "front, back and shorts numbers are built into one compact per-player mesh")
 require("Sock White Stripe" in boot_builder and
+        "new Vector3(0.148f, 0.013f, 0.148f)" in boot_builder and
         "Football boot shape" in boot_builder and
         "Boot Sole" in boot_builder and
         "Boot Toe Cap" in boot_builder and
         "sockMaterial" in anatomical_visual and
         "bootMaterial" in anatomical_visual,
-        "footballers wear dark team socks with two white hoops and coloured shaped boots")
+        "footballers wear team-coloured socks with readable white hoops and shaped boots")
 require('"Upper Body Lean Pivot/Head Pivot/Face Details/Left Eye White"' in source and
         '"Upper Body Lean Pivot/Jersey Numbers"' in source and
         '"Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0"' in source and
