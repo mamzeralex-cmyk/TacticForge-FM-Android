@@ -104,8 +104,6 @@ namespace TacticForge.Unity3D
         private const float BallMaximumMagnusCoefficient = 0.32f;
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallGroundContactVerticalSpeed = 0.45f;
-        private const float BallVisualPlayerHeightRatio = 0.16f;
-        private const float PlayerVisualModelHeight = 2.16f;
         // Low side-line TV camera calibrated from the supplied 16:9 reference:
         // approximately 14.4 degrees downward, a 26.2-degree wide horizontal lens,
         // and roughly 53 metres of pitch length across the screen at midfield.
@@ -203,8 +201,7 @@ namespace TacticForge.Unity3D
         private Transform ball;
         private Transform ballVisualRoot;
         private Rigidbody ballBody;
-        private float ballVisualDiameter = 0.22f;
-        private float nextBallVisualScaleUpdate;
+        private float ballVisualDiameter = BallRadius * 2f;
         private Vector3 previousBallVisualPosition;
         private bool hasPreviousBallVisualPosition;
         private PhysicsMaterial ballPhysicsMaterial;
@@ -1900,7 +1897,6 @@ namespace TacticForge.Unity3D
                 return;
 
             UpdateStadiumCrowd();
-            UpdateBallVisualScale();
             matchSeconds += Time.deltaTime *
                 MatchClockSecondsPerSimulationSecond;
 
@@ -4402,6 +4398,7 @@ namespace TacticForge.Unity3D
             visualRootObject.transform.rotation = Quaternion.identity;
             visualRootObject.transform.localScale = Vector3.one;
             ballVisualRoot = visualRootObject.transform;
+            ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;
             previousBallVisualPosition = ball.position;
             hasPreviousBallVisualPosition = true;
 
@@ -4420,7 +4417,7 @@ namespace TacticForge.Unity3D
                 ballRenderers[i].receiveShadows = true;
             }
 
-            Debug.Log("[TF3D][BALL] Physics diameter=0.22m; visible diameter targets 45% of nearest player height. World-space visual follows physical ball and rolls independently.");
+            Debug.Log("[TF3D][BALL] Physical and visible diameter=0.22m. Fixed world-space rendering is independent of player screen compensation; ball follows physical Rigidbody and rolls independently.");
         }
 
         private void BuildFootballPanelMesh(Transform visualParent, Material panelMaterial)
@@ -4512,6 +4509,8 @@ namespace TacticForge.Unity3D
             if (collider == null || Mathf.Abs(collider.radius - BallRadius) > 0.0001f ||
                 ball.lossyScale != Vector3.one || visibleSphere == null ||
                 visibleSphere.localScale != Vector3.one ||
+                Mathf.Abs(ballVisualDiameter - BallRadius * 2f) > 0.0001f ||
+                Mathf.Abs(ballVisualRoot.localScale.x - ballVisualDiameter) > 0.0001f ||
                 Vector3.Distance(visibleSphere.position, ballVisualRoot.position) > 0.01f ||
                 visiblePanels == null || visiblePanels.GetComponent<MeshRenderer>() == null ||
                 !hasPreviousBallVisualPosition)
@@ -4519,9 +4518,9 @@ namespace TacticForge.Unity3D
                     "Ball visual follower, visible panel mesh or physical 0.11m radius is invalid.");
 
             Debug.Log("[TF3D][BALL] Visual/physics separation passed: collider radius=" +
-                collider.radius.ToString("0.00") + "m; rendered ball target=" +
-                (BallVisualPlayerHeightRatio * 100f).ToString("0") +
-                "% of player height; independent world-space follower is initialized.");
+                collider.radius.ToString("0.00") + "m; visible world diameter=" +
+                ballVisualDiameter.ToString("0.00") +
+                "m; size is fixed and independent from player visual scale.");
         }
 
         private void ValidateBallPhysicsConfiguration()
@@ -4645,54 +4644,6 @@ namespace TacticForge.Unity3D
             }
 
             return validated;
-        }
-
-        private void UpdateBallVisualScale()
-        {
-            if (ballVisualRoot == null || Time.time < nextBallVisualScaleUpdate)
-                return;
-
-            nextBallVisualScaleUpdate = Time.time + 0.10f;
-            PrototypeFootballerAgent referencePlayer = null;
-
-            // When the ball is controlled, match the owner's rendered scale exactly.
-            // During passes, shots and loose-ball phases, follow the nearest footballer.
-            if (ballOwner != null && !passInProgress && !shotInProgress && !looseBall)
-            {
-                referencePlayer = ballOwner;
-            }
-            else
-            {
-                PrototypeFootballerAgent nearestHome = homeTeam.Count > 0
-                    ? FindNearestPlayer(homeTeam, ball.position) : null;
-                PrototypeFootballerAgent nearestAway = awayTeam.Count > 0
-                    ? FindNearestPlayer(awayTeam, ball.position) : null;
-
-                if (nearestHome == null)
-                    referencePlayer = nearestAway;
-                else if (nearestAway == null)
-                    referencePlayer = nearestHome;
-                else
-                    referencePlayer = (nearestHome.transform.position - ball.position).sqrMagnitude <=
-                        (nearestAway.transform.position - ball.position).sqrMagnitude
-                        ? nearestHome : nearestAway;
-            }
-
-            if (referencePlayer == null || referencePlayer.VisualScale <= 0f)
-                return;
-
-            float playerWorldVisualHeight = PlayerVisualModelHeight * Mathf.Clamp(
-                referencePlayer.VisualScale,
-                PrototypeFootballerAgent.MinPlayerVisualScale,
-                PrototypeFootballerAgent.MaxPlayerVisualScale);
-            float targetDiameter = playerWorldVisualHeight * BallVisualPlayerHeightRatio;
-            ballVisualDiameter = Mathf.Lerp(ballVisualDiameter, targetDiameter, 0.42f);
-
-            // ballVisualRoot contains unit-size mesh children. Apply the intended
-            // screen-readable diameter once, not once to the sphere and again to its parent.
-            // The unscaled Rigidbody root, SphereCollider, goal crossing and shot math
-            // continue to use a real 0.22m ball.
-            ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;
         }
 
         private void LateUpdate()
@@ -5036,6 +4987,12 @@ namespace TacticForge.Unity3D
             {
                 PrototypeFootballerAgent player = team[i];
                 if (player == null || !player.HasVisualModel)
+                    continue;
+
+                // Freeze screen-space resizing while a foot/body is actively
+                // controlling the live ball. IK contact targets must not drift
+                // because a TV-readability scale changed halfway through a touch.
+                if (player.HasActiveBallContactAnimation)
                     continue;
 
                 float desiredScale = sharedPlayerVisualScale;
@@ -5518,7 +5475,7 @@ namespace TacticForge.Unity3D
             // The first carry speed follows the runner instead of launching the ball
             // several metres ahead. Later touches are driven by measured boot contact.
             Vector3 initialVelocity =
-                carrier.CurrentVelocity * 0.88f + forward * 0.42f;
+                carrier.CurrentVelocity * 0.88f + forward * 0.24f;
             ballBody.linearVelocity = Vector3.ClampMagnitude(initialVelocity, 8.0f);
             ApplyRollingSpin(ballBody.linearVelocity, 0.62f);
             ballDribbleTouchPending = false;
@@ -5540,9 +5497,15 @@ namespace TacticForge.Unity3D
             if (ballBody.isKinematic)
                 SetBallKinematic(false);
 
+            // A receiver keeps the ball dynamic while the cushioning animation
+            // finishes. Do not start a second dribble swing or force a loose-ball
+            // decision during that first-touch window.
+            if (carrier.IsFirstTouchAnimationActive)
+                return;
+
             Vector3 expectedTouch = BallPositionFor(carrier);
             float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
-            float maximumControlDistance = Mathf.Lerp(1.75f, 1.55f, tightControl);
+            float maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl);
             if (ballToTouchDistance > maximumControlDistance ||
                 ball.position.y > 1.65f ||
                 Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 1f ||
@@ -5612,7 +5575,7 @@ namespace TacticForge.Unity3D
                         desiredDirection * forwardTap +
                         contactLateral * lateralTap;
                     float maximumCarrySpeed = Mathf.Clamp(
-                        contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f,
+                        contactPlayerSpeed + Mathf.Lerp(0.55f, 1.05f,
                             pendingDribbleControlQuality) *
                             Mathf.Lerp(1f, 0.58f, pendingDribblePressure),
                         1.6f, 8.4f);
@@ -5680,7 +5643,7 @@ namespace TacticForge.Unity3D
             if (carrier.IsDribbleTouchActive || Time.time < nextBallTouchTime)
                 return;
 
-            if (ballToTouchDistance > 1.08f)
+            if (ballToTouchDistance > 0.92f)
             {
                 nextBallTouchTime = Time.time + 0.045f;
                 return;
@@ -5767,8 +5730,10 @@ namespace TacticForge.Unity3D
             touchDirection = Vector3.Slerp(
                 touchDirection, escapeDirection, tightControl * 0.56f).normalized;
 
-            float touchDuration = Mathf.Lerp(0.31f, 0.18f, controlQuality) *
-                Mathf.Lerp(1.08f, 0.92f, Mathf.InverseLerp(0f, 7f, playerSpeed)) *
+            // Slightly longer, eased touches let the boot visibly cushion and
+            // release the ball instead of flicking through a very short IK cycle.
+            float touchDuration = Mathf.Lerp(0.34f, 0.23f, controlQuality) *
+                Mathf.Lerp(1.06f, 0.94f, Mathf.InverseLerp(0f, 7f, playerSpeed)) *
                 Mathf.Lerp(1f, 1.10f, sharpTurnBlend);
 
             float predictedContactDelay = touchDuration * Mathf.Lerp(
@@ -6084,6 +6049,13 @@ namespace TacticForge.Unity3D
                 liveIncomingVelocity, quality, touchFoot, ball.position,
                 receiveSurface, touchIntent);
             firstTouchUntil = Time.time + Mathf.Lerp(0.14f, 0.27f, quality);
+            // Ground-foot receives transition into live, contact-driven close
+            // control. Aerial cushions remain under the dedicated landing flow.
+            ballCarrierDribbleActive =
+                receiveSurface == PrototypeReceiveSurface.InsideFoot ||
+                receiveSurface == PrototypeReceiveSurface.OutsideFoot;
+            if (ballCarrierDribbleActive)
+                nextBallTouchTime = Time.time + 0.12f;
             Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
                 ", surface=" + receiveSurface +
                 ", intent=" + touchIntent +
@@ -6115,9 +6087,12 @@ namespace TacticForge.Unity3D
                 float phase = owner.GetGaitCycleProgress() * Mathf.PI * 2f;
                 float speedBlend = Mathf.InverseLerp(
                     0f, 6.5f, owner.CurrentVelocity.magnitude);
-                float forwardTouch = Mathf.Lerp(0.53f, 0.76f, speedBlend) +
-                    Mathf.Cos(phase * 0.5f) * 0.035f;
-                float lateralTouch = Mathf.Sin(phase) * 0.13f;
+                // Keep the dribble lane inside normal boot reach: a short,
+                // speed-dependent lead with only a small side-to-side stride sway.
+                float forwardTouch = Mathf.Lerp(0.38f, 0.62f, speedBlend) +
+                    Mathf.Cos(phase * 0.5f) * 0.020f;
+                float lateralTouch = Mathf.Sin(phase) *
+                    Mathf.Lerp(0.045f, 0.075f, speedBlend);
                 return owner.transform.position + forward * forwardTouch +
                     lateral * lateralTouch + Vector3.up * BallRadius;
             }
@@ -11692,6 +11667,7 @@ namespace TacticForge.Unity3D
         private Vector3 dribbleTouchDesiredDirection;
         private PrototypeFootSide lastSuccessfulDribbleFoot;
         private bool hasSuccessfulDribbleFoot;
+        private float lastSuccessfulDribbleTouchTime;
         private Vector3 dribbleTouchContactPoint;
         private Vector3 dribbleTouchContactNormal;
         private Vector3 dribbleTouchRestAnkleLocal;
@@ -11811,6 +11787,19 @@ namespace TacticForge.Unity3D
         public float TacklingRating { get { return tacklingRating; } }
         public float FirstTouchRating { get { return firstTouchRating; } }
         public bool IsFallen { get { return controlledFallActive; } }
+        public bool IsFirstTouchAnimationActive
+        {
+            get { return firstTouchAnimationActive; }
+        }
+        public bool HasActiveBallContactAnimation
+        {
+            get
+            {
+                return kickActive || dribbleTouchAnimationActive ||
+                    firstTouchAnimationActive || challengeAnimationActive ||
+                    aerialAnimationActive;
+            }
+        }
         public float LastFallImpactSpeed { get { return lastFallImpactSpeed; } }
         public float SupportFootSlip { get { return supportFootSlip; } }
         public float CurrentStaminaRating { get { return staminaRating * staminaCondition; } }
@@ -12057,6 +12046,7 @@ namespace TacticForge.Unity3D
             gaitCycleProgress = 0f;
             hasSuccessfulDribbleFoot = false;
             lastSuccessfulDribbleFoot = preferredFoot;
+            lastSuccessfulDribbleTouchTime = 0f;
             contactStagger = 0f;
             supportFootSlip = 0f;
             leftFootPlantSlip = 0f;
@@ -12225,8 +12215,9 @@ namespace TacticForge.Unity3D
             else
                 leftScore += weakFootPenalty;
 
-            // Prefer the opposite boot after a confirmed touch. If it is still
-            // planted or outside the two-bone reach envelope, wait for its swing phase.
+            // Prefer the opposite boot after a confirmed touch. If it remains
+            // planted/unreachable for too long, allow a measured same-foot recovery
+            // touch rather than letting the ball roll away while the player waits.
             if (hasSuccessfulDribbleFoot)
             {
                 selectedFoot = lastSuccessfulDribbleFoot == PrototypeFootSide.Left
@@ -12234,7 +12225,20 @@ namespace TacticForge.Unity3D
                 bool alternatingFootAvailable = selectedFoot == PrototypeFootSide.Left
                     ? leftSwingAvailable && leftReachPenalty <= 0.34f
                     : rightSwingAvailable && rightReachPenalty <= 0.34f;
-                return alternatingFootAvailable;
+                if (alternatingFootAvailable)
+                    return true;
+
+                bool previousFootAvailable =
+                    lastSuccessfulDribbleFoot == PrototypeFootSide.Left
+                        ? leftSwingAvailable && leftReachPenalty <= 0.34f
+                        : rightSwingAvailable && rightReachPenalty <= 0.34f;
+                if (previousFootAvailable &&
+                    Time.time - lastSuccessfulDribbleTouchTime >= 0.26f)
+                {
+                    selectedFoot = lastSuccessfulDribbleFoot;
+                    return true;
+                }
+                return false;
             }
 
             bool leftUsable = leftSwingAvailable && leftReachPenalty <= 0.34f;
@@ -12252,6 +12256,7 @@ namespace TacticForge.Unity3D
         {
             lastSuccessfulDribbleFoot = foot;
             hasSuccessfulDribbleFoot = true;
+            lastSuccessfulDribbleTouchTime = Time.time;
         }
 
         private Vector3 KickContactNormal(
