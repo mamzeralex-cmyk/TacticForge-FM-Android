@@ -248,3 +248,4 @@ Re-run the Unity Android validator/build after updating the early anatomy guard 
 2026-12-25: Project pass end-points from neutral foot pivots, reduce ordinary receive lead, and move standing kick pocket inside the measured ankle reach envelope.
 2026-12-25: Add FIFA-style face-up receiving and 360-degree dribbling. Separate torso facing from run direction; ball anchor and initial carry velocity follow the movement lane; face nearest goal-side defender, open the receiver's body on standard passes, and keep physical boot contact authoritative.
 2026-12-25: Keep face-up torso heading independent from foot/ball exit direction during every dribble touch; continuously retarget the torso toward the nearest goal-side defender after first-touch cushioning.
+2026-12-25: Retry one Unity APK build after splitting the dribble contact validator into explicit begin, one-shot consume and cancellation checks. Keep independent contextual face-up heading during every touch.
