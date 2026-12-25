@@ -12274,7 +12274,6 @@ namespace TacticForge.Unity3D
             // Keep the support boot planted during the body-alignment phase.
             // Its beside-the-ball target is calculated only after the torso has
             // completed its natural turn, then eased into place by the kick timeline.
-            float visualScale = Mathf.Max(0.65f, visualRoot.lossyScale.x);
             kickSupportFootStartWorld = supportAnkle.position;
             kickSupportFootStartWorld.y = physicsBody != null
                 ? physicsBody.position.y + 0.035f
