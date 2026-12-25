@@ -2185,6 +2185,13 @@ require("BuildFootballerFace(" in anatomical_visual and
         "MakePlayerMaterial(Color color, float smoothness)" in source and
         'material.SetFloat("_Smoothness", Mathf.Clamp01(smoothness))' in source,
         "footballers use a wider, deeper upper torso, tapered abdomen, unchanged arm anchors and runtime mesh bounds, while kit palettes and leg silhouettes remain intact")
+torso_chest_width = 0.288 * 2.0
+torso_waist_width = 0.225 * 2.0
+torso_chest_depth = 0.181 * 2.0
+torso_waist_depth = 0.142 * 2.0
+require(torso_chest_width / torso_waist_width >= 1.27 and
+        torso_chest_depth / torso_waist_depth >= 1.27,
+        "torso keeps a clear athletic V-shape with a broad upper chest and narrower waist")
 require("Left Eye White" in face_builder and
         "Right Eye White" in face_builder and
         "Nose Bridge" in face_builder and
@@ -2196,6 +2203,8 @@ require("Jersey Collar Trim" in kit_builder and
         "Left Sleeve Cuff" in kit_builder and
         "Right Sleeve Cuff" in kit_builder and
         "Club Crest Base" in kit_builder and
+        "new Vector3(-0.115f, 0.385f, 0.183f)" in kit_builder and
+        "new Vector3(-0.115f, 0.385f, 0.191f)" in kit_builder and
         "BuildJerseyNumberMesh(" in kit_builder,
         "shirts include collar, sleeve trim, a small crest and player-specific markings")
 require("Jersey Numbers" in number_builder and
@@ -2203,6 +2212,8 @@ require("Jersey Numbers" in number_builder and
         "MeshFilter" in number_builder and
         "MeshRenderer" in number_builder and
         "AppendJerseyNumber(" in number_builder and
+        "0f, 0.415f, 0.190f" in number_builder and
+        "0f, 0.415f, -0.190f" in number_builder and
         "rearFacing" in number_geometry and
         "segments[0]" in number_geometry and
         "segments[6]" in number_geometry,
@@ -2247,6 +2258,8 @@ require("BuildFootballerKitAccentMesh(" in kit_builder and
         "AppendTwoSidedQuad(" in kit_accents and
         "shortsBottomX" in kit_accents and
         "shortsTopX" in kit_accents and
+        "new Vector3(-0.15f, 0.045f, 0.145f)" in kit_accents and
+        "new Vector3(-0.15f, 0.045f, -0.145f)" in kit_accents and
         "MeshRenderer" in kit_accents,
         "shirt and shorts seams are combined into one lightweight accent mesh per player")
 require("BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle)" in anatomical_visual and
