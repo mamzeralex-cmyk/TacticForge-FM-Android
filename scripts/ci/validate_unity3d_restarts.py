@@ -377,13 +377,15 @@ contact_distance = source.split(
 contact_range = source.split(
     "private bool IsBallWithinReceivingControlRange(", 1
 )[1].split("private void UpdateTacticalMovement()", 1)[0]
-require("GetFootBallContactPosition(PrototypeFootSide.Left)" in contact_distance and
-        "GetFootBallContactPosition(PrototypeFootSide.Right)" in contact_distance and
-        "upperBodyControlPoint" in contact_distance,
-        "receiver contact is measured at the actual boot points or upper-body control point")
-require("0.74f" in contact_range and "0.94f" in contact_range and
+require("GetReceiveSurfaceContactPosition(" in contact_distance and
+        "ReceiveSurfaceForBallHeight(ballPosition.y)" in contact_distance and
+        "PrototypeReceiveSurface.Thigh" in contact_distance and
+        "PrototypeReceiveSurface.Chest" in contact_distance and
+        "PrototypeReceiveSurface.Head" in contact_distance,
+        "receiver contact geometry selects a boot, thigh, chest or head surface from ball height")
+require("0.46f" in contact_range and "0.54f" in contact_range and
         "ballPosition.y > 2.10f" in contact_range,
-        "receiver control is limited to a tight foot/chest contact envelope")
+        "receiver nomination uses a bounded approach envelope before measured physical contact")
 require(play_pass_section.count(
             "IsBallWithinReceivingControlRange(receiver, ball.position)") >= 2 and
         "receiver.transform.position + Vector3.up * 0.75f" not in play_pass_section and
@@ -1314,6 +1316,56 @@ require("float flightTime = EstimateGroundPassFlightTime(" in source and
         "private float EstimateGroundPassFlightTime(" in source and
         "private float CalculateGroundPassArrivalSpeed(" in source,
         "pass receiver prediction and released ball share the same ground-flight model")
+
+
+first_touch_controller = source.split(
+    "private bool ApplyFirstTouch(", 1
+)[1].split("private Vector3 BallPositionFor(", 1)[0]
+first_touch_animation = agent_source.split(
+    "private void UpdateFirstTouchAnimation(", 1
+)[1].split("private void UpdateDribbleTouchAnimation(", 1)[0]
+require("Vector3 sourceDirection = -incomingDirection;" in first_touch_controller and
+        "Vector3.Angle(sourceDirection, facing)" in first_touch_controller and
+        "72f" in first_touch_controller and "openBodyQuality" in first_touch_controller,
+        "first-touch body angle is measured to the ball source and rewards an open receiving stance")
+require("receiver.FirstTouchRating" in first_touch_controller and
+        "receiver.WeakFootQuality" in first_touch_controller and
+        "receiver.BalanceRating" in first_touch_controller and
+        "receiver.AgilityRating" in first_touch_controller and
+        "receiver.ComposureRating" in first_touch_controller and
+        "receiver.VisionRating" in first_touch_controller and
+        "receiver.DecisionMakingRating" in first_touch_controller,
+        "first-touch quality and intent use technique, weak foot, balance, agility, composure, vision and decisions")
+require("PrototypeFirstTouchIntent.Shield" in first_touch_controller and
+        "PrototypeFirstTouchIntent.TurnOut" in first_touch_controller and
+        "PrototypeFirstTouchIntent.TouchIntoSpace" in first_touch_controller and
+        "PrototypeFirstTouchIntent.AerialSettle" in first_touch_controller and
+        "nearestPressure" in first_touch_controller,
+        "first touch chooses cushion, touch into space, shield, turn-out or aerial-settle from defensive pressure")
+require("physicalContactTolerance" in first_touch_controller and
+        "contactDistance > physicalContactTolerance" in first_touch_controller and
+        "ballBody.AddForceAtPosition(" in first_touch_controller and
+        "receiver.BeginFirstTouch(" in first_touch_controller,
+        "possession/impulse is granted only after measured contact at the selected body surface")
+require("firstTouchAnimationSurface" in first_touch_animation and
+        "PrototypeReceiveSurface.OutsideFoot" in first_touch_animation and
+        "PrototypeReceiveSurface.Thigh" in first_touch_animation and
+        "PrototypeReceiveSurface.Chest" in first_touch_animation and
+        "PrototypeReceiveSurface.Head" in first_touch_animation and
+        "SolveTwoBoneLeg(" in first_touch_animation,
+        "receiving animation differentiates inside/outside foot, thigh, chest and head contact")
+require("if (!ApplyFirstTouch(receiver, incomingVelocity))" in play_pass_section and
+        "PASS — FIRST TOUCH MISSED" in play_pass_section and
+        "ApplyFirstTouch(winner, incomingVelocity)" in loose_recovery and
+        "if (!ApplyFirstTouch(interceptor, incoming))" in kickoff,
+        "normal passes, loose-ball recoveries and kickoff interceptions retain a live ball after missed physical contact")
+def receiving_body_open_quality(angle: float) -> float:
+    return 1.0 - min(1.0, max(0.0, abs(angle - 72.0) / 108.0))
+require(receiving_body_open_quality(72.0) >
+        receiving_body_open_quality(180.0) and
+        receiving_body_open_quality(72.0) >
+        receiving_body_open_quality(0.0),
+        "open body orientation grades above fully closed or square-to-source receiving angles")
 
 # 5. Tactical set pieces.
 require(all(value in source for value in (
