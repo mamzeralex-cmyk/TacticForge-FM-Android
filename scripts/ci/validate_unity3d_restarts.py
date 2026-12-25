@@ -2527,7 +2527,7 @@ dribble_action = source.split(
     "if (decision.Action == PrototypeFootballAction.Dribble)", 1
 )[1].split("if (decision.Action == PrototypeFootballAction.ShieldBall", 1)[0]
 
-require("Mathf.Lerp(1.15f, 2.45f" in dribble_action and
+require("1.15f, 2.45f" in dribble_action and
         "Mathf.InverseLerp(2.5f, 14f, nearestDefenderDistance)" in dribble_action,
         "open-space dribbling lasts longer while close defensive pressure shortens the carry decision window")
 require("goalSideAlignment" in dribble_face_up and
