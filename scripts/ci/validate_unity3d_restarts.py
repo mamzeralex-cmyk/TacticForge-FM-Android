@@ -12,7 +12,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
+DECISION_SOURCE = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeFootballerDecisionEngine.cs"
 source = SOURCE.read_text(encoding="utf-8")
+decision_source = DECISION_SOURCE.read_text(encoding="utf-8")
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -2370,4 +2372,41 @@ left_curve = cross_y_velocity(30.0, 25.0)[0]
 right_curve = cross_y_velocity(-30.0, 25.0)[0]
 require(left_curve > 0.0 and right_curve < 0.0,
         "opposite sidespin directions produce opposite ball-curvature directions")
-print("PASS: speed-dependent flight drag, spin-dependent Magnus curvature and spin-aware strike prediction")
+
+decision_depth, decision_minimum, decision_state = brace_balance(decision_source)
+require((decision_depth, decision_minimum, decision_state) == (0, 0, "code"),
+        "football decision engine braces and string/comment delimiters are balanced")
+
+on_ball_decisions = decision_source.split(
+    "private static PrototypeFootballDecision DecideOnBall(", 1
+)[1].split(
+    "private static PrototypeFootballDecision DecideAttackingMovement(", 1
+)[0]
+require("clearCentralLane = goalDistance <= 22.5f" in on_ball_decisions and
+        "visibleGoalAngle >= 13f" in on_ball_decisions and
+        "shotLaneRisk <= 2.75f" in on_ball_decisions and
+        "Clear central penalty-area chance — finish now" in on_ball_decisions,
+        "high-value central box chances are given a wider, measurable finishing window")
+
+wide_delivery = on_ball_decisions.split(
+    "// In the final wide channel", 1
+)[1].split(
+    "// Dribbling competes with passing", 1
+)[0]
+require("attackingGoalDepth <= 22.5f" in wide_delivery and
+        "runner.HasMovementTarget" in wide_delivery and
+        "runner.IsOnside" in wide_delivery and
+        "runnerGoalDepth <= 16.7f" in wide_delivery and
+        "SelectBestBoxDeliveryTarget(" in wide_delivery and
+        "PrototypeFootballAction.Cutback" in wide_delivery and
+        "PrototypeFootballAction.Cross" in wide_delivery and
+        "PredictedLaneRisk(" in wide_delivery,
+        "wide final-third carriers prioritise a live onside box runner using the predicted delivery lane")
+
+require("if (nearByline)" in on_ball_decisions and
+        "crossScore += 18f" in on_ball_decisions and
+        "attackingGoalDepth <= 9.0f" in on_ball_decisions and
+        "dribbleScore -= 26f" in on_ball_decisions,
+        "byline decisions use live field position and discourage carrying the ball out")
+
+print("PASS: speed-dependent flight drag, spin-dependent Magnus curvature, finishing priority and byline cutback decisions")
