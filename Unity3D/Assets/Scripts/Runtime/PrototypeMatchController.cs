@@ -93,6 +93,9 @@ namespace TacticForge.Unity3D
         private const float GoalInsideHalfWidth = 3.66f;
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
+        // The match ball stays regulation-sized for physics, while its TV-camera
+        // render is enlarged modestly so it remains trackable on a phone display.
+        private const float BallVisualDiameter = 0.275f;
         private const float BallAirDensity = 1.225f;
         private const float BallCrossSectionArea = 0.038013f;
         // Ground-pass solver remains calibrated against this coefficient.
@@ -201,7 +204,7 @@ namespace TacticForge.Unity3D
         private Transform ball;
         private Transform ballVisualRoot;
         private Rigidbody ballBody;
-        private float ballVisualDiameter = BallRadius * 2f;
+        private float ballVisualDiameter = BallVisualDiameter;
         private Vector3 previousBallVisualPosition;
         private bool hasPreviousBallVisualPosition;
         private PhysicsMaterial ballPhysicsMaterial;
@@ -3295,12 +3298,12 @@ namespace TacticForge.Unity3D
                 new Vector3(0f, 0f, 0f), shirt, bodyLeanPivot, 20,
                 new BodyProfileRing(-0.04f, 0.17f, 0.109f, 0f),
                 new BodyProfileRing(0.02f, 0.201f, 0.125f, 0.005f),
-                new BodyProfileRing(0.14f, 0.217f, 0.135f, 0.005f),
-                new BodyProfileRing(0.34f, 0.233f, 0.151f, 0.008f),
-                new BodyProfileRing(0.54f, 0.26f, 0.166f, 0.008f),
-                new BodyProfileRing(0.68f, 0.265f, 0.156f, 0.005f),
-                new BodyProfileRing(0.77f, 0.212f, 0.125f, 0f),
-                new BodyProfileRing(0.82f, 0.127f, 0.094f, 0f));
+                new BodyProfileRing(0.14f, 0.225f, 0.142f, 0.005f),
+                new BodyProfileRing(0.34f, 0.245f, 0.158f, 0.008f),
+                new BodyProfileRing(0.54f, 0.285f, 0.181f, 0.008f),
+                new BodyProfileRing(0.68f, 0.288f, 0.177f, 0.005f),
+                new BodyProfileRing(0.77f, 0.232f, 0.137f, 0f),
+                new BodyProfileRing(0.82f, 0.140f, 0.100f, 0f));
 
             MakeLoftPart("Neck", "Neck", new Vector3(0f, 0.80f, 0f),
                 playerSkin, bodyLeanPivot, 16,
@@ -4344,6 +4347,15 @@ namespace TacticForge.Unity3D
                     "Footballer anatomical body or articulated leg meshes are missing.");
             }
 
+            Mesh torsoMesh = body.GetComponent<MeshFilter>().sharedMesh;
+            if (torsoMesh.bounds.size.x < 0.565f ||
+                torsoMesh.bounds.size.y < 0.80f ||
+                torsoMesh.bounds.size.z < 0.355f)
+            {
+                throw new System.InvalidOperationException(
+                    "Footballer torso profile is too narrow, short or shallow for the broadcast model.");
+            }
+
             MeshRenderer[] renderers = modelRoot.GetComponentsInChildren<MeshRenderer>();
             if (renderers.Length < 18 || footballerMeshCache.Count < 8)
             {
@@ -4509,7 +4521,7 @@ namespace TacticForge.Unity3D
             if (collider == null || Mathf.Abs(collider.radius - BallRadius) > 0.0001f ||
                 ball.lossyScale != Vector3.one || visibleSphere == null ||
                 visibleSphere.localScale != Vector3.one ||
-                Mathf.Abs(ballVisualDiameter - BallRadius * 2f) > 0.0001f ||
+                Mathf.Abs(ballVisualDiameter - BallVisualDiameter) > 0.0001f ||
                 Mathf.Abs(ballVisualRoot.localScale.x - ballVisualDiameter) > 0.0001f ||
                 Vector3.Distance(visibleSphere.position, ballVisualRoot.position) > 0.01f ||
                 visiblePanels == null || visiblePanels.GetComponent<MeshRenderer>() == null ||
@@ -4517,10 +4529,10 @@ namespace TacticForge.Unity3D
                 throw new System.InvalidOperationException(
                     "Ball visual follower, visible panel mesh or physical 0.11m radius is invalid.");
 
-            Debug.Log("[TF3D][BALL] Visual/physics separation passed: collider radius=" +
-                collider.radius.ToString("0.00") + "m; visible world diameter=" +
-                ballVisualDiameter.ToString("0.00") +
-                "m; size is fixed and independent from player visual scale.");
+            Debug.Log("[TF3D][BALL] Visual/physics separation passed: physics diameter=" +
+                (BallRadius * 2f).ToString("0.00") + "m; visible world diameter=" +
+                ballVisualDiameter.ToString("0.000") +
+                "m; render is 25% larger, collider radius and ball flight remain regulation-sized.");
         }
 
         private void ValidateBallPhysicsConfiguration()
