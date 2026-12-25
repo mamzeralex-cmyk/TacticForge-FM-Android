@@ -12259,10 +12259,10 @@ namespace TacticForge.Unity3D
                 PrototypeFootSide.Left, ballWorldPosition, style);
             float rightReach = KickContactTargetReach(
                 PrototypeFootSide.Right, ballWorldPosition, style);
-            float reachableLimit =
-                KickMaximumLegReach + KickToeContactDistance * 0.90f;
-            bool leftReachable = leftReach <= reachableLimit;
-            bool rightReachable = rightReach <= reachableLimit;
+            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
+            float maximumReach = KickMaximumLegReach - 0.015f;
+            bool leftReachable = leftReach >= minimumReach && leftReach <= maximumReach;
+            bool rightReachable = rightReach >= minimumReach && rightReach <= maximumReach;
 
             if (leftReachable && !rightReachable)
                 return PrototypeFootSide.Left;
@@ -12344,6 +12344,17 @@ namespace TacticForge.Unity3D
                 surfaceOffset -
                 Vector3.up * KickToeVerticalOffset -
                 hip.localPosition;
+        }
+
+        private bool IsKickContactReachable(
+            PrototypeFootSide foot, Vector3 ballWorldPosition,
+            PrototypeKickStyle style)
+        {
+            float reach = KickContactTargetReach(
+                foot, ballWorldPosition, style);
+            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
+            float maximumReach = KickMaximumLegReach - 0.015f;
+            return reach >= minimumReach && reach <= maximumReach;
         }
 
         public float GetGaitCycleProgress()
@@ -12679,6 +12690,16 @@ namespace TacticForge.Unity3D
                 return false;
 
             CancelDribbleTouch();
+            if (!IsKickContactReachable(foot, ballWorldPosition, style))
+            {
+                Debug.LogWarning(
+                    "[TF3D][KICK] Rejected unreachable " + style + " contact for " +
+                    foot + " foot; ankle reach=" +
+                    KickContactTargetReach(foot, ballWorldPosition, style).ToString("0.000") +
+                    "m, allowed=" +
+                    (KickMaximumLegReach - 0.015f).ToString("0.000") + "m.");
+                return false;
+            }
             activeKickFoot = foot;
             activeKickStyle = style;
             kickDuration = Mathf.Clamp(duration, 0.40f, 1.25f);
