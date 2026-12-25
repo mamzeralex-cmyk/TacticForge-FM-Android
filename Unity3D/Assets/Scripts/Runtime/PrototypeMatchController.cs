@@ -5480,6 +5480,73 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private Vector3 SelectDribbleFaceUpDirection(
+            PrototypeFootballerAgent carrier,
+            List<PrototypeFootballerAgent> defenders,
+            Vector3 attackDirection)
+        {
+            if (carrier == null)
+                return attackDirection;
+
+            attackDirection.y = 0f;
+            if (attackDirection.sqrMagnitude < 0.001f)
+                attackDirection = carrier.IsHome ? Vector3.forward : Vector3.back;
+            attackDirection.Normalize();
+
+            // FIFA-style face-up dribbling: when a goal-side defender is close,
+            // keep the chest oriented toward that opponent while the movement
+            // target and ball touches remain free to travel in any 360-degree lane.
+            PrototypeFootballerAgent goalSideDefender = null;
+            float bestScore = float.MaxValue;
+            float defenderDistance = float.MaxValue;
+            if (defenders != null)
+            {
+                for (int i = 0; i < defenders.Count; i++)
+                {
+                    PrototypeFootballerAgent opponent = defenders[i];
+                    if (opponent == null || IsPlayerSentOff(opponent))
+                        continue;
+
+                    Vector3 toOpponent =
+                        opponent.transform.position - carrier.transform.position;
+                    toOpponent.y = 0f;
+                    float distance = toOpponent.magnitude;
+                    if (distance < 0.1f || distance > 8.0f)
+                        continue;
+
+                    float goalSideAlignment = Vector3.Dot(
+                        toOpponent / distance, attackDirection);
+                    if (goalSideAlignment < -0.15f)
+                        continue;
+
+                    float score = distance +
+                        (1f - Mathf.Clamp01(goalSideAlignment)) * 0.90f;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        defenderDistance = distance;
+                        goalSideDefender = opponent;
+                    }
+                }
+            }
+
+            if (goalSideDefender == null)
+                return attackDirection;
+
+            Vector3 faceOpponent =
+                goalSideDefender.transform.position - carrier.transform.position;
+            faceOpponent.y = 0f;
+            if (faceOpponent.sqrMagnitude < 0.001f)
+                return attackDirection;
+            faceOpponent.Normalize();
+
+            float faceUpBlend = Mathf.Lerp(
+                0.30f, 0.82f,
+                Mathf.InverseLerp(8.0f, 1.5f, defenderDistance));
+            return Vector3.Slerp(
+                attackDirection, faceOpponent, faceUpBlend).normalized;
+        }
+
         private void BeginPhysicalDribble(PrototypeFootballerAgent carrier)
         {
             if (carrier == null || ballBody == null || ball == null)
@@ -5488,16 +5555,19 @@ namespace TacticForge.Unity3D
             dribbleControlLostAt = -1f;
             SetBallPosition(BallPositionFor(carrier));
             SetBallKinematic(false);
-            Vector3 forward = carrier.FacingDirection;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.001f)
-                forward = Vector3.forward * (carrier.IsHome ? 1f : -1f);
-            forward.Normalize();
+            Vector3 movementDirection = carrier.GetDesiredMovementDirection();
+            movementDirection.y = 0f;
+            if (movementDirection.sqrMagnitude < 0.001f)
+                movementDirection = carrier.FacingDirection;
+            movementDirection.y = 0f;
+            if (movementDirection.sqrMagnitude < 0.001f)
+                movementDirection = Vector3.forward * (carrier.IsHome ? 1f : -1f);
+            movementDirection.Normalize();
 
-            // The first carry speed follows the runner instead of launching the ball
-            // several metres ahead. Later touches are driven by measured boot contact.
+            // Start the ball along the actual run lane, not the player's face-up
+            // direction. A player can protect the ball while moving laterally.
             Vector3 initialVelocity =
-                carrier.CurrentVelocity * 0.88f + forward * 0.24f;
+                carrier.CurrentVelocity * 0.88f + movementDirection * 0.24f;
             ballBody.linearVelocity = Vector3.ClampMagnitude(initialVelocity, 8.0f);
             ApplyRollingSpin(ballBody.linearVelocity, 0.62f);
             ballDribbleTouchPending = false;
@@ -5731,7 +5801,7 @@ namespace TacticForge.Unity3D
             else
                 directionToNextTouch.Normalize();
             Vector3 touchDirection = Vector3.Slerp(
-                facing, carryIntent, Mathf.Lerp(0.58f, 0.72f, sharpTurnBlend));
+                facing, carryIntent, Mathf.Lerp(0.58f, 0.84f, sharpTurnBlend));
             touchDirection = Vector3.Slerp(
                 touchDirection, directionToNextTouch, 0.42f).normalized;
 
@@ -6141,7 +6211,14 @@ namespace TacticForge.Unity3D
             if (owner == ballOwner && ballCarrierDribbleActive &&
                 !passInProgress && !shotInProgress)
             {
-                Vector3 lateral = Vector3.Cross(Vector3.up, forward).normalized;
+                // In a face-up carry, the chest can point at a defender while the
+                // feet and ball move sideways. Keep the ball lead on the run vector.
+                Vector3 carryDirection = owner.GetDesiredMovementDirection();
+                carryDirection.y = 0f;
+                if (carryDirection.sqrMagnitude < 0.001f)
+                    carryDirection = forward;
+                carryDirection.Normalize();
+                Vector3 lateral = Vector3.Cross(Vector3.up, carryDirection).normalized;
                 float phase = owner.GetGaitCycleProgress() * Mathf.PI * 2f;
                 float speedBlend = Mathf.InverseLerp(
                     0f, 6.5f, owner.CurrentVelocity.magnitude);
@@ -6151,7 +6228,7 @@ namespace TacticForge.Unity3D
                     Mathf.Cos(phase * 0.5f) * 0.016f;
                 float lateralTouch = Mathf.Sin(phase) *
                     Mathf.Lerp(0.035f, 0.060f, speedBlend);
-                return owner.transform.position + forward * forwardTouch +
+                return owner.transform.position + carryDirection * forwardTouch +
                     lateral * lateralTouch + Vector3.up * BallRadius;
             }
 
@@ -11262,7 +11339,12 @@ namespace TacticForge.Unity3D
                 carryTarget.z = Mathf.Clamp(carryTarget.z, -47f, 47f);
                 carryTarget.y = passer.transform.position.y;
                 passer.SetTarget(carryTarget);
-                passer.SetFacingDirection(carryTarget - passer.transform.position);
+                Vector3 faceUpDirection = SelectDribbleFaceUpDirection(
+                    passer, opponents, Vector3.forward * direction);
+                passer.SetFacingDirection(faceUpDirection);
+                // End the pass decision before anchoring the dribble ball so
+                // BallPositionFor uses the independent run direction immediately.
+                passInProgress = false;
                 ballCarrierDribbleActive = true;
                 BeginPhysicalDribble(passer);
                 UpdateTacticalMovement();
