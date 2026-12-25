@@ -2595,7 +2595,7 @@ require("attackingGoalDepth <= 22.5f" in wide_delivery and
         "wide final-third carriers prioritise a live onside box runner using the predicted delivery lane")
 
 require("float tightControl = 1f - Mathf.InverseLerp(2.4f, 6.2f, pressureDistance)" in dribble_controller and
-        "float maximumControlDistance = Mathf.Lerp(1.75f, 1.55f, tightControl)" in dribble_controller and
+        "float maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl)" in dribble_controller and
         "float leftSpace = NearestOpponentDistance(" in dribble_controller and
         "float rightSpace = NearestOpponentDistance(" in dribble_controller and
         "tightControl < 0.24f" in dribble_controller and
