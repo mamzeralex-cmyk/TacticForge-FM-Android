@@ -4316,7 +4316,7 @@ namespace TacticForge.Unity3D
             Transform kitAccentMesh = modelRoot.Find(
                 "Upper Body Lean Pivot/Kit Accent Mesh");
             Transform eyePupilMesh = modelRoot.Find(
-                "Upper Body Lean Pivot/Face Details/Eye Pupil Mesh");
+                "Upper Body Lean Pivot/Head Pivot/Face Details/Eye Pupil Mesh");
             Transform bootDetailMesh = modelRoot.Find("Boot Detail Mesh");
             Transform leftSockStripe = modelRoot.Find(
                 "Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0");
