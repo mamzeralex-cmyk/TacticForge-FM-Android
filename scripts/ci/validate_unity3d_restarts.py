@@ -2515,9 +2515,30 @@ require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "tightControl < 0.24f" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with smaller controlled pushes under a pressure-aware cap")
+dribble_face_up = source.split(
+    "private Vector3 SelectDribbleFaceUpDirection(", 1
+)[1].split("private void BeginPhysicalDribble(", 1)[0]
+dribble_action = source.split(
+    "if (decision.Action == PrototypeFootballAction.Dribble)", 1
+)[1].split("if (decision.Action == PrototypeFootballAction.ShieldBall", 1)[0]
+require("goalSideAlignment" in dribble_face_up and
+        "goalSideDefender" in dribble_face_up and
+        "Vector3.Slerp(" in dribble_face_up and
+        "faceUpBlend" in dribble_face_up and
+        "passer.SetTarget(carryTarget);" in dribble_action and
+        "SelectDribbleFaceUpDirection(" in dribble_action and
+        "passer.SetFacingDirection(faceUpDirection);" in dribble_action and
+        dribble_action.index("passInProgress = false;") <
+            dribble_action.index("BeginPhysicalDribble(passer);") and
+        "carrier.GetDesiredMovementDirection()" in dribble_begin,
+        "face-up dribbling aims the torso toward a nearby goal-side defender while ball velocity and touch targets follow the independent run lane")
+
 require("GetGaitCycleProgress()" in dribble_ball_point and
         "Mathf.Lerp(0.34f, 0.54f, speedBlend)" in dribble_ball_point and
         "Mathf.Lerp(0.035f, 0.060f, speedBlend)" in dribble_ball_point and
+        "carryDirection = owner.GetDesiredMovementDirection()" in dribble_ball_point and
+        "carryDirection * forwardTouch" in dribble_ball_point and
+        "forward * forwardTouch" not in dribble_ball_point and
         "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point and
         "ballCarrierDribbleStartedAt" not in source and
         "GetDesiredMovementDirection()" in source and
@@ -2528,7 +2549,7 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "float turnAngle = Mathf.Abs(Vector3.SignedAngle(" in dribble_controller and
         "Mathf.InverseLerp(30f, 100f, turnAngle)" in dribble_controller and
         "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
-        "Mathf.Lerp(0.58f, 0.72f, sharpTurnBlend)" in dribble_controller,
+        "Mathf.Lerp(0.58f, 0.84f, sharpTurnBlend)" in dribble_controller,
         "ball control lane stays inside boot reach with shorter speed-scaled lead and reduced lateral sway")
 require("PrototypeKickStyle.DrivenInstep" in dribble_style and
         "PrototypeKickStyle.InsideFootPass" in dribble_style and
@@ -2677,7 +2698,7 @@ require("maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl)" in dri
         "dribbleControlLostAt" in dribble_controller and
         "ballToTouchDistance > 0.84f" in dribble_controller and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller and
-        "carrier.CurrentVelocity * 0.88f + forward * 0.24f" in dribble_begin and
+        "carrier.CurrentVelocity * 0.88f + movementDirection * 0.24f" in dribble_begin and
         "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
         "live dribble tolerates a brief control-distance spike without glueing the ball to the player")
 visible_ball_diameter = 0.275
