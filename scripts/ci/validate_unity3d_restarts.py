@@ -636,11 +636,11 @@ require("Skill(self.ShootingTendency) * 0.09f" in shot_ai_block and
         "shotScore += 8f;" in shot_ai_block,
         "individual shooting tendency and clean shooting lanes influence shot choice")
 require("insideBox && clearCentralLane" in shot_ai_block and
-        "goalDistance <= 20.5f" in shot_ai_block and
-        "visibleGoalAngle >= 16f" in shot_ai_block and
-        "shotLaneRisk <= 2.35f" in shot_ai_block and
+        "goalDistance <= 22.5f" in shot_ai_block and
+        "visibleGoalAngle >= 13f" in shot_ai_block and
+        "shotLaneRisk <= 2.75f" in shot_ai_block and
         "clearBoxFinishingChance = true;" in shot_ai_block,
-        "clear central penalty-area chances are detected by range, visible goal angle and blocker risk")
+        "clear central penalty-area chances are detected by expanded range, visible goal angle and blocker risk")
 require("if (clearBoxFinishingChance)" in shot_ai_block and
         "PrototypeFootballAction.Shoot" in shot_ai_block and
         "Clear central penalty-area chance — finish now" in shot_ai_block and
