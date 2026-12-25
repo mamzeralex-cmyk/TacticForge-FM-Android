@@ -5733,8 +5733,9 @@ namespace TacticForge.Unity3D
                     float speedFactor = Mathf.InverseLerp(0f, 7.5f, contactPlayerSpeed);
                     float touchInterval = Mathf.Lerp(
                         0.31f, 0.19f, pendingDribbleControlQuality);
-                    touchInterval *= Mathf.Lerp(1.02f, 0.84f, speedFactor);
+                    touchInterval *= Mathf.Lerp(1.02f, 1.12f, speedFactor);
                     touchInterval *= Mathf.Lerp(1f, 0.76f, pendingDribblePressure);
+                    touchInterval = Mathf.Clamp(touchInterval, 0.15f, 0.42f);
                     nextBallTouchTime = Time.time + touchInterval;
                     Debug.Log("[TF3D][DRIBBLE] " + pendingDribbleFoot +
                         " " + pendingDribbleStyle + " boot contact; pressure=" +
@@ -12561,7 +12562,7 @@ namespace TacticForge.Unity3D
             // beyond the chosen boot, instead of forcing inside-foot touches.
             float insideLane = foot == PrototypeFootSide.Left
                 ? localBall.x : -localBall.x;
-            bool ballOnInsideFootSide = insideLane > -0.035f;
+            bool ballOnInsideFootSide = insideLane > -0.015f;
             return ballOnInsideFootSide
                 ? PrototypeKickStyle.InsideFootPass
                 : PrototypeKickStyle.OutsideFootTouch;
@@ -12662,8 +12663,9 @@ namespace TacticForge.Unity3D
                     lastSuccessfulDribbleFoot == PrototypeFootSide.Left
                         ? leftSwingAvailable && leftReachable
                         : rightSwingAvailable && rightReachable;
+                float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;
                 if (previousFootAvailable &&
-                    Time.time - lastSuccessfulDribbleTouchTime >= 0.26f)
+                    Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay)
                 {
                     selectedFoot = lastSuccessfulDribbleFoot;
                     return true;
