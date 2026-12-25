@@ -11139,11 +11139,18 @@ namespace TacticForge.Unity3D
             attackDirection.Normalize();
 
             // Receive side-on: keep the ball source in peripheral vision while
-            // opening the hips toward the attacking direction. This decouples
-            // facing from the receiver's run target and gives the first touch
-            // room to continue forward instead of killing the next action.
-            Vector3 openFacing = Vector3.Slerp(
-                sourceDirection, attackDirection, 0.40f).normalized;
+            // opening the hips toward the attacking direction. Use a signed yaw
+            // rotation rather than Vector3.Slerp because exact opposite directions
+            // have no unique spherical interpolation axis.
+            float openAngle = Vector3.SignedAngle(
+                sourceDirection, attackDirection, Vector3.up);
+            if (Mathf.Abs(openAngle) > 179.5f)
+                openAngle = receiver.PreferredFoot == PrototypeFootSide.Right
+                    ? 180f : -180f;
+            Vector3 openFacing = Quaternion.AngleAxis(
+                openAngle * 0.40f, Vector3.up) * sourceDirection;
+            openFacing.y = 0f;
+            openFacing.Normalize();
 
             PrototypeFootballerAgent nearestPressure = null;
             float pressureDistance = float.MaxValue;
