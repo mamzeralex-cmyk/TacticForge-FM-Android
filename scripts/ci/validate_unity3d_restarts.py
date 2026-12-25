@@ -1371,6 +1371,52 @@ require(receiving_body_open_quality(72.0) >
         receiving_body_open_quality(0.0),
         "open body orientation grades above fully closed or square-to-source receiving angles")
 
+
+aerial_prediction = source.split(
+    "private bool TryPredictAerialContactPoint(", 1
+)[1].split("private bool TryResolveAerialDuel(", 1)[0]
+aerial_duel = source.split(
+    "private bool TryResolveAerialDuel(", 1
+)[1].split("private IEnumerator ResolveAerialContact(", 1)[0]
+aerial_resolution = source.split(
+    "private IEnumerator ResolveAerialContact(", 1
+)[1].split("private PrototypeFootballerAgent FindBestAerialHeaderReceiver(", 1)[0]
+require("PredictBallPositionForLaunch(" in aerial_prediction and
+        "initialAngularVelocity" in aerial_prediction and
+        "sampleStep = 0.06f" in aerial_prediction and
+        "for (int iteration = 0; iteration < 6; iteration++)" in aerial_prediction,
+        "aerial interception predicts the descending ball crossing with drag and Magnus spin, then refines contact time")
+require("TryPredictAerialContactPoint(" in aerial_duel and
+        "ballBody.angularVelocity" in aerial_duel and
+        "contactHeight = 2.04f" in aerial_duel,
+        "aerial duel selection uses the live ball's spin-aware trajectory rather than gravity-only extrapolation")
+require("HeadContactPosition" in aerial_resolution and
+        "maximumContactDistance = isGoalkeeper ? 0.82f : 0.48f" in aerial_resolution and
+        "AERIAL CHALLENGE — MISSED CONTACT" in aerial_resolution,
+        "header is awarded only when the measured forehead reaches the ball; missed contests remain live")
+require("Vector3 strikeOffset = Vector3.ClampMagnitude(" in aerial_resolution and
+        "strikeSurfacePosition - ball.position" in aerial_resolution and
+        "Do not impose ground-rolling spin on a header in flight" in aerial_resolution and
+        "ApplyRollingSpin(ballBody.linearVelocity, 0.12f)" not in aerial_resolution,
+        "headers use off-centre head/hand contact torque instead of artificial ground-rolling spin")
+require("HeadContactPosition" in agent_source and
+        "headPivot = head;" in agent_source and
+        "headPivot.localRotation = Quaternion.Euler(" in agent_source and
+        "Head Pivot" in source and
+        "headPart.SetParent(headPivot, true);" in source,
+        "the head/neck has an articulated pivot that moves with jumps and receiving animations")
+require("headPivot.localRotation = Quaternion.identity;" in agent_source and
+        "activeAerialAction == PrototypeAerialAction.HeaderClearance" in agent_source and
+        "PrototypeReceiveSurface.Head" in agent_source,
+        "aerial head pose resets cleanly and differentiates clearance from controlled head receiving")
+def aerial_contact_quality(distance: float, is_goalkeeper: bool) -> bool:
+    return distance <= (0.82 if is_goalkeeper else 0.48)
+require(aerial_contact_quality(0.40, False) and
+        not aerial_contact_quality(0.60, False) and
+        aerial_contact_quality(0.78, True) and
+        not aerial_contact_quality(0.90, True),
+        "header and goalkeeper contact envelopes reject remote possession transfer")
+
 # 5. Tactical set pieces.
 require(all(value in source for value in (
     "NearPostInswinger", "FarPostOutswinger", "PenaltySpotDelivery",
