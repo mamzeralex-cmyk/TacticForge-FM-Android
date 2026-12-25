@@ -1448,6 +1448,7 @@ require("physicalContactTolerance" in first_touch_controller and
         "receiver.BeginFirstTouch(" in first_touch_controller and
         "ballCarrierDribbleActive =\n                receiveSurface ==" in first_touch_controller and
         "PrototypeReceiveSurface.OutsideFoot" in first_touch_controller and
+        "receiver.RegisterSuccessfulDribbleTouch(touchFoot);" in first_touch_controller and
         "nextBallTouchTime = Time.time + 0.12f" in first_touch_controller,
         "measured first foot contact transitions to live rolling close control; aerial cushions stay separate")
 require("firstTouchAnimationSurface" in first_touch_animation and
