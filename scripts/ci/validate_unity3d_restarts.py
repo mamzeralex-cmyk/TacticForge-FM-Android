@@ -695,8 +695,8 @@ require("SelectKickFoot(\n                ballWorldPosition, PrototypeKickStyle.
         "Vector3 hipOffsetWorld = hip.position - visualRoot.position" in kick_contact_geometry and
         "Vector3.Dot(hipOffsetWorld, desiredRight)" in kick_contact_geometry and
         "Vector3.Dot(hipOffsetWorld, desiredForward)" in kick_contact_geometry and
-        "- hipLocalInDesiredFrame" in kick_contact_geometry and
-        "- hip.localPosition" not in kick_contact_geometry,
+        re.search(r"-\s*hipLocalInDesiredFrame", kick_contact_geometry) and
+        not re.search(r"-\s*hip\.localPosition", kick_contact_geometry),
         "kick foot selection predicts the exact style-specific ankle contact point in the commanded body frame")
 kick_reach_guard = source.split(
     "private bool IsKickContactReachable(", 1
