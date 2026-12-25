@@ -6222,12 +6222,20 @@ namespace TacticForge.Unity3D
                 float phase = owner.GetGaitCycleProgress() * Mathf.PI * 2f;
                 float speedBlend = Mathf.InverseLerp(
                     0f, 6.5f, owner.CurrentVelocity.magnitude);
-                // Keep the dribble lane inside normal boot reach: a short,
-                // speed-dependent lead with only a small side-to-side stride sway.
-                float forwardTouch = Mathf.Lerp(0.34f, 0.54f, speedBlend) +
-                    Mathf.Cos(phase * 0.5f) * 0.016f;
+                float facingTurnAngle = Mathf.Abs(Vector3.SignedAngle(
+                    forward, carryDirection, Vector3.up));
+                float sharpTurnBlend = Mathf.Clamp01(
+                    Mathf.InverseLerp(30f, 100f, facingTurnAngle));
+                float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend);
+                // Keep the dribble lane inside anatomical boot reach. A sideways
+                // face-up carry shortens the lead instead of stretching the leg
+                // across the body; speed and stride still shape each touch.
+                float forwardTouch =
+                    (Mathf.Lerp(0.34f, 0.54f, speedBlend) +
+                     Mathf.Cos(phase * 0.5f) * 0.016f) * turnAwareLead;
                 float lateralTouch = Mathf.Sin(phase) *
-                    Mathf.Lerp(0.035f, 0.060f, speedBlend);
+                    Mathf.Lerp(0.035f, 0.060f, speedBlend) *
+                    Mathf.Lerp(1f, 0.72f, sharpTurnBlend);
                 return owner.transform.position + carryDirection * forwardTouch +
                     lateral * lateralTouch + Vector3.up * BallRadius;
             }
