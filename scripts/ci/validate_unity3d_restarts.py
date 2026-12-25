@@ -636,9 +636,10 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "kickContactDelay + flightTime" in pass_aim_helper and
         "targetDistance, action, strikeQuality" in pass_aim_helper,
         "receiver lead uses the same action-specific flight time plus the receiver's acceleration")
-require("5.2f : 3.0f" in pass_aim_helper and
-        "tacticalOffset * 0.34f" in pass_aim_helper,
-        "standard passes use a tighter run-ahead envelope while through balls retain a larger lane lead")
+require("? 3.2f : 1.10f" in pass_aim_helper and
+        "? 0.24f : 0.12f" in pass_aim_helper and
+        "tacticalOffset * tacticalLeadWeight" in pass_aim_helper,
+        "standard passes use a short receiving lead while through balls retain a larger lane lead")
 pass_receive_target = source.split(
     "private Vector3 BuildPassReceiveBallTarget(", 1
 )[1].split("private IEnumerator PlayNextPass()", 1)[0]
