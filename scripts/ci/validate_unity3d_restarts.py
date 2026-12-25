@@ -2398,6 +2398,9 @@ require("int frontStart = vertices.Count" in double_sided_quad and
 
 
 # 15. Dribbling is driven by animated boot contact, not a timer-based ball nudge.
+require("[DefaultExecutionOrder(-200)]\\n    public sealed class PrototypeMatchController" in source and
+        "[DefaultExecutionOrder(200)]\\n    public sealed class PrototypeFootballerAgent" in source,
+        "controller refreshes interpolated ball pose before footballer IK updates")
 dribble_controller = source.split(
     "private void UpdatePhysicalDribbleTouches(", 1
 )[1].split("private void ApplyRollingSpin(", 1)[0]
@@ -2407,6 +2410,9 @@ dribble_begin = source.split(
 dribble_ball_point = source.split(
     "private Vector3 BallPositionFor(", 1
 )[1].split("private PrototypeFootballerAgent FindNearestPlayer(", 1)[0]
+dribble_style = source.split(
+    "public PrototypeKickStyle GetDribbleTouchStyle(", 1
+)[1].split("private float DribbleContactTargetReach(", 1)[0]
 dribble_foot_picker = source.split(
     "public bool TrySelectDribbleFoot(", 1
 )[1].split("public void RegisterSuccessfulDribbleTouch(", 1)[0]
@@ -2426,14 +2432,15 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
             dribble_controller.index("carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot)") and
         "carrier.TryConsumeDribbleTouchContact(" in dribble_controller and
         "carrier.UpdateDribbleTouchBallTarget(" in dribble_controller and
-        "predictedBallContact, ballBody.position" in dribble_controller and
+        "predictedBallContact, ball.position" in dribble_controller and
+        "ball.position, ballBody.linearVelocity" in dribble_controller and
         "PredictBallPositionForLaunch(" in dribble_controller and
         "pendingDribbleContactAt - Time.time" in dribble_controller and
         "pendingDribbleContactAt = Time.time + predictedContactDelay" in dribble_controller and
         "carrier.DribbleTouchFailed" in dribble_controller and
         "AddForceAtPosition(" in dribble_controller and
         "impulse, physicalContactPoint, ForceMode.Impulse" in dribble_controller and
-        "bootToBallSurface.normalized * (BallRadius * 0.98f)" in dribble_controller,
+        "ballBody.position -\\n                        contactNormal * (BallRadius * 0.98f)" in dribble_controller,
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
@@ -2445,11 +2452,7 @@ require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "pendingDribbleEscapeDirection" in dribble_controller and
         "contactPlayerSpeed + Mathf.Lerp(0.55f, 1.05f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
-        "ballOnInsideFootSide" in dribble_controller and
-        "ballAheadForInstep" in dribble_controller and
-        "PrototypeKickStyle.InsideFootPass" in dribble_controller and
-        "PrototypeKickStyle.OutsideFootTouch" in dribble_controller and
-        "PrototypeKickStyle.DrivenInstep" in dribble_controller and
+        "carrier.GetDribbleTouchStyle(touchFoot, ball.position)" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with smaller controlled pushes under a pressure-aware cap")
 require("GetGaitCycleProgress()" in dribble_ball_point and
@@ -2467,19 +2470,27 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
         "Mathf.Lerp(0.58f, 0.72f, sharpTurnBlend)" in dribble_controller,
         "ball control lane stays inside boot reach with shorter speed-scaled lead and reduced lateral sway")
+require("PrototypeKickStyle.DrivenInstep" in dribble_style and
+        "PrototypeKickStyle.InsideFootPass" in dribble_style and
+        "PrototypeKickStyle.OutsideFootTouch" in dribble_style and
+        "ballAheadForInstep" in dribble_style and
+        "ballOnInsideFootSide" in dribble_style,
+        "each selected boot uses the matching instep/inside/outside contact geometry")
 require("gaitCycleProgress" in dribble_foot_picker and
         "leftSwingAvailable" in dribble_foot_picker and
         "rightSwingAvailable" in dribble_foot_picker and
         "leftFootPlanted" in dribble_foot_picker and
         "rightFootPlanted" in dribble_foot_picker and
-        "KickReachPenalty(" in dribble_foot_picker and
+        "DribbleContactTargetReach(" in dribble_foot_picker and
+        "leftReachable" in dribble_foot_picker and
+        "rightReachable" in dribble_foot_picker and
         "hasSuccessfulDribbleFoot" in dribble_foot_picker and
         "lastSuccessfulDribbleFoot == PrototypeFootSide.Left" in dribble_foot_picker and
         "if (alternatingFootAvailable)" in dribble_foot_picker and
         "lastSuccessfulDribbleTouchTime >= 0.26f" in dribble_foot_picker and
         "selectedFoot = lastSuccessfulDribbleFoot;" in dribble_foot_picker,
         "dribble alternates boots when possible but uses a timed same-foot recovery rather than letting the ball escape")
-require("KickReachPenalty(" in dribble_agent_api and
+require("IsDribbleContactReachable(" in dribble_agent_api and
         "dribbleTouchDesiredDirection" in dribble_agent_api and
         "selectedFootCanSwing" in dribble_agent_api and
         "dribbleTouchSupportLocked" in dribble_agent_api and
@@ -2500,6 +2511,9 @@ require("hasSuccessfulDribbleFoot" in agent_source and
 
 require("backswingLocal" in dribble_animation and
         "followThroughLocal" in dribble_animation and
+        "liveContactBlend" in dribble_animation and
+        "contactBallWorldPosition" in dribble_animation and
+        "dribbleTouchLiveBallWorldPosition, liveContactBlend" in dribble_animation and
         "SolveTwoBoneLeg(" in dribble_animation and
         "GetKickBallContactPosition(" in dribble_animation and
         "contactError <= DribbleToeContactDistance" in dribble_animation and
