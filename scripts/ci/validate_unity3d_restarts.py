@@ -336,7 +336,7 @@ require("taker.BeginThrowInPose(aimDirection, 1.18f);" in source and
         "0.65f, 1.20f" in source and
         "launch, 18f" in source and
         "ballBody.linearVelocity = aimDirection * 8.6f + Vector3.up * 5.1f;" in source and
-        "WaitForSeconds(0.48f)" not in out_restart_execution,
+        "WaitForSeconds(0.48f)" not in throw_restart_execution,
         "throw-in keeps the ball kinematic between both animated hand anchors and releases it only at the forward-drive marker, then uses a drag-corrected short/long flight")
 require("SetRestartTarget(takerPosition);" in source,
         "restart taker can approach touchline and corner positions")
@@ -1109,8 +1109,8 @@ throw_pose_setup = agent_source.split(
 throw_pose_cancel = agent_source.split(
     "public void CancelThrowInPose()", 1
 )[1].split("public void ConfigureLimbAnimation(", 1)[0]
-require("leftHandPivot = leftElbowPivot.Find(\"Left Hand\")" in agent_source and
-        "rightHandPivot = rightElbowPivot.Find(\"Right Hand\")" in agent_source and
+require("leftElbowPivot.Find(\"Left Hand\")" in agent_source and
+        "rightElbowPivot.Find(\"Right Hand\")" in agent_source and
         "(leftHandPivot.position + rightHandPivot.position) * 0.5f" in agent_source and
         "ThrowInReleaseWorldPosition" in agent_source,
         "throw-in ball hold and release positions come from the two animated hand anchors")
