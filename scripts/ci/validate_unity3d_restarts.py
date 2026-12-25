@@ -2466,7 +2466,8 @@ require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "pendingDribbleEscapeDirection" in dribble_controller and
         "contactPlayerSpeed + Mathf.Lerp(0.55f, 1.05f" in dribble_controller and
         "maximumCarrySpeed" in dribble_controller and
-        "carrier.GetDribbleTouchStyle(touchFoot, ball.position)" in dribble_controller and
+        "carrier.GetDribbleTouchStyle(" in dribble_controller and
+        "tightControl < 0.24f" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with smaller controlled pushes under a pressure-aware cap")
 require("GetGaitCycleProgress()" in dribble_ball_point and
@@ -2488,6 +2489,7 @@ require("PrototypeKickStyle.DrivenInstep" in dribble_style and
         "PrototypeKickStyle.InsideFootPass" in dribble_style and
         "PrototypeKickStyle.OutsideFootTouch" in dribble_style and
         "ballAheadForInstep" in dribble_style and
+        "openSpace && localBall.z > 0.28f" in dribble_style and
         "ballOnInsideFootSide" in dribble_style,
         "each selected boot uses the matching instep/inside/outside contact geometry")
 require("gaitCycleProgress" in dribble_foot_picker and
