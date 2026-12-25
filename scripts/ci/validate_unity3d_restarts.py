@@ -1890,7 +1890,7 @@ require("kicker.BeginKick(" in kickoff_pass_helper and
         "SolveGroundPassVelocity(" in kickoff_pass_helper and
         "ApplyRollingSpin(launchVelocity" in kickoff_pass_helper and
         "FindPassInterceptor(" in kickoff_pass_helper and
-        "ApplyFirstTouch(receiver, incomingVelocity);" in kickoff_pass_helper,
+        "if (!ApplyFirstTouch(receiver, incomingVelocity))" in kickoff_pass_helper,
         "each added kickoff pass is animated, physically released, intercepted and received through the live ball model")
 kickoff_option_helper = source.split(
     "private PrototypeFootballerAgent FindCentreKickoffOption(", 1
