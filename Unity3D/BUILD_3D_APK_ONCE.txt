@@ -197,3 +197,5 @@ Retry camera build after correcting the validator's lowercase camera transform m
 
 
 2026-12-25: Video-review gameplay correction pass 1. In the live final third, prioritise a low cutback/cross to an onside teammate with a predicted penalty-area movement target when the carrier reaches a wide channel; use live ball position rather than a stale cached attack-pattern label; penalise dribbling toward the byline; widen the high-value central-box shooting window while retaining angle and lane-risk gates. Add CI regression checks for bidirectional goal-depth handling, live box-runner support, predicted delivery lane and byline carry suppression. Preserve pitch, camera, scale, 22-player setup, existing physical pass/shot contacts, ball physics and aerial receiving. One controlled Unity Android APK build only.
+
+2026-12-25: Retry final-third decision APK after aligning the legacy shot-priority CI threshold assertion with the widened central finishing window. Gameplay source is unchanged from the final-third cutback/shot correction pass; all source-level guards are checked for consistency. Run the full validator, then build and upload exactly one Unity Android APK.
