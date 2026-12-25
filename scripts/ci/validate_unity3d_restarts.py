@@ -2605,7 +2605,7 @@ require("PrototypeKickStyle.DrivenInstep" in dribble_style and
         "ballAheadForInstep" in dribble_style and
         "openSpace && localBall.z > 0.44f" in dribble_style and
         "CurrentVelocity.magnitude > 4.6f" in dribble_style and
-        "insideLane > -0.035f" in dribble_style and
+        "insideLane > -0.015f" in dribble_style and
         "ballOnInsideFootSide" in dribble_style,
         "each selected boot uses the matching instep/inside/outside contact geometry")
 require("gaitCycleProgress" in dribble_foot_picker and
@@ -2619,7 +2619,8 @@ require("gaitCycleProgress" in dribble_foot_picker and
         "hasSuccessfulDribbleFoot" in dribble_foot_picker and
         "lastSuccessfulDribbleFoot == PrototypeFootSide.Left" in dribble_foot_picker and
         "if (alternatingFootAvailable)" in dribble_foot_picker and
-        "lastSuccessfulDribbleTouchTime >= 0.26f" in dribble_foot_picker and
+        "float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;" in dribble_foot_picker and
+        "Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay" in dribble_foot_picker and
         "selectedFoot = lastSuccessfulDribbleFoot;" in dribble_foot_picker,
         "dribble alternates boots when possible but uses a timed same-foot recovery rather than letting the ball escape")
 dribble_touch_begin = source.split(
