@@ -320,13 +320,17 @@ require("TryHandleBallOutOfPlay(previousPhysicsBallPosition, currentPosition);" 
         "physics step checks complete ball exits")
 require("StopAllCoroutines();" in source and "shotInProgress = false;" in source,
         "dead-ball transition cancels old action coroutines and stale shot state")
+throw_restart_execution = source.split(
+    "private IEnumerator ExecuteOutOfPlayRestart(", 1
+)[1].split("private PrototypeFootballerAgent FindBestAerialContestant(", 1)[0]
+
 require("taker.BeginThrowInPose(aimDirection, 1.18f);" in source and
-        "taker.ThrowInReleaseTriggered" in out_restart_execution and
-        "taker.ThrowInBallHoldPosition" in out_restart_execution and
-        "taker.ThrowInReleaseWorldPosition" in out_restart_execution and
-        "SetBallKinematic(true);" in out_restart_execution and
-        "SetBallKinematic(false);" in out_restart_execution and
-        "throwPoseWait < 2.40f" in out_restart_execution and
+        "taker.ThrowInReleaseTriggered" in throw_restart_execution and
+        "taker.ThrowInBallHoldPosition" in throw_restart_execution and
+        "taker.ThrowInReleaseWorldPosition" in throw_restart_execution and
+        "SetBallKinematic(true);" in throw_restart_execution and
+        "SetBallKinematic(false);" in throw_restart_execution and
+        "throwPoseWait < 2.40f" in throw_restart_execution and
         "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in source and
         "throwDistance / 15f" in source and
         "0.65f, 1.20f" in source and
@@ -337,44 +341,6 @@ require("taker.BeginThrowInPose(aimDirection, 1.18f);" in source and
 require("SetRestartTarget(takerPosition);" in source,
         "restart taker can approach touchline and corner positions")
 
-throw_animation = agent_source.split(
-    "if (throwInPoseActive)", 1
-)[1].split("if (controlledFallActive)", 1)[0]
-throw_pose_setup = agent_source.split(
-    "public void BeginThrowInPose(", 1
-)[1].split("public void CancelThrowInPose(", 1)[0]
-throw_pose_cancel = agent_source.split(
-    "public void CancelThrowInPose()", 1
-)[1].split("public void ConfigureLimbAnimation(", 1)[0]
-require("leftHandPivot = leftElbowPivot.Find(\"Left Hand\")" in agent_source and
-        "rightHandPivot = rightElbowPivot.Find(\"Right Hand\")" in agent_source and
-        "(leftHandPivot.position + rightHandPivot.position) * 0.5f" in agent_source and
-        "ThrowInReleaseWorldPosition" in agent_source,
-        "throw-in ball hold and release positions come from the two animated hand anchors")
-require("throwInAlignmentDelay = EstimateKickAlignmentDelay(direction);" in throw_pose_setup and
-        "throwInReleaseTriggered = false;" in throw_pose_setup and
-        "SetTarget(transform.position);" in throw_pose_setup and
-        "throwInPoseDuration = Mathf.Max(0.90f, duration);" in throw_pose_setup,
-        "throw-in waits for natural body alignment and plants the taker's movement before the throw")
-require("throwTime < 0.24f" in throw_animation and
-        "throwTime < 0.52f" in throw_animation and
-        "throwTime < 0.68f" in throw_animation and
-        "shoulderSpread" in throw_animation and
-        "elbowFlex" in throw_animation and
-        "torsoPitch" in throw_animation and
-        "leftArmPivot.localRotation" in throw_animation and
-        "rightArmPivot.localRotation" in throw_animation and
-        "leftElbowPivot.localRotation" in throw_animation and
-        "rightElbowPivot.localRotation" in throw_animation,
-        "throw animation separates ball lift, behind-head loading, forward delivery and follow-through with coordinated shoulders, elbows and torso")
-require("!throwInReleaseTriggered && throwTime >= 0.68f" in throw_animation and
-        "throwInReleaseWorldPosition = ThrowInBallHoldPosition;" in throw_animation and
-        "throwInReleaseTriggered = true;" in throw_animation and
-        "throwInPoseActive = false;" in throw_animation,
-        "the throw-in has a single one-shot release event at the measured hand position and a distinct follow-through")
-require("public void CancelThrowInPose()" in agent_source and
-        "throwInPoseActive = false;" in throw_pose_cancel,
-        "throw-in animation exposes a safe cancellation path for restart timeout")
 
 throw_receiver = source.split(
     "private PrototypeFootballerAgent FindNearestThrowInReceiver(", 1
@@ -390,11 +356,11 @@ require("candidate.Role == PrototypePlayerRole.Goalkeeper" in throw_receiver and
         "candidate == taker" in throw_receiver and
         "for (int includeGoalkeeper = 0; includeGoalkeeper <= 1; includeGoalkeeper++)" in throw_receiver,
         "throw-in recipient is the nearest active outfield teammate, with keeper-only fallback")
-require("FindNearestThrowInReceiver(team, taker, restartPosition)" in out_restart_execution and
-        "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in out_restart_execution and
-        "throwReceiver.CurrentVelocity * 0.18f" not in out_restart_execution and
-        "throwReceiver.SetTarget(receiverPosition);" in out_restart_execution and
-        "intendedReceiver = restartType == OutOfPlayRestartType.ThrowIn" in out_restart_execution and
+require("FindNearestThrowInReceiver(team, taker, restartPosition)" in throw_restart_execution and
+        "Vector3 target = receiverPosition + Vector3.up * 0.92f;" in throw_restart_execution and
+        "throwReceiver.CurrentVelocity * 0.18f" not in throw_restart_execution and
+        "throwReceiver.SetTarget(receiverPosition);" in throw_restart_execution and
+        "intendedReceiver = restartType == OutOfPlayRestartType.ThrowIn" in throw_restart_execution and
         "throwDistance / 15f" in out_restart_execution,
         "throw-in retains its selected receiver through the live flight and targets that player's current position")
 
@@ -1133,6 +1099,46 @@ require("int carrierPlayerId = -1;" in cover_shadow and
 # Seven match systems requested for the next 3D APK.
 # ---------------------------------------------------------------------------
 agent_source = source.split("public sealed class PrototypeFootballerAgent", 1)[1]
+
+throw_animation = agent_source.split(
+    "if (throwInPoseActive)", 1
+)[1].split("if (controlledFallActive)", 1)[0]
+throw_pose_setup = agent_source.split(
+    "public void BeginThrowInPose(", 1
+)[1].split("public void CancelThrowInPose(", 1)[0]
+throw_pose_cancel = agent_source.split(
+    "public void CancelThrowInPose()", 1
+)[1].split("public void ConfigureLimbAnimation(", 1)[0]
+require("leftHandPivot = leftElbowPivot.Find(\"Left Hand\")" in agent_source and
+        "rightHandPivot = rightElbowPivot.Find(\"Right Hand\")" in agent_source and
+        "(leftHandPivot.position + rightHandPivot.position) * 0.5f" in agent_source and
+        "ThrowInReleaseWorldPosition" in agent_source,
+        "throw-in ball hold and release positions come from the two animated hand anchors")
+require("throwInAlignmentDelay = EstimateKickAlignmentDelay(direction);" in throw_pose_setup and
+        "throwInReleaseTriggered = false;" in throw_pose_setup and
+        "SetTarget(transform.position);" in throw_pose_setup and
+        "throwInPoseDuration = Mathf.Max(0.90f, duration);" in throw_pose_setup,
+        "throw-in waits for natural body alignment and plants the taker's movement before the throw")
+require("throwTime < 0.24f" in throw_animation and
+        "throwTime < 0.52f" in throw_animation and
+        "throwTime < 0.68f" in throw_animation and
+        "shoulderSpread" in throw_animation and
+        "elbowFlex" in throw_animation and
+        "torsoPitch" in throw_animation and
+        "leftArmPivot.localRotation" in throw_animation and
+        "rightArmPivot.localRotation" in throw_animation and
+        "leftElbowPivot.localRotation" in throw_animation and
+        "rightElbowPivot.localRotation" in throw_animation,
+        "throw animation separates ball lift, behind-head loading, forward delivery and follow-through with coordinated shoulders, elbows and torso")
+require("!throwInReleaseTriggered && throwTime >= 0.68f" in throw_animation and
+        "throwInReleaseWorldPosition = ThrowInBallHoldPosition;" in throw_animation and
+        "throwInReleaseTriggered = true;" in throw_animation and
+        "throwInPoseActive = false;" in throw_animation,
+        "the throw-in has a single one-shot release event at the measured hand position and a distinct follow-through")
+require("public void CancelThrowInPose()" in agent_source and
+        "throwInPoseActive = false;" in throw_pose_cancel,
+        "throw-in animation exposes a safe cancellation path for restart timeout")
+
 
 # 1. Offside: snapshot at the actual kick marker; no offence for position alone;
 # own-half exemption; preserve the snapshot for rebounds after a save.
