@@ -306,9 +306,9 @@ require(1.70 <= sideline_depth_ratio(112.0, 28.9) <= 1.90 and
 
 require("new Vector3(0.255f, 0.305f, 0.255f)" in source and
         "new Vector3(0.265f, 0.12f, 0.26f)" in source and
-        "new BodyProfileRing(0.68f, 0.25f, 0.15f, 0.005f)" in source and
+        "new BodyProfileRing(0.68f, 0.265f, 0.156f, 0.005f)" in source and
         "new Vector3(0.285f, 0.63f, 0f)" in source,
-        "player anatomy uses a smaller head, narrower shoulders and slimmer athletic torso")
+        "player anatomy keeps a compact head, fuller readable shoulders and tapered athletic torso")
 
 require("enum OutOfPlayRestartType" in source and all(
     value in source for value in ("ThrowIn", "CornerKick", "GoalKick")
