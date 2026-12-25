@@ -5536,13 +5536,14 @@ namespace TacticForge.Unity3D
 
                     float contactPlayerSpeed = carrier.CurrentVelocity.magnitude;
                     float pressureTouchScale = Mathf.Lerp(
-                        1f, 0.60f, pendingDribblePressure);
+                        1f, 0.48f, pendingDribblePressure);
                     float forwardTap = Mathf.Lerp(
                         0.28f, 0.82f, pendingDribbleControlQuality) * pressureTouchScale;
                     float lateralTap = Mathf.Sin(
                         carrier.GetGaitCycleProgress() * Mathf.PI * 2f) *
                         Mathf.Lerp(0.015f, 0.095f, pendingDribbleControlQuality) *
-                        Mathf.Lerp(1f, 1.40f, pendingDribblePressure);
+                        Mathf.Lerp(1f, 1.40f, pendingDribblePressure) *
+                        Mathf.Lerp(1f, 0.70f, pendingDribblePressure);
                     Vector3 targetVelocity =
                         carrier.CurrentVelocity * 0.92f +
                         desiredDirection * forwardTap +
@@ -5550,7 +5551,7 @@ namespace TacticForge.Unity3D
                     float maximumCarrySpeed = Mathf.Clamp(
                         contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f,
                             pendingDribbleControlQuality) *
-                            Mathf.Lerp(1f, 0.66f, pendingDribblePressure),
+                            Mathf.Lerp(1f, 0.58f, pendingDribblePressure),
                         1.6f, 8.4f);
                     targetVelocity = Vector3.ClampMagnitude(
                         targetVelocity, maximumCarrySpeed);
@@ -5571,13 +5572,14 @@ namespace TacticForge.Unity3D
                         bootToBallSurface.normalized * (BallRadius * 0.98f);
                     ballBody.AddForceAtPosition(
                         impulse, physicalContactPoint, ForceMode.Impulse);
+                    carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot);
                     ApplyRollingSpin(ballBody.linearVelocity, 0.72f);
 
                     float speedFactor = Mathf.InverseLerp(0f, 7.5f, contactPlayerSpeed);
                     float touchInterval = Mathf.Lerp(
                         0.31f, 0.19f, pendingDribbleControlQuality);
                     touchInterval *= Mathf.Lerp(1.02f, 0.84f, speedFactor);
-                    touchInterval *= Mathf.Lerp(1f, 0.92f, pendingDribblePressure);
+                    touchInterval *= Mathf.Lerp(1f, 0.88f, pendingDribblePressure);
                     nextBallTouchTime = Time.time + touchInterval;
                     Debug.Log("[TF3D][DRIBBLE] " + pendingDribbleFoot +
                         " " + pendingDribbleStyle + " boot contact; pressure=" +
@@ -5634,8 +5636,14 @@ namespace TacticForge.Unity3D
             else
                 carryIntent.Normalize();
             Vector3 lateral = Vector3.Cross(Vector3.up, carryIntent).normalized;
-            float controlLead = Mathf.Lerp(0.92f, 0.68f, tightControl);
-            float lateralControl = Mathf.Lerp(0.11f, 0.08f, tightControl);
+            float turnAngle = Mathf.Abs(Vector3.SignedAngle(
+                facing, carryIntent, Vector3.up));
+            float sharpTurnBlend = Mathf.Clamp01(
+                Mathf.InverseLerp(30f, 100f, turnAngle));
+            float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend);
+            float controlLead = Mathf.Lerp(0.92f, 0.56f, tightControl) *
+                turnAwareLead;
+            float lateralControl = Mathf.Lerp(0.11f, 0.06f, tightControl);
             float gaitSide = Mathf.Sin(
                 carrier.GetGaitCycleProgress() * Mathf.PI * 2f) * lateralControl;
             Vector3 nextControlPoint = carrier.transform.position +
@@ -5647,11 +5655,16 @@ namespace TacticForge.Unity3D
             else
                 directionToNextTouch.Normalize();
             Vector3 touchDirection = Vector3.Slerp(
-                facing, carryIntent, 0.58f);
+                facing, carryIntent, Mathf.Lerp(0.58f, 0.72f, sharpTurnBlend));
             touchDirection = Vector3.Slerp(
                 touchDirection, directionToNextTouch, 0.42f).normalized;
 
-            PrototypeFootSide touchFoot = carrier.SelectDribbleFoot(ball.position);
+            PrototypeFootSide touchFoot;
+            if (!carrier.TrySelectDribbleFoot(ball.position, out touchFoot))
+            {
+                nextBallTouchTime = Time.time + 0.045f;
+                return;
+            }
             float footQuality = touchFoot == carrier.PreferredFoot
                 ? 1f : Mathf.Clamp01(carrier.WeakFootQuality / 100f);
             float rawControl = Mathf.Clamp01(
@@ -5692,7 +5705,8 @@ namespace TacticForge.Unity3D
                 touchDirection, escapeDirection, tightControl * 0.56f).normalized;
 
             float touchDuration = Mathf.Lerp(0.31f, 0.18f, controlQuality) *
-                Mathf.Lerp(1.08f, 0.92f, Mathf.InverseLerp(0f, 7f, playerSpeed));
+                Mathf.Lerp(1.08f, 0.92f, Mathf.InverseLerp(0f, 7f, playerSpeed)) *
+                Mathf.Lerp(1f, 1.10f, sharpTurnBlend);
 
             float predictedContactDelay = touchDuration * Mathf.Lerp(
                 0.70f, 0.60f, controlQuality);
