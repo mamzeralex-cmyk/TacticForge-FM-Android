@@ -6055,7 +6055,12 @@ namespace TacticForge.Unity3D
                 receiveSurface == PrototypeReceiveSurface.InsideFoot ||
                 receiveSurface == PrototypeReceiveSurface.OutsideFoot;
             if (ballCarrierDribbleActive)
+            {
+                // Treat the measured reception as the first successful control
+                // touch so the next live dribble naturally prefers the opposite boot.
+                receiver.RegisterSuccessfulDribbleTouch(touchFoot);
                 nextBallTouchTime = Time.time + 0.12f;
+            }
             Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
                 ", surface=" + receiveSurface +
                 ", intent=" + touchIntent +
