@@ -11419,8 +11419,15 @@ namespace TacticForge.Unity3D
                 SetBallPosition(BallPositionFor(passer));
                 passInProgress = false;
                 nextPassTime = Time.time + 0.55f;
-                lastActionLabel = "PASS CONTACT MISSED — KEEP POSSESSION";
-                Debug.LogWarning("[TF3D][KICK] Pass cancelled: no measured boot contact; possession retained.");
+                lastActionLabel = !passKickStarted
+                    ? "PASS KICK NOT STARTED — KEEP BALL"
+                    : "PASS FOOT CONTACT MISSED — KEEP BALL";
+                Debug.LogWarning("[TF3D][KICK] Pass cancelled: " +
+                    (!passKickStarted ? "kick start rejected" : "animated boot contact timed out") +
+                    "; foot=" + passFootLabel + ", style=" + passKickStyle +
+                    ", toe error=" + passer.KickContactPositionError.ToString("0.000") +
+                    "m, support error=" + passer.KickSupportFootError.ToString("0.000") +
+                    "m. Possession retained.");
                 UpdateTacticalMovement();
                 yield break;
             }
@@ -12314,6 +12321,15 @@ namespace TacticForge.Unity3D
                 Vector3.Dot(ballOffset, desiredRight),
                 ballOffset.y,
                 Vector3.Dot(ballOffset, desiredForward)) / visualScale;
+            // hip.localPosition belongs to the visualRoot's CURRENT axes. The
+            // ball/contact point above is expressed in the REQUESTED facing axes.
+            // Project the hip's world offset into that same requested frame before
+            // subtracting it, otherwise a pre-kick body turn corrupts the reach test.
+            Vector3 hipOffsetWorld = hip.position - visualRoot.position;
+            Vector3 hipLocalInDesiredFrame = new Vector3(
+                Vector3.Dot(hipOffsetWorld, desiredRight),
+                hipOffsetWorld.y,
+                Vector3.Dot(hipOffsetWorld, desiredForward)) / visualScale;
 
             Vector3 contactSide = foot == PrototypeFootSide.Left
                 ? Vector3.right : Vector3.left;
@@ -12344,7 +12360,7 @@ namespace TacticForge.Unity3D
                 contactNormal * (KickBallContactRadius / visualScale) -
                 surfaceOffset -
                 Vector3.up * KickToeVerticalOffset -
-                hip.localPosition;
+                hipLocalInDesiredFrame;
         }
 
         private bool IsKickContactReachable(
