@@ -255,3 +255,5 @@ Re-run the Unity Android validator/build after updating the early anatomy guard 
 2026-12-25: Retry first close-control realism APK after moving the open-space carry-window static assertion below the dribble_action declaration. Gameplay source remains unchanged from first close-control realism pass. One controlled Unity Android APK build only.
 
 2026-12-25: Retry first close-control realism APK after making the carry-window regression guard whitespace-insensitive to the wrapped C# Mathf.Lerp arguments. Gameplay source remains unchanged. One controlled Unity Android APK build only.
+
+2026-12-25: Retry first close-control APK after updating the legacy live-dribble grace guard to the pressure-adaptive 1.22m control radius and 0.70-0.86m touch threshold. Preserve DribbleControlGraceSeconds, dynamic-ball escape release and all measured boot-contact guards. Gameplay source unchanged. One controlled Unity Android APK build only.

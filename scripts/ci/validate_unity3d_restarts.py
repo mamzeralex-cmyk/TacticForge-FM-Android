@@ -2756,10 +2756,10 @@ require("player.HasActiveBallContactAnimation" in far_scale_update and
         "public bool IsFirstTouchAnimationActive" in agent_source and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller,
         "player display compensation pauses during live ball-contact poses so foot IK targets stay stable")
-require("maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl)" in dribble_controller and
+require("maximumControlDistance = Mathf.Lerp(1.43f, 1.22f, tightControl)" in dribble_controller and
         "DribbleControlGraceSeconds" in source and
         "dribbleControlLostAt" in dribble_controller and
-        "ballToTouchDistance > 0.84f" in dribble_controller and
+        "ballToTouchDistance > Mathf.Lerp(0.86f, 0.70f, tightControl)" in dribble_controller and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller and
         "carrier.CurrentVelocity * 0.88f + movementDirection * 0.24f" in dribble_begin and
         "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
