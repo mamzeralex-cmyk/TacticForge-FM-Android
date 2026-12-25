@@ -5606,7 +5606,7 @@ namespace TacticForge.Unity3D
 
             Vector3 expectedTouch = BallPositionFor(carrier);
             float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
-            float maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl);
+            float maximumControlDistance = Mathf.Lerp(1.43f, 1.22f, tightControl);
             bool ballOutsidePitch =
                 Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 1f ||
                 Mathf.Abs(ball.position.z) > PitchLength * 0.5f + 1f;
@@ -5734,7 +5734,7 @@ namespace TacticForge.Unity3D
                     float touchInterval = Mathf.Lerp(
                         0.31f, 0.19f, pendingDribbleControlQuality);
                     touchInterval *= Mathf.Lerp(1.02f, 0.84f, speedFactor);
-                    touchInterval *= Mathf.Lerp(1f, 0.88f, pendingDribblePressure);
+                    touchInterval *= Mathf.Lerp(1f, 0.76f, pendingDribblePressure);
                     nextBallTouchTime = Time.time + touchInterval;
                     Debug.Log("[TF3D][DRIBBLE] " + pendingDribbleFoot +
                         " " + pendingDribbleStyle + " boot contact; pressure=" +
@@ -5772,7 +5772,7 @@ namespace TacticForge.Unity3D
             if (carrier.IsDribbleTouchActive || Time.time < nextBallTouchTime)
                 return;
 
-            if (ballToTouchDistance > 0.84f)
+            if (ballToTouchDistance > Mathf.Lerp(0.86f, 0.70f, tightControl))
             {
                 nextBallTouchTime = Time.time + 0.045f;
                 return;
@@ -5796,9 +5796,9 @@ namespace TacticForge.Unity3D
             float sharpTurnBlend = Mathf.Clamp01(
                 Mathf.InverseLerp(30f, 100f, turnAngle));
             float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend);
-            float controlLead = Mathf.Lerp(0.78f, 0.48f, tightControl) *
+            float controlLead = Mathf.Lerp(0.86f, 0.42f, tightControl) *
                 turnAwareLead;
-            float lateralControl = Mathf.Lerp(0.085f, 0.045f, tightControl);
+            float lateralControl = Mathf.Lerp(0.095f, 0.035f, tightControl);
             float gaitSide = Mathf.Sin(
                 carrier.GetGaitCycleProgress() * Mathf.PI * 2f) * lateralControl;
             Vector3 nextControlPoint = carrier.transform.position +
@@ -5854,7 +5854,8 @@ namespace TacticForge.Unity3D
             // release the ball instead of flicking through a very short IK cycle.
             float touchDuration = Mathf.Lerp(0.34f, 0.23f, controlQuality) *
                 Mathf.Lerp(1.06f, 0.94f, Mathf.InverseLerp(0f, 7f, playerSpeed)) *
-                Mathf.Lerp(1f, 1.10f, sharpTurnBlend);
+                Mathf.Lerp(1f, 1.10f, sharpTurnBlend) *
+                Mathf.Lerp(1f, 0.86f, tightControl);
 
             float predictedContactDelay = touchDuration * Mathf.Lerp(
                 0.70f, 0.60f, controlQuality);
@@ -11379,9 +11380,9 @@ namespace TacticForge.Unity3D
                 // Keep carrying through an open lane instead of asking the decision
                 // engine for another action every 0.75 seconds. Pressure shortens the
                 // carry window; open grass lets the player attack for longer.
-                float carryWindow = Mathf.Clamp(
-                    1.05f + Mathf.Max(0f, nearestDefenderDistance - 3f) * 0.055f,
-                    1.05f, 1.60f);
+                float carryWindow = Mathf.Lerp(
+                    1.15f, 2.45f,
+                    Mathf.InverseLerp(2.5f, 14f, nearestDefenderDistance));
                 nextPassTime = Time.time + carryWindow;
                 Debug.Log("[TF3D][ATTACK] Carrier #" + passer.ShirtNumber +
                     " dribble window=" + carryWindow.ToString("0.00") +
@@ -12550,14 +12551,17 @@ namespace TacticForge.Unity3D
             Vector3 localBall = visualRoot != null
                 ? visualRoot.InverseTransformPoint(ballWorldPosition)
                 : transform.InverseTransformPoint(ballWorldPosition);
-            bool ballAheadForInstep = openSpace && localBall.z > 0.28f &&
-                CurrentVelocity.magnitude > 3.5f;
+            bool ballAheadForInstep = openSpace && localBall.z > 0.44f &&
+                CurrentVelocity.magnitude > 4.6f;
             if (ballAheadForInstep)
                 return PrototypeKickStyle.DrivenInstep;
 
-            bool ballOnInsideFootSide = foot == PrototypeFootSide.Left
-                ? localBall.x >= -0.10f
-                : localBall.x <= 0.10f;
+            // Positive insideLane means the ball is toward the player's centre.
+            // Narrowing this lane selects the outside surface when the ball drifts
+            // beyond the chosen boot, instead of forcing inside-foot touches.
+            float insideLane = foot == PrototypeFootSide.Left
+                ? localBall.x : -localBall.x;
+            bool ballOnInsideFootSide = insideLane > -0.035f;
             return ballOnInsideFootSide
                 ? PrototypeKickStyle.InsideFootPass
                 : PrototypeKickStyle.OutsideFootTouch;
@@ -13044,9 +13048,18 @@ namespace TacticForge.Unity3D
                 supportHip != null && supportAnkle != null;
             if (dribbleTouchSupportLocked)
             {
-                dribbleTouchSupportFootWorld = supportAnkle.position;
-                dribbleTouchSupportFootWorld.y = physicsBody != null
-                    ? physicsBody.position.y + 0.045f : transform.position.y + 0.045f;
+                bool supportAlreadyPlanted = foot == PrototypeFootSide.Left
+                    ? rightFootPlanted : leftFootPlanted;
+                dribbleTouchSupportFootWorld = supportAlreadyPlanted
+                    ? (foot == PrototypeFootSide.Left
+                        ? rightFootPlantWorld : leftFootPlantWorld)
+                    : supportAnkle.position;
+                if (!supportAlreadyPlanted)
+                {
+                    dribbleTouchSupportFootWorld.y = physicsBody != null
+                        ? physicsBody.position.y + 0.045f
+                        : transform.position.y + 0.045f;
+                }
                 Vector3 supportTargetLocal =
                     visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) -
                     supportHip.localPosition;
@@ -14166,7 +14179,7 @@ namespace TacticForge.Unity3D
                     visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) -
                     supportHip.localPosition;
                 if (supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f &&
-                    progress < 0.88f)
+                    progress < 0.92f)
                 {
                     SolveTwoBoneLeg(
                         supportHip, supportKnee, supportAnkle, supportTargetLocal, 0f);

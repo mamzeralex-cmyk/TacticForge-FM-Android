@@ -2482,6 +2482,15 @@ dribble_animation = source.split(
     "private void UpdateDribbleTouchAnimation(", 1
 )[1].split("private void UpdateKickAnimation(", 1)[0]
 
+require("Mathf.Lerp(1.15f, 2.45f" in dribble_action and
+        "Mathf.InverseLerp(2.5f, 14f, nearestDefenderDistance)" in dribble_action,
+        "open-space dribbling lasts longer while close defensive pressure shortens the carry decision window")
+
+require("Mathf.Lerp(1f, 0.76f, pendingDribblePressure)" in dribble_controller and
+        "Mathf.Lerp(1f, 0.86f, tightControl)" in dribble_controller and
+        "Mathf.Lerp(0.86f, 0.70f, tightControl)" in dribble_controller,
+        "pressured carries use shorter touch spacing, faster foot cycles and a closer control target")
+
 require("carrier.BeginDribbleTouch(" in dribble_controller and
         "carrier.TrySelectDribbleFoot(" in dribble_controller and
         "carrier.RegisterSuccessfulDribbleTouch(pendingDribbleFoot)" in dribble_controller and
@@ -2565,8 +2574,8 @@ require("GetGaitCycleProgress()" in dribble_ball_point and
         "GetDesiredMovementDirection()" in source and
         "carryIntent = carrier.GetDesiredMovementDirection()" in dribble_controller and
         "nextControlPoint = carrier.transform.position" in dribble_controller and
-        "controlLead = Mathf.Lerp(0.78f, 0.48f, tightControl)" in dribble_controller and
-        "lateralControl = Mathf.Lerp(0.085f, 0.045f, tightControl)" in dribble_controller and
+        "controlLead = Mathf.Lerp(0.86f, 0.42f, tightControl)" in dribble_controller and
+        "lateralControl = Mathf.Lerp(0.095f, 0.035f, tightControl)" in dribble_controller and
         "float turnAngle = Mathf.Abs(Vector3.SignedAngle(" in dribble_controller and
         "Mathf.InverseLerp(30f, 100f, turnAngle)" in dribble_controller and
         "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
@@ -2585,7 +2594,9 @@ require("PrototypeKickStyle.DrivenInstep" in dribble_style and
         "PrototypeKickStyle.InsideFootPass" in dribble_style and
         "PrototypeKickStyle.OutsideFootTouch" in dribble_style and
         "ballAheadForInstep" in dribble_style and
-        "openSpace && localBall.z > 0.28f" in dribble_style and
+        "openSpace && localBall.z > 0.44f" in dribble_style and
+        "CurrentVelocity.magnitude > 4.6f" in dribble_style and
+        "insideLane > -0.035f" in dribble_style and
         "ballOnInsideFootSide" in dribble_style,
         "each selected boot uses the matching instep/inside/outside contact geometry")
 require("gaitCycleProgress" in dribble_foot_picker and
@@ -2618,6 +2629,8 @@ require("IsDribbleContactReachable(" in dribble_touch_begin and
         "supportPhase < LegStanceFraction" in dribble_touch_begin and
         "rightFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_touch_begin and
         "leftFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_touch_begin and
+        "supportAlreadyPlanted" in dribble_touch_begin and
+        "rightFootPlantWorld : leftFootPlantWorld" in dribble_touch_begin and
         "SetFacingDirection(touchDirection)" not in dribble_touch_begin,
         "dribble touch validates leg reach and support-foot plant without changing torso facing")
 require("dribbleTouchContactTriggered" in dribble_touch_consume and
@@ -2634,6 +2647,12 @@ require("hasSuccessfulDribbleFoot" in agent_source and
         "hasSuccessfulDribbleFoot = false;" in source and
         "lastSuccessfulDribbleTouchTime = 0f;" in source,
         "successful touch history is timestamped per footballer and resets on teleport")
+
+require("progress < 0.92f" in dribble_animation and
+        "dribbleTouchSupportFootWorld" in dribble_animation and
+        "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
+        "SolveTwoBoneLeg(" in dribble_animation,
+        "dribble swing retains a planted support foot through contact and follow-through")
 
 require("backswingLocal" in dribble_animation and
         "followThroughLocal" in dribble_animation and
@@ -2871,7 +2890,7 @@ require("attackingGoalDepth <= 22.5f" in wide_delivery and
         "wide final-third carriers prioritise a live onside box runner using the predicted delivery lane")
 
 require("float tightControl = 1f - Mathf.InverseLerp(2.4f, 6.2f, pressureDistance)" in dribble_controller and
-        "float maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl)" in dribble_controller and
+        "float maximumControlDistance = Mathf.Lerp(1.43f, 1.22f, tightControl)" in dribble_controller and
         "controlLostTooLong" in dribble_controller and
         "ballClearlyEscaped" in dribble_controller and
         "float leftSpace = NearestOpponentDistance(" in dribble_controller and
