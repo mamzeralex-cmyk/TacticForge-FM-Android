@@ -2096,7 +2096,7 @@ require("Sock White Stripe" in boot_builder and
         "sockMaterial" in anatomical_visual and
         "bootMaterial" in anatomical_visual,
         "footballers wear dark team socks with two white hoops and coloured shaped boots")
-require('"Upper Body Lean Pivot/Face Details/Left Eye White"' in source and
+require('"Upper Body Lean Pivot/Head Pivot/Face Details/Left Eye White"' in source and
         '"Upper Body Lean Pivot/Jersey Numbers"' in source and
         '"Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0"' in source and
         "shadowCasters != 4" in source and
@@ -2138,7 +2138,7 @@ require("BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle)" in an
         "renderer.sharedMaterials = new[] { lineMaterial, darkMaterial }" in boot_details,
         "boot laces and outsole studs are combined into one two-material mesh per player")
 require('"Upper Body Lean Pivot/Kit Accent Mesh"' in source and
-        '"Upper Body Lean Pivot/Face Details/Eye Pupil Mesh"' in source and
+        '"Upper Body Lean Pivot/Head Pivot/Face Details/Eye Pupil Mesh"' in source and
         '"Boot Detail Mesh"' in source and
         "kitAccentMesh.GetComponent<MeshFilter>()" in source and
         "bootDetailMesh.GetComponent<MeshFilter>()" in source,
