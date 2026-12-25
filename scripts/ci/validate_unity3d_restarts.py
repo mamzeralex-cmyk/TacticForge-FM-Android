@@ -408,12 +408,12 @@ contact_range = source.split(
     "private bool IsBallWithinReceivingControlRange(", 1
 )[1].split("private void UpdateTacticalMovement()", 1)[0]
 require("GetReceiveSurfaceContactPosition(" in contact_distance and
-        "receiver.SelectReceiveFoot(surface, ballPosition)" in contact_distance and
+        "receiver.SelectGroundReceiveSurface(" in contact_distance and
         "ReceiveSurfaceForBallHeight(ballPosition.y)" in contact_distance and
         "PrototypeReceiveSurface.Thigh" in contact_distance and
         "PrototypeReceiveSurface.Chest" in contact_distance and
         "PrototypeReceiveSurface.Head" in contact_distance,
-        "receiver control distance uses the exact selected foot or body contact surface")
+        "receiver control distance uses the same nearest inside/outside boot or aerial body contact surface")
 receive_foot_helper = source.split(
     "public PrototypeFootSide SelectReceiveFoot(", 1
 )[1].split("public Vector3 GetFootBallContactPosition(", 1)[0]
@@ -422,6 +422,16 @@ require("GetReceiveSurfaceContactPosition(" in receive_foot_helper and
         "PrototypeFootSide.Right" in receive_foot_helper and
         "leftDistance < rightDistance" in receive_foot_helper,
         "first-touch foot selection always chooses the nearest real receiving boot")
+ground_receive_helper = source.split(
+    "public PrototypeReceiveSurface SelectGroundReceiveSurface(", 1
+)[1].split("public Vector3 GetFootBallContactPosition(", 1)[0]
+require("PrototypeReceiveSurface.InsideFoot" in ground_receive_helper and
+        "PrototypeReceiveSurface.OutsideFoot" in ground_receive_helper and
+        "PrototypeFootSide.Left" in ground_receive_helper and
+        "PrototypeFootSide.Right" in ground_receive_helper and
+        "preferredFootTieBreak" in ground_receive_helper and
+        "score < bestScore" in ground_receive_helper,
+        "ground reception selects the nearest of four real boot contact points")
 require("GroundBallControlContactTolerance" in contact_range and
         "AerialBallControlContactTolerance" in contact_range and
         "ballPosition.y > 2.10f" in contact_range,
@@ -1405,13 +1415,13 @@ require("kickContactPositionError <= KickToeContactDistance" in kick_animation a
 arrival_speed_method = source.split(
     "private float CalculateGroundPassArrivalSpeed(", 1
 )[1].split("private Vector3 SolveBallLaunchVelocity(", 1)[0]
-require("Mathf.Lerp(7.7f, 9.7f, distanceBlend)" in arrival_speed_method and
+require("Mathf.Lerp(4.6f, 7.4f, distanceBlend)" in arrival_speed_method and
         "ThroughPass" in arrival_speed_method and
         "SwitchPlay" in arrival_speed_method and
         "Cutback" in arrival_speed_method and
-        "Mathf.Clamp(desiredArrivalSpeed, 7.0f, 11.8f)" in arrival_speed_method and
-        "Mathf.Lerp(4.5f, 6.8f" not in arrival_speed_method,
-        "ground-pass arrival pace scales by distance, pass intent, pressure and player skill")
+        "Mathf.Clamp(desiredArrivalSpeed, 4.2f, 9.6f)" in arrival_speed_method and
+        "receiverControl" in arrival_speed_method,
+        "short ground passes arrive at a controllable pace while through balls retain extra speed")
 require("PrototypeKickStyle.InsideFootPass" in source and
         "PrototypeKickStyle.DrivenInstep" in source and
         "PrototypeKickStyle.LoftedInstep" in source and
@@ -1449,6 +1459,14 @@ require("float flightTime = EstimateGroundPassFlightTime(" in source and
         "private float EstimateGroundPassFlightTime(" in source and
         "private float CalculateGroundPassArrivalSpeed(" in source,
         "pass receiver prediction and released ball share the same ground-flight model")
+pass_prediction = source.split(
+    "private Vector3 PredictPassReceiverTarget(", 1
+)[1].split("private PrototypeFootballerAgent FindPassInterceptor(", 1)[0]
+require("action == PrototypeFootballAction.ThroughPass" in pass_prediction and
+        "? 3.2f : 1.10f" in pass_prediction and
+        "? 0.24f : 0.12f" in pass_prediction and
+        "tacticalOffset * tacticalLeadWeight" in pass_prediction,
+        "ordinary passes use a short receiving lead while through balls alone receive a longer run-ahead")
 
 
 first_touch_controller = source.split(
@@ -1485,10 +1503,9 @@ require("physicalContactTolerance" in first_touch_controller and
         "PrototypeReceiveSurface.OutsideFoot" in first_touch_controller and
         "receiver.RegisterSuccessfulDribbleTouch(touchFoot);" in first_touch_controller and
         "nextBallTouchTime = Time.time + 0.12f" in first_touch_controller and
-        "receiver.SelectReceiveFoot(receiveSurface, ball.position)" in first_touch_controller and
-        first_touch_controller.index("ReceiveSurfaceForBallHeight(ball.position.y)") <
-            first_touch_controller.index("receiver.SelectReceiveFoot(receiveSurface, ball.position)"),
-        "measured first foot contact uses the same nearest boot selected by the possession-range test")
+        "receiver.SelectGroundReceiveSurface(" in first_touch_controller and
+        "lateralSource" not in first_touch_controller,
+        "measured first foot contact reuses the exact nearest inside/outside boot selected by the possession-range test")
 require("firstTouchUntil = Time.time + Mathf.Lerp(0.34f, 0.20f, quality);" in first_touch_controller and
         "firstTouchAnimationDuration = Mathf.Lerp(0.34f, 0.20f," in agent_source,
         "dynamic ball control window lasts exactly as long as the visible first-touch cushion animation")
@@ -2539,12 +2556,14 @@ require("player.HasActiveBallContactAnimation" in far_scale_update and
         "public bool IsFirstTouchAnimationActive" in agent_source and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller,
         "player display compensation pauses during live ball-contact poses so foot IK targets stay stable")
-require("maximumControlDistance = Mathf.Lerp(1.28f, 1.14f, tightControl)" in dribble_controller and
+require("maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl)" in dribble_controller and
+        "DribbleControlGraceSeconds" in source and
+        "dribbleControlLostAt" in dribble_controller and
         "ballToTouchDistance > 0.84f" in dribble_controller and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller and
         "carrier.CurrentVelocity * 0.88f + forward * 0.24f" in dribble_begin and
         "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
-        "live dribble keeps the ball closer, starts touches sooner and avoids a strong first push")
+        "live dribble tolerates a brief control-distance spike without glueing the ball to the player")
 visible_ball_diameter = 0.275
 physical_ball_diameter = 0.11 * 2.0
 require(abs(visible_ball_diameter / physical_ball_diameter - 1.25) < 0.0001,
@@ -2671,7 +2690,9 @@ require("attackingGoalDepth <= 22.5f" in wide_delivery and
         "wide final-third carriers prioritise a live onside box runner using the predicted delivery lane")
 
 require("float tightControl = 1f - Mathf.InverseLerp(2.4f, 6.2f, pressureDistance)" in dribble_controller and
-        "float maximumControlDistance = Mathf.Lerp(1.28f, 1.14f, tightControl)" in dribble_controller and
+        "float maximumControlDistance = Mathf.Lerp(1.43f, 1.30f, tightControl)" in dribble_controller and
+        "controlLostTooLong" in dribble_controller and
+        "ballClearlyEscaped" in dribble_controller and
         "float leftSpace = NearestOpponentDistance(" in dribble_controller and
         "float rightSpace = NearestOpponentDistance(" in dribble_controller and
         "tightControl < 0.24f" in dribble_controller and
