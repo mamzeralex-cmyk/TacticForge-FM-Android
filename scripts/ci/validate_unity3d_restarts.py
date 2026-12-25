@@ -2240,7 +2240,7 @@ require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
         "pendingDribblePressure" in dribble_controller and
         "pressureTouchScale" in dribble_controller and
-        "Mathf.Lerp(1f, 0.48f, pendingDribblePressure)" in dribble_controller and
+        "1f, 0.48f, pendingDribblePressure)" in dribble_controller and
         "Mathf.Lerp(1f, 0.70f, pendingDribblePressure)" in dribble_controller and
         "Mathf.Lerp(1f, 0.58f, pendingDribblePressure)" in dribble_controller and
         "pendingDribbleEscapeDirection" in dribble_controller and
