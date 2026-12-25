@@ -674,6 +674,47 @@ require("GroundBallControlContactTolerance = 0.40f" in source and
         "contactDistance > physicalContactTolerance" in source,
         "receiver control uses one measured boot/body contact gate consistently for pass, interception and loose-ball recovery")
 
+kick_foot_api = source.split(
+    "public PrototypeFootSide SelectKickFoot(Vector3 ballWorldPosition)", 1
+)[1].split("public bool TrySelectDribbleFoot(", 1)[0]
+kick_contact_geometry = source.split(
+    "private Vector3 GetKickContactAnkleTargetLocal(", 1
+)[1].split("public float GetGaitCycleProgress()", 1)[0]
+require("SelectKickFoot(\n                ballWorldPosition, PrototypeKickStyle.DrivenInstep)" in kick_foot_api and
+        "PrototypeKickStyle style" in kick_foot_api and
+        "KickContactTargetReach(" in kick_foot_api and
+        "reachableLimit" in kick_foot_api and
+        "desiredForward = FacingDirection" in kick_contact_geometry and
+        "Vector3.Cross(Vector3.up, desiredForward)" in kick_contact_geometry and
+        "InsideFootContactBlend" in kick_contact_geometry and
+        "OutsideFootContactBlend" in kick_contact_geometry and
+        "KickBallContactRadius / visualScale" in kick_contact_geometry,
+        "kick foot selection predicts the exact style-specific ankle contact point in the commanded body frame")
+kick_start_anchor = source.split(
+    "private Vector3 BallPositionFor(", 1
+)[1].split("private PrototypeFootballerAgent FindNearestPlayer(", 1)[0]
+require("forward * 0.38f + Vector3.up * BallRadius" in kick_start_anchor and
+        "forward * 0.65f + Vector3.up * BallRadius" not in kick_start_anchor,
+        "standing possession keeps the ball inside a reachable planted-foot strike pocket")
+pass_first_foot = pass_block.split(
+    "Vector3 estimatedKickStart = BallPositionFor(passer);", 1
+)[1].split("float passFootQuality", 1)[0]
+pass_final_foot_start = pass_block.index("SetBallPosition(startPosition)")
+pass_final_foot_select = pass_block.index(
+    "passer.SelectKickFoot(\n                startPosition, passKickStyle)")
+pass_begin_kick = pass_block.index("passer.BeginKick(")
+require("SetBallPosition(estimatedKickStart);" in pass_block and
+        "passer.SelectKickFoot(\n                estimatedKickStart, passKickStyle)" in pass_first_foot and
+        pass_final_foot_start < pass_final_foot_select < pass_begin_kick and
+        "passer.SelectKickFoot(\n                startPosition, passKickStyle)" in pass_block,
+        "pass selection uses the synchronized kick-start ball position and the actual pass contact style")
+shot_block = source.split(
+    "private IEnumerator AttemptShot(", 1
+)[1].split("private IEnumerator", 1)[0]
+require(shot_block.count(
+            "SelectKickFoot(initialBallPosition, PrototypeKickStyle.InstepShot)") == 2,
+        "both shot-foot decisions use the instep-shot contact geometry")
+
 def predicted_receiver_lead(speed: float, distance: float, action: str) -> float:
     average_speed = 10.5 if action == "through" else 10.8 if action == "switch" else 8.4
     flight_time = max(0.25, min(1.90, distance / average_speed))
