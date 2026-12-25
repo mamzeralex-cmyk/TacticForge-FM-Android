@@ -1123,6 +1123,9 @@ require("throwTime < 0.24f" in throw_animation and
         "throwTime < 0.52f" in throw_animation and
         "throwTime < 0.68f" in throw_animation and
         "shoulderSpread" in throw_animation and
+        "Mathf.Lerp(0f, -112f, lift)" in throw_animation and
+        "Mathf.Lerp(-112f, -190f, load)" in throw_animation and
+        "Mathf.Lerp(-190f, -78f, drive)" in throw_animation and
         "elbowFlex" in throw_animation and
         "torsoPitch" in throw_animation and
         "leftArmPivot.localRotation" in throw_animation and
