@@ -9659,12 +9659,33 @@ namespace TacticForge.Unity3D
 
             if (restartType == OutOfPlayRestartType.ThrowIn)
             {
-                taker.BeginThrowInPose(aimDirection, 0.72f);
-                yield return new WaitForSeconds(0.48f);
-                Vector3 handRelease = new Vector3(
-                    Mathf.Sign(restartPosition.x) * (PitchWidth * 0.5f - 0.03f),
-                    taker.transform.position.y + 2.02f,
-                    taker.transform.position.z);
+                // The ball follows both hand anchors while the player lifts it,
+                // loads it behind the head and drives it forward. Release is read
+                // from the animation's one-shot marker, never from a fixed delay.
+                SetBallKinematic(true);
+                taker.BeginThrowInPose(aimDirection, 1.18f);
+                float throwPoseWait = 0f;
+                while (!taker.ThrowInReleaseTriggered && throwPoseWait < 2.40f)
+                {
+                    SetBallPosition(taker.ThrowInBallHoldPosition);
+                    throwPoseWait += Time.deltaTime;
+                    yield return null;
+                }
+
+                Vector3 handRelease;
+                if (taker.ThrowInReleaseTriggered)
+                {
+                    handRelease = taker.ThrowInReleaseWorldPosition;
+                }
+                else
+                {
+                    // Fail-safe for a missing/disabled animation update. Use the
+                    // real hand position and log the missed marker rather than
+                    // teleporting the ball to a fabricated release coordinate.
+                    handRelease = taker.ThrowInBallHoldPosition;
+                    taker.CancelThrowInPose();
+                    Debug.LogWarning("[TF3D][THROW-IN] Release marker timed out; using measured hand position.");
+                }
                 SetBallPosition(handRelease);
                 SetBallKinematic(false);
                 if (throwReceiver != null)
@@ -11503,8 +11524,13 @@ namespace TacticForge.Unity3D
         private float weakFootQuality = 68f;
         private bool kickActive;
         private bool throwInPoseActive;
+        private bool throwInReleaseTriggered;
         private float throwInPoseStartedAt;
         private float throwInPoseDuration;
+        private float throwInAlignmentDelay;
+        private Vector3 throwInReleaseWorldPosition;
+        private Transform leftHandPivot;
+        private Transform rightHandPivot;
         private bool kickContactTriggered;
         private PrototypeFootSide activeKickFoot;
         private PrototypeKickStyle activeKickStyle;
@@ -11670,6 +11696,29 @@ namespace TacticForge.Unity3D
         public float WeakFootQuality { get { return weakFootQuality; } }
         public bool KickContactTriggered { get { return kickContactTriggered; } }
         public Vector3 KickBallWorldPosition { get { return kickBallWorldPosition; } }
+        public bool ThrowInReleaseTriggered { get { return throwInReleaseTriggered; } }
+        public Vector3 ThrowInReleaseWorldPosition { get { return throwInReleaseWorldPosition; } }
+        public Vector3 ThrowInBallHoldPosition
+        {
+            get
+            {
+                if (leftHandPivot != null && rightHandPivot != null)
+                {
+                    Vector3 handsMidpoint =
+                        (leftHandPivot.position + rightHandPivot.position) * 0.5f;
+                    Vector3 forward = visualRoot != null
+                        ? visualRoot.forward : FacingDirection;
+                    return handsMidpoint + forward * 0.055f;
+                }
+
+                Vector3 fallbackForward = FacingDirection;
+                fallbackForward.y = 0f;
+                if (fallbackForward.sqrMagnitude < 0.001f)
+                    fallbackForward = Vector3.forward;
+                return transform.position + Vector3.up * 1.78f +
+                    fallbackForward.normalized * 0.16f;
+            }
+        }
         public float KickContactPositionError { get { return kickContactPositionError; } }
         public float KickSupportFootError { get { return kickSupportFootError; } }
         public float MovementSpeed { get { return movementSpeed; } }
@@ -12503,6 +12552,10 @@ namespace TacticForge.Unity3D
             rightArmPivot = rightArm;
             leftElbowPivot = leftArm != null ? leftArm.Find("Left Elbow Pivot") : null;
             rightElbowPivot = rightArm != null ? rightArm.Find("Right Elbow Pivot") : null;
+            leftHandPivot = leftElbowPivot != null
+                ? leftElbowPivot.Find("Left Hand") : null;
+            rightHandPivot = rightElbowPivot != null
+                ? rightElbowPivot.Find("Right Hand") : null;
             bodyLeanPivot = upperBody;
             headPivot = head;
         }
@@ -12545,9 +12598,19 @@ namespace TacticForge.Unity3D
         public void BeginThrowInPose(Vector3 direction, float duration)
         {
             SetFacingDirection(direction);
+            SetTarget(transform.position);
             throwInPoseActive = true;
+            throwInReleaseTriggered = false;
+            throwInReleaseWorldPosition = Vector3.zero;
             throwInPoseStartedAt = Time.time;
-            throwInPoseDuration = Mathf.Max(0.35f, duration);
+            throwInAlignmentDelay = EstimateKickAlignmentDelay(direction);
+            throwInPoseDuration = Mathf.Max(0.90f, duration);
+        }
+
+        public void CancelThrowInPose()
+        {
+            throwInPoseActive = false;
+            throwInReleaseTriggered = false;
         }
 
         // Movement and body facing are separate: a player can move laterally
@@ -14836,19 +14899,82 @@ namespace TacticForge.Unity3D
 
             if (throwInPoseActive)
             {
+                // Three continuous phases: lift the ball overhead, load it behind
+                // the head with flexed elbows and a slight torso lean, then extend
+                // both arms through release and finish the follow-through.
                 float throwTime = Mathf.Clamp01(
-                    (Time.time - throwInPoseStartedAt) / throwInPoseDuration);
-                float lift = Mathf.Sin(throwTime * Mathf.PI);
+                    (Time.time - throwInPoseStartedAt - throwInAlignmentDelay) /
+                    throwInPoseDuration);
+
+                float shoulderPitch;
+                float shoulderSpread;
+                float elbowFlex;
+                float torsoPitch;
+                if (throwTime < 0.24f)
+                {
+                    float lift = Mathf.SmoothStep(0f, 1f, throwTime / 0.24f);
+                    shoulderPitch = Mathf.Lerp(0f, -20f, lift);
+                    shoulderSpread = Mathf.Lerp(18f, 88f, lift);
+                    elbowFlex = Mathf.Lerp(10f, 34f, lift);
+                    torsoPitch = Mathf.Lerp(0f, -3f, lift);
+                }
+                else if (throwTime < 0.52f)
+                {
+                    float load = Mathf.SmoothStep(
+                        0f, 1f, (throwTime - 0.24f) / 0.28f);
+                    shoulderPitch = Mathf.Lerp(-20f, -43f, load);
+                    shoulderSpread = Mathf.Lerp(88f, 96f, load);
+                    elbowFlex = Mathf.Lerp(34f, 56f, load);
+                    torsoPitch = Mathf.Lerp(-3f, -8f, load);
+                }
+                else if (throwTime < 0.68f)
+                {
+                    float drive = Mathf.SmoothStep(
+                        0f, 1f, (throwTime - 0.52f) / 0.16f);
+                    shoulderPitch = Mathf.Lerp(-43f, 18f, drive);
+                    shoulderSpread = Mathf.Lerp(96f, 78f, drive);
+                    elbowFlex = Mathf.Lerp(56f, 8f, drive);
+                    torsoPitch = Mathf.Lerp(-8f, 11f, drive);
+                }
+                else
+                {
+                    float follow = Mathf.SmoothStep(
+                        0f, 1f, (throwTime - 0.68f) / 0.32f);
+                    shoulderPitch = Mathf.Lerp(18f, 27f, follow);
+                    shoulderSpread = Mathf.Lerp(78f, 58f, follow);
+                    elbowFlex = Mathf.Lerp(8f, 4f, follow);
+                    torsoPitch = Mathf.Lerp(11f, 3f, follow);
+                }
+
                 if (leftArmPivot != null)
                     leftArmPivot.localRotation = Quaternion.Euler(
-                        -118f * lift, 0f, -12f);
+                        shoulderPitch, -4f, -shoulderSpread);
                 if (rightArmPivot != null)
                     rightArmPivot.localRotation = Quaternion.Euler(
-                        -118f * lift, 0f, 12f);
+                        shoulderPitch, 4f, shoulderSpread);
                 if (leftElbowPivot != null)
-                    leftElbowPivot.localRotation = Quaternion.Euler(-6f, 0f, 0f);
+                    leftElbowPivot.localRotation = Quaternion.Euler(-elbowFlex, 0f, -3f);
                 if (rightElbowPivot != null)
-                    rightElbowPivot.localRotation = Quaternion.Euler(-6f, 0f, 0f);
+                    rightElbowPivot.localRotation = Quaternion.Euler(-elbowFlex, 0f, 3f);
+                if (bodyLeanPivot != null)
+                {
+                    bodyLeanPivot.localRotation = Quaternion.Euler(
+                        torsoPitch, 0f, 0f);
+                    bodyLeanPivot.localPosition = new Vector3(
+                        0f, 0.82f - 0.018f * Mathf.Abs(torsoPitch), 0f);
+                }
+
+                // Release at the end of the forward arm drive. Store the exact
+                // midpoint between the two animated hand anchors for the physics
+                // launch performed by the restart coroutine.
+                if (!throwInReleaseTriggered && throwTime >= 0.68f)
+                {
+                    throwInReleaseWorldPosition = ThrowInBallHoldPosition;
+                    throwInReleaseTriggered = true;
+                    Debug.Log("[TF3D][THROW-IN] Two-hand release marker reached at " +
+                        throwInReleaseWorldPosition + ".");
+                }
+
                 if (throwTime >= 1f)
                     throwInPoseActive = false;
             }
