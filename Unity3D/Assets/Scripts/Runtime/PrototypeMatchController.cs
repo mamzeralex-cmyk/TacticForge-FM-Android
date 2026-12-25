@@ -253,6 +253,8 @@ namespace TacticForge.Unity3D
         private PrototypeKickStyle pendingDribbleStyle;
         private float pendingDribbleControlQuality;
         private Vector3 pendingDribbleDirection;
+        private float pendingDribblePressure;
+        private Vector3 pendingDribbleEscapeDirection;
         private float firstTouchUntil;
         private int homeScore;
         private int awayScore;
@@ -3288,17 +3290,18 @@ namespace TacticForge.Unity3D
                 0.97f + ((shirtNumber * 5 + (isHome ? 1 : 3)) % 5) * 0.015f);
 
             // Chest, abdomen and shoulders use one continuous loft instead of a
-            // scaled capsule. Wider shoulders taper naturally into the waist.
+            // scaled capsule. The slightly fuller shoulder/chest profile reads more
+            // clearly at the low sideline broadcast distance while keeping a tapered waist.
             MakeLoftPart("Anatomical torso", "Shirt and Torso",
                 new Vector3(0f, 0f, 0f), shirt, bodyLeanPivot, 20,
-                new BodyProfileRing(-0.04f, 0.16f, 0.105f, 0f),
-                new BodyProfileRing(0.02f, 0.19f, 0.12f, 0.005f),
-                new BodyProfileRing(0.14f, 0.205f, 0.13f, 0.005f),
-                new BodyProfileRing(0.34f, 0.22f, 0.145f, 0.008f),
-                new BodyProfileRing(0.54f, 0.245f, 0.16f, 0.008f),
-                new BodyProfileRing(0.68f, 0.25f, 0.15f, 0.005f),
-                new BodyProfileRing(0.77f, 0.20f, 0.12f, 0f),
-                new BodyProfileRing(0.82f, 0.12f, 0.09f, 0f));
+                new BodyProfileRing(-0.04f, 0.17f, 0.109f, 0f),
+                new BodyProfileRing(0.02f, 0.201f, 0.125f, 0.005f),
+                new BodyProfileRing(0.14f, 0.217f, 0.135f, 0.005f),
+                new BodyProfileRing(0.34f, 0.233f, 0.151f, 0.008f),
+                new BodyProfileRing(0.54f, 0.26f, 0.166f, 0.008f),
+                new BodyProfileRing(0.68f, 0.265f, 0.156f, 0.005f),
+                new BodyProfileRing(0.77f, 0.212f, 0.125f, 0f),
+                new BodyProfileRing(0.82f, 0.127f, 0.094f, 0f));
 
             MakeLoftPart("Neck", "Neck", new Vector3(0f, 0.80f, 0f),
                 playerSkin, bodyLeanPivot, 16,
@@ -3364,19 +3367,19 @@ namespace TacticForge.Unity3D
             leftArmPivot.localRotation = Quaternion.Euler(0f, 0f, -14f);
             MakeLoftPart("Sleeve", "Left Sleeve", new Vector3(-0.02f, -0.10f, 0f),
                 shirt, leftArmPivot, 14,
-                new BodyProfileRing(-0.28f, 0.062f, 0.07f, 0f),
-                new BodyProfileRing(-0.18f, 0.082f, 0.082f, 0f),
-                new BodyProfileRing(-0.02f, 0.092f, 0.092f, 0f),
-                new BodyProfileRing(0.14f, 0.082f, 0.082f, 0f),
-                new BodyProfileRing(0.20f, 0.065f, 0.07f, 0f));
+                new BodyProfileRing(-0.28f, 0.067f, 0.073f, 0f),
+                new BodyProfileRing(-0.18f, 0.088f, 0.087f, 0f),
+                new BodyProfileRing(-0.02f, 0.098f, 0.098f, 0f),
+                new BodyProfileRing(0.14f, 0.088f, 0.087f, 0f),
+                new BodyProfileRing(0.20f, 0.070f, 0.073f, 0f));
             Transform leftElbow = CreatePivot(leftArmPivot, "Left Elbow Pivot",
                 new Vector3(-0.02f, -0.28f, 0f));
             MakeLoftPart("Forearm", "Left Forearm", new Vector3(-0.06f, -0.10f, 0.015f),
                 playerSkin, leftElbow, 14,
-                new BodyProfileRing(-0.22f, 0.045f, 0.05f, 0f),
-                new BodyProfileRing(-0.12f, 0.058f, 0.06f, 0f),
-                new BodyProfileRing(0.05f, 0.066f, 0.066f, 0f),
-                new BodyProfileRing(0.22f, 0.075f, 0.075f, 0f));
+                new BodyProfileRing(-0.22f, 0.049f, 0.053f, 0f),
+                new BodyProfileRing(-0.12f, 0.063f, 0.064f, 0f),
+                new BodyProfileRing(0.05f, 0.071f, 0.071f, 0f),
+                new BodyProfileRing(0.22f, 0.080f, 0.080f, 0f));
             GameObject leftHand = MakePrimitive(PrimitiveType.Sphere, "Left Hand",
                 Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, leftElbow);
             leftHand.transform.localPosition = new Vector3(-0.09f, -0.31f, 0.025f);
@@ -3386,19 +3389,19 @@ namespace TacticForge.Unity3D
             rightArmPivot.localRotation = Quaternion.Euler(0f, 0f, 14f);
             MakeLoftPart("Sleeve", "Right Sleeve", new Vector3(0.02f, -0.10f, 0f),
                 shirt, rightArmPivot, 14,
-                new BodyProfileRing(-0.28f, 0.062f, 0.07f, 0f),
-                new BodyProfileRing(-0.18f, 0.082f, 0.082f, 0f),
-                new BodyProfileRing(-0.02f, 0.092f, 0.092f, 0f),
-                new BodyProfileRing(0.14f, 0.082f, 0.082f, 0f),
-                new BodyProfileRing(0.20f, 0.065f, 0.07f, 0f));
+                new BodyProfileRing(-0.28f, 0.067f, 0.073f, 0f),
+                new BodyProfileRing(-0.18f, 0.088f, 0.087f, 0f),
+                new BodyProfileRing(-0.02f, 0.098f, 0.098f, 0f),
+                new BodyProfileRing(0.14f, 0.088f, 0.087f, 0f),
+                new BodyProfileRing(0.20f, 0.070f, 0.073f, 0f));
             Transform rightElbow = CreatePivot(rightArmPivot, "Right Elbow Pivot",
                 new Vector3(0.02f, -0.28f, 0f));
             MakeLoftPart("Forearm", "Right Forearm", new Vector3(0.06f, -0.10f, 0.015f),
                 playerSkin, rightElbow, 14,
-                new BodyProfileRing(-0.22f, 0.045f, 0.05f, 0f),
-                new BodyProfileRing(-0.12f, 0.058f, 0.06f, 0f),
-                new BodyProfileRing(0.05f, 0.066f, 0.066f, 0f),
-                new BodyProfileRing(0.22f, 0.075f, 0.075f, 0f));
+                new BodyProfileRing(-0.22f, 0.049f, 0.053f, 0f),
+                new BodyProfileRing(-0.12f, 0.063f, 0.064f, 0f),
+                new BodyProfileRing(0.05f, 0.071f, 0.071f, 0f),
+                new BodyProfileRing(0.22f, 0.080f, 0.080f, 0f));
             GameObject rightHand = MakePrimitive(PrimitiveType.Sphere, "Right Hand",
                 Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, rightElbow);
             rightHand.transform.localPosition = new Vector3(0.09f, -0.31f, 0.025f);
@@ -3421,31 +3424,31 @@ namespace TacticForge.Unity3D
 
             MakeLoftPart("Thigh", "Left Thigh", new Vector3(0f, -0.14f, 0f),
                 shortsMaterial, leftLeg, 14,
-                new BodyProfileRing(-0.28f, 0.072f, 0.09f, 0f),
-                new BodyProfileRing(-0.16f, 0.088f, 0.10f, 0f),
-                new BodyProfileRing(0.04f, 0.098f, 0.105f, 0f),
-                new BodyProfileRing(0.22f, 0.102f, 0.105f, 0f));
+                new BodyProfileRing(-0.28f, 0.077f, 0.094f, 0f),
+                new BodyProfileRing(-0.16f, 0.094f, 0.106f, 0f),
+                new BodyProfileRing(0.04f, 0.105f, 0.111f, 0f),
+                new BodyProfileRing(0.22f, 0.109f, 0.111f, 0f));
             MakeLoftPart("Sock and lower leg", "Left Lower Leg", new Vector3(0f, -0.10f, 0f),
                 sockMaterial, leftKnee, 14,
-                new BodyProfileRing(-0.28f, 0.052f, 0.064f, 0f),
-                new BodyProfileRing(-0.12f, 0.063f, 0.072f, 0f),
-                new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
-                new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
+                new BodyProfileRing(-0.28f, 0.056f, 0.068f, 0f),
+                new BodyProfileRing(-0.12f, 0.068f, 0.076f, 0f),
+                new BodyProfileRing(0.08f, 0.080f, 0.083f, 0f),
+                new BodyProfileRing(0.22f, 0.084f, 0.087f, 0f));
             BuildFootballBootAndSockBands(leftKnee, leftAnkle, "Left", bootMaterial);
 
 
             MakeLoftPart("Thigh", "Right Thigh", new Vector3(0f, -0.14f, 0f),
                 shortsMaterial, rightLeg, 14,
-                new BodyProfileRing(-0.28f, 0.072f, 0.09f, 0f),
-                new BodyProfileRing(-0.16f, 0.088f, 0.10f, 0f),
-                new BodyProfileRing(0.04f, 0.098f, 0.105f, 0f),
-                new BodyProfileRing(0.22f, 0.102f, 0.105f, 0f));
+                new BodyProfileRing(-0.28f, 0.077f, 0.094f, 0f),
+                new BodyProfileRing(-0.16f, 0.094f, 0.106f, 0f),
+                new BodyProfileRing(0.04f, 0.105f, 0.111f, 0f),
+                new BodyProfileRing(0.22f, 0.109f, 0.111f, 0f));
             MakeLoftPart("Sock and lower leg", "Right Lower Leg", new Vector3(0f, -0.10f, 0f),
                 sockMaterial, rightKnee, 14,
-                new BodyProfileRing(-0.28f, 0.052f, 0.064f, 0f),
-                new BodyProfileRing(-0.12f, 0.063f, 0.072f, 0f),
-                new BodyProfileRing(0.08f, 0.074f, 0.078f, 0f),
-                new BodyProfileRing(0.22f, 0.078f, 0.082f, 0f));
+                new BodyProfileRing(-0.28f, 0.056f, 0.068f, 0f),
+                new BodyProfileRing(-0.12f, 0.068f, 0.076f, 0f),
+                new BodyProfileRing(0.08f, 0.080f, 0.083f, 0f),
+                new BodyProfileRing(0.22f, 0.084f, 0.087f, 0f));
             BuildFootballBootAndSockBands(rightKnee, rightAnkle, "Right", bootMaterial);
             BuildBootDetailMesh(visualRoot.transform, leftAnkle, rightAnkle);
 
@@ -4970,8 +4973,8 @@ namespace TacticForge.Unity3D
                     "Central-pitch player screen-height calibration is invalid: " +
                     referencePixelHeight);
 
-            // The supplied landscape gameplay capture is 1280x590. A 40px
-            // player in that capture is 6.78% of its height. Use a screen fraction
+            // The supplied landscape gameplay capture is 1280x590. A 44px
+            // player in that capture is 7.46% of its height. Use a screen fraction
             // so native Android render resolutions and downscaled recordings agree.
             float targetPlayerHeightPixels = Mathf.Max(1f, Screen.height) *
                 PrototypeFootballerAgent.TargetPlayerHeightScreenFraction;
@@ -4993,7 +4996,7 @@ namespace TacticForge.Unity3D
             if (calibratedPlayerHeightPixels <= 0f ||
                 Mathf.Abs(calibratedPlayerHeightPixels - targetPlayerHeightPixels) > 0.75f)
                 throw new System.InvalidOperationException(
-                    "The 40px player visual target was not reached; calibrated height=" +
+                    "The 44px player visual target was not reached; calibrated height=" +
                     calibratedPlayerHeightPixels.ToString("F1") + "px.");
 
             Debug.Log("[TF3D][SCALE] One shared visual scale=" +
@@ -5467,12 +5470,17 @@ namespace TacticForge.Unity3D
                 return;
 
             PrototypeFootballerAgent carrier = ballOwner;
+            List<PrototypeFootballerAgent> defenders = carrier.IsHome ? awayTeam : homeTeam;
+            float pressureDistance = NearestOpponentDistance(
+                defenders, carrier.transform.position);
+            float tightControl = 1f - Mathf.InverseLerp(2.4f, 6.2f, pressureDistance);
             if (ballBody.isKinematic)
                 SetBallKinematic(false);
 
             Vector3 expectedTouch = BallPositionFor(carrier);
             float ballToTouchDistance = FlatDistance(ball.position, expectedTouch);
-            if (ballToTouchDistance > 1.75f ||
+            float maximumControlDistance = Mathf.Lerp(1.75f, 1.55f, tightControl);
+            if (ballToTouchDistance > maximumControlDistance ||
                 ball.position.y > 1.65f ||
                 Mathf.Abs(ball.position.x) > PitchWidth * 0.5f + 1f ||
                 Mathf.Abs(ball.position.z) > PitchLength * 0.5f + 1f)
@@ -5518,21 +5526,32 @@ namespace TacticForge.Unity3D
                     if (desiredDirection.sqrMagnitude < 0.001f)
                         desiredDirection = forward;
                     desiredDirection.Normalize();
+                    if (pendingDribblePressure > 0.05f &&
+                        pendingDribbleEscapeDirection.sqrMagnitude > 0.001f)
+                    {
+                        desiredDirection = Vector3.Slerp(
+                            desiredDirection, pendingDribbleEscapeDirection,
+                            pendingDribblePressure * 0.32f).normalized;
+                    }
 
                     float contactPlayerSpeed = carrier.CurrentVelocity.magnitude;
+                    float pressureTouchScale = Mathf.Lerp(
+                        1f, 0.60f, pendingDribblePressure);
                     float forwardTap = Mathf.Lerp(
-                        0.28f, 0.82f, pendingDribbleControlQuality);
+                        0.28f, 0.82f, pendingDribbleControlQuality) * pressureTouchScale;
                     float lateralTap = Mathf.Sin(
                         carrier.GetGaitCycleProgress() * Mathf.PI * 2f) *
-                        Mathf.Lerp(0.015f, 0.095f, pendingDribbleControlQuality);
+                        Mathf.Lerp(0.015f, 0.095f, pendingDribbleControlQuality) *
+                        Mathf.Lerp(1f, 1.40f, pendingDribblePressure);
                     Vector3 targetVelocity =
                         carrier.CurrentVelocity * 0.92f +
                         desiredDirection * forwardTap +
                         contactLateral * lateralTap;
                     float maximumCarrySpeed = Mathf.Clamp(
                         contactPlayerSpeed + Mathf.Lerp(0.75f, 1.35f,
-                            pendingDribbleControlQuality),
-                        1.8f, 8.4f);
+                            pendingDribbleControlQuality) *
+                            Mathf.Lerp(1f, 0.66f, pendingDribblePressure),
+                        1.6f, 8.4f);
                     targetVelocity = Vector3.ClampMagnitude(
                         targetVelocity, maximumCarrySpeed);
 
@@ -5542,7 +5561,8 @@ namespace TacticForge.Unity3D
                     Vector3 velocityCorrection = Vector3.ClampMagnitude(
                         targetVelocity - ballBody.linearVelocity,
                         Mathf.Lerp(0.60f, 1.85f,
-                            pendingDribbleControlQuality));
+                            pendingDribbleControlQuality) *
+                            Mathf.Lerp(1f, 0.76f, pendingDribblePressure));
                     Vector3 impulse = velocityCorrection * ballBody.mass;
                     Vector3 bootToBallSurface = actualBootContact - ball.position;
                     if (bootToBallSurface.sqrMagnitude < 0.001f)
@@ -5557,9 +5577,11 @@ namespace TacticForge.Unity3D
                     float touchInterval = Mathf.Lerp(
                         0.31f, 0.19f, pendingDribbleControlQuality);
                     touchInterval *= Mathf.Lerp(1.02f, 0.84f, speedFactor);
+                    touchInterval *= Mathf.Lerp(1f, 0.92f, pendingDribblePressure);
                     nextBallTouchTime = Time.time + touchInterval;
                     Debug.Log("[TF3D][DRIBBLE] " + pendingDribbleFoot +
-                        " " + pendingDribbleStyle + " boot contact; toe error=" +
+                        " " + pendingDribbleStyle + " boot contact; pressure=" +
+                        pendingDribblePressure.ToString("0.00") + ", toe error=" +
                         Vector3.Distance(
                             actualBootContact,
                             ball.position - contactNormal * BallRadius).ToString("0.000") +
@@ -5580,6 +5602,8 @@ namespace TacticForge.Unity3D
                     carrier.CancelDribbleTouch();
                     ballDribbleTouchPending = false;
                     pendingDribbleContactAt = 0f;
+                    pendingDribblePressure = 0f;
+                    pendingDribbleEscapeDirection = Vector3.zero;
                     nextBallTouchTime = Time.time + 0.075f;
                     Debug.Log("[TF3D][DRIBBLE] Missed boot contact; ball remains fully dynamic.");
                 }
@@ -5639,13 +5663,32 @@ namespace TacticForge.Unity3D
                 touchFoot == PrototypeFootSide.Left
                     ? localBall.x >= -0.10f
                     : localBall.x <= 0.10f;
-            bool ballAheadForInstep = localBall.z > 0.28f;
+            bool ballAheadForInstep = localBall.z > 0.28f &&
+                tightControl < 0.24f && carrier.CurrentVelocity.magnitude > 3.5f;
             PrototypeKickStyle touchStyle = ballAheadForInstep
                 ? PrototypeKickStyle.DrivenInstep
                 : ballOnInsideFootSide
                     ? PrototypeKickStyle.InsideFootPass
                     : PrototypeKickStyle.OutsideFootTouch;
             float playerSpeed = carrier.CurrentVelocity.magnitude;
+            Vector3 escapeDirection = carryIntent;
+            if (tightControl > 0.05f)
+            {
+                float leftSpace = NearestOpponentDistance(
+                    defenders, carrier.transform.position + carryIntent * 1.6f -
+                    lateral * 1.15f);
+                float rightSpace = NearestOpponentDistance(
+                    defenders, carrier.transform.position + carryIntent * 1.6f +
+                    lateral * 1.15f);
+                float openSide = leftSpace >= rightSpace ? -1f : 1f;
+                Vector3 sideStep = (carryIntent * 0.68f +
+                    lateral * openSide * 0.72f).normalized;
+                escapeDirection = Vector3.Slerp(
+                    carryIntent, sideStep, tightControl * 0.72f).normalized;
+            }
+            touchDirection = Vector3.Slerp(
+                touchDirection, escapeDirection, tightControl * 0.56f).normalized;
+
             float touchDuration = Mathf.Lerp(0.31f, 0.18f, controlQuality) *
                 Mathf.Lerp(1.08f, 0.92f, Mathf.InverseLerp(0f, 7f, playerSpeed));
 
@@ -5669,6 +5712,8 @@ namespace TacticForge.Unity3D
             pendingDribbleStyle = touchStyle;
             pendingDribbleControlQuality = controlQuality;
             pendingDribbleDirection = touchDirection;
+            pendingDribblePressure = tightControl;
+            pendingDribbleEscapeDirection = escapeDirection;
             ballDribbleTouchStartedAt = Time.time;
             ballDribbleTouchPending = true;
         }
@@ -11482,6 +11527,7 @@ namespace TacticForge.Unity3D
         private PrototypeKickStyle activeDribbleTouchStyle;
         private Vector3 dribbleTouchBallWorldPosition;
         private Vector3 dribbleTouchLiveBallWorldPosition;
+        private Vector3 dribbleTouchDesiredDirection;
         private Vector3 dribbleTouchContactPoint;
         private Vector3 dribbleTouchContactNormal;
         private Vector3 dribbleTouchRestAnkleLocal;
@@ -11533,10 +11579,10 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        public const float TargetPlayerHeightScreenFraction = 0.0678f;
+        public const float TargetPlayerHeightScreenFraction = 0.0746f;
         public const float MinimumReadablePlayerHeightScreenFraction = 0.050f;
         public const float MinPlayerVisualScale = 0.65f;
-        public const float MaxPlayerVisualScale = 3.0f;
+        public const float MaxPlayerVisualScale = 3.3f;
 
         private const float PlayerTargetHalfWidth = 32f;
         private const float PlayerTargetHalfLength = 50.5f;
@@ -12266,6 +12312,8 @@ namespace TacticForge.Unity3D
             dribbleTouchQuality = Mathf.Clamp01(quality);
             dribbleTouchBallWorldPosition = ballWorldPosition;
             dribbleTouchLiveBallWorldPosition = ballWorldPosition;
+            dribbleTouchDesiredDirection = touchDirection.sqrMagnitude > 0.001f
+                ? touchDirection.normalized : FacingDirection;
             dribbleTouchContactPoint = Vector3.zero;
             dribbleTouchContactNormal = Vector3.zero;
             dribbleTouchContactTriggered = false;
@@ -13472,10 +13520,18 @@ namespace TacticForge.Unity3D
                     (1f - Mathf.SmoothStep(0f, 1f, unloadProgress));
                 float supportLeanSign =
                     activeDribbleTouchFoot == PrototypeFootSide.Left ? -1f : 1f;
+                Vector3 intendedFacing = dribbleTouchDesiredDirection;
+                intendedFacing.y = 0f;
+                float turnAngle = intendedFacing.sqrMagnitude > 0.001f
+                    ? Vector3.SignedAngle(visualRoot.forward,
+                        intendedFacing.normalized, Vector3.up)
+                    : 0f;
+                float turnLoad = Mathf.Clamp(turnAngle, -34f, 34f) *
+                    Mathf.Lerp(-0.08f, 0.22f, progress);
                 bodyLeanPivot.localPosition = new Vector3(
                     0f, 0.82f - 0.027f * supportLoad, 0f);
                 bodyLeanPivot.localRotation = Quaternion.Euler(
-                    -3.2f * supportLoad, 0f,
+                    -3.2f * supportLoad, turnLoad * supportLoad,
                     supportLeanSign * 5.2f * supportLoad);
             }
 
@@ -14585,6 +14641,29 @@ namespace TacticForge.Unity3D
             if (rightArmPivot != null)
                 rightArmPivot.localRotation = Quaternion.Euler(
                     armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
+
+            if (dribbleTouchAnimationActive)
+            {
+                Vector3 dribbleFacing = dribbleTouchDesiredDirection;
+                dribbleFacing.y = 0f;
+                float dribbleTurn = dribbleFacing.sqrMagnitude > 0.001f
+                    ? Mathf.Clamp(Vector3.SignedAngle(
+                        visualRoot.forward, dribbleFacing.normalized, Vector3.up),
+                        -34f, 34f)
+                    : 0f;
+                float dribbleBrace = Mathf.Sin(
+                    Mathf.Clamp01(dribbleTouchElapsed /
+                        Mathf.Max(0.01f, dribbleTouchDuration)) * Mathf.PI);
+                float armCounterBalance = dribbleTurn * 0.24f * dribbleBrace;
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(
+                        -armSwing - 7f * dribbleBrace, 0f,
+                        -22f - armCounterBalance);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(
+                        armSwing + 7f * dribbleBrace, 0f,
+                        22f + armCounterBalance);
+            }
 
             if (kickPoseActive)
             {
