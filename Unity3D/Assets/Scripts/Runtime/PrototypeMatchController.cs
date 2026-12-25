@@ -107,6 +107,10 @@ namespace TacticForge.Unity3D
         private const float BallMaximumMagnusCoefficient = 0.32f;
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallGroundContactVerticalSpeed = 0.45f;
+        // Aim the ball at the receiving boot's natural contact lane, not the
+        // centre of the receiver's pelvis. This removes the common pass-behind-foot miss.
+        private const float PassReceiveForwardOffset = 0.30f;
+        private const float PassReceiveFootSideOffset = 0.085f;
         // Low side-line TV camera calibrated from the supplied 16:9 reference:
         // approximately 14.4 degrees downward, a 26.2-degree wide horizontal lens,
         // and roughly 53 metres of pitch length across the screen at midfield.
@@ -6061,7 +6065,10 @@ namespace TacticForge.Unity3D
             receiver.BeginFirstTouch(
                 liveIncomingVelocity, quality, touchFoot, ball.position,
                 receiveSurface, touchIntent);
-            firstTouchUntil = Time.time + Mathf.Lerp(0.14f, 0.27f, quality);
+            // Keep the ball dynamic for exactly as long as the receiving-foot
+            // cushioning animation is active; otherwise the next frame can snap
+            // the ball to the carry anchor before the foot has completed its touch.
+            firstTouchUntil = Time.time + Mathf.Lerp(0.34f, 0.20f, quality);
             // Ground-foot receives transition into live, contact-driven close
             // control. Aerial cushions remain under the dedicated landing flow.
             ballCarrierDribbleActive =
@@ -7314,7 +7321,7 @@ namespace TacticForge.Unity3D
             float maximumSpeed = receiver.MovementSpeed *
                 Mathf.Lerp(0.76f, 1f, receiver.StaminaCondition);
             float maximumLead = action == PrototypeFootballAction.ThroughPass
-                ? 5.2f : 3.7f;
+                ? 5.2f : 3.0f;
 
             Vector3 predicted = tacticalReceivePoint;
             float targetDistance = FlatDistance(ballStart, predicted);
@@ -7337,7 +7344,7 @@ namespace TacticForge.Unity3D
                     averageVelocity * leadTime, maximumLead);
 
                 predicted = receiverPosition +
-                    velocityLead + tacticalOffset * 0.45f;
+                    velocityLead + tacticalOffset * 0.34f;
                 predicted.x = Mathf.Clamp(predicted.x, -31f, 31f);
                 predicted.z = Mathf.Clamp(predicted.z, -49f, 49f);
                 predicted.y = 0f;
@@ -11070,6 +11077,30 @@ namespace TacticForge.Unity3D
             UpdateTacticalMovement();
         }
 
+        private Vector3 BuildPassReceiveBallTarget(
+            PrototypeFootballerAgent receiver, Vector3 receiverRootTarget)
+        {
+            if (receiver == null)
+                return receiverRootTarget + Vector3.up * BallRadius;
+
+            Vector3 forward = receiver.FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward * (receiver.IsHome ? 1f : -1f);
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            float preferredFootSide = receiver.PreferredFoot == PrototypeFootSide.Right
+                ? 1f : -1f;
+
+            // A pass should meet the selected boot in front of the receiver.
+            // The body still runs to receiverRootTarget; only the ball endpoint
+            // is shifted into the real foot-contact corridor.
+            return receiverRootTarget +
+                forward * PassReceiveForwardOffset +
+                right * (preferredFootSide * PassReceiveFootSideOffset) +
+                Vector3.up * BallRadius;
+        }
+
         private IEnumerator PlayNextPass()
         {
             if (passInProgress || challengeResolutionInProgress ||
@@ -11381,7 +11412,7 @@ namespace TacticForge.Unity3D
                 ", toe contact error=" + passer.KickContactPositionError.ToString("0.000") +
                 "m, support-foot slip=" + passer.KickSupportFootError.ToString("0.000") + "m.");
 
-            Vector3 endPosition = receiverTarget + Vector3.up * BallRadius;
+            Vector3 endPosition = BuildPassReceiveBallTarget(receiver, receiverTarget);
             Vector3 horizontalPass = endPosition - startPosition;
             horizontalPass.y = 0f;
             float distance = horizontalPass.magnitude;
