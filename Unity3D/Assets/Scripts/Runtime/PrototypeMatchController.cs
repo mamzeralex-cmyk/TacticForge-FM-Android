@@ -113,8 +113,6 @@ namespace TacticForge.Unity3D
         private const float DribbleControlGraceSeconds = 0.28f;
         // Aim the ball at the receiving boot's natural contact lane, not the
         // centre of the receiver's pelvis. This removes the common pass-behind-foot miss.
-        private const float PassReceiveForwardOffset = 0.30f;
-        private const float PassReceiveFootSideOffset = 0.085f;
         // Low side-line TV camera calibrated from the supplied 16:9 reference:
         // approximately 14.4 degrees downward, a 26.2-degree wide horizontal lens,
         // and roughly 53 metres of pitch length across the screen at midfield.
@@ -6160,7 +6158,7 @@ namespace TacticForge.Unity3D
             // Keep the standing carrier's kick pocket near the planted foot.
             // A 0.65m lead stretched the leg chain before a pass or shot could start.
             return owner.transform.position +
-                forward * 0.38f + Vector3.up * BallRadius;
+                forward * 0.32f + Vector3.up * BallRadius;
         }
 
         private PrototypeFootballerAgent FindNearestPlayer(
@@ -7361,9 +7359,9 @@ namespace TacticForge.Unity3D
             // ball gets a larger lane lead; applying that same velocity lead to a
             // short pass was sending the ball several metres beyond a teammate.
             float maximumLead = action == PrototypeFootballAction.ThroughPass
-                ? 3.2f : 1.10f;
+                ? 3.2f : 0.72f;
             float tacticalLeadWeight = action == PrototypeFootballAction.ThroughPass
-                ? 0.24f : 0.12f;
+                ? 0.24f : 0.08f;
 
             Vector3 predicted = tacticalReceivePoint;
             float targetDistance = FlatDistance(ballStart, predicted);
@@ -11124,22 +11122,13 @@ namespace TacticForge.Unity3D
             if (receiver == null)
                 return receiverRootTarget + Vector3.up * BallRadius;
 
-            Vector3 forward = receiver.FacingDirection;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.001f)
-                forward = Vector3.forward * (receiver.IsHome ? 1f : -1f);
-            forward.Normalize();
-            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-            float preferredFootSide = receiver.PreferredFoot == PrototypeFootSide.Right
-                ? 1f : -1f;
-
-            // A pass should meet the selected boot in front of the receiver.
-            // The body still runs to receiverRootTarget; only the ball endpoint
-            // is shifted into the real foot-contact corridor.
-            return receiverRootTarget +
-                forward * PassReceiveForwardOffset +
-                right * (preferredFootSide * PassReceiveFootSideOffset) +
-                Vector3.up * BallRadius;
+            // Aim at the neutral-stance toe contact calculated from the actual
+            // hip/knee/ankle rig. The player runs to receiverRootTarget; the ball
+            // is delivered to the projected foot surface, not a guessed body offset.
+            Vector3 receiveContact = receiver.GetProjectedGroundReceiveContactPosition(
+                receiverRootTarget, receiver.FacingDirection, receiver.PreferredFoot);
+            receiveContact.y = receiverRootTarget.y + BallRadius;
+            return receiveContact;
         }
 
         private IEnumerator PlayNextPass()
@@ -12624,6 +12613,52 @@ namespace TacticForge.Unity3D
             return transform.position +
                 Vector3.up * (height * scale) +
                 forward * (forwardOffset * scale);
+        }
+
+        public Vector3 GetProjectedGroundReceiveContactPosition(
+            Vector3 rootTarget, Vector3 desiredFacing, PrototypeFootSide foot)
+        {
+            Transform hip = foot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform knee = foot == PrototypeFootSide.Left
+                ? leftKneePivot : rightKneePivot;
+            Transform ankle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+
+            Vector3 forward = desiredFacing;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = IsHome ? Vector3.forward : Vector3.back;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+
+            if (hip == null || knee == null || ankle == null)
+                return rootTarget + forward * 0.14f +
+                    right * (foot == PrototypeFootSide.Right ? 0.04f : -0.04f);
+
+            // Compose the rig's neutral standing ankle position from its pivot
+            // offsets. Current gait rotations are intentionally excluded: the
+            // pass target must not jump sideways just because one boot is swinging.
+            Vector3 neutralAnkleLocal =
+                hip.localPosition + knee.localPosition + ankle.localPosition;
+            Vector3 contactSideLocal = foot == PrototypeFootSide.Left
+                ? Vector3.right : Vector3.left;
+            Vector3 surfaceOffsetLocal =
+                Vector3.forward * (KickToeForwardOffset * 0.46f) +
+                contactSideLocal * (KickToeForwardOffset * 0.40f);
+            float visualScale = Mathf.Max(0.65f,
+                visualRoot != null ? visualRoot.lossyScale.x : 1f);
+            Vector3 localContactOffset = (
+                neutralAnkleLocal + surfaceOffsetLocal +
+                Vector3.up * KickToeVerticalOffset) * visualScale;
+
+            return rootTarget +
+                right * localContactOffset.x +
+                Vector3.up * localContactOffset.y +
+                forward * localContactOffset.z;
         }
 
         public PrototypeFootSide SelectReceiveFoot(
