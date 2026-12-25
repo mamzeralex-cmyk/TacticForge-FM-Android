@@ -2486,6 +2486,15 @@ require("Mathf.Lerp(1f, 0.76f, pendingDribblePressure)" in dribble_controller an
         "Mathf.Lerp(1f, 0.86f, tightControl)" in dribble_controller and
         "Mathf.Lerp(0.86f, 0.70f, tightControl)" in dribble_controller,
         "pressured carries use shorter touch spacing, faster foot cycles and a closer control target")
+require("Mathf.Lerp(1.02f, 1.12f, speedFactor)" in dribble_controller and
+        "Mathf.Clamp(touchInterval, 0.15f, 0.42f)" in dribble_controller,
+        "sprinting in open space extends the touch interval while the cadence remains bounded")
+require("float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;" in dribble_foot_picker and
+        "Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay" in dribble_foot_picker,
+        "under pressure a reachable recovery touch is not delayed behind a planted opposite foot")
+require("insideLane > -0.015f" in dribble_style,
+        "inside and outside boot selection responds to a narrower ball-relative contact lane")
+
 
 require("carrier.BeginDribbleTouch(" in dribble_controller and
         "carrier.TrySelectDribbleFoot(" in dribble_controller and
@@ -2725,6 +2734,22 @@ assert dribble_target_speed(2.0, 0.8) < 4.0
 assert dribble_target_speed(6.0, 0.9) < 8.0
 assert dribble_target_speed(2.0, 0.8, 1.0) < dribble_target_speed(2.0, 0.8, 0.0)
 assert dribble_target_speed(2.0, 0.8) <= 2.0 + 0.55 + 0.50 * 0.8
+
+def dribble_touch_interval(control_quality: float, player_speed: float, pressure: float = 0.0) -> float:
+    quality = clamp(control_quality, 0.0, 1.0)
+    speed_factor = clamp(player_speed / 7.5, 0.0, 1.0)
+    pressure = clamp(pressure, 0.0, 1.0)
+    interval = 0.31 + (0.19 - 0.31) * quality
+    interval *= 1.02 + (1.12 - 1.02) * speed_factor
+    interval *= 1.0 + (0.76 - 1.0) * pressure
+    return clamp(interval, 0.15, 0.42)
+
+assert dribble_touch_interval(0.7, 7.5, 0.0) > dribble_touch_interval(0.7, 0.0, 0.0)
+assert dribble_touch_interval(0.7, 7.5, 1.0) < dribble_touch_interval(0.7, 7.5, 0.0)
+assert all(0.15 <= dribble_touch_interval(q, s, p) <= 0.42
+           for q in (0.0, 0.5, 1.0) for s in (0.0, 3.75, 7.5) for p in (0.0, 0.5, 1.0))
+
+print("PASS: sprint carries use longer stride intervals; pressure tightens cadence within safe bounds")
 print("PASS: gait-synchronised dribble uses measured boot contact, tighter pressure touches and controlled ball-speed targets")
 
 
