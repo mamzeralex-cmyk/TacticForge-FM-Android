@@ -594,8 +594,9 @@ require(prepare_call < predictor_call < begin_kick_call < release_snapshot and
 require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
         "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
         "ground passes do not inherit side spin from a previous cross or shot")
-require("ballPosition.y <= 0.90f ? 0.74f : 0.94f" in source,
-        "receiver control radius tolerates normal frame-to-frame ball travel without auto-teleporting the ball")
+require("ballPosition.y <= 0.34f ? 0.46f : 0.54f" in source and
+        "contactDistance > physicalContactTolerance" in source,
+        "receiver control uses a tighter measured boot/body envelope without auto-teleporting the ball")
 
 def predicted_receiver_lead(speed: float, distance: float, action: str) -> float:
     average_speed = 10.5 if action == "through" else 10.8 if action == "switch" else 8.4
