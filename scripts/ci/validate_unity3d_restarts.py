@@ -2482,10 +2482,6 @@ dribble_animation = source.split(
     "private void UpdateDribbleTouchAnimation(", 1
 )[1].split("private void UpdateKickAnimation(", 1)[0]
 
-require("Mathf.Lerp(1.15f, 2.45f" in dribble_action and
-        "Mathf.InverseLerp(2.5f, 14f, nearestDefenderDistance)" in dribble_action,
-        "open-space dribbling lasts longer while close defensive pressure shortens the carry decision window")
-
 require("Mathf.Lerp(1f, 0.76f, pendingDribblePressure)" in dribble_controller and
         "Mathf.Lerp(1f, 0.86f, tightControl)" in dribble_controller and
         "Mathf.Lerp(0.86f, 0.70f, tightControl)" in dribble_controller,
@@ -2530,6 +2526,10 @@ dribble_face_up = source.split(
 dribble_action = source.split(
     "if (decision.Action == PrototypeFootballAction.Dribble)", 1
 )[1].split("if (decision.Action == PrototypeFootballAction.ShieldBall", 1)[0]
+
+require("Mathf.Lerp(1.15f, 2.45f" in dribble_action and
+        "Mathf.InverseLerp(2.5f, 14f, nearestDefenderDistance)" in dribble_action,
+        "open-space dribbling lasts longer while close defensive pressure shortens the carry decision window")
 require("goalSideAlignment" in dribble_face_up and
         "goalSideDefender" in dribble_face_up and
         "Vector3.Slerp(" in dribble_face_up and
