@@ -1473,6 +1473,15 @@ require("firstTouchAnimationSurface" in first_touch_animation and
         "PrototypeReceiveSurface.Head" in first_touch_animation and
         "SolveTwoBoneLeg(" in first_touch_animation,
         "receiving animation differentiates inside/outside foot, thigh, chest and head contact")
+first_touch_begin = agent_source.split(
+    "public void BeginFirstTouch(", 1
+)[1].split("public void UpdateFirstTouchBallTarget(", 1)[0]
+require("firstTouchAnimationApproachFraction" in first_touch_begin and
+        "firstTouchRestAnkleLocal" in first_touch_begin and
+        "receiveAnkle.position" in first_touch_begin and
+        "Vector3.Lerp(\n                        firstTouchRestAnkleLocal, contactAnkleLocal, approach)" in first_touch_animation and
+        "Vector3.Lerp(\n                        contactAnkleLocal, yieldAnkleLocal, cushionProgress)" in first_touch_animation,
+        "first touch reaches the moving ball from the current foot pose, then withdraws to cushion it")
 kickoff_first_touch_block = source.split(
     "private IEnumerator ExecuteCentreKickoff(", 1
 )[1].split("private void Start()", 1)[0]
@@ -2342,7 +2351,7 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "impulse, physicalContactPoint, ForceMode.Impulse" in dribble_controller and
         "bootToBallSurface.normalized * (BallRadius * 0.98f)" in dribble_controller,
         "dribble impulses are applied only after the active boot reaches the live ball")
-require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
+require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "0.60f, 1.85f" in dribble_controller and
         "pendingDribblePressure" in dribble_controller and
         "pressureTouchScale" in dribble_controller and
@@ -2360,15 +2369,15 @@ require("0.28f, 0.82f, pendingDribbleControlQuality" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
         "dribble touch speed follows player velocity with smaller controlled pushes under a pressure-aware cap")
 require("GetGaitCycleProgress()" in dribble_ball_point and
-        "Mathf.Lerp(0.38f, 0.62f, speedBlend)" in dribble_ball_point and
-        "Mathf.Lerp(0.045f, 0.075f, speedBlend)" in dribble_ball_point and
+        "Mathf.Lerp(0.34f, 0.54f, speedBlend)" in dribble_ball_point and
+        "Mathf.Lerp(0.035f, 0.060f, speedBlend)" in dribble_ball_point and
         "Time.time - ballCarrierDribbleStartedAt" not in dribble_ball_point and
         "ballCarrierDribbleStartedAt" not in source and
         "GetDesiredMovementDirection()" in source and
         "carryIntent = carrier.GetDesiredMovementDirection()" in dribble_controller and
         "nextControlPoint = carrier.transform.position" in dribble_controller and
-        "controlLead = Mathf.Lerp(0.92f, 0.56f, tightControl)" in dribble_controller and
-        "lateralControl = Mathf.Lerp(0.11f, 0.06f, tightControl)" in dribble_controller and
+        "controlLead = Mathf.Lerp(0.78f, 0.48f, tightControl)" in dribble_controller and
+        "lateralControl = Mathf.Lerp(0.085f, 0.045f, tightControl)" in dribble_controller and
         "float turnAngle = Mathf.Abs(Vector3.SignedAngle(" in dribble_controller and
         "Mathf.InverseLerp(30f, 100f, turnAngle)" in dribble_controller and
         "float turnAwareLead = Mathf.Lerp(1f, 0.62f, sharpTurnBlend)" in dribble_controller and
@@ -2504,8 +2513,8 @@ require("player.HasActiveBallContactAnimation" in far_scale_update and
         "public bool IsFirstTouchAnimationActive" in agent_source and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller,
         "player display compensation pauses during live ball-contact poses so foot IK targets stay stable")
-require("maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl)" in dribble_controller and
-        "ballToTouchDistance > 0.92f" in dribble_controller and
+require("maximumControlDistance = Mathf.Lerp(1.28f, 1.14f, tightControl)" in dribble_controller and
+        "ballToTouchDistance > 0.84f" in dribble_controller and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller and
         "carrier.CurrentVelocity * 0.88f + forward * 0.24f" in dribble_begin and
         "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
@@ -2636,7 +2645,7 @@ require("attackingGoalDepth <= 22.5f" in wide_delivery and
         "wide final-third carriers prioritise a live onside box runner using the predicted delivery lane")
 
 require("float tightControl = 1f - Mathf.InverseLerp(2.4f, 6.2f, pressureDistance)" in dribble_controller and
-        "float maximumControlDistance = Mathf.Lerp(1.38f, 1.22f, tightControl)" in dribble_controller and
+        "float maximumControlDistance = Mathf.Lerp(1.28f, 1.14f, tightControl)" in dribble_controller and
         "float leftSpace = NearestOpponentDistance(" in dribble_controller and
         "float rightSpace = NearestOpponentDistance(" in dribble_controller and
         "tightControl < 0.24f" in dribble_controller and
