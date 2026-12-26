@@ -13088,10 +13088,18 @@ namespace TacticForge.Unity3D
                 PrototypeFootSide.Left, ballWorldPosition, style);
             float rightReach = KickContactTargetReach(
                 PrototypeFootSide.Right, ballWorldPosition, style);
-            float minimumReach = GetLegMinimumReachLocal(foot);
-            float maximumReach = GetLegMaximumReachLocal(foot) - 0.015f;
-            bool leftReachable = leftReach >= minimumReach && leftReach <= maximumReach;
-            bool rightReachable = rightReach >= minimumReach && rightReach <= maximumReach;
+            float leftMinimumReach =
+                GetLegMinimumReachLocal(PrototypeFootSide.Left);
+            float rightMinimumReach =
+                GetLegMinimumReachLocal(PrototypeFootSide.Right);
+            float leftMaximumReach =
+                GetLegMaximumReachLocal(PrototypeFootSide.Left) - 0.015f;
+            float rightMaximumReach =
+                GetLegMaximumReachLocal(PrototypeFootSide.Right) - 0.015f;
+            bool leftReachable =
+                leftReach >= leftMinimumReach && leftReach <= leftMaximumReach;
+            bool rightReachable =
+                rightReach >= rightMinimumReach && rightReach <= rightMaximumReach;
 
             if (leftReachable && !rightReachable)
                 return PrototypeFootSide.Left;
@@ -13270,10 +13278,18 @@ namespace TacticForge.Unity3D
                 PrototypeFootSide.Left, ballWorldPosition, leftStyle);
             float rightReach = DribbleContactTargetReach(
                 PrototypeFootSide.Right, ballWorldPosition, rightStyle);
-            float minimumReach = GetLegMinimumReachLocal(foot);
-            float maximumReach = GetLegMaximumReachLocal(foot) - 0.015f;
-            bool leftReachable = leftReach >= minimumReach && leftReach <= maximumReach;
-            bool rightReachable = rightReach >= minimumReach && rightReach <= maximumReach;
+            float leftMinimumReach =
+                GetLegMinimumReachLocal(PrototypeFootSide.Left);
+            float rightMinimumReach =
+                GetLegMinimumReachLocal(PrototypeFootSide.Right);
+            float leftMaximumReach =
+                GetLegMaximumReachLocal(PrototypeFootSide.Left) - 0.015f;
+            float rightMaximumReach =
+                GetLegMaximumReachLocal(PrototypeFootSide.Right) - 0.015f;
+            bool leftReachable =
+                leftReach >= leftMinimumReach && leftReach <= leftMaximumReach;
+            bool rightReachable =
+                rightReach >= rightMinimumReach && rightReach <= rightMaximumReach;
 
             Vector3 leftToe = GetKickBallContactPosition(
                 PrototypeFootSide.Left, leftStyle);
@@ -15060,8 +15076,10 @@ namespace TacticForge.Unity3D
                 WorldPointToLegLocalOffset(swingHip, contactAnkleWorld);
 
             float reach = contactAnkleLocal.magnitude;
-            if (reach > KickMaximumLegReach)
-                contactAnkleLocal *= KickMaximumLegReach / Mathf.Max(0.001f, reach);
+            float maximumDribbleReach =
+                GetLegMaximumReachLocal(activeDribbleTouchFoot) - 0.015f;
+            if (reach > maximumDribbleReach)
+                contactAnkleLocal *= maximumDribbleReach / Mathf.Max(0.001f, reach);
 
             float dribbleTechniqueQuality = Mathf.Clamp01(
                 (dribblingRating * 0.58f + firstTouchRating * 0.24f +
