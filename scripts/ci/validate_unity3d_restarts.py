@@ -2628,7 +2628,7 @@ require("dribbleTouchDesiredDirection = touchDirection" in dribble_agent_api and
         face_up_refresh > first_touch_guard and
         face_up_refresh < touch_anchor_refresh and
         "carrier.SetFacingDirection(SelectDribbleFaceUpDirection(" in dribble_controller and
-        "Vector3.Cross( Vector3.up, desiredDirection).normalized" in re.sub(r"\\s+", " ", dribble_controller) and
+        "Vector3.Cross(Vector3.up,desiredDirection).normalized" in "".join(dribble_controller.split()) and
         "touchLateral * lateralTap" in dribble_controller and
         "contactLateral * lateralTap" not in dribble_controller,
         "torso keeps a contextual face-up heading while every dribble impulse, including its lateral component, follows the independent touch lane")
