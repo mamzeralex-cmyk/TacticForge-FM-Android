@@ -388,6 +388,47 @@ require("Mathf.Exp(exponent)" in ground_solver and
         "BallAirDensity" in ground_solver and
         "desiredArrivalSpeed, 2.8f, 12.0f" in ground_solver,
         "ground-pass speed accounts for quadratic drag and the faster arrival-speed range")
+
+arrival_speed_helper = source.split(
+    "private float CalculateGroundPassArrivalSpeed(", 1
+)[1].split("private Vector3 SolveBallLaunchVelocity(", 1)[0]
+require("Mathf.Lerp(3.85f, 7.1f, distanceBlend)" in arrival_speed_helper and
+        "minimumArrivalSpeed" in arrival_speed_helper and
+        "maximumArrivalSpeed" in arrival_speed_helper and
+        "PrototypeFootballAction.ThroughPass" in arrival_speed_helper and
+        "receiverControl" in arrival_speed_helper and
+        "pressureUrgency" in arrival_speed_helper,
+        "ordinary ground-pass arrival speed is action-, pressure-, distance- and first-touch-aware")
+
+def model_ground_pass_arrival(distance, action, passer_quality, receiver_control,
+                              pressure_urgency, strike_quality):
+    distance_blend = max(0.0, min(1.0, (distance - 3.0) / 23.0))
+    desired = 3.85 + (7.1 - 3.85) * distance_blend
+    if action == "through":
+        desired += 1.35
+    elif action == "switch":
+        desired += 0.70
+    elif action == "cutback":
+        desired += 0.10
+    desired += 0.50 * pressure_urgency
+    desired += -0.15 + 0.45 * passer_quality
+    desired -= 0.20 + 0.45 * receiver_control
+    desired *= 0.92 + 0.08 * strike_quality
+    minimum = 4.2 if action == "through" else 3.5 if action == "switch" else 2.9
+    maximum = 9.2 if action == "through" else 8.0
+    return min(max(desired, minimum), maximum)
+
+short_controlled = model_ground_pass_arrival(4.0, "pass", 0.75, 0.90, 0.0, 1.0)
+short_basic = model_ground_pass_arrival(4.0, "pass", 0.75, 0.30, 0.0, 1.0)
+short_under_pressure = model_ground_pass_arrival(4.0, "pass", 0.75, 0.90, 1.0, 1.0)
+long_pass = model_ground_pass_arrival(24.0, "pass", 0.75, 0.70, 0.0, 1.0)
+through_pass = model_ground_pass_arrival(8.0, "through", 0.75, 0.70, 0.0, 1.0)
+normal_pass = model_ground_pass_arrival(8.0, "pass", 0.75, 0.70, 0.0, 1.0)
+assert 2.9 <= short_controlled < short_basic <= 4.2
+assert short_under_pressure > short_controlled
+assert long_pass > short_controlled
+assert through_pass > normal_pass
+
 pass_flight_helper = source.split(
     "private float EstimatePassFlightTime(", 1
 )[1].split("private Vector3 PredictPassReceiverTarget(", 1)[0]
@@ -400,6 +441,19 @@ require("SolveGroundPassVelocity(" in play_pass_section and
         "distance > 17f" in pass_flight_helper and
         "desiredArrivalSpeed, 20f" in pass_flight_helper,
         "receiver prediction and released passes share exact ground/lofted flight-time profiles")
+
+pass_receive_target = source.split(
+    "private Vector3 BuildPassReceiveBallTarget(", 1
+)[1].split("private IEnumerator PlayNextPass(", 1)[0]
+require("Vector3 incomingFrom = ballStart - receiverRootTarget;" in pass_receive_target and
+        "GetProjectedGroundReceiveContactPosition(" in pass_receive_target and
+        "PrototypeFootSide.Left" in pass_receive_target and
+        "PrototypeFootSide.Right" in pass_receive_target and
+        "Vector3.Dot(" in pass_receive_target and
+        "preferredFootBias" in pass_receive_target and
+        "BuildPassReceiveBallTarget(" in play_pass_section and
+        "receiverFacing, startPosition" in play_pass_section,
+        "pass endpoint targets the receiving boot facing the live incoming lane, with preferred foot only as a tie-break")
 
 contact_distance = source.split(
     "private float BallControlDistance(", 1

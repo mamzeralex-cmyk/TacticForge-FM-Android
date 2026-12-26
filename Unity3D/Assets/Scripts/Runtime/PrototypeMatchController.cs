@@ -1571,19 +1571,27 @@ namespace TacticForge.Unity3D
             // Do not launch every short pass at a fixed fast minimum: that causes the
             // ball to outrun a receiver who is trying to meet a measured boot contact.
             float distanceBlend = Mathf.InverseLerp(3f, 26f, distance);
-            float desiredArrivalSpeed = Mathf.Lerp(4.6f, 7.4f, distanceBlend);
+            float desiredArrivalSpeed = Mathf.Lerp(3.85f, 7.1f, distanceBlend);
             if (action == PrototypeFootballAction.ThroughPass)
-                desiredArrivalSpeed += 1.20f;
+                desiredArrivalSpeed += 1.35f;
             else if (action == PrototypeFootballAction.SwitchPlay)
-                desiredArrivalSpeed += 0.75f;
+                desiredArrivalSpeed += 0.70f;
             else if (action == PrototypeFootballAction.Cutback)
-                desiredArrivalSpeed += 0.25f;
+                desiredArrivalSpeed += 0.10f;
 
-            desiredArrivalSpeed += Mathf.Lerp(0f, 0.55f, pressureUrgency);
-            desiredArrivalSpeed += Mathf.Lerp(-0.10f, 0.35f, passerQuality);
-            desiredArrivalSpeed -= Mathf.Lerp(0.15f, 0.50f, receiverControl);
-            desiredArrivalSpeed *= Mathf.Lerp(0.94f, 1f, strikeQuality);
-            return Mathf.Clamp(desiredArrivalSpeed, 4.2f, 9.6f);
+            desiredArrivalSpeed += Mathf.Lerp(0f, 0.50f, pressureUrgency);
+            desiredArrivalSpeed += Mathf.Lerp(-0.15f, 0.30f, passerQuality);
+            desiredArrivalSpeed -= Mathf.Lerp(0.20f, 0.65f, receiverControl);
+            desiredArrivalSpeed *= Mathf.Lerp(0.92f, 1f, strikeQuality);
+
+            // Keep driven through balls decisive while ordinary short passes arrive
+            // softly enough for a controlled first touch, especially for technical receivers.
+            float minimumArrivalSpeed = action == PrototypeFootballAction.ThroughPass
+                ? 4.2f
+                : action == PrototypeFootballAction.SwitchPlay ? 3.5f : 2.9f;
+            float maximumArrivalSpeed = action == PrototypeFootballAction.ThroughPass
+                ? 9.2f : 8.0f;
+            return Mathf.Clamp(desiredArrivalSpeed, minimumArrivalSpeed, maximumArrivalSpeed);
         }
 
         private Vector3 SolveBallLaunchVelocity(
@@ -11287,16 +11295,47 @@ namespace TacticForge.Unity3D
         }
 
         private Vector3 BuildPassReceiveBallTarget(
-            PrototypeFootballerAgent receiver, Vector3 receiverRootTarget)
+            PrototypeFootballerAgent receiver,
+            Vector3 receiverRootTarget,
+            Vector3 desiredFacing,
+            Vector3 ballStart)
         {
             if (receiver == null)
                 return receiverRootTarget + Vector3.up * BallRadius;
 
-            // Aim at the neutral-stance toe contact calculated from the actual
-            // hip/knee/ankle rig. The player runs to receiverRootTarget; the ball
-            // is delivered to the projected foot surface, not a guessed body offset.
-            Vector3 receiveContact = receiver.GetProjectedGroundReceiveContactPosition(
-                receiverRootTarget, receiver.FacingDirection, receiver.PreferredFoot);
+            // Choose the receiving boot from the actual incoming lane. This keeps
+            // the predicted endpoint aligned with the same side of the body that
+            // should meet the ball, instead of always projecting the preferred foot.
+            Vector3 incomingFrom = ballStart - receiverRootTarget;
+            incomingFrom.y = 0f;
+            if (incomingFrom.sqrMagnitude < 0.001f)
+            {
+                incomingFrom = -desiredFacing;
+                incomingFrom.y = 0f;
+            }
+            if (incomingFrom.sqrMagnitude < 0.001f)
+                incomingFrom = Vector3.forward;
+            incomingFrom.Normalize();
+
+            Vector3 leftContact = receiver.GetProjectedGroundReceiveContactPosition(
+                receiverRootTarget, desiredFacing, PrototypeFootSide.Left);
+            Vector3 rightContact = receiver.GetProjectedGroundReceiveContactPosition(
+                receiverRootTarget, desiredFacing, PrototypeFootSide.Right);
+            Vector3 leftOffset = leftContact - receiverRootTarget;
+            Vector3 rightOffset = rightContact - receiverRootTarget;
+            leftOffset.y = 0f;
+            rightOffset.y = 0f;
+
+            float leftScore = Vector3.Dot(leftOffset, incomingFrom);
+            float rightScore = Vector3.Dot(rightOffset, incomingFrom);
+            const float preferredFootBias = 0.012f;
+            if (receiver.PreferredFoot == PrototypeFootSide.Left)
+                leftScore += preferredFootBias;
+            else
+                rightScore += preferredFootBias;
+
+            Vector3 receiveContact = leftScore >= rightScore
+                ? leftContact : rightContact;
             receiveContact.y = receiverRootTarget.y + BallRadius;
             return receiveContact;
         }
@@ -11632,7 +11671,8 @@ namespace TacticForge.Unity3D
                 ", toe contact error=" + passer.KickContactPositionError.ToString("0.000") +
                 "m, support-foot slip=" + passer.KickSupportFootError.ToString("0.000") + "m.");
 
-            Vector3 endPosition = BuildPassReceiveBallTarget(receiver, receiverTarget);
+            Vector3 endPosition = BuildPassReceiveBallTarget(
+                receiver, receiverTarget, receiverFacing, startPosition);
             Vector3 horizontalPass = endPosition - startPosition;
             horizontalPass.y = 0f;
             float distance = horizontalPass.magnitude;
