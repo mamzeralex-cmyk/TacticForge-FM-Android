@@ -335,3 +335,5 @@ Fix full-roster model validator indentation matcher.
 
 2026-12-27: Reduce tactical AI GC pressure: reuse fixed home/away decision snapshot buffers, make per-player decision context a value type, and skip square roots for non-neighbour player pairs. Preserve player/ball physics and visual quality. Run full preflight and exactly one Unity Android APK build; do not overlap Actions runs.
 2026-12-27: Fix C# 9 compatibility in PrototypeFootballDecisionContext by removing the struct field initializer; SafeDirection already treats the default zero direction as +1. Run all validation and exactly one Unity Android APK build; do not overlap Actions runs.
+
+2026-12-27: Restart controlled verification build for the merged hybrid Humanoid locomotion controller (idle/walk/run/sprint blend tree) with retained procedural ball-contact IK; run all preflight validators and upload exactly one Unity Android APK. One build at a time.
