@@ -14563,16 +14563,21 @@ namespace TacticForge.Unity3D
             bool enteringStance = stance &&
                 (previousPhase < 0f || previousPhase >= LegStanceFraction);
 
+            Vector3 bodyPosition = physicsBody != null
+                ? physicsBody.position : transform.position;
+            float groundHeight = bodyPosition.y + 0.06f;
+            Vector3 baseFootWorld = bodyPosition +
+                visualRoot.TransformVector(stepOffsetLocal);
+            baseFootWorld.y = groundHeight;
+
             if (enteringStance || (stance && !footPlanted))
             {
-                Vector3 contactLocal = new Vector3(0f, -0.62f, 0f) +
-                    stepOffsetLocal;
+                // Plant against the physical pitch plane. Imported Humanoid hip
+                // pivots are nested below pelvis/upper-leg bones and their local
+                // positions are not in visual-root space.
                 footPlantWorld = hasPredictedFootPlant
-                    ? predictedFootPlantWorld
-                    : visualRoot.TransformPoint(hip.localPosition + contactLocal);
-                footPlantWorld.y = physicsBody != null
-                    ? physicsBody.position.y + 0.06f
-                    : transform.position.y + 0.06f;
+                    ? predictedFootPlantWorld : baseFootWorld;
+                footPlantWorld.y = groundHeight;
                 footPlanted = true;
             }
 
@@ -14580,11 +14585,9 @@ namespace TacticForge.Unity3D
             float footPitch = 0f;
             if (stance && footPlanted)
             {
-                // Keep the planted ankle at the same world location while the pelvis
-                // moves over it. InverseTransformPoint converts the lock back into
-                // the visual model's local space, including its screen-space scale.
+                // Keep the planted ankle at one world point while the pelvis moves.
                 ankleTargetLocal =
-                    visualRoot.InverseTransformPoint(footPlantWorld) - hip.localPosition;
+                    WorldPointToLegLocalOffset(hip, footPlantWorld);
                 float stanceProgress = Mathf.Clamp01(phase / LegStanceFraction);
                 float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.18f, stanceProgress);
                 float toeOffBlend = Mathf.SmoothStep(0.68f, 1f, stanceProgress);
@@ -14600,37 +14603,44 @@ namespace TacticForge.Unity3D
                     -stepOffsetLocal, stepOffsetLocal, smoothSwing);
                 float footLiftWorld = Mathf.Lerp(0.045f, 0.19f,
                     Mathf.SmoothStep(0.04f, 1f, normalizedSpeed));
-                float footLiftLocal = Mathf.Sin(swingProgress * Mathf.PI) *
-                    footLiftWorld / Mathf.Max(0.65f, visualScale);
-                ankleTargetLocal = new Vector3(0f, -0.62f, 0f) +
-                    swingOffset;
+
+                Vector3 swingFootWorld = bodyPosition +
+                    visualRoot.TransformVector(swingOffset);
                 if (hasPredictedFootPlant)
                 {
-                    Vector3 predictedLocal = visualRoot.InverseTransformPoint(
-                        predictedFootPlantWorld) - hip.localPosition;
-                    ankleTargetLocal = Vector3.Lerp(
-                        ankleTargetLocal, predictedLocal, smoothSwing);
+                    Vector3 predictedWorld = predictedFootPlantWorld;
+                    predictedWorld.y = groundHeight;
+                    swingFootWorld = Vector3.Lerp(
+                        swingFootWorld, predictedWorld, smoothSwing);
                 }
-                ankleTargetLocal += Vector3.up * footLiftLocal;
+                swingFootWorld.y = groundHeight +
+                    Mathf.Sin(swingProgress * Mathf.PI) * footLiftWorld;
+                ankleTargetLocal =
+                    WorldPointToLegLocalOffset(hip, swingFootWorld);
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
                     Mathf.Lerp(8f, 18f, normalizedSpeed);
             }
 
             // Preserve a small left/right corridor in the character's local space.
-            // At high lateral travel this keeps knee chains from crossing through
-            // the pelvis while still allowing natural side-steps.
+            // Read the hip's root-space side even when it is nested inside a Humanoid.
             if (!(stance && footPlanted))
             {
                 float sideClearanceLocal = 0.045f / Mathf.Max(0.65f, visualScale);
-                if (hip.localPosition.x < 0f)
+                float hipSideInVisualRoot = visualRoot.InverseTransformPoint(
+                    hip.position).x;
+                if (hipSideInVisualRoot < 0f)
                 {
-                    float maximumLeftFootOffset = -sideClearanceLocal - hip.localPosition.x;
-                    ankleTargetLocal.x = Mathf.Min(ankleTargetLocal.x, maximumLeftFootOffset);
+                    float maximumLeftFootOffset =
+                        -sideClearanceLocal - hipSideInVisualRoot;
+                    ankleTargetLocal.x = Mathf.Min(
+                        ankleTargetLocal.x, maximumLeftFootOffset);
                 }
                 else
                 {
-                    float minimumRightFootOffset = sideClearanceLocal - hip.localPosition.x;
-                    ankleTargetLocal.x = Mathf.Max(ankleTargetLocal.x, minimumRightFootOffset);
+                    float minimumRightFootOffset =
+                        sideClearanceLocal - hipSideInVisualRoot;
+                    ankleTargetLocal.x = Mathf.Max(
+                        ankleTargetLocal.x, minimumRightFootOffset);
                 }
             }
 
@@ -15564,73 +15574,103 @@ namespace TacticForge.Unity3D
             kickSupportFootWorld = Vector3.MoveTowards(
                 currentSupportPlant, desiredSupportPlant, 0.12f * visualScale);
 
+            PrototypeFootSide supportFoot = activeKickFoot == PrototypeFootSide.Left
+                ? PrototypeFootSide.Right : PrototypeFootSide.Left;
             Vector3 supportTargetLocal =
-                visualRoot.InverseTransformPoint(kickSupportFootWorld) -
-                supportHip.localPosition;
+                WorldPointToLegLocalOffset(supportHip, kickSupportFootWorld);
+            float maximumSupportReach =
+                GetLegMaximumReachLocal(supportFoot) - 0.015f;
             float supportReach = supportTargetLocal.magnitude;
-            if (supportReach > KickMaximumLegReach)
+            if (supportReach > maximumSupportReach)
             {
                 // Keep the IK target and the measured final plant point identical.
                 supportTargetLocal =
-                    supportTargetLocal.normalized * KickMaximumLegReach;
-                kickSupportFootWorld = visualRoot.TransformPoint(
-                    supportHip.localPosition + supportTargetLocal);
+                    supportTargetLocal.normalized * maximumSupportReach;
+                kickSupportFootWorld =
+                    LegLocalOffsetToWorldPoint(supportHip, supportTargetLocal);
             }
         }
 
         private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
             Vector3 targetLocal, float footPitch, float footRoll = 0f)
         {
-            float rawDistance = targetLocal.magnitude;
+            if (visualRoot == null || hip == null || knee == null || ankle == null)
+                return;
+
+            // targetLocal is a visual-root-space vector measured from the real hip
+            // joint. TransformVector includes root scale and matches world bone lengths.
+            Vector3 requestedOffsetWorld = visualRoot.TransformVector(targetLocal);
+            float rawDistance = requestedOffsetWorld.magnitude;
             if (rawDistance < 0.0001f)
                 return;
 
-            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.015f;
-            float maximumReach = UpperLegLength + LowerLegLength - 0.015f;
-            float distance = Mathf.Clamp(rawDistance, minimumReach, maximumReach);
-            Vector3 target = targetLocal * (distance / rawDistance);
-            Vector3 targetDirection = target / distance;
+            // Imported Humanoid limbs do not necessarily match the synthetic rig's
+            // 0.34m/0.37m lengths. Measure the live hip-knee-ankle chain instead.
+            float upperLength = Vector3.Distance(hip.position, knee.position);
+            float lowerLength = Vector3.Distance(knee.position, ankle.position);
+            if (upperLength < 0.02f || lowerLength < 0.02f)
+                return;
 
-            // Keep the knee's bend plane aligned with the footballer's own facing.
-            // A world-fixed +Z hint makes knees bend the wrong way after 90-180 degree
-            // turns; using the visual root axes keeps the leg anatomical in every lane.
-            Vector3 kneeForward = visualRoot != null
-                ? visualRoot.InverseTransformDirection(visualRoot.forward)
-                : Vector3.forward;
-            Vector3 kneeRight = visualRoot != null
-                ? visualRoot.InverseTransformDirection(visualRoot.right)
-                : Vector3.right;
+            float minimumReach = Mathf.Abs(upperLength - lowerLength) + 0.015f;
+            float maximumReach = upperLength + lowerLength - 0.015f;
+            float distance = Mathf.Clamp(rawDistance, minimumReach, maximumReach);
+            Vector3 targetDirectionWorld = requestedOffsetWorld / rawDistance;
+            Vector3 targetWorld = hip.position + targetDirectionWorld * distance;
+
+            // Resolve the knee on the player's anatomical forward bend plane.
+            // Preserve the current bend side where possible to avoid knee flips
+            // when the foot target crosses the player's body during a hard turn.
             Vector3 bendDirection = Vector3.ProjectOnPlane(
-                kneeForward, targetDirection);
+                visualRoot.forward, targetDirectionWorld);
             if (bendDirection.sqrMagnitude < 0.001f)
-                bendDirection = Vector3.ProjectOnPlane(kneeRight, targetDirection);
+                bendDirection = Vector3.ProjectOnPlane(
+                    visualRoot.right, targetDirectionWorld);
             if (bendDirection.sqrMagnitude < 0.001f)
-                bendDirection = Vector3.ProjectOnPlane(Vector3.up, targetDirection);
+                bendDirection = Vector3.ProjectOnPlane(
+                    Vector3.up, targetDirectionWorld);
             bendDirection.Normalize();
 
-            float along = (UpperLegLength * UpperLegLength -
-                LowerLegLength * LowerLegLength + distance * distance) /
+            Vector3 currentKneeOffset = knee.position - hip.position;
+            Vector3 currentKneeSide = Vector3.ProjectOnPlane(
+                currentKneeOffset - targetDirectionWorld *
+                    Vector3.Dot(currentKneeOffset, targetDirectionWorld),
+                targetDirectionWorld);
+            if (currentKneeSide.sqrMagnitude > 0.0001f &&
+                Vector3.Dot(currentKneeSide, bendDirection) < 0f)
+                bendDirection = -bendDirection;
+
+            float along = (upperLength * upperLength -
+                lowerLength * lowerLength + distance * distance) /
                 (2f * distance);
             float perpendicular = Mathf.Sqrt(Mathf.Max(
-                0f, UpperLegLength * UpperLegLength - along * along));
-            Vector3 kneeVector = targetDirection * along +
-                bendDirection * perpendicular;
+                0f, upperLength * upperLength - along * along));
+            Vector3 desiredKneeWorld = hip.position +
+                targetDirectionWorld * along + bendDirection * perpendicular;
 
-            Quaternion hipRotation = Quaternion.FromToRotation(
-                Vector3.down, kneeVector.normalized);
-            hip.localRotation = hipRotation;
+            // Rotate each nested joint in world space. This avoids applying a
+            // visual-root-local quaternion to a pivot whose parent is a rotated bone.
+            Vector3 currentUpperWorld = knee.position - hip.position;
+            Vector3 desiredUpperWorld = desiredKneeWorld - hip.position;
+            if (currentUpperWorld.sqrMagnitude > 0.0001f &&
+                desiredUpperWorld.sqrMagnitude > 0.0001f)
+            {
+                hip.rotation = Quaternion.FromToRotation(
+                    currentUpperWorld, desiredUpperWorld) * hip.rotation;
+            }
 
-            Vector3 lowerDirectionInParent = (target - kneeVector).normalized;
-            Vector3 lowerDirectionInKnee = Quaternion.Inverse(hipRotation) *
-                lowerDirectionInParent;
-            Quaternion kneeRotation = Quaternion.FromToRotation(
-                Vector3.down, lowerDirectionInKnee);
-            knee.localRotation = kneeRotation;
+            Vector3 currentLowerWorld = ankle.position - knee.position;
+            Vector3 desiredLowerWorld = targetWorld - knee.position;
+            if (currentLowerWorld.sqrMagnitude > 0.0001f &&
+                desiredLowerWorld.sqrMagnitude > 0.0001f)
+            {
+                knee.rotation = Quaternion.FromToRotation(
+                    currentLowerWorld, desiredLowerWorld) * knee.rotation;
+            }
 
-            // Keep the boot approximately level through stance and let the ankle add
-            // only the small toe-off pitch during the swing phase.
-            ankle.localRotation =
-                Quaternion.Inverse(hipRotation * kneeRotation) *
+            PrototypeFootSide foot = hip == leftLegPivot
+                ? PrototypeFootSide.Left : PrototypeFootSide.Right;
+            ankle.rotation = visualRoot.rotation *
+                GetNeutralAnkleLocalRotation(foot) *
                 Quaternion.Euler(footPitch, 0f, footRoll);
         }
 
@@ -15703,14 +15743,12 @@ namespace TacticForge.Unity3D
             predictedDisplacement = Vector3.ClampMagnitude(
                 predictedDisplacement, 0.55f);
 
-            Transform hip = leftFoot ? leftLegPivot : rightLegPivot;
-            Vector3 contactLocal = hip.localPosition +
-                new Vector3(0f, -0.62f, 0f) + stepOffsetLocal;
-            Vector3 predictedFoot = visualRoot.TransformPoint(contactLocal) +
+            Vector3 bodyPosition = physicsBody != null
+                ? physicsBody.position : transform.position;
+            Vector3 predictedFoot = bodyPosition +
+                visualRoot.TransformVector(stepOffsetLocal) +
                 predictedDisplacement;
-            predictedFoot.y = physicsBody != null
-                ? physicsBody.position.y + 0.06f
-                : transform.position.y + 0.06f;
+            predictedFoot.y = bodyPosition.y + 0.06f;
             return predictedFoot;
         }
 
