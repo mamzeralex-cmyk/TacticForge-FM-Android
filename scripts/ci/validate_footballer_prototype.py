@@ -90,12 +90,20 @@ require("upperLength = Vector3.Distance(hip.position, knee.position)" in compact
         "hip.rotation = Quaternion.FromToRotation(" in leg_solver and
         "knee.rotation = Quaternion.FromToRotation(" in leg_solver,
         "two-bone IK measures the actual Humanoid segment lengths and rotates nested joints in world space")
-require("float groundHeight = bodyPosition.y + 0.06f" in gait_update and
+require("HumanoidBootAnkleGroundOffset = 0.122f" in source and
+        "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in source and
+        "float groundHeight = bodyPosition.y + footAnkleGroundOffset;" in gait_update and
         "swingFootWorld.y = groundHeight +" in gait_update and
         "WorldPointToLegLocalOffset(hip, swingFootWorld)" in gait_update and
         "hip.localPosition" not in gait_update and
         "-0.62f" not in gait_update,
-        "running swing and stance feet are targeted from the actual pitch plane instead of the legacy fixed-height synthetic hip offset")
+        "Humanoid ankle target height matches the generated boot sole geometry and swing/stance remain on the actual pitch plane")
+boot_ankle_to_sole = 0.045 + 0.066 + 0.022 * 0.5
+require(abs(boot_ankle_to_sole - 0.122) < 1e-6 and
+        "bootCenter = toeDirection * 0.105f - footUp * 0.045f;" in source and
+        "sole.transform.localPosition = bootCenter - footUp * 0.066f;" in source and
+        "new Vector3(0.148f, 0.022f, 0.305f)" in source,
+        "calculated ankle-to-sole offset is 12.2cm, matching the Humanoid plant target")
 require("GetLegMaximumReachLocal(PrototypeFootSide.Left)" in source and
         "GetLegMaximumReachLocal(PrototypeFootSide.Right)" in source and
         "GetLegMaximumReachLocal(activeDribbleTouchFoot)" in source,
