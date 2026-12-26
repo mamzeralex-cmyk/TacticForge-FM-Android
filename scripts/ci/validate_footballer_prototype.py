@@ -63,4 +63,51 @@ require("download_footballer_prototype.sh" in workflow and
         "CI downloads and validates the model before Unity compilation")
 require(LICENSE.is_file(),
         "the model's CC0 licence and AI-assisted source notice are included")
+
+# 2. Humanoid gait/IK coordinate-space regression checks.
+compact_source = " ".join(source.split())
+gait_update = source.split(
+    "private void UpdateProceduralLeg(", 1
+)[1].split("private void BeginControlledFall(", 1)[0]
+leg_solver = source.split(
+    "private void SolveTwoBoneLeg(", 1
+)[1].split("private void UpdateGaitDistance(", 1)[0]
+receive_projection = source.split(
+    "public Vector3 GetProjectedGroundReceiveContactPosition(", 1
+)[1].split("public PrototypeFootSide SelectReceiveFoot(", 1)[0]
+
+require("CaptureNeutralFootPose();" in source and
+        "leftNeutralAnkleLocalPosition" in source and
+        "rightNeutralAnkleLocalPosition" in source and
+        "GetNeutralAnkleLocalPosition(foot)" in receive_projection,
+        "both rig types cache neutral ankle anchors before gait so nested Humanoid local positions are never added across parent spaces")
+require("WorldPointToLegLocalOffset(" in source and
+        "visualRoot.InverseTransformVector(worldPoint - joint.position)" in compact_source and
+        "WorldPointToLegLocalOffset(hip, footPlantWorld)" in gait_update,
+        "all planted and contact ankle targets are hip-relative vectors in visual-root axes")
+require("upperLength = Vector3.Distance(hip.position, knee.position)" in compact_source and
+        "lowerLength = Vector3.Distance(knee.position, ankle.position)" in compact_source and
+        "hip.rotation = Quaternion.FromToRotation(" in leg_solver and
+        "knee.rotation = Quaternion.FromToRotation(" in leg_solver,
+        "two-bone IK measures the actual Humanoid segment lengths and rotates nested joints in world space")
+require("float groundHeight = bodyPosition.y + 0.06f" in gait_update and
+        "swingFootWorld.y = groundHeight +" in gait_update and
+        "WorldPointToLegLocalOffset(hip, swingFootWorld)" in gait_update and
+        "hip.localPosition" not in gait_update and
+        "-0.62f" not in gait_update,
+        "running swing and stance feet are targeted from the actual pitch plane instead of the legacy fixed-height synthetic hip offset")
+require("GetLegMaximumReachLocal(PrototypeFootSide.Left)" in source and
+        "GetLegMaximumReachLocal(PrototypeFootSide.Right)" in source and
+        "GetLegMaximumReachLocal(activeDribbleTouchFoot)" in source,
+        "left/right kick and dribble contact checks use the measured reach of each player's own rig")
+
+for forbidden in (
+    "visualRoot.InverseTransformPoint(swingAnkle.position) - swingHip.localPosition",
+    "visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) - supportHip.localPosition",
+    "visualRoot.InverseTransformPoint(contactAnkleWorld) - swingHip.localPosition",
+    "visualRoot.TransformPoint(hip.localPosition + contactLocal)",
+):
+    require(forbidden not in compact_source,
+            "legacy mixed-parent IK expression removed: " + forbidden)
+
 print("Footballer prototype preflight passed.")
