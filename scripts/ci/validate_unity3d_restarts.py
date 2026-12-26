@@ -998,10 +998,13 @@ lighting = source.split("private void BuildLighting()", 1)[1].split(
     "private void BuildBroadcastCamera()", 1
 )[0]
 require("directional.shadows = LightShadows.Hard;" in lighting and
-        "QualitySettings.shadowDistance = 265f;" in lighting and
+        "QualitySettings.shadowDistance = MobileShadowDistance;" in lighting and
+        "QualitySettings.shadowResolution = ShadowResolution.Low;" in lighting and
         "QualitySettings.shadowCascades = 0;" in lighting and
+        "MobilePlayerShadowBudget = 6;" in source and
+        "MobileShadowDistance = 95f;" in source and
         "AmbientMode.Trilight" in lighting,
-        "mobile lighting uses one directional light, one low-cost shadow map and ambient gradient")
+        "mobile lighting uses one bounded low-resolution shadow map with a six-player dynamic shadow budget and ambient gradient")
 player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
     "private void BuildAnatomicalFootballerVisual(", 1
 )[0]
@@ -1010,8 +1013,12 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "partName == \"Left Lower Leg\"" in player_lighting and
         "partName == \"Right Lower Leg\"" in player_lighting and
         "shadowCasters != 4" in player_lighting and
+        "renderer.shadowCastingMode =" in player_lighting and
+        "ShadowCastingMode.Off" in player_lighting and
+        "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
+        "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "each footballer casts four primary shadows to control Android render cost")
+        "full Humanoid players use two-bone skinning and a dynamic six-player mobile shadow budget")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
@@ -2505,8 +2512,9 @@ require('"Upper Body Lean Pivot/Head Pivot/Face Details/Left Eye White"' in sour
         '"Upper Body Lean Pivot/Jersey Numbers"' in source and
         '"Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0"' in source and
         "shadowCasters != 4" in source and
-        "anatomicalFootballerModelsBuilt != 22" in source,
-        "all 22 reference-style player visuals validate without changing the four primary shadow casters")
+        "anatomicalFootballerModelsBuilt != 22" in source and
+        "MobilePlayerShadowBudget" in source,
+        "all 22 full-detail player visuals remain while mobile shadows are limited independently")
 require("root.AddComponent<Rigidbody>()" in source and
         "root.AddComponent<CapsuleCollider>()" in source and
         "agent.ConfigurePhysicsBody(playerBody);" in source and
