@@ -1976,7 +1976,7 @@ require("float baseElbowFlex = Mathf.Lerp(11f, 40f, normalizedSpeed);" in visual
 require("float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.12f, stanceProgress);" in leg_method and
         "float toeOffBlend = Mathf.SmoothStep(0.88f, 1f, stanceProgress);" in leg_method and
         "footPitch = heelStrikeBlend * 2.5f - toeOffBlend * 3.5f;" in leg_method and
-        "Mathf.Lerp(5f, 11f, normalizedSpeed)" in leg_method and
+        "Mathf.Lerp(4f, 8f, normalizedSpeed)" in leg_method and
         "bodyPosition.y + footAnkleGroundOffset" in leg_method,
         "Humanoid support stays flat-footed for most of stance, with brief low-angle heel strike/toe-off and modest swing dorsiflexion")
 require("Vector3 currentPosition = transform.position;" in gait_method and
