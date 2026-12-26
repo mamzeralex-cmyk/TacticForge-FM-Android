@@ -16139,6 +16139,55 @@ namespace TacticForge.Unity3D
                 1f);
         }
 
+        private float GetGaitHorizontalReach(
+            Transform hip, Transform knee, Transform ankle, float groundHeight)
+        {
+            if (hip == null || knee == null || ankle == null)
+                return 0f;
+
+            // Measure this player's actual rig in world space. Keep a small reserve
+            // instead of allowing the IK solver to stretch the leg to a straight line.
+            float upperLength = Vector3.Distance(hip.position, knee.position);
+            float lowerLength = Vector3.Distance(knee.position, ankle.position);
+            float maximumReach = upperLength + lowerLength;
+            if (maximumReach <= 0.04f)
+                return 0f;
+
+            float safeReach = maximumReach -
+                Mathf.Max(0.025f, maximumReach * 0.025f);
+            float verticalDistance = Mathf.Abs(hip.position.y - groundHeight);
+            if (safeReach <= verticalDistance + 0.001f)
+                return 0f;
+
+            const float lateralClearance = 0.045f;
+            float horizontalReachSquared = safeReach * safeReach -
+                verticalDistance * verticalDistance -
+                lateralClearance * lateralClearance;
+            return Mathf.Sqrt(Mathf.Max(0f, horizontalReachSquared));
+        }
+
+        private float GetReachLimitedGaitStanceFraction(
+            float desiredFraction, float strideLengthWorld)
+        {
+            if (visualRoot == null || strideLengthWorld <= 0.01f)
+                return desiredFraction;
+
+            float groundHeight = transform.position.y + footAnkleGroundOffset;
+            float leftReach = GetGaitHorizontalReach(
+                leftLegPivot, leftKneePivot, leftAnklePivot, groundHeight);
+            float rightReach = GetGaitHorizontalReach(
+                rightLegPivot, rightKneePivot, rightAnklePivot, groundHeight);
+            float availableReach = Mathf.Min(leftReach, rightReach);
+            if (availableReach <= 0.01f)
+                return Mathf.Min(desiredFraction, 0.12f);
+
+            float reachLimitedFraction = availableReach /
+                Mathf.Max(0.01f, strideLengthWorld);
+            return Mathf.Clamp(
+                Mathf.Min(desiredFraction, reachLimitedFraction),
+                0.12f, desiredFraction);
+        }
+
         private float GetTurnPivotEntrySpeed()
         {
             float turnQuality = Mathf.Clamp01(
@@ -16425,11 +16474,23 @@ namespace TacticForge.Unity3D
             float normalizedSpeed = Mathf.Clamp01(
                 movementVelocity.magnitude / Mathf.Max(0.1f, effectiveMaxSpeed));
 
+            // Stride cadence stays distance-driven, but foot contact duration is
+            // limited by each player's measured hip-knee-ankle reach. A planted
+            // boot must not be dragged farther than the leg can support.
+            float strideBlend = Mathf.SmoothStep(0.04f, 0.96f, normalizedSpeed);
+            float strideLengthWorld = Mathf.Lerp(0.40f, 1.38f, strideBlend) *
+                Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
+            strideLengthWorld = Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
+            float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
+                ? visualRoot.lossyScale.x : 1f);
+
             float targetStanceFraction = Mathf.Lerp(
                 0.62f, 0.44f,
                 Mathf.SmoothStep(0.15f, 0.90f, normalizedSpeed));
+            targetStanceFraction = GetReachLimitedGaitStanceFraction(
+                targetStanceFraction, strideLengthWorld);
             gaitStanceFraction = Mathf.MoveTowards(
-                gaitStanceFraction, targetStanceFraction, deltaTime * 0.85f);
+                gaitStanceFraction, targetStanceFraction, deltaTime * 1.8f);
 
             // High-intensity running gradually consumes stamina. Better endurance
             // reduces the drain and restores the player's speed ceiling late in a match.
@@ -16490,13 +16551,6 @@ namespace TacticForge.Unity3D
             float lateralTravel = Mathf.Clamp(
                 localVelocity.x / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
 
-            // Shorten the stride for walking and lengthen it for sprinting. Pace
-            // gives each player a small individual stride signature without
-            // changing the calibrated on-screen player scale or physics collider.
-            float strideBlend = Mathf.SmoothStep(0.04f, 0.96f, normalizedSpeed);
-            float strideLengthWorld = Mathf.Lerp(0.40f, 1.38f, strideBlend) *
-                Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
-            strideLengthWorld = Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
             UpdateGaitDistance(strideLengthWorld);
             if (turnPivotPending && movementVelocity.magnitude < 0.65f)
             {
@@ -16506,8 +16560,6 @@ namespace TacticForge.Unity3D
                     gaitCycleProgress + deltaTime * 0.42f, 1f);
             }
 
-            float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
-                ? visualRoot.lossyScale.x : 1f);
             float stepLengthLocal = strideLengthWorld / visualScaleForGait;
             float leftPhase = Mathf.Repeat(gaitCycleProgress, 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
@@ -16520,11 +16572,12 @@ namespace TacticForge.Unity3D
             else
                 strideDirectionLocal.Normalize();
 
-            // Build the stride offset in world metres first. Clamp lateral travel
-            // before converting it to the enlarged visual model's local coordinates,
-            // so sideways shuffles cannot make the feet cross each other.
+            // Place touchdown at the same fraction of stride spent in stance.
+            // During stance the pelvis advances by 2 * stride * stanceFraction,
+            // so this keeps the boot equally reachable ahead of and behind the hip.
+            // Clamp lateral travel before converting to visual-root local space.
             Vector3 stepOffsetWorld =
-                strideDirectionLocal * (strideLengthWorld * 0.50f);
+                strideDirectionLocal * (strideLengthWorld * gaitStanceFraction);
             stepOffsetWorld.x = Mathf.Clamp(
                 stepOffsetWorld.x, -0.16f, 0.16f);
             Vector3 stepOffsetLocal = stepOffsetWorld / visualScaleForGait;

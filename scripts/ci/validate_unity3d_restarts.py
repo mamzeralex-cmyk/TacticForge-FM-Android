@@ -1992,6 +1992,35 @@ require("private float gaitStanceFraction = 0.58f;" in agent_source and
 require("Mathf.Lerp(0.085f, 0.245f," in leg_method and
         "Mathf.Lerp(4f, 8f, normalizedSpeed)" in leg_method,
         "high-speed swing clears the pitch without exaggerated knee lift or pointed-toe running")
+
+reach_helpers = agent_source.split(
+    "private float GetGaitHorizontalReach(", 1
+)[1].split("private float GetTurnPivotEntrySpeed()", 1)[0]
+require("Vector3.Distance(hip.position, knee.position)" in reach_helpers and
+        "Vector3.Distance(knee.position, ankle.position)" in reach_helpers and
+        "maximumReach - Mathf.Max(0.025f, maximumReach * 0.025f)" in reach_helpers and
+        "verticalDistance * verticalDistance" in reach_helpers and
+        "GetReachLimitedGaitStanceFraction(" in visual_update and
+        "targetStanceFraction = GetReachLimitedGaitStanceFraction(" in visual_update,
+        "Humanoid stance duration is limited by measured per-player leg reach with a knee-flex reserve")
+require("strideLengthWorld * gaitStanceFraction" in visual_update and
+        "strideLengthWorld * 0.50f" not in visual_update,
+        "touchdown offset balances the player's forward reach against pelvis travel during the planted phase")
+
+def safe_gait_contact_fraction(upper_length, lower_length, hip_height, stride_length):
+    maximum_reach = upper_length + lower_length
+    safe_reach = maximum_reach - max(0.025, maximum_reach * 0.025)
+    horizontal_squared = safe_reach ** 2 - hip_height ** 2 - 0.045 ** 2
+    horizontal_reach = max(0.0, horizontal_squared) ** 0.5
+    return max(0.12, min(0.44, horizontal_reach / stride_length)), horizontal_reach
+
+for stride in (0.40, 0.75, 1.10, 1.38):
+    fraction, reach = safe_gait_contact_fraction(0.52, 0.48, 0.84, stride)
+    touchdown = stride * fraction
+    toe_off = touchdown - 2.0 * stride * fraction
+    assert max(abs(touchdown), abs(toe_off)) <= reach + 1e-6
+    assert 0.12 <= fraction <= 0.44
+
 require("float sideClearanceLocal = 0.045f /" in leg_method and
         "maximumLeftFootOffset" in leg_method and
         "minimumRightFootOffset" in leg_method,
