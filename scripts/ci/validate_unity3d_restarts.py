@@ -1934,7 +1934,7 @@ gait_method = agent_source.split(
 leg_method = agent_source.split(
     "private void UpdateProceduralLeg(", 1
 )[1].split("private void BeginControlledFall(", 1)[0]
-visual_update = agent_source.split("private void Update()", 1)[1]
+visual_update = agent_source.split("private void LateUpdate()", 1)[1]
 require("gaitCycleProgress = Mathf.Repeat(" in gait_method and
         "travelledDistance /" in gait_method and
         "Mathf.Max(0.35f, strideLengthWorld)" in gait_method and
