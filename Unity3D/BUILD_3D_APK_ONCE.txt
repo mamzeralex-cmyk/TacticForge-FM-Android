@@ -334,3 +334,4 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Keep the reach-aware stance regression guard formatting-independent at the source expression boundary; run one superseding controlled Unity Android APK build only, with the concurrency group preventing overlap.
 
 2026-12-27: Reduce tactical AI GC pressure: reuse fixed home/away decision snapshot buffers, make per-player decision context a value type, and skip square roots for non-neighbour player pairs. Preserve player/ball physics and visual quality. Run full preflight and exactly one Unity Android APK build; do not overlap Actions runs.
+2026-12-27: Fix C# 9 compatibility in PrototypeFootballDecisionContext by removing the struct field initializer; SafeDirection already treats the default zero direction as +1. Run all validation and exactly one Unity Android APK build; do not overlap Actions runs.
