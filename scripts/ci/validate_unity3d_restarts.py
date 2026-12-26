@@ -3069,9 +3069,10 @@ require("PrototypeKickStyle.OutsideFootPass" in kick_animation and
         "PrototypeKickStyle.ChipShot" in kick_animation and
         "PrototypeKickStyle.VolleyInstep" in kick_animation,
         "kick animation has separate backswing, ankle roll and follow-through profiles for each technique")
+kick_animation_compact = "".join(kick_animation.split())
 require("kickPeakToeSpeed" in agent_source and
-        "GetKickBallContactPosition(activeKickFoot, activeKickStyle)" in kick_animation and
-        "kickPreviousToeWorldPosition" in kick_animation and
+        "GetKickBallContactPosition(activeKickFoot,activeKickStyle)" in kick_animation_compact and
+        "kickPreviousToeWorldPosition" in kick_animation_compact and
         "public float KickFootContactSpeed" in agent_source,
         "striking-foot speed is sampled from the live IK toe path before physical contact")
 
