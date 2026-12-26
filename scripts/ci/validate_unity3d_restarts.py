@@ -830,7 +830,7 @@ shot_block = source.split(
 )[1].split("private IEnumerator", 1)[0]
 shot_block_compact = "".join(shot_block.split())
 require(shot_block_compact.count(
-            "SelectKickFoot(initialBallPosition,shotStyle)") == 2 and
+            "SelectKickFoot(initialBallPosition,shotStyle)") == 3 and
         "shooter.BeginKick(shotFoot,start,0.82f,0.55f,1.0f,shotStyle)" in shot_block_compact and
         "shooter.ShootingRating/100f*shotStrikeQuality,true,shotStyle)" in shot_block_compact,
         "shot-foot selection, kick animation and predicted trajectory share the context-selected shot technique")
