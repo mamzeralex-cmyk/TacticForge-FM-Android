@@ -1905,8 +1905,10 @@ require("Mathf.Lerp(0.40f, 1.38f, strideBlend)" in visual_update and
         "UpdateGaitDistance(strideLengthWorld);" in visual_update and
         "Mathf.Repeat(gaitCycleProgress, 1f)" in visual_update,
         "walk, jog and sprint use speed- and player-attribute-matched stride lengths")
-require("Mathf.Lerp(0.055f, 0.225f," in leg_method and
-        "Mathf.Lerp(10f, 21f, normalizedSpeed)" in leg_method and
+require("Mathf.Lerp(0.095f, 0.345f," in leg_method and
+        "Mathf.Lerp(12f, 24f, normalizedSpeed)" in leg_method and
+        "hipLateralOffset = bodyRight *" in leg_method and
+        "bodyPosition + hipLateralOffset +" in leg_method and
         "footPlanted" in leg_method and
         "SolveTwoBoneLeg(" in leg_method,
         "foot lift and toe pitch scale with speed while planted-foot IK remains active")
@@ -2035,7 +2037,9 @@ require("hasPredictedFootPlant" in leg_method and
 require("Vector3 leftGaitPlantPrediction = PredictFootPlantWorld(" in visual_update and
         "Vector3 rightGaitPlantPrediction = PredictFootPlantWorld(" in visual_update and
         "normalizedSpeed, leftGaitPlantPrediction, true);" in visual_update and
-        "normalizedSpeed, rightGaitPlantPrediction, true);" in visual_update,
+        "normalizedSpeed, rightGaitPlantPrediction, true);" in visual_update and
+        "Transform hip = leftFoot ? leftLegPivot : rightLegPivot;" in turn_helpers and
+        "bodyPosition + hipLateralOffset +" in turn_helpers,
         "ordinary gait predicts both feet's next ground contacts and blends into the touchdown before stance lock")
 require("Mathf.Abs(requestedTurnAngle) >= 78f" in turn_update and
         "ActivatePlantTurn(" in turn_update and
@@ -2072,9 +2076,9 @@ require("if (kickActive || controlledFallActive || goalkeeperDiveActive)" in tur
 require("Vector3 bendDirection = Vector3.ProjectOnPlane(" in source and
         "visualRoot.forward, targetDirectionWorld" in source and
         "visualRoot.right, targetDirectionWorld" in source and
-        "Vector3 currentKneeSide = Vector3.ProjectOnPlane(" in source and
-        "Vector3.Dot(currentKneeSide, bendDirection)" in source,
-        "knee IK hint is expressed in the same model-local coordinate frame as the ankle target and follows player facing")
+        "almost straight neutral pose" in source and
+        "currentKneeSide" not in source,
+        "knee IK uses a stable facing-relative pole so a nearly straight Humanoid bind pose cannot hide or reverse knee flex")
 
 def predicted_touchdown_offset(speed: float, acceleration: float,
                                contact_time: float, maximum: float = 0.55) -> float:

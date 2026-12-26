@@ -14582,7 +14582,16 @@ namespace TacticForge.Unity3D
             Vector3 bodyPosition = physicsBody != null
                 ? physicsBody.position : transform.position;
             float groundHeight = bodyPosition.y + 0.06f;
-            Vector3 baseFootWorld = bodyPosition +
+            Vector3 hipLateralOffset = hip.position - bodyPosition;
+            hipLateralOffset.y = 0f;
+            Vector3 bodyRight = visualRoot.right;
+            bodyRight.y = 0f;
+            if (bodyRight.sqrMagnitude > 0.001f)
+                bodyRight.Normalize();
+            hipLateralOffset = bodyRight *
+                Vector3.Dot(hipLateralOffset, bodyRight);
+            hipLateralOffset = Vector3.ClampMagnitude(hipLateralOffset, 0.24f);
+            Vector3 baseFootWorld = bodyPosition + hipLateralOffset +
                 visualRoot.TransformVector(stepOffsetLocal);
             baseFootWorld.y = groundHeight;
 
@@ -14617,8 +14626,8 @@ namespace TacticForge.Unity3D
                 float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
                 Vector3 swingOffset = Vector3.Lerp(
                     -stepOffsetLocal, stepOffsetLocal, smoothSwing);
-                float footLiftWorld = Mathf.Lerp(0.055f, 0.225f,
-                    Mathf.SmoothStep(0.025f, 0.94f, normalizedSpeed));
+                float footLiftWorld = Mathf.Lerp(0.095f, 0.345f,
+                    Mathf.SmoothStep(0.02f, 0.72f, normalizedSpeed));
 
                 Vector3 swingFootWorld = bodyPosition +
                     visualRoot.TransformVector(swingOffset);
@@ -14634,7 +14643,7 @@ namespace TacticForge.Unity3D
                 ankleTargetLocal =
                     WorldPointToLegLocalOffset(hip, swingFootWorld);
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
-                    Mathf.Lerp(10f, 21f, normalizedSpeed);
+                    Mathf.Lerp(12f, 24f, normalizedSpeed);
             }
 
             // Preserve a small left/right corridor in the character's local space.
@@ -15635,9 +15644,11 @@ namespace TacticForge.Unity3D
             Vector3 targetDirectionWorld = requestedOffsetWorld / rawDistance;
             Vector3 targetWorld = hip.position + targetDirectionWorld * distance;
 
-            // Resolve the knee on the player's anatomical forward bend plane.
-            // Preserve the current bend side where possible to avoid knee flips
-            // when the foot target crosses the player's body during a hard turn.
+            // Use the player's live facing as a stable knee pole. The imported FBX
+            // can have an almost straight neutral pose, so inheriting its tiny
+            // bind-pose bend can point the knees backward or make them appear locked.
+            // Project the forward pole onto the plane perpendicular to the hip-to-ankle
+            // line; this produces an intentional, visible football knee flex.
             Vector3 bendDirection = Vector3.ProjectOnPlane(
                 visualRoot.forward, targetDirectionWorld);
             if (bendDirection.sqrMagnitude < 0.001f)
@@ -15647,15 +15658,6 @@ namespace TacticForge.Unity3D
                 bendDirection = Vector3.ProjectOnPlane(
                     Vector3.up, targetDirectionWorld);
             bendDirection.Normalize();
-
-            Vector3 currentKneeOffset = knee.position - hip.position;
-            Vector3 currentKneeSide = Vector3.ProjectOnPlane(
-                currentKneeOffset - targetDirectionWorld *
-                    Vector3.Dot(currentKneeOffset, targetDirectionWorld),
-                targetDirectionWorld);
-            if (currentKneeSide.sqrMagnitude > 0.0001f &&
-                Vector3.Dot(currentKneeSide, bendDirection) < 0f)
-                bendDirection = -bendDirection;
 
             float along = (upperLength * upperLength -
                 lowerLength * lowerLength + distance * distance) /
@@ -15763,7 +15765,18 @@ namespace TacticForge.Unity3D
 
             Vector3 bodyPosition = physicsBody != null
                 ? physicsBody.position : transform.position;
-            Vector3 predictedFoot = bodyPosition +
+            Transform hip = leftFoot ? leftLegPivot : rightLegPivot;
+            Vector3 hipLateralOffset = hip != null
+                ? hip.position - bodyPosition : Vector3.zero;
+            hipLateralOffset.y = 0f;
+            Vector3 bodyRight = visualRoot.right;
+            bodyRight.y = 0f;
+            if (bodyRight.sqrMagnitude > 0.001f)
+                bodyRight.Normalize();
+            hipLateralOffset = bodyRight *
+                Vector3.Dot(hipLateralOffset, bodyRight);
+            hipLateralOffset = Vector3.ClampMagnitude(hipLateralOffset, 0.24f);
+            Vector3 predictedFoot = bodyPosition + hipLateralOffset +
                 visualRoot.TransformVector(stepOffsetLocal) +
                 predictedDisplacement;
             predictedFoot.y = bodyPosition.y + 0.06f;
