@@ -2834,7 +2834,7 @@ require("backswingLocal" in dribble_animation and
         "GetKickBallContactPosition(" in dribble_animation and
         "contactError <= DribbleToeContactDistance" in dribble_animation and
         "dribbleTouchLiveBallWorldPosition" in dribble_animation and
-        "DribbleToeContactDistance = 0.085f" in agent_source and
+        "DribbleToeContactDistance = 0.10f" in agent_source and
         "KickToeContactDistance = 0.13f" in agent_source and
         "GetLegMaximumReachLocal(supportFoot) * 0.94f" in dribble_animation and
         "supportLeanSign * 5.2f * supportLoad" in dribble_animation and
