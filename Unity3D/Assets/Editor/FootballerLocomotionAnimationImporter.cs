@@ -124,7 +124,6 @@ namespace TacticForge.Unity3D.Editor
             defaultState.motion = locomotion;
 
             AssetDatabase.SaveAssets();
-            AssetDatabase.ImportAsset(ControllerPath, ImportAssetOptions.ForceUpdate);
 
             Debug.Log("[TF3D][ANIMATION] Humanoid locomotion blend tree created. " +
                 "Idle=" + idle.name + "; Walk=" + walk.name +
