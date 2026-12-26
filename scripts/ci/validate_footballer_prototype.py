@@ -87,6 +87,24 @@ require("importer.isReadable = true;" in importer and
         "sourceMesh.isReadable" in source and
         "sourceMesh.vertices" in source,
         "the imported FBX keeps CPU-readable vertices for runtime kit-region segmentation on Android")
+
+require("Application.targetFrameRate = 30;" in source and
+        "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
+        "skinnedRenderer.updateWhenOffscreen = false;" in source,
+        "mobile match profile caps frame pacing at 30 FPS and uses two-bone skinned rendering")
+require("MobilePlayerShadowBudget = 6;" in source and
+        "MobileShadowDistance = 95f;" in source and
+        "UpdateMobilePlayerShadowBudget();" in source and
+        "renderer.shadowCastingMode = desiredMode;" in source,
+        "only the six active players nearest the ball cast shadows within a 95m mobile shadow range")
+require("QualitySettings.shadowResolution = ShadowResolution.Low;" in source and
+        "QualitySettings.shadowDistance = MobileShadowDistance;" in source and
+        "shadowDistance = 265f" not in source,
+        "mobile shadow map resolution and distance are bounded instead of rendering all full-pitch player shadows")
+require("ballBody.solverIterations = 10;" in source and
+        "ballBody.solverVelocityIterations = 4;" in source and
+        "ballBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;" in source,
+        "mobile rendering optimization preserves the calibrated football physics and CCD")
 require("GetComponentsInChildren<SkinnedMeshRenderer>" in importer and
         "uniqueBones.Count < 15" in importer and
         "PrefabUtility.SaveAsPrefabAsset" in importer,

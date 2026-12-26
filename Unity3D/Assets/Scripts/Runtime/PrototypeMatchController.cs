@@ -213,6 +213,20 @@ namespace TacticForge.Unity3D
         private const int RiggedPlayerShortsSlot = 2;
         private const int RiggedPlayerHairSlot = 3;
         private const int RiggedPlayerKitSlotCount = 4;
+        // Mobile render budget: only the six footballers closest to the live ball
+        // cast the directional shadow. All other skinned meshes remain fully lit.
+        private const int MobilePlayerShadowBudget = 6;
+        private const float MobileShadowBudgetInterval = 0.40f;
+        private const float MobileShadowDistance = 95f;
+        private readonly List<PrototypeFootballerAgent> mobileShadowBudgetPlayers =
+            new List<PrototypeFootballerAgent>(34);
+        private readonly List<SkinnedMeshRenderer> mobileShadowBudgetRenderers =
+            new List<SkinnedMeshRenderer>(34);
+        private readonly int[] mobileShadowTopPlayerIndices =
+            new int[MobilePlayerShadowBudget];
+        private readonly float[] mobileShadowTopPlayerDistances =
+            new float[MobilePlayerShadowBudget];
+        private float nextMobileShadowBudgetUpdate;
         private int anatomicalFootballerModelsBuilt;
         private int riggedBenchFootballerModelsBuilt;
         private Material ballMaterial;
@@ -1216,7 +1230,9 @@ namespace TacticForge.Unity3D
         {
             try
             {
-                Application.targetFrameRate = 60;
+                // A stable 30 FPS mobile target is preferable to an unstable 60 FPS
+                // request when rendering the full 22-player broadcast match.
+                Application.targetFrameRate = 30;
                 QualitySettings.vSyncCount = 0;
                 QualitySettings.shadowDistance = 24f;
                 QualitySettings.shadows = ShadowQuality.Disable;
@@ -1919,6 +1935,7 @@ namespace TacticForge.Unity3D
         private void Update()
         {
             UpdateFarPlayerVisualReadabilityScale();
+            UpdateMobilePlayerShadowBudget();
 
             // Half-time is a short real-time intermission. Unity's scaled gameplay,
             // physics and coroutines stay frozen; only this countdown uses unscaled time.
@@ -3271,6 +3288,14 @@ namespace TacticForge.Unity3D
                 anatomicalFootballerModelsBuilt++;
             ConfigurePlayerVisualLighting(visualRoot.transform);
 
+            SkinnedMeshRenderer mobileShadowRenderer =
+                visualRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (mobileShadowRenderer == null)
+                throw new System.InvalidOperationException(
+                    "A rigged footballer must provide a skinned renderer for mobile shadow budgeting.");
+            mobileShadowBudgetPlayers.Add(agent);
+            mobileShadowBudgetRenderers.Add(mobileShadowRenderer);
+
             return agent;
         }
 
@@ -3297,18 +3322,27 @@ namespace TacticForge.Unity3D
             }
             if (containsSkinnedMesh)
             {
+                if (primarySkinnedRenderer < 0)
+                    throw new System.InvalidOperationException(
+                        "Imported footballer has no valid primary skinned renderer.");
+
                 for (int i = 0; i < renderers.Length; i++)
                 {
                     Renderer renderer = renderers[i];
                     if (renderer == null) continue;
                     renderer.receiveShadows = true;
-                    renderer.shadowCastingMode = i == primarySkinnedRenderer
-                        ? UnityEngine.Rendering.ShadowCastingMode.On
-                        : UnityEngine.Rendering.ShadowCastingMode.Off;
+                    renderer.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+
+                    SkinnedMeshRenderer skinnedRenderer = renderer as SkinnedMeshRenderer;
+                    if (skinnedRenderer != null)
+                    {
+                        // Two influences are sufficient for this broadcast-scale
+                        // model and halve the per-vertex bone transform workload.
+                        skinnedRenderer.quality = SkinQuality.Bone2;
+                        skinnedRenderer.updateWhenOffscreen = false;
+                    }
                 }
-                if (primarySkinnedRenderer < 0)
-                    throw new System.InvalidOperationException(
-                        "Imported footballer has no valid primary skinned renderer.");
                 return;
             }
 
@@ -5255,13 +5289,18 @@ namespace TacticForge.Unity3D
             directional.renderMode = LightRenderMode.ForcePixel;
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
-            // The camera is a long-lens broadcast view far from the pitch.
-            // Keep the shadow map over the play area, but use one low-cost cascade.
+            Debug.Log("[TF3D][PERF] Mobile profile: targetFPS=30, playerSkinning=Bone2, " +
+                "shadowCasters=" + MobilePlayerShadowBudget +
+                ", shadowDistance=" + MobileShadowDistance.ToString("0") + "m.");
+
+            // Long-lens broadcast camera: six nearby player shadows are enough
+            // to ground the action. The previous 265m range rendered shadows for
+            // all 22 high-detail skinned meshes and was a major mobile GPU cost.
             QualitySettings.shadows = ShadowQuality.HardOnly;
-            QualitySettings.shadowResolution = ShadowResolution.Medium;
+            QualitySettings.shadowResolution = ShadowResolution.Low;
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
             QualitySettings.shadowCascades = 0;
-            QualitySettings.shadowDistance = 265f;
+            QualitySettings.shadowDistance = MobileShadowDistance;
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.53f, 0.61f, 0.72f);
@@ -5517,6 +5556,83 @@ namespace TacticForge.Unity3D
                 "px, target=" + targetPlayerHeightPixels.ToString("0") +
                 "px. Far-player visual-only compensation is capped at +40%; " +
                 "Rigidbody and CapsuleCollider dimensions remain unchanged.");
+        }
+
+        private void UpdateMobilePlayerShadowBudget()
+        {
+            if (ball == null ||
+                Time.unscaledTime < nextMobileShadowBudgetUpdate)
+                return;
+
+            nextMobileShadowBudgetUpdate =
+                Time.unscaledTime + MobileShadowBudgetInterval;
+
+            int playerCount = Mathf.Min(
+                mobileShadowBudgetPlayers.Count,
+                mobileShadowBudgetRenderers.Count);
+            if (playerCount == 0)
+                return;
+
+            Vector3 focus = ballBody != null ? ballBody.position : ball.position;
+            for (int slot = 0; slot < MobilePlayerShadowBudget; slot++)
+            {
+                mobileShadowTopPlayerIndices[slot] = -1;
+                mobileShadowTopPlayerDistances[slot] = float.MaxValue;
+            }
+
+            // Select the nearest six active first-team/substitute players without
+            // sorting or allocating temporary collections.
+            for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
+            {
+                PrototypeFootballerAgent player = mobileShadowBudgetPlayers[playerIndex];
+                SkinnedMeshRenderer renderer = mobileShadowBudgetRenderers[playerIndex];
+                if (player == null || renderer == null ||
+                    !player.gameObject.activeInHierarchy)
+                    continue;
+
+                float distanceSquared =
+                    (player.transform.position - focus).sqrMagnitude;
+                for (int slot = 0; slot < MobilePlayerShadowBudget; slot++)
+                {
+                    if (distanceSquared >= mobileShadowTopPlayerDistances[slot])
+                        continue;
+
+                    for (int shift = MobilePlayerShadowBudget - 1;
+                        shift > slot; shift--)
+                    {
+                        mobileShadowTopPlayerDistances[shift] =
+                            mobileShadowTopPlayerDistances[shift - 1];
+                        mobileShadowTopPlayerIndices[shift] =
+                            mobileShadowTopPlayerIndices[shift - 1];
+                    }
+                    mobileShadowTopPlayerDistances[slot] = distanceSquared;
+                    mobileShadowTopPlayerIndices[slot] = playerIndex;
+                    break;
+                }
+            }
+
+            for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
+            {
+                SkinnedMeshRenderer renderer = mobileShadowBudgetRenderers[playerIndex];
+                if (renderer == null)
+                    continue;
+
+                bool shouldCast = false;
+                for (int slot = 0; slot < MobilePlayerShadowBudget; slot++)
+                {
+                    if (mobileShadowTopPlayerIndices[slot] == playerIndex)
+                    {
+                        shouldCast = true;
+                        break;
+                    }
+                }
+
+                UnityEngine.Rendering.ShadowCastingMode desiredMode = shouldCast
+                    ? UnityEngine.Rendering.ShadowCastingMode.On
+                    : UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (renderer.shadowCastingMode != desiredMode)
+                    renderer.shadowCastingMode = desiredMode;
+            }
         }
 
         private void UpdateFarPlayerVisualReadabilityScale()
