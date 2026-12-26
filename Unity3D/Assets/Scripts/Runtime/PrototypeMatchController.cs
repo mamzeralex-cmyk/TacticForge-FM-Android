@@ -3582,6 +3582,8 @@ namespace TacticForge.Unity3D
             footUp.Normalize();
             Quaternion bootRotation = Quaternion.LookRotation(toeDirection, footUp);
             Vector3 bootCenter = toeDirection * 0.105f - footUp * 0.045f;
+            // Boot sole sits 0.122m below the ankle: 0.045m center drop,
+            // 0.066m sole offset and 0.011m half-thickness.
 
             GameObject boot = MakePrimitive(PrimitiveType.Sphere, side + " Football Boot Upper",
                 Vector3.zero, new Vector3(0.155f, 0.092f, 0.335f),
@@ -12489,6 +12491,9 @@ namespace TacticForge.Unity3D
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
         private Quaternion rightNeutralAnkleLocalRotation = Quaternion.identity;
         private bool neutralFootPoseCaptured;
+        public const float HumanoidBootAnkleGroundOffset = 0.122f;
+        private const float GenericFootAnkleGroundOffset = 0.06f;
+        private float footAnkleGroundOffset = GenericFootAnkleGroundOffset;
         private Vector3 movementVelocity;
         private Vector3 previousMovementVelocity;
         private Vector3 movementIntentDirection;
@@ -13735,8 +13740,8 @@ namespace TacticForge.Unity3D
                 if (!supportAlreadyPlanted)
                 {
                     dribbleTouchSupportFootWorld.y = physicsBody != null
-                        ? physicsBody.position.y + 0.045f
-                        : transform.position.y + 0.045f;
+                        ? physicsBody.position.y + footAnkleGroundOffset
+                        : transform.position.y + footAnkleGroundOffset;
                 }
                 Vector3 supportTargetLocal =
                     WorldPointToLegLocalOffset(
@@ -13875,6 +13880,7 @@ namespace TacticForge.Unity3D
             rightHandPivot = rightHand;
             bodyLeanPivot = upperBody;
             headPivot = head;
+            footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;
             CaptureBodyLeanRestPose();
             CaptureNeutralFootPose();
             if (!HasCompleteMovementRig)
@@ -14581,7 +14587,7 @@ namespace TacticForge.Unity3D
 
             Vector3 bodyPosition = physicsBody != null
                 ? physicsBody.position : transform.position;
-            float groundHeight = bodyPosition.y + 0.06f;
+            float groundHeight = bodyPosition.y + footAnkleGroundOffset;
             Vector3 hipLateralOffset = hip.position - bodyPosition;
             hipLateralOffset.y = 0f;
             Vector3 bodyRight = visualRoot.right;
@@ -14614,9 +14620,12 @@ namespace TacticForge.Unity3D
                 ankleTargetLocal =
                     WorldPointToLegLocalOffset(hip, footPlantWorld);
                 float stanceProgress = Mathf.Clamp01(phase / LegStanceFraction);
-                float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.18f, stanceProgress);
-                float toeOffBlend = Mathf.SmoothStep(0.64f, 1f, stanceProgress);
-                footPitch = heelStrikeBlend * 7f - toeOffBlend * 15f;
+                // Keep the entire sole flat for the main support phase. Heel
+                // strike and toe-off are brief, low-angle transitions rather than
+                // a long pointed-foot pose that makes the player run on tiptoes.
+                float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.12f, stanceProgress);
+                float toeOffBlend = Mathf.SmoothStep(0.88f, 1f, stanceProgress);
+                footPitch = heelStrikeBlend * 2.5f - toeOffBlend * 3.5f;
             }
             else
             {
@@ -14642,8 +14651,10 @@ namespace TacticForge.Unity3D
                     Mathf.Sin(swingProgress * Mathf.PI) * footLiftWorld;
                 ankleTargetLocal =
                     WorldPointToLegLocalOffset(hip, swingFootWorld);
+                // Light dorsiflexion clears the toe without holding the boot
+                // in an exaggerated pointed-foot pose throughout the swing.
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
-                    Mathf.Lerp(12f, 24f, normalizedSpeed);
+                    Mathf.Lerp(5f, 11f, normalizedSpeed);
             }
 
             // Preserve a small left/right corridor in the character's local space.
@@ -15592,8 +15603,8 @@ namespace TacticForge.Unity3D
                 forward * (supportBackOffset * visualScale) +
                 right * (supportSide * supportLateralOffset * visualScale);
             desiredSupportPlant.y = physicsBody != null
-                ? physicsBody.position.y + 0.035f
-                : transform.position.y + 0.035f;
+                ? physicsBody.position.y + footAnkleGroundOffset
+                : transform.position.y + footAnkleGroundOffset;
 
             Vector3 currentSupportPlant = kickSupportFootStartWorld;
             currentSupportPlant.y = desiredSupportPlant.y;
@@ -15779,7 +15790,7 @@ namespace TacticForge.Unity3D
             Vector3 predictedFoot = bodyPosition + hipLateralOffset +
                 visualRoot.TransformVector(stepOffsetLocal) +
                 predictedDisplacement;
-            predictedFoot.y = bodyPosition.y + 0.06f;
+            predictedFoot.y = bodyPosition.y + footAnkleGroundOffset;
             return predictedFoot;
         }
 

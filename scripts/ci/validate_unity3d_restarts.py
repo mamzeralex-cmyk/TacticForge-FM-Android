@@ -1887,6 +1887,15 @@ require("TryMakeAutomaticSubstitutions();" in source and
         source.index("TryMakeAutomaticSubstitutions();", source.index("AwardDisciplinaryCard(\n                offender, straightRed, caution)")),
         "foul discipline is applied before automatic substitutions at the stoppage")
 
+# Generated Humanoid boot sole must meet the pitch when its ankle IK target is at the configured height.
+require("HumanoidBootAnkleGroundOffset = 0.122f" in agent_source and
+        "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in agent_source and
+        "physicsBody.position.y + footAnkleGroundOffset" in agent_source and
+        "transform.position.y + footAnkleGroundOffset" in agent_source and
+        "sole.transform.localPosition = bootCenter - footUp * 0.066f;" in source and
+        "new Vector3(0.148f, 0.022f, 0.305f)" in source,
+        "Humanoid ankle IK height matches the generated boot sole geometry instead of sinking the sole into the pitch")
+
 # 8. Procedural player locomotion: adaptive stride, grounded foot plant, and idle life.
 gait_method = agent_source.split(
     "private void UpdateGaitDistance(float strideLengthWorld)", 1
@@ -1933,10 +1942,12 @@ require("float baseElbowFlex = Mathf.Lerp(11f, 40f, normalizedSpeed);" in visual
         "rightElbowPivot.localRotation" in visual_update and
         "kickElbowFlex" in visual_update,
         "arm swing adds speed-matched elbow flex and stronger kick bracing")
-require("float heelStrikeBlend =" in leg_method and
-        "float toeOffBlend =" in leg_method and
-        "footPitch = heelStrikeBlend * 7f - toeOffBlend * 15f;" in leg_method,
-        "ankle animation separates heel strike, stable support and toe-off")
+require("float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.12f, stanceProgress);" in leg_method and
+        "float toeOffBlend = Mathf.SmoothStep(0.88f, 1f, stanceProgress);" in leg_method and
+        "footPitch = heelStrikeBlend * 2.5f - toeOffBlend * 3.5f;" in leg_method and
+        "Mathf.Lerp(5f, 11f, normalizedSpeed)" in leg_method and
+        "bodyPosition.y + footAnkleGroundOffset" in leg_method,
+        "Humanoid support stays flat-footed for most of stance, with brief low-angle heel strike/toe-off and modest swing dorsiflexion")
 require("float sideClearanceLocal = 0.045f /" in leg_method and
         "maximumLeftFootOffset" in leg_method and
         "minimumRightFootOffset" in leg_method,
