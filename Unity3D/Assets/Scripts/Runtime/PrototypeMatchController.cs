@@ -176,6 +176,12 @@ namespace TacticForge.Unity3D
 
         private readonly List<PrototypeFootballerAgent> homeTeam = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayTeam = new List<PrototypeFootballerAgent>();
+        private static readonly PrototypeDecisionPlayer[] EmptyDecisionPlayers =
+            new PrototypeDecisionPlayer[0];
+        private PrototypeDecisionPlayer[] homeDecisionPlayerBuffer =
+            new PrototypeDecisionPlayer[11];
+        private PrototypeDecisionPlayer[] awayDecisionPlayerBuffer =
+            new PrototypeDecisionPlayer[11];
         private readonly List<PrototypeFootballerAgent> homeBench = new List<PrototypeFootballerAgent>();
         private readonly List<PrototypeFootballerAgent> awayBench = new List<PrototypeFootballerAgent>();
         private readonly HashSet<PrototypeFootballerAgent> permanentlySubstitutedOut =
@@ -8129,17 +8135,44 @@ namespace TacticForge.Unity3D
             List<PrototypeFootballerAgent> team)
         {
             if (team == null || team.Count == 0)
-                return new PrototypeDecisionPlayer[0];
+                return EmptyDecisionPlayers;
 
-            List<PrototypeDecisionPlayer> active =
-                new List<PrototypeDecisionPlayer>(team.Count);
+            bool isHomeTeam = object.ReferenceEquals(team, homeTeam);
+            bool isAwayTeam = object.ReferenceEquals(team, awayTeam);
+            if (!isHomeTeam && !isAwayTeam)
+                throw new System.InvalidOperationException(
+                    "Decision snapshots must come from the active home or away roster.");
+
+            int activeCount = 0;
+            for (int i = 0; i < team.Count; i++)
+            {
+                if (!IsPlayerSentOff(team[i]))
+                    activeCount++;
+            }
+
+            if (activeCount == 0)
+                return EmptyDecisionPlayers;
+
+            PrototypeDecisionPlayer[] buffer = isHomeTeam
+                ? homeDecisionPlayerBuffer : awayDecisionPlayerBuffer;
+            if (buffer == null || buffer.Length != activeCount)
+            {
+                buffer = new PrototypeDecisionPlayer[activeCount];
+                if (isHomeTeam)
+                    homeDecisionPlayerBuffer = buffer;
+                else
+                    awayDecisionPlayerBuffer = buffer;
+            }
+
+            int writeIndex = 0;
             for (int i = 0; i < team.Count; i++)
             {
                 PrototypeFootballerAgent player = team[i];
                 if (!IsPlayerSentOff(player))
-                    active.Add(BuildDecisionPlayer(player));
+                    buffer[writeIndex++] = BuildDecisionPlayer(player);
             }
-            return active.ToArray();
+
+            return buffer;
         }
 
         private PrototypeFootballDecisionContext BuildBallCarrierDecisionContext(
@@ -8542,12 +8575,15 @@ namespace TacticForge.Unity3D
 
                 Vector3 away = playerPosition - other.transform.position;
                 away.y = 0f;
-                float distance = away.magnitude;
                 const float teammateRadius = 1.35f;
-                if (distance > 0.001f && distance < teammateRadius)
+                const float teammateRadiusSquared = teammateRadius * teammateRadius;
+                float distanceSquared = away.sqrMagnitude;
+                if (distanceSquared > 0.000001f &&
+                    distanceSquared < teammateRadiusSquared)
                 {
+                    float distance = Mathf.Sqrt(distanceSquared);
                     float pressure = 1f - distance / teammateRadius;
-                    separation += away / distance * (pressure * 0.80f);
+                    separation += away * (pressure * 0.80f / distance);
                 }
             }
 
@@ -8559,12 +8595,15 @@ namespace TacticForge.Unity3D
 
                 Vector3 away = playerPosition - other.transform.position;
                 away.y = 0f;
-                float distance = away.magnitude;
                 const float opponentRadius = 0.92f;
-                if (distance > 0.001f && distance < opponentRadius)
+                const float opponentRadiusSquared = opponentRadius * opponentRadius;
+                float distanceSquared = away.sqrMagnitude;
+                if (distanceSquared > 0.000001f &&
+                    distanceSquared < opponentRadiusSquared)
                 {
+                    float distance = Mathf.Sqrt(distanceSquared);
                     float pressure = 1f - distance / opponentRadius;
-                    separation += away / distance * (pressure * 0.22f);
+                    separation += away * (pressure * 0.22f / distance);
                 }
             }
 

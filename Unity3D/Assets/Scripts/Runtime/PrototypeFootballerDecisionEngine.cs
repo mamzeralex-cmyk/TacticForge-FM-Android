@@ -156,7 +156,7 @@ namespace TacticForge.Unity3D
     }
 
     [Serializable]
-    public sealed class PrototypeFootballDecisionContext
+    public struct PrototypeFootballDecisionContext
     {
         public PrototypeDecisionPlayer Self;
         public PrototypeDecisionPlayer[] Teammates;
@@ -204,9 +204,9 @@ namespace TacticForge.Unity3D
 
         public static PrototypeFootballDecision Decide(PrototypeFootballDecisionContext context)
         {
-            if (context == null)
+            if (context.Teammates == null || context.Opponents == null)
                 return CreateDecision(PrototypeFootballAction.HoldPosition, -1,
-                    Vector3.zero, 0f, "No decision context");
+                    Vector3.zero, 0f, "Incomplete decision context");
 
             if (context.Self.IsGoalkeeper ||
                 context.Self.Role == PrototypePlayerRole.Goalkeeper)

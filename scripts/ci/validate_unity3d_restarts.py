@@ -3210,4 +3210,31 @@ require("measuredToeSpeed" in kick_animation and
         "footSpeedQuality" in shot_block and
         "footSpeedQuality" in play_pass_section,
         "measured foot acceleration affects both shot and pass quality rather than being decorative telemetry")
+
+# 18. Tactical decision snapshots reuse fixed roster buffers instead of allocating
+# Lists, ToArray copies and one heap context per player every 0.25 seconds.
+decision_buffer_builder = source.split(
+    "private PrototypeDecisionPlayer[] BuildActiveDecisionPlayers(", 1
+)[1].split("private PrototypeFootballDecisionContext BuildBallCarrierDecisionContext(", 1)[0]
+decision_separation = source.split(
+    "private Vector3 CalculateImmediatePlayerSeparation(", 1
+)[1].split("private static int GetDisciplinePlayerKey(", 1)[0]
+require("private static readonly PrototypeDecisionPlayer[] EmptyDecisionPlayers" in source and
+        "homeDecisionPlayerBuffer" in source and
+        "awayDecisionPlayerBuffer" in source and
+        "Array.Resize" not in decision_buffer_builder and
+        "new List<PrototypeDecisionPlayer>" not in decision_buffer_builder and
+        ".ToArray()" not in decision_buffer_builder and
+        "buffer[writeIndex++] = BuildDecisionPlayer(player);" in decision_buffer_builder,
+        "active player snapshots reuse home/away arrays and only replace the buffer when the active roster size changes")
+require("public struct PrototypeFootballDecisionContext" in decision_source and
+        "public sealed class PrototypeFootballDecisionContext" not in decision_source and
+        "if (context.Teammates == null || context.Opponents == null)" in decision_source and
+        "if (context == null)" not in decision_source,
+        "per-player tactical decision contexts are value types and no longer allocate managed objects")
+require("away.sqrMagnitude" in decision_separation and
+        "float distance = away.magnitude;" not in decision_separation and
+        "Mathf.Sqrt(distanceSquared)" in decision_separation,
+        "player separation rejects distant pairs using squared distance before calculating the exact near-contact distance")
+
 print("PASS: technique-specific shot/pass contact, measured boot speed, predictive spin, and context-aware finishing")
