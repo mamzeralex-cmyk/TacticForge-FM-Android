@@ -38,6 +38,10 @@ namespace TacticForge.Unity3D.Editor
             importer.importBlendShapes = true;
             importer.importCameras = false;
             importer.importLights = false;
+            // Runtime kit-region segmentation reads bind-pose vertices and rebuilds
+            // submeshes once per shared source mesh. Read/Write must be enabled or
+            // Unity can expose no CPU vertex array in the Android player.
+            importer.isReadable = true;
             importer.meshCompression = ModelImporterMeshCompression.Off;
             importer.SaveAndReimport();
 
@@ -104,6 +108,10 @@ namespace TacticForge.Unity3D.Editor
                     if (renderer.sharedMesh == null)
                         throw new InvalidOperationException(
                             "Imported skinned renderer has no mesh: " + renderer.name);
+                    if (!renderer.sharedMesh.isReadable)
+                        throw new InvalidOperationException(
+                            "Imported skinned mesh is not CPU-readable; enable ModelImporter Read/Write: " +
+                            renderer.name);
                     vertexCount += renderer.sharedMesh.vertexCount;
                     if (renderer.bones != null)
                     {

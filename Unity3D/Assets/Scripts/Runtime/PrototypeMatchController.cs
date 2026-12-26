@@ -3534,10 +3534,14 @@ namespace TacticForge.Unity3D
                 riggedKitTriangleCountsCache.TryGetValue(sourceMesh, out triangleCounts))
                 return cachedMesh;
 
+            if (!sourceMesh.isReadable)
+                throw new System.InvalidOperationException(
+                    "Imported footballer mesh is not CPU-readable. Set ModelImporter.isReadable = true before generating the player prefab.");
+
             Vector3[] vertices = sourceMesh.vertices;
             if (vertices == null || vertices.Length < 3)
                 throw new System.InvalidOperationException(
-                    "Imported footballer mesh has no usable vertices.");
+                    "Imported footballer mesh returned fewer than three CPU-readable vertices.");
 
             // Convert bind-pose vertices to model-local space. This makes the
             // anatomical thresholds independent of the instance's world position

@@ -82,6 +82,11 @@ require("ModelImporterAnimationType.Human" in importer and
         "ModelImporterAvatarSetup.CreateFromThisModel" in importer and
         "optimizeGameObjects = false" in importer,
         "Unity imports a Humanoid Avatar with accessible skeleton transforms")
+require("importer.isReadable = true;" in importer and
+        "renderer.sharedMesh.isReadable" in importer and
+        "sourceMesh.isReadable" in source and
+        "sourceMesh.vertices" in source,
+        "the imported FBX keeps CPU-readable vertices for runtime kit-region segmentation on Android")
 require("GetComponentsInChildren<SkinnedMeshRenderer>" in importer and
         "uniqueBones.Count < 15" in importer and
         "PrefabUtility.SaveAsPrefabAsset" in importer,
