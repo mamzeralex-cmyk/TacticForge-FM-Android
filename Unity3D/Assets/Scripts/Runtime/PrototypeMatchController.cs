@@ -13088,8 +13088,8 @@ namespace TacticForge.Unity3D
                 PrototypeFootSide.Left, ballWorldPosition, style);
             float rightReach = KickContactTargetReach(
                 PrototypeFootSide.Right, ballWorldPosition, style);
-            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
-            float maximumReach = KickMaximumLegReach - 0.015f;
+            float minimumReach = GetLegMinimumReachLocal(foot);
+            float maximumReach = GetLegMaximumReachLocal(foot) - 0.015f;
             bool leftReachable = leftReach >= minimumReach && leftReach <= maximumReach;
             bool rightReachable = rightReach >= minimumReach && rightReach <= maximumReach;
 
@@ -13190,8 +13190,8 @@ namespace TacticForge.Unity3D
         {
             float reach = KickContactTargetReach(
                 foot, ballWorldPosition, style);
-            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
-            float maximumReach = KickMaximumLegReach - 0.015f;
+            float minimumReach = GetLegMinimumReachLocal(foot);
+            float maximumReach = GetLegMaximumReachLocal(foot) - 0.015f;
             return reach >= minimumReach && reach <= maximumReach;
         }
 
@@ -13239,7 +13239,7 @@ namespace TacticForge.Unity3D
                 contactNormal * KickBallContactRadius - surfaceOffset -
                 Vector3.up * (KickToeVerticalOffset * visualScale);
             Vector3 contactAnkleLocal =
-                visualRoot.InverseTransformPoint(contactAnkleWorld) - hip.localPosition;
+                WorldPointToLegLocalOffset(hip, contactAnkleWorld);
             return contactAnkleLocal.magnitude;
         }
 
@@ -13249,8 +13249,8 @@ namespace TacticForge.Unity3D
         {
             float reach = DribbleContactTargetReach(
                 foot, ballWorldPosition, style);
-            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
-            float maximumReach = KickMaximumLegReach - 0.015f;
+            float minimumReach = GetLegMinimumReachLocal(foot);
+            float maximumReach = GetLegMaximumReachLocal(foot) - 0.015f;
             return reach >= minimumReach && reach <= maximumReach;
         }
 
@@ -13270,8 +13270,8 @@ namespace TacticForge.Unity3D
                 PrototypeFootSide.Left, ballWorldPosition, leftStyle);
             float rightReach = DribbleContactTargetReach(
                 PrototypeFootSide.Right, ballWorldPosition, rightStyle);
-            float minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
-            float maximumReach = KickMaximumLegReach - 0.015f;
+            float minimumReach = GetLegMinimumReachLocal(foot);
+            float maximumReach = GetLegMaximumReachLocal(foot) - 0.015f;
             bool leftReachable = leftReach >= minimumReach && leftReach <= maximumReach;
             bool rightReachable = rightReach >= minimumReach && rightReach <= maximumReach;
 
@@ -13479,11 +13479,10 @@ namespace TacticForge.Unity3D
                 return rootTarget + forward * 0.14f +
                     right * (foot == PrototypeFootSide.Right ? 0.04f : -0.04f);
 
-            // Compose the rig's neutral standing ankle position from its pivot
-            // offsets. Current gait rotations are intentionally excluded: the
-            // pass target must not jump sideways just because one boot is swinging.
-            Vector3 neutralAnkleLocal =
-                hip.localPosition + knee.localPosition + ankle.localPosition;
+            // Imported Humanoid pivots have different parents, so their local
+            // positions cannot be added. Use the neutral ankle point captured in
+            // visual-root space before gait or contact animation begins.
+            Vector3 neutralAnkleLocal = GetNeutralAnkleLocalPosition(foot);
             Vector3 contactSideLocal = foot == PrototypeFootSide.Left
                 ? Vector3.right : Vector3.left;
             Vector3 surfaceOffsetLocal =
@@ -13614,8 +13613,7 @@ namespace TacticForge.Unity3D
                 ? rightAnklePivot : leftAnklePivot;
 
             kickRestSwingAnkleLocal =
-                visualRoot.InverseTransformPoint(swingAnkle.position) -
-                swingHip.localPosition;
+                WorldPointToLegLocalOffset(swingHip, swingAnkle.position);
 
             // Keep the support boot planted during the body-alignment phase.
             // Its beside-the-ball target is calculated only after the torso has
@@ -13700,8 +13698,7 @@ namespace TacticForge.Unity3D
             dribbleTouchFailed = false;
             dribbleTouchAnimationActive = true;
             dribbleTouchRestAnkleLocal =
-                visualRoot.InverseTransformPoint(swingAnkle.position) -
-                swingHip.localPosition;
+                WorldPointToLegLocalOffset(swingHip, swingAnkle.position);
 
             Transform supportHip = foot == PrototypeFootSide.Left
                 ? rightLegPivot : leftLegPivot;
@@ -13726,10 +13723,13 @@ namespace TacticForge.Unity3D
                         : transform.position.y + 0.045f;
                 }
                 Vector3 supportTargetLocal =
-                    visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) -
-                    supportHip.localPosition;
+                    WorldPointToLegLocalOffset(
+                        supportHip, dribbleTouchSupportFootWorld);
+                PrototypeFootSide supportFoot = foot == PrototypeFootSide.Left
+                    ? PrototypeFootSide.Right : PrototypeFootSide.Left;
                 dribbleTouchSupportLocked =
-                    supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f;
+                    supportTargetLocal.magnitude <=
+                    GetLegMaximumReachLocal(supportFoot) * 0.94f;
                 if (dribbleTouchSupportLocked)
                 {
                     if (foot == PrototypeFootSide.Left)
@@ -14363,8 +14363,7 @@ namespace TacticForge.Unity3D
                     contactSurfaceOffset -
                     Vector3.up * (KickToeVerticalOffset * visualScale);
                 Vector3 contactTargetLocal =
-                    visualRoot.InverseTransformPoint(ankleContactWorld) -
-                    swingHip.localPosition;
+                    WorldPointToLegLocalOffset(swingHip, ankleContactWorld);
                 Vector3 restTargetLocal = new Vector3(
                     0f, -0.62f, 0f);
                 float reachBlend = Mathf.SmoothStep(
@@ -14790,8 +14789,7 @@ namespace TacticForge.Unity3D
                 ? leftAnklePivot : rightAnklePivot;
             firstTouchRestAnkleLocal = visualRoot != null &&
                 receiveHip != null && receiveAnkle != null
-                    ? visualRoot.InverseTransformPoint(receiveAnkle.position) -
-                        receiveHip.localPosition
+                    ? WorldPointToLegLocalOffset(receiveHip, receiveAnkle.position)
                     : Vector3.zero;
         }
 
@@ -14839,8 +14837,7 @@ namespace TacticForge.Unity3D
                 Vector3 contactAnkleWorld = contactSurface - surfaceOffset -
                     Vector3.up * (KickToeVerticalOffset * visualScale);
                 Vector3 contactAnkleLocal =
-                    visualRoot.InverseTransformPoint(contactAnkleWorld) -
-                    swingHip.localPosition;
+                    WorldPointToLegLocalOffset(swingHip, contactAnkleWorld);
 
                 float yieldDistance =
                     Mathf.Lerp(0.085f, 0.025f, firstTouchAnimationQuality);
@@ -14866,8 +14863,7 @@ namespace TacticForge.Unity3D
                 Vector3 yieldAnkleWorld = contactAnkleWorld +
                     followThroughDirection * yieldDistance;
                 Vector3 yieldAnkleLocal =
-                    visualRoot.InverseTransformPoint(yieldAnkleWorld) -
-                    swingHip.localPosition;
+                    WorldPointToLegLocalOffset(swingHip, yieldAnkleWorld);
 
                 float approachFraction = Mathf.Clamp(
                     firstTouchAnimationApproachFraction, 0.30f, 0.58f);
@@ -15015,9 +15011,13 @@ namespace TacticForge.Unity3D
             if (dribbleTouchSupportLocked)
             {
                 Vector3 supportTargetLocal =
-                    visualRoot.InverseTransformPoint(dribbleTouchSupportFootWorld) -
-                    supportHip.localPosition;
-                if (supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f &&
+                    WorldPointToLegLocalOffset(
+                        supportHip, dribbleTouchSupportFootWorld);
+                PrototypeFootSide supportFoot =
+                    activeDribbleTouchFoot == PrototypeFootSide.Left
+                        ? PrototypeFootSide.Right : PrototypeFootSide.Left;
+                if (supportTargetLocal.magnitude <=
+                        GetLegMaximumReachLocal(supportFoot) * 0.94f &&
                     progress < 0.92f)
                 {
                     SolveTwoBoneLeg(
@@ -15047,8 +15047,7 @@ namespace TacticForge.Unity3D
                 contactSurfaceOffset -
                 Vector3.up * (KickToeVerticalOffset * scale);
             Vector3 contactAnkleLocal =
-                visualRoot.InverseTransformPoint(contactAnkleWorld) -
-                swingHip.localPosition;
+                WorldPointToLegLocalOffset(swingHip, contactAnkleWorld);
 
             float reach = contactAnkleLocal.magnitude;
             if (reach > KickMaximumLegReach)
@@ -15253,8 +15252,7 @@ namespace TacticForge.Unity3D
                 kickSupportFootStartWorld, kickSupportFootWorld,
                 supportPlantProgress);
             Vector3 supportTargetLocal =
-                visualRoot.InverseTransformPoint(supportPlantWorld) -
-                supportHip.localPosition;
+                WorldPointToLegLocalOffset(supportHip, supportPlantWorld);
             SolveTwoBoneLeg(
                 supportHip, supportKnee, supportAnkle,
                 supportTargetLocal, 0f);
@@ -15268,8 +15266,7 @@ namespace TacticForge.Unity3D
                 contactSurfaceOffset -
                 Vector3.up * (KickToeVerticalOffset * visualScale);
             Vector3 contactAnkleLocal =
-                visualRoot.InverseTransformPoint(contactAnkleWorld) -
-                swingHip.localPosition;
+                WorldPointToLegLocalOffset(swingHip, contactAnkleWorld);
             bool shootingStrikeStyle =
                 activeKickStyle == PrototypeKickStyle.InstepShot ||
                 activeKickStyle == PrototypeKickStyle.FinesseShot ||
