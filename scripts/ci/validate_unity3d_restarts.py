@@ -2627,8 +2627,11 @@ require("dribbleTouchDesiredDirection = touchDirection" in dribble_agent_api and
         "SetFacingDirection(touchDirection)" not in dribble_agent_api and
         face_up_refresh > first_touch_guard and
         face_up_refresh < touch_anchor_refresh and
-        "carrier.SetFacingDirection(SelectDribbleFaceUpDirection(" in dribble_controller,
-        "ball-touch direction never overrides torso facing; face-up heading is refreshed every live carry after the first-touch animation")
+        "carrier.SetFacingDirection(SelectDribbleFaceUpDirection(" in dribble_controller and
+        "Vector3.Cross( Vector3.up, desiredDirection).normalized" in re.sub(r"\\s+", " ", dribble_controller) and
+        "touchLateral * lateralTap" in dribble_controller and
+        "contactLateral * lateralTap" not in dribble_controller,
+        "torso keeps a contextual face-up heading while every dribble impulse, including its lateral component, follows the independent touch lane")
 
 require("GetGaitCycleProgress()" in dribble_ball_point and
         "Mathf.Lerp(0.34f, 0.54f, speedBlend)" in dribble_ball_point and

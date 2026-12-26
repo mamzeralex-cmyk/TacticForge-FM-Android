@@ -5683,7 +5683,6 @@ namespace TacticForge.Unity3D
                         forward = Vector3.forward * (carrier.IsHome ? 1f : -1f);
                     forward.Normalize();
 
-                    Vector3 contactLateral = Vector3.Cross(Vector3.up, forward).normalized;
                     Vector3 desiredDirection = pendingDribbleDirection;
                     desiredDirection.y = 0f;
                     if (desiredDirection.sqrMagnitude < 0.001f)
@@ -5697,6 +5696,11 @@ namespace TacticForge.Unity3D
                             pendingDribblePressure * 0.32f).normalized;
                     }
 
+                    // Keep the chest facing independent from the next ball touch.
+                    // Lateral ball impulse is measured from the selected touch lane,
+                    // not from the defender-facing torso direction.
+                    Vector3 touchLateral = Vector3.Cross(
+                        Vector3.up, desiredDirection).normalized;
                     float contactPlayerSpeed = carrier.CurrentVelocity.magnitude;
                     float pressureTouchScale = Mathf.Lerp(
                         1f, 0.48f, pendingDribblePressure);
@@ -5710,7 +5714,7 @@ namespace TacticForge.Unity3D
                     Vector3 targetVelocity =
                         carrier.CurrentVelocity * 0.92f +
                         desiredDirection * forwardTap +
-                        contactLateral * lateralTap;
+                        touchLateral * lateralTap;
                     float maximumCarrySpeed = Mathf.Clamp(
                         contactPlayerSpeed + Mathf.Lerp(0.55f, 1.05f,
                             pendingDribbleControlQuality) *
