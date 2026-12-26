@@ -1905,8 +1905,8 @@ require("Mathf.Lerp(0.40f, 1.38f, strideBlend)" in visual_update and
         "UpdateGaitDistance(strideLengthWorld);" in visual_update and
         "Mathf.Repeat(gaitCycleProgress, 1f)" in visual_update,
         "walk, jog and sprint use speed- and player-attribute-matched stride lengths")
-require("Mathf.Lerp(0.045f, 0.19f," in leg_method and
-        "Mathf.Lerp(8f, 18f, normalizedSpeed)" in leg_method and
+require("Mathf.Lerp(0.055f, 0.225f," in leg_method and
+        "Mathf.Lerp(10f, 21f, normalizedSpeed)" in leg_method and
         "footPlanted" in leg_method and
         "SolveTwoBoneLeg(" in leg_method,
         "foot lift and toe pitch scale with speed while planted-foot IK remains active")
@@ -1926,14 +1926,14 @@ require("private Transform leftElbowPivot;" in agent_source and
         "playerSkin, leftElbow, 14" in source and
         "playerSkin, rightElbow, 14" in source,
         "anatomical player models have independent animated elbow joints and forearm meshes")
-require("float baseElbowFlex = Mathf.Lerp(9f, 36f, normalizedSpeed);" in visual_update and
+require("float baseElbowFlex = Mathf.Lerp(11f, 40f, normalizedSpeed);" in visual_update and
         "leftElbowPivot.localRotation" in visual_update and
         "rightElbowPivot.localRotation" in visual_update and
         "kickElbowFlex" in visual_update,
         "arm swing adds speed-matched elbow flex and stronger kick bracing")
 require("float heelStrikeBlend =" in leg_method and
         "float toeOffBlend =" in leg_method and
-        "footPitch = heelStrikeBlend * 5f - toeOffBlend * 12f;" in leg_method,
+        "footPitch = heelStrikeBlend * 7f - toeOffBlend * 15f;" in leg_method,
         "ankle animation separates heel strike, stable support and toe-off")
 require("float sideClearanceLocal = 0.045f /" in leg_method and
         "maximumLeftFootOffset" in leg_method and
@@ -1941,8 +1941,10 @@ require("float sideClearanceLocal = 0.045f /" in leg_method and
         "procedural foot targets preserve a left/right corridor during diagonal movement")
 require("float remainingHeadingAngle = visualRoot != null" in visual_update and
         "float turnAnticipation = Mathf.Clamp(" in visual_update and
-        "float bodyDrop = 0.022f * landingCompression" in visual_update and
-        "float pushOffRise = 0.017f * toeOffPush" in visual_update,
+        "float bodyDrop = 0.030f * landingCompression" in visual_update and
+        "float pushOffRise = 0.022f * toeOffPush" in visual_update and
+        "float pelvisSideShift = lateralSupportBalance * 0.022f" in visual_update and
+        "new Vector3(\n                    pelvisSideShift," in visual_update,
         "torso anticipates direction changes and compresses on landing before push-off")
 
 def clamp_foot_to_own_side(hip_x: float, target_x: float, visual_scale: float) -> float:
@@ -2030,6 +2032,11 @@ require("hasPredictedFootPlant" in leg_method and
         "footPlantWorld = hasPredictedFootPlant" in leg_method and
         "turnPivotPending && turnPivotPredictedFootPending" in turn_update,
         "swing leg blends toward its predicted world-space touchdown only after braking preparation")
+require("Vector3 leftGaitPlantPrediction = PredictFootPlantWorld(" in visual_update and
+        "Vector3 rightGaitPlantPrediction = PredictFootPlantWorld(" in visual_update and
+        "normalizedSpeed, leftGaitPlantPrediction, true);" in visual_update and
+        "normalizedSpeed, rightGaitPlantPrediction, true);" in visual_update,
+        "ordinary gait predicts both feet's next ground contacts and blends into the touchdown before stance lock")
 require("Mathf.Abs(requestedTurnAngle) >= 78f" in turn_update and
         "ActivatePlantTurn(" in turn_update and
         "turnPivotPredictedFootWorld = PredictFootPlantWorld(" in turn_update and

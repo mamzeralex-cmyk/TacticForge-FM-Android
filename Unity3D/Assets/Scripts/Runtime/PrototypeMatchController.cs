@@ -14606,8 +14606,8 @@ namespace TacticForge.Unity3D
                     WorldPointToLegLocalOffset(hip, footPlantWorld);
                 float stanceProgress = Mathf.Clamp01(phase / LegStanceFraction);
                 float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.18f, stanceProgress);
-                float toeOffBlend = Mathf.SmoothStep(0.68f, 1f, stanceProgress);
-                footPitch = heelStrikeBlend * 5f - toeOffBlend * 12f;
+                float toeOffBlend = Mathf.SmoothStep(0.64f, 1f, stanceProgress);
+                footPitch = heelStrikeBlend * 7f - toeOffBlend * 15f;
             }
             else
             {
@@ -14617,8 +14617,8 @@ namespace TacticForge.Unity3D
                 float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
                 Vector3 swingOffset = Vector3.Lerp(
                     -stepOffsetLocal, stepOffsetLocal, smoothSwing);
-                float footLiftWorld = Mathf.Lerp(0.045f, 0.19f,
-                    Mathf.SmoothStep(0.04f, 1f, normalizedSpeed));
+                float footLiftWorld = Mathf.Lerp(0.055f, 0.225f,
+                    Mathf.SmoothStep(0.025f, 0.94f, normalizedSpeed));
 
                 Vector3 swingFootWorld = bodyPosition +
                     visualRoot.TransformVector(swingOffset);
@@ -14634,7 +14634,7 @@ namespace TacticForge.Unity3D
                 ankleTargetLocal =
                     WorldPointToLegLocalOffset(hip, swingFootWorld);
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
-                    Mathf.Lerp(8f, 18f, normalizedSpeed);
+                    Mathf.Lerp(10f, 21f, normalizedSpeed);
             }
 
             // Preserve a small left/right corridor in the character's local space.
@@ -16285,24 +16285,29 @@ namespace TacticForge.Unity3D
                 }
                 else
                 {
+                    // Predict each ordinary gait touchdown from current velocity and
+                    // acceleration. The foot eases toward its future ground contact
+                    // throughout swing, then locks to that point through stance.
+                    Vector3 leftGaitPlantPrediction = PredictFootPlantWorld(
+                        true, leftPhase, stepOffsetLocal, strideLengthWorld, deltaTime);
+                    Vector3 rightGaitPlantPrediction = PredictFootPlantWorld(
+                        false, rightPhase, stepOffsetLocal, strideLengthWorld, deltaTime);
+                    if (turnPivotPending && turnPivotPredictedFootPending)
+                    {
+                        if (turnPivotLeftSupport)
+                            leftGaitPlantPrediction = turnPivotPredictedFootWorld;
+                        else
+                            rightGaitPlantPrediction = turnPivotPredictedFootWorld;
+                    }
+
                     UpdateProceduralLeg(leftLegPivot, leftKneePivot, leftAnklePivot,
                         leftPhase, ref leftPreviousFootPhase, ref leftFootPlanted,
                         ref leftFootPlantWorld, stepOffsetLocal, visualScaleForGait,
-                        normalizedSpeed,
-                        turnPivotPending && turnPivotPredictedFootPending &&
-                            turnPivotLeftSupport
-                            ? turnPivotPredictedFootWorld : default(Vector3),
-                        turnPivotPending && turnPivotPredictedFootPending &&
-                            turnPivotLeftSupport);
+                        normalizedSpeed, leftGaitPlantPrediction, true);
                     UpdateProceduralLeg(rightLegPivot, rightKneePivot, rightAnklePivot,
                         rightPhase, ref rightPreviousFootPhase, ref rightFootPlanted,
                         ref rightFootPlantWorld, stepOffsetLocal, visualScaleForGait,
-                        normalizedSpeed,
-                        turnPivotPending && turnPivotPredictedFootPending &&
-                            !turnPivotLeftSupport
-                            ? turnPivotPredictedFootWorld : default(Vector3),
-                        turnPivotPending && turnPivotPredictedFootPending &&
-                            !turnPivotLeftSupport);
+                        normalizedSpeed, rightGaitPlantPrediction, true);
                 }
 
                 if (turnPivotPending && turnPivotPredictedFootPending)
@@ -16378,9 +16383,9 @@ namespace TacticForge.Unity3D
             // Arms are driven by the same distance phase as the feet, not wall-clock time.
             float gaitPhase = leftPhase * Mathf.PI * 2f;
             float stride = Mathf.Sin(gaitPhase);
-            float armAmplitude = 19f * normalizedSpeed;
+            float armAmplitude = 22f * normalizedSpeed;
             float armSwing = stride * armAmplitude * forwardTravel;
-            float lateralSwing = 13f * normalizedSpeed * lateralTravel;
+            float lateralSwing = 15f * normalizedSpeed * lateralTravel;
 
             // Estimate horizontal acceleration in body-local space and lean only the
             // upper torso. A small counter-yaw balances lateral running and sharp cuts.
@@ -16394,8 +16399,8 @@ namespace TacticForge.Unity3D
                 : 0f;
             float turnAnticipation = Mathf.Clamp(remainingHeadingAngle * 0.12f, -9f, 9f);
             float bodyPitch = Mathf.Clamp(
-                accelerationLocal.z * 1.35f + normalizedSpeed * 2.2f, -12f, 14f);
-            float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.55f, -10f, 10f);
+                accelerationLocal.z * 1.55f + normalizedSpeed * 2.8f, -13f, 15f);
+            float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.85f, -12f, 12f);
             float idleBlend = 1f - Mathf.InverseLerp(0.025f, 0.16f, normalizedSpeed);
             float idlePhase = Time.time * 1.65f + ShirtNumber * 0.37f +
                 (IsHome ? 0f : 1.13f);
@@ -16403,7 +16408,7 @@ namespace TacticForge.Unity3D
             float idleBreath = (0.5f + 0.5f * Mathf.Sin(idlePhase)) *
                 0.008f * idleBlend;
             float bodyYaw = Mathf.Clamp(
-                lateralTravel * 4.5f + turnAnticipation, -12f, 12f);
+                lateralTravel * 5.2f + turnAnticipation, -13f, 13f);
             if (bodyLeanPivot != null && !goalkeeperDiveActive &&
                 !kickPoseActive && !controlledFallActive &&
                 !dribbleTouchAnimationActive)
@@ -16425,12 +16430,26 @@ namespace TacticForge.Unity3D
                     bodyPitch, bodyYaw + idleSway * 0.22f, bodyRoll + idleSway);
                 SetBodyLeanLocalRotation(Quaternion.Slerp(
                     bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime)));
+                float leftSupportLoad = leftFootPlanted &&
+                    leftPhase < LegStanceFraction
+                        ? 1f - 0.52f * leftToeOffPush : 0f;
+                float rightSupportLoad = rightFootPlanted &&
+                    rightPhase < LegStanceFraction
+                        ? 1f - 0.52f * rightToeOffPush : 0f;
+                float totalSupportLoad = leftSupportLoad + rightSupportLoad;
+                float lateralSupportBalance = totalSupportLoad > 0.001f
+                    ? (rightSupportLoad - leftSupportLoad) / totalSupportLoad
+                    : 0f;
+                float pelvisSideShift = lateralSupportBalance * 0.022f *
+                    Mathf.Lerp(0.35f, 1f, normalizedSpeed);
                 float bodyBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
-                    0.012f * normalizedSpeed;
-                float bodyDrop = 0.022f * landingCompression * normalizedSpeed;
-                float pushOffRise = 0.017f * toeOffPush * normalizedSpeed;
+                    0.014f * normalizedSpeed;
+                float bodyDrop = 0.030f * landingCompression * normalizedSpeed;
+                float pushOffRise = 0.022f * toeOffPush * normalizedSpeed;
                 SetBodyLeanLocalPosition(new Vector3(
-                    0f, 0.82f + bodyBounce - bodyDrop + pushOffRise + idleBreath, 0f));
+                    pelvisSideShift,
+                    0.82f + bodyBounce - bodyDrop + pushOffRise + idleBreath,
+                    0f));
             }
 
             previousMovementVelocity = movementVelocity;
@@ -16448,7 +16467,7 @@ namespace TacticForge.Unity3D
             float rightArmAngle = Mathf.Lerp(18f, 112f, celebration);
             float idleArmMotion = goalCelebrationActive ? 0f :
                 Mathf.Sin(idlePhase * 0.72f + 0.45f) * 2.2f * idleBlend;
-            float baseElbowFlex = Mathf.Lerp(9f, 36f, normalizedSpeed);
+            float baseElbowFlex = Mathf.Lerp(11f, 40f, normalizedSpeed);
             float leftElbowFlex = baseElbowFlex + Mathf.Max(0f, -armSwing) * 0.24f;
             float rightElbowFlex = baseElbowFlex + Mathf.Max(0f, armSwing) * 0.24f;
             if (leftElbowPivot != null)
