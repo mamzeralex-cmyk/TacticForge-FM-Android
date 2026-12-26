@@ -1,0 +1,4 @@
+# Large CC0 FBX is downloaded by the Unity APK workflow at build time.
+# Keep the working tree clean for GameCI's semantic-version check.
+/Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx
+/Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx.download

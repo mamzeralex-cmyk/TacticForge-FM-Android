@@ -283,3 +283,4 @@ Validator normalization: normalize whitespace in the live IK toe-speed sampling 
 Compiler fix: use a distinct launchFootSpeedQuality local after the contact-quality block to avoid C# CS0136 local-name scope collision. One controlled Android APK build — 2026-12-26.
 
 First high-quality Humanoid footballer prototype: imported rigged model on HOME #10 only; match physics unchanged.
+Build retry: ignore the CI-downloaded FBX binary so GameCI sees a clean Git checkout.

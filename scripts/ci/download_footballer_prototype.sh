@@ -30,4 +30,12 @@ print(f"Verified rigged FBX: {len(data):,} bytes")
 PY
 
 mv "$TMP" "$DEST"
-echo "Footballer source ready at $DEST"
+
+# GameCI derives semantic versions from git status. This build-time binary must
+# remain ignored so the downloaded source does not make the checkout appear dirty.
+if ! git check-ignore -q "$DEST"; then
+  echo "Downloaded FBX is not ignored by git; refusing to enter Unity build." >&2
+  exit 1
+fi
+
+echo "Footballer source ready at $DEST (git-ignored build input)"
