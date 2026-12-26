@@ -829,8 +829,10 @@ shot_block = source.split(
     "private IEnumerator AttemptShot(", 1
 )[1].split("private IEnumerator", 1)[0]
 require(shot_block.count(
-            "SelectKickFoot(initialBallPosition, PrototypeKickStyle.InstepShot)") == 2,
-        "both shot-foot decisions use the instep-shot contact geometry")
+            "SelectKickFoot(\n                initialBallPosition, shotStyle)") == 2 and
+        "shooter.BeginKick(\n                shotFoot, start, 0.82f, 0.55f, 1.0f, shotStyle)" in shot_block and
+        "shooter.ShootingRating / 100f * shotStrikeQuality, true,\n                shotStyle)" in shot_block,
+        "shot-foot selection, kick animation and predicted trajectory share the context-selected shot technique")
 
 def predicted_receiver_lead(speed: float, distance: float, action: str) -> float:
     average_speed = 10.5 if action == "through" else 10.8 if action == "switch" else 8.4
