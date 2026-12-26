@@ -2,3 +2,4 @@
 # Keep the working tree clean for GameCI's semantic-version check.
 /Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx
 /Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx.download
+/Unity3D/Assets/Art/FootballerAnimations/Locomotion/

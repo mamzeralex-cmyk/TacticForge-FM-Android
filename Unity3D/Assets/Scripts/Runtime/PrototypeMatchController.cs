@@ -3497,7 +3497,7 @@ namespace TacticForge.Unity3D
                 isHome ? homeMaterial : awayMaterial,
                 isHome, shirtNumber, numberMaterial);
 
-            animator.enabled = false;
+            agent.ConfigureHybridLocomotion(animator);
 
             Debug.Log("[TF3D][MODEL] Imported Humanoid prototype assembled: " +
                 "SkinnedMeshRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
@@ -12923,6 +12923,10 @@ namespace TacticForge.Unity3D
         private Quaternion bodyLeanRestLocalRotation = Quaternion.identity;
         private bool bodyLeanRestPoseCaptured;
         private Transform visualRoot;
+        private Animator locomotionAnimator;
+        private bool hybridLocomotionEnabled;
+        private static readonly int MoveSpeedParameter =
+            Animator.StringToHash("MoveSpeed");
         private Vector3 leftNeutralAnkleLocalPosition;
         private Vector3 rightNeutralAnkleLocalPosition;
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
@@ -14292,6 +14296,36 @@ namespace TacticForge.Unity3D
             headPivot = head;
             CaptureBodyLeanRestPose();
             CaptureNeutralFootPose();
+        }
+
+        public void ConfigureHybridLocomotion(Animator animator)
+        {
+            locomotionAnimator = animator;
+            hybridLocomotionEnabled = locomotionAnimator != null &&
+                locomotionAnimator.avatar != null &&
+                locomotionAnimator.avatar.isHuman &&
+                locomotionAnimator.runtimeAnimatorController != null;
+
+            turnPivotPending = false;
+            turnPivotPredictedFootPending = false;
+            turnPivotActive = false;
+            turnFacingLock = false;
+            leftFootPlanted = false;
+            rightFootPlanted = false;
+            leftPreviousFootPhase = -1f;
+            rightPreviousFootPhase = -1f;
+
+            if (locomotionAnimator != null)
+            {
+                locomotionAnimator.applyRootMotion = false;
+                locomotionAnimator.enabled = hybridLocomotionEnabled;
+                if (hybridLocomotionEnabled)
+                    locomotionAnimator.SetFloat(MoveSpeedParameter, 0f);
+            }
+
+            Debug.Log("[TF3D][ANIMATION] Hybrid Humanoid locomotion " +
+                (hybridLocomotionEnabled ? "enabled" : "unavailable; procedural fallback retained") +
+                "; Animator root motion remains disabled.");
         }
 
         public void ConfigureHumanoidLimbAnimation(
@@ -16486,7 +16520,9 @@ namespace TacticForge.Unity3D
             movementVelocity.y = 0f;
         }
 
-        private void Update()
+        // Run after Mecanim evaluation. Procedural contact IK below must be the
+        // final writer to leg bones so the boot can still meet the live ball.
+        private void LateUpdate()
         {
             float deltaTime = Time.deltaTime;
             if (deltaTime <= 0f)
@@ -16511,6 +16547,12 @@ namespace TacticForge.Unity3D
             float effectiveMaxSpeed = movementSpeed * Mathf.Lerp(0.76f, 1f, staminaCondition);
             float normalizedSpeed = Mathf.Clamp01(
                 movementVelocity.magnitude / Mathf.Max(0.1f, effectiveMaxSpeed));
+            if (hybridLocomotionEnabled && locomotionAnimator != null &&
+                locomotionAnimator.enabled)
+            {
+                locomotionAnimator.SetFloat(
+                    MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime);
+            }
 
             // Stride cadence stays distance-driven, but foot contact duration is
             // limited by each player's measured hip-knee-ankle reach. A planted
@@ -16767,7 +16809,7 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            if (!kickPoseActive && !controlledFallActive &&
+            if (!hybridLocomotionEnabled && !kickPoseActive && !controlledFallActive &&
                 (normalizedSpeed > 0.035f || turnPivotPending || turnPivotActive) &&
                 !goalkeeperDiveActive)
             {
@@ -16869,7 +16911,7 @@ namespace TacticForge.Unity3D
                     ? Vector3.Distance(rightAnklePivot.position, rightFootPlantWorld) : 0f;
                 supportFootSlip = Mathf.Max(leftFootPlantSlip, rightFootPlantSlip);
             }
-            else if (!kickPoseActive && !controlledFallActive)
+            else if (!hybridLocomotionEnabled && !kickPoseActive && !controlledFallActive)
             {
                 // Return both feet to a stable idle stance instead of freezing a foot
                 // in mid-air when the tactical target is reached.
@@ -16995,22 +17037,25 @@ namespace TacticForge.Unity3D
             float baseElbowFlex = Mathf.Lerp(11f, 40f, normalizedSpeed);
             float leftElbowFlex = baseElbowFlex + Mathf.Max(0f, -armSwing) * 0.24f;
             float rightElbowFlex = baseElbowFlex + Mathf.Max(0f, armSwing) * 0.24f;
-            if (leftElbowPivot != null)
-                leftElbowPivot.localRotation = Quaternion.Slerp(
-                    leftElbowPivot.localRotation,
-                    Quaternion.Euler(-leftElbowFlex, 0f, 0f),
-                    1f - Mathf.Exp(-12f * deltaTime));
-            if (rightElbowPivot != null)
-                rightElbowPivot.localRotation = Quaternion.Slerp(
-                    rightElbowPivot.localRotation,
-                    Quaternion.Euler(-rightElbowFlex, 0f, 0f),
-                    1f - Mathf.Exp(-12f * deltaTime));
-            if (leftArmPivot != null)
-                leftArmPivot.localRotation = Quaternion.Euler(
-                    -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle);
-            if (rightArmPivot != null)
-                rightArmPivot.localRotation = Quaternion.Euler(
-                    armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
+            if (!hybridLocomotionEnabled || goalCelebrationActive)
+            {
+                if (leftElbowPivot != null)
+                    leftElbowPivot.localRotation = Quaternion.Slerp(
+                        leftElbowPivot.localRotation,
+                        Quaternion.Euler(-leftElbowFlex, 0f, 0f),
+                        1f - Mathf.Exp(-12f * deltaTime));
+                if (rightElbowPivot != null)
+                    rightElbowPivot.localRotation = Quaternion.Slerp(
+                        rightElbowPivot.localRotation,
+                        Quaternion.Euler(-rightElbowFlex, 0f, 0f),
+                        1f - Mathf.Exp(-12f * deltaTime));
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Euler(
+                        -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Euler(
+                        armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
+            }
 
             if (dribbleTouchAnimationActive)
             {

@@ -63,6 +63,9 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "Unity could not create a valid Humanoid Avatar from the downloaded FBX.");
 
+            RuntimeAnimatorController locomotionController =
+                FootballerLocomotionAnimationImporter.Prepare(avatar);
+
             GameObject wrapper = new GameObject("FootballerPrototype");
             try
             {
@@ -77,6 +80,7 @@ namespace TacticForge.Unity3D.Editor
                 if (animator == null)
                     animator = instance.AddComponent<Animator>();
                 animator.avatar = avatar;
+                animator.runtimeAnimatorController = locomotionController;
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
