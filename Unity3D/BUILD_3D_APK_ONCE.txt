@@ -319,3 +319,5 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Update remaining regression-test method boundaries and dribble support-phase assertion to the adaptive gaitStanceFraction field. One controlled validation and Android APK build only.
 
 2026-12-27: Make the predicted swing-foot regression formatting-independent by checking the Vector3.Lerp arguments across the wrapped code line. Run one final validation and Unity Android APK build only.
+
+2026-12-27: Make dribble cadence regression formatting-independent; it now verifies the 0.46/0.30s touch interval coefficients directly across wrapped C# lines. Run all validation and one Unity Android APK build only.

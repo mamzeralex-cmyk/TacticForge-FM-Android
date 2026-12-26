@@ -2641,7 +2641,7 @@ require("Mathf.Lerp(1f, 0.76f, pendingDribblePressure)" in dribble_controller an
         "pressured carries use shorter touch spacing, faster foot cycles and a closer control target")
 require("Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_controller and
         "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_controller and
-        "Mathf.Lerp(0.46f, 0.30f, pendingDribbleControlQuality)" in dribble_controller and
+        "0.46f, 0.30f, pendingDribbleControlQuality" in dribble_controller and
         "Mathf.Clamp(touchInterval, 0.22f, 0.58f)" in dribble_controller and
         "Mathf.Lerp(0.80f, 2.15f" in dribble_controller,
         "open-space carries use fewer touches with a longer lead, while pressure shortens cadence and preserves ball speed")
