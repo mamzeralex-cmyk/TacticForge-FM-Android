@@ -49,7 +49,7 @@ namespace TacticForge.Unity3D.Editor
                 importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
                 importer.sourceAvatar = targetAvatar;
                 importer.importAnimation = true;
-                importer.importMaterials = false;
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
                 importer.importCameras = false;
                 importer.importLights = false;
 
