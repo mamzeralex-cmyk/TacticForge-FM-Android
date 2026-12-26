@@ -190,4 +190,40 @@ for forbidden in (
     require(forbidden not in compact_source,
             "legacy mixed-parent IK expression removed: " + forbidden)
 
+ANIMATION_IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerLocomotionAnimationImporter.cs"
+ANIMATION_DOWNLOAD = ROOT / "scripts/ci/download_footballer_locomotion.sh"
+ANIMATION_SOURCE = ROOT / "Unity3D/Assets/Art/FootballerAnimations/Locomotion"
+animation_importer = ANIMATION_IMPORTER.read_text(encoding="utf-8")
+animation_download = ANIMATION_DOWNLOAD.read_text(encoding="utf-8")
+animation_fbxs = list(ANIMATION_SOURCE.glob("*.fbx"))
+require(len(animation_fbxs) >= 4,
+        "verified CC0 locomotion pack extracted at least four FBX clips")
+require("4ecea37e2117a762c8d2be10c7e0f06d9c7c9005af0f9caa64c8ce5d424efb0e" in animation_download and
+        "sha256sum --check" in animation_download,
+        "locomotion source archive is pinned by SHA-256 before extraction")
+require("ModelImporterAvatarSetup.CopyFromOther" in animation_importer and
+        "importer.sourceAvatar = targetAvatar;" in animation_importer and
+        "ModelImporterAnimationType.Human" in animation_importer,
+        "locomotion clips are retargeted to the actual footballer Humanoid Avatar")
+require('FindClip(clips, "idle")' in animation_importer and
+        'FindClip(clips, "walk")' in animation_importer and
+        'FindClip(clips, "run", "sprint")' in animation_importer and
+        'FindClip(clips, "sprint")' in animation_importer and
+        'blendParameter = "MoveSpeed"' in animation_importer,
+        "AnimatorController contains idle/walk/run/sprint speed blending")
+require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
+        "animator.runtimeAnimatorController = locomotionController;" in importer,
+        "generated Humanoid prefab receives the locomotion controller")
+require("ConfigureHybridLocomotion(animator);" in source and
+        "private void LateUpdate()" in source and
+        "MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime" in source and
+        "!hybridLocomotionEnabled && !kickPoseActive" in source,
+        "Mecanim drives base locomotion while contact IK runs after animation evaluation")
+require("if (!hybridLocomotionEnabled || goalCelebrationActive)" in source and
+        "UpdateDribbleTouchAnimation(deltaTime);" in source and
+        "UpdateFirstTouchAnimation(deltaTime);" in source,
+        "Mecanim owns normal arm/leg locomotion while ball-contact IK remains active")
+require("download_footballer_locomotion.sh" in workflow,
+        "Unity build downloads locomotion clips before asset import")
+
 print("Footballer prototype preflight passed.")
