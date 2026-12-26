@@ -36,8 +36,8 @@ require("BuildRiggedFootballerPrototype(" in create_player and
         "BuildAnatomicalFootballerVisual(" not in create_player and
         "if (!buildingBenchRosters && isHome && number == 10)" not in create_player,
         "all active players and reserves instantiate the imported Humanoid instead of the procedural fallback")
-require("if (buildingBenchRosters) riggedBenchFootballerModelsBuilt++;" in create_player and
-        "else anatomicalFootballerModelsBuilt++;" in create_player and
+require("if (buildingBenchRosters)\n                riggedBenchFootballerModelsBuilt++;" in create_player and
+        "else\n                anatomicalFootballerModelsBuilt++;" in create_player and
         "riggedBenchFootballerModelsBuilt != expectedRiggedBenchPlayers" in source and
         "expectedRiggedBenchPlayers = reserveNumbers.Length * 2" in source,
         "the full match XI and all 12 bench players are independently counted and validated")
