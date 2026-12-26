@@ -2821,10 +2821,11 @@ assert all(0.15 <= dribble_touch_interval(q, s, p) <= 0.46
 dribble_touch_controller = source.split(
     "private void UpdatePhysicalDribbleTouches()", 1
 )[1].split("private void ApplyRollingSpin(", 1)[0]
-require("Mathf.Lerp(0.34f, 0.18f, pendingDribbleControlQuality)" in dribble_touch_controller and
-        "Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_touch_controller and
-        "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_touch_controller and
-        "Mathf.Clamp(touchInterval, 0.15f, 0.46f)" in dribble_touch_controller,
+dribble_touch_controller_compact = re.sub(r"\s+", " ", dribble_touch_controller)
+require("Mathf.Lerp(0.34f, 0.18f, pendingDribbleControlQuality)" in dribble_touch_controller_compact and
+        "Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_touch_controller_compact and
+        "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_touch_controller_compact and
+        "Mathf.Clamp(touchInterval, 0.15f, 0.46f)" in dribble_touch_controller_compact,
         "open-space sprint carries use a longer stride interval while pressure shortens the next-touch cadence")
 
 same_foot_selection = source.split(
