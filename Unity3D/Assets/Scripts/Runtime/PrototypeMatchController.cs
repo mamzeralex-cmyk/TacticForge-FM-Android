@@ -1571,26 +1571,26 @@ namespace TacticForge.Unity3D
             // Do not launch every short pass at a fixed fast minimum: that causes the
             // ball to outrun a receiver who is trying to meet a measured boot contact.
             float distanceBlend = Mathf.InverseLerp(3f, 26f, distance);
-            float desiredArrivalSpeed = Mathf.Lerp(3.85f, 7.1f, distanceBlend);
+            float desiredArrivalSpeed = Mathf.Lerp(4.18f, 7.30f, distanceBlend);
             if (action == PrototypeFootballAction.ThroughPass)
-                desiredArrivalSpeed += 1.35f;
+                desiredArrivalSpeed += 1.25f;
             else if (action == PrototypeFootballAction.SwitchPlay)
-                desiredArrivalSpeed += 0.70f;
+                desiredArrivalSpeed += 0.65f;
             else if (action == PrototypeFootballAction.Cutback)
-                desiredArrivalSpeed += 0.10f;
+                desiredArrivalSpeed += 0.05f;
 
             desiredArrivalSpeed += Mathf.Lerp(0f, 0.50f, pressureUrgency);
-            desiredArrivalSpeed += Mathf.Lerp(-0.15f, 0.30f, passerQuality);
-            desiredArrivalSpeed -= Mathf.Lerp(0.20f, 0.65f, receiverControl);
-            desiredArrivalSpeed *= Mathf.Lerp(0.92f, 1f, strikeQuality);
+            desiredArrivalSpeed += Mathf.Lerp(-0.10f, 0.30f, passerQuality);
+            desiredArrivalSpeed -= Mathf.Lerp(0.15f, 0.55f, receiverControl);
+            desiredArrivalSpeed *= Mathf.Lerp(0.94f, 1f, strikeQuality);
 
-            // Keep driven through balls decisive while ordinary short passes arrive
-            // softly enough for a controlled first touch, especially for technical receivers.
+            // Slightly cushion normal passes without draining pace from longer balls.
+            // Pressured receivers and through runs still receive a firmer delivery.
             float minimumArrivalSpeed = action == PrototypeFootballAction.ThroughPass
                 ? 4.2f
-                : action == PrototypeFootballAction.SwitchPlay ? 3.5f : 2.9f;
+                : action == PrototypeFootballAction.SwitchPlay ? 3.5f : 3.3f;
             float maximumArrivalSpeed = action == PrototypeFootballAction.ThroughPass
-                ? 9.2f : 8.0f;
+                ? 9.4f : 8.2f;
             return Mathf.Clamp(desiredArrivalSpeed, minimumArrivalSpeed, maximumArrivalSpeed);
         }
 

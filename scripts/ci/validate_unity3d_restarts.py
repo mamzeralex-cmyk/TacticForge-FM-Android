@@ -392,7 +392,7 @@ require("Mathf.Exp(exponent)" in ground_solver and
 arrival_speed_helper = source.split(
     "private float CalculateGroundPassArrivalSpeed(", 1
 )[1].split("private Vector3 SolveBallLaunchVelocity(", 1)[0]
-require("Mathf.Lerp(3.85f, 7.1f, distanceBlend)" in arrival_speed_helper and
+require("Mathf.Lerp(4.18f, 7.30f, distanceBlend)" in arrival_speed_helper and
         "minimumArrivalSpeed" in arrival_speed_helper and
         "maximumArrivalSpeed" in arrival_speed_helper and
         "PrototypeFootballAction.ThroughPass" in arrival_speed_helper and
@@ -403,19 +403,19 @@ require("Mathf.Lerp(3.85f, 7.1f, distanceBlend)" in arrival_speed_helper and
 def model_ground_pass_arrival(distance, action, passer_quality, receiver_control,
                               pressure_urgency, strike_quality):
     distance_blend = max(0.0, min(1.0, (distance - 3.0) / 23.0))
-    desired = 3.85 + (7.1 - 3.85) * distance_blend
+    desired = 4.18 + (7.30 - 4.18) * distance_blend
     if action == "through":
-        desired += 1.35
+        desired += 1.25
     elif action == "switch":
-        desired += 0.70
+        desired += 0.65
     elif action == "cutback":
-        desired += 0.10
+        desired += 0.05
     desired += 0.50 * pressure_urgency
-    desired += -0.15 + 0.45 * passer_quality
-    desired -= 0.20 + 0.45 * receiver_control
-    desired *= 0.92 + 0.08 * strike_quality
-    minimum = 4.2 if action == "through" else 3.5 if action == "switch" else 2.9
-    maximum = 9.2 if action == "through" else 8.0
+    desired += -0.10 + 0.40 * passer_quality
+    desired -= 0.15 + 0.40 * receiver_control
+    desired *= 0.94 + 0.06 * strike_quality
+    minimum = 4.2 if action == "through" else 3.5 if action == "switch" else 3.3
+    maximum = 9.4 if action == "through" else 8.2
     return min(max(desired, minimum), maximum)
 
 short_controlled = model_ground_pass_arrival(4.0, "pass", 0.75, 0.90, 0.0, 1.0)
@@ -424,7 +424,7 @@ short_under_pressure = model_ground_pass_arrival(4.0, "pass", 0.75, 0.90, 1.0, 1
 long_pass = model_ground_pass_arrival(24.0, "pass", 0.75, 0.70, 0.0, 1.0)
 through_pass = model_ground_pass_arrival(8.0, "through", 0.75, 0.70, 0.0, 1.0)
 normal_pass = model_ground_pass_arrival(8.0, "pass", 0.75, 0.70, 0.0, 1.0)
-assert 2.9 <= short_controlled < short_basic <= 4.2
+assert 3.3 <= short_controlled < short_basic <= 4.4
 assert short_under_pressure > short_controlled
 assert long_pass > short_controlled
 assert through_pass > normal_pass
@@ -602,13 +602,15 @@ def estimated_ground_arrival_speed(distance: float, action: str,
                                    receiver_control: float = 0.60,
                                    strike_quality: float = 0.90) -> float:
     distance_blend = min(1.0, max(0.0, (distance - 3.0) / (26.0 - 3.0)))
-    desired = 4.6 + (7.4 - 4.6) * distance_blend
-    desired += {"through": 1.20, "switch": 0.75, "cutback": 0.25}.get(action, 0.0)
-    desired += 0.55 * pressure_urgency
-    desired += -0.10 + (0.35 + 0.10) * passer_quality
-    desired -= 0.15 + (0.50 - 0.15) * receiver_control
+    desired = 4.18 + (7.30 - 4.18) * distance_blend
+    desired += {"through": 1.25, "switch": 0.65, "cutback": 0.05}.get(action, 0.0)
+    desired += 0.50 * pressure_urgency
+    desired += -0.10 + (0.30 + 0.10) * passer_quality
+    desired -= 0.15 + (0.55 - 0.15) * receiver_control
     desired *= 0.94 + 0.06 * strike_quality
-    return min(9.6, max(4.2, desired))
+    minimum = 4.2 if action == "through" else 3.5 if action == "switch" else 3.3
+    maximum = 9.4 if action == "through" else 8.2
+    return min(maximum, max(minimum, desired))
 
 def estimated_ground_launch_speed(distance: float, arrival_speed: float) -> float:
     drag = 0.5 * 1.225 * 0.038013 * 0.22 / 0.43
@@ -673,7 +675,7 @@ for pass_distance in (3.0, 5.0, 8.0, 15.0, 25.0, 30.0):
 require(estimated_ground_flight_time(10.0,
             estimated_ground_arrival_speed(10.0, "pass")) < 1.80 and
         estimated_ground_flight_time(10.0, 6.0) > 1.45,
-        "ten-metre standard pass is materially quicker than the old low-pace profile")
+        "ten-metre standard pass keeps a controlled arrival pace under the tuned first-touch profile")
 require(estimated_ground_flight_time(30.0,
             estimated_ground_arrival_speed(30.0, "pass")) < 3.40,
         "long standard ground passes retain realistic drag-aware travel time")
@@ -1571,12 +1573,14 @@ require("kickContactPositionError <= KickToeContactDistance" in kick_animation a
 arrival_speed_method = source.split(
     "private float CalculateGroundPassArrivalSpeed(", 1
 )[1].split("private Vector3 SolveBallLaunchVelocity(", 1)[0]
-require("Mathf.Lerp(4.6f, 7.4f, distanceBlend)" in arrival_speed_method and
+require("Mathf.Lerp(4.18f, 7.30f, distanceBlend)" in arrival_speed_method and
         "ThroughPass" in arrival_speed_method and
         "SwitchPlay" in arrival_speed_method and
         "Cutback" in arrival_speed_method and
-        "Mathf.Clamp(desiredArrivalSpeed, 4.2f, 9.6f)" in arrival_speed_method and
-        "receiverControl" in arrival_speed_method,
+        "minimumArrivalSpeed" in arrival_speed_method and
+        "maximumArrivalSpeed" in arrival_speed_method and
+        "receiverControl" in arrival_speed_method and
+        "pressureUrgency" in arrival_speed_method,
         "short ground passes arrive at a controllable pace while through balls retain extra speed")
 require("PrototypeKickStyle.InsideFootPass" in source and
         "PrototypeKickStyle.DrivenInstep" in source and

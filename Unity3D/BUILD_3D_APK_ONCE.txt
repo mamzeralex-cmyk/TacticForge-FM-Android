@@ -262,3 +262,5 @@ Re-run the Unity Android validator/build after updating the early anatomy guard 
 2026-12-26: Tune ordinary ground-pass arrival speed to receiver control and pressure; select the projected receiving boot from the pass incoming lane. Preserve driven through balls, lofted passes, physical first-touch contact, and the recent close-control work. Add source and numeric regression checks. One controlled Unity Android APK build only.
 
 2026-12-26: Update the legacy pass-endpoint regression assertion to verify the selected left/right receiving boot and incoming-lane projection. Gameplay source is unchanged from the pass-control commit. One controlled Unity Android APK build only.
+
+2026-12-26: Moderate the ordinary ground-pass arrival-speed reduction after numeric regression review; keep the short-pass cushion while preserving 10m and 30m travel targets. Update all analytical regression profiles to match runtime values. One controlled Unity Android APK build only.
