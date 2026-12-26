@@ -280,3 +280,4 @@ Point 5 contact alignment fix: after body alignment, reselect the shooting foot 
 Validator normalization: compare shot-style selection, BeginKick and ballistic-solver arguments after removing whitespace so formatting cannot block the contact-style regression test. One controlled Android APK build — 2026-12-26.
 Validator alignment: expect three style-consistent foot selections (initial, weak-foot fallback and final post-alignment) in the shot setup. One controlled Android APK build — 2026-12-26.
 Validator normalization: normalize whitespace in the live IK toe-speed sampling guard so line wrapping does not hide the actual contact-point call. One controlled Android APK build — 2026-12-26.
+Compiler fix: use a distinct launchFootSpeedQuality local after the contact-quality block to avoid C# CS0136 local-name scope collision. One controlled Android APK build — 2026-12-26.

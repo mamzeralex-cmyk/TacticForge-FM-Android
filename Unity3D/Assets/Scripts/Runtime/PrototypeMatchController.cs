@@ -11166,7 +11166,7 @@ namespace TacticForge.Unity3D
             }
             CaptureOffsideSnapshot(shooter.IsHome, shooter);
             float shotDistance = Vector3.Distance(start, target);
-            float footSpeedQuality = Mathf.InverseLerp(
+            float launchFootSpeedQuality = Mathf.InverseLerp(
                 2.2f, 9.0f, shooter.KickFootContactSpeed);
             float stylePowerScale = shotStyle == PrototypeKickStyle.FinesseShot
                 ? 0.88f : shotStyle == PrototypeKickStyle.ChipShot
@@ -11175,7 +11175,7 @@ namespace TacticForge.Unity3D
             float shotPowerSpeed = Mathf.Lerp(19f, 29f, shootingQuality) *
                 Mathf.Lerp(0.92f, 1.06f, composureQuality) *
                 Mathf.Lerp(0.84f, 1f, shotStrikeQuality) *
-                stylePowerScale * Mathf.Lerp(0.86f, 1.08f, footSpeedQuality);
+                stylePowerScale * Mathf.Lerp(0.86f, 1.08f, launchFootSpeedQuality);
             float flightTime = Mathf.Clamp(
                 shotDistance / shotPowerSpeed, 0.28f, 1.20f);
 
