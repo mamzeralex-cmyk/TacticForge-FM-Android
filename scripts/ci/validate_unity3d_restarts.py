@@ -2552,7 +2552,7 @@ require("Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_controller and
         "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_controller and
         "Mathf.Clamp(touchInterval, 0.15f, 0.46f)" in dribble_controller,
         "sprinting in open space extends the touch interval while pressure shortens cadence within bounds")
-require("float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;" in dribble_foot_picker and
+require("float sameFootRecoveryDelay = openSpace ? 0.21f : 0.12f;" in dribble_foot_picker and
         "Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay" in dribble_foot_picker,
         "under pressure a reachable recovery touch is not delayed behind a planted opposite foot")
 require("insideLane > -0.015f" in dribble_style,
@@ -2682,7 +2682,7 @@ require("gaitCycleProgress" in dribble_foot_picker and
         "hasSuccessfulDribbleFoot" in dribble_foot_picker and
         "lastSuccessfulDribbleFoot == PrototypeFootSide.Left" in dribble_foot_picker and
         "if (alternatingFootAvailable)" in dribble_foot_picker and
-        "float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;" in dribble_foot_picker and
+        "float sameFootRecoveryDelay = openSpace ? 0.21f : 0.12f;" in dribble_foot_picker and
         "Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay" in dribble_foot_picker and
         "selectedFoot = lastSuccessfulDribbleFoot;" in dribble_foot_picker,
         "dribble alternates boots when possible but uses a timed same-foot recovery rather than letting the ball escape")
