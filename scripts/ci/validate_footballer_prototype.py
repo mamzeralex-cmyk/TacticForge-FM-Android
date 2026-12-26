@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the single-player imported Humanoid prototype before Unity starts."""
+"""Validate the imported Humanoid model rollout before Unity starts."""
 from pathlib import Path
 import sys
 
@@ -29,11 +29,22 @@ importer = IMPORTER.read_text(encoding="utf-8")
 builder = BUILDER.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
 
-require("!buildingBenchRosters && isHome && number == 10" in source,
-        "only the single HOME #10 showcase player uses the imported model in build one")
-require("BuildAnatomicalFootballerVisual(" in source and
-        "visualRoot.transform, shirt, isHome, number, agent);" in source,
-        "the other 21 active players retain the current tested visual model")
+create_player = source.split(
+    "private PrototypeFootballerAgent CreatePlayer(", 1
+)[1].split("private void ConfigurePlayerVisualLighting(", 1)[0]
+require("BuildRiggedFootballerPrototype(" in create_player and
+        "BuildAnatomicalFootballerVisual(" not in create_player and
+        "if (!buildingBenchRosters && isHome && number == 10)" not in create_player,
+        "all active players and reserves instantiate the imported Humanoid instead of the procedural fallback")
+require("if (buildingBenchRosters) riggedBenchFootballerModelsBuilt++;" in create_player and
+        "else anatomicalFootballerModelsBuilt++;" in create_player and
+        "riggedBenchFootballerModelsBuilt != expectedRiggedBenchPlayers" in source and
+        "expectedRiggedBenchPlayers = reserveNumbers.Length * 2" in source,
+        "the full match XI and all 12 bench players are independently counted and validated")
+require("shirtMaterial.color" in source and
+        "skinToneMaterials[" in source and "hairToneMaterials[" in source and
+        "number, shirt, agent" in create_player,
+        "rigged models retain the correct goalkeeper/team kit colors and deterministic player appearance palettes")
 require("ConfigureHumanoidLimbAnimation(" in source and
         "WrapHumanoidBoneForMotion(" in source,
         "Humanoid bones are connected through the existing match motion pivots")

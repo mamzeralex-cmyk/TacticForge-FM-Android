@@ -1,26 +1,28 @@
-# TacticForge FM footballer prototype asset
+# TacticForge FM footballer model
 
-This folder contains the provenance and licence for the first-build character test.
+This folder contains the provenance and licence for the shared full-roster player model.
 
 The Android CI workflow downloads the **rigged** FBX from Grab3D into this folder:
 `ManBaseCharacterRigged.fbx`.
 
-The source is the 1.80m CC0 Man Base Mesh. The rigged version includes a Humanoid
-skeleton and source walk/run animations. It is intentionally used for one
-showcase player only in build one. The existing runtime movement, dribble,
-first-touch, challenge and kick systems drive the imported skeleton through
-motion pivots; imported walk/run clips are retained as source material but are
-not played over the match controller.
+The model is imported as a Humanoid with its source skeleton and skinning intact.
+The generated prefab is instantiated for all 22 active footballers and all 12
+substitutes. Each instance has its own transform hierarchy and match animation
+pivots, while Unity shares the source mesh and materials rather than copying the
+143,899-vertex mesh for every player.
 
-The neutral T-shirt and shorts are tinted to the active team's colours. Socks and
-boots are added to the existing leg/foot bones. The imported player also receives
-the same tailored match-kit details as the procedural team models: a raised
-collar, sleeve cuffs, club crest, side piping, and front, rear, and shorts numbers.
-These details are generated from shared mesh builders so no extra texture atlas
-or new runtime package is required.
+The match controller drives the imported skeleton directly for running, turning,
+dribbling, first touch, challenges, aerial actions and shooting. Imported source
+walk/run clips are retained as source material but are not played over the match
+controller.
 
-Later builds can replace the neutral base kit with a fully custom football uniform,
-check the model at close camera distance, and prepare lower LODs before rolling the
-model out to all 22 players.
+Team kit tint is selected from the actual team or goalkeeper shirt material.
+Where the source FBX exposes separate skin and hair material slots, deterministic
+player-specific palettes are applied. Each player also receives the appropriate
+socks, boots, boot details, crest, collar, sleeve trim and shirt numbers.
+
+The gameplay Rigidbody, collision capsule, tactical positions and physics remain
+separate from the visual hierarchy. The shared mesh is not duplicated for each
+player, and hidden bench instances remain inactive until a substitution.
 
 Source and licensing details are recorded in [LICENSE.txt](LICENSE.txt).

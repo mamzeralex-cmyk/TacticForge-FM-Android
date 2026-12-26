@@ -8,9 +8,9 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports and validates the CC0 rigged footballer used by the first
-    /// visual-prototype build. CI downloads the FBX; the runtime uses a prefab
-    /// generated here so the large binary does not need to be committed.
+    /// Imports and validates the shared CC0 rigged footballer used by every
+    /// active player and reserve. CI downloads the FBX; the runtime instances a
+    /// generated prefab so the large binary does not need to be committed.
     /// </summary>
     public static class FootballerPrototypeAssetImporter
     {
@@ -156,7 +156,7 @@ namespace TacticForge.Unity3D.Editor
                     ", skinnedRenderers=" + skinned.Length +
                     ", avatar=" + verifiedAnimator.avatar.name +
                     ", prefab=" + PrefabAssetPath +
-                    ". Mesh compression is Off for the single high-quality showcase player.");
+                    ". The shared full-roster mesh retains source detail without duplicating mesh data per player.");
             }
             finally
             {

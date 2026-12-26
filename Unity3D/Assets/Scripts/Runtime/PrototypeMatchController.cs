@@ -203,6 +203,7 @@ namespace TacticForge.Unity3D
         private readonly Dictionary<string, Mesh> footballerMeshCache =
             new Dictionary<string, Mesh>();
         private int anatomicalFootballerModelsBuilt;
+        private int riggedBenchFootballerModelsBuilt;
         private Material ballMaterial;
         private Material darkMaterial;
         private Material standMaterial;
@@ -3119,6 +3120,7 @@ namespace TacticForge.Unity3D
         private void BuildBenchRosters()
         {
             buildingBenchRosters = true;
+            riggedBenchFootballerModelsBuilt = 0;
             int[] reserveNumbers = { 12, 13, 14, 15, 16, 17 };
             for (int i = 0; i < reserveNumbers.Length; i++)
             {
@@ -3139,10 +3141,15 @@ namespace TacticForge.Unity3D
                 awayBench.Add(awayReserve);
             }
             buildingBenchRosters = false;
-            anatomicalFootballerModelsBuilt = 22;
+            int expectedRiggedBenchPlayers = reserveNumbers.Length * 2;
+            if (riggedBenchFootballerModelsBuilt != expectedRiggedBenchPlayers)
+                throw new System.InvalidOperationException(
+                    "Every reserve must use the imported Humanoid model; expected " +
+                    expectedRiggedBenchPlayers + ", built " + riggedBenchFootballerModelsBuilt + ".");
             Debug.Log("[TF3D][SUBS] Bench rosters prepared: HOME " +
                 homeBench.Count + ", AWAY " + awayBench.Count +
-                "; six role-specific reserves per team, five substitutions available.");
+                "; " + riggedBenchFootballerModelsBuilt +
+                " imported Humanoid reserve models, five substitutions available.");
         }
 
         private void BuildTeams()
@@ -3241,24 +3248,16 @@ namespace TacticForge.Unity3D
             visualRoot.transform.localScale = Vector3.one;
             agent.ConfigureVisualRoot(visualRoot.transform);
 
-            // All 22 footballers now use the same anatomical visual system.
-            // Player-specific skin/hair palettes and team materials keep them
-            // distinguishable; physical roots and the legacy animation pivots
-            // remain exactly where gameplay expects them.
-            // First-build model proof: only HOME #10 uses the imported humanoid.
-            // Every other player keeps the existing procedural model until the rig,
-            // movement pivots, and ball-contact integration have been validated.
-            if (!buildingBenchRosters && isHome && number == 10)
-            {
-                BuildRiggedFootballerPrototype(
-                    visualRoot.transform, isHome, number, agent);
-                anatomicalFootballerModelsBuilt++;
-            }
+            // Every active player and every reserve uses the same validated
+            // rigged Humanoid source. The prefab's mesh/material assets are shared,
+            // while every footballer gets an independent skeleton, kit tint, number,
+            // boots, socks and match animation pivots.
+            BuildRiggedFootballerPrototype(
+                visualRoot.transform, isHome, number, shirt, agent);
+            if (buildingBenchRosters)
+                riggedBenchFootballerModelsBuilt++;
             else
-            {
-                BuildAnatomicalFootballerVisual(
-                    visualRoot.transform, shirt, isHome, number, agent);
-            }
+                anatomicalFootballerModelsBuilt++;
             ConfigurePlayerVisualLighting(visualRoot.transform);
 
             return agent;
@@ -3337,7 +3336,7 @@ namespace TacticForge.Unity3D
 
         private void BuildRiggedFootballerPrototype(
             Transform visualRoot, bool isHome, int shirtNumber,
-            PrototypeFootballerAgent agent)
+            Material shirtMaterial, PrototypeFootballerAgent agent)
         {
             GameObject prefab = Resources.Load<GameObject>("TF3D/FootballerPrototype");
             if (prefab == null)
@@ -3424,7 +3423,8 @@ namespace TacticForge.Unity3D
             Material boot = bootMaterials[(shirtNumber + (isHome ? 0 : 1)) % bootMaterials.Length];
             BuildImportedFootballerSockAndBoot(leftLowerLeg, leftFoot, leftToes, sock, boot, "Left");
             BuildImportedFootballerSockAndBoot(rightLowerLeg, rightFoot, rightToes, sock, boot, "Right");
-            ApplyRiggedFootballerKitTint(model.transform, isHome);
+            ApplyRiggedFootballerKitTint(
+                model.transform, isHome, shirtMaterial, shirtNumber);
 
             // Match the imported Humanoid to the club-specific kit details already
             // used by the anatomical team models. The detail pivot sits at the
@@ -3484,14 +3484,27 @@ namespace TacticForge.Unity3D
             return pivot;
         }
 
-        private void ApplyRiggedFootballerKitTint(Transform modelRoot, bool isHome)
+        private void ApplyRiggedFootballerKitTint(
+            Transform modelRoot, bool isHome, Material shirtMaterial, int shirtNumber)
         {
-            Color shirtTint = isHome
-                ? new Color(0.34f, 0.46f, 0.92f, 1f)
-                : new Color(0.98f, 0.22f, 0.20f, 1f);
+            Color shirtTint = shirtMaterial != null
+                ? shirtMaterial.color
+                : (isHome
+                    ? new Color(0.18f, 0.12f, 0.43f, 1f)
+                    : new Color(0.84f, 0.10f, 0.15f, 1f));
+            // Subtle deterministic fabric variation keeps teammates from looking
+            // like exact color copies without weakening the two team palettes.
+            float kitTone = 0.98f + ((shirtNumber * 7 + (isHome ? 3 : 1)) % 5) * 0.01f;
+            shirtTint *= kitTone;
+            shirtTint.a = 1f;
             Color shortsTint = isHome
                 ? new Color(0.11f, 0.15f, 0.42f, 1f)
                 : new Color(0.20f, 0.035f, 0.045f, 1f);
+            int appearanceSeed = shirtNumber * 7 + (isHome ? 1 : 3);
+            Color skinTint = skinToneMaterials[
+                appearanceSeed % skinToneMaterials.Length].color;
+            Color hairTint = hairToneMaterials[
+                (shirtNumber * 3 + (isHome ? 0 : 1)) % hairToneMaterials.Length].color;
             SkinnedMeshRenderer[] renderers =
                 modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             int tintedShirtSlots = 0;
@@ -3510,8 +3523,9 @@ namespace TacticForge.Unity3D
                     if (material == null)
                         continue;
                     string semantic = (renderer.name + " " + material.name).ToLowerInvariant();
-                    if (semantic.Contains("skin") || semantic.Contains("hair") ||
-                        semantic.Contains("eye") || semantic.Contains("mouth"))
+                    bool skinSlot = semantic.Contains("skin");
+                    bool hairSlot = semantic.Contains("hair");
+                    if (semantic.Contains("eye") || semantic.Contains("mouth"))
                         continue;
 
                     bool shirtSlot = semantic.Contains("shirt") || semantic.Contains("jersey") ||
@@ -3527,13 +3541,14 @@ namespace TacticForge.Unity3D
                         shirtSlot = slotHeight >= 0.50f && slotHeight <= 0.84f;
                         shortsSlot = !shirtSlot && slotHeight >= 0.31f && slotHeight < 0.50f;
                     }
-                    if (!shirtSlot && !shortsSlot)
+                    if (!shirtSlot && !shortsSlot && !skinSlot && !hairSlot)
                         continue;
                     if (!material.HasProperty("_BaseColor") && !material.HasProperty("_Color"))
                         continue;
 
                     renderer.GetPropertyBlock(block, m);
-                    Color tint = shirtSlot ? shirtTint : shortsTint;
+                    Color tint = skinSlot ? skinTint :
+                        (hairSlot ? hairTint : (shirtSlot ? shirtTint : shortsTint));
                     if (material.HasProperty("_BaseColor")) block.SetColor("_BaseColor", tint);
                     if (material.HasProperty("_Color")) block.SetColor("_Color", tint);
                     renderer.SetPropertyBlock(block, m);
