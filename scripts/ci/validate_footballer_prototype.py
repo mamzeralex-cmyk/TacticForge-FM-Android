@@ -44,6 +44,10 @@ require("SetBodyLeanLocalPosition(" in source and
 require("BuildImportedFootballerSockAndBoot(" in source and
         "ApplyRiggedFootballerKitTint(" in source,
         "the imported prototype receives football socks, boots and team-kit tint")
+require("Imported Football Kit Detail Pivot" in source and
+        "BuildFootballerKitDetails(" in source and
+        "jerseyNumberHomeMaterial : jerseyNumberAwayMaterial" in source,
+        "the imported Humanoid receives collar, sleeve cuffs, crest, kit piping and front/back/shorts numbers")
 require("ModelImporterAnimationType.Human" in importer and
         "ModelImporterAvatarSetup.CreateFromThisModel" in importer and
         "optimizeGameObjects = false" in importer,
