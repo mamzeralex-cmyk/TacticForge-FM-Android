@@ -1945,13 +1945,13 @@ require("Mathf.Lerp(0.40f, 1.38f, strideBlend)" in visual_update and
         "UpdateGaitDistance(strideLengthWorld);" in visual_update and
         "Mathf.Repeat(gaitCycleProgress, 1f)" in visual_update,
         "walk, jog and sprint use speed- and player-attribute-matched stride lengths")
-require("Mathf.Lerp(0.095f, 0.345f," in leg_method and
+require("Mathf.Lerp(0.085f, 0.245f," in leg_method and
         "Mathf.Lerp(4f, 8f, normalizedSpeed)" in leg_method and
         "hipLateralOffset = bodyRight *" in leg_method and
-        "bodyPosition + hipLateralOffset +" in leg_method and
+        "footPlantWorld = ankle.position;" in leg_method and
         "footPlanted" in leg_method and
         "SolveTwoBoneLeg(" in leg_method,
-        "foot lift and toe pitch scale with speed while planted-foot IK remains active")
+        "moderate swing lift, dorsiflexion and continuous planted-foot IK use the rendered foot pose")
 require("float idleBlend =" in visual_update and
         "float idleBreath =" in visual_update and
         "float idleSway =" in visual_update and

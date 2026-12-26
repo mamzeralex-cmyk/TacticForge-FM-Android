@@ -311,3 +311,5 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Align the locomotion regression test with the reduced 4-8 degree swing dorsiflexion introduced in the previous commit. Remove the obsolete unused base-foot calculation after switching stance capture to the rendered ankle position. Run all validation and exactly one Unity Android APK build; do not overlap Actions runs.
 
 2026-12-27: Update remaining locomotion regression assertion to expect the actual 4-8 degree dorsiflexion and reduced swing-clearance profile. Run all validation and one Unity Android APK build only.
+
+2026-12-27: Align the remaining locomotion test with rendered-pose touchdown capture and the updated 0.085-0.245m swing lift. Run all validation and one Unity Android APK build only.
