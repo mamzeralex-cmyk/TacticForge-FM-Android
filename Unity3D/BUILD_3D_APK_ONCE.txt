@@ -325,3 +325,5 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Update the last dribble regression expectation to the measured-contact correction cap of 0.80-2.15m/s. Run full validation and one Unity Android APK build only.
 
 2026-12-27: Align the final dribble-animation regression assertion with the current 0.10m physical toe-contact tolerance. Run full validation and one Unity Android APK build only.
+
+2026-12-27: Update the quantitative dribble cadence model and regression limits to the current measured interval (0.46-0.30s, sprint multiplier 1.28, pressure multiplier 0.68, clamp 0.22-0.58s). One complete validation and Android APK build only.

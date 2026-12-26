@@ -2901,29 +2901,29 @@ def dribble_touch_interval(control_quality: float, player_speed: float, pressure
     quality = clamp(control_quality, 0.0, 1.0)
     speed_factor = clamp(player_speed / 7.5, 0.0, 1.0)
     pressure = clamp(pressure, 0.0, 1.0)
-    interval = 0.34 + (0.18 - 0.34) * quality
+    interval = 0.46 + (0.30 - 0.46) * quality
     interval *= 1.0 + (1.28 - 1.0) * speed_factor
     interval *= 1.0 + (0.68 - 1.0) * pressure
-    return clamp(interval, 0.15, 0.46)
+    return clamp(interval, 0.22, 0.58)
 
 open_sprint_interval = dribble_touch_interval(0.7, 7.5, 0.0)
 pressured_sprint_interval = dribble_touch_interval(0.7, 7.5, 1.0)
 walking_interval = dribble_touch_interval(0.7, 0.0, 0.0)
-assert open_sprint_interval > 0.28
+assert open_sprint_interval > 0.42
 assert open_sprint_interval > walking_interval
-assert 0.18 < pressured_sprint_interval < 0.22
+assert 0.28 < pressured_sprint_interval < 0.34
 assert pressured_sprint_interval < open_sprint_interval
-assert all(0.15 <= dribble_touch_interval(q, s, p) <= 0.46
+assert all(0.22 <= dribble_touch_interval(q, s, p) <= 0.58
            for q in (0.0, 0.5, 1.0) for s in (0.0, 3.75, 7.5) for p in (0.0, 0.5, 1.0))
 
 dribble_touch_controller = source.split(
     "private void UpdatePhysicalDribbleTouches()", 1
 )[1].split("private void ApplyRollingSpin(", 1)[0]
 dribble_touch_controller_compact = re.sub(r"\s+", "", dribble_touch_controller)
-require("Mathf.Lerp(0.34f,0.18f,pendingDribbleControlQuality)" in dribble_touch_controller_compact and
+require("Mathf.Lerp(0.46f,0.30f,pendingDribbleControlQuality)" in dribble_touch_controller_compact and
         "Mathf.Lerp(1f,1.28f,speedFactor)" in dribble_touch_controller_compact and
         "Mathf.Lerp(1f,0.68f,pendingDribblePressure)" in dribble_touch_controller_compact and
-        "Mathf.Clamp(touchInterval,0.15f,0.46f)" in dribble_touch_controller_compact,
+        "Mathf.Clamp(touchInterval,0.22f,0.58f)" in dribble_touch_controller_compact,
         "open-space sprint carries use a longer stride interval while pressure shortens the next-touch cadence")
 
 same_foot_selection = source.split(
