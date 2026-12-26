@@ -16153,8 +16153,7 @@ namespace TacticForge.Unity3D
             if (maximumReach <= 0.04f)
                 return 0f;
 
-            float safeReach = maximumReach -
-                Mathf.Max(0.025f, maximumReach * 0.025f);
+            float safeReach = maximumReach - Mathf.Max(0.025f, maximumReach * 0.025f);
             float verticalDistance = Mathf.Abs(hip.position.y - groundHeight);
             if (safeReach <= verticalDistance + 0.001f)
                 return 0f;

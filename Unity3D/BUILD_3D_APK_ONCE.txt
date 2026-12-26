@@ -330,3 +330,5 @@ Fix full-roster model validator indentation matcher.
 
 2026-12-27: Controlled first verification build after latest Humanoid gait/foot-plant, measured dribble contact and Android frame-pacing changes. Preserve the established player/ball proportions, pitch, camera, match AI and 22-player roster. Run the full footballer/match preflight and produce exactly one standalone Unity Android APK; do not overlap Actions runs.
 2026-12-27: Make Humanoid running gait reach-aware: derive each player's stance duration from measured hip-knee-ankle reach, balance landing offset and stance travel, preserve knee flex and planted boot contact; add locomotion regression checks. Run full preflight and exactly one Unity Android APK build; do not overlap Actions runs.
+
+2026-12-27: Keep the reach-aware stance regression guard formatting-independent at the source expression boundary; run one superseding controlled Unity Android APK build only, with the concurrency group preventing overlap.
