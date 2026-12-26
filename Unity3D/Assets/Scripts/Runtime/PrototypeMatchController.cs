@@ -14994,9 +14994,6 @@ namespace TacticForge.Unity3D
             hipLateralOffset = bodyRight *
                 Vector3.Dot(hipLateralOffset, bodyRight);
             hipLateralOffset = Vector3.ClampMagnitude(hipLateralOffset, 0.24f);
-            Vector3 baseFootWorld = bodyPosition + hipLateralOffset +
-                visualRoot.TransformVector(stepOffsetLocal);
-            baseFootWorld.y = groundHeight;
 
             if (enteringStance || (stance && !footPlanted))
             {
