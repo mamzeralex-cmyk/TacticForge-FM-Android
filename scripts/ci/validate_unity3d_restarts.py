@@ -828,10 +828,11 @@ require("SetBallPosition(estimatedKickStart);" in pass_block and
 shot_block = source.split(
     "private IEnumerator AttemptShot(", 1
 )[1].split("private IEnumerator", 1)[0]
-require(shot_block.count(
-            "SelectKickFoot(\n                initialBallPosition, shotStyle)") == 2 and
-        "shooter.BeginKick(\n                shotFoot, start, 0.82f, 0.55f, 1.0f, shotStyle)" in shot_block and
-        "shooter.ShootingRating / 100f * shotStrikeQuality, true,\n                shotStyle)" in shot_block,
+shot_block_compact = "".join(shot_block.split())
+require(shot_block_compact.count(
+            "SelectKickFoot(initialBallPosition,shotStyle)") == 2 and
+        "shooter.BeginKick(shotFoot,start,0.82f,0.55f,1.0f,shotStyle)" in shot_block_compact and
+        "shooter.ShootingRating/100f*shotStrikeQuality,true,shotStyle)" in shot_block_compact,
         "shot-foot selection, kick animation and predicted trajectory share the context-selected shot technique")
 
 def predicted_receiver_lead(speed: float, distance: float, action: str) -> float:
