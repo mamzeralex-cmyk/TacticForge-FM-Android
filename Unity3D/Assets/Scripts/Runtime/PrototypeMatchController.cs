@@ -5739,11 +5739,13 @@ namespace TacticForge.Unity3D
                     ApplyRollingSpin(ballBody.linearVelocity, 0.72f);
 
                     float speedFactor = Mathf.InverseLerp(0f, 7.5f, contactPlayerSpeed);
+                    // Let the player carry the ball through a longer sprint stride
+                    // in open grass, while pressure still pulls the next touch closer.
                     float touchInterval = Mathf.Lerp(
-                        0.31f, 0.19f, pendingDribbleControlQuality);
-                    touchInterval *= Mathf.Lerp(1.02f, 1.12f, speedFactor);
-                    touchInterval *= Mathf.Lerp(1f, 0.76f, pendingDribblePressure);
-                    touchInterval = Mathf.Clamp(touchInterval, 0.15f, 0.42f);
+                        0.34f, 0.18f, pendingDribbleControlQuality);
+                    touchInterval *= Mathf.Lerp(1f, 1.28f, speedFactor);
+                    touchInterval *= Mathf.Lerp(1f, 0.68f, pendingDribblePressure);
+                    touchInterval = Mathf.Clamp(touchInterval, 0.15f, 0.46f);
                     nextBallTouchTime = Time.time + touchInterval;
                     Debug.Log("[TF3D][DRIBBLE] " + pendingDribbleFoot +
                         " " + pendingDribbleStyle + " boot contact; pressure=" +
@@ -12703,7 +12705,7 @@ namespace TacticForge.Unity3D
                     lastSuccessfulDribbleFoot == PrototypeFootSide.Left
                         ? leftSwingAvailable && leftReachable
                         : rightSwingAvailable && rightReachable;
-                float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;
+                float sameFootRecoveryDelay = openSpace ? 0.21f : 0.12f;
                 if (previousFootAvailable &&
                     Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay)
                 {

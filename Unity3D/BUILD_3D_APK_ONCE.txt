@@ -264,3 +264,5 @@ Re-run the Unity Android validator/build after updating the early anatomy guard 
 2026-12-26: Update the legacy pass-endpoint regression assertion to verify the selected left/right receiving boot and incoming-lane projection. Gameplay source is unchanged from the pass-control commit. One controlled Unity Android APK build only.
 
 2026-12-26: Moderate the ordinary ground-pass arrival-speed reduction after numeric regression review; keep the short-pass cushion while preserving 10m and 30m travel targets. Update all analytical regression profiles to match runtime values. One controlled Unity Android APK build only.
+
+2026-12-26: Second dribble realism pass. Extend the boot-contact interval during open-space sprint carries, pull the next touch closer under pressure, and reduce the wait for same-foot recovery when the opposite foot is still planted. Keep measured Rigidbody contacts, alternating-foot selection, face-up torso heading, ball movement, pressure-aware control loss, and all pass/shot physics unchanged. Add source and numeric regression checks. One controlled Unity Android APK build only.

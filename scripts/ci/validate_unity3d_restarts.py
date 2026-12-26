@@ -2802,15 +2802,39 @@ def dribble_touch_interval(control_quality: float, player_speed: float, pressure
     quality = clamp(control_quality, 0.0, 1.0)
     speed_factor = clamp(player_speed / 7.5, 0.0, 1.0)
     pressure = clamp(pressure, 0.0, 1.0)
-    interval = 0.31 + (0.19 - 0.31) * quality
-    interval *= 1.02 + (1.12 - 1.02) * speed_factor
-    interval *= 1.0 + (0.76 - 1.0) * pressure
-    return clamp(interval, 0.15, 0.42)
+    interval = 0.34 + (0.18 - 0.34) * quality
+    interval *= 1.0 + (1.28 - 1.0) * speed_factor
+    interval *= 1.0 + (0.68 - 1.0) * pressure
+    return clamp(interval, 0.15, 0.46)
 
-assert dribble_touch_interval(0.7, 7.5, 0.0) > dribble_touch_interval(0.7, 0.0, 0.0)
-assert dribble_touch_interval(0.7, 7.5, 1.0) < dribble_touch_interval(0.7, 7.5, 0.0)
-assert all(0.15 <= dribble_touch_interval(q, s, p) <= 0.42
+open_sprint_interval = dribble_touch_interval(0.7, 7.5, 0.0)
+pressured_sprint_interval = dribble_touch_interval(0.7, 7.5, 1.0)
+walking_interval = dribble_touch_interval(0.7, 0.0, 0.0)
+assert open_sprint_interval > 0.28
+assert open_sprint_interval > walking_interval
+assert 0.18 < pressured_sprint_interval < 0.22
+assert pressured_sprint_interval < open_sprint_interval
+assert all(0.15 <= dribble_touch_interval(q, s, p) <= 0.46
            for q in (0.0, 0.5, 1.0) for s in (0.0, 3.75, 7.5) for p in (0.0, 0.5, 1.0))
+
+dribble_touch_controller = source.split(
+    "private void UpdatePhysicalDribbleTouches()", 1
+)[1].split("private void ApplyRollingSpin(", 1)[0]
+require("Mathf.Lerp(0.34f, 0.18f, pendingDribbleControlQuality)" in dribble_touch_controller and
+        "Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_touch_controller and
+        "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_touch_controller and
+        "Mathf.Clamp(touchInterval, 0.15f, 0.46f)" in dribble_touch_controller,
+        "open-space sprint carries use a longer stride interval while pressure shortens the next-touch cadence")
+
+same_foot_selection = source.split(
+    "public bool TrySelectDribbleFoot(", 1
+)[1].split("public void RegisterSuccessfulDribbleTouch(", 1)[0]
+require("openSpace ? 0.21f : 0.12f" in same_foot_selection,
+        "same-foot recovery starts earlier when the opposite foot remains planted")
+require(open_sprint_interval > 0.28 and
+        pressured_sprint_interval < open_sprint_interval and
+        pressured_sprint_interval > 0.18,
+        "sprint and pressure touch-cadence values stay within controlled physical limits")
 
 print("PASS: sprint carries use longer stride intervals; pressure tightens cadence within safe bounds")
 print("PASS: gait-synchronised dribble uses measured boot contact, tighter pressure touches and controlled ball-speed targets")
