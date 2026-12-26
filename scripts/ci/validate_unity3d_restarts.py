@@ -2082,9 +2082,9 @@ require(all(
 turn_helpers = agent_source.split(
     "private float GetTimeUntilNextFootPlant(", 1
 )[1].split("private void FixedUpdate()", 1)[0]
-turn_update = agent_source.split("private void Update()", 1)[1]
+turn_update = agent_source.split("private void LateUpdate()", 1)[1]
 turn_fixed_update = agent_source.split("private void FixedUpdate()", 1)[1].split(
-    "private void Update()", 1
+    "private void LateUpdate()", 1
 )[0]
 require("private Vector3 movementIntentDirection;" in agent_source and
         "private bool turnPivotPending;" in agent_source and
