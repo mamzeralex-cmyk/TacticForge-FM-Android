@@ -45,6 +45,25 @@ require("shirtMaterial.color" in source and
         "skinToneMaterials[" in source and "hairToneMaterials[" in source and
         "number, shirt, agent" in create_player,
         "rigged models retain the correct goalkeeper/team kit colors and deterministic player appearance palettes")
+
+kit_tint_update = source.split(
+    "private void ApplyRiggedFootballerKitTint(", 1
+)[1].split("private void BuildImportedFootballerSockAndBoot(", 1)[0]
+require("ApplyRiggedKitGeometryTint(" in kit_tint_update and
+        "RiggedPlayerShirtSlot" in source and
+        "RiggedPlayerShortsSlot" in source and
+        "RiggedPlayerSkinSlot" in source and
+        "RiggedPlayerHairSlot" in source,
+        "single-material FBX is split into distinct skin, shirt, shorts and hair regions")
+require("Mesh segmented = UnityEngine.Object.Instantiate(sourceMesh);" in source and
+        "segmented.subMeshCount = RiggedPlayerKitSlotCount;" in source and
+        "segmented.SetTriangles(groupedTriangles[groupIndex], groupIndex, false);" in source and
+        "original UVs, skin weights and bind poses retained" in source,
+        "kit-region segmentation preserves the imported skinned mesh, UVs and bind poses")
+require("renderer.sharedMaterials = new[]" in source and
+        "SetRiggedKitMaterialTint(" in source and
+        "triangleCounts[RiggedPlayerShirtSlot]" in source,
+        "team-specific jersey/shorts and player-specific flesh/hair colors use independent material property blocks")
 require("ConfigureHumanoidLimbAnimation(" in source and
         "WrapHumanoidBoneForMotion(" in source,
         "Humanoid bones are connected through the existing match motion pivots")
@@ -119,6 +138,16 @@ require("GetLegMaximumReachLocal(PrototypeFootSide.Left)" in source and
         "GetLegMaximumReachLocal(PrototypeFootSide.Right)" in source and
         "GetLegMaximumReachLocal(activeDribbleTouchFoot)" in source,
         "left/right kick and dribble contact checks use the measured reach of each player's own rig")
+
+dribble_touch_update = source.split(
+    "private void UpdateDribbleTouchAnimation(", 1
+)[1].split("private void UpdateKickAnimation(", 1)[0]
+dribble_touch_compact = " ".join(dribble_touch_update.split())
+require("!dribbleTouchContactTriggered && progress < 0.94f" in dribble_touch_compact and
+        "ankleTargetLocal = contactAnkleLocal;" in dribble_touch_compact and
+        "DribbleToeContactDistance" in dribble_touch_update and
+        "TryConsumeDribbleTouchContact(" in source,
+        "dribble swing holds the boot on the live ball contact surface briefly before follow-through, with a bounded miss exit")
 
 for forbidden in (
     "visualRoot.InverseTransformPoint(swingAnkle.position) - swingHip.localPosition",

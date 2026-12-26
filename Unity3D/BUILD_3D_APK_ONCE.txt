@@ -295,3 +295,5 @@ Build retry: ignore the CI-downloaded FBX binary so GameCI sees a clean Git chec
 2026-12-26: Align the match-regression gait validator with the corrected low-angle 5–11 degree swing foot pitch; previous test still expected the old toe-pointing range. One controlled Android APK build after all updated preflight checks.
 Full roster Humanoid player model rollout: 22 active players and 12 reserves.
 Fix full-roster model validator indentation matcher.
+
+2026-12-26: Correct full-roster Humanoid appearance and measured dribble contact. Split the single imported FBX renderer into skin, jersey, shorts and hair triangle regions while preserving UVs/weights/bind poses and sharing one segmented mesh across all players; apply team colours and deterministic flesh/hair palettes per material slot. Hold the dribble boot briefly on the live ball contact point until measured contact succeeds, then release into follow-through with a bounded miss timeout. Preserve the corrected flat-foot gait, knee IK, player scale, pitch, camera, tactical AI and physical ball settings. Run all validation and exactly one Unity Android APK build; do not overlap Actions runs.

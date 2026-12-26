@@ -202,6 +202,17 @@ namespace TacticForge.Unity3D
         private Material[] hairToneMaterials;
         private readonly Dictionary<string, Mesh> footballerMeshCache =
             new Dictionary<string, Mesh>();
+        // One segmented mesh is shared by the full roster. The source FBX has a
+        // single Material_0 slot, so semantic regions must be split by triangles.
+        private readonly Dictionary<Mesh, Mesh> riggedKitMeshCache =
+            new Dictionary<Mesh, Mesh>();
+        private readonly Dictionary<Mesh, int[]> riggedKitTriangleCountsCache =
+            new Dictionary<Mesh, int[]>();
+        private const int RiggedPlayerSkinSlot = 0;
+        private const int RiggedPlayerShirtSlot = 1;
+        private const int RiggedPlayerShortsSlot = 2;
+        private const int RiggedPlayerHairSlot = 3;
+        private const int RiggedPlayerKitSlotCount = 4;
         private int anatomicalFootballerModelsBuilt;
         private int riggedBenchFootballerModelsBuilt;
         private Material ballMaterial;
@@ -3484,6 +3495,162 @@ namespace TacticForge.Unity3D
             return pivot;
         }
 
+        private static int ClassifyRiggedKitTriangle(
+            Vector3 point, Bounds bounds)
+        {
+            float height = Mathf.InverseLerp(bounds.min.y, bounds.max.y, point.y);
+            float lateral = Mathf.Abs(point.x - bounds.center.x) /
+                Mathf.Max(0.01f, bounds.size.y);
+
+            // The imported FBX contains one renderer/material for the entire body.
+            // Classify triangle centroids in normalized anatomical bands so the
+            // original skin, jersey, shorts and hair can receive independent tints.
+            if (height >= 0.91f && lateral <= 0.12f)
+                return RiggedPlayerHairSlot;
+
+            if (height >= 0.49f && height <= 0.755f &&
+                (lateral <= 0.15f ||
+                 (height >= 0.57f && height <= 0.75f && lateral <= 0.215f)))
+                return RiggedPlayerShirtSlot;
+
+            if (height >= 0.29f && height < 0.49f && lateral <= 0.17f)
+                return RiggedPlayerShortsSlot;
+
+            return RiggedPlayerSkinSlot;
+        }
+
+        private Mesh GetOrCreateRiggedKitMesh(
+            SkinnedMeshRenderer renderer, Transform modelRoot,
+            out int[] triangleCounts)
+        {
+            Mesh sourceMesh = renderer != null ? renderer.sharedMesh : null;
+            if (sourceMesh == null || modelRoot == null)
+                throw new System.InvalidOperationException(
+                    "Cannot segment a missing imported footballer mesh.");
+
+            Mesh cachedMesh;
+            if (riggedKitMeshCache.TryGetValue(sourceMesh, out cachedMesh) &&
+                cachedMesh != null &&
+                riggedKitTriangleCountsCache.TryGetValue(sourceMesh, out triangleCounts))
+                return cachedMesh;
+
+            Vector3[] vertices = sourceMesh.vertices;
+            if (vertices == null || vertices.Length < 3)
+                throw new System.InvalidOperationException(
+                    "Imported footballer mesh has no usable vertices.");
+
+            // Convert bind-pose vertices to model-local space. This makes the
+            // anatomical thresholds independent of the instance's world position
+            // and of the 2.16m visual scale applied to its parent.
+            Matrix4x4 meshToModel =
+                modelRoot.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+            Vector3 firstPoint = meshToModel.MultiplyPoint3x4(vertices[0]);
+            Bounds bounds = new Bounds(firstPoint, Vector3.zero);
+            for (int vertexIndex = 1; vertexIndex < vertices.Length; vertexIndex++)
+                bounds.Encapsulate(
+                    meshToModel.MultiplyPoint3x4(vertices[vertexIndex]));
+
+            if (bounds.size.y < 0.1f)
+                throw new System.InvalidOperationException(
+                    "Imported footballer mesh has invalid anatomical bounds.");
+
+            List<int>[] groupedTriangles = new List<int>[RiggedPlayerKitSlotCount];
+            for (int groupIndex = 0; groupIndex < groupedTriangles.Length; groupIndex++)
+                groupedTriangles[groupIndex] = new List<int>();
+
+            for (int subMeshIndex = 0;
+                subMeshIndex < sourceMesh.subMeshCount; subMeshIndex++)
+            {
+                if (sourceMesh.GetTopology(subMeshIndex) != MeshTopology.Triangles)
+                    throw new System.InvalidOperationException(
+                        "Imported footballer kit segmentation requires triangle topology.");
+
+                int[] indices = sourceMesh.GetIndices(subMeshIndex);
+                for (int index = 0; index + 2 < indices.Length; index += 3)
+                {
+                    Vector3 a = meshToModel.MultiplyPoint3x4(vertices[indices[index]]);
+                    Vector3 b = meshToModel.MultiplyPoint3x4(vertices[indices[index + 1]]);
+                    Vector3 c = meshToModel.MultiplyPoint3x4(vertices[indices[index + 2]]);
+                    Vector3 centroid = (a + b + c) / 3f;
+                    int group = ClassifyRiggedKitTriangle(centroid, bounds);
+                    groupedTriangles[group].Add(indices[index]);
+                    groupedTriangles[group].Add(indices[index + 1]);
+                    groupedTriangles[group].Add(indices[index + 2]);
+                }
+            }
+
+            Mesh segmented = UnityEngine.Object.Instantiate(sourceMesh);
+            segmented.name = sourceMesh.name + "_TF3D_KitRegions";
+            segmented.subMeshCount = RiggedPlayerKitSlotCount;
+            triangleCounts = new int[RiggedPlayerKitSlotCount];
+            for (int groupIndex = 0; groupIndex < groupedTriangles.Length; groupIndex++)
+            {
+                segmented.SetTriangles(groupedTriangles[groupIndex], groupIndex, false);
+                triangleCounts[groupIndex] = groupedTriangles[groupIndex].Count / 3;
+            }
+            segmented.RecalculateBounds();
+
+            riggedKitMeshCache[sourceMesh] = segmented;
+            riggedKitTriangleCountsCache[sourceMesh] = triangleCounts;
+            return segmented;
+        }
+
+        private static void SetRiggedKitMaterialTint(
+            SkinnedMeshRenderer renderer, Material material,
+            int materialIndex, Color tint, MaterialPropertyBlock block)
+        {
+            if (renderer == null || material == null || block == null)
+                throw new System.ArgumentNullException("Rigged footballer material tint");
+
+            renderer.GetPropertyBlock(block, materialIndex);
+            if (material.HasProperty("_BaseColor"))
+                block.SetColor("_BaseColor", tint);
+            if (material.HasProperty("_Color"))
+                block.SetColor("_Color", tint);
+            renderer.SetPropertyBlock(block, materialIndex);
+        }
+
+        private void ApplyRiggedKitGeometryTint(
+            SkinnedMeshRenderer renderer, Transform modelRoot,
+            Color skinTint, Color shirtTint, Color shortsTint, Color hairTint)
+        {
+            Material[] originalMaterials = renderer.sharedMaterials;
+            if (originalMaterials == null || originalMaterials.Length != 1 ||
+                renderer.sharedMesh == null || renderer.sharedMesh.subMeshCount != 1)
+                throw new System.InvalidOperationException(
+                    "Expected the imported one-material footballer FBX before kit segmentation.");
+
+            Material originalMaterial = originalMaterials[0];
+            if (originalMaterial == null)
+                throw new System.InvalidOperationException(
+                    "Imported footballer source material is missing.");
+
+            int[] triangleCounts;
+            renderer.sharedMesh = GetOrCreateRiggedKitMesh(
+                renderer, modelRoot, out triangleCounts);
+            renderer.sharedMaterials = new[]
+            {
+                originalMaterial, originalMaterial, originalMaterial, originalMaterial
+            };
+
+            MaterialPropertyBlock block = new MaterialPropertyBlock();
+            SetRiggedKitMaterialTint(
+                renderer, originalMaterial, RiggedPlayerSkinSlot, skinTint, block);
+            SetRiggedKitMaterialTint(
+                renderer, originalMaterial, RiggedPlayerShirtSlot, shirtTint, block);
+            SetRiggedKitMaterialTint(
+                renderer, originalMaterial, RiggedPlayerShortsSlot, shortsTint, block);
+            SetRiggedKitMaterialTint(
+                renderer, originalMaterial, RiggedPlayerHairSlot, hairTint, block);
+
+            Debug.Log("[TF3D][MODEL] Geometry-based kit regions: skin=" +
+                triangleCounts[RiggedPlayerSkinSlot] + ", shirt=" +
+                triangleCounts[RiggedPlayerShirtSlot] + ", shorts=" +
+                triangleCounts[RiggedPlayerShortsSlot] + ", hair=" +
+                triangleCounts[RiggedPlayerHairSlot] +
+                " triangles; original UVs, skin weights and bind poses retained.");
+        }
+
         private void ApplyRiggedFootballerKitTint(
             Transform modelRoot, bool isHome, Material shirtMaterial, int shirtNumber)
         {
@@ -3507,6 +3674,19 @@ namespace TacticForge.Unity3D
                 (shirtNumber * 3 + (isHome ? 0 : 1)) % hairToneMaterials.Length].color;
             SkinnedMeshRenderer[] renderers =
                 modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (renderers.Length == 1 && renderers[0] != null &&
+                renderers[0].sharedMesh != null &&
+                renderers[0].sharedMesh.subMeshCount == 1 &&
+                renderers[0].sharedMaterials.Length == 1)
+            {
+                ApplyRiggedKitGeometryTint(
+                    renderers[0], modelRoot, skinTint, shirtTint,
+                    shortsTint, hairTint);
+                return;
+            }
+
+            // Keep name-based tint support for future FBX sources that already
+            // expose multiple semantic material slots.
             int tintedShirtSlots = 0;
             int tintedShortsSlots = 0;
             MaterialPropertyBlock block = new MaterialPropertyBlock();
@@ -15173,6 +15353,15 @@ namespace TacticForge.Unity3D
                 ankleTargetLocal = Vector3.Lerp(
                     backswingLocal, contactAnkleLocal, blend);
                 footPitch = Mathf.Lerp(backswingPitch, contactPitch, blend);
+            }
+            else if (!dribbleTouchContactTriggered && progress < 0.94f)
+            {
+                // Keep the boot on the measured live-ball contact point for a short
+                // correction window. The old timeline always followed through at the
+                // nominal contact fraction, even when the ball/boot were still apart.
+                // This hold is bounded; a missed touch still exits at 94% of the swing.
+                ankleTargetLocal = contactAnkleLocal;
+                footPitch = contactPitch;
             }
             else
             {
