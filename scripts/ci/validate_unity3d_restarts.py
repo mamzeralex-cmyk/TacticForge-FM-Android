@@ -2548,9 +2548,10 @@ require("Mathf.Lerp(1f, 0.76f, pendingDribblePressure)" in dribble_controller an
         "Mathf.Lerp(1f, 0.86f, tightControl)" in dribble_controller and
         "Mathf.Lerp(0.86f, 0.70f, tightControl)" in dribble_controller,
         "pressured carries use shorter touch spacing, faster foot cycles and a closer control target")
-require("Mathf.Lerp(1.02f, 1.12f, speedFactor)" in dribble_controller and
-        "Mathf.Clamp(touchInterval, 0.15f, 0.42f)" in dribble_controller,
-        "sprinting in open space extends the touch interval while the cadence remains bounded")
+require("Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_controller and
+        "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_controller and
+        "Mathf.Clamp(touchInterval, 0.15f, 0.46f)" in dribble_controller,
+        "sprinting in open space extends the touch interval while pressure shortens cadence within bounds")
 require("float sameFootRecoveryDelay = openSpace ? 0.26f : 0.15f;" in dribble_foot_picker and
         "Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay" in dribble_foot_picker,
         "under pressure a reachable recovery touch is not delayed behind a planted opposite foot")
