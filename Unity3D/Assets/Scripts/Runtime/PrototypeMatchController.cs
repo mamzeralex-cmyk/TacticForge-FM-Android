@@ -108,8 +108,8 @@ namespace TacticForge.Unity3D
         private const float BallMaximumMagnusCoefficient = 0.32f;
         private const float BallRollingResistanceAcceleration = 0.22f;
         private const float BallGroundContactVerticalSpeed = 0.45f;
-        private const float GroundBallControlContactTolerance = 0.40f;
-        private const float AerialBallControlContactTolerance = 0.46f;
+        private const float GroundBallControlContactTolerance = 0.30f;
+        private const float AerialBallControlContactTolerance = 0.38f;
         private const float DribbleControlGraceSeconds = 0.28f;
         // Aim the ball at the receiving boot's natural contact lane, not the
         // centre of the receiver's pelvis. This removes the common pass-behind-foot miss.
@@ -5988,6 +5988,53 @@ namespace TacticForge.Unity3D
             return PrototypeReceiveSurface.Head;
         }
 
+        private float ScoreFirstTouchLane(
+            PrototypeFootballerAgent receiver,
+            Vector3 candidateDirection,
+            Vector3 movementDirection,
+            Vector3 facing,
+            Vector3 incomingDirection,
+            List<PrototypeFootballerAgent> opponents,
+            out float laneClearance)
+        {
+            candidateDirection.y = 0f;
+            if (candidateDirection.sqrMagnitude < 0.001f)
+                candidateDirection = movementDirection;
+            candidateDirection.Normalize();
+
+            Vector3 receiverVelocity = receiver.CurrentVelocity;
+            Vector3 predictedReceiverPosition =
+                receiver.transform.position +
+                receiverVelocity * 0.18f +
+                candidateDirection * 0.82f;
+            laneClearance = 3.8f;
+
+            if (opponents != null)
+            {
+                for (int i = 0; i < opponents.Count; i++)
+                {
+                    PrototypeFootballerAgent opponent = opponents[i];
+                    if (opponent == null || IsPlayerSentOff(opponent))
+                        continue;
+
+                    Vector3 predictedOpponentPosition =
+                        opponent.transform.position + opponent.CurrentVelocity * 0.34f;
+                    float clearance = FlatDistance(
+                        predictedReceiverPosition, predictedOpponentPosition);
+                    laneClearance = Mathf.Min(laneClearance, clearance);
+                }
+            }
+
+            // Prefer a safe lane, but retain the receiver's intended run and body
+            // orientation so the selected touch does not create an unnatural turn.
+            float safeSpaceScore = Mathf.Min(laneClearance, 3.8f) * 0.82f;
+            float runAlignment = Vector3.Dot(candidateDirection, movementDirection);
+            float bodyAlignment = Vector3.Dot(candidateDirection, facing);
+            float passFlowAlignment = Vector3.Dot(candidateDirection, incomingDirection);
+            return safeSpaceScore + runAlignment * 0.38f +
+                bodyAlignment * 0.12f + passFlowAlignment * 0.10f;
+        }
+
         private bool ApplyFirstTouch(
             PrototypeFootballerAgent receiver, Vector3 incomingVelocity)
         {
@@ -6017,8 +6064,9 @@ namespace TacticForge.Unity3D
             float incomingAngle = Vector3.Angle(sourceDirection, facing);
             float openBodyQuality = 1f - Mathf.Clamp01(
                 Mathf.Abs(incomingAngle - 72f) / 108f);
-            float incomingSpeed = liveIncomingVelocity.magnitude;
-            float speedStress = Mathf.InverseLerp(7.5f, 19f, incomingSpeed);
+            Vector3 relativeIncomingPlanar = incomingPlanar - receiver.CurrentVelocity;
+            float relativeIncomingSpeed = relativeIncomingPlanar.magnitude;
+            float speedStress = Mathf.InverseLerp(6.5f, 16.5f, relativeIncomingSpeed);
 
             PrototypeReceiveSurface receiveSurface =
                 ReceiveSurfaceForBallHeight(ball.position.y);
@@ -6044,18 +6092,43 @@ namespace TacticForge.Unity3D
                 receiver.IsHome ? awayTeam : homeTeam;
             PrototypeFootballerAgent nearestPressure = null;
             float pressureDistance = float.MaxValue;
+            float pressureClosingSpeed = 0f;
             if (opponents != null)
             {
+                Vector3 receiverVelocity = receiver.CurrentVelocity;
+                Vector3 receiverPosition = receiver.transform.position;
                 for (int i = 0; i < opponents.Count; i++)
                 {
                     PrototypeFootballerAgent opponent = opponents[i];
                     if (opponent == null || IsPlayerSentOff(opponent))
                         continue;
-                    float distance = FlatDistance(
-                        receiver.transform.position, opponent.transform.position);
-                    if (distance < pressureDistance)
+
+                    Vector3 toOpponent = opponent.transform.position - receiverPosition;
+                    float actualDistance = toOpponent.magnitude;
+                    Vector3 relativeVelocity = opponent.CurrentVelocity - receiverVelocity;
+                    float closingSpeed = toOpponent.sqrMagnitude > 0.001f
+                        ? Mathf.Max(0f, -Vector3.Dot(
+                            relativeVelocity, toOpponent.normalized))
+                        : 0f;
+                    float relativeSpeedSquared = relativeVelocity.sqrMagnitude;
+                    float timeToClosest = relativeSpeedSquared > 0.01f
+                        ? Mathf.Clamp(
+                            -Vector3.Dot(toOpponent, relativeVelocity) /
+                                relativeSpeedSquared,
+                            0f, 0.65f)
+                        : 0f;
+                    Vector3 predictedReceiver =
+                        receiverPosition + receiverVelocity * timeToClosest;
+                    Vector3 predictedOpponent =
+                        opponent.transform.position +
+                        opponent.CurrentVelocity * timeToClosest;
+                    float projectedDistance = FlatDistance(
+                        predictedReceiver, predictedOpponent);
+                    float threatDistance = Mathf.Min(actualDistance, projectedDistance);
+                    if (threatDistance < pressureDistance)
                     {
-                        pressureDistance = distance;
+                        pressureDistance = threatDistance;
+                        pressureClosingSpeed = closingSpeed;
                         nearestPressure = opponent;
                     }
                 }
@@ -6070,8 +6143,10 @@ namespace TacticForge.Unity3D
                 receiver.VisionRating + receiver.DecisionMakingRating) / 200f;
             float pressureQuality = pressureDistance == float.MaxValue
                 ? 1f
-                : Mathf.Lerp(0.76f, 1f,
-                    Mathf.Clamp01((pressureDistance - 0.85f) / 4.0f));
+                : Mathf.Lerp(0.68f, 1f,
+                    Mathf.Clamp01((pressureDistance - 0.75f) / 3.65f)) *
+                    Mathf.Lerp(1f, 0.82f,
+                        Mathf.InverseLerp(1.0f, 5.0f, pressureClosingSpeed));
             float footOrAerialQuality =
                 receiveSurface == PrototypeReceiveSurface.InsideFoot ||
                 receiveSurface == PrototypeReceiveSurface.OutsideFoot
@@ -6093,7 +6168,8 @@ namespace TacticForge.Unity3D
             {
                 touchIntent = PrototypeFirstTouchIntent.AerialSettle;
             }
-            else if (pressureDistance <= 1.65f)
+            else if (pressureDistance <= 1.65f ||
+                (pressureDistance < 3.0f && pressureClosingSpeed >= 3.8f))
             {
                 touchIntent = PrototypeFirstTouchIntent.Shield;
             }
@@ -6111,35 +6187,104 @@ namespace TacticForge.Unity3D
                 touchIntent = PrototypeFirstTouchIntent.Cushion;
             }
 
-            Vector3 exitDirection = facing;
-            if (nearestPressure != null && pressureDistance < 3.0f)
+            Vector3 movementDirection = receiver.GetDesiredMovementDirection();
+            movementDirection.y = 0f;
+            if (movementDirection.sqrMagnitude < 0.001f)
+                movementDirection = facing;
+            movementDirection.Normalize();
+
+            Vector3 sideDirection = Vector3.Cross(Vector3.up, facing).normalized;
+            Vector3 escapeDirection = nearestPressure != null
+                ? receiver.transform.position - nearestPressure.transform.position
+                : movementDirection;
+            escapeDirection.y = 0f;
+            if (escapeDirection.sqrMagnitude < 0.001f)
+                escapeDirection = movementDirection;
+            escapeDirection.Normalize();
+
+            Vector3 exitDirection = movementDirection;
+            float laneClearance;
+            float bestLaneScore = ScoreFirstTouchLane(
+                receiver, movementDirection, movementDirection, facing,
+                incomingDirection, opponents, out laneClearance);
+            float candidateClearance;
+            float candidateScore = ScoreFirstTouchLane(
+                receiver, facing, movementDirection, facing,
+                incomingDirection, opponents, out candidateClearance);
+            if (candidateScore > bestLaneScore)
             {
-                Vector3 awayFromPressure =
-                    receiver.transform.position - nearestPressure.transform.position;
-                awayFromPressure.y = 0f;
-                if (awayFromPressure.sqrMagnitude > 0.001f)
+                bestLaneScore = candidateScore;
+                laneClearance = candidateClearance;
+                exitDirection = facing;
+            }
+            candidateScore = ScoreFirstTouchLane(
+                receiver, incomingDirection, movementDirection, facing,
+                incomingDirection, opponents, out candidateClearance);
+            if (candidateScore > bestLaneScore)
+            {
+                bestLaneScore = candidateScore;
+                laneClearance = candidateClearance;
+                exitDirection = incomingDirection;
+            }
+            candidateScore = ScoreFirstTouchLane(
+                receiver, sideDirection, movementDirection, facing,
+                incomingDirection, opponents, out candidateClearance);
+            if (candidateScore > bestLaneScore)
+            {
+                bestLaneScore = candidateScore;
+                laneClearance = candidateClearance;
+                exitDirection = sideDirection;
+            }
+            candidateScore = ScoreFirstTouchLane(
+                receiver, -sideDirection, movementDirection, facing,
+                incomingDirection, opponents, out candidateClearance);
+            if (candidateScore > bestLaneScore)
+            {
+                bestLaneScore = candidateScore;
+                laneClearance = candidateClearance;
+                exitDirection = -sideDirection;
+            }
+            if (nearestPressure != null && pressureDistance < 3.2f)
+            {
+                candidateScore = ScoreFirstTouchLane(
+                    receiver, escapeDirection, movementDirection, facing,
+                    incomingDirection, opponents, out candidateClearance);
+                if (candidateScore > bestLaneScore)
                 {
-                    awayFromPressure.Normalize();
-                    float shieldBlend = touchIntent ==
-                        PrototypeFirstTouchIntent.Shield ? 0.72f : 0.34f;
-                    exitDirection = Vector3.Slerp(
-                        facing, awayFromPressure, shieldBlend).normalized;
+                    bestLaneScore = candidateScore;
+                    laneClearance = candidateClearance;
+                    exitDirection = escapeDirection;
                 }
             }
-            else if (touchIntent == PrototypeFirstTouchIntent.TurnOut)
-            {
-                Vector3 turnDirection = Vector3.Cross(Vector3.up, sourceDirection);
-                if (Vector3.Dot(turnDirection, facing) < 0f)
-                    turnDirection = -turnDirection;
-                if (turnDirection.sqrMagnitude > 0.001f)
-                    exitDirection = Vector3.Slerp(
-                        facing, turnDirection.normalized, 0.42f).normalized;
-            }
 
-            float retainedSpeed = Mathf.Lerp(0.44f, 0.12f, quality);
-            Vector3 targetVelocity =
-                exitDirection * incomingPlanar.magnitude * retainedSpeed +
-                receiver.CurrentVelocity * 0.12f;
+            if (touchIntent == PrototypeFirstTouchIntent.Cushion)
+                exitDirection = Vector3.Slerp(facing, exitDirection, 0.34f).normalized;
+            else if (touchIntent == PrototypeFirstTouchIntent.Shield)
+                exitDirection = Vector3.Slerp(
+                    exitDirection, escapeDirection, 0.28f).normalized;
+            else
+                exitDirection.Normalize();
+
+            float retainedSpeed;
+            if (touchIntent == PrototypeFirstTouchIntent.TouchIntoSpace)
+                retainedSpeed = Mathf.Lerp(0.30f, 0.48f, quality);
+            else if (touchIntent == PrototypeFirstTouchIntent.TurnOut)
+                retainedSpeed = Mathf.Lerp(0.22f, 0.38f, quality);
+            else if (touchIntent == PrototypeFirstTouchIntent.Shield)
+                retainedSpeed = Mathf.Lerp(0.16f, 0.07f, quality);
+            else
+                retainedSpeed = Mathf.Lerp(0.22f, 0.08f, quality);
+
+            float carriedSpeed = Mathf.Max(
+                0f, Vector3.Dot(receiver.CurrentVelocity, exitDirection));
+            float carryRetention = touchIntent ==
+                PrototypeFirstTouchIntent.TouchIntoSpace ? 0.72f :
+                touchIntent == PrototypeFirstTouchIntent.TurnOut ? 0.48f : 0.22f;
+            float outgoingPlanarSpeed = Mathf.Clamp(
+                relativeIncomingSpeed * retainedSpeed +
+                    carriedSpeed * carryRetention,
+                0.05f, 4.8f);
+            Vector3 targetVelocity = exitDirection * outgoingPlanarSpeed;
             float verticalRetention =
                 receiveSurface == PrototypeReceiveSurface.InsideFoot ||
                 receiveSurface == PrototypeReceiveSurface.OutsideFoot
@@ -6180,7 +6325,7 @@ namespace TacticForge.Unity3D
 
             Vector3 velocityCorrection = Vector3.ClampMagnitude(
                 targetVelocity - ballBody.linearVelocity,
-                Mathf.Lerp(3.8f, 13.5f, quality));
+                Mathf.Lerp(5.5f, 18f, quality));
             Vector3 impulse = velocityCorrection * ballBody.mass;
             ballBody.AddForceAtPosition(
                 impulse, ball.position + contactOffset, ForceMode.Impulse);
@@ -6190,8 +6335,8 @@ namespace TacticForge.Unity3D
                 ballBody.angularVelocity, ballBody.maxAngularVelocity);
 
             receiver.BeginFirstTouch(
-                liveIncomingVelocity, quality, touchFoot, ball.position,
-                receiveSurface, touchIntent);
+                liveIncomingVelocity, exitDirection, quality, touchFoot,
+                ball.position, receiveSurface, touchIntent);
             // Keep the ball dynamic for exactly as long as the receiving-foot
             // cushioning animation is active; otherwise the next frame can snap
             // the ball to the carry anchor before the foot has completed its touch.
@@ -11983,6 +12128,7 @@ namespace TacticForge.Unity3D
         private float firstTouchAnimationQuality;
         private Vector3 firstTouchBallWorldPosition;
         private Vector3 firstTouchIncomingDirection;
+        private Vector3 firstTouchExitDirection;
         private PrototypeReceiveSurface firstTouchAnimationSurface;
         private PrototypeFirstTouchIntent firstTouchAnimationIntent;
         private bool dribbleTouchAnimationActive;
@@ -13986,7 +14132,7 @@ namespace TacticForge.Unity3D
         }
 
         public void BeginFirstTouch(
-            Vector3 incomingVelocity, float controlQuality,
+            Vector3 incomingVelocity, Vector3 exitDirection, float controlQuality,
             PrototypeFootSide contactFoot, Vector3 ballWorldPosition,
             PrototypeReceiveSurface contactSurface,
             PrototypeFirstTouchIntent touchIntent)
@@ -14009,6 +14155,13 @@ namespace TacticForge.Unity3D
                 firstTouchIncomingDirection.Normalize();
             else
                 firstTouchIncomingDirection = FacingDirection;
+
+            firstTouchExitDirection = exitDirection;
+            firstTouchExitDirection.y = 0f;
+            if (firstTouchExitDirection.sqrMagnitude > 0.001f)
+                firstTouchExitDirection.Normalize();
+            else
+                firstTouchExitDirection = FacingDirection;
 
             Transform receiveHip = contactFoot == PrototypeFootSide.Left
                 ? leftLegPivot : rightLegPivot;
@@ -14072,8 +14225,25 @@ namespace TacticForge.Unity3D
                     Mathf.Lerp(0.085f, 0.025f, firstTouchAnimationQuality);
                 if (firstTouchAnimationIntent == PrototypeFirstTouchIntent.Shield)
                     yieldDistance *= 1.18f;
+                Vector3 followThroughDirection = firstTouchIncomingDirection;
+                if (firstTouchAnimationIntent ==
+                        PrototypeFirstTouchIntent.TouchIntoSpace ||
+                    firstTouchAnimationIntent ==
+                        PrototypeFirstTouchIntent.TurnOut)
+                {
+                    followThroughDirection = Vector3.Slerp(
+                        firstTouchIncomingDirection,
+                        firstTouchExitDirection, 0.62f).normalized;
+                }
+                else if (firstTouchAnimationIntent ==
+                    PrototypeFirstTouchIntent.Shield)
+                {
+                    followThroughDirection = Vector3.Slerp(
+                        firstTouchIncomingDirection,
+                        firstTouchExitDirection, 0.24f).normalized;
+                }
                 Vector3 yieldAnkleWorld = contactAnkleWorld +
-                    firstTouchIncomingDirection * yieldDistance;
+                    followThroughDirection * yieldDistance;
                 Vector3 yieldAnkleLocal =
                     visualRoot.InverseTransformPoint(yieldAnkleWorld) -
                     swingHip.localPosition;

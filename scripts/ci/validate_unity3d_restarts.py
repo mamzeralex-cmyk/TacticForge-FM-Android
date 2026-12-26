@@ -1685,6 +1685,28 @@ require("firstTouchAnimationApproachFraction" in first_touch_begin and
         "Vector3.Lerp(\n                        firstTouchRestAnkleLocal, contactAnkleLocal, approach)" in first_touch_animation and
         "Vector3.Lerp(\n                        contactAnkleLocal, yieldAnkleLocal, cushionProgress)" in first_touch_animation,
         "first touch reaches the moving ball from the current foot pose, then withdraws to cushion it")
+first_touch_lane = source.split(
+    "private float ScoreFirstTouchLane(", 1
+)[1].split("private bool ApplyFirstTouch(", 1)[0]
+require("predictedReceiverPosition" in first_touch_lane and
+        "predictedOpponentPosition" in first_touch_lane and
+        "laneClearance" in first_touch_lane and
+        "Vector3.Dot(candidateDirection, movementDirection)" in first_touch_lane,
+        "first-touch direction is selected from predicted opponent clearance, run intent and body orientation")
+require("relativeIncomingPlanar = incomingPlanar - receiver.CurrentVelocity" in first_touch_controller and
+        "pressureClosingSpeed" in first_touch_controller and
+        "timeToClosest" in first_touch_controller and
+        "outgoingPlanarSpeed" in first_touch_controller and
+        "carryRetention" in first_touch_controller,
+        "first touch cushions relative ball speed and reacts to opponent closing speed instead of raw distance alone")
+require("firstTouchExitDirection" in first_touch_animation and
+        "followThroughDirection" in first_touch_animation and
+        "PrototypeFirstTouchIntent.TouchIntoSpace" in first_touch_animation and
+        "PrototypeFirstTouchIntent.Shield" in first_touch_animation,
+        "receiving-foot follow-through matches the selected exit lane for touch-and-go, turn-out and shielding")
+require("GroundBallControlContactTolerance = 0.30f" in source and
+        "AerialBallControlContactTolerance = 0.38f" in source,
+        "first-touch possession requires tighter measured boot/body contact rather than a loose proximity snap")
 kickoff_first_touch_block = source.split(
     "private IEnumerator ExecuteCentreKickoff(", 1
 )[1].split("private void Start()", 1)[0]
