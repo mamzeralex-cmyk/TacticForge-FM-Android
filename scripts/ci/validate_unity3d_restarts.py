@@ -1015,12 +1015,12 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "shadowCasters != 4" in player_lighting and
         "renderer.shadowCastingMode =" in player_lighting and
         "ShadowCastingMode.Off" in player_lighting and
-        "skinnedRenderer.quality = SkinQuality.Bone1;" in player_lighting and
-        "desiredSkinQuality = shouldCast" in source and
-        "SkinQuality.Bone2" in source and
+        "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
+        "renderer.quality != SkinQuality.Bone2" in source and
+        "SkinQuality.Bone1" not in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "full Humanoid players use distance-aware one/two-bone skinning and a dynamic four-player mobile shadow budget")
+        "all Humanoid players use two-bone skinning while the four-player shadow budget remains independent")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
@@ -1979,6 +1979,19 @@ require("float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.12f, stanceProgress
         "Mathf.Lerp(5f, 11f, normalizedSpeed)" in leg_method and
         "bodyPosition.y + footAnkleGroundOffset" in leg_method,
         "Humanoid support stays flat-footed for most of stance, with brief low-angle heel strike/toe-off and modest swing dorsiflexion")
+require("Vector3 currentPosition = transform.position;" in gait_method and
+        "Vector3 bodyPosition = transform.position;" in leg_method and
+        "footPlantWorld = ankle.position;" in leg_method and
+        "footPlantWorld = hasPredictedFootPlant" not in leg_method,
+        "gait phase and planted-foot IK follow the interpolated root and capture the actual boot at touchdown without snapping")
+require("private float gaitStanceFraction = 0.58f;" in agent_source and
+        "0.62f, 0.44f" in visual_update and
+        "gaitStanceFraction = Mathf.MoveTowards(" in visual_update and
+        "phase < gaitStanceFraction" in leg_method,
+        "walking uses longer support while sprinting smoothly shortens stance and introduces a flight phase")
+require("Mathf.Lerp(0.085f, 0.245f," in leg_method and
+        "Mathf.Lerp(4f, 8f, normalizedSpeed)" in leg_method,
+        "high-speed swing clears the pitch without exaggerated knee lift or pointed-toe running")
 require("float sideClearanceLocal = 0.045f /" in leg_method and
         "maximumLeftFootOffset" in leg_method and
         "minimumRightFootOffset" in leg_method,
@@ -2628,13 +2641,17 @@ require("Mathf.Lerp(1f, 0.76f, pendingDribblePressure)" in dribble_controller an
         "pressured carries use shorter touch spacing, faster foot cycles and a closer control target")
 require("Mathf.Lerp(1f, 1.28f, speedFactor)" in dribble_controller and
         "Mathf.Lerp(1f, 0.68f, pendingDribblePressure)" in dribble_controller and
-        "Mathf.Clamp(touchInterval, 0.15f, 0.46f)" in dribble_controller,
-        "sprinting in open space extends the touch interval while pressure shortens cadence within bounds")
+        "Mathf.Lerp(0.46f, 0.30f, pendingDribbleControlQuality)" in dribble_controller and
+        "Mathf.Clamp(touchInterval, 0.22f, 0.58f)" in dribble_controller and
+        "Mathf.Lerp(0.80f, 2.15f" in dribble_controller,
+        "open-space carries use fewer touches with a longer lead, while pressure shortens cadence and preserves ball speed")
 require("float sameFootRecoveryDelay = openSpace ? 0.21f : 0.12f;" in dribble_foot_picker and
         "Time.time - lastSuccessfulDribbleTouchTime >= sameFootRecoveryDelay" in dribble_foot_picker,
         "under pressure a reachable recovery touch is not delayed behind a planted opposite foot")
 require("insideLane > -0.015f" in dribble_style,
         "inside and outside boot selection responds to a narrower ball-relative contact lane")
+require("DribbleToeContactDistance = 0.10f;" in source,
+        "dribble contact uses measured 10cm boot-surface tolerance without teleporting the ball")
 
 
 require("carrier.BeginDribbleTouch(" in dribble_controller and

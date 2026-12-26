@@ -89,11 +89,11 @@ require("importer.isReadable = true;" in importer and
         "the imported FBX keeps CPU-readable vertices for runtime kit-region segmentation on Android")
 
 require("Application.targetFrameRate = 30;" in source and
-        "skinnedRenderer.quality = SkinQuality.Bone1;" in source and
-        "desiredSkinQuality = shouldCast" in source and
-        "SkinQuality.Bone2" in source and
+        "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
+        "renderer.quality != SkinQuality.Bone2" in source and
+        "SkinQuality.Bone1" not in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source,
-        "mobile match profile uses one-bone skinning for distant players and two-bone skinning near the live ball")
+        "all 22 Humanoid players retain smooth two-bone knee and ankle deformation on mobile")
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and

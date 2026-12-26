@@ -3343,7 +3343,7 @@ namespace TacticForge.Unity3D
                     {
                         // Two influences are sufficient for this broadcast-scale
                         // model and halve the per-vertex bone transform workload.
-                        skinnedRenderer.quality = SkinQuality.Bone1;
+                        skinnedRenderer.quality = SkinQuality.Bone2;
                         skinnedRenderer.updateWhenOffscreen = false;
                     }
                 }
@@ -5656,12 +5656,10 @@ namespace TacticForge.Unity3D
                 if (renderer.shadowCastingMode != desiredMode)
                     renderer.shadowCastingMode = desiredMode;
 
-                // Only the four players closest to the live ball retain two-bone
-                // skinning and dynamic shadows. Distant players use one-bone skinning.
-                SkinQuality desiredSkinQuality = shouldCast
-                    ? SkinQuality.Bone2 : SkinQuality.Bone1;
-                if (renderer.quality != desiredSkinQuality)
-                    renderer.quality = desiredSkinQuality;
+                // Two-bone deformation stays active on all 22 models. Only
+                // shadows are distance-budgeted; skinning quality is not.
+                if (renderer.quality != SkinQuality.Bone2)
+                    renderer.quality = SkinQuality.Bone2;
             }
         }
 
@@ -6399,7 +6397,7 @@ namespace TacticForge.Unity3D
                     // surface point, creating natural ball spin without magnetic glue.
                     Vector3 velocityCorrection = Vector3.ClampMagnitude(
                         targetVelocity - ballBody.linearVelocity,
-                        Mathf.Lerp(0.60f, 1.85f,
+                        Mathf.Lerp(0.80f, 2.15f,
                             pendingDribbleControlQuality) *
                             Mathf.Lerp(1f, 0.76f, pendingDribblePressure));
                     Vector3 impulse = velocityCorrection * ballBody.mass;
@@ -6417,10 +6415,10 @@ namespace TacticForge.Unity3D
                     // Let the player carry the ball through a longer sprint stride
                     // in open grass, while pressure still pulls the next touch closer.
                     float touchInterval = Mathf.Lerp(
-                        0.34f, 0.18f, pendingDribbleControlQuality);
+                        0.46f, 0.30f, pendingDribbleControlQuality);
                     touchInterval *= Mathf.Lerp(1f, 1.28f, speedFactor);
                     touchInterval *= Mathf.Lerp(1f, 0.68f, pendingDribblePressure);
-                    touchInterval = Mathf.Clamp(touchInterval, 0.15f, 0.46f);
+                    touchInterval = Mathf.Clamp(touchInterval, 0.22f, 0.58f);
                     nextBallTouchTime = Time.time + touchInterval;
                     Debug.Log("[TF3D][DRIBBLE] " + pendingDribbleFoot +
                         " " + pendingDribbleStyle + " boot contact; pressure=" +
@@ -12933,7 +12931,7 @@ namespace TacticForge.Unity3D
         private const float KickToeVerticalOffset = 0.065f;
         private const float KickBallContactRadius = 0.11f;
         private const float KickToeContactDistance = 0.13f;
-        private const float DribbleToeContactDistance = 0.085f;
+        private const float DribbleToeContactDistance = 0.10f;
         private const float KickContactMaximumWait = 0.22f;
         private const float KickContactCorrectionLimit = 0.06f;
         private const float KickMaximumLegReach = 0.695f;
@@ -13711,9 +13709,9 @@ namespace TacticForge.Unity3D
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
             bool moving = movementVelocity.magnitude > 0.55f;
             bool leftSwingAvailable = !moving ||
-                (!leftFootPlanted && leftPhase >= LegStanceFraction);
+                (!leftFootPlanted && leftPhase >= gaitStanceFraction);
             bool rightSwingAvailable = !moving ||
-                (!rightFootPlanted && rightPhase >= LegStanceFraction);
+                (!rightFootPlanted && rightPhase >= gaitStanceFraction);
 
             float weakFootPenalty = Mathf.Lerp(
                 0.025f, 0.14f, 1f - weakFootQuality / 100f);
@@ -14093,8 +14091,8 @@ namespace TacticForge.Unity3D
             float leftPhase = Mathf.Repeat(gaitCycleProgress, 1f);
             float rightPhase = Mathf.Repeat(leftPhase + 0.5f, 1f);
             bool selectedFootCanSwing = foot == PrototypeFootSide.Left
-                ? !leftFootPlanted && leftPhase >= LegStanceFraction
-                : !rightFootPlanted && rightPhase >= LegStanceFraction;
+                ? !leftFootPlanted && leftPhase >= gaitStanceFraction
+                : !rightFootPlanted && rightPhase >= gaitStanceFraction;
             if (movementVelocity.magnitude > 0.55f && !selectedFootCanSwing)
                 return false;
 
@@ -14127,7 +14125,7 @@ namespace TacticForge.Unity3D
                 ? rightAnklePivot : leftAnklePivot;
             float supportPhase = foot == PrototypeFootSide.Left
                 ? rightPhase : leftPhase;
-            dribbleTouchSupportLocked = supportPhase < LegStanceFraction &&
+            dribbleTouchSupportLocked = supportPhase < gaitStanceFraction &&
                 supportHip != null && supportAnkle != null;
             if (dribbleTouchSupportLocked)
             {
@@ -14966,7 +14964,7 @@ namespace TacticForge.Unity3D
                 BeginControlledFall(collision.relativeVelocity, impactSpeed);
         }
 
-        private const float LegStanceFraction = 0.58f;
+        private float gaitStanceFraction = 0.58f;
         private const float UpperLegLength = 0.34f;
         private const float LowerLegLength = 0.37f;
 
@@ -14981,12 +14979,11 @@ namespace TacticForge.Unity3D
             if (hip == null || knee == null || ankle == null || visualRoot == null)
                 return;
 
-            bool stance = phase < LegStanceFraction;
+            bool stance = phase < gaitStanceFraction;
             bool enteringStance = stance &&
-                (previousPhase < 0f || previousPhase >= LegStanceFraction);
+                (previousPhase < 0f || previousPhase >= gaitStanceFraction);
 
-            Vector3 bodyPosition = physicsBody != null
-                ? physicsBody.position : transform.position;
+            Vector3 bodyPosition = transform.position;
             float groundHeight = bodyPosition.y + footAnkleGroundOffset;
             Vector3 hipLateralOffset = hip.position - bodyPosition;
             hipLateralOffset.y = 0f;
@@ -15006,8 +15003,9 @@ namespace TacticForge.Unity3D
                 // Plant against the physical pitch plane. Imported Humanoid hip
                 // pivots are nested below pelvis/upper-leg bones and their local
                 // positions are not in visual-root space.
-                footPlantWorld = hasPredictedFootPlant
-                    ? predictedFootPlantWorld : baseFootWorld;
+                // Swing has already eased toward its prediction. Capture the
+                // rendered boot at touchdown so the foot never snaps sideways.
+                footPlantWorld = ankle.position;
                 footPlantWorld.y = groundHeight;
                 footPlanted = true;
             }
@@ -15019,7 +15017,7 @@ namespace TacticForge.Unity3D
                 // Keep the planted ankle at one world point while the pelvis moves.
                 ankleTargetLocal =
                     WorldPointToLegLocalOffset(hip, footPlantWorld);
-                float stanceProgress = Mathf.Clamp01(phase / LegStanceFraction);
+                float stanceProgress = Mathf.Clamp01(phase / gaitStanceFraction);
                 // Keep the entire sole flat for the main support phase. Heel
                 // strike and toe-off are brief, low-angle transitions rather than
                 // a long pointed-foot pose that makes the player run on tiptoes.
@@ -15031,11 +15029,11 @@ namespace TacticForge.Unity3D
             {
                 footPlanted = false;
                 float swingProgress = Mathf.Clamp01(
-                    (phase - LegStanceFraction) / (1f - LegStanceFraction));
+                    (phase - gaitStanceFraction) / (1f - gaitStanceFraction));
                 float smoothSwing = Mathf.SmoothStep(0f, 1f, swingProgress);
                 Vector3 swingOffset = Vector3.Lerp(
                     -stepOffsetLocal, stepOffsetLocal, smoothSwing);
-                float footLiftWorld = Mathf.Lerp(0.095f, 0.345f,
+                float footLiftWorld = Mathf.Lerp(0.085f, 0.245f,
                     Mathf.SmoothStep(0.02f, 0.72f, normalizedSpeed));
 
                 Vector3 swingFootWorld = bodyPosition +
@@ -15054,7 +15052,7 @@ namespace TacticForge.Unity3D
                 // Light dorsiflexion clears the toe without holding the boot
                 // in an exaggerated pointed-foot pose throughout the swing.
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
-                    Mathf.Lerp(5f, 11f, normalizedSpeed);
+                    Mathf.Lerp(4f, 8f, normalizedSpeed);
             }
 
             // Preserve a small left/right corridor in the character's local space.
@@ -16119,7 +16117,8 @@ namespace TacticForge.Unity3D
             if (physicsBody == null || visualRoot == null)
                 return;
 
-            Vector3 currentPosition = physicsBody.position;
+            // Rendered Transform is interpolated between physics ticks. Use it for gait phase.
+            Vector3 currentPosition = transform.position;
             if (!hasLastGaitWorldPosition)
             {
                 lastGaitWorldPosition = currentPosition;
@@ -16153,11 +16152,11 @@ namespace TacticForge.Unity3D
         private float GetTimeUntilNextFootPlant(
             float phase, float strideLengthWorld, float horizontalSpeed)
         {
-            if (phase < LegStanceFraction)
+            if (phase < gaitStanceFraction)
                 return 0f;
 
             float remainingSwingFraction =
-                (1f - phase) / (1f - LegStanceFraction);
+                (1f - phase) / (1f - gaitStanceFraction);
             float gaitCycleSeconds =
                 2f * Mathf.Max(0.35f, strideLengthWorld) /
                 Mathf.Max(0.65f, horizontalSpeed);
@@ -16183,8 +16182,7 @@ namespace TacticForge.Unity3D
             predictedDisplacement = Vector3.ClampMagnitude(
                 predictedDisplacement, 0.55f);
 
-            Vector3 bodyPosition = physicsBody != null
-                ? physicsBody.position : transform.position;
+            Vector3 bodyPosition = transform.position;
             Transform hip = leftFoot ? leftLegPivot : rightLegPivot;
             Vector3 hipLateralOffset = hip != null
                 ? hip.position - bodyPosition : Vector3.zero;
@@ -16430,6 +16428,12 @@ namespace TacticForge.Unity3D
             float normalizedSpeed = Mathf.Clamp01(
                 movementVelocity.magnitude / Mathf.Max(0.1f, effectiveMaxSpeed));
 
+            float targetStanceFraction = Mathf.Lerp(
+                0.62f, 0.44f,
+                Mathf.SmoothStep(0.15f, 0.90f, normalizedSpeed));
+            gaitStanceFraction = Mathf.MoveTowards(
+                gaitStanceFraction, targetStanceFraction, deltaTime * 0.85f);
+
             // High-intensity running gradually consumes stamina. Better endurance
             // reduces the drain and restores the player's speed ceiling late in a match.
             float accelerationLoad = Mathf.Clamp01(
@@ -16601,9 +16605,9 @@ namespace TacticForge.Unity3D
                             movementVelocity.magnitude <= GetTurnPivotEntrySpeed())
                         {
                             bool leftAvailable = leftFootPlanted &&
-                                leftPhase < LegStanceFraction;
+                                leftPhase < gaitStanceFraction;
                             bool rightAvailable = rightFootPlanted &&
-                                rightPhase < LegStanceFraction;
+                                rightPhase < gaitStanceFraction;
                             bool useLeftSupport;
                             if (leftAvailable && rightAvailable)
                                 useLeftSupport = leftPhase <= rightPhase;
@@ -16662,7 +16666,7 @@ namespace TacticForge.Unity3D
 
                 float supportPhase = 0.28f;
                 float recoverySwingPhase = Mathf.Lerp(
-                    LegStanceFraction + 0.015f, 0.985f, plantTurnProgress);
+                    gaitStanceFraction + 0.015f, 0.985f, plantTurnProgress);
                 if (turnPivotLeftSupport)
                 {
                     leftPhase = supportPhase;
@@ -16746,8 +16750,8 @@ namespace TacticForge.Unity3D
                 if (turnPivotPending && turnPivotPredictedFootPending)
                 {
                     bool predictedSupportHasTouchedDown = turnPivotLeftSupport
-                        ? leftFootPlanted && leftPhase < LegStanceFraction
-                        : rightFootPlanted && rightPhase < LegStanceFraction;
+                        ? leftFootPlanted && leftPhase < gaitStanceFraction
+                        : rightFootPlanted && rightPhase < gaitStanceFraction;
                     if (predictedSupportHasTouchedDown)
                     {
                         Vector3 actualPlant = turnPivotLeftSupport
@@ -16846,15 +16850,15 @@ namespace TacticForge.Unity3D
                 !kickPoseActive && !controlledFallActive &&
                 !dribbleTouchAnimationActive)
             {
-                float leftStanceProgress = Mathf.Clamp01(leftPhase / LegStanceFraction);
-                float rightStanceProgress = Mathf.Clamp01(rightPhase / LegStanceFraction);
-                float leftLandingCompression = leftPhase < LegStanceFraction
+                float leftStanceProgress = Mathf.Clamp01(leftPhase / gaitStanceFraction);
+                float rightStanceProgress = Mathf.Clamp01(rightPhase / gaitStanceFraction);
+                float leftLandingCompression = leftPhase < gaitStanceFraction
                     ? 1f - Mathf.SmoothStep(0f, 0.20f, leftStanceProgress) : 0f;
-                float rightLandingCompression = rightPhase < LegStanceFraction
+                float rightLandingCompression = rightPhase < gaitStanceFraction
                     ? 1f - Mathf.SmoothStep(0f, 0.20f, rightStanceProgress) : 0f;
-                float leftToeOffPush = leftPhase < LegStanceFraction
+                float leftToeOffPush = leftPhase < gaitStanceFraction
                     ? Mathf.SmoothStep(0.68f, 1f, leftStanceProgress) : 0f;
-                float rightToeOffPush = rightPhase < LegStanceFraction
+                float rightToeOffPush = rightPhase < gaitStanceFraction
                     ? Mathf.SmoothStep(0.68f, 1f, rightStanceProgress) : 0f;
                 float landingCompression = Mathf.Max(
                     leftLandingCompression, rightLandingCompression);
@@ -16864,10 +16868,10 @@ namespace TacticForge.Unity3D
                 SetBodyLeanLocalRotation(Quaternion.Slerp(
                     bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime)));
                 float leftSupportLoad = leftFootPlanted &&
-                    leftPhase < LegStanceFraction
+                    leftPhase < gaitStanceFraction
                         ? 1f - 0.52f * leftToeOffPush : 0f;
                 float rightSupportLoad = rightFootPlanted &&
-                    rightPhase < LegStanceFraction
+                    rightPhase < gaitStanceFraction
                         ? 1f - 0.52f * rightToeOffPush : 0f;
                 float totalSupportLoad = leftSupportLoad + rightSupportLoad;
                 float lateralSupportBalance = totalSupportLoad > 0.001f
