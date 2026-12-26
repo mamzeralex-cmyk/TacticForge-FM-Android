@@ -284,3 +284,4 @@ Compiler fix: use a distinct launchFootSpeedQuality local after the contact-qual
 
 First high-quality Humanoid footballer prototype: imported rigged model on HOME #10 only; match physics unchanged.
 Build retry: ignore the CI-downloaded FBX binary so GameCI sees a clean Git checkout.
+2026-12-26: Improve the imported HOME #10 Humanoid footballer appearance with the shared tailored kit system: raised collar, sleeve cuffs, club crest, side piping, and front/rear/shorts jersey numbers. Preserve the rigged skinned mesh, 2.16m visual scale, bone-driven match movement, player Rigidbody/collider, and the other 21 player models. Run all model and match validators, then build/upload exactly one APK; do not overlap Actions runs.
