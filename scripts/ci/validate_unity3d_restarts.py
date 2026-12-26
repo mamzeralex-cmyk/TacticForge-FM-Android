@@ -2674,7 +2674,7 @@ require("carrier.BeginDribbleTouch(" in dribble_controller and
         "ballBody.position -\n                        contactNormal * (BallRadius * 0.98f)" in dribble_controller,
         "dribble impulses are applied only after the active boot reaches the live ball")
 require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
-        "0.60f, 1.85f" in dribble_controller and
+        "0.80f, 2.15f" in dribble_controller and
         "pendingDribblePressure" in dribble_controller and
         "pressureTouchScale" in dribble_controller and
         "1f, 0.48f, pendingDribblePressure)" in dribble_controller and
@@ -2686,7 +2686,7 @@ require("0.24f, 0.68f, pendingDribbleControlQuality" in dribble_controller and
         "carrier.GetDribbleTouchStyle(" in dribble_controller and
         "tightControl < 0.24f" in dribble_controller and
         "Mathf.Lerp(7.2f, 9.2f" not in dribble_controller,
-        "dribble touch speed follows player velocity with smaller controlled pushes under a pressure-aware cap")
+        "dribble touch speed follows player velocity with a firmer measured correction under a pressure-aware cap")
 dribble_face_up = source.split(
     "private Vector3 SelectDribbleFaceUpDirection(", 1
 )[1].split("private void BeginPhysicalDribble(", 1)[0]
