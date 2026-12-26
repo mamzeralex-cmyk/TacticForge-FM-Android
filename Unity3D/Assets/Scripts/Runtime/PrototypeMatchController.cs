@@ -11105,7 +11105,7 @@ namespace TacticForge.Unity3D
 
             shooter.SetTarget(shooter.transform.position);
             shooter.PrepareForKick(target - shooter.transform.position);
-            shotFoot = shooter.SelectKickFoot(initialBallPosition, PrototypeKickStyle.InstepShot);
+            shotFoot = shooter.SelectKickFoot(initialBallPosition, shotStyle);
             shotFootQuality = shotFoot == shooter.PreferredFoot
                 ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
             shotStrikeQuality = shotFootQuality;

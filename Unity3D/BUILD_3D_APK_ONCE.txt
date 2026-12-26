@@ -276,3 +276,4 @@ Point 4 first-touch upgrade: relative-speed cushioning, opponent closing-time pr
 Validator alignment: expect tightened 0.30m ground and 0.38m aerial measured first-touch contact tolerances. One controlled Android APK build — 2026-12-26.
 Point 5 technique upgrade: distinct finesse/chip/volley/outside-foot-pass styles, measured IK boot speed, support-foot/contact quality, style-aware spin prediction and context-aware shot selection. Preserve point 4 first-touch system. One controlled Android APK build — 2026-12-26.
 Validator alignment: replace the old instep-only shot check with a guard that shot foot, animation and predicted trajectory share the selected finesse/chip/volley style. One controlled Android APK build — 2026-12-26.
+Point 5 contact alignment fix: after body alignment, reselect the shooting foot with the same context-selected style (finesse/chip/volley/instep), not hard-coded InstepShot. One controlled Android APK build — 2026-12-26.
