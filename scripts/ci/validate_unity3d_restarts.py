@@ -727,7 +727,7 @@ require("sourceDirection" in receiver_facing_helper and
 projected_receive_helper = source.split(
     "public Vector3 GetProjectedGroundReceiveContactPosition(", 1
 )[1].split("public PrototypeFootSide SelectReceiveFoot(", 1)[0]
-require("hip.localPosition + knee.localPosition + ankle.localPosition" in projected_receive_helper and
+require("GetNeutralAnkleLocalPosition(foot)" in projected_receive_helper and
         "neutralAnkleLocal" in projected_receive_helper and
         "KickToeForwardOffset" in projected_receive_helper and
         "KickToeVerticalOffset" in projected_receive_helper and
@@ -768,8 +768,8 @@ kick_contact_geometry = source.split(
 require("SelectKickFoot(\n                ballWorldPosition, PrototypeKickStyle.DrivenInstep)" in kick_foot_api and
         "PrototypeKickStyle style" in kick_foot_api and
         "KickContactTargetReach(" in kick_foot_api and
-        "minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f" in kick_foot_api and
-        "maximumReach = KickMaximumLegReach - 0.015f" in kick_foot_api and
+        "GetLegMinimumReachLocal(PrototypeFootSide.Left)" in kick_foot_api and
+        "GetLegMaximumReachLocal(PrototypeFootSide.Right) - 0.015f" in kick_foot_api and
         "leftReachable" in kick_foot_api and
         "rightReachable" in kick_foot_api and
         "desiredForward = FacingDirection" in kick_contact_geometry and
@@ -789,8 +789,8 @@ kick_reach_guard = source.split(
 kick_begin_guard = source.split(
     "public bool BeginKick(", 1
 )[1].split("public bool IsDribbleTouchActive", 1)[0]
-require("minimumReach = Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f" in kick_reach_guard and
-        "maximumReach = KickMaximumLegReach - 0.015f" in kick_reach_guard and
+require("GetLegMinimumReachLocal(foot)" in kick_reach_guard and
+        "GetLegMaximumReachLocal(foot) - 0.015f" in kick_reach_guard and
         "if (!IsKickContactReachable(foot, ballWorldPosition, style))" in kick_begin_guard and
         "KickContactTargetReach(foot, ballWorldPosition, style)" in kick_begin_guard,
         "kick animation starts only when the selected foot can physically reach the ball")
@@ -2751,7 +2751,7 @@ require("hasSuccessfulDribbleFoot" in agent_source and
 
 require("progress < 0.92f" in dribble_animation and
         "dribbleTouchSupportFootWorld" in dribble_animation and
-        "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
+        "GetLegMaximumReachLocal(supportFoot) * 0.94f" in dribble_animation and
         "SolveTwoBoneLeg(" in dribble_animation,
         "dribble swing retains a planted support foot through contact and follow-through")
 
@@ -2766,7 +2766,7 @@ require("backswingLocal" in dribble_animation and
         "dribbleTouchLiveBallWorldPosition" in dribble_animation and
         "DribbleToeContactDistance = 0.085f" in agent_source and
         "KickToeContactDistance = 0.13f" in agent_source and
-        "supportTargetLocal.magnitude <= KickMaximumLegReach * 0.94f" in dribble_animation and
+        "GetLegMaximumReachLocal(supportFoot) * 0.94f" in dribble_animation and
         "supportLeanSign * 5.2f * supportLoad" in dribble_animation and
         "turnLoad * supportLoad" in dribble_animation and
         "0.82f - 0.027f * supportLoad" in dribble_animation and
