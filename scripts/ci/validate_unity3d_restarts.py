@@ -754,8 +754,8 @@ require(prepare_call < predictor_call < begin_kick_call < contact_guard < post_c
 require("ballBody.angularVelocity = Vector3.zero;" in pass_block and
         "ApplyRollingSpin(launchVelocity, 0.08f);" in pass_block,
         "ground passes do not inherit side spin from a previous cross or shot")
-require("GroundBallControlContactTolerance = 0.40f" in source and
-        "AerialBallControlContactTolerance = 0.46f" in source and
+require("GroundBallControlContactTolerance = 0.30f" in source and
+        "AerialBallControlContactTolerance = 0.38f" in source and
         "contactDistance > physicalContactTolerance" in source,
         "receiver control uses one measured boot/body contact gate consistently for pass, interception and loose-ball recovery")
 
