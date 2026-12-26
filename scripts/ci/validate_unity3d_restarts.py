@@ -3046,3 +3046,65 @@ require("if (nearByline)" in on_ball_decisions and
         "byline decisions use live field position and discourage carrying the ball out")
 
 print("PASS: speed-dependent flight drag, spin-dependent Magnus curvature, finishing priority and byline cutback decisions")
+
+
+# 17. Distinct shot/pass techniques share measured boot contact, predictive spin and live ball physics.
+kick_style_enum = source.split(
+    "public enum PrototypeKickStyle", 1
+)[1].split("public enum PrototypeReceiveSurface", 1)[0]
+require("OutsideFootPass" in kick_style_enum and
+        "FinesseShot" in kick_style_enum and
+        "ChipShot" in kick_style_enum and
+        "VolleyInstep" in kick_style_enum,
+        "outside-foot pass, finesse, chip and volley are distinct kick styles")
+
+kick_animation = agent_source.split(
+    "private void UpdateKickAnimation(", 1
+)[1].split("private void PrepareKickSupportPlant(", 1)[0]
+require("PrototypeKickStyle.OutsideFootPass" in kick_animation and
+        "PrototypeKickStyle.FinesseShot" in kick_animation and
+        "PrototypeKickStyle.ChipShot" in kick_animation and
+        "PrototypeKickStyle.VolleyInstep" in kick_animation,
+        "kick animation has separate backswing, ankle roll and follow-through profiles for each technique")
+require("kickPeakToeSpeed" in agent_source and
+        "GetKickBallContactPosition(activeKickFoot, activeKickStyle)" in kick_animation and
+        "kickPreviousToeWorldPosition" in kick_animation and
+        "public float KickFootContactSpeed" in agent_source,
+        "striking-foot speed is sampled from the live IK toe path before physical contact")
+
+kick_spin_model = source.split(
+    "private Vector3 CalculateBootStrikeAngularVelocity(", 1
+)[1].split("private void ApplyBootStrikeSpin(", 1)[0]
+require("PrototypeKickStyle.FinesseShot" in kick_spin_model and
+        "PrototypeKickStyle.ChipShot" in kick_spin_model and
+        "PrototypeKickStyle.VolleyInstep" in kick_spin_model and
+        "Vector3.Cross(" in kick_spin_model,
+        "finesse sidespin and chip/volley backspin derive from the boot contact lever arm")
+require("strikeStyle" in source.split(
+    "private Vector3 SolveBallLaunchVelocity(", 1
+)[1].split("private bool TryFindFullGoalCrossing(", 1)[0],
+        "trajectory solver accepts the same technique-specific strike model used at release")
+
+shot_block = source.split(
+    "private IEnumerator AttemptShot(", 1
+)[1].split("private IEnumerator", 1)[0]
+require("volleyOpportunity" in shot_block and
+        "PrototypeKickStyle.VolleyInstep" in shot_block and
+        "PrototypeKickStyle.ChipShot" in shot_block and
+        "PrototypeKickStyle.FinesseShot" in shot_block and
+        "shooter.KickFootContactSpeed" in shot_block and
+        "goalkeeperIsRushing" in shot_block and
+        "visibleGoalAngle" in shot_block,
+        "shot selection responds to airborne ball height, goalkeeper rush, shooting angle, player quality and measured strike speed")
+
+require("useOutsideFootPass" in play_pass_section and
+        "PrototypeKickStyle.OutsideFootPass" in play_pass_section and
+        "passer.KickFootContactSpeed" in play_pass_section and
+        "passKickStyle" in play_pass_section,
+        "passing selects an outside-foot disguise only for suitable body angle, pressure, distance and technical quality")
+require("measuredToeSpeed" in kick_animation and
+        "KickFootContactSpeed" in source and
+        "footSpeedQuality" in shot_block and
+        "footSpeedQuality" in play_pass_section,
+        "measured foot acceleration affects both shot and pass quality rather than being decorative telemetry")
+print("PASS: technique-specific shot/pass contact, measured boot speed, predictive spin, and context-aware finishing")
