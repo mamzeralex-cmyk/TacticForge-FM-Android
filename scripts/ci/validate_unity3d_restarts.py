@@ -1915,7 +1915,7 @@ require("Mathf.Lerp(0.40f, 1.38f, strideBlend)" in visual_update and
         "Mathf.Repeat(gaitCycleProgress, 1f)" in visual_update,
         "walk, jog and sprint use speed- and player-attribute-matched stride lengths")
 require("Mathf.Lerp(0.095f, 0.345f," in leg_method and
-        "Mathf.Lerp(12f, 24f, normalizedSpeed)" in leg_method and
+        "Mathf.Lerp(5f, 11f, normalizedSpeed)" in leg_method and
         "hipLateralOffset = bodyRight *" in leg_method and
         "bodyPosition + hipLateralOffset +" in leg_method and
         "footPlanted" in leg_method and
