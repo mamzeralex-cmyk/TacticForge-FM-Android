@@ -3425,6 +3425,23 @@ namespace TacticForge.Unity3D
             BuildImportedFootballerSockAndBoot(leftLowerLeg, leftFoot, leftToes, sock, boot, "Left");
             BuildImportedFootballerSockAndBoot(rightLowerLeg, rightFoot, rightToes, sock, boot, "Right");
             ApplyRiggedFootballerKitTint(model.transform, isHome);
+
+            // Match the imported Humanoid to the club-specific kit details already
+            // used by the anatomical team models. The detail pivot sits at the
+            // pelvis height expected by the shared collar/crest/number mesh builders.
+            Transform kitDetailPivot = new GameObject(
+                "Imported Football Kit Detail Pivot").transform;
+            kitDetailPivot.SetParent(model.transform, false);
+            kitDetailPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+            kitDetailPivot.localRotation = Quaternion.identity;
+            kitDetailPivot.localScale = Vector3.one;
+            Material numberMaterial = isHome
+                ? jerseyNumberHomeMaterial : jerseyNumberAwayMaterial;
+            BuildFootballerKitDetails(
+                kitDetailPivot,
+                isHome ? homeMaterial : awayMaterial,
+                isHome, shirtNumber, numberMaterial);
+
             animator.enabled = false;
 
             Debug.Log("[TF3D][MODEL] Imported Humanoid prototype assembled: " +
