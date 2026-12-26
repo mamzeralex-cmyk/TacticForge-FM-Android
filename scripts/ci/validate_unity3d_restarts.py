@@ -697,11 +697,15 @@ require("? 3.2f : 0.72f" in pass_aim_helper and
 pass_receive_target = source.split(
     "private Vector3 BuildPassReceiveBallTarget(", 1
 )[1].split("private IEnumerator PlayNextPass()", 1)[0]
-require("receiver.FacingDirection" in pass_receive_target and
-        "receiver.PreferredFoot" in pass_receive_target and
+require("desiredFacing" in pass_receive_target and
+        "ballStart" in pass_receive_target and
         "GetProjectedGroundReceiveContactPosition(" in pass_receive_target and
-        "Vector3 endPosition = BuildPassReceiveBallTarget(receiver, receiverTarget);" in play_pass_section,
-        "pass flight targets the receiver's projected physical toe-contact point")
+        "PrototypeFootSide.Left" in pass_receive_target and
+        "PrototypeFootSide.Right" in pass_receive_target and
+        "Vector3.Dot(" in pass_receive_target and
+        "Vector3 endPosition = BuildPassReceiveBallTarget(" in play_pass_section and
+        "receiver, receiverTarget, receiverFacing, startPosition" in play_pass_section,
+        "pass flight targets the projected receiving boot selected from the actual incoming lane")
 receiver_facing_helper = source.split(
     "private Vector3 CalculateOpenReceiveFacing(", 1
 )[1].split("private Vector3 BuildPassReceiveBallTarget(", 1)[0]
