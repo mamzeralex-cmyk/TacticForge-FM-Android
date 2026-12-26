@@ -315,3 +315,5 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Align the remaining locomotion test with rendered-pose touchdown capture and the updated 0.085-0.245m swing lift. Run all validation and one Unity Android APK build only.
 
 2026-12-27: Update the predicted-foot-plant regression to verify the prediction is used during swing but the actual interpolated ankle is captured as the stance anchor. Run all validation and one Unity Android APK build only.
+
+2026-12-27: Update remaining regression-test method boundaries and dribble support-phase assertion to the adaptive gaitStanceFraction field. One controlled validation and Android APK build only.

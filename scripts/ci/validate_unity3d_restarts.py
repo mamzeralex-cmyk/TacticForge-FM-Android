@@ -1523,7 +1523,7 @@ require("if (bodyContact)" in physical_duel and
         "only verified body contact transfers player impact; poke/standing tackles cannot automatically knock the carrier down")
 collision_impact_check = agent_source.split(
     "private void OnCollisionEnter(", 1
-)[1].split("private const float LegStanceFraction", 1)[0]
+)[1].split("private float gaitStanceFraction", 1)[0]
 require("collision.contactCount <= 0" in collision_impact_check and
         "Vector3.Project(" in collision_impact_check and
         "collisionNormal" in collision_impact_check and
@@ -1840,7 +1840,7 @@ apply_impact = agent_source.split(
 )[1].split("private void OnCollisionEnter(", 1)[0]
 collision_impact = agent_source.split(
     "private void OnCollisionEnter(", 1
-)[1].split("private const float LegStanceFraction", 1)[0]
+)[1].split("private float gaitStanceFraction", 1)[0]
 require("MarkInjured(" in injury_method and
         "recoveryDays" in injury_method and
         "injuryRecoveryDays" in agent_source and
@@ -2797,7 +2797,7 @@ require("IsDribbleContactReachable(" in dribble_touch_begin and
         "dribbleTouchDesiredDirection = touchDirection" in dribble_touch_begin and
         "selectedFootCanSwing" in dribble_touch_begin and
         "dribbleTouchSupportLocked" in dribble_touch_begin and
-        "supportPhase < LegStanceFraction" in dribble_touch_begin and
+        "supportPhase < gaitStanceFraction" in dribble_touch_begin and
         "rightFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_touch_begin and
         "leftFootPlantWorld = dribbleTouchSupportFootWorld" in dribble_touch_begin and
         "supportAlreadyPlanted" in dribble_touch_begin and
