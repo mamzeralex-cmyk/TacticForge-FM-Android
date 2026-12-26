@@ -5543,8 +5543,8 @@ namespace TacticForge.Unity3D
                     "Central-pitch player screen-height calibration is invalid: " +
                     referencePixelHeight);
 
-            // The supplied landscape gameplay capture is 1280x590. A 44px
-            // player in that capture is 7.46% of its height. Use a screen fraction
+            // The supplied landscape gameplay capture is 1280x590. A 50px
+            // player in that capture is 8.47% of its height. Use a screen fraction
             // so native Android render resolutions and downscaled recordings agree.
             // This establishes one shared baseline; a separate visual-only pass below
             // gently compensates distant silhouettes without scaling physics roots.
@@ -5568,7 +5568,7 @@ namespace TacticForge.Unity3D
             if (calibratedPlayerHeightPixels <= 0f ||
                 Mathf.Abs(calibratedPlayerHeightPixels - targetPlayerHeightPixels) > 0.75f)
                 throw new System.InvalidOperationException(
-                    "The 44px player visual target was not reached; calibrated height=" +
+                    "The 50px player visual target was not reached; calibrated height=" +
                     calibratedPlayerHeightPixels.ToString("F1") + "px.");
 
             Debug.Log("[TF3D][SCALE] Shared baseline visual scale=" +
@@ -5670,7 +5670,7 @@ namespace TacticForge.Unity3D
                 return;
 
             nextFarPlayerVisualScaleUpdate = Time.unscaledTime + 0.10f;
-            float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.054f;
+            float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.064f;
             UpdateTeamFarPlayerVisualReadabilityScale(homeTeam, targetHeightPixels);
             UpdateTeamFarPlayerVisualReadabilityScale(awayTeam, targetHeightPixels);
         }
@@ -13064,7 +13064,7 @@ namespace TacticForge.Unity3D
         private const float RunTurnRate = 145f;
         private const float PlayerStoppingDistance = 0.10f;
 
-        public const float TargetPlayerHeightScreenFraction = 0.0746f;
+        public const float TargetPlayerHeightScreenFraction = 0.08475f;
         public const float MinimumReadablePlayerHeightScreenFraction = 0.050f;
         public const float MinPlayerVisualScale = 0.65f;
         public const float MaxPlayerVisualScale = 3.3f;
