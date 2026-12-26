@@ -215,9 +215,10 @@ namespace TacticForge.Unity3D
         private const int RiggedPlayerKitSlotCount = 4;
         // Mobile render budget: only the six footballers closest to the live ball
         // cast the directional shadow. All other skinned meshes remain fully lit.
-        private const int MobilePlayerShadowBudget = 6;
+        private const int MobilePlayerShadowBudget = 4;
         private const float MobileShadowBudgetInterval = 0.40f;
-        private const float MobileShadowDistance = 95f;
+        private const float MobileShadowDistance = 65f;
+        private const float MobileRenderScale = 0.82f;
         private readonly List<PrototypeFootballerAgent> mobileShadowBudgetPlayers =
             new List<PrototypeFootballerAgent>(34);
         private readonly List<SkinnedMeshRenderer> mobileShadowBudgetRenderers =
@@ -1237,8 +1238,10 @@ namespace TacticForge.Unity3D
                 QualitySettings.shadowDistance = 24f;
                 QualitySettings.shadows = ShadowQuality.Disable;
                 Physics.gravity = new Vector3(0f, -9.81f, 0f);
-                Physics.defaultSolverIterations = 10;
-                Physics.defaultSolverVelocityIterations = 4;
+                // Simple capsule-to-capsule player contacts do not need the ball's
+                // high solver budget. The ball remains explicitly calibrated at 10/4.
+                Physics.defaultSolverIterations = 6;
+                Physics.defaultSolverVelocityIterations = 2;
                 Physics.defaultContactOffset = 0.01f;
                 Screen.orientation = ScreenOrientation.LandscapeLeft;
 
@@ -1269,6 +1272,7 @@ namespace TacticForge.Unity3D
                 ValidateBallPhysicsConfiguration();
                 BuildLighting();
                 BuildBroadcastCamera();
+                ApplyMobileRenderScale();
                 ApplyUniformPlayerVisualScale();
                 nextPlayerVisibilityCheck = Time.time + 2f;
                 StartCoroutine(LogInitialPlayerVisibilityAfterScale());
@@ -3253,10 +3257,10 @@ namespace TacticForge.Unity3D
             playerBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             playerBody.linearDamping = 0.12f;
             playerBody.angularDamping = 5.0f;
-            // Slightly higher contact stability is applied only to the 22 player
-            // bodies; the global Physics solver cost remains unchanged on Android.
-            playerBody.solverIterations = 10;
-            playerBody.solverVelocityIterations = 4;
+            // Four position iterations and one velocity iteration are sufficient
+            // for the 22 simple capsule bodies. The football keeps its own 10/4 budget.
+            playerBody.solverIterations = 4;
+            playerBody.solverVelocityIterations = 1;
 
             CapsuleCollider playerBodyCollider = root.AddComponent<CapsuleCollider>();
             playerBodyCollider.center = new Vector3(0f, 0.94f, 0f);
@@ -3339,7 +3343,7 @@ namespace TacticForge.Unity3D
                     {
                         // Two influences are sufficient for this broadcast-scale
                         // model and halve the per-vertex bone transform workload.
-                        skinnedRenderer.quality = SkinQuality.Bone2;
+                        skinnedRenderer.quality = SkinQuality.Bone1;
                         skinnedRenderer.updateWhenOffscreen = false;
                     }
                 }
@@ -5170,15 +5174,15 @@ namespace TacticForge.Unity3D
             if (Mathf.Abs(Physics.gravity.x) > 0.001f ||
                 Mathf.Abs(Physics.gravity.y + 9.81f) > 0.01f ||
                 Mathf.Abs(Physics.gravity.z) > 0.001f ||
-                Physics.defaultSolverIterations < 10 ||
-                Physics.defaultSolverVelocityIterations < 4 ||
+                Physics.defaultSolverIterations < 6 ||
+                Physics.defaultSolverVelocityIterations < 2 ||
                 Physics.defaultContactOffset > 0.015f)
                 throw new System.InvalidOperationException(
                     "Android physics world calibration is outside the validated profile.");
 
             Debug.Log("[TF3D][PHYSICS-CAL] Player bodies validated: " +
                 validated + "/22 dynamic Rigidbody + real-scale capsules; " +
-                "solver=10/4, contactOffset=" +
+                "global solver=6/2, per-player=4/1, contactOffset=" +
                 Physics.defaultContactOffset.ToString("0.000") +
                 "m, gravity=" + Physics.gravity + ".");
         }
@@ -5213,8 +5217,8 @@ namespace TacticForge.Unity3D
                     body.interpolation != RigidbodyInterpolation.Interpolate ||
                     body.collisionDetectionMode !=
                         CollisionDetectionMode.ContinuousSpeculative ||
-                    body.solverIterations < 10 ||
-                    body.solverVelocityIterations < 4 ||
+                    body.solverIterations < 4 ||
+                    body.solverVelocityIterations < 1 ||
                     Mathf.Abs(body.linearDamping - 0.12f) > 0.01f ||
                     capsule.isTrigger || capsule.direction != 1 ||
                     Mathf.Abs(capsule.height - 1.88f) > 0.01f ||
@@ -5328,6 +5332,7 @@ namespace TacticForge.Unity3D
             camera.farClipPlane = 400f;
             camera.allowHDR = false;
             camera.allowMSAA = false;
+            camera.allowDynamicResolution = SystemInfo.supportsDynamicResolution;
             camera.enabled = true;
 
             broadcastCamera = cameraObject.transform;
@@ -5361,6 +5366,24 @@ namespace TacticForge.Unity3D
             cameraObject.AddComponent<AudioListener>();
             RenderSettings.skybox = null;
             camera.backgroundColor = new Color(0.015f, 0.025f, 0.045f);
+        }
+
+        private void ApplyMobileRenderScale()
+        {
+            if (broadcastCameraComponent == null)
+                return;
+
+            bool supported = SystemInfo.supportsDynamicResolution;
+            broadcastCameraComponent.allowDynamicResolution = supported;
+            if (supported)
+                ScalableBufferManager.ResizeBuffers(
+                    MobileRenderScale, MobileRenderScale);
+
+            Debug.Log("[TF3D][PERF] Dynamic render scale=" +
+                (supported ? MobileRenderScale.ToString("0.00") : "native") +
+                ", supported=" + supported +
+                ", targetFPS=30, player solver=4/1, ball solver=10/4, " +
+                "full-resolution UI remains unchanged.");
         }
 
         private void ApplyBroadcastCameraFraming()
@@ -5399,7 +5422,7 @@ namespace TacticForge.Unity3D
                 "Rigidbody bodies, 22 CapsuleColliders and 22 unique starting positions verified.");
             Debug.Log("[TF3D][PHYSICS] 22 articulated movement rigs verified: individual acceleration, pace, agility, balance, strength and stamina; distance-driven foot planting, two-bone knee/ankle IK and upper-body lean.");
             Debug.Log("[TF3D][PHYSICS] Player motor=mass-sensitive force in FixedUpdate; " +
-                "body collision=ContinuousSpeculative; solver=10/4; visuals use an independent child transform.");
+                "body collision=ContinuousSpeculative; per-player solver=4/1; visuals use an independent child transform.");
             Debug.Log("[TF3D][ANDROID-CAL] 22 player Rigidbody bodies use per-body solver settings; " +
                 "ball uses ContinuousDynamic CCD and higher angular resolution; fixed timestep=" +
                 Time.fixedDeltaTime.ToString("0.000") + "s; device=" +
@@ -5430,8 +5453,8 @@ namespace TacticForge.Unity3D
                 if (playerBody == null || playerBody.isKinematic || playerBody.useGravity ||
                     playerBody.interpolation != RigidbodyInterpolation.Interpolate ||
                     playerBody.collisionDetectionMode != CollisionDetectionMode.ContinuousSpeculative ||
-                     playerBody.solverIterations < 10 ||
-                     playerBody.solverVelocityIterations < 4 ||
+                     playerBody.solverIterations < 4 ||
+                     playerBody.solverVelocityIterations < 1 ||
                     (playerBody.constraints & requiredConstraints) != requiredConstraints)
                 {
                     throw new System.InvalidOperationException(
@@ -5632,6 +5655,13 @@ namespace TacticForge.Unity3D
                     : UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (renderer.shadowCastingMode != desiredMode)
                     renderer.shadowCastingMode = desiredMode;
+
+                // Only the four players closest to the live ball retain two-bone
+                // skinning and dynamic shadows. Distant players use one-bone skinning.
+                SkinQuality desiredSkinQuality = shouldCast
+                    ? SkinQuality.Bone2 : SkinQuality.Bone1;
+                if (renderer.quality != desiredSkinQuality)
+                    renderer.quality = desiredSkinQuality;
             }
         }
 
@@ -12239,6 +12269,60 @@ namespace TacticForge.Unity3D
             return receiveContact;
         }
 
+        private void ResumeCarrierWithFallbackDribble(
+            PrototypeFootballerAgent carrier,
+            List<PrototypeFootballerAgent> opponents,
+            int attackDirection,
+            float retryDelay,
+            string reason)
+        {
+            if (carrier == null || ball == null || ballBody == null)
+                return;
+
+            Vector3 attack = Vector3.forward * (attackDirection >= 0 ? 1f : -1f);
+            Vector3 lateral = Vector3.Cross(Vector3.up, attack).normalized;
+            Vector3 position = carrier.transform.position;
+            float leftSpace = NearestOpponentDistance(
+                opponents, position + attack * 3.4f - lateral * 2.0f);
+            float rightSpace = NearestOpponentDistance(
+                opponents, position + attack * 3.4f + lateral * 2.0f);
+            float openSide = leftSpace >= rightSpace ? -1f : 1f;
+            Vector3 carryDirection =
+                (attack * 0.82f + lateral * openSide * 0.46f).normalized;
+
+            Vector3 carryTarget = position + carryDirection * 4.2f;
+            carryTarget.x = Mathf.Clamp(carryTarget.x, -30f, 30f);
+            carryTarget.z = Mathf.Clamp(carryTarget.z, -47f, 47f);
+            carryTarget.y = position.y;
+
+            // A rejected kick must not return to a stationary retry loop. Keep
+            // possession, put the ball back in live close control and move away
+            // through the clearest nearby lane while the next touch is prepared.
+            SetBallKinematic(true);
+            ballOwner = carrier;
+            homePossession = carrier.IsHome;
+            lastTouchHomeTeam = carrier.IsHome;
+            intendedReceiver = null;
+            looseBall = false;
+            looseBallStartedAt = -1f;
+            passInProgress = false;
+
+            carrier.SetTarget(carryTarget);
+            carrier.SetFacingDirection(SelectDribbleFaceUpDirection(
+                carrier, opponents, attack));
+            ballCarrierDribbleActive = true;
+            BeginPhysicalDribble(carrier);
+            nextPassTime = Time.time + Mathf.Clamp(retryDelay, 0.85f, 2.40f);
+            lastActionLabel = "PASS BLOCKED — CARRY INTO SPACE";
+            UpdateTacticalMovement();
+
+            Debug.LogWarning("[TF3D][ATTACK] Carrier #" + carrier.ShirtNumber +
+                " switched to recovery carry after " + reason +
+                "; escape lane=" + carryDirection +
+                ", left space=" + leftSpace.ToString("0.0") +
+                "m, right space=" + rightSpace.ToString("0.0") + "m.");
+        }
+
         private IEnumerator PlayNextPass()
         {
             if (passInProgress || challengeResolutionInProgress ||
@@ -12335,7 +12419,6 @@ namespace TacticForge.Unity3D
             if (decision.Action == PrototypeFootballAction.ShieldBall ||
                 decision.Action == PrototypeFootballAction.HoldPosition)
             {
-                passer.SetTarget(passer.transform.position);
                 PrototypeDecisionPlayer nearestPressure = default(PrototypeDecisionPlayer);
                 float nearestPressureDistance = float.MaxValue;
                 for (int i = 0; i < context.Opponents.Length; i++)
@@ -12348,13 +12431,24 @@ namespace TacticForge.Unity3D
                         nearestPressure = context.Opponents[i];
                     }
                 }
-                Vector3 shieldDirection = nearestPressureDistance < float.MaxValue
-                    ? passer.transform.position - nearestPressure.Position
-                    : Vector3.forward * direction;
+
+                // Shield only while a defender is actually close enough to challenge.
+                // With space available, keep play moving instead of repeatedly holding
+                // the ball still and waiting for another identical AI decision.
+                if (nearestPressureDistance > 2.15f)
+                {
+                    ResumeCarrierWithFallbackDribble(
+                        passer, opponents, direction, 1.45f,
+                        "stationary hold with space available");
+                    yield break;
+                }
+
+                passer.SetTarget(passer.transform.position);
+                Vector3 shieldDirection = passer.transform.position - nearestPressure.Position;
                 passer.SetFacingDirection(shieldDirection);
                 UpdateTacticalMovement();
-                lastActionLabel = "SHIELD AND WAIT FOR SUPPORT";
-                nextPassTime = Time.time + 0.85f;
+                lastActionLabel = "SHIELD UNDER PRESSURE";
+                nextPassTime = Time.time + 0.42f;
                 passInProgress = false;
                 yield break;
             }
@@ -12375,10 +12469,9 @@ namespace TacticForge.Unity3D
 
             if (receiver == null || receiver == passer)
             {
-                passer.SetTarget(passer.transform.position);
-                lastActionLabel = "NO SAFE PASS — KEEP POSSESSION";
-                nextPassTime = Time.time + 0.8f;
-                passInProgress = false;
+                ResumeCarrierWithFallbackDribble(
+                    passer, opponents, direction, 1.35f,
+                    "no usable receiver");
                 yield break;
             }
 
@@ -12400,9 +12493,9 @@ namespace TacticForge.Unity3D
                     team, opponents, context.Teammates, passer, safePoint);
                 if (receiver == null)
                 {
-                    lastActionLabel = "OFFSIDE PASS AVOIDED";
-                    nextPassTime = Time.time + 0.65f;
-                    passInProgress = false;
+                    ResumeCarrierWithFallbackDribble(
+                        passer, opponents, direction, 1.25f,
+                        "offside pass had no safe alternative");
                     yield break;
                 }
                 receiverTarget = receiver.transform.position;
@@ -12525,27 +12618,19 @@ namespace TacticForge.Unity3D
                 if (passKickStarted)
                     passer.CancelKick();
 
-                // Do not launch a ghost pass when the boot misses. Restore controlled
-                // possession at the carrier and let the next decision retry safely.
-                SetBallKinematic(true);
-                ballOwner = passer;
-                homePossession = attackingHome;
-                intendedReceiver = null;
-                looseBall = false;
-                ballCarrierDribbleActive = false;
-                SetBallPosition(BallPositionFor(passer));
-                passInProgress = false;
-                nextPassTime = Time.time + 0.55f;
-                lastActionLabel = !passKickStarted
-                    ? "PASS KICK NOT STARTED — KEEP BALL"
-                    : "PASS FOOT CONTACT MISSED — KEEP BALL";
+                // No ghost pass and no stationary possession retry. Move directly
+                // into a measured close-control carry so the player remains active.
+                string kickFailureReason = !passKickStarted
+                    ? "kick start rejected"
+                    : "animated boot contact timed out";
                 Debug.LogWarning("[TF3D][KICK] Pass cancelled: " +
-                    (!passKickStarted ? "kick start rejected" : "animated boot contact timed out") +
-                    "; foot=" + passFootLabel + ", style=" + passKickStyle +
+                    kickFailureReason + "; foot=" + passFootLabel +
+                    ", style=" + passKickStyle +
                     ", toe error=" + passer.KickContactPositionError.ToString("0.000") +
                     "m, support error=" + passer.KickSupportFootError.ToString("0.000") +
-                    "m. Possession retained.");
-                UpdateTacticalMovement();
+                    "m. Switching to live recovery dribble.");
+                ResumeCarrierWithFallbackDribble(
+                    passer, opponents, direction, 1.45f, kickFailureReason);
                 yield break;
             }
 

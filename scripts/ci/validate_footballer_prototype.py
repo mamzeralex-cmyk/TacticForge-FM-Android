@@ -89,22 +89,31 @@ require("importer.isReadable = true;" in importer and
         "the imported FBX keeps CPU-readable vertices for runtime kit-region segmentation on Android")
 
 require("Application.targetFrameRate = 30;" in source and
-        "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
+        "skinnedRenderer.quality = SkinQuality.Bone1;" in source and
+        "desiredSkinQuality = shouldCast" in source and
+        "SkinQuality.Bone2" in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source,
-        "mobile match profile caps frame pacing at 30 FPS and uses two-bone skinned rendering")
-require("MobilePlayerShadowBudget = 6;" in source and
-        "MobileShadowDistance = 95f;" in source and
+        "mobile match profile uses one-bone skinning for distant players and two-bone skinning near the live ball")
+require("MobilePlayerShadowBudget = 4;" in source and
+        "MobileShadowDistance = 65f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "renderer.shadowCastingMode = desiredMode;" in source,
-        "only the six active players nearest the ball cast shadows within a 95m mobile shadow range")
+        "only the four active players nearest the ball cast shadows within a 65m mobile shadow range")
 require("QualitySettings.shadowResolution = ShadowResolution.Low;" in source and
         "QualitySettings.shadowDistance = MobileShadowDistance;" in source and
         "shadowDistance = 265f" not in source,
         "mobile shadow map resolution and distance are bounded instead of rendering all full-pitch player shadows")
-require("ballBody.solverIterations = 10;" in source and
-        "ballBody.solverVelocityIterations = 4;" in source and
-        "ballBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;" in source,
-        "mobile rendering optimization preserves the calibrated football physics and CCD")
+require("camera.allowDynamicResolution = SystemInfo.supportsDynamicResolution;" in source and
+        "ScalableBufferManager.ResizeBuffers(" in source and
+        "MobileRenderScale = 0.82f;" in source,
+        "supported Android GPUs use a 0.82 dynamic 3D render scale while UI stays native resolution")
+require("Physics.defaultSolverIterations = 6;" in source and
+        "Physics.defaultSolverVelocityIterations = 2;" in source and
+        "playerBody.solverIterations = 4;" in source and
+        "playerBody.solverVelocityIterations = 1;" in source and
+        "ballBody.solverIterations = 10;" in source and
+        "ballBody.solverVelocityIterations = 4;" in source,
+        "mobile physics uses 6/2 global and 4/1 player capsule solvers while preserving the ball at 10/4")
 require("GetComponentsInChildren<SkinnedMeshRenderer>" in importer and
         "uniqueBones.Count < 15" in importer and
         "PrefabUtility.SaveAsPrefabAsset" in importer,

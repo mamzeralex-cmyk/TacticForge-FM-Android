@@ -1001,10 +1001,10 @@ require("directional.shadows = LightShadows.Hard;" in lighting and
         "QualitySettings.shadowDistance = MobileShadowDistance;" in lighting and
         "QualitySettings.shadowResolution = ShadowResolution.Low;" in lighting and
         "QualitySettings.shadowCascades = 0;" in lighting and
-        "MobilePlayerShadowBudget = 6;" in source and
-        "MobileShadowDistance = 95f;" in source and
+        "MobilePlayerShadowBudget = 4;" in source and
+        "MobileShadowDistance = 65f;" in source and
         "AmbientMode.Trilight" in lighting,
-        "mobile lighting uses one bounded low-resolution shadow map with a six-player dynamic shadow budget and ambient gradient")
+        "mobile lighting uses one bounded low-resolution shadow map with a four-player dynamic shadow budget and ambient gradient")
 player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
     "private void BuildAnatomicalFootballerVisual(", 1
 )[0]
@@ -1015,14 +1015,30 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "shadowCasters != 4" in player_lighting and
         "renderer.shadowCastingMode =" in player_lighting and
         "ShadowCastingMode.Off" in player_lighting and
-        "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
+        "skinnedRenderer.quality = SkinQuality.Bone1;" in player_lighting and
+        "desiredSkinQuality = shouldCast" in source and
+        "SkinQuality.Bone2" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "full Humanoid players use two-bone skinning and a dynamic six-player mobile shadow budget")
+        "full Humanoid players use distance-aware one/two-bone skinning and a dynamic four-player mobile shadow budget")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
         "existing broadcast tracking and fixed shared player scale remain intact")
+
+require("Physics.defaultSolverIterations = 6;" in source and
+        "Physics.defaultSolverVelocityIterations = 2;" in source and
+        "playerBody.solverIterations = 4;" in source and
+        "playerBody.solverVelocityIterations = 1;" in source and
+        "body.solverIterations < 4" in source and
+        "body.solverVelocityIterations < 1" in source and
+        "ballBody.solverIterations = 10;" in source and
+        "ballBody.solverVelocityIterations = 4;" in source,
+        "player capsule physics uses a lower mobile solver budget while the football retains high-accuracy 10/4 physics")
+require("MobileRenderScale = 0.82f;" in source and
+        "camera.allowDynamicResolution = SystemInfo.supportsDynamicResolution;" in source and
+        "ScalableBufferManager.ResizeBuffers(" in source,
+        "broadcast camera enables a guarded mobile dynamic-resolution scale")
 
 require("private bool TryAwardChallengeFoul(" in source and
         "BeginFoulRestart(" in source,
@@ -1864,6 +1880,13 @@ require("shotFootQuality" in shot_execution and
         "if (!shotKickStarted || !shooter.KickContactTriggered)" in shot_execution and
         "SHOT CONTACT MISSED — KEEP POSSESSION" in shot_execution,
         "shot accuracy and power use the actual measured support-foot and boot-contact errors")
+require("private void ResumeCarrierWithFallbackDribble(" in source and
+        "BeginPhysicalDribble(carrier);" in source and
+        "SetTarget(carryTarget);" in source and
+        "nearestPressureDistance > 2.15f" in pass_execution and
+        "stationary hold with space available" in pass_execution and
+        "no usable receiver" in pass_execution,
+        "failed passes, missing receivers and unpressured HoldPosition decisions move the carrier into a free dribble lane")
 require("passFootQuality" in pass_execution and
         "passStrikeQuality" in pass_execution and
         "KickSupportFootError" in pass_execution and
@@ -1873,10 +1896,11 @@ require("passFootQuality" in pass_execution and
         "SolveGroundPassVelocity(" in pass_execution and
         "SolveBallLaunchVelocity(" in pass_execution and
         "if (!passKickStarted || !passer.KickContactTriggered)" in pass_execution and
-        "PASS KICK NOT STARTED — KEEP BALL" in pass_execution and
-        "PASS FOOT CONTACT MISSED — KEEP BALL" in pass_execution and
-        "animated boot contact timed out" in pass_execution,
-        "passes use contact-specific foot style, measured planting/contact and drag-consistent flight timing")
+        "ResumeCarrierWithFallbackDribble(" in pass_execution and
+        "animated boot contact timed out" in pass_execution and
+        "PASS KICK NOT STARTED — KEEP BALL" not in pass_execution and
+        "PASS FOOT CONTACT MISSED — KEEP BALL" not in pass_execution,
+        "passes use measured contact and switch immediately to live recovery dribbling instead of freezing after a rejected kick")
 
 # 7. Animation is tied to the physical events rather than decorative triggers.
 require("UpdateChallengeAnimation(deltaTime);" in agent_source and
