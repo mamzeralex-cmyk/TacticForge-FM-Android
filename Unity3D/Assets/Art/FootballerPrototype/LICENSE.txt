@@ -1,0 +1,20 @@
+CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+
+Source:
+https://grab3d.com/models/characters/man-base-character/
+
+Asset variant:
+Man Base Mesh, rigged FBX (Humanoid-compatible, walk/run source animations).
+Download:
+https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.fbx
+
+The model page identifies this asset as CC0 1.0, free for personal and
+commercial use with no attribution required:
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Origin / AI disclosure:
+The publisher states that the base mesh and textures were AI-generated with
+Meshy and then cleaned up, scaled, textured and checked in Blender.
+The source is therefore AI-assisted.
+
+The FBX is downloaded by the build workflow rather than stored in this repository.

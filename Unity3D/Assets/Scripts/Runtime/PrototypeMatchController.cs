@@ -3245,8 +3245,20 @@ namespace TacticForge.Unity3D
             // Player-specific skin/hair palettes and team materials keep them
             // distinguishable; physical roots and the legacy animation pivots
             // remain exactly where gameplay expects them.
-            BuildAnatomicalFootballerVisual(
-                visualRoot.transform, shirt, isHome, number, agent);
+            // First-build model proof: only HOME #10 uses the imported humanoid.
+            // Every other player keeps the existing procedural model until the rig,
+            // movement pivots, and ball-contact integration have been validated.
+            if (!buildingBenchRosters && isHome && number == 10)
+            {
+                BuildRiggedFootballerPrototype(
+                    visualRoot.transform, isHome, number, agent);
+                anatomicalFootballerModelsBuilt++;
+            }
+            else
+            {
+                BuildAnatomicalFootballerVisual(
+                    visualRoot.transform, shirt, isHome, number, agent);
+            }
             ConfigurePlayerVisualLighting(visualRoot.transform);
 
             return agent;
@@ -3258,6 +3270,38 @@ namespace TacticForge.Unity3D
                 throw new System.ArgumentNullException("visualRoot");
 
             Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            bool containsSkinnedMesh = false;
+            int primarySkinnedRenderer = -1;
+            float largestSkinnedBounds = 0f;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                SkinnedMeshRenderer skinned = renderers[i] as SkinnedMeshRenderer;
+                if (skinned == null) continue;
+                containsSkinnedMesh = true;
+                float boundsScore = skinned.bounds.size.sqrMagnitude;
+                if (boundsScore > largestSkinnedBounds)
+                {
+                    largestSkinnedBounds = boundsScore;
+                    primarySkinnedRenderer = i;
+                }
+            }
+            if (containsSkinnedMesh)
+            {
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer renderer = renderers[i];
+                    if (renderer == null) continue;
+                    renderer.receiveShadows = true;
+                    renderer.shadowCastingMode = i == primarySkinnedRenderer
+                        ? UnityEngine.Rendering.ShadowCastingMode.On
+                        : UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                if (primarySkinnedRenderer < 0)
+                    throw new System.InvalidOperationException(
+                        "Imported footballer has no valid primary skinned renderer.");
+                return;
+            }
+
             int shadowCasters = 0;
             for (int i = 0; i < renderers.Length; i++)
             {
@@ -3288,6 +3332,261 @@ namespace TacticForge.Unity3D
             if (renderers.Length == 0)
                 throw new System.InvalidOperationException(
                     "Footballer visual has no renderers: " + visualRoot.parent.name + ".");
+        }
+
+
+        private void BuildRiggedFootballerPrototype(
+            Transform visualRoot, bool isHome, int shirtNumber,
+            PrototypeFootballerAgent agent)
+        {
+            GameObject prefab = Resources.Load<GameObject>("TF3D/FootballerPrototype");
+            if (prefab == null)
+                throw new System.InvalidOperationException(
+                    "The imported humanoid player prefab is missing from Resources/TF3D.");
+
+            GameObject model = Instantiate(prefab, visualRoot, false);
+            model.name = "Rigged Footballer Prototype";
+            Animator animator = model.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.avatar == null ||
+                !animator.avatar.isValid || !animator.avatar.isHuman)
+                throw new System.InvalidOperationException(
+                    "The imported footballer must have a valid Humanoid Avatar.");
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            Transform head = RequireHumanoidBone(animator, HumanBodyBones.Head, "Head");
+            Transform upperChest = animator.GetBoneTransform(HumanBodyBones.UpperChest);
+            Transform chest = animator.GetBoneTransform(HumanBodyBones.Chest);
+            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Transform torsoBone = upperChest != null ? upperChest :
+                (chest != null ? chest : spine);
+            if (torsoBone == null)
+                throw new System.InvalidOperationException(
+                    "The imported Humanoid Avatar has no UpperChest, Chest or Spine bone.");
+
+            Transform leftUpperLeg = RequireHumanoidBone(animator, HumanBodyBones.LeftUpperLeg, "LeftUpperLeg");
+            Transform leftLowerLeg = RequireHumanoidBone(animator, HumanBodyBones.LeftLowerLeg, "LeftLowerLeg");
+            Transform leftFoot = RequireHumanoidBone(animator, HumanBodyBones.LeftFoot, "LeftFoot");
+            Transform rightUpperLeg = RequireHumanoidBone(animator, HumanBodyBones.RightUpperLeg, "RightUpperLeg");
+            Transform rightLowerLeg = RequireHumanoidBone(animator, HumanBodyBones.RightLowerLeg, "RightLowerLeg");
+            Transform rightFoot = RequireHumanoidBone(animator, HumanBodyBones.RightFoot, "RightFoot");
+            Transform leftUpperArm = RequireHumanoidBone(animator, HumanBodyBones.LeftUpperArm, "LeftUpperArm");
+            Transform leftLowerArm = RequireHumanoidBone(animator, HumanBodyBones.LeftLowerArm, "LeftLowerArm");
+            Transform leftHand = RequireHumanoidBone(animator, HumanBodyBones.LeftHand, "LeftHand");
+            Transform rightUpperArm = RequireHumanoidBone(animator, HumanBodyBones.RightUpperArm, "RightUpperArm");
+            Transform rightLowerArm = RequireHumanoidBone(animator, HumanBodyBones.RightLowerArm, "RightLowerArm");
+            Transform rightHand = RequireHumanoidBone(animator, HumanBodyBones.RightHand, "RightHand");
+            Transform leftToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+            Transform rightToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
+
+            SkinnedMeshRenderer[] skinned =
+                model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (skinned.Length == 0)
+                throw new System.InvalidOperationException(
+                    "The imported footballer contains no SkinnedMeshRenderer.");
+            Bounds bounds = skinned[0].bounds;
+            for (int i = 1; i < skinned.Length; i++)
+                bounds.Encapsulate(skinned[i].bounds);
+            if (bounds.size.y < 0.75f || bounds.size.y > 4f)
+                throw new System.InvalidOperationException(
+                    "Imported footballer height is invalid: " + bounds.size.y.ToString("F3") + "m.");
+
+            // Camera calibration assumes a 2.16m visual body. Only this model child
+            // is scaled; the Rigidbody and CapsuleCollider remain unchanged.
+            float scale = 2.16f / bounds.size.y;
+            float bottomOffset = visualRoot.InverseTransformPoint(
+                new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)).y;
+            model.transform.localScale = Vector3.one * scale;
+            model.transform.localPosition += Vector3.up * (-bottomOffset * scale);
+
+            Transform chestPivot = WrapHumanoidBoneForMotion(torsoBone, "TF Chest Motion Pivot");
+            Transform headPivot = WrapHumanoidBoneForMotion(head, "TF Head Motion Pivot");
+            Transform leftLegPivot = WrapHumanoidBoneForMotion(leftUpperLeg, "TF Left Hip Motion Pivot");
+            Transform leftKneePivot = WrapHumanoidBoneForMotion(leftLowerLeg, "TF Left Knee Motion Pivot");
+            Transform leftAnklePivot = WrapHumanoidBoneForMotion(leftFoot, "TF Left Ankle Motion Pivot");
+            Transform rightLegPivot = WrapHumanoidBoneForMotion(rightUpperLeg, "TF Right Hip Motion Pivot");
+            Transform rightKneePivot = WrapHumanoidBoneForMotion(rightLowerLeg, "TF Right Knee Motion Pivot");
+            Transform rightAnklePivot = WrapHumanoidBoneForMotion(rightFoot, "TF Right Ankle Motion Pivot");
+            Transform leftArmPivot = WrapHumanoidBoneForMotion(leftUpperArm, "TF Left Shoulder Motion Pivot");
+            Transform leftElbowPivot = WrapHumanoidBoneForMotion(leftLowerArm, "TF Left Elbow Motion Pivot");
+            Transform leftHandPivot = WrapHumanoidBoneForMotion(leftHand, "TF Left Hand Motion Pivot");
+            Transform rightArmPivot = WrapHumanoidBoneForMotion(rightUpperArm, "TF Right Shoulder Motion Pivot");
+            Transform rightElbowPivot = WrapHumanoidBoneForMotion(rightLowerArm, "TF Right Elbow Motion Pivot");
+            Transform rightHandPivot = WrapHumanoidBoneForMotion(rightHand, "TF Right Hand Motion Pivot");
+
+            agent.ConfigureHumanoidLimbAnimation(
+                leftLegPivot, rightLegPivot, leftKneePivot, rightKneePivot,
+                leftAnklePivot, rightAnklePivot, leftArmPivot, rightArmPivot,
+                leftElbowPivot, rightElbowPivot, leftHandPivot, rightHandPivot,
+                chestPivot, headPivot);
+
+            Material sock = isHome ? homeSockMaterial : awaySockMaterial;
+            Material boot = bootMaterials[(shirtNumber + (isHome ? 0 : 1)) % bootMaterials.Length];
+            BuildImportedFootballerSockAndBoot(leftLowerLeg, leftFoot, leftToes, sock, boot, "Left");
+            BuildImportedFootballerSockAndBoot(rightLowerLeg, rightFoot, rightToes, sock, boot, "Right");
+            ApplyRiggedFootballerKitTint(model.transform, isHome);
+            animator.enabled = false;
+
+            Debug.Log("[TF3D][MODEL] Imported Humanoid prototype assembled: " +
+                "SkinnedMeshRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
+                ", visual height=2.16m, player=" + (isHome ? "HOME" : "AWAY") +
+                "#" + shirtNumber.ToString("00") +
+                ". Gameplay root, capsule and match physics are unchanged.");
+        }
+
+        private Transform RequireHumanoidBone(Animator animator, HumanBodyBones bone, string label)
+        {
+            Transform result = animator.GetBoneTransform(bone);
+            if (result == null)
+                throw new System.InvalidOperationException(
+                    "Imported Humanoid Avatar is missing required bone " + label + ".");
+            return result;
+        }
+
+        private Transform WrapHumanoidBoneForMotion(Transform bone, string pivotName)
+        {
+            if (bone == null || bone.parent == null)
+                throw new System.InvalidOperationException(
+                    "Cannot create motion pivot for missing/root bone " + pivotName + ".");
+            Transform parent = bone.parent;
+            Vector3 position = bone.localPosition;
+            Quaternion rotation = bone.localRotation;
+            Vector3 scale = bone.localScale;
+
+            GameObject pivotObject = new GameObject(pivotName);
+            Transform pivot = pivotObject.transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = position;
+            pivot.localRotation = Quaternion.identity;
+            pivot.localScale = Vector3.one;
+
+            bone.SetParent(pivot, false);
+            bone.localPosition = Vector3.zero;
+            bone.localRotation = rotation;
+            bone.localScale = scale;
+            return pivot;
+        }
+
+        private void ApplyRiggedFootballerKitTint(Transform modelRoot, bool isHome)
+        {
+            Color shirtTint = isHome
+                ? new Color(0.34f, 0.46f, 0.92f, 1f)
+                : new Color(0.98f, 0.22f, 0.20f, 1f);
+            Color shortsTint = isHome
+                ? new Color(0.11f, 0.15f, 0.42f, 1f)
+                : new Color(0.20f, 0.035f, 0.045f, 1f);
+            SkinnedMeshRenderer[] renderers =
+                modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            int tintedShirtSlots = 0;
+            int tintedShortsSlots = 0;
+            MaterialPropertyBlock block = new MaterialPropertyBlock();
+
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                SkinnedMeshRenderer renderer = renderers[r];
+                if (renderer == null || renderer.sharedMesh == null)
+                    continue;
+                Material[] materials = renderer.sharedMaterials;
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    Material material = materials[m];
+                    if (material == null)
+                        continue;
+                    string semantic = (renderer.name + " " + material.name).ToLowerInvariant();
+                    if (semantic.Contains("skin") || semantic.Contains("hair") ||
+                        semantic.Contains("eye") || semantic.Contains("mouth"))
+                        continue;
+
+                    bool shirtSlot = semantic.Contains("shirt") || semantic.Contains("jersey") ||
+                        semantic.Contains("tshirt") || semantic.Contains("t-shirt") ||
+                        semantic.Contains("upper body") || semantic.Contains("top");
+                    bool shortsSlot = semantic.Contains("short") || semantic.Contains("trouser") ||
+                        semantic.Contains("pants") || semantic.Contains("bottom");
+                    if (!shirtSlot && !shortsSlot && m < renderer.sharedMesh.subMeshCount)
+                    {
+                        Bounds slotBounds = renderer.sharedMesh.GetSubMesh(m).bounds;
+                        float slotHeight = modelRoot.InverseTransformPoint(
+                            renderer.transform.TransformPoint(slotBounds.center)).y / 2.16f;
+                        shirtSlot = slotHeight >= 0.50f && slotHeight <= 0.84f;
+                        shortsSlot = !shirtSlot && slotHeight >= 0.31f && slotHeight < 0.50f;
+                    }
+                    if (!shirtSlot && !shortsSlot)
+                        continue;
+                    if (!material.HasProperty("_BaseColor") && !material.HasProperty("_Color"))
+                        continue;
+
+                    renderer.GetPropertyBlock(block, m);
+                    Color tint = shirtSlot ? shirtTint : shortsTint;
+                    if (material.HasProperty("_BaseColor")) block.SetColor("_BaseColor", tint);
+                    if (material.HasProperty("_Color")) block.SetColor("_Color", tint);
+                    renderer.SetPropertyBlock(block, m);
+                    if (shirtSlot) tintedShirtSlots++;
+                    if (shortsSlot) tintedShortsSlots++;
+                }
+            }
+            Debug.Log("[TF3D][MODEL] Kit tint slots: shirt=" + tintedShirtSlots +
+                ", shorts=" + tintedShortsSlots + ".");
+        }
+
+        private void BuildImportedFootballerSockAndBoot(
+            Transform lowerLegBone, Transform footBone, Transform toeBone,
+            Material sockMaterial, Material bootMaterial, string side)
+        {
+            if (lowerLegBone == null || footBone == null ||
+                sockMaterial == null || bootMaterial == null)
+                throw new System.ArgumentNullException("Imported footballer footwear dependencies");
+
+            Vector3 legVector = lowerLegBone.InverseTransformPoint(footBone.position);
+            float legLength = legVector.magnitude;
+            if (legLength < 0.18f)
+                throw new System.InvalidOperationException(
+                    side + " lower-leg bone is too short for football socks.");
+            Vector3 legDirection = legVector / legLength;
+            Quaternion sockRotation = Quaternion.FromToRotation(Vector3.up, legDirection);
+
+            GameObject sock = MakePrimitive(PrimitiveType.Cylinder, side + " Football Sock",
+                Vector3.zero, new Vector3(0.112f, legLength * 0.36f, 0.112f),
+                sockMaterial, lowerLegBone);
+            sock.transform.localPosition = legDirection * (legLength * 0.54f);
+            sock.transform.localRotation = sockRotation;
+            GameObject band = MakePrimitive(PrimitiveType.Cylinder, side + " Football Sock Band",
+                Vector3.zero, new Vector3(0.115f, 0.014f, 0.115f),
+                lineMaterial, lowerLegBone);
+            band.transform.localPosition = legDirection * (legLength * 0.18f);
+            band.transform.localRotation = sockRotation;
+
+            Vector3 toeDirection = toeBone != null
+                ? footBone.InverseTransformDirection(toeBone.position - footBone.position)
+                : Vector3.zero;
+            if (toeDirection.sqrMagnitude < 0.001f) toeDirection = Vector3.forward;
+            toeDirection.Normalize();
+            Vector3 footUp = footBone.InverseTransformDirection(Vector3.up);
+            if (footUp.sqrMagnitude < 0.001f) footUp = Vector3.up;
+            footUp.Normalize();
+            Quaternion bootRotation = Quaternion.LookRotation(toeDirection, footUp);
+            Vector3 bootCenter = toeDirection * 0.105f - footUp * 0.045f;
+
+            GameObject boot = MakePrimitive(PrimitiveType.Sphere, side + " Football Boot Upper",
+                Vector3.zero, new Vector3(0.155f, 0.092f, 0.335f),
+                bootMaterial, footBone);
+            boot.transform.localPosition = bootCenter;
+            boot.transform.localRotation = bootRotation;
+            GameObject sole = MakePrimitive(PrimitiveType.Cube, side + " Football Boot Sole",
+                Vector3.zero, new Vector3(0.148f, 0.022f, 0.305f),
+                darkMaterial, footBone);
+            sole.transform.localPosition = bootCenter - footUp * 0.066f;
+            sole.transform.localRotation = bootRotation;
+
+            for (int lace = 0; lace < 3; lace++)
+            {
+                GameObject laceStrip = MakePrimitive(PrimitiveType.Cube,
+                    side + " Boot Lace " + lace, Vector3.zero,
+                    new Vector3(0.075f, 0.008f, 0.015f),
+                    lineMaterial, footBone);
+                laceStrip.transform.localPosition = bootCenter +
+                    toeDirection * (-0.035f + lace * 0.035f) + footUp * 0.042f;
+                laceStrip.transform.localRotation = bootRotation;
+            }
         }
 
         private void BuildAnatomicalFootballerVisual(
@@ -12164,6 +12463,9 @@ namespace TacticForge.Unity3D
         private Transform rightElbowPivot;
         private Transform bodyLeanPivot;
         private Transform headPivot;
+        private Vector3 bodyLeanRestLocalPosition;
+        private Quaternion bodyLeanRestLocalRotation = Quaternion.identity;
+        private bool bodyLeanRestPoseCaptured;
         private Transform visualRoot;
         private Vector3 movementVelocity;
         private Vector3 previousMovementVelocity;
@@ -13508,6 +13810,60 @@ namespace TacticForge.Unity3D
                 ? rightElbowPivot.Find("Right Hand") : null;
             bodyLeanPivot = upperBody;
             headPivot = head;
+            CaptureBodyLeanRestPose();
+        }
+
+        public void ConfigureHumanoidLimbAnimation(
+            Transform leftLeg, Transform rightLeg,
+            Transform leftKnee, Transform rightKnee,
+            Transform leftAnkle, Transform rightAnkle,
+            Transform leftArm, Transform rightArm,
+            Transform leftElbow, Transform rightElbow,
+            Transform leftHand, Transform rightHand,
+            Transform upperBody, Transform head)
+        {
+            leftLegPivot = leftLeg;
+            rightLegPivot = rightLeg;
+            leftKneePivot = leftKnee;
+            rightKneePivot = rightKnee;
+            leftAnklePivot = leftAnkle;
+            rightAnklePivot = rightAnkle;
+            leftArmPivot = leftArm;
+            rightArmPivot = rightArm;
+            leftElbowPivot = leftElbow;
+            rightElbowPivot = rightElbow;
+            leftHandPivot = leftHand;
+            rightHandPivot = rightHand;
+            bodyLeanPivot = upperBody;
+            headPivot = head;
+            CaptureBodyLeanRestPose();
+            if (!HasCompleteMovementRig)
+                throw new System.InvalidOperationException(
+                    "Imported Humanoid model did not provide the complete football movement rig.");
+        }
+
+        private void CaptureBodyLeanRestPose()
+        {
+            if (bodyLeanPivot == null) return;
+            bodyLeanRestLocalPosition = bodyLeanPivot.localPosition;
+            bodyLeanRestLocalRotation = bodyLeanPivot.localRotation;
+            bodyLeanRestPoseCaptured = true;
+        }
+
+        private void SetBodyLeanLocalPosition(Vector3 legacyPosition)
+        {
+            if (bodyLeanPivot == null) return;
+            if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
+            Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
+            bodyLeanPivot.localPosition = bodyLeanRestLocalPosition +
+                (legacyPosition - legacyRestPosition);
+        }
+
+        private void SetBodyLeanLocalRotation(Quaternion legacyRotation)
+        {
+            if (bodyLeanPivot == null) return;
+            if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
+            bodyLeanPivot.localRotation = bodyLeanRestLocalRotation * legacyRotation;
         }
 
         public void SetTarget(Vector3 target)
@@ -13596,8 +13952,8 @@ namespace TacticForge.Unity3D
             goalkeeperDiveActive = true;
             if (bodyLeanPivot != null)
             {
-                bodyLeanPivot.localRotation = Quaternion.identity;
-                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+                SetBodyLeanLocalRotation(Quaternion.identity);
+                SetBodyLeanLocalPosition(new Vector3(0f, 0.82f, 0f));
             }
             goalkeeperDiveStartedAt = Time.time;
             goalkeeperDiveDuration = Mathf.Max(0.25f, duration);
@@ -13804,9 +14160,9 @@ namespace TacticForge.Unity3D
             {
                 if (bodyLeanPivot != null)
                 {
-                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f - 0.07f * envelope, 0f);
-                    bodyLeanPivot.localRotation = Quaternion.Euler(
-                        -18f * envelope, 0f, side * 4f * envelope);
+                    SetBodyLeanLocalPosition(new Vector3(0f, 0.82f - 0.07f * envelope, 0f));
+                    SetBodyLeanLocalRotation(Quaternion.Euler(
+                        -18f * envelope, 0f, side * 4f * envelope));
                 }
                 if (swingHip != null)
                     swingHip.localRotation = Quaternion.Euler(-28f * envelope, 0f, side * 6f * envelope);
@@ -13821,9 +14177,9 @@ namespace TacticForge.Unity3D
             {
                 if (bodyLeanPivot != null)
                 {
-                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f - 0.12f * envelope, 0f);
-                    bodyLeanPivot.localRotation = Quaternion.Euler(
-                        22f * envelope, 0f, -side * 22f * envelope);
+                    SetBodyLeanLocalPosition(new Vector3(0f, 0.82f - 0.12f * envelope, 0f));
+                    SetBodyLeanLocalRotation(Quaternion.Euler(
+                        22f * envelope, 0f, -side * 22f * envelope));
                 }
                 if (swingHip != null)
                     swingHip.localRotation = Quaternion.Euler(-18f * envelope, 0f, side * 16f * envelope);
@@ -13836,9 +14192,9 @@ namespace TacticForge.Unity3D
             {
                 if (bodyLeanPivot != null)
                 {
-                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
-                    bodyLeanPivot.localRotation = Quaternion.Euler(
-                        -7f * envelope, 0f, side * 18f * envelope);
+                    SetBodyLeanLocalPosition(new Vector3(0f, 0.82f, 0f));
+                    SetBodyLeanLocalRotation(Quaternion.Euler(
+                        -7f * envelope, 0f, side * 18f * envelope));
                 }
                 if (leftArmPivot != null)
                     leftArmPivot.localRotation = Quaternion.Euler(-12f * envelope, 0f, -54f * envelope);
@@ -13849,9 +14205,9 @@ namespace TacticForge.Unity3D
             {
                 if (bodyLeanPivot != null)
                 {
-                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
-                    bodyLeanPivot.localRotation = Quaternion.Euler(
-                        -10f * envelope, 0f, side * 9f * envelope);
+                    SetBodyLeanLocalPosition(new Vector3(0f, 0.82f, 0f));
+                    SetBodyLeanLocalRotation(Quaternion.Euler(
+                        -10f * envelope, 0f, side * 9f * envelope));
                 }
                 if (swingHip != null)
                     swingHip.localRotation = Quaternion.Euler(-12f * envelope, 0f, side * 7f * envelope);
@@ -13963,11 +14319,11 @@ namespace TacticForge.Unity3D
             visualRoot.localPosition = Vector3.up * (aerialJumpHeight * jumpEnvelope);
             if (bodyLeanPivot != null)
             {
-                bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f, 0f);
-                bodyLeanPivot.localRotation = Quaternion.Euler(
+                SetBodyLeanLocalPosition(new Vector3(
+                    0f, 0.82f, 0f));
+                SetBodyLeanLocalRotation(Quaternion.Euler(
                     Mathf.Lerp(-5f, 15f * leanSign, contactPreparation) * jumpEnvelope,
-                    0f, 0f);
+                    0f, 0f));
             }
 
             if (headPivot != null)
@@ -14484,10 +14840,10 @@ namespace TacticForge.Unity3D
                     PrototypeFirstTouchIntent.TurnOut
                         ? (firstTouchAnimationFoot == PrototypeFootSide.Left ? -7f : 7f)
                         : 0f;
-                bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f - 0.034f * cushion, 0f);
-                bodyLeanPivot.localRotation = Quaternion.Euler(
-                    pitch * cushion, yaw * cushion, roll * cushion);
+                SetBodyLeanLocalPosition(new Vector3(
+                    0f, 0.82f - 0.034f * cushion, 0f));
+                SetBodyLeanLocalRotation(Quaternion.Euler(
+                    pitch * cushion, yaw * cushion, roll * cushion));
             }
 
             if (progress >= 1f)
@@ -14685,11 +15041,11 @@ namespace TacticForge.Unity3D
                     : 0f;
                 float turnLoad = Mathf.Clamp(turnAngle, -34f, 34f) *
                     Mathf.Lerp(-0.08f, 0.22f, progress);
-                bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f - 0.027f * supportLoad, 0f);
-                bodyLeanPivot.localRotation = Quaternion.Euler(
+                SetBodyLeanLocalPosition(new Vector3(
+                    0f, 0.82f - 0.027f * supportLoad, 0f));
+                SetBodyLeanLocalRotation(Quaternion.Euler(
                     -3.2f * supportLoad, turnLoad * supportLoad,
-                    supportLeanSign * 5.2f * supportLoad);
+                    supportLeanSign * 5.2f * supportLoad));
             }
 
             if (!dribbleTouchContactTriggered && progress >= contactTime)
@@ -14723,8 +15079,8 @@ namespace TacticForge.Unity3D
                 dribbleTouchSupportLocked = false;
                 if (bodyLeanPivot != null)
                 {
-                    bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
-                    bodyLeanPivot.localRotation = Quaternion.identity;
+                    SetBodyLeanLocalPosition(new Vector3(0f, 0.82f, 0f));
+                    SetBodyLeanLocalRotation(Quaternion.identity);
                 }
             }
         }
@@ -15027,12 +15383,12 @@ namespace TacticForge.Unity3D
                     activeKickStyle == PrototypeKickStyle.FinesseShot ? 1.2f : 0f;
                 float balanceQuality = Mathf.Clamp01(balanceRating / 100f);
                 float bodyBraceScale = Mathf.Lerp(1.10f, 0.88f, balanceQuality);
-                bodyLeanPivot.localRotation = Quaternion.Euler(
+                SetBodyLeanLocalRotation(Quaternion.Euler(
                     (-Mathf.Lerp(4f, 10f, kickStrikePower) * bodyBraceScale +
                         styleLeanBack) * brace,
                     0f, Mathf.Lerp(3f, 7f, kickStrikePower) *
-                        bodyBraceScale * leanSign * brace);
-                bodyLeanPivot.localPosition = new Vector3(0f, 0.82f, 0f);
+                        bodyBraceScale * leanSign * brace));
+                SetBodyLeanLocalPosition(new Vector3(0f, 0.82f, 0f));
             }
 
             if (normalizedTime >= 1f && kickContactTriggered)
@@ -15896,14 +16252,14 @@ namespace TacticForge.Unity3D
                 float toeOffPush = Mathf.Max(leftToeOffPush, rightToeOffPush);
                 Quaternion leanTarget = Quaternion.Euler(
                     bodyPitch, bodyYaw + idleSway * 0.22f, bodyRoll + idleSway);
-                bodyLeanPivot.localRotation = Quaternion.Slerp(
-                    bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime));
+                SetBodyLeanLocalRotation(Quaternion.Slerp(
+                    bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime)));
                 float bodyBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
                     0.012f * normalizedSpeed;
                 float bodyDrop = 0.022f * landingCompression * normalizedSpeed;
                 float pushOffRise = 0.017f * toeOffPush * normalizedSpeed;
-                bodyLeanPivot.localPosition = new Vector3(
-                    0f, 0.82f + bodyBounce - bodyDrop + pushOffRise + idleBreath, 0f);
+                SetBodyLeanLocalPosition(new Vector3(
+                    0f, 0.82f + bodyBounce - bodyDrop + pushOffRise + idleBreath, 0f));
             }
 
             previousMovementVelocity = movementVelocity;
@@ -16051,10 +16407,10 @@ namespace TacticForge.Unity3D
                     rightElbowPivot.localRotation = Quaternion.Euler(-elbowFlex, 0f, 3f);
                 if (bodyLeanPivot != null)
                 {
-                    bodyLeanPivot.localRotation = Quaternion.Euler(
-                        torsoPitch, 0f, 0f);
-                    bodyLeanPivot.localPosition = new Vector3(
-                        0f, 0.82f - 0.0015f * Mathf.Abs(torsoPitch), 0f);
+                    SetBodyLeanLocalRotation(Quaternion.Euler(
+                        torsoPitch, 0f, 0f));
+                    SetBodyLeanLocalPosition(new Vector3(
+                        0f, 0.82f - 0.0015f * Mathf.Abs(torsoPitch), 0f));
                 }
 
                 // Release at the end of the forward arm drive. Store the exact

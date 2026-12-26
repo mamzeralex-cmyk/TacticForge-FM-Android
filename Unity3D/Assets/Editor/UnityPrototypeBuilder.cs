@@ -38,6 +38,7 @@ namespace TacticForge.Unity3D.Editor
         {
             try
             {
+                FootballerPrototypeAssetImporter.Prepare();
                 GenerateMatchScene();
 
                 bool switched = EditorUserBuildSettings.SwitchActiveBuildTarget(

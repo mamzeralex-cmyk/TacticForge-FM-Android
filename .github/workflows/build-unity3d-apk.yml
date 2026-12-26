@@ -26,6 +26,9 @@ jobs:
         with:
           ref: unity3d-prototype
 
+      - name: Download CC0 rigged footballer source
+        run: bash scripts/ci/download_footballer_prototype.sh
+
       - name: Cache Unity Library
         uses: actions/cache@v4
         with:
@@ -33,6 +36,9 @@ jobs:
           key: Unity-Library-Android-${{ hashFiles('Unity3D/Assets/**', 'Unity3D/Packages/**', 'Unity3D/ProjectSettings/**') }}
           restore-keys: |
             Unity-Library-Android-
+
+      - name: Validate imported footballer asset and rig
+        run: python3 scripts/ci/validate_footballer_prototype.py
 
       - name: Validate 3D match-state, restarts and attacking AI
         run: python3 scripts/ci/validate_unity3d_restarts.py
