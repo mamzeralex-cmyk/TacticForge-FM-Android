@@ -341,3 +341,4 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Retry the hybrid Humanoid locomotion verification APK after correcting the CI gait validator to inspect LateUpdate, where procedural IK now runs after Animator evaluation. Gameplay source unchanged. Run all preflight checks and exactly one Unity Android APK build; do not overlap Actions runs.
 
 2026-12-27: Retry the single Unity Android APK verification after updating every locomotion validator slice from Update to LateUpdate; keep gameplay code unchanged and run all checks before the Unity build.
+2026-12-27: Fix Unity 6 ModelImporter API by replacing removed importMaterials with materialImportMode=None; rerun full validation and one Unity Android APK build. One build at a time.
