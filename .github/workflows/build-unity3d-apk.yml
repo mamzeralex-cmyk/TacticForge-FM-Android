@@ -29,6 +29,9 @@ jobs:
       - name: Download CC0 rigged footballer source
         run: bash scripts/ci/download_footballer_prototype.sh
 
+      - name: Download verified CC0 Humanoid locomotion animations
+        run: bash scripts/ci/download_footballer_locomotion.sh
+
       - name: Cache Unity Library
         uses: actions/cache@v4
         with:
