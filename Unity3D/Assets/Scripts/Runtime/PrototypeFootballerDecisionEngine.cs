@@ -168,7 +168,7 @@ namespace TacticForge.Unity3D
         public Vector3 OpponentGoalPosition;
 
         // Use +1 when this team attacks toward positive Z, otherwise -1.
-        public int AttackDirection = 1;
+        public int AttackDirection;
         public bool TeamHasPossession;
         public bool SelfHasBall;
         public float MatchMinute;
