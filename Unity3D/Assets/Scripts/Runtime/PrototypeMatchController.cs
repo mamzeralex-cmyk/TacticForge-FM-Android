@@ -12484,6 +12484,11 @@ namespace TacticForge.Unity3D
         private Quaternion bodyLeanRestLocalRotation = Quaternion.identity;
         private bool bodyLeanRestPoseCaptured;
         private Transform visualRoot;
+        private Vector3 leftNeutralAnkleLocalPosition;
+        private Vector3 rightNeutralAnkleLocalPosition;
+        private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
+        private Quaternion rightNeutralAnkleLocalRotation = Quaternion.identity;
+        private bool neutralFootPoseCaptured;
         private Vector3 movementVelocity;
         private Vector3 previousMovementVelocity;
         private Vector3 movementIntentDirection;
@@ -13828,6 +13833,7 @@ namespace TacticForge.Unity3D
             bodyLeanPivot = upperBody;
             headPivot = head;
             CaptureBodyLeanRestPose();
+            CaptureNeutralFootPose();
         }
 
         public void ConfigureHumanoidLimbAnimation(
@@ -13854,9 +13860,104 @@ namespace TacticForge.Unity3D
             bodyLeanPivot = upperBody;
             headPivot = head;
             CaptureBodyLeanRestPose();
+            CaptureNeutralFootPose();
             if (!HasCompleteMovementRig)
                 throw new System.InvalidOperationException(
                     "Imported Humanoid model did not provide the complete football movement rig.");
+        }
+
+        private void CaptureNeutralFootPose()
+        {
+            if (visualRoot == null ||
+                leftAnklePivot == null || rightAnklePivot == null)
+                return;
+
+            leftNeutralAnkleLocalPosition =
+                visualRoot.InverseTransformPoint(leftAnklePivot.position);
+            rightNeutralAnkleLocalPosition =
+                visualRoot.InverseTransformPoint(rightAnklePivot.position);
+            leftNeutralAnkleLocalRotation =
+                Quaternion.Inverse(visualRoot.rotation) * leftAnklePivot.rotation;
+            rightNeutralAnkleLocalRotation =
+                Quaternion.Inverse(visualRoot.rotation) * rightAnklePivot.rotation;
+            neutralFootPoseCaptured = true;
+        }
+
+        // IK vectors are visual-root-space offsets from the actual hip joint.
+        // This supports both flat procedural rigs and nested imported Humanoid bones.
+        private Vector3 WorldPointToLegLocalOffset(
+            Transform joint, Vector3 worldPoint)
+        {
+            if (visualRoot == null || joint == null)
+                return Vector3.zero;
+            return visualRoot.InverseTransformVector(worldPoint - joint.position);
+        }
+
+        private Vector3 LegLocalOffsetToWorldPoint(
+            Transform joint, Vector3 localOffset)
+        {
+            if (visualRoot == null || joint == null)
+                return transform.position;
+            return joint.position + visualRoot.TransformVector(localOffset);
+        }
+
+        private bool TryGetLegReachMetrics(
+            PrototypeFootSide foot, out float upperLength, out float lowerLength)
+        {
+            Transform hip = foot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform knee = foot == PrototypeFootSide.Left
+                ? leftKneePivot : rightKneePivot;
+            Transform ankle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+
+            upperLength = 0f;
+            lowerLength = 0f;
+            if (visualRoot == null || hip == null || knee == null || ankle == null)
+                return false;
+
+            upperLength = visualRoot.InverseTransformVector(
+                knee.position - hip.position).magnitude;
+            lowerLength = visualRoot.InverseTransformVector(
+                ankle.position - knee.position).magnitude;
+            return upperLength > 0.02f && lowerLength > 0.02f;
+        }
+
+        private float GetLegMaximumReachLocal(PrototypeFootSide foot)
+        {
+            float upperLength, lowerLength;
+            return TryGetLegReachMetrics(foot, out upperLength, out lowerLength)
+                ? upperLength + lowerLength
+                : KickMaximumLegReach;
+        }
+
+        private float GetLegMinimumReachLocal(PrototypeFootSide foot)
+        {
+            float upperLength, lowerLength;
+            return TryGetLegReachMetrics(foot, out upperLength, out lowerLength)
+                ? Mathf.Abs(upperLength - lowerLength) + 0.025f
+                : Mathf.Abs(UpperLegLength - LowerLegLength) + 0.025f;
+        }
+
+        private Vector3 GetNeutralAnkleLocalPosition(PrototypeFootSide foot)
+        {
+            if (neutralFootPoseCaptured)
+                return foot == PrototypeFootSide.Left
+                    ? leftNeutralAnkleLocalPosition : rightNeutralAnkleLocalPosition;
+
+            Transform ankle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            return visualRoot != null && ankle != null
+                ? visualRoot.InverseTransformPoint(ankle.position)
+                : Vector3.zero;
+        }
+
+        private Quaternion GetNeutralAnkleLocalRotation(PrototypeFootSide foot)
+        {
+            if (neutralFootPoseCaptured)
+                return foot == PrototypeFootSide.Left
+                    ? leftNeutralAnkleLocalRotation : rightNeutralAnkleLocalRotation;
+            return Quaternion.identity;
         }
 
         private void CaptureBodyLeanRestPose()
