@@ -2085,10 +2085,10 @@ require("GetTimeUntilNextFootPlant(" in turn_helpers and
         "predicted touchdown uses time-to-contact, current velocity and measured acceleration with a bounded horizon")
 require("hasPredictedFootPlant" in leg_method and
         "predictedFootPlantWorld" in leg_method and
-        "Vector3.Lerp(" in leg_method and
-        "footPlantWorld = hasPredictedFootPlant" in leg_method and
+        "Vector3.Lerp(swingFootWorld, predictedWorld, smoothSwing)" in leg_method and
+        "footPlantWorld = ankle.position;" in leg_method and
         "turnPivotPending && turnPivotPredictedFootPending" in turn_update,
-        "swing leg blends toward its predicted world-space touchdown only after braking preparation")
+        "swing leg blends toward predicted world-space touchdown, then anchors the actual rendered boot at ground contact")
 require("Vector3 leftGaitPlantPrediction = PredictFootPlantWorld(" in visual_update and
         "Vector3 rightGaitPlantPrediction = PredictFootPlantWorld(" in visual_update and
         "normalizedSpeed, leftGaitPlantPrediction, true);" in visual_update and
