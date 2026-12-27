@@ -392,6 +392,9 @@ namespace TacticForge.Unity3D
 
         private void Awake()
         {
+            if (GetComponent<TF3DPerformanceMonitor>() == null)
+                gameObject.AddComponent<TF3DPerformanceMonitor>();
+
             // Start every new match at normal speed and retain Unity's configured
             // simulation timestep. It must NOT be multiplied by Time.timeScale:
             // doing so would enlarge each physics step and reduce match fidelity.
@@ -1947,7 +1950,8 @@ namespace TacticForge.Unity3D
         private void Update()
         {
             UpdateFarPlayerVisualReadabilityScale();
-            UpdateMobilePlayerShadowBudget();
+            using (TF3DPerformanceMonitor.ShadowBudgetMarker.Auto())
+                UpdateMobilePlayerShadowBudget();
 
             // Half-time is a short real-time intermission. Unity's scaled gameplay,
             // physics and coroutines stay frozen; only this countdown uses unscaled time.
@@ -1964,7 +1968,8 @@ namespace TacticForge.Unity3D
             if (matchPeriod == MatchPeriod.FullTime)
                 return;
 
-            UpdateStadiumCrowd();
+            using (TF3DPerformanceMonitor.CrowdUpdateMarker.Auto())
+                UpdateStadiumCrowd();
             matchSeconds += Time.deltaTime *
                 MatchClockSecondsPerSimulationSecond;
 
@@ -8465,6 +8470,12 @@ namespace TacticForge.Unity3D
         }
 
         private void UpdateTacticalMovement()
+        {
+            using (TF3DPerformanceMonitor.TacticalDecisionMarker.Auto())
+                UpdateTacticalMovementInternal();
+        }
+
+        private void UpdateTacticalMovementInternal()
         {
             if (ball == null || homeTeam.Count != 11 || awayTeam.Count != 11)
                 return;
@@ -16381,6 +16392,12 @@ namespace TacticForge.Unity3D
 
         private void FixedUpdate()
         {
+            using (TF3DPerformanceMonitor.PlayerFixedUpdateMarker.Auto())
+                FixedUpdateInternal();
+        }
+
+        private void FixedUpdateInternal()
+        {
             if (physicsBody == null)
                 return;
 
@@ -16529,6 +16546,12 @@ namespace TacticForge.Unity3D
         // Run after Mecanim evaluation. Procedural contact IK below must be the
         // final writer to leg bones so the boot can still meet the live ball.
         private void LateUpdate()
+        {
+            using (TF3DPerformanceMonitor.PlayerLateUpdateMarker.Auto())
+                LateUpdateInternal();
+        }
+
+        private void LateUpdateInternal()
         {
             float deltaTime = Time.deltaTime;
             if (deltaTime <= 0f)
