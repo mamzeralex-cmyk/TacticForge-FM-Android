@@ -36,7 +36,7 @@ require(
 )
 require(
     "optimizedMesh.bindposes.Length != sourceMesh.bindposes.Length" in source and
-    "optimizedMesh.boneWeights.Length != optimizedMesh.vertexCount" in source,
+    "weights.Length != optimizedMesh.vertexCount" in source,
     "simplified mesh retains its complete Humanoid bind-pose and per-vertex skin weights",
 )
 require(
