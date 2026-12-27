@@ -15,3 +15,5 @@
 2026-12-27: Build exactly one corrected Unity Android APK after restoring the validated 0.02s physics timestep (runtime validator permits 0.015-0.025s) and passing all mobile preflight checks. Verify scene initialization fix, compile once, upload artifact; do not overlap builds.
 
 2026-12-27: Build exactly one APK with Unity 6.7 complete offscreen Animator culling. Runtime and prefab import use CullCompletely while preserving visible Humanoid locomotion, post-Animator foot IK and physics-driven translation. Run all validation including Animator-culling regression before Unity compile; do not overlap builds.
+
+2026-12-27: Build exactly one Unity Android APK with ball-relative 18m full-detail footballer animation LOD. Distant off-ball players retain Humanoid locomotion/facing while skipping procedural two-leg IK and secondary body/arm animation; ball-near and active-action players retain full IK and Bone2 skinning, distant players use Bone1. Show CPU/GPU/player LateUpdate timings in the HUD. Run every preflight validator before Unity compilation; do not overlap builds.
