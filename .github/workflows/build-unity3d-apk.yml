@@ -9,6 +9,7 @@ on:
       - perf/unity3d-30fps-render-budget
       - perf/unity3d-offball-animation-lod
       - perf/unity3d-30fps-phase1
+      - feat/unity3d-natural-footballer-motion
     paths:
       - 'Unity3D/BUILD_3D_APK_ONCE.txt'
 
