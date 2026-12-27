@@ -342,6 +342,10 @@ namespace TacticForge.Unity3D
         private static readonly string[] MatchSpeedLabels =
             { "1x", "1.5x", "2x", "3x" };
         private int selectedMatchSpeedIndex;
+        private const float MobileMatchFixedDeltaTime = 0.035f;
+        private const float MobileMaximumAllowedDeltaTime = 0.10f;
+        private float originalFixedDeltaTime;
+        private float originalMaximumDeltaTime;
         private float matchBaseFixedDeltaTime = 0.02f;
         private float nextTacticalDecisionTime;
         private Vector3 lastObservedBallPosition;
@@ -402,11 +406,16 @@ namespace TacticForge.Unity3D
             if (performanceMonitor == null)
                 performanceMonitor = gameObject.AddComponent<TF3DPerformanceMonitor>();
 
-            // Start every new match at normal speed and retain Unity's configured
-            // simulation timestep. It must NOT be multiplied by Time.timeScale:
-            // doing so would enlarge each physics step and reduce match fidelity.
-            matchBaseFixedDeltaTime = Time.fixedDeltaTime;
+            // The match targets 30 rendered frames per second. A 0.035-second
+            // physics step reduces mobile catch-up work while retaining Rigidbody
+            // interpolation and the ball's continuous collision detection.
+            // Cap long-frame catch-up so an overloaded frame cannot trigger an
+            // unbounded burst of physics and per-player FixedUpdate calls.
+            originalFixedDeltaTime = Time.fixedDeltaTime;
+            originalMaximumDeltaTime = Time.maximumDeltaTime;
+            matchBaseFixedDeltaTime = MobileMatchFixedDeltaTime;
             Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+            Time.maximumDeltaTime = MobileMaximumAllowedDeltaTime;
             Time.timeScale = 1f;
             selectedMatchSpeedIndex = 0;
 
@@ -422,8 +431,10 @@ namespace TacticForge.Unity3D
         {
             // Do not leak fast-forward into another scene or a restarted match.
             Time.timeScale = 1f;
-            if (matchBaseFixedDeltaTime > 0f)
-                Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+            if (originalFixedDeltaTime > 0f)
+                Time.fixedDeltaTime = originalFixedDeltaTime;
+            if (originalMaximumDeltaTime > 0f)
+                Time.maximumDeltaTime = originalMaximumDeltaTime;
             ReleaseMobileMatchRenderTexture();
         }
 
@@ -1267,6 +1278,12 @@ namespace TacticForge.Unity3D
                 Debug.Log("[TF3D] Graphics device: API=" + SystemInfo.graphicsDeviceType +
                     ", GPU=" + SystemInfo.graphicsDeviceName +
                     ", driver=" + SystemInfo.graphicsDeviceVersion);
+                Debug.Log("[TF3D][PHYSICS] Mobile fixed timestep=" +
+                    matchBaseFixedDeltaTime.ToString("0.000") + "s (" +
+                    (1f / matchBaseFixedDeltaTime).ToString("0.0") +
+                    "Hz), maximum allowed timestep=" +
+                    Time.maximumDeltaTime.ToString("0.000") +
+                    "s; ball CCD=ContinuousDynamic.");
 
                 RenderSettings.fog = false;
                 RenderSettings.ambientLight = new Color(0.62f, 0.65f, 0.69f);
