@@ -75,4 +75,15 @@ require(
     "BuildLighting cannot silently re-enable the expensive directional shadow map",
 )
 
+
+player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
+    "private void BuildAnatomicalFootballerVisual(", 1
+)[0]
+require(
+    "renderer.receiveShadows = false;" in player_lighting and
+    "ShadowCastingMode.Off" in player_lighting and
+    "ShadowCastingMode.On" not in player_lighting,
+    "all player renderers disable both shadow casting and shadow reception",
+)
+
 print("Unity 3D GLES3 render-scale validator passed.")
