@@ -17,8 +17,8 @@ source = CONTROLLER.read_text(encoding="utf-8")
 monitor = MONITOR.read_text(encoding="utf-8")
 
 require(
-    "private const float MobileFullDetailAnimationRadius = 18f;" in source,
-    "mobile animation LOD uses a bounded 18m full-detail action radius",
+    "private const float MobileFullDetailAnimationRadius = 30f;" in source,
+    "mobile animation LOD uses a bounded 30m broadcast-view full-detail action radius",
 )
 
 require(
