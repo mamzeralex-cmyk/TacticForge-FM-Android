@@ -9,3 +9,5 @@
 2026-12-27: Retry the single Unity Android APK build after correcting the stale imported-footballer validator that still expected the old 0.82 render scale. Validate all checks, compile once, upload artifact; do not overlap builds.
 
 2026-12-27: Trigger exactly one Unity Android APK build after render-scale validation passed at 0.70 with guarded dynamic-resolution support. Run all preflight checks, compile Unity once, and upload the APK; do not overlap builds.
+
+2026-12-27: Trigger exactly one Unity Android APK build after all mobile 30 FPS optimization changes and regression validators passed at commit 3b255742ab313582e4c42f90c51f68cdeb6f0647. Run all preflight checks, compile Unity once, upload the APK; do not overlap builds.
