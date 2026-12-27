@@ -90,13 +90,15 @@ require("importer.isReadable = true;" in importer and
 
 require("Application.targetFrameRate = 30;" in source and
         "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
-        "renderer.quality != SkinQuality.Bone2" in source and
-        "SkinQuality.Bone1" not in source and
+        "SkinQuality desiredSkinQuality = needsFullDetail" in source and
+        "SkinQuality.Bone1" in source and
+        "MobileFullDetailAnimationRadius = 18f;" in source and
+        "player.RequiresFullDetailAnimation" in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source and
         "animator.cullingMode = AnimatorCullingMode.CullCompletely;" in source and
         "AnimatorCullingMode.AlwaysAnimate" not in source and
         "animator.cullingMode = AnimatorCullingMode.CullCompletely;" in importer,
-        "all 22 Humanoid players retain smooth two-bone skinning and cull off-screen animation transforms")
+        "active ball-near Humanoids retain two-bone skinning while distant players use one-bone LOD and offscreen animation is culled")
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
