@@ -23,6 +23,7 @@ require(
 )
 require(
     "using UnityMeshSimplifier;" in source and
+    "private const float MobileMeshQuality = 0.08f;" in source and
     "new MeshSimplifier(sourceMesh)" in source and
     "SimplifyMesh(MobileMeshQuality)" in source and
     "ToMesh()" in source,
