@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DOWNLOAD = ROOT / "scripts/ci/download_footballer_locomotion.sh"
 IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerLocomotionAnimationImporter.cs"
 ASSET_IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerPrototypeAssetImporter.cs"
+RUNTIME = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -15,6 +16,7 @@ def require(condition: bool, message: str) -> None:
 download = DOWNLOAD.read_text(encoding="utf-8")
 importer = IMPORTER.read_text(encoding="utf-8")
 asset_importer = ASSET_IMPORTER.read_text(encoding="utf-8")
+runtime = RUNTIME.read_text(encoding="utf-8")
 
 require("KinemIQ_Mannequin.fbx" in download,
         "download pipeline preserves the KinemIQ reference mannequin")
@@ -36,3 +38,7 @@ require("defaultClipAnimations.Length" in importer,
 require("locomotionController == null" in asset_importer and
         "throw new InvalidOperationException" in asset_importer,
         "build fails clearly rather than silently shipping procedural fallback when required locomotion clips are missing")
+require("public bool HybridLocomotionEnabled" in runtime and
+        "if (!player.HybridLocomotionEnabled)" in runtime and
+        "22 active Humanoid locomotion Animators" in runtime,
+        "match startup validates that all 22 active footballers run the imported Humanoid Animator")
