@@ -6,6 +6,7 @@ on:
       - unity3d-prototype
       - perf/unity3d-mobile-render-smoothness
       - perf/unity3d-30fps-phase1
+      - perf/unity3d-natural-motion-20261227
     paths: &render_validation_paths
       - 'Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs'
       - 'Unity3D/Assets/Scripts/Runtime/TF3DPerformanceMonitor.cs'
