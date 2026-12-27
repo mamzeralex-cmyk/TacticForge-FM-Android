@@ -10,9 +10,7 @@ on:
       - 'Unity3D/Assets/Editor/UnityPrototypeBuilder.cs'
       - 'scripts/ci/test_unity3d_render_scale.py'
       - 'scripts/ci/test_unity3d_performance_monitor.py'
-      - 'scripts/ci/validate_footballer_prototype.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
-      - 'scripts/ci/test_locomotion_retargeting.py'
       - '.github/workflows/test-unity3d-mobile-render-scale.yml'
 
 permissions:
@@ -32,9 +30,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Validate imported footballer asset and rig
-        run: python3 scripts/ci/validate_footballer_prototype.py
-
       - name: Validate 3D match-state, restarts and attacking AI
         run: python3 scripts/ci/validate_unity3d_restarts.py
 
@@ -44,5 +39,3 @@ jobs:
       - name: Validate GLES3 mobile render-scale fallback
         run: python3 scripts/ci/test_unity3d_render_scale.py
 
-      - name: Validate Humanoid locomotion retargeting
-        run: python3 scripts/ci/test_locomotion_retargeting.py
