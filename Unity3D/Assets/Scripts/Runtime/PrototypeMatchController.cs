@@ -224,7 +224,7 @@ namespace TacticForge.Unity3D
         private const int MobilePlayerShadowBudget = 4;
         private const float MobileShadowBudgetInterval = 0.40f;
         private const float MobileShadowDistance = 65f;
-        private const float MobileRenderScale = 0.82f;
+        private const float MobileRenderScale = 0.70f;
         private const float FarPlayerVisualScaleIntervalSeconds = 0.25f;
         private RenderTexture mobileMatchRenderTexture;
         private int mobileMatchRenderTextureScreenWidth;
@@ -5453,7 +5453,7 @@ namespace TacticForge.Unity3D
                 Mathf.RoundToInt(screenHeight * MobileRenderScale));
             RenderTexture candidate = new RenderTexture(
                 renderWidth, renderHeight, 24, RenderTextureFormat.Default);
-            candidate.name = "TF3D Mobile Match Render 0.82x";
+            candidate.name = "TF3D Mobile Match Render 0.70x";
             candidate.filterMode = FilterMode.Bilinear;
             candidate.wrapMode = TextureWrapMode.Clamp;
             candidate.useMipMap = false;
