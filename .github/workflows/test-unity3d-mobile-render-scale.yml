@@ -17,6 +17,7 @@ on:
       - 'scripts/ci/test_unity3d_mobile_physics_budget.py'
       - 'scripts/ci/test_unity3d_hybrid_locomotion.py'
       - 'scripts/ci/test_unity3d_animator_culling.py'
+      - 'scripts/ci/test_unity3d_mobile_animation_lod.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
       - '.github/workflows/test-unity3d-mobile-render-scale.yml'
   pull_request:
@@ -61,4 +62,7 @@ jobs:
 
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py
+
+      - name: Validate off-ball animation LOD and runtime bottleneck HUD
+        run: python3 scripts/ci/test_unity3d_mobile_animation_lod.py
 
