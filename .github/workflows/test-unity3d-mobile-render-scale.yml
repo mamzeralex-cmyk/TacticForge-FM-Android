@@ -13,6 +13,7 @@ on:
       - 'scripts/ci/test_unity3d_render_scale.py'
       - 'scripts/ci/test_unity3d_performance_monitor.py'
       - 'scripts/ci/test_unity3d_goal_net_idle_simulation.py'
+      - 'scripts/ci/test_unity3d_mobile_physics_budget.py'
       - 'scripts/ci/test_unity3d_hybrid_locomotion.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
       - '.github/workflows/test-unity3d-mobile-render-scale.yml'
@@ -49,6 +50,9 @@ jobs:
 
       - name: Validate idle goal-net simulation budget
         run: python3 scripts/ci/test_unity3d_goal_net_idle_simulation.py
+
+      - name: Validate mobile physics frame budget
+        run: python3 scripts/ci/test_unity3d_mobile_physics_budget.py
 
       - name: Validate Humanoid gait IK and visible FPS overlay
         run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
