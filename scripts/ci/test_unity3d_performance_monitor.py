@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Regression checks for the on-device Unity 3D performance telemetry."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MONITOR = ROOT / "Unity3D/Assets/Scripts/Runtime/TF3DPerformanceMonitor.cs"
+CONTROLLER = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit("FAIL: " + message)
+    print("PASS: " + message)
+
+require(MONITOR.is_file(), "runtime performance monitor exists")
+source = MONITOR.read_text(encoding="utf-8")
+controller = CONTROLLER.read_text(encoding="utf-8")
+for token, message in [
+    ("ProfilerRecorder", "uses Unity ProfilerRecorder counters"),
+    ("CPU Main Thread Frame Time", "records CPU main-thread frame time"),
+    ("CPU Render Thread Frame Time", "records CPU render-thread frame time"),
+    ("GC.Alloc", "records managed allocations"),
+    ("p50", "reports median frame time"),
+    ("p95", "reports 95th-percentile frame time"),
+    ("worst", "reports worst frame time"),
+    ("ProfilerMarker", "exposes named match subsystem markers"),
+    ("Dispose()", "disposes profiler recorders"),
+]:
+    require(token in source, message)
+require("TF3DPerformanceMonitor" in controller and
+        "AddComponent<TF3DPerformanceMonitor>" in controller,
+        "monitor is attached to each generated match scene")
+require("Time.fixedDeltaTime" not in source and
+        "Time.timeScale" not in source and
+        "SetActive(false)" not in source,
+        "diagnostics do not change simulation speed or disable gameplay objects")
