@@ -60,4 +60,19 @@ draw_index = source.index("GUI.DrawTexture(")
 hud_index = source.index("GUI.Box(", source.index("private void OnGUI()"))
 require(draw_index < hud_index,
         "the 3D image is drawn before the native-resolution match HUD")
+
+require(
+    "private const int MobilePlayerShadowBudget = 0;" in source,
+    "the baseline Android profile assigns no real-time skinned-player shadow casters",
+)
+require(
+    "directional.shadows = LightShadows.None;" in source and
+    "QualitySettings.shadows = ShadowQuality.Disable;" in source,
+    "both the directional light and global quality settings disable shadow-map rendering",
+)
+require(
+    "QualitySettings.shadows = ShadowQuality.HardOnly;" not in source,
+    "BuildLighting cannot silently re-enable the expensive directional shadow map",
+)
+
 print("Unity 3D GLES3 render-scale validator passed.")
