@@ -225,6 +225,11 @@ namespace TacticForge.Unity3D
         private const float MobileShadowBudgetInterval = 0.40f;
         private const float MobileShadowDistance = 65f;
         private const float MobileRenderScale = 0.82f;
+        private const float FarPlayerVisualScaleIntervalSeconds = 0.25f;
+        private RenderTexture mobileMatchRenderTexture;
+        private int mobileMatchRenderTextureScreenWidth;
+        private int mobileMatchRenderTextureScreenHeight;
+        private bool mobileMatchRenderTextureCreationFailed;
         private readonly List<PrototypeFootballerAgent> mobileShadowBudgetPlayers =
             new List<PrototypeFootballerAgent>(34);
         private readonly List<SkinnedMeshRenderer> mobileShadowBudgetRenderers =
@@ -380,6 +385,7 @@ namespace TacticForge.Unity3D
         private GUIStyle hudSpeedButtonStyle;
         private GUIStyle hudSpeedSelectedButtonStyle;
         private string startupError;
+        private TF3DPerformanceMonitor performanceMonitor;
         private float nextPlayerVisibilityCheck;
         private float nextFarPlayerVisualScaleUpdate;
         private int lastPlayerVisibilityCount = -1;
@@ -392,8 +398,9 @@ namespace TacticForge.Unity3D
 
         private void Awake()
         {
-            if (GetComponent<TF3DPerformanceMonitor>() == null)
-                gameObject.AddComponent<TF3DPerformanceMonitor>();
+            performanceMonitor = GetComponent<TF3DPerformanceMonitor>();
+            if (performanceMonitor == null)
+                performanceMonitor = gameObject.AddComponent<TF3DPerformanceMonitor>();
 
             // Start every new match at normal speed and retain Unity's configured
             // simulation timestep. It must NOT be multiplied by Time.timeScale:
@@ -417,6 +424,7 @@ namespace TacticForge.Unity3D
             Time.timeScale = 1f;
             if (matchBaseFixedDeltaTime > 0f)
                 Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+            ReleaseMobileMatchRenderTexture();
         }
 
         private void SetMatchSpeed(int speedIndex)
@@ -1949,7 +1957,10 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
-            UpdateFarPlayerVisualReadabilityScale();
+            if (!SystemInfo.supportsDynamicResolution)
+                EnsureMobileMatchRenderTexture();
+            using (TF3DPerformanceMonitor.VisualScaleMarker.Auto())
+                UpdateFarPlayerVisualReadabilityScale();
             using (TF3DPerformanceMonitor.ShadowBudgetMarker.Auto())
                 UpdateMobilePlayerShadowBudget();
 
@@ -5393,14 +5404,95 @@ namespace TacticForge.Unity3D
             bool supported = SystemInfo.supportsDynamicResolution;
             broadcastCameraComponent.allowDynamicResolution = supported;
             if (supported)
+            {
+                ReleaseMobileMatchRenderTexture();
                 ScalableBufferManager.ResizeBuffers(
                     MobileRenderScale, MobileRenderScale);
+            }
+            else
+            {
+                // Android dynamic resolution is Vulkan-only. This prototype keeps
+                // its Mali-compatible GLES3 profile, so render the 3D scene into
+                // a smaller texture and upscale it before the native-resolution HUD.
+                EnsureMobileMatchRenderTexture();
+            }
 
-            Debug.Log("[TF3D][PERF] Dynamic render scale=" +
-                (supported ? MobileRenderScale.ToString("0.00") : "native") +
-                ", supported=" + supported +
-                ", targetFPS=30, player solver=4/1, ball solver=10/4, " +
-                "full-resolution UI remains unchanged.");
+            string renderPath = supported ? "dynamic" :
+                (mobileMatchRenderTexture != null ? "manual-render-texture" : "native-fallback");
+            Debug.Log("[TF3D][PERF] Mobile render path=" + renderPath +
+                ", scale=" + MobileRenderScale.ToString("0.00") +
+                ", dynamicResolutionSupported=" + supported +
+                ", targetFPS=30, HUD=native-resolution, player solver=4/1, ball solver=10/4.");
+        }
+
+        private void EnsureMobileMatchRenderTexture()
+        {
+            if (broadcastCameraComponent == null || SystemInfo.supportsDynamicResolution)
+                return;
+
+            int screenWidth = Mathf.Max(1, Screen.width);
+            int screenHeight = Mathf.Max(1, Screen.height);
+            bool screenSizeChanged =
+                screenWidth != mobileMatchRenderTextureScreenWidth ||
+                screenHeight != mobileMatchRenderTextureScreenHeight;
+
+            if (mobileMatchRenderTexture != null && !screenSizeChanged &&
+                mobileMatchRenderTexture.IsCreated())
+                return;
+            if (mobileMatchRenderTextureCreationFailed && !screenSizeChanged)
+                return;
+
+            ReleaseMobileMatchRenderTexture();
+            mobileMatchRenderTextureScreenWidth = screenWidth;
+            mobileMatchRenderTextureScreenHeight = screenHeight;
+            mobileMatchRenderTextureCreationFailed = false;
+
+            int renderWidth = Mathf.Max(1,
+                Mathf.RoundToInt(screenWidth * MobileRenderScale));
+            int renderHeight = Mathf.Max(1,
+                Mathf.RoundToInt(screenHeight * MobileRenderScale));
+            RenderTexture candidate = new RenderTexture(
+                renderWidth, renderHeight, 24, RenderTextureFormat.Default);
+            candidate.name = "TF3D Mobile Match Render 0.82x";
+            candidate.filterMode = FilterMode.Bilinear;
+            candidate.wrapMode = TextureWrapMode.Clamp;
+            candidate.useMipMap = false;
+            candidate.autoGenerateMips = false;
+            candidate.antiAliasing = 1;
+
+            if (!candidate.Create())
+            {
+                candidate.Release();
+                Destroy(candidate);
+                mobileMatchRenderTextureCreationFailed = true;
+                broadcastCameraComponent.targetTexture = null;
+                Debug.LogWarning("[TF3D][PERF] Reduced-resolution RenderTexture could not be created; " +
+                    "falling back to native-resolution camera rendering.");
+                return;
+            }
+
+            mobileMatchRenderTexture = candidate;
+            broadcastCameraComponent.allowDynamicResolution = false;
+            broadcastCameraComponent.targetTexture = mobileMatchRenderTexture;
+            ApplyBroadcastCameraFraming();
+            Debug.Log("[TF3D][PERF] Manual GLES3 RenderTexture active: " +
+                renderWidth + "x" + renderHeight + " from " +
+                screenWidth + "x" + screenHeight + ".");
+        }
+
+        private void ReleaseMobileMatchRenderTexture()
+        {
+            RenderTexture current = mobileMatchRenderTexture;
+            if (broadcastCameraComponent != null &&
+                broadcastCameraComponent.targetTexture == current)
+                broadcastCameraComponent.targetTexture = null;
+
+            mobileMatchRenderTexture = null;
+            if (current != null)
+            {
+                current.Release();
+                Destroy(current);
+            }
         }
 
         private void ApplyBroadcastCameraFraming()
@@ -5692,7 +5784,8 @@ namespace TacticForge.Unity3D
                 Time.unscaledTime < nextFarPlayerVisualScaleUpdate)
                 return;
 
-            nextFarPlayerVisualScaleUpdate = Time.unscaledTime + 0.10f;
+            nextFarPlayerVisualScaleUpdate = Time.unscaledTime +
+                FarPlayerVisualScaleIntervalSeconds;
             float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.054f;
             UpdateTeamFarPlayerVisualReadabilityScale(homeTeam, targetHeightPixels);
             UpdateTeamFarPlayerVisualReadabilityScale(awayTeam, targetHeightPixels);
@@ -6070,6 +6163,17 @@ namespace TacticForge.Unity3D
 
         private void OnGUI()
         {
+            if (mobileMatchRenderTexture != null &&
+                Event.current.type == EventType.Repaint)
+            {
+                using (TF3DPerformanceMonitor.RenderScalePresentMarker.Auto())
+                {
+                    GUI.DrawTexture(
+                        new Rect(0f, 0f, Screen.width, Screen.height),
+                        mobileMatchRenderTexture, ScaleMode.StretchToFill, false);
+                }
+            }
+
             if (hudBoxStyle == null)
             {
                 hudBoxStyle = new GUIStyle(GUI.skin.box);
@@ -6178,6 +6282,11 @@ namespace TacticForge.Unity3D
                     Screen.width * 0.84f, Screen.height * 0.16f),
                     "3D SCENE ERROR: " + startupError, hudTextStyle);
             }
+
+            // Draw performance metrics after the reduced-resolution camera image
+            // and every match HUD control so the FPS chip is never covered.
+            if (Event.current.type == EventType.Repaint && performanceMonitor != null)
+                performanceMonitor.DrawHudOverlay();
         }
 
         private Vector3 SelectDribbleFaceUpDirection(
@@ -14359,7 +14468,7 @@ namespace TacticForge.Unity3D
 
             Debug.Log("[TF3D][ANIMATION] Hybrid Humanoid locomotion " +
                 (hybridLocomotionEnabled ? "enabled" : "unavailable; procedural fallback retained") +
-                "; Animator root motion remains disabled.");
+                "; post-Animator two-bone gait IK enabled; Animator root motion remains disabled.");
         }
 
         public void ConfigureHumanoidLimbAnimation(
@@ -14675,9 +14784,12 @@ namespace TacticForge.Unity3D
                 headScreen.z <= camera.nearClipPlane)
                 return -1f;
 
+            float displayPixelScale = camera.targetTexture != null
+                ? Screen.height / (float)camera.targetTexture.height
+                : 1f;
             return Vector2.Distance(
                 new Vector2(feetScreen.x, feetScreen.y),
-                new Vector2(headScreen.x, headScreen.y));
+                new Vector2(headScreen.x, headScreen.y)) * displayPixelScale;
         }
 
         public void BeginChallengeAction(
@@ -16855,9 +16967,13 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            if (!hybridLocomotionEnabled && !kickPoseActive && !controlledFallActive &&
+            // Run the distance-driven two-bone solver after Mecanim even when
+            // the Humanoid Animator is active. The imported clip supplies the base
+            // pose; the motion pivots correct knee bend and keep each boot on the pitch.
+            if (!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive &&
+                !dribbleTouchAnimationActive &&
                 (normalizedSpeed > 0.035f || turnPivotPending || turnPivotActive) &&
-                !goalkeeperDiveActive)
+                visualRoot != null)
             {
                 if (turnPivotActive)
                 {
