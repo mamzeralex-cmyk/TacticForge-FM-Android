@@ -11,6 +11,7 @@ on:
       - 'Unity3D/Assets/Editor/UnityPrototypeBuilder.cs'
       - 'scripts/ci/test_unity3d_render_scale.py'
       - 'scripts/ci/test_unity3d_performance_monitor.py'
+      - 'scripts/ci/test_unity3d_hybrid_locomotion.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
       - '.github/workflows/test-unity3d-mobile-render-scale.yml'
   pull_request:
@@ -43,4 +44,7 @@ jobs:
 
       - name: Validate GLES3 mobile render-scale fallback
         run: python3 scripts/ci/test_unity3d_render_scale.py
+
+      - name: Validate Humanoid gait IK and visible FPS overlay
+        run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
 
