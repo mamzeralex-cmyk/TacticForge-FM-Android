@@ -47,8 +47,10 @@ speed = method_body(source, "private void SetMatchSpeed(")
 player = method_body(source, "private PrototypeFootballerAgent CreatePlayer(")
 ball = method_body(source, "private void BuildBall()")
 
-require("private const float MobileMatchFixedDeltaTime = 0.035f;" in source,
-        "mobile match physics uses a 0.035-second fixed step near the 30 FPS target")
+require("private const float MobileMatchFixedDeltaTime = 0.02f;" in source,
+        "mobile match physics uses the validated 0.02-second (50 Hz) fixed step")
+require("if (Time.fixedDeltaTime < 0.015f || Time.fixedDeltaTime > 0.025f)" in source,
+        "configured mobile timestep remains inside the runtime ball-physics validation range")
 require("private const float MobileMaximumAllowedDeltaTime = 0.10f;" in source,
         "physics catch-up is capped at 0.10 seconds during slow frames")
 require("originalFixedDeltaTime = Time.fixedDeltaTime;" in awake and
