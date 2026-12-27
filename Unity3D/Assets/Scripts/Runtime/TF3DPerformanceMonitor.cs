@@ -83,16 +83,23 @@ namespace TacticForge.Unity3D
             }
         }
 
+        private static void DisposeRecorder(ref ProfilerRecorder recorder)
+        {
+            if (recorder.Valid)
+                recorder.Dispose();
+            recorder = default(ProfilerRecorder);
+        }
+
         private void OnDisable()
         {
-            mainThreadRecorder.Dispose();
-            renderThreadRecorder.Dispose();
-            gcAllocRecorder.Dispose();
-            playerLateRecorder.Dispose();
-            playerFixedRecorder.Dispose();
-            tacticalRecorder.Dispose();
-            crowdRecorder.Dispose();
-            shadowRecorder.Dispose();
+            DisposeRecorder(ref mainThreadRecorder);
+            DisposeRecorder(ref renderThreadRecorder);
+            DisposeRecorder(ref gcAllocRecorder);
+            DisposeRecorder(ref playerLateRecorder);
+            DisposeRecorder(ref playerFixedRecorder);
+            DisposeRecorder(ref tacticalRecorder);
+            DisposeRecorder(ref crowdRecorder);
+            DisposeRecorder(ref shadowRecorder);
         }
 
         private void Update()
