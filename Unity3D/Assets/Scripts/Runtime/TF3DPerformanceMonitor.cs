@@ -33,7 +33,7 @@ namespace TacticForge.Unity3D
         private int writeIndex;
         private float nextReportTime;
         private float nextHudRefreshTime;
-        private string hudText = "TF3D PERF: collecting...";
+        private string hudText = "FPS -- | collecting";
         private GUIStyle hudStyle;
         private GUIContent hudContent;
 
@@ -156,14 +156,7 @@ namespace TacticForge.Unity3D
             CopyAndSortSamples();
             float p50 = Percentile(0.50f);
             float p95 = Percentile(0.95f);
-            float worst = sortedFrameTimes[sampleCount - 1];
             float fps = p50 > 0.001f ? 1000f / p50 : 0f;
-            float mainMs = RecorderMilliseconds(mainThreadRecorder);
-            float renderMs = RecorderMilliseconds(renderThreadRecorder);
-            long gcBytes = gcAllocRecorder.Valid ? gcAllocRecorder.LastValue : -1L;
-            float gpuMs = RecorderMilliseconds(gpuFrameRecorder);
-            long drawCalls = drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : -1L;
-            long setPassCalls = setPassCallsRecorder.Valid ? setPassCallsRecorder.LastValue : -1L;
 
             // Keep the on-screen chip compact; the complete CPU/GPU/GC breakdown
             // remains in the periodic [TF3D][PERF][15S] device log.
