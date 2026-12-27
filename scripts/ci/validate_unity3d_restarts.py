@@ -110,6 +110,15 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
         "far-side player visuals receive smooth, bounded screen-space readability compensation while the kickoff calibration remains consistent")
+crowd_update = source.split("private void UpdateStadiumCrowd()", 1)[1].split(
+    "private void BuildDugout(", 1
+)[0]
+require("private const float StadiumCrowdUpdateInterval = 0.10f;" in source and
+        "Time.unscaledTime < nextStadiumCrowdUpdateTime" in crowd_update and
+        "nextStadiumCrowdUpdateTime = Time.unscaledTime + StadiumCrowdUpdateInterval;" in
+        re.sub(r"\\s+", " ", crowd_update),
+        "stadium crowd property blocks are throttled to 10Hz instead of being rewritten every rendered frame")
+
 require("private const float BroadcastCameraBaseX = 110f;" in source and
         "private const float BroadcastCameraBaseY = 28.2f;" in source and
         "private const float BroadcastCameraLookAheadMeters = 10f;" in source and
