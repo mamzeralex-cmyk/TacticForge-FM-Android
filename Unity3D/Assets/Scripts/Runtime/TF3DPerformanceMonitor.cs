@@ -20,6 +20,10 @@ namespace TacticForge.Unity3D
             new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.CrowdUpdate");
         public static readonly ProfilerMarker ShadowBudgetMarker =
             new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.ShadowBudget");
+        public static readonly ProfilerMarker VisualScaleMarker =
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.Player.VisualScale");
+        public static readonly ProfilerMarker RenderScalePresentMarker =
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.RenderScale.Present");
 
         private const int SampleCapacity = 300;
         private const float ReportIntervalSeconds = 15f;
@@ -29,7 +33,7 @@ namespace TacticForge.Unity3D
         private int writeIndex;
         private float nextReportTime;
         private float nextHudRefreshTime;
-        private string hudText = "TF3D PERF: collecting...";
+        private string hudText = "FPS -- | collecting";
         private GUIStyle hudStyle;
         private GUIContent hudContent;
 
@@ -41,6 +45,11 @@ namespace TacticForge.Unity3D
         private ProfilerRecorder tacticalRecorder;
         private ProfilerRecorder crowdRecorder;
         private ProfilerRecorder shadowRecorder;
+        private ProfilerRecorder visualScaleRecorder;
+        private ProfilerRecorder renderScalePresentRecorder;
+        private ProfilerRecorder gpuFrameRecorder;
+        private ProfilerRecorder drawCallsRecorder;
+        private ProfilerRecorder setPassCallsRecorder;
 
         private void OnEnable()
         {
@@ -51,16 +60,31 @@ namespace TacticForge.Unity3D
             gcAllocRecorder = StartRecorder(
                 ProfilerCategory.Memory, "GC.Alloc",
                 ProfilerRecorderOptions.SumAllSamplesInFrame);
+            // The same marker runs once for every active footballer. Sum all
+            // samples in the frame so this reports the full 22-player cost.
             playerLateRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.LateUpdate");
+                ProfilerCategory.Scripts, "TF3D.Player.LateUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
+            // Aggregate the 22 Rigidbody/player simulation callbacks.
             playerFixedRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate");
+                ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
             tacticalRecorder = StartRecorder(
                 ProfilerCategory.Scripts, "TF3D.TacticalDecision");
             crowdRecorder = StartRecorder(
                 ProfilerCategory.Scripts, "TF3D.CrowdUpdate");
             shadowRecorder = StartRecorder(
                 ProfilerCategory.Scripts, "TF3D.ShadowBudget");
+            visualScaleRecorder = StartRecorder(
+                ProfilerCategory.Scripts, "TF3D.Player.VisualScale");
+            renderScalePresentRecorder = StartRecorder(
+                ProfilerCategory.Scripts, "TF3D.RenderScale.Present");
+            gpuFrameRecorder = StartRecorder(
+                ProfilerCategory.Internal, "GPU Frame Time");
+            drawCallsRecorder = StartRecorder(
+                ProfilerCategory.Render, "Draw Calls Count");
+            setPassCallsRecorder = StartRecorder(
+                ProfilerCategory.Render, "SetPass Calls Count");
             nextReportTime = Time.unscaledTime + ReportIntervalSeconds;
             hudContent = new GUIContent(hudText);
         }
@@ -100,6 +124,11 @@ namespace TacticForge.Unity3D
             DisposeRecorder(ref tacticalRecorder);
             DisposeRecorder(ref crowdRecorder);
             DisposeRecorder(ref shadowRecorder);
+            DisposeRecorder(ref visualScaleRecorder);
+            DisposeRecorder(ref renderScalePresentRecorder);
+            DisposeRecorder(ref gpuFrameRecorder);
+            DisposeRecorder(ref drawCallsRecorder);
+            DisposeRecorder(ref setPassCallsRecorder);
         }
 
         private void Update()
@@ -132,18 +161,12 @@ namespace TacticForge.Unity3D
             CopyAndSortSamples();
             float p50 = Percentile(0.50f);
             float p95 = Percentile(0.95f);
-            float worst = sortedFrameTimes[sampleCount - 1];
             float fps = p50 > 0.001f ? 1000f / p50 : 0f;
-            float mainMs = RecorderMilliseconds(mainThreadRecorder);
-            float renderMs = RecorderMilliseconds(renderThreadRecorder);
-            long gcBytes = gcAllocRecorder.Valid ? gcAllocRecorder.LastValue : -1L;
 
-            hudText = "TF3D PERF | FPS~" + fps.ToString("0") +
-                " | frame p50/p95/max " + p50.ToString("0.0") + "/" +
-                p95.ToString("0.0") + "/" + worst.ToString("0.0") + "ms" +
-                " | CPU main/render " + FormatMetric(mainMs) + "/" +
-                FormatMetric(renderMs) + "ms | GC " +
-                (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a");
+            // Keep the on-screen chip compact; the complete CPU/GPU/GC breakdown
+            // remains in the periodic [TF3D][PERF][15S] device log.
+            hudText = "FPS " + fps.ToString("0") +
+                " | p95 " + p95.ToString("0") + "ms";
             if (hudContent != null)
                 hudContent.text = hudText;
         }
@@ -164,6 +187,11 @@ namespace TacticForge.Unity3D
                 "; cpu_render_ms=" + FormatMetric(RecorderMilliseconds(renderThreadRecorder)) +
                 "; gc_alloc_bytes_last_frame=" +
                 (gcAllocRecorder.Valid ? gcAllocRecorder.LastValue.ToString() : "n/a") +
+                "; gpu_ms=" + FormatMetric(RecorderMilliseconds(gpuFrameRecorder)) +
+                "; draw_calls=" + FormatCounter(drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : -1L) +
+                "; setpass_calls=" + FormatCounter(setPassCallsRecorder.Valid ? setPassCallsRecorder.LastValue : -1L) +
+                "; player_visual_scale_ms=" + FormatMetric(RecorderMilliseconds(visualScaleRecorder)) +
+                "; render_scale_present_ms=" + FormatMetric(RecorderMilliseconds(renderScalePresentRecorder)) +
                 "; player_late_ms=" + FormatMetric(RecorderMilliseconds(playerLateRecorder)) +
                 "; player_fixed_ms=" + FormatMetric(RecorderMilliseconds(playerFixedRecorder)) +
                 "; tactics_ms=" + FormatMetric(RecorderMilliseconds(tacticalRecorder)) +
@@ -187,7 +215,7 @@ namespace TacticForge.Unity3D
 
         private static float RecorderMilliseconds(ProfilerRecorder recorder)
         {
-            // Unity's CPU frame-time counters report nanoseconds.
+            // Unity's frame-time ProfilerRecorder counters report nanoseconds.
             return recorder.Valid ? recorder.LastValue / 1000000f : -1f;
         }
 
@@ -196,20 +224,30 @@ namespace TacticForge.Unity3D
             return value >= 0f ? value.ToString("0.00") : "n/a";
         }
 
-        private void OnGUI()
+        private static string FormatCounter(long value)
         {
-            if (hudContent == null)
+            return value >= 0L ? value.ToString() : "n/a";
+        }
+
+        public void DrawHudOverlay()
+        {
+            if (hudContent == null || Event.current.type != EventType.Repaint)
                 return;
             if (hudStyle == null)
             {
                 hudStyle = new GUIStyle(GUI.skin.box);
-                hudStyle.alignment = TextAnchor.MiddleLeft;
-                hudStyle.fontSize = Mathf.Clamp(Screen.width / 105, 10, 14);
+                hudStyle.alignment = TextAnchor.MiddleCenter;
+                hudStyle.fontSize = Mathf.Clamp(Screen.width / 60, 12, 16);
+                hudStyle.fontStyle = FontStyle.Bold;
                 hudStyle.normal.textColor = Color.white;
                 hudStyle.padding = new RectOffset(8, 8, 3, 3);
             }
+
+            // The score and match-speed panels occupy the upper corners. This
+            // compact chip sits in the clear centre gap on landscape displays.
+            float width = Mathf.Clamp(Screen.width * 0.16f, 108f, 150f);
             GUI.Label(
-                new Rect(8f, Screen.height - 34f, Screen.width - 16f, 26f),
+                new Rect((Screen.width - width) * 0.5f, 8f, width, 30f),
                 hudContent, hudStyle);
         }
     }

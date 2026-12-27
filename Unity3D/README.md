@@ -84,3 +84,22 @@ The TV camera uses a lower diagonal sideline angle and follows the authoritative
 - The match ball visual can cast a shadow, while its 0.22m physics collider and ball dynamics remain unchanged. The distant crowd keeps its dedicated low-cost unlit shader.
 - This is a material, lighting and surface-detail pass, not yet a full asset replacement. The repository currently has no imported FBX/GLB player models or authored turf texture maps; the existing anatomical procedural players, 910 crowd impostors, formations, match AI, player scales and camera remain in place. A later model/animation pass will require licensed skinned footballer assets.
 - Android continues to use the Unity 6000.7-supported Gradle 9.3.1 / Android Gradle Plugin 9.1.1 toolchain. Do not pin older plugin versions to work around transient Maven resolution errors.
+
+
+## Offscreen footballer animation budget
+
+The generated Humanoid prefab and runtime footballers use Animator `CullCompletely` together with `SkinnedMeshRenderer.updateWhenOffscreen = false`. Unity stops evaluating Mecanim when a footballer has no visible renderer. Player translation, tactics, ball interactions and match physics remain driven by the runtime match simulation; root motion remains disabled. Visible players continue to use the normal Humanoid locomotion blend and post-Animator two-bone contact IK.
+
+## Mobile physics and idle simulation budget
+
+The mobile match keeps the validated 0.02-second fixed physics step (50 Hz), within the ball/player calibration limit of 0.015–0.025 seconds, and caps the maximum allowed catch-up timestep at 0.10 seconds. Render pacing remains targeted at 30 FPS independently of physics frequency. The controller stores and restores the project's original global timing settings when the match scene closes. Player Rigidbody interpolation remains enabled; the match ball retains its interpolated visual motion, `ContinuousDynamic` collision detection and 10/4 solver budget. The player capsules retain their 4/1 solver budget.
+
+Both goal nets use spring/Verlet deformation only after an actual ball impact. Untouched panels remain asleep; impacted panels simulate until their movement settles, then stop uploading mesh vertices and recalculating bounds. This removes continuous idle net simulation from the match loop without changing player models, locomotion, ball control or ball physics.
+
+These settings reduce avoidable work but do not guarantee 30 FPS on a specific device. Runtime performance must still be measured on the target phone under a full 22-player match and after sustained play.
+
+## GLES3 mobile render scaling and runtime profiling
+
+The Android builder intentionally keeps the Mali-compatible OpenGL ES 3 graphics API. Unity's Android dynamic-resolution path is Vulkan-only, so GLES3 devices use a manual 0.70-scale RenderTexture for the 3D match camera. The texture is upscaled with bilinear filtering through the existing IMGUI pass; the score, clock, touch speed controls, commentary and other HUD elements remain at native display resolution. If the device cannot create the render target, the camera safely falls back to native-resolution rendering. The target is recreated after display-size changes or Android render-context loss and released when the match scene is destroyed.
+
+The [TF3D][PERF][15S] log now includes CPU/GPU frame time, draw calls, SetPass calls, GC allocation, player visual-scale update cost, camera-image presentation cost and the existing per-subsystem timings. Some GPU counters are not exposed by every Android graphics driver; those values are reported as n/a. A clean APK build does not prove a specific FPS on a phone: confirm the result from these runtime logs on the target device.

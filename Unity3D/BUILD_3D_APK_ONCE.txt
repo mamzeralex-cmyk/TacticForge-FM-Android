@@ -1,3 +1,17 @@
 
 2026-12-27: Trigger exactly one Unity Android APK build after fixing the ProfilerMarker telemetry test regex. Run every preflight validator, then compile with Unity and upload the APK. One build at a time; do not overlap Actions runs.
 2026-12-27: Trigger exactly one Unity Android APK build after fixing empty AnimatorStateMachine initialization in locomotion importer. Validate retargeting and build the standalone 3D prototype. One build at a time.
+2026-12-27: Verify GLES3 0.82 RenderTexture mobile fallback and extended runtime performance telemetry on the isolated optimization branch. Run one Unity Android APK build only.
+2026-12-27: Build exactly one Unity Android APK with post-Animator two-bone gait IK and the visible top-centre FPS chip. All Python preflight validators must pass; upload TacticForge-3D-Prototype-APK. Do not overlap or cancel an active build.
+
+2026-12-27: Build exactly one Unity 3D APK with the GLES3 manual RenderTexture fallback reduced to 0.70 scale (51% fewer 3D pixels than native) while retaining the 30 FPS target and native-resolution HUD. Run all preflight validators first; no overlapping builds.
+
+2026-12-27: Retry the single Unity Android APK build after correcting the stale imported-footballer validator that still expected the old 0.82 render scale. Validate all checks, compile once, upload artifact; do not overlap builds.
+
+2026-12-27: Trigger exactly one Unity Android APK build after render-scale validation passed at 0.70 with guarded dynamic-resolution support. Run all preflight checks, compile Unity once, and upload the APK; do not overlap builds.
+
+2026-12-27: Trigger exactly one Unity Android APK build after all mobile 30 FPS optimization changes and regression validators passed at commit 3b255742ab313582e4c42f90c51f68cdeb6f0647. Run all preflight checks, compile Unity once, upload the APK; do not overlap builds.
+
+2026-12-27: Build exactly one corrected Unity Android APK after restoring the validated 0.02s physics timestep (runtime validator permits 0.015-0.025s) and passing all mobile preflight checks. Verify scene initialization fix, compile once, upload artifact; do not overlap builds.
+
+2026-12-27: Build exactly one APK with Unity 6.7 complete offscreen Animator culling. Runtime and prefab import use CullCompletely while preserving visible Humanoid locomotion, post-Animator foot IK and physics-driven translation. Run all validation including Animator-culling regression before Unity compile; do not overlap builds.

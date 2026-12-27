@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - unity3d-prototype
+      - perf/unity3d-mobile-render-smoothness
+      - perf/unity3d-30fps-render-budget
     paths:
       - 'Unity3D/BUILD_3D_APK_ONCE.txt'
 
@@ -13,7 +15,7 @@ permissions:
 
 concurrency:
   group: tacticforge-unity3d-prototype-apk
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -24,7 +26,7 @@ jobs:
       - name: Checkout Unity prototype
         uses: actions/checkout@v4
         with:
-          ref: unity3d-prototype
+          ref: ${{ github.ref }}
 
       - name: Download CC0 rigged footballer source
         run: bash scripts/ci/download_footballer_prototype.sh
@@ -49,8 +51,17 @@ jobs:
       - name: Validate on-device performance telemetry
         run: python3 scripts/ci/test_unity3d_performance_monitor.py
 
+      - name: Validate GLES3 mobile render-scale fallback
+        run: python3 scripts/ci/test_unity3d_render_scale.py
+
       - name: Validate Humanoid locomotion retargeting
         run: python3 scripts/ci/test_locomotion_retargeting.py
+
+      - name: Validate hybrid gait IK and visible FPS overlay
+        run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
+      
+      - name: Validate complete offscreen Animator culling
+        run: python3 scripts/ci/test_unity3d_animator_culling.py
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
