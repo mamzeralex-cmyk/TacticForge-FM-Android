@@ -63,19 +63,13 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "Unity could not create a valid Humanoid Avatar from the downloaded FBX.");
 
-            RuntimeAnimatorController locomotionController = null;
-            try
-            {
-                locomotionController = FootballerLocomotionAnimationImporter.Prepare(avatar);
-            }
-            catch (Exception exception)
-            {
-                // A third-party clip pack may not share the imported player's bone hierarchy.
-                // Keep the build usable: ConfigureHybridLocomotion disables Mecanim when no
-                // controller exists, leaving the established procedural gait and ball-contact IK.
-                Debug.LogWarning("[TF3D][ANIMATION] Humanoid clip retargeting unavailable; " +
-                    "retaining procedural locomotion fallback. Reason: " + exception.Message);
-            }
+            // Locomotion clips are required for this build. Never silently ship a
+            // successful APK with the procedural-only fallback after a retargeting failure.
+            RuntimeAnimatorController locomotionController =
+                FootballerLocomotionAnimationImporter.Prepare(avatar);
+            if (locomotionController == null)
+                throw new InvalidOperationException(
+                    "Humanoid locomotion controller was not created; refusing a fallback-only APK.");
 
             GameObject wrapper = new GameObject("FootballerPrototype");
             try
@@ -170,9 +164,11 @@ namespace TacticForge.Unity3D.Editor
                     ? verifiedPrefab.GetComponentInChildren<Animator>(true) : null;
                 if (verifiedAnimator == null || verifiedAnimator.avatar == null ||
                     !verifiedAnimator.avatar.isValid || !verifiedAnimator.avatar.isHuman ||
+                    verifiedAnimator.runtimeAnimatorController == null ||
+                    verifiedAnimator.runtimeAnimatorController.name != "FootballerLocomotion" ||
                     verifiedPrefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length == 0)
                     throw new InvalidOperationException(
-                        "Saved footballer prefab failed its post-save Humanoid/skin validation.");
+                        "Saved footballer prefab failed its post-save Humanoid/skin/locomotion-controller validation.");
 
                 Debug.Log("[TF3D][MODEL_IMPORT] Valid CC0 Humanoid prototype prepared: " +
                     "vertices=" + vertexCount + ", uniqueBones=" + uniqueBones.Count +
