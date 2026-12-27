@@ -86,6 +86,10 @@ The TV camera uses a lower diagonal sideline angle and follows the authoritative
 - Android continues to use the Unity 6000.7-supported Gradle 9.3.1 / Android Gradle Plugin 9.1.1 toolchain. Do not pin older plugin versions to work around transient Maven resolution errors.
 
 
+## Offscreen footballer animation budget
+
+The generated Humanoid prefab and runtime footballers use Animator `CullCompletely` together with `SkinnedMeshRenderer.updateWhenOffscreen = false`. Unity stops evaluating Mecanim when a footballer has no visible renderer. Player translation, tactics, ball interactions and match physics remain driven by the runtime match simulation; root motion remains disabled. Visible players continue to use the normal Humanoid locomotion blend and post-Animator two-bone contact IK.
+
 ## Mobile physics and idle simulation budget
 
 The mobile match keeps the validated 0.02-second fixed physics step (50 Hz), within the ball/player calibration limit of 0.015–0.025 seconds, and caps the maximum allowed catch-up timestep at 0.10 seconds. Render pacing remains targeted at 30 FPS independently of physics frequency. The controller stores and restores the project's original global timing settings when the match scene closes. Player Rigidbody interpolation remains enabled; the match ball retains its interpolated visual motion, `ContinuousDynamic` collision detection and 10/4 solver budget. The player capsules retain their 4/1 solver budget.
