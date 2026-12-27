@@ -87,7 +87,9 @@ namespace TacticForge.Unity3D.Editor
                 animator.avatar = avatar;
                 animator.runtimeAnimatorController = locomotionController;
                 animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                // Runtime uses physics for translation; invisible prefab instances need no
+                // Mecanim evaluation until their renderer becomes visible.
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
 
                 RequireBone(animator, HumanBodyBones.Head);
                 RequireBone(animator, HumanBodyBones.LeftUpperLeg);
