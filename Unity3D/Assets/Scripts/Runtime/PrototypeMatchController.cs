@@ -5436,7 +5436,8 @@ namespace TacticForge.Unity3D
             ValidateTeamModels(awayTeam, "AWAY", occupiedStartPositions);
 
             Debug.Log("[TF3D][VALIDATION] 22 active players, 22 visual roots, 22 dynamic " +
-                "Rigidbody bodies, 22 CapsuleColliders and 22 unique starting positions verified.");
+                "Rigidbody bodies, 22 CapsuleColliders, 22 active Humanoid locomotion Animators " +
+                "and 22 unique starting positions verified.");
             Debug.Log("[TF3D][PHYSICS] 22 articulated movement rigs verified: individual acceleration, pace, agility, balance, strength and stamina; distance-driven foot planting, two-bone knee/ankle IK and upper-body lean.");
             Debug.Log("[TF3D][PHYSICS] Player motor=mass-sensitive force in FixedUpdate; " +
                 "body collision=ContinuousSpeculative; per-player solver=4/1; visuals use an independent child transform.");
@@ -5456,6 +5457,11 @@ namespace TacticForge.Unity3D
                 if (player == null || !player.gameObject.activeInHierarchy)
                     throw new System.InvalidOperationException(
                         teamName + " player " + (i + 1) + " is missing or inactive.");
+
+                if (!player.HybridLocomotionEnabled)
+                    throw new System.InvalidOperationException(
+                        teamName + " player #" + player.ShirtNumber +
+                        " has no active Humanoid locomotion Animator; refusing procedural-only match startup.");
 
                 Transform visualRoot = player.transform.Find("Player Visual Model");
                 if (visualRoot == null || !visualRoot.gameObject.activeInHierarchy)
@@ -13258,6 +13264,17 @@ namespace TacticForge.Unity3D
         {
             get { return visualRoot != null ? visualRoot.localScale.y : 0f; }
         }
+        public bool HybridLocomotionEnabled
+        {
+            get
+            {
+                return hybridLocomotionEnabled &&
+                    locomotionAnimator != null &&
+                    locomotionAnimator.enabled &&
+                    locomotionAnimator.runtimeAnimatorController != null;
+            }
+        }
+
         public bool HasCompleteMovementRig
         {
             get
