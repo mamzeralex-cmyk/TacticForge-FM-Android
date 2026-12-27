@@ -1,0 +1,48 @@
+name: Unity 3D Mobile Render-Scale Validation
+
+on:
+  push:
+    branches:
+      - perf/unity3d-mobile-render-smoothness
+    paths:
+      - 'Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs'
+      - 'Unity3D/Assets/Scripts/Runtime/TF3DPerformanceMonitor.cs'
+      - 'Unity3D/Assets/Editor/UnityPrototypeBuilder.cs'
+      - 'scripts/ci/test_unity3d_render_scale.py'
+      - 'scripts/ci/test_unity3d_performance_monitor.py'
+      - 'scripts/ci/validate_footballer_prototype.py'
+      - 'scripts/ci/validate_unity3d_restarts.py'
+      - 'scripts/ci/test_locomotion_retargeting.py'
+      - '.github/workflows/test-unity3d-mobile-render-scale.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Unity 3D mobile rendering
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Validate imported footballer asset and rig
+        run: python3 scripts/ci/validate_footballer_prototype.py
+
+      - name: Validate 3D match-state, restarts and attacking AI
+        run: python3 scripts/ci/validate_unity3d_restarts.py
+
+      - name: Validate performance telemetry
+        run: python3 scripts/ci/test_unity3d_performance_monitor.py
+
+      - name: Validate GLES3 mobile render-scale fallback
+        run: python3 scripts/ci/test_unity3d_render_scale.py
+
+      - name: Validate Humanoid locomotion retargeting
+        run: python3 scripts/ci/test_locomotion_retargeting.py
