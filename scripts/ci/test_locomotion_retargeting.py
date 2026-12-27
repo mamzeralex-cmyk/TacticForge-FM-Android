@@ -33,7 +33,7 @@ require("ModelImporterAvatarSetup.CopyFromOther" in importer,
 require("LoadAllAssetsAtPath(path)" in importer and
         "AnimationClip" in importer,
         "imported AnimationClip assets are verified after reimport")
-require("defaultClipAnimations.Length" in importer,
+require("importedClips.Length" in importer,
         "empty FBX take metadata is reported instead of silently accepted")
 require("locomotionController == null" in asset_importer and
         "throw new InvalidOperationException" in asset_importer,
