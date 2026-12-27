@@ -45,6 +45,12 @@ for token, message in [
 require("TF3DPerformanceMonitor" in controller and
         "AddComponent<TF3DPerformanceMonitor>" in controller,
         "monitor is attached to each generated match scene")
+
+for recorder_name in ("playerLateRecorder", "playerFixedRecorder"):
+    start = source.index(recorder_name + " = StartRecorder(")
+    end = source.index(");", start)
+    require("ProfilerRecorderOptions.SumAllSamplesInFrame" in source[start:end],
+            recorder_name + " aggregates all 22 player samples in each frame")
 require("Time.fixedDeltaTime" not in source and
         "Time.timeScale" not in source and
         "SetActive(false)" not in source,
