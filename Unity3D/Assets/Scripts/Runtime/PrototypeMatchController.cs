@@ -13115,6 +13115,7 @@ namespace TacticForge.Unity3D
         private bool bodyLeanRestPoseCaptured;
         private Transform visualRoot;
         private Animator locomotionAnimator;
+        private Transform mobileAnimationLodBall;
         private bool hybridLocomotionEnabled;
         private static readonly int MoveSpeedParameter =
             Animator.StringToHash("MoveSpeed");
@@ -13379,6 +13380,21 @@ namespace TacticForge.Unity3D
                     firstTouchAnimationActive || challengeAnimationActive ||
                     aerialAnimationActive;
             }
+        }
+
+        public bool RequiresFullDetailAnimation
+        {
+            get
+            {
+                return HasActiveBallContactAnimation || controlledFallActive ||
+                    goalkeeperDiveActive || throwInPoseActive || goalCelebrationActive ||
+                    turnPivotPending || turnPivotActive || turnFacingLock;
+            }
+        }
+
+        public void ConfigureMobileAnimationLod(Transform matchBall)
+        {
+            mobileAnimationLodBall = matchBall;
         }
         public float LastFallImpactSpeed { get { return lastFallImpactSpeed; } }
         public float SupportFootSlip { get { return supportFootSlip; } }
@@ -16739,6 +16755,69 @@ namespace TacticForge.Unity3D
                 LateUpdateInternal();
         }
 
+        private bool ShouldUseReducedMobileAnimation()
+        {
+            if (mobileAnimationLodBall == null || !HybridLocomotionEnabled ||
+                !HasCompleteMovementRig || RequiresFullDetailAnimation)
+                return false;
+
+            Vector3 offset = transform.position - mobileAnimationLodBall.position;
+            offset.y = 0f;
+            return offset.sqrMagnitude >
+                PrototypeMatchController.MobileFullDetailAnimationRadiusSquared;
+        }
+
+        // Distant off-ball players keep their physics-driven translation and
+        // authored Humanoid locomotion. Expensive procedural gait, two-leg IK,
+        // per-joint body lean and arm correction are reserved for the active episode.
+        private void UpdateReducedDetailLocomotion(float deltaTime)
+        {
+            float effectiveMaxSpeed = movementSpeed *
+                Mathf.Lerp(0.76f, 1f, staminaCondition);
+            float normalizedSpeed = Mathf.Clamp01(
+                movementVelocity.magnitude / Mathf.Max(0.1f, effectiveMaxSpeed));
+
+            locomotionAnimator.SetFloat(
+                MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime);
+
+            float accelerationLoad = Mathf.Clamp01(
+                Vector3.Distance(movementVelocity, previousMovementVelocity) /
+                Mathf.Max(0.01f, deltaTime) / 8.5f);
+            if (normalizedSpeed > 0.68f && movementVelocity.magnitude > 3.5f)
+            {
+                float drain = Mathf.Lerp(0.00050f, 0.00024f, staminaRating / 100f);
+                drain *= 1f + accelerationLoad * 0.60f;
+                staminaCondition = Mathf.Max(
+                    0.50f, staminaCondition - drain * deltaTime);
+            }
+            else
+            {
+                float recovery = Mathf.Lerp(0.00007f, 0.00014f, staminaRating / 100f);
+                staminaCondition = Mathf.Min(
+                    1f, staminaCondition + recovery * deltaTime);
+            }
+
+            Vector3 facing = hasExplicitFacingDirection
+                ? facingDirection
+                : (movementVelocity.sqrMagnitude > 0.04f
+                    ? movementVelocity.normalized
+                    : FacingDirection);
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 0.001f && visualRoot != null)
+            {
+                Quaternion desiredRotation = Quaternion.LookRotation(
+                    facing.normalized, Vector3.up);
+                float agilityTurnFactor = Mathf.Lerp(
+                    0.72f, 1.18f, agilityRating / 100f);
+                float turnRate = Mathf.Lerp(
+                    WalkTurnRate, RunTurnRate, normalizedSpeed) * agilityTurnFactor;
+                visualRoot.localRotation = Quaternion.RotateTowards(
+                    visualRoot.localRotation, desiredRotation, turnRate * deltaTime);
+            }
+
+            previousMovementVelocity = movementVelocity;
+        }
+
         private void LateUpdateInternal()
         {
             float deltaTime = Time.deltaTime;
@@ -16749,6 +16828,12 @@ namespace TacticForge.Unity3D
             {
                 Vector3 bodyVelocity = physicsBody.linearVelocity;
                 movementVelocity = new Vector3(bodyVelocity.x, 0f, bodyVelocity.z);
+            }
+
+            if (ShouldUseReducedMobileAnimation())
+            {
+                UpdateReducedDetailLocomotion(deltaTime);
+                return;
             }
 
             if (kickActive || controlledFallActive || goalkeeperDiveActive)
