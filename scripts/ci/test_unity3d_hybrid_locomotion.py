@@ -39,10 +39,11 @@ require("private void LateUpdateInternal()" in controller and
         "UpdateProceduralLeg(rightLegPivot" in controller,
         "distance-driven left/right two-bone IK runs in the post-Animator LateUpdate")
 require("SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);" in controller and
-        "Vector3.ProjectOnPlane( visualRoot.forward, targetDirectionWorld)" in compact_controller and
+        "GetKneeBendDirection(targetDirectionWorld)" in compact_controller and
+        "Vector3.ProjectOnPlane(visualRoot.forward, targetDirectionWorld)" in compact_controller and
         "float upperLength = Vector3.Distance(hip.position, knee.position);" in controller and
         "float lowerLength = Vector3.Distance(knee.position, ankle.position);" in controller,
-        "IK bends knees using the real Humanoid segment lengths and a forward-facing knee pole")
+        "IK bends knees using real Humanoid segment lengths and the anatomical knee-pole resolver")
 
 # A forward-swinging lower leg can align the hip-to-ankle vector with the
 # character's forward axis. Projecting forward onto that plane collapses to
