@@ -103,11 +103,16 @@ require("ConfigureHumanoidTorsoMotion(pelvisPivot, spinePivot)" in builder and
         "pelvisRestLocalPosition" in torso_config and
         "spineRestLocalRotation" in torso_config,
         "pelvis and spine rest transforms are captured after pivot setup")
-require("pelvisMotionPivot.localPosition" in body_position and
+require("reducedMobileAnimationActive" in body_position and
+        "pelvisMotionPivot.localPosition" in body_position and
+        "spineMotionPivot.localPosition" in body_position and
+        "spineRestLocalPosition" in torso_config,
+        "full-detail torso displacement stays above planted hips while distant players can shift the pelvis")
+require("reducedMobileAnimationActive" in body_rotation and
         "pelvisMotionPivot.localRotation" in body_rotation and
         "spineMotionPivot.localRotation" in body_rotation and
         "bodyLeanPivot.localRotation" in body_rotation,
-        "body acceleration and balance are distributed through pelvis, spine and chest")
+        "body acceleration and balance are distributed through pelvis, spine and chest without rotating IK legs after foot placement")
 require("UpdateReducedDetailBodyMotion" in controller and
         "SetBodyLeanLocalRotation" in method_body(controller, "UpdateReducedDetailBodyMotion"),
         "players outside the active episode still receive inexpensive torso lean and weight transfer")

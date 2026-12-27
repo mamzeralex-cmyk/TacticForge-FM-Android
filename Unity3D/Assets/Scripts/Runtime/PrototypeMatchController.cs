@@ -13104,6 +13104,7 @@ namespace TacticForge.Unity3D
         private Transform headPivot;
         private Vector3 pelvisRestLocalPosition;
         private Quaternion pelvisRestLocalRotation = Quaternion.identity;
+        private Vector3 spineRestLocalPosition;
         private Quaternion spineRestLocalRotation = Quaternion.identity;
         private bool pelvisRestPoseCaptured;
         private bool spineRestPoseCaptured;
@@ -14569,6 +14570,7 @@ namespace TacticForge.Unity3D
 
             if (spineMotionPivot != null)
             {
+                spineRestLocalPosition = spineMotionPivot.localPosition;
                 spineRestLocalRotation = spineMotionPivot.localRotation;
                 spineRestPoseCaptured = true;
             }
@@ -14711,7 +14713,7 @@ namespace TacticForge.Unity3D
         {
             Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
             Vector3 pelvisOffset = legacyPosition - legacyRestPosition;
-            if (pelvisMotionPivot != null)
+            if (pelvisMotionPivot != null && reducedMobileAnimationActive)
             {
                 if (!pelvisRestPoseCaptured)
                 {
@@ -14719,11 +14721,29 @@ namespace TacticForge.Unity3D
                     pelvisRestLocalRotation = pelvisMotionPivot.localRotation;
                     pelvisRestPoseCaptured = true;
                 }
+                // Distant players do not run leg IK, so their pelvis may carry
+                // the full low-amplitude weight shift and vertical bounce.
                 pelvisMotionPivot.localPosition = pelvisRestLocalPosition + pelvisOffset;
                 return;
             }
 
-            // Preserve the original single-chest-pivot fallback for procedural rigs.
+            if (spineMotionPivot != null)
+            {
+                // In full-detail mode IK has already planted the boots this frame.
+                // Move the torso above Hips, never the leg roots underneath the IK.
+                if (!spineRestPoseCaptured)
+                {
+                    spineRestLocalPosition = spineMotionPivot.localPosition;
+                    spineRestLocalRotation = spineMotionPivot.localRotation;
+                    spineRestPoseCaptured = true;
+                }
+                spineMotionPivot.localPosition = spineRestLocalPosition +
+                    pelvisOffset * 0.65f;
+                return;
+            }
+
+            // A Humanoid without a separate Spine uses the chest pivot. The original
+            // procedural fallback also keeps this path, so no planted hip is moved.
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             bodyLeanPivot.localPosition = bodyLeanRestLocalPosition + pelvisOffset;
@@ -14740,9 +14760,14 @@ namespace TacticForge.Unity3D
                 controlledFallActive || goalkeeperDiveActive ||
                 throwInPoseActive || goalCelebrationActive;
             // Keep the pelvis contribution small while the boot approaches the ball.
-            float pelvisWeight = contactPoseOwnsLowerBody ? 0.05f : 0.16f;
+            // In full-detail mode the two-bone IK has already solved the feet.
+            // Keep Hips rotation out of that final pose; distant players can use
+            // a small pelvis roll because they intentionally skip the leg solver.
+            float pelvisWeight = reducedMobileAnimationActive
+                ? (contactPoseOwnsLowerBody ? 0.05f : 0.14f)
+                : 0f;
             float spineWeight = spineMotionPivot != null
-                ? (contactPoseOwnsLowerBody ? 0.28f : 0.34f)
+                ? (contactPoseOwnsLowerBody ? 0.30f : 0.36f)
                 : 0f;
             float chestWeight = Mathf.Clamp01(1f - pelvisWeight - spineWeight);
 
