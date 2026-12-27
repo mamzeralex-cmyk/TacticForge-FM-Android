@@ -99,15 +99,23 @@ require("Application.targetFrameRate = 30;" in source and
         "AnimatorCullingMode.AlwaysAnimate" not in source and
         "animator.cullingMode = AnimatorCullingMode.CullCompletely;" in importer,
         "active ball-near Humanoids retain two-bone skinning while distant players use one-bone LOD and offscreen animation is culled")
-require("MobilePlayerShadowBudget = 4;" in source and
-        "MobileShadowDistance = 65f;" in source and
+player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
+    "private void BuildAnatomicalFootballerVisual(", 1
+)[0]
+require("MobilePlayerShadowBudget = 0;" in source and
+        "MobileShadowDistance = 0f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
-        "renderer.shadowCastingMode = desiredMode;" in source,
-        "only the four active players nearest the ball cast shadows within a 65m mobile shadow range")
-require("QualitySettings.shadowResolution = ShadowResolution.Low;" in source and
-        "QualitySettings.shadowDistance = MobileShadowDistance;" in source and
+        "renderer.shadowCastingMode = desiredMode;" in source and
+        "directional.shadows = LightShadows.None;" in source and
+        "QualitySettings.shadows = ShadowQuality.Disable;" in source and
+        "renderer.receiveShadows = false;" in player_lighting and
+        "ShadowCastingMode.Off" in player_lighting and
+        "ShadowCastingMode.On" not in player_lighting,
+        "Android lighting disables directional and all player shadow-map casting/receiving")
+require("QualitySettings.shadowDistance = MobileShadowDistance;" in source and
+        "MobileShadowDistance = 0f;" in source and
         "shadowDistance = 265f" not in source,
-        "mobile shadow map resolution and distance are bounded instead of rendering all full-pitch player shadows")
+        "mobile lighting keeps shadow-map distance at zero rather than merely lowering its resolution")
 require("camera.allowDynamicResolution = SystemInfo.supportsDynamicResolution;" in source and
         "ScalableBufferManager.ResizeBuffers(" in source and
         "MobileRenderScale = 0.70f;" in source,
