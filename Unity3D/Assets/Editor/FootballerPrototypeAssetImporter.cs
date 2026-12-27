@@ -63,8 +63,19 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "Unity could not create a valid Humanoid Avatar from the downloaded FBX.");
 
-            RuntimeAnimatorController locomotionController =
-                FootballerLocomotionAnimationImporter.Prepare(avatar);
+            RuntimeAnimatorController locomotionController = null;
+            try
+            {
+                locomotionController = FootballerLocomotionAnimationImporter.Prepare(avatar);
+            }
+            catch (Exception exception)
+            {
+                // A third-party clip pack may not share the imported player's bone hierarchy.
+                // Keep the build usable: ConfigureHybridLocomotion disables Mecanim when no
+                // controller exists, leaving the established procedural gait and ball-contact IK.
+                Debug.LogWarning("[TF3D][ANIMATION] Humanoid clip retargeting unavailable; " +
+                    "retaining procedural locomotion fallback. Reason: " + exception.Message);
+            }
 
             GameObject wrapper = new GameObject("FootballerPrototype");
             try
@@ -82,7 +93,7 @@ namespace TacticForge.Unity3D.Editor
                 animator.avatar = avatar;
                 animator.runtimeAnimatorController = locomotionController;
                 animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
                 RequireBone(animator, HumanBodyBones.Head);
                 RequireBone(animator, HumanBodyBones.LeftUpperLeg);
