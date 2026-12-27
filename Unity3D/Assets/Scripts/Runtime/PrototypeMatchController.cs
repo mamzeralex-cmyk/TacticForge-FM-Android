@@ -244,6 +244,8 @@ namespace TacticForge.Unity3D
         private MaterialPropertyBlock crowdPropertyBlock;
         private float crowdCheerUntil;
         private float crowdCheerStrength = 0.16f;
+        private float nextStadiumCrowdUpdateTime;
+        private const float StadiumCrowdUpdateInterval = 0.10f;
         private Transform ball;
         private Transform ballVisualRoot;
         private Rigidbody ballBody;
@@ -2615,8 +2617,12 @@ namespace TacticForge.Unity3D
 
         private void UpdateStadiumCrowd()
         {
-            if (stadiumCrowdRenderers.Count == 0 || crowdPropertyBlock == null)
+            if (stadiumCrowdRenderers.Count == 0 || crowdPropertyBlock == null ||
+                Time.unscaledTime < nextStadiumCrowdUpdateTime)
                 return;
+
+            nextStadiumCrowdUpdateTime =
+                Time.unscaledTime + StadiumCrowdUpdateInterval;
 
             float target = Time.time < crowdCheerUntil ? 1f : 0.16f;
             crowdCheerStrength = Mathf.MoveTowards(crowdCheerStrength, target,
