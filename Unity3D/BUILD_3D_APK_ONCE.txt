@@ -1,3 +1,4 @@
 
 2026-12-27: Trigger exactly one Unity Android APK build after fixing the ProfilerMarker telemetry test regex. Run every preflight validator, then compile with Unity and upload the APK. One build at a time; do not overlap Actions runs.
 2026-12-27: Trigger exactly one Unity Android APK build after fixing empty AnimatorStateMachine initialization in locomotion importer. Validate retargeting and build the standalone 3D prototype. One build at a time.
+2026-12-27: Build exactly one Unity 3D APK with optional GPU frame-time telemetry; validate all preflight checks first. Do not overlap any other build.
