@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - unity3d-prototype
+      - perf/unity3d-gpu-frame-telemetry
     paths:
       - 'Unity3D/BUILD_3D_APK_ONCE.txt'
 
