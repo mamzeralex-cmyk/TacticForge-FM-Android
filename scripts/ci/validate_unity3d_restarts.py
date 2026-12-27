@@ -1026,7 +1026,7 @@ require("renderer.receiveShadows = false;" in player_lighting and
         "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
         "SkinQuality desiredSkinQuality = needsFullDetail" in source and
         "SkinQuality.Bone1" in source and
-        "MobileFullDetailAnimationRadius = 18f;" in source and
+        "MobileFullDetailAnimationRadius = 30f;" in source and
         "player.RequiresFullDetailAnimation" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
