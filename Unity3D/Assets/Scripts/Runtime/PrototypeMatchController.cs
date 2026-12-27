@@ -5460,6 +5460,7 @@ namespace TacticForge.Unity3D
 
             if (!candidate.Create())
             {
+                candidate.Release();
                 Destroy(candidate);
                 mobileMatchRenderTextureCreationFailed = true;
                 broadcastCameraComponent.targetTexture = null;

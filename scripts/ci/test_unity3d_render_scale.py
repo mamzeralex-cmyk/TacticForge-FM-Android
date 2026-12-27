@@ -19,7 +19,8 @@ builder = BUILDER.read_text(encoding="utf-8")
 
 for token, message in [
     ("private RenderTexture mobileMatchRenderTexture", "owns a manual mobile match RenderTexture"),
-    ("new RenderTexture(renderWidth, renderHeight, 24", "allocates a reduced-resolution color/depth target"),
+    ("new RenderTexture(", "allocates a reduced-resolution color/depth target"),
+    ("renderWidth, renderHeight, 24, RenderTextureFormat.Default", "uses a color and depth format supported by the GLES3 fallback"),
     ("Mathf.RoundToInt(screenWidth * MobileRenderScale)", "scales render width from the mobile scale"),
     ("Mathf.RoundToInt(screenHeight * MobileRenderScale)", "scales render height from the mobile scale"),
     ("broadcastCameraComponent.targetTexture = mobileMatchRenderTexture", "routes the match camera into the reduced-resolution target"),
