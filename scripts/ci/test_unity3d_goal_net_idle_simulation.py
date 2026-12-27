@@ -44,8 +44,8 @@ source = NET.read_text(encoding="utf-8")
 panel_start = source.index("private sealed class NetPanel")
 panel_source = source[panel_start:]
 update = method_body(source, "private void Update()")
-impact = method_body(panel_source, "public bool ApplyImpact(")
-simulate = method_body(panel_source, "public bool Simulate(")
+impact = method_body(panel_source, "public void ApplyImpact(")
+simulate = method_body(panel_source, "public void Simulate(")
 
 require("private bool isSimulating;" in panel_source,
         "each net panel starts asleep instead of simulating continuously")
