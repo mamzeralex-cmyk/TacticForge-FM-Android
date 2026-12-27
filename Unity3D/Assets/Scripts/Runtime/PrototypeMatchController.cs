@@ -219,11 +219,11 @@ namespace TacticForge.Unity3D
         private const int RiggedPlayerShortsSlot = 2;
         private const int RiggedPlayerHairSlot = 3;
         private const int RiggedPlayerKitSlotCount = 4;
-        // Mobile render budget: only the six footballers closest to the live ball
-        // cast the directional shadow. All other skinned meshes remain fully lit.
-        private const int MobilePlayerShadowBudget = 4;
+        // Baseline Android rendering disables shadow maps entirely. Ambient
+        // Trilight lighting keeps player volume without the full-pitch shadow pass.
+        private const int MobilePlayerShadowBudget = 0;
         private const float MobileShadowBudgetInterval = 0.40f;
-        private const float MobileShadowDistance = 65f;
+        private const float MobileShadowDistance = 0f;
         private const float MobileRenderScale = 0.70f;
         private const float MobileFullDetailAnimationRadius = 18f;
         internal const float MobileFullDetailAnimationRadiusSquared =
@@ -5337,21 +5337,20 @@ namespace TacticForge.Unity3D
             directional.type = LightType.Directional;
             directional.intensity = 1.08f;
             directional.color = new Color(1.0f, 0.96f, 0.88f);
-            directional.shadows = LightShadows.Hard;
-            directional.shadowStrength = 0.72f;
+            directional.shadows = LightShadows.None;
+            directional.shadowStrength = 0f;
             directional.shadowBias = 0.075f;
             directional.shadowNormalBias = 0.32f;
             directional.renderMode = LightRenderMode.ForcePixel;
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
             Debug.Log("[TF3D][PERF] Mobile profile: targetFPS=30, playerSkinning=Bone2, " +
-                "shadowCasters=" + MobilePlayerShadowBudget +
-                ", shadowDistance=" + MobileShadowDistance.ToString("0") + "m.");
+                "shadowMaps=off, shadowCasters=" + MobilePlayerShadowBudget + ".");
 
-            // Long-lens broadcast camera: six nearby player shadows are enough
-            // to ground the action. The previous 265m range rendered shadows for
-            // all 22 high-detail skinned meshes and was a major mobile GPU cost.
-            QualitySettings.shadows = ShadowQuality.HardOnly;
+            // Disable the directional shadow-map pass on the GPU-bound Android
+            // baseline. Trilight ambient lighting retains depth without rendering
+            // shadow maps for players, pitch and stadium structures.
+            QualitySettings.shadows = ShadowQuality.Disable;
             QualitySettings.shadowResolution = ShadowResolution.Low;
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
             QualitySettings.shadowCascades = 0;
@@ -5741,8 +5740,8 @@ namespace TacticForge.Unity3D
                 mobileShadowTopPlayerDistances[slot] = float.MaxValue;
             }
 
-            // Select the nearest six active first-team/substitute players without
-            // sorting or allocating temporary collections.
+            // The baseline mobile profile keeps every skinned shadow caster off.
+            // This pass still chooses one- or two-bone skinning by ball distance.
             for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
             {
                 PrototypeFootballerAgent player = mobileShadowBudgetPlayers[playerIndex];
