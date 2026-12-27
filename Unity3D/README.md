@@ -88,7 +88,7 @@ The TV camera uses a lower diagonal sideline angle and follows the authoritative
 
 ## Mobile physics and idle simulation budget
 
-The 30 FPS mobile target uses a 0.035-second fixed physics step (about 28.6 Hz) and caps the maximum allowed catch-up timestep at 0.10 seconds. This reduces repeated physics and per-player `FixedUpdate` work when a rendered frame falls behind. The controller stores and restores the project's original global timing settings when the match scene closes. Player Rigidbody interpolation remains enabled; the match ball retains its interpolated visual motion, `ContinuousDynamic` collision detection and 10/4 solver budget. The player capsules retain their 4/1 solver budget.
+The mobile match keeps the validated 0.02-second fixed physics step (50 Hz), within the ball/player calibration limit of 0.015–0.025 seconds, and caps the maximum allowed catch-up timestep at 0.10 seconds. Render pacing remains targeted at 30 FPS independently of physics frequency. The controller stores and restores the project's original global timing settings when the match scene closes. Player Rigidbody interpolation remains enabled; the match ball retains its interpolated visual motion, `ContinuousDynamic` collision detection and 10/4 solver budget. The player capsules retain their 4/1 solver budget.
 
 Both goal nets use spring/Verlet deformation only after an actual ball impact. Untouched panels remain asleep; impacted panels simulate until their movement settles, then stop uploading mesh vertices and recalculating bounds. This removes continuous idle net simulation from the match loop without changing player models, locomotion, ball control or ball physics.
 
