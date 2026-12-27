@@ -39,7 +39,7 @@ require("private void LateUpdateInternal()" in controller and
         "UpdateProceduralLeg(rightLegPivot" in controller,
         "distance-driven left/right two-bone IK runs in the post-Animator LateUpdate")
 require("SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);" in controller and
-        "Vector3.ProjectOnPlane(visualRoot.forward, targetDirectionWorld)" in controller and
+        "Vector3.ProjectOnPlane( visualRoot.forward, targetDirectionWorld)" in compact_controller and
         "float upperLength = Vector3.Distance(hip.position, knee.position);" in controller and
         "float lowerLength = Vector3.Distance(knee.position, ankle.position);" in controller,
         "IK bends knees using the real Humanoid segment lengths and a forward-facing knee pole")
@@ -61,7 +61,7 @@ require("hudText = \"FPS \" + fps.ToString(\"0\")" in monitor,
         "the overlay displays a clearly labelled live FPS value")
 require("frame_p50_ms=" in monitor and "frame_p95_ms=" in monitor and
         "frame_worst_ms=" in monitor and "gpu_ms=" in monitor and\n        "gc_alloc_bytes_last_frame=" in monitor,
-        "the on-screen FPS value is accompanied by frame-time and CPU/GPU/GC diagnostics")
+        "the FPS chip shows p95 frame time and device logs retain CPU/GPU/GC diagnostics")
 require("mobileMatchRenderTexture" in on_gui and
         "performanceMonitor.DrawHudOverlay();" in on_gui and
         on_gui.rfind("performanceMonitor.DrawHudOverlay();") >
