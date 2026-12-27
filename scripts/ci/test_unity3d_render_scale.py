@@ -29,11 +29,25 @@ for token, message in [
     ("RenderScalePresentMarker.Auto()", "profiles the final render-texture presentation"),
     ("ReleaseMobileMatchRenderTexture();", "releases the render target during controller teardown"),
     ("mobileMatchRenderTexture.IsCreated()", "recovers if Android loses the render-texture backing resource"),
+    ("candidate.Create()", "checks whether the GPU can allocate the reduced-resolution target"),
+    ("falling back to native-resolution camera rendering", "preserves direct rendering when target allocation fails"),
     ("Screen.height / (float)camera.targetTexture.height", "converts projected player height back to display pixels"),
     ("FarPlayerVisualScaleIntervalSeconds = 0.25f", "limits far-player screen-scale checks to four times per second"),
     ("EnsureMobileMatchRenderTexture()", "checks render-target size/context changes at runtime"),
 ]:
     require(token in source, message)
+
+destroy_start = source.index("private void OnDestroy()")
+destroy_end = source.index("private void SetMatchSpeed(", destroy_start)
+require("ReleaseMobileMatchRenderTexture();" in source[destroy_start:destroy_end],
+        "teardown detaches and releases the active RenderTexture")
+update_start = source.index("private void Update()")
+update_end = source.index("private void ", update_start + 1)
+require("EnsureMobileMatchRenderTexture()" in source[update_start:update_end],
+        "the update loop repairs a lost target and follows display-size changes")
+require("mobileMatchRenderTextureCreationFailed" in source and
+        "screenSizeChanged" in source,
+        "failed allocation is throttled until the screen size changes")
 
 require("GraphicsDeviceType.OpenGLES3" in builder,
         "the existing Mali-compatible OpenGL ES 3 graphics API lock is preserved")

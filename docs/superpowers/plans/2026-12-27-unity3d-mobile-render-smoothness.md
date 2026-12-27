@@ -38,13 +38,13 @@
 - The fallback uses mobileMatchRenderTexture, scaled from Screen.width and Screen.height by MobileRenderScale.
 - PrototypeFootballerAgent.GetProjectedHeightPixels(Camera) continues to return display-equivalent pixels.
 
-- [ ] Add failing structural checks for render-texture allocation, camera routing, IMGUI presentation, lifecycle release/recreation, screen-pixel normalization, and the 0.25s visual-scale refresh cadence.
-- [ ] Verify the checks fail against the current source, which has no GLES3 RenderTexture fallback.
-- [ ] Implement the minimal manual fallback; retain ScalableBufferManager only for platforms that actually report dynamic-resolution support.
-- [ ] Present the RenderTexture on EventType.Repaint before drawing the existing HUD.
-- [ ] Recreate on display-size/context changes, release on destroy, and fall back to direct rendering if allocation fails.
-- [ ] Normalize projected player height into display pixels and reduce far-player screen-space scale recalculation from 10Hz to 4Hz.
-- [ ] Run the render-scale validator and review the diff.
+- [x] Add failing structural checks for render-texture allocation, camera routing, IMGUI presentation, lifecycle release/recreation, screen-pixel normalization, and the 0.25s visual-scale refresh cadence.
+- [x] Verify the checks fail against the current source, which has no GLES3 RenderTexture fallback (baseline assertions failed as expected).
+- [x] Implement the minimal manual fallback; retain ScalableBufferManager only for platforms that actually report dynamic-resolution support.
+- [x] Present the RenderTexture on EventType.Repaint before drawing the existing HUD.
+- [x] Recreate on display-size/context changes, release on destroy, and fall back to direct rendering if allocation fails.
+- [x] Normalize projected player height into display pixels and reduce far-player screen-space scale recalculation from 10Hz to 4Hz.
+- [x] Run the render-scale validator and review the diff. The fast CI validation run passed.
 
 ### Task 2: On-device bottleneck telemetry
 
@@ -58,9 +58,9 @@
 - Keep the existing [TF3D][PERF][15S] log format and add GPU frame-time, draw-call, SetPass, visual-scale, and render-presentation measurements.
 - Optional profiler counters must be guarded by ProfilerRecorder.Valid.
 
-- [ ] Add visual-scale and render-presentation ProfilerMarkers and record the GPU / rendering counters when the device exposes them.
-- [ ] Update telemetry regression assertions for all seven subsystem markers and optional counters.
-- [ ] Add the render-scale validator to the Unity APK preflight workflow.
-- [ ] Document that 0.82 scale is applied through a manual RenderTexture on GLES3; HUD remains native resolution.
+- [x] Add visual-scale and render-presentation ProfilerMarkers and record the GPU / rendering counters when the device exposes them.
+- [x] Update telemetry regression assertions for all seven subsystem markers and optional counters.
+- [x] Add the render-scale validator to the Unity APK preflight workflow.
+- [x] Document that 0.82 scale is applied through a manual RenderTexture on GLES3; HUD remains native resolution.
 - [ ] Run all Python preflight validators and the Unity Android build exactly once, with no overlapping Actions run.
 - [ ] Inspect build logs and perform a separate code-review pass; report that real device FPS still requires an on-device log capture.

@@ -165,12 +165,11 @@ namespace TacticForge.Unity3D
             long drawCalls = drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : -1L;
             long setPassCalls = setPassCallsRecorder.Valid ? setPassCallsRecorder.LastValue : -1L;
 
-            hudText = "TF3D PERF | FPS~" + fps.ToString("0") +
-                " | frame p50/p95/max " + p50.ToString("0.0") + "/" +
-                p95.ToString("0.0") + "/" + worst.ToString("0.0") + "ms" +
-                " | CPU main/render " + FormatMetric(mainMs) + "/" +
-                FormatMetric(renderMs) + "ms | GPU " + FormatMetric(gpuMs) +
-                "ms | draws/pass " + FormatCounter(drawCalls) + "/" +
+            hudText = "TF3D PERF | " + fps.ToString("0") + "fps | frame " +
+                p50.ToString("0.0") + "/" + p95.ToString("0.0") + "/" +
+                worst.ToString("0.0") + "ms | CPU " + FormatMetric(mainMs) +
+                "/" + FormatMetric(renderMs) + "ms | GPU " + FormatMetric(gpuMs) +
+                "ms | D/P " + FormatCounter(drawCalls) + "/" +
                 FormatCounter(setPassCalls) + " | GC " +
                 (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a");
             if (hudContent != null)
@@ -221,7 +220,7 @@ namespace TacticForge.Unity3D
 
         private static float RecorderMilliseconds(ProfilerRecorder recorder)
         {
-            // Unity's CPU frame-time counters report nanoseconds.
+            // Unity's frame-time ProfilerRecorder counters report nanoseconds.
             return recorder.Valid ? recorder.LastValue / 1000000f : -1f;
         }
 
