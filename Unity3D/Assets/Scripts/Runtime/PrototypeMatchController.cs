@@ -226,7 +226,7 @@ namespace TacticForge.Unity3D
         private const float MobileShadowDistance = 65f;
         private const float MobileRenderScale = 0.70f;
         private const float MobileFullDetailAnimationRadius = 18f;
-        private const float MobileFullDetailAnimationRadiusSquared =
+        internal const float MobileFullDetailAnimationRadiusSquared =
             MobileFullDetailAnimationRadius * MobileFullDetailAnimationRadius;
         private const float FarPlayerVisualScaleIntervalSeconds = 0.25f;
         private RenderTexture mobileMatchRenderTexture;
