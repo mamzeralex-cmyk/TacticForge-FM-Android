@@ -9,9 +9,9 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports CC0 locomotion clips onto the existing footballer Humanoid Avatar
-    /// and creates one compact 1D speed blend tree. Root motion stays disabled:
-    /// match physics remains the only source of player translation.
+    /// Imports CC0 locomotion clips against the KinemIQ reference Humanoid Avatar
+    /// and creates one compact 1D speed blend tree for the footballer model.
+    /// Root motion stays disabled: match physics remains the only source of translation.
     /// </summary>
     public static class FootballerLocomotionAnimationImporter
     {
@@ -22,7 +22,13 @@ namespace TacticForge.Unity3D.Editor
         private const string SourceAvatarPath =
             SourceFolder + "/KinemIQ_Mannequin.fbx";
 
-        private sealed class ClipCandida        public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
+        private sealed class ClipCandidate
+        {
+            public AnimationClip Clip;
+            public string SearchName;
+        }
+
+        public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
         {
             if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
                 throw new InvalidOperationException(
@@ -56,9 +62,9 @@ namespace TacticForge.Unity3D.Editor
                     "Unity could not create a valid Humanoid Avatar from KinemIQ_Mannequin.fbx.");
 
             string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder });
-            if (modelGuids.Length < 4)
+            if (modelGuids.Length < 5)
                 throw new InvalidOperationException(
-                    "Expected at least four KinemIQ locomotion FBX models; found " +
+                    "Expected the KinemIQ mannequin plus at least four locomotion FBX models; found " +
                     modelGuids.Length + ".");
 
             List<ClipCandidate> clips = new List<ClipCandidate>();
@@ -174,10 +180,6 @@ namespace TacticForge.Unity3D.Editor
                 "; Run=" + run.name + "; Sprint=" + sprint.name +
                 "; sourceAvatar=" + sourceAvatar.name +
                 "; root motion disabled; source clips=" + clips.Count + ".");
-
-            return controller;
-        }
-root motion disabled; source clips=" + clips.Count + ".");
 
             return controller;
         }
