@@ -166,7 +166,10 @@ namespace TacticForge.Unity3D
             // Keep the on-screen chip compact; the complete CPU/GPU/GC breakdown
             // remains in the periodic [TF3D][PERF][15S] device log.
             hudText = "FPS " + fps.ToString("0") +
-                " | p95 " + p95.ToString("0") + "ms";
+                " | p95 " + p95.ToString("0") + "ms\n" +
+                "CPU " + FormatHudMetric(mainThreadRecorder) +
+                " GPU " + FormatHudMetric(gpuFrameRecorder) +
+                " PLAY " + FormatHudMetric(playerLateRecorder);
             if (hudContent != null)
                 hudContent.text = hudText;
         }
@@ -219,6 +222,12 @@ namespace TacticForge.Unity3D
             return recorder.Valid ? recorder.LastValue / 1000000f : -1f;
         }
 
+        private static string FormatHudMetric(ProfilerRecorder recorder)
+        {
+            float milliseconds = RecorderMilliseconds(recorder);
+            return milliseconds >= 0f ? milliseconds.ToString("0") : "--";
+        }
+
         private static string FormatMetric(float value)
         {
             return value >= 0f ? value.ToString("0.00") : "n/a";
@@ -237,7 +246,7 @@ namespace TacticForge.Unity3D
             {
                 hudStyle = new GUIStyle(GUI.skin.box);
                 hudStyle.alignment = TextAnchor.MiddleCenter;
-                hudStyle.fontSize = Mathf.Clamp(Screen.width / 60, 12, 16);
+                hudStyle.fontSize = Mathf.Clamp(Screen.width / 82, 10, 13);
                 hudStyle.fontStyle = FontStyle.Bold;
                 hudStyle.normal.textColor = Color.white;
                 hudStyle.padding = new RectOffset(8, 8, 3, 3);
@@ -245,9 +254,9 @@ namespace TacticForge.Unity3D
 
             // The score and match-speed panels occupy the upper corners. This
             // compact chip sits in the clear centre gap on landscape displays.
-            float width = Mathf.Clamp(Screen.width * 0.16f, 108f, 150f);
+            float width = Mathf.Clamp(Screen.width * 0.22f, 190f, 230f);
             GUI.Label(
-                new Rect((Screen.width - width) * 0.5f, 8f, width, 30f),
+                new Rect((Screen.width - width) * 0.5f, 8f, width, 44f),
                 hudContent, hudStyle);
         }
     }
