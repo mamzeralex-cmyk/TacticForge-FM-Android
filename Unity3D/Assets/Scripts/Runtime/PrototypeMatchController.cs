@@ -3406,7 +3406,7 @@ namespace TacticForge.Unity3D
                 throw new System.InvalidOperationException(
                     "The imported footballer must have a valid Humanoid Avatar.");
             animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             Transform head = RequireHumanoidBone(animator, HumanBodyBones.Head, "Head");
             Transform upperChest = animator.GetBoneTransform(HumanBodyBones.UpperChest);
