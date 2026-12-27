@@ -60,7 +60,7 @@ require("public void DrawHudOverlay()" in monitor and
 require("hudText = \"FPS \" + fps.ToString(\"0\")" in monitor,
         "the overlay displays a clearly labelled live FPS value")
 require("frame_p50_ms=" in monitor and "frame_p95_ms=" in monitor and
-        "frame_worst_ms=" in monitor and "GPU " in monitor and "GC " in monitor,
+        "frame_worst_ms=" in monitor and "gpu_ms=" in monitor and\n        "gc_alloc_bytes_last_frame=" in monitor,
         "the on-screen FPS value is accompanied by frame-time and CPU/GPU/GC diagnostics")
 require("mobileMatchRenderTexture" in on_gui and
         "performanceMonitor.DrawHudOverlay();" in on_gui and
