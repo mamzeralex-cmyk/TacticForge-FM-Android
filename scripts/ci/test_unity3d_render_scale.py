@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CONTROLLER = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
 BUILDER = ROOT / "Unity3D/Assets/Editor/UnityPrototypeBuilder.cs"
+FOOTBALLER_VALIDATOR = ROOT / "scripts/ci/validate_footballer_prototype.py"
 
 
 def require(condition: bool, message: str) -> None:
@@ -16,6 +17,7 @@ def require(condition: bool, message: str) -> None:
 require(CONTROLLER.is_file(), "3D match controller exists")
 source = CONTROLLER.read_text(encoding="utf-8")
 builder = BUILDER.read_text(encoding="utf-8")
+footballer_validator = FOOTBALLER_VALIDATOR.read_text(encoding="utf-8")
 
 for token, message in [
     ("private RenderTexture mobileMatchRenderTexture", "owns a manual mobile match RenderTexture"),
@@ -84,6 +86,16 @@ require(
     "ShadowCastingMode.Off" in player_lighting and
     "ShadowCastingMode.On" not in player_lighting,
     "all player renderers disable both shadow casting and shadow reception",
+)
+
+
+require(
+    '"MobilePlayerShadowBudget = 0;" in source' in footballer_validator and
+    '"MobileShadowDistance = 0f;" in source' in footballer_validator and
+    '"directional.shadows = LightShadows.None;" in source' in footballer_validator and
+    '"QualitySettings.shadows = ShadowQuality.Disable;" in source' in footballer_validator and
+    "only the four active players nearest the ball cast shadows" not in footballer_validator,
+    "the APK asset preflight validator matches the shadow-free Android rendering profile",
 )
 
 print("Unity 3D GLES3 render-scale validator passed.")
