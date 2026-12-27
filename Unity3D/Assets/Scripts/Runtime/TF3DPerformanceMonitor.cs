@@ -11,15 +11,20 @@ namespace TacticForge.Unity3D
     public sealed class TF3DPerformanceMonitor : MonoBehaviour
     {
         public static readonly ProfilerMarker PlayerLateUpdateMarker =
-            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.Player.LateUpdate");
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.Player.LateUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
         public static readonly ProfilerMarker PlayerFixedUpdateMarker =
-            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate");
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
         public static readonly ProfilerMarker TacticalDecisionMarker =
-            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.TacticalDecision");
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.TacticalDecision",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
         public static readonly ProfilerMarker CrowdUpdateMarker =
-            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.CrowdUpdate");
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.CrowdUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
         public static readonly ProfilerMarker ShadowBudgetMarker =
-            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.ShadowBudget");
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.ShadowBudget",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
 
         private const int SampleCapacity = 300;
         private const float ReportIntervalSeconds = 15f;
