@@ -346,3 +346,4 @@ Fix full-roster model validator indentation matcher.
 2026-12-27: Controlled Android APK build after fixing Humanoid clip-import failure. If CC0 animation FBXs cannot retarget to the imported player skeleton, retain the established procedural gait and ball-contact IK rather than aborting the build. Cull off-screen Animator transform updates for mobile while keeping Bone2 skinning and full player visual quality. Run all preflight validators and exactly one Unity Android APK build; do not overlap Actions runs.
 
 2026-12-27: Final Android verification after GLES3 grass fragment fix, 10Hz stadium crowd update throttle and full footballer/match CI guards. Build and upload exactly one Unity 3D APK; keep all Humanoid visuals and gameplay physics intact.
+2026-12-27: Re-run single Unity Android APK after correcting stale grass-shader CI assertion to match the low-cost mobile-safe shader; run all preflight checks and upload one APK. One build at a time.
