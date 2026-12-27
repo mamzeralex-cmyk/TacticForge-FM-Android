@@ -20,6 +20,11 @@ require(
     "private const float MobileFullDetailAnimationRadius = 18f;" in source,
     "mobile animation LOD uses a bounded 18m full-detail action radius",
 )
+
+require(
+    "internal const float MobileFullDetailAnimationRadiusSquared =" in source,
+    "animation LOD radius is visible to the footballer agent within the Unity assembly",
+)
 require(
     "ConfigureMobilePlayerAnimationLod();" in source and
     "private void ConfigureMobilePlayerAnimationLod()" in source and
