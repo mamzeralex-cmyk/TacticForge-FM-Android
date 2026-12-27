@@ -83,7 +83,7 @@ require("ModelImporterAnimationType.Human" in importer and
         "optimizeGameObjects = false" in importer,
         "Unity imports a Humanoid Avatar with accessible skeleton transforms")
 require("importer.isReadable = true;" in importer and
-        "renderer.sharedMesh.isReadable" in importer and
+        "sourceMesh.isReadable" in importer and
         "sourceMesh.isReadable" in source and
         "sourceMesh.vertices" in source,
         "the imported FBX keeps CPU-readable vertices for runtime kit-region segmentation on Android")
