@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression checks for the on-device Unity 3D performance telemetry."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
 MONITOR = ROOT / "Unity3D/Assets/Scripts/Runtime/TF3DPerformanceMonitor.cs"
