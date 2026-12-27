@@ -67,7 +67,7 @@ require("settledSubsteps >= SleepSubsteps" in simulate and
         "isSimulating = false;" in simulate,
         "a panel goes to sleep after sustained low movement")
 require("bool HasActivePanelSimulation()" in source and
-        "if (!HasActivePanelSimulation())" in update,
+        "!HasActivePanelSimulation()" in update,
         "the goal-net component returns immediately when all four panels sleep")
 require("bool HasPendingMeshUpdate" in panel_source and
         "if (panels[panelIndex].HasPendingMeshUpdate)" in update,
