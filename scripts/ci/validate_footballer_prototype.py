@@ -92,7 +92,7 @@ require("Application.targetFrameRate = 30;" in source and
         "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
         "SkinQuality desiredSkinQuality = needsFullDetail" in source and
         "SkinQuality.Bone1" in source and
-        "MobileFullDetailAnimationRadius = 18f;" in source and
+        "MobileFullDetailAnimationRadius = 30f;" in source and
         "player.RequiresFullDetailAnimation" in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source and
         "animator.cullingMode = AnimatorCullingMode.CullCompletely;" in source and
