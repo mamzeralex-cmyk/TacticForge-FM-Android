@@ -86,6 +86,14 @@ The TV camera uses a lower diagonal sideline angle and follows the authoritative
 - Android continues to use the Unity 6000.7-supported Gradle 9.3.1 / Android Gradle Plugin 9.1.1 toolchain. Do not pin older plugin versions to work around transient Maven resolution errors.
 
 
+## Mobile physics and idle simulation budget
+
+The 30 FPS mobile target uses a 0.035-second fixed physics step (about 28.6 Hz) and caps the maximum allowed catch-up timestep at 0.10 seconds. This reduces repeated physics and per-player `FixedUpdate` work when a rendered frame falls behind. The controller stores and restores the project's original global timing settings when the match scene closes. Player Rigidbody interpolation remains enabled; the match ball retains its interpolated visual motion, `ContinuousDynamic` collision detection and 10/4 solver budget. The player capsules retain their 4/1 solver budget.
+
+Both goal nets use spring/Verlet deformation only after an actual ball impact. Untouched panels remain asleep; impacted panels simulate until their movement settles, then stop uploading mesh vertices and recalculating bounds. This removes continuous idle net simulation from the match loop without changing player models, locomotion, ball control or ball physics.
+
+These settings reduce avoidable work but do not guarantee 30 FPS on a specific device. Runtime performance must still be measured on the target phone under a full 22-player match and after sustained play.
+
 ## GLES3 mobile render scaling and runtime profiling
 
 The Android builder intentionally keeps the Mali-compatible OpenGL ES 3 graphics API. Unity's Android dynamic-resolution path is Vulkan-only, so GLES3 devices use a manual 0.70-scale RenderTexture for the 3D match camera. The texture is upscaled with bilinear filtering through the existing IMGUI pass; the score, clock, touch speed controls, commentary and other HUD elements remain at native display resolution. If the device cannot create the render target, the camera safely falls back to native-resolution rendering. The target is recreated after display-size changes or Android render-context loss and released when the match scene is destroyed.
