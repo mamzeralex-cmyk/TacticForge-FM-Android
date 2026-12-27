@@ -21,3 +21,5 @@
 2026-12-27: Trigger exactly one Unity Android APK build after fixing CS0122 by exposing the shared animation LOD squared radius as internal. All PR validation checks passed at dac9fe357bcf960c1064acddc595701b55c0eecc; compile Unity once and upload TacticForge-3D-Prototype-APK. Do not overlap builds.
 
 2026-12-27: Build exactly one Unity Android APK with a geometry-level Humanoid mesh reduction from 143,899 source vertices to a strict maximum of 16,000 vertices per footballer, preserving bind poses and normalized skin weights. All 30 FPS preflight validators passed; verify the Unity mesh import log and upload the standalone 3D APK. Do not overlap builds.
+
+2026-12-27: Build exactly one Unity Android APK from the validated shadow-free mobile GPU profile. Keep all 22 players, the 16,000-vertex Humanoid mesh budget, 0.70 GLES3 render scale, ambient Trilight lighting, and the 18m full-detail animation LOD. Disable all directional/player shadow-map casting and receiving. Run every preflight validator, compile Unity once, and upload TacticForge-3D-Prototype-APK. Do not overlap or cancel builds.
