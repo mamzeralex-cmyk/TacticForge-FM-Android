@@ -60,10 +60,15 @@ namespace TacticForge.Unity3D
             gcAllocRecorder = StartRecorder(
                 ProfilerCategory.Memory, "GC.Alloc",
                 ProfilerRecorderOptions.SumAllSamplesInFrame);
+            // The same marker runs once for every active footballer. Sum all
+            // samples in the frame so this reports the full 22-player cost.
             playerLateRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.LateUpdate");
+                ProfilerCategory.Scripts, "TF3D.Player.LateUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
+            // Aggregate the 22 Rigidbody/player simulation callbacks.
             playerFixedRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate");
+                ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate",
+                ProfilerRecorderOptions.SumAllSamplesInFrame);
             tacticalRecorder = StartRecorder(
                 ProfilerCategory.Scripts, "TF3D.TacticalDecision");
             crowdRecorder = StartRecorder(
