@@ -59,8 +59,11 @@ require("public void DrawHudOverlay()" in monitor and
         "the performance monitor exposes one explicit draw call instead of a competing OnGUI pass")
 require("hudText = \"FPS \" + fps.ToString(\"0\")" in monitor,
         "the overlay displays a clearly labelled live FPS value")
-require("frame_p50_ms=" in monitor and "frame_p95_ms=" in monitor and
-        "frame_worst_ms=" in monitor and "gpu_ms=" in monitor and\n        "gc_alloc_bytes_last_frame=" in monitor,
+require("frame_p50_ms=" in monitor and
+        "frame_p95_ms=" in monitor and
+        "frame_worst_ms=" in monitor and
+        "gpu_ms=" in monitor and
+        "gc_alloc_bytes_last_frame=" in monitor,
         "the FPS chip shows p95 frame time and device logs retain CPU/GPU/GC diagnostics")
 require("mobileMatchRenderTexture" in on_gui and
         "performanceMonitor.DrawHudOverlay();" in on_gui and
