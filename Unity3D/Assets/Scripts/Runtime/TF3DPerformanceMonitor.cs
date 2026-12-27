@@ -63,22 +63,22 @@ namespace TacticForge.Unity3D
             // The same marker runs once for every active footballer. Sum all
             // samples in the frame so this reports the full 22-player cost.
             playerLateRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.LateUpdate",
+                PlayerLateUpdateMarker, "TF3D.Player.LateUpdate",
                 ProfilerRecorderOptions.SumAllSamplesInFrame);
             // Aggregate the 22 Rigidbody/player simulation callbacks.
             playerFixedRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.FixedUpdate",
+                PlayerFixedUpdateMarker, "TF3D.Player.FixedUpdate",
                 ProfilerRecorderOptions.SumAllSamplesInFrame);
             tacticalRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.TacticalDecision");
+                TacticalDecisionMarker, "TF3D.TacticalDecision");
             crowdRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.CrowdUpdate");
+                CrowdUpdateMarker, "TF3D.CrowdUpdate");
             shadowRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.ShadowBudget");
+                ShadowBudgetMarker, "TF3D.ShadowBudget");
             visualScaleRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.Player.VisualScale");
+                VisualScaleMarker, "TF3D.Player.VisualScale");
             renderScalePresentRecorder = StartRecorder(
-                ProfilerCategory.Scripts, "TF3D.RenderScale.Present");
+                RenderScalePresentMarker, "TF3D.RenderScale.Present");
             gpuFrameRecorder = StartRecorder(
                 ProfilerCategory.Internal, "GPU Frame Time");
             drawCallsRecorder = StartRecorder(
@@ -103,6 +103,24 @@ namespace TacticForge.Unity3D
             {
                 Debug.LogWarning("[TF3D][PERF] Recorder unavailable: " +
                     marker + "; " + exception.Message);
+                return default(ProfilerRecorder);
+            }
+        }
+
+        private static ProfilerRecorder StartRecorder(
+            ProfilerMarker marker, string markerName,
+            ProfilerRecorderOptions options = ProfilerRecorderOptions.Default)
+        {
+            try
+            {
+                ProfilerRecorder recorder = ProfilerRecorder.StartNew(
+                    marker, 120, options);
+                return recorder.Valid ? recorder : default(ProfilerRecorder);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[TF3D][PERF] Recorder unavailable: " +
+                    markerName + "; " + exception.Message);
                 return default(ProfilerRecorder);
             }
         }
