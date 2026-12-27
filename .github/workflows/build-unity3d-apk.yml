@@ -7,6 +7,7 @@ on:
       - unity3d-prototype
       - perf/unity3d-mobile-render-smoothness
       - perf/unity3d-30fps-render-budget
+      - perf/unity3d-offball-animation-lod
     paths:
       - 'Unity3D/BUILD_3D_APK_ONCE.txt'
 
@@ -62,6 +63,9 @@ jobs:
       
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py
+      
+      - name: Validate off-ball animation LOD and runtime bottleneck HUD
+        run: python3 scripts/ci/test_unity3d_mobile_animation_lod.py
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
