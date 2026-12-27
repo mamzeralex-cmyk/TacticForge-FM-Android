@@ -13116,6 +13116,7 @@ namespace TacticForge.Unity3D
         private Transform visualRoot;
         private Animator locomotionAnimator;
         private Transform mobileAnimationLodBall;
+        private bool reducedMobileAnimationActive;
         private bool hybridLocomotionEnabled;
         private static readonly int MoveSpeedParameter =
             Animator.StringToHash("MoveSpeed");
@@ -16832,8 +16833,24 @@ namespace TacticForge.Unity3D
 
             if (ShouldUseReducedMobileAnimation())
             {
+                reducedMobileAnimationActive = true;
                 UpdateReducedDetailLocomotion(deltaTime);
                 return;
+            }
+
+            if (reducedMobileAnimationActive)
+            {
+                // Mecanim has owned these bones while far from the ball. Never
+                // reuse stale planted-foot world points when procedural IK resumes.
+                reducedMobileAnimationActive = false;
+                leftFootPlanted = false;
+                rightFootPlanted = false;
+                leftPreviousFootPhase = -1f;
+                rightPreviousFootPhase = -1f;
+                leftFootPlantSlip = 0f;
+                rightFootPlantSlip = 0f;
+                supportFootSlip = 0f;
+                hasLastGaitWorldPosition = false;
             }
 
             if (kickActive || controlledFallActive || goalkeeperDiveActive)
