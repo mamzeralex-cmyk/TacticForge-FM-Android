@@ -61,10 +61,10 @@ for marker_name in (
     "VisualScaleMarker",
     "RenderScalePresentMarker",
 ):
-    require(f"StartRecorder({marker_name}," in source,
+    require(re.search(rf"StartRecorder\\(\\s*{marker_name}\\s*,", source) is not None,
             marker_name + " recorder binds directly to its ProfilerMarker instance")
-require("private static ProfilerRecorder StartRecorder(ProfilerMarker marker," in source and
-        "ProfilerRecorder.StartNew(marker, 120, options)" in source,
+require(re.search(r"private static ProfilerRecorder StartRecorder\\(\\s*ProfilerMarker marker,", source) is not None and
+        re.search(r"ProfilerRecorder\\.StartNew\\(\\s*marker,\\s*120,\\s*options\\)", source) is not None,
         "custom marker recorders use Unity's ProfilerMarker-specific StartNew overload")
 
 require("Time.fixedDeltaTime" not in source and
