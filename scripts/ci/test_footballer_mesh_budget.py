@@ -24,11 +24,12 @@ require(
 require(
     "using UnityMeshSimplifier;" in source and
     "sourceMesh.isReadable" in source and
-    "private const float MobileMeshQuality = 0.08f;" in source and
+    "private const float MobileMeshQuality = 0.06f;" in source and
+    "options.MaxIterationCount = 300;" in source and
     "new MeshSimplifier(sourceMesh)" in source and
     "SimplifyMesh(MobileMeshQuality)" in source and
     "ToMesh()" in source,
-    "the imported Humanoid mesh is actually simplified before prefab creation",
+    "the imported Humanoid mesh uses the stricter 0.06 quality target and 300-iteration budget before prefab creation",
 )
 require(
     "MaxMobileFootballerVertices = 16000" in source and
