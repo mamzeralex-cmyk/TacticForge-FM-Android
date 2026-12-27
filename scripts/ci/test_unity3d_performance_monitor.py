@@ -28,6 +28,8 @@ for token, message in [
     ("ProfilerRecorder", "uses Unity ProfilerRecorder counters"),
     ("CPU Main Thread Frame Time", "records CPU main-thread frame time"),
     ("CPU Render Thread Frame Time", "records CPU render-thread frame time"),
+    ("GPU Frame Time", "attempts optional GPU frame-time counter"),
+    ("gpu_frame_ms=", "reports GPU frame time or n/a when unsupported"),
     ("GC.Alloc", "records managed allocations"),
     ("p50", "reports median frame time"),
     ("p95", "reports 95th-percentile frame time"),

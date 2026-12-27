@@ -35,6 +35,7 @@ namespace TacticForge.Unity3D
 
         private ProfilerRecorder mainThreadRecorder;
         private ProfilerRecorder renderThreadRecorder;
+        private ProfilerRecorder gpuFrameRecorder;
         private ProfilerRecorder gcAllocRecorder;
         private ProfilerRecorder playerLateRecorder;
         private ProfilerRecorder playerFixedRecorder;
@@ -48,6 +49,10 @@ namespace TacticForge.Unity3D
                 ProfilerCategory.Internal, "CPU Main Thread Frame Time");
             renderThreadRecorder = StartRecorder(
                 ProfilerCategory.Internal, "CPU Render Thread Frame Time");
+            // GPU timing is not exposed on every Android graphics driver. Keep it
+            // optional so unsupported counters report n/a instead of breaking startup.
+            gpuFrameRecorder = StartRecorder(
+                ProfilerCategory.Internal, "GPU Frame Time");
             gcAllocRecorder = StartRecorder(
                 ProfilerCategory.Memory, "GC.Alloc",
                 ProfilerRecorderOptions.SumAllSamplesInFrame);
@@ -94,6 +99,7 @@ namespace TacticForge.Unity3D
         {
             DisposeRecorder(ref mainThreadRecorder);
             DisposeRecorder(ref renderThreadRecorder);
+            DisposeRecorder(ref gpuFrameRecorder);
             DisposeRecorder(ref gcAllocRecorder);
             DisposeRecorder(ref playerLateRecorder);
             DisposeRecorder(ref playerFixedRecorder);
@@ -136,6 +142,7 @@ namespace TacticForge.Unity3D
             float fps = p50 > 0.001f ? 1000f / p50 : 0f;
             float mainMs = RecorderMilliseconds(mainThreadRecorder);
             float renderMs = RecorderMilliseconds(renderThreadRecorder);
+            float gpuMs = RecorderMilliseconds(gpuFrameRecorder);
             long gcBytes = gcAllocRecorder.Valid ? gcAllocRecorder.LastValue : -1L;
 
             hudText = "TF3D PERF | FPS~" + fps.ToString("0") +
@@ -162,6 +169,7 @@ namespace TacticForge.Unity3D
                 "; frame_worst_ms=" + worst.ToString("F2") +
                 "; cpu_main_ms=" + FormatMetric(RecorderMilliseconds(mainThreadRecorder)) +
                 "; cpu_render_ms=" + FormatMetric(RecorderMilliseconds(renderThreadRecorder)) +
+                "; gpu_frame_ms=" + FormatMetric(RecorderMilliseconds(gpuFrameRecorder)) +
                 "; gc_alloc_bytes_last_frame=" +
                 (gcAllocRecorder.Valid ? gcAllocRecorder.LastValue.ToString() : "n/a") +
                 "; player_late_ms=" + FormatMetric(RecorderMilliseconds(playerLateRecorder)) +
