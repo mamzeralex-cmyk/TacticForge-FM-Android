@@ -46,6 +46,9 @@ jobs:
       - name: Validate 3D match-state, restarts and attacking AI
         run: python3 scripts/ci/validate_unity3d_restarts.py
 
+      - name: Validate on-device performance telemetry
+        run: python3 scripts/ci/test_unity3d_performance_monitor.py
+
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
         env:
