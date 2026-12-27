@@ -108,8 +108,8 @@ require("QualitySettings.shadowResolution = ShadowResolution.Low;" in source and
         "mobile shadow map resolution and distance are bounded instead of rendering all full-pitch player shadows")
 require("camera.allowDynamicResolution = SystemInfo.supportsDynamicResolution;" in source and
         "ScalableBufferManager.ResizeBuffers(" in source and
-        "MobileRenderScale = 0.82f;" in source,
-        "supported Android GPUs use a 0.82 dynamic 3D render scale while UI stays native resolution")
+        "MobileRenderScale = 0.70f;" in source,
+        "supported Android GPUs use a 0.70 dynamic 3D render scale while UI stays native resolution")
 require("Physics.defaultSolverIterations = 6;" in source and
         "Physics.defaultSolverVelocityIterations = 2;" in source and
         "playerBody.solverIterations = 4;" in source and
