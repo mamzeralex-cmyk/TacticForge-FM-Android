@@ -346,7 +346,7 @@ namespace TacticForge.Unity3D
         private const float MobileMaximumAllowedDeltaTime = 0.10f;
         private float originalFixedDeltaTime;
         private float originalMaximumDeltaTime;
-        private float matchBaseFixedDeltaTime = 0.02f;
+        private float matchBaseFixedDeltaTime = MobileMatchFixedDeltaTime;
         private float nextTacticalDecisionTime;
         private Vector3 lastObservedBallPosition;
         private Vector3 observedBallVelocity;
@@ -444,9 +444,9 @@ namespace TacticForge.Unity3D
                 speedIndex, 0, MatchSpeedMultipliers.Length - 1);
             selectedMatchSpeedIndex = safeIndex;
 
-            // Keep the fixed timestep in GAME seconds. At 2x Unity performs
-            // twice as many 0.02s physics steps per real second, not half as
-            // many larger 0.04s steps. This preserves ball/player physics fidelity.
+            // Keep the fixed timestep at 0.035 game-seconds. At 2x Unity
+            // performs about 57 physics steps per real second, not half as many
+            // larger 0.07-second steps. The ball keeps continuous collision detection.
             Time.fixedDeltaTime = matchBaseFixedDeltaTime;
             Time.timeScale = matchPeriod == MatchPeriod.HalfTime ||
                 matchPeriod == MatchPeriod.FullTime
