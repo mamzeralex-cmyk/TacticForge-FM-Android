@@ -56,6 +56,9 @@ jobs:
       - name: Validate Humanoid locomotion retargeting
         run: python3 scripts/ci/test_locomotion_retargeting.py
 
+      - name: Validate hybrid gait IK and visible FPS overlay
+        run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
+
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
         env:
