@@ -2167,13 +2167,19 @@ require("if (kickActive || controlledFallActive || goalkeeperDiveActive)" in tur
         "turnPivotPredictedFootPending = false;" in turn_update,
         "kick, fall and goalkeeper dive cancel pending/active plant turns cleanly")
 
-# The support-knee bend hint must rotate with the footballer, not remain fixed to world +Z.
-require("Vector3 bendDirection = Vector3.ProjectOnPlane(" in source and
-        "visualRoot.forward, targetDirectionWorld" in source and
-        "visualRoot.right, targetDirectionWorld" in source and
-        "almost straight neutral pose" in source and
-        "currentKneeSide" not in source,
-        "knee IK uses a stable facing-relative pole so a nearly straight Humanoid bind pose cannot hide or reverse knee flex")
+# The support-knee pole must stay anatomical when the lower leg swings forward.
+# Prefer projected character-up in that pose; use forward for a vertical shin.
+knee_pole = source.split(
+    "private Vector3 GetKneeBendDirection", 1
+)[1].split("private void UpdateGaitDistance", 1)[0]
+require("bendDirection = GetKneeBendDirection(targetDirectionWorld);" in source and
+        "Vector3.ProjectOnPlane(visualRoot.up, targetDirectionWorld)" in knee_pole and
+        "Vector3.ProjectOnPlane(visualRoot.forward, targetDirectionWorld)" in knee_pole and
+        "Vector3.ProjectOnPlane(visualRoot.right, targetDirectionWorld)" in knee_pole and
+        knee_pole.index("visualRoot.up") < knee_pole.index("visualRoot.forward") <
+            knee_pole.index("visualRoot.right") and
+        "return bendDirection.normalized;" in knee_pole,
+        "knee IK bends upward during forward swing instead of falling back to a sideways knee pole")
 
 def predicted_touchdown_offset(speed: float, acceleration: float,
                                contact_time: float, maximum: float = 0.55) -> float:
