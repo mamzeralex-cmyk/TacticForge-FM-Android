@@ -3438,6 +3438,7 @@ namespace TacticForge.Unity3D
             animator.cullingMode = AnimatorCullingMode.CullCompletely;
 
             Transform head = RequireHumanoidBone(animator, HumanBodyBones.Head, "Head");
+            Transform hips = RequireHumanoidBone(animator, HumanBodyBones.Hips, "Hips");
             Transform upperChest = animator.GetBoneTransform(HumanBodyBones.UpperChest);
             Transform chest = animator.GetBoneTransform(HumanBodyBones.Chest);
             Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
@@ -3482,6 +3483,11 @@ namespace TacticForge.Unity3D
             model.transform.localScale = Vector3.one * scale;
             model.transform.localPosition += Vector3.up * (-bottomOffset * scale);
 
+            Transform pelvisPivot = WrapHumanoidBoneForMotion(
+                hips, "TF Pelvis Motion Pivot");
+            Transform spinePivot = spine != null && spine != torsoBone
+                ? WrapHumanoidBoneForMotion(spine, "TF Spine Motion Pivot")
+                : null;
             Transform chestPivot = WrapHumanoidBoneForMotion(torsoBone, "TF Chest Motion Pivot");
             Transform headPivot = WrapHumanoidBoneForMotion(head, "TF Head Motion Pivot");
             Transform leftLegPivot = WrapHumanoidBoneForMotion(leftUpperLeg, "TF Left Hip Motion Pivot");
@@ -3497,6 +3503,7 @@ namespace TacticForge.Unity3D
             Transform rightElbowPivot = WrapHumanoidBoneForMotion(rightLowerArm, "TF Right Elbow Motion Pivot");
             Transform rightHandPivot = WrapHumanoidBoneForMotion(rightHand, "TF Right Hand Motion Pivot");
 
+            agent.ConfigureHumanoidTorsoMotion(pelvisPivot, spinePivot);
             agent.ConfigureHumanoidLimbAnimation(
                 leftLegPivot, rightLegPivot, leftKneePivot, rightKneePivot,
                 leftAnklePivot, rightAnklePivot, leftArmPivot, rightArmPivot,
@@ -13092,17 +13099,30 @@ namespace TacticForge.Unity3D
         private Transform leftElbowPivot;
         private Transform rightElbowPivot;
         private Transform bodyLeanPivot;
+        private Transform pelvisMotionPivot;
+        private Transform spineMotionPivot;
         private Transform headPivot;
+        private Vector3 pelvisRestLocalPosition;
+        private Quaternion pelvisRestLocalRotation = Quaternion.identity;
+        private Quaternion spineRestLocalRotation = Quaternion.identity;
+        private bool pelvisRestPoseCaptured;
+        private bool spineRestPoseCaptured;
         private Vector3 bodyLeanRestLocalPosition;
         private Quaternion bodyLeanRestLocalRotation = Quaternion.identity;
         private bool bodyLeanRestPoseCaptured;
         private Transform visualRoot;
         private Animator locomotionAnimator;
+        private readonly List<AnimatorClipInfo> locomotionClipInfo = new List<AnimatorClipInfo>(4);
+        private float locomotionPlaybackRate = 1f;
+        private float locomotionRateSampleAccumulator;
         private Transform mobileAnimationLodBall;
         private bool reducedMobileAnimationActive;
         private bool hybridLocomotionEnabled;
         private static readonly int MoveSpeedParameter =
             Animator.StringToHash("MoveSpeed");
+        private const float LocomotionRateSampleInterval = 0.10f;
+        private const float MinimumLocomotionPlaybackRate = 0.65f;
+        private const float MaximumLocomotionPlaybackRate = 1.65f;
         private Vector3 leftNeutralAnkleLocalPosition;
         private Vector3 rightNeutralAnkleLocalPosition;
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
@@ -14503,6 +14523,8 @@ namespace TacticForge.Unity3D
         public void ConfigureHybridLocomotion(Animator animator)
         {
             locomotionAnimator = animator;
+            locomotionPlaybackRate = 1f;
+            locomotionRateSampleAccumulator = 0f;
             hybridLocomotionEnabled = locomotionAnimator != null &&
                 locomotionAnimator.avatar != null &&
                 locomotionAnimator.avatar.isHuman &&
@@ -14521,6 +14543,9 @@ namespace TacticForge.Unity3D
             {
                 locomotionAnimator.applyRootMotion = false;
                 locomotionAnimator.enabled = hybridLocomotionEnabled;
+                locomotionPlaybackRate = 1f;
+                locomotionRateSampleAccumulator = 0f;
+                locomotionAnimator.speed = 1f;
                 if (hybridLocomotionEnabled)
                     locomotionAnimator.SetFloat(MoveSpeedParameter, 0f);
             }
@@ -14528,6 +14553,25 @@ namespace TacticForge.Unity3D
             Debug.Log("[TF3D][ANIMATION] Hybrid Humanoid locomotion " +
                 (hybridLocomotionEnabled ? "enabled" : "unavailable; procedural fallback retained") +
                 "; post-Animator two-bone gait IK enabled; Animator root motion remains disabled.");
+        }
+
+        public void ConfigureHumanoidTorsoMotion(Transform pelvis, Transform spine)
+        {
+            if (pelvis == null)
+                throw new System.InvalidOperationException(
+                    "Imported Humanoid model is missing its Hips motion pivot.");
+
+            pelvisMotionPivot = pelvis;
+            spineMotionPivot = spine;
+            pelvisRestLocalPosition = pelvisMotionPivot.localPosition;
+            pelvisRestLocalRotation = pelvisMotionPivot.localRotation;
+            pelvisRestPoseCaptured = true;
+
+            if (spineMotionPivot != null)
+            {
+                spineRestLocalRotation = spineMotionPivot.localRotation;
+                spineRestPoseCaptured = true;
+            }
         }
 
         public void ConfigureHumanoidLimbAnimation(
@@ -14665,18 +14709,68 @@ namespace TacticForge.Unity3D
 
         private void SetBodyLeanLocalPosition(Vector3 legacyPosition)
         {
+            Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
+            Vector3 pelvisOffset = legacyPosition - legacyRestPosition;
+            if (pelvisMotionPivot != null)
+            {
+                if (!pelvisRestPoseCaptured)
+                {
+                    pelvisRestLocalPosition = pelvisMotionPivot.localPosition;
+                    pelvisRestLocalRotation = pelvisMotionPivot.localRotation;
+                    pelvisRestPoseCaptured = true;
+                }
+                pelvisMotionPivot.localPosition = pelvisRestLocalPosition + pelvisOffset;
+                return;
+            }
+
+            // Preserve the original single-chest-pivot fallback for procedural rigs.
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
-            Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
-            bodyLeanPivot.localPosition = bodyLeanRestLocalPosition +
-                (legacyPosition - legacyRestPosition);
+            bodyLeanPivot.localPosition = bodyLeanRestLocalPosition + pelvisOffset;
         }
 
         private void SetBodyLeanLocalRotation(Quaternion legacyRotation)
         {
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
-            bodyLeanPivot.localRotation = bodyLeanRestLocalRotation * legacyRotation;
+
+            bool contactPoseOwnsLowerBody =
+                kickActive || dribbleTouchAnimationActive || firstTouchAnimationActive ||
+                challengeAnimationActive || aerialAnimationActive ||
+                controlledFallActive || goalkeeperDiveActive ||
+                throwInPoseActive || goalCelebrationActive;
+            // Keep the pelvis contribution small while the boot approaches the ball.
+            float pelvisWeight = contactPoseOwnsLowerBody ? 0.05f : 0.16f;
+            float spineWeight = spineMotionPivot != null
+                ? (contactPoseOwnsLowerBody ? 0.28f : 0.34f)
+                : 0f;
+            float chestWeight = Mathf.Clamp01(1f - pelvisWeight - spineWeight);
+
+            if (pelvisMotionPivot != null)
+            {
+                if (!pelvisRestPoseCaptured)
+                {
+                    pelvisRestLocalPosition = pelvisMotionPivot.localPosition;
+                    pelvisRestLocalRotation = pelvisMotionPivot.localRotation;
+                    pelvisRestPoseCaptured = true;
+                }
+                pelvisMotionPivot.localRotation = pelvisRestLocalRotation *
+                    Quaternion.Slerp(Quaternion.identity, legacyRotation, pelvisWeight);
+            }
+
+            if (spineMotionPivot != null)
+            {
+                if (!spineRestPoseCaptured)
+                {
+                    spineRestLocalRotation = spineMotionPivot.localRotation;
+                    spineRestPoseCaptured = true;
+                }
+                spineMotionPivot.localRotation = spineRestLocalRotation *
+                    Quaternion.Slerp(Quaternion.identity, legacyRotation, spineWeight);
+            }
+
+            bodyLeanPivot.localRotation = bodyLeanRestLocalRotation *
+                Quaternion.Slerp(Quaternion.identity, legacyRotation, chestWeight);
         }
 
         public void SetTarget(Vector3 target)
@@ -16754,6 +16848,136 @@ namespace TacticForge.Unity3D
         // Distant off-ball players keep their physics-driven translation and
         // authored Humanoid locomotion. Expensive procedural gait, two-leg IK,
         // per-joint body lean and arm correction are reserved for the active episode.
+        private float CalculateStrideLengthWorld(float normalizedSpeed)
+        {
+            float strideBlend = Mathf.SmoothStep(0.04f, 0.96f, normalizedSpeed);
+            float strideLengthWorld = Mathf.Lerp(0.40f, 1.38f, strideBlend) *
+                Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
+            return Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
+        }
+
+        private float GetBlendedLocomotionClipDuration()
+        {
+            if (locomotionAnimator == null || !locomotionAnimator.enabled)
+                return 0f;
+
+            locomotionClipInfo.Clear();
+            locomotionAnimator.GetCurrentAnimatorClipInfo(0, locomotionClipInfo);
+
+            float weightedDuration = 0f;
+            float totalWeight = 0f;
+            for (int i = 0; i < locomotionClipInfo.Count; i++)
+            {
+                AnimatorClipInfo clipInfo = locomotionClipInfo[i];
+                if (clipInfo.clip == null || clipInfo.weight <= 0.001f ||
+                    clipInfo.clip.length <= 0.02f)
+                    continue;
+
+                weightedDuration += clipInfo.clip.length * clipInfo.weight;
+                totalWeight += clipInfo.weight;
+            }
+
+            return totalWeight > 0.001f
+                ? weightedDuration / totalWeight
+                : 0f;
+        }
+
+        private void UpdateLocomotionPlaybackRate(
+            float actualSpeed, float strideLengthWorld, float deltaTime)
+        {
+            if (!hybridLocomotionEnabled || locomotionAnimator == null ||
+                !locomotionAnimator.enabled)
+                return;
+
+            bool dedicatedPoseActive =
+                kickActive || dribbleTouchAnimationActive || firstTouchAnimationActive ||
+                challengeAnimationActive || aerialAnimationActive ||
+                controlledFallActive || goalkeeperDiveActive ||
+                throwInPoseActive || goalCelebrationActive;
+            if (dedicatedPoseActive)
+            {
+                // A kick, first touch, duel or keeper action owns its contact timing.
+                locomotionRateSampleAccumulator = 0f;
+                locomotionPlaybackRate = 1f;
+                locomotionAnimator.speed = 1f;
+                return;
+            }
+
+            locomotionRateSampleAccumulator += deltaTime;
+            if (locomotionRateSampleAccumulator < LocomotionRateSampleInterval)
+                return;
+
+            float sampleDeltaTime = Mathf.Min(
+                locomotionRateSampleAccumulator, 0.25f);
+            locomotionRateSampleAccumulator = 0f;
+
+            float targetPlaybackRate = 1f;
+            if (actualSpeed < 0.15f)
+            {
+                targetPlaybackRate = 1f;
+            }
+            else if (strideLengthWorld > 0.10f)
+            {
+                float clipDuration = GetBlendedLocomotionClipDuration();
+                if (clipDuration > 0.02f)
+                {
+                    // UpdateGaitDistance advances one full cycle for every
+                    // 2 * strideLengthWorld metres travelled.
+                    float expectedCycleDuration =
+                        (2f * strideLengthWorld) / actualSpeed;
+                    if (expectedCycleDuration > 0.01f)
+                    {
+                        targetPlaybackRate = Mathf.Clamp(
+                            clipDuration / expectedCycleDuration,
+                            MinimumLocomotionPlaybackRate,
+                            MaximumLocomotionPlaybackRate);
+                    }
+                }
+            }
+
+            // Missing/empty blend metadata and idle speed both resolve to 1x.
+            float smoothing = 1f - Mathf.Exp(-8f * sampleDeltaTime);
+            locomotionPlaybackRate = Mathf.Lerp(
+                locomotionPlaybackRate, targetPlaybackRate, smoothing);
+            locomotionAnimator.speed = locomotionPlaybackRate;
+        }
+
+        private void UpdateReducedDetailBodyMotion(
+            float normalizedSpeed, float deltaTime)
+        {
+            if (visualRoot == null || bodyLeanPivot == null)
+                return;
+
+            Vector3 accelerationWorld =
+                (movementVelocity - previousMovementVelocity) /
+                Mathf.Max(0.001f, deltaTime);
+            Vector3 accelerationLocal =
+                visualRoot.InverseTransformDirection(accelerationWorld);
+            Vector3 localVelocity =
+                visualRoot.InverseTransformDirection(movementVelocity);
+
+            float bodyPitch = Mathf.Clamp(
+                accelerationLocal.z * 1.10f + normalizedSpeed * 2.4f,
+                -10f, 13f);
+            float bodyRoll = Mathf.Clamp(
+                -accelerationLocal.x * 1.35f, -9f, 9f);
+            float lateralTravel = Mathf.Clamp(
+                localVelocity.x / Mathf.Max(1f, movementSpeed), -1f, 1f);
+            float bodyYaw = Mathf.Clamp(lateralTravel * 5.0f, -8f, 8f);
+
+            float gaitPhase = gaitCycleProgress * Mathf.PI * 2f;
+            float bodyBounce = Mathf.Abs(Mathf.Cos(gaitPhase * 2f)) *
+                0.010f * normalizedSpeed;
+            float idleBlend = 1f - Mathf.InverseLerp(0.025f, 0.16f, normalizedSpeed);
+            float idleBreath = Mathf.Sin(Time.time * 1.65f + ShirtNumber * 0.37f) *
+                0.003f * idleBlend;
+
+            SetBodyLeanLocalRotation(
+                Quaternion.Euler(bodyPitch, bodyYaw, bodyRoll));
+            SetBodyLeanLocalPosition(
+                new Vector3(0f, 0.82f + bodyBounce + idleBreath, 0f));
+        }
+
         private void UpdateReducedDetailLocomotion(float deltaTime)
         {
             float effectiveMaxSpeed = movementSpeed *
@@ -16763,6 +16987,9 @@ namespace TacticForge.Unity3D
 
             locomotionAnimator.SetFloat(
                 MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime);
+            float strideLengthWorld = CalculateStrideLengthWorld(normalizedSpeed);
+            UpdateGaitDistance(strideLengthWorld);
+            UpdateLocomotionPlaybackRate(movementVelocity.magnitude, strideLengthWorld, deltaTime);
 
             float accelerationLoad = Mathf.Clamp01(
                 Vector3.Distance(movementVelocity, previousMovementVelocity) /
@@ -16799,6 +17026,7 @@ namespace TacticForge.Unity3D
                     visualRoot.localRotation, desiredRotation, turnRate * deltaTime);
             }
 
+            UpdateReducedDetailBodyMotion(normalizedSpeed, deltaTime);
             previousMovementVelocity = movementVelocity;
         }
 
@@ -16859,10 +17087,8 @@ namespace TacticForge.Unity3D
             // Stride cadence stays distance-driven, but foot contact duration is
             // limited by each player's measured hip-knee-ankle reach. A planted
             // boot must not be dragged farther than the leg can support.
-            float strideBlend = Mathf.SmoothStep(0.04f, 0.96f, normalizedSpeed);
-            float strideLengthWorld = Mathf.Lerp(0.40f, 1.38f, strideBlend) *
-                Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
-            strideLengthWorld = Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
+            float strideLengthWorld = CalculateStrideLengthWorld(normalizedSpeed);
+            UpdateLocomotionPlaybackRate(movementVelocity.magnitude, strideLengthWorld, deltaTime);
             float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
                 ? visualRoot.lossyScale.x : 1f);
 

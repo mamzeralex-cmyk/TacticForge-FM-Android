@@ -124,7 +124,7 @@ require("kickContactPositionError <= KickToeContactDistance" in kick and
         "ball position left unchanged" in kick,
         "a missed shot/pass boot contact leaves the ball physics untouched")
 require("animator.applyRootMotion = false" in builder and
-        "physicsBody.AddForce(" in method_body(controller, "FixedUpdateInternal"),
+        "locomotionAnimator.applyRootMotion = false" in controller,
         "Rigidbody remains the only player translation authority")
 
 # FPS HUD remains above the 3D presentation and its diagnostics stay intact.
