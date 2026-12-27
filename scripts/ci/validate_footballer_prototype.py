@@ -94,6 +94,10 @@ require("Application.targetFrameRate = 30;" in source and
         "SkinQuality.Bone1" not in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source,
         "all 22 Humanoid players retain smooth two-bone knee and ankle deformation on mobile")
+require("animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in source and
+        "AnimatorCullingMode.AlwaysAnimate" not in source and
+        "skinnedRenderer.updateWhenOffscreen = false;" in source,
+        "visible Humanoid players keep full animation while off-screen bone and IK transform work is culled")
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
