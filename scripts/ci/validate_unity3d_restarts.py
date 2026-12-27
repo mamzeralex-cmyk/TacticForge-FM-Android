@@ -1008,24 +1008,21 @@ require("pitchRenderer.sharedMaterial.shader.name != \"TacticForge/Grass\"" in p
 lighting = source.split("private void BuildLighting()", 1)[1].split(
     "private void BuildBroadcastCamera()", 1
 )[0]
-require("directional.shadows = LightShadows.Hard;" in lighting and
+require("directional.shadows = LightShadows.None;" in lighting and
+        "QualitySettings.shadows = ShadowQuality.Disable;" in lighting and
         "QualitySettings.shadowDistance = MobileShadowDistance;" in lighting and
-        "QualitySettings.shadowResolution = ShadowResolution.Low;" in lighting and
-        "QualitySettings.shadowCascades = 0;" in lighting and
-        "MobilePlayerShadowBudget = 4;" in source and
-        "MobileShadowDistance = 65f;" in source and
-        "AmbientMode.Trilight" in lighting,
-        "mobile lighting uses one bounded low-resolution shadow map with a four-player dynamic shadow budget and ambient gradient")
+        "MobilePlayerShadowBudget = 0;" in source and
+        "MobileShadowDistance = 0f;" in source and
+        "AmbientMode.Trilight" in lighting and
+        "QualitySettings.shadows = ShadowQuality.HardOnly;" not in lighting,
+        "mobile lighting keeps the ambient gradient while disabling all real-time shadow maps")
 player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
     "private void BuildAnatomicalFootballerVisual(", 1
 )[0]
-require("partName == \"Shirt and Torso\"" in player_lighting and
-        "partName == \"Head\"" in player_lighting and
-        "partName == \"Left Lower Leg\"" in player_lighting and
-        "partName == \"Right Lower Leg\"" in player_lighting and
-        "shadowCasters != 4" in player_lighting and
+require("renderer.receiveShadows = false;" in player_lighting and
         "renderer.shadowCastingMode =" in player_lighting and
         "ShadowCastingMode.Off" in player_lighting and
+        "ShadowCastingMode.On" not in player_lighting and
         "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
         "SkinQuality desiredSkinQuality = needsFullDetail" in source and
         "SkinQuality.Bone1" in source and
@@ -1033,7 +1030,7 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "player.RequiresFullDetailAnimation" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "active ball-near Humanoids retain two-bone skinning while distant players use one-bone LOD independently of the four-player shadow budget")
+        "all player visuals keep their animation LOD while shadow casting and reception remain disabled")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
@@ -2591,10 +2588,10 @@ require("Sock White Stripe" in boot_builder and
 require('"Upper Body Lean Pivot/Head Pivot/Face Details/Left Eye White"' in source and
         '"Upper Body Lean Pivot/Jersey Numbers"' in source and
         '"Left Hip Pivot/Left Knee Pivot/Left Sock White Stripe 0"' in source and
-        "shadowCasters != 4" in source and
         "anatomicalFootballerModelsBuilt != 22" in source and
-        "MobilePlayerShadowBudget" in source,
-        "all 22 full-detail player visuals remain while mobile shadows are limited independently")
+        "MobilePlayerShadowBudget" in source and
+        "ShadowCastingMode.On" not in player_lighting,
+        "all 22 full-detail player visuals remain while real-time shadow maps are disabled independently")
 require("root.AddComponent<Rigidbody>()" in source and
         "root.AddComponent<CapsuleCollider>()" in source and
         "agent.ConfigurePhysicsBody(playerBody);" in source and
