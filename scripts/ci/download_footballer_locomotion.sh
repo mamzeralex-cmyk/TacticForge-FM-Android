@@ -30,13 +30,12 @@ archive = Path(sys.argv[1])
 destination = Path(sys.argv[2])
 total_bytes = 0
 written = []
+mannequin_written = False
 with zipfile.ZipFile(archive) as bundle:
     for item in bundle.infolist():
         if item.is_dir() or Path(item.filename).suffix.lower() != ".fbx":
             continue
         name = Path(item.filename).name
-        if "mannequin" in name.lower():
-            continue
         if item.file_size <= 1024 or item.file_size > 20_000_000:
             raise SystemExit(f"Unexpected animation FBX size: {name} ({item.file_size})")
         total_bytes += item.file_size
@@ -44,11 +43,17 @@ with zipfile.ZipFile(archive) as bundle:
             raise SystemExit("Animation archive exceeded the 100 MB extraction limit")
         target = destination / name
         target.write_bytes(bundle.read(item))
-        written.append(name)
+        if name.lower() == "kinemiq_mannequin.fbx":
+            mannequin_written = True
+        else:
+            written.append(name)
 
+if not mannequin_written:
+    raise SystemExit("KinemIQ_Mannequin.fbx reference Humanoid skeleton is missing")
 if len(written) < 4:
     raise SystemExit(f"Expected at least four locomotion FBX clips, found {len(written)}")
-print(f"Extracted {len(written)} CC0 animation FBX files:")
+print(f"Extracted reference mannequin and {len(written)} CC0 animation FBX files:")
+print("  - KinemIQ_Mannequin.fbx (reference Humanoid Avatar)")
 for name in sorted(written):
     print(f"  - {name}")
 PY
