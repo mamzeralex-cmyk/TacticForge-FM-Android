@@ -59,6 +59,9 @@ jobs:
 
       - name: Validate hybrid gait IK and visible FPS overlay
         run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
+      
+      - name: Validate complete offscreen Animator culling
+        run: python3 scripts/ci/test_unity3d_animator_culling.py
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
