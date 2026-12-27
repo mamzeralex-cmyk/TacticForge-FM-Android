@@ -25,7 +25,7 @@ namespace TacticForge.Unity3D.Editor
         // The source FBX currently imports at 143,899 vertices per player.
         // 16k retains useful body/kit silhouette at broadcast-camera pixel sizes.
         private const int MaxMobileFootballerVertices = 16000;
-        private const float MobileMeshQuality = 0.08f;
+        private const float MobileMeshQuality = 0.06f;
 
         public static void Prepare()
         {
@@ -199,7 +199,7 @@ namespace TacticForge.Unity3D.Editor
             options.PreserveUVFoldoverEdges = false;
             options.PreserveSurfaceCurvature = false;
             options.EnableSmartLink = true;
-            options.MaxIterationCount = 150;
+            options.MaxIterationCount = 300;
             options.Agressiveness = 8.0;
             simplifier.SimplificationOptions = options;
             simplifier.SimplifyMesh(MobileMeshQuality);
