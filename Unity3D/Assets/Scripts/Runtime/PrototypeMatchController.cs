@@ -225,6 +225,9 @@ namespace TacticForge.Unity3D
         private const float MobileShadowBudgetInterval = 0.40f;
         private const float MobileShadowDistance = 65f;
         private const float MobileRenderScale = 0.70f;
+        private const float MobileFullDetailAnimationRadius = 18f;
+        private const float MobileFullDetailAnimationRadiusSquared =
+            MobileFullDetailAnimationRadius * MobileFullDetailAnimationRadius;
         private const float FarPlayerVisualScaleIntervalSeconds = 0.25f;
         private RenderTexture mobileMatchRenderTexture;
         private int mobileMatchRenderTextureScreenWidth;
@@ -1304,6 +1307,7 @@ namespace TacticForge.Unity3D
                 ValidatePlayerPhysicsConfiguration();
                 BuildBenchRosters();
                 BuildBall();
+                ConfigureMobilePlayerAnimationLod();
                 ValidateBallVisualPhysicsSeparation();
                 ValidateBallPhysicsConfiguration();
                 BuildLighting();
@@ -5790,11 +5794,47 @@ namespace TacticForge.Unity3D
                 if (renderer.shadowCastingMode != desiredMode)
                     renderer.shadowCastingMode = desiredMode;
 
-                // Two-bone deformation stays active on all 22 models. Only
-                // shadows are distance-budgeted; skinning quality is not.
-                if (renderer.quality != SkinQuality.Bone2)
-                    renderer.quality = SkinQuality.Bone2;
+                PrototypeFootballerAgent player =
+                    mobileShadowBudgetPlayers[playerIndex];
+                Vector3 playerToBall = player != null
+                    ? player.transform.position - focus
+                    : Vector3.zero;
+                playerToBall.y = 0f;
+                bool needsFullDetail =
+                    player != null &&
+                    (playerToBall.sqrMagnitude <= MobileFullDetailAnimationRadiusSquared ||
+                     player.RequiresFullDetailAnimation);
+                SkinQuality desiredSkinQuality = needsFullDetail
+                    ? SkinQuality.Bone2
+                    : SkinQuality.Bone1;
+                if (renderer.quality != desiredSkinQuality)
+                    renderer.quality = desiredSkinQuality;
             }
+        }
+
+        private void ConfigureMobilePlayerAnimationLod()
+        {
+            if (ball == null)
+            {
+                Debug.LogWarning(
+                    "[TF3D][LOD] Live match ball is unavailable; full-detail player animation remains enabled.");
+                return;
+            }
+
+            int configuredPlayers = 0;
+            for (int i = 0; i < mobileShadowBudgetPlayers.Count; i++)
+            {
+                PrototypeFootballerAgent player = mobileShadowBudgetPlayers[i];
+                if (player == null)
+                    continue;
+                player.ConfigureMobileAnimationLod(ball);
+                configuredPlayers++;
+            }
+
+            Debug.Log("[TF3D][LOD] Configured ball-relative visual animation LOD for " +
+                configuredPlayers + " footballers. Full procedural IK radius=" +
+                MobileFullDetailAnimationRadius.ToString("0") +
+                "m; distant players retain Humanoid locomotion.");
         }
 
         private void UpdateFarPlayerVisualReadabilityScale()
