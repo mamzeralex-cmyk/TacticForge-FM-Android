@@ -15,6 +15,13 @@ def require(condition: bool, message: str) -> None:
 require(MONITOR.is_file(), "runtime performance monitor exists")
 source = MONITOR.read_text(encoding="utf-8")
 controller = CONTROLLER.read_text(encoding="utf-8")
+
+marker_initializers = re.findall(r"new ProfilerMarker\\((.*?)\\);", source, re.DOTALL)
+require(len(marker_initializers) == 5,
+        "all five match subsystem markers are declared")
+require(all("ProfilerRecorderOptions" not in initializer
+            for initializer in marker_initializers),
+        "ProfilerMarker constructors use the supported Unity 6000.7 overload")
 for token, message in [
     ("ProfilerRecorder", "uses Unity ProfilerRecorder counters"),
     ("CPU Main Thread Frame Time", "records CPU main-thread frame time"),
