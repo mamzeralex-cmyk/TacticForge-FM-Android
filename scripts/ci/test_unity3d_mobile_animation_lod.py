@@ -53,6 +53,14 @@ require(
     "ball contacts, goalkeeper actions, throw-ins and turn pivots bypass reduced animation",
 )
 require(
+    "reducedMobileAnimationActive = false;" in source and
+    "leftFootPlanted = false;" in source and
+    "rightFootPlanted = false;" in source and
+    "leftPreviousFootPhase = -1f;" in source and
+    "hasLastGaitWorldPosition = false;" in source,
+    "re-entering full IK resets stale planted-foot state from reduced animation frames",
+)
+require(
     "SkinQuality desiredSkinQuality = needsFullDetail" in source and
     "SkinQuality.Bone1" in source and
     "SkinQuality.Bone2" in source,
