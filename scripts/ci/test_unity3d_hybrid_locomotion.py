@@ -17,6 +17,12 @@ def require(condition: bool, message: str) -> None:
 controller = CONTROLLER.read_text(encoding="utf-8")
 monitor = MONITOR.read_text(encoding="utf-8")
 
+# Wide broadcast framing keeps most off-ball players outside the active 18m
+# bubble. They were therefore left on generic Mecanim motion with no planted-foot
+# IK or body balance. Keep the procedural football gait active across 30m.
+require("private const float MobileFullDetailAnimationRadius = 30f;" in controller,
+        "broadcast-view players within 30m receive procedural football gait and foot planting")
+
 # The Animator supplies the authored body motion, but the measured two-bone
 # leg solver must run after Mecanim so the boots plant on the pitch and knees
 # keep a visible bend. It must not be disabled merely because an Animator exists.
