@@ -978,12 +978,14 @@ require('#pragma surface surf Standard fullforwardshadows addshadow' in lit_shad
         "#pragma fragment frag" in grass_shader and
         '#pragma surface surf Standard fullforwardshadows' not in grass_shader,
         "stadium and player materials remain lit while the pitch uses a mobile-safe explicit-color shader")
-require("valueNoise(input.worldPos.xz * 1.65)" in grass_shader and
-        "input.worldPos.z + 52.5" in grass_shader and
+require("input.worldPos.z + 52.5" in grass_shader and
         "_StripeStrength" in grass_shader and "_GrainStrength" in grass_shader and
+        "float turfVariation = 1.0;" in grass_shader and
+        "float3 grassColor = _Color.rgb * mowing" in grass_shader and
+        "valueNoise(" not in grass_shader and
         'Fallback "Unlit/Color"' in grass_shader and
         "return fixed4(saturate(grassColor), _Color.a);" in grass_shader,
-        "pitch grass has visible world-space mowing bands, procedural grain and a direct green fragment output")
+        "pitch grass uses world-space mowing bands and a low-cost mobile-safe direct green fragment output without per-pixel noise")
 material_factory = source.split("private Material MakeMaterial(Color color)", 1)[1].split(
     "private GameObject MakePrimitive(", 1
 )[0]
