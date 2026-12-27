@@ -1027,11 +1027,13 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "renderer.shadowCastingMode =" in player_lighting and
         "ShadowCastingMode.Off" in player_lighting and
         "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
-        "renderer.quality != SkinQuality.Bone2" in source and
-        "SkinQuality.Bone1" not in source and
+        "SkinQuality desiredSkinQuality = needsFullDetail" in source and
+        "SkinQuality.Bone1" in source and
+        "MobileFullDetailAnimationRadius = 18f;" in source and
+        "player.RequiresFullDetailAnimation" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "all Humanoid players use two-bone skinning while the four-player shadow budget remains independent")
+        "active ball-near Humanoids retain two-bone skinning while distant players use one-bone LOD independently of the four-player shadow budget")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
