@@ -926,7 +926,7 @@ require("BroadcastCameraBaseX = 110f" in source and
 require("ballBody == null || deadBallRestartInProgress" in source,
         "out-of-play detector does not discard kinematic controlled-ball exits")
 
-movement = source.split("private void UpdateTacticalMovement()", 1)[1].split(
+movement = source.split("private void UpdateTacticalMovementInternal()", 1)[1].split(
     "private void UpdateTeamTacticalTargets(", 1
 )[0]
 require(movement.find("UpdateTeamTacticalTargets(") < movement.find("UpdateLooseBallRecovery();"),
