@@ -51,6 +51,22 @@ for recorder_name in ("playerLateRecorder", "playerFixedRecorder"):
     end = source.index(");", start)
     require("ProfilerRecorderOptions.SumAllSamplesInFrame" in source[start:end],
             recorder_name + " aggregates all 22 player samples in each frame")
+
+for marker_name in (
+    "PlayerLateUpdateMarker",
+    "PlayerFixedUpdateMarker",
+    "TacticalDecisionMarker",
+    "CrowdUpdateMarker",
+    "ShadowBudgetMarker",
+    "VisualScaleMarker",
+    "RenderScalePresentMarker",
+):
+    require(f"StartRecorder({marker_name}," in source,
+            marker_name + " recorder binds directly to its ProfilerMarker instance")
+require("private static ProfilerRecorder StartRecorder(ProfilerMarker marker," in source and
+        "ProfilerRecorder.StartNew(marker, 120, options)" in source,
+        "custom marker recorders use Unity's ProfilerMarker-specific StartNew overload")
+
 require("Time.fixedDeltaTime" not in source and
         "Time.timeScale" not in source and
         "SetActive(false)" not in source,
