@@ -19,35 +19,63 @@ namespace TacticForge.Unity3D.Editor
             "Assets/Art/FootballerAnimations/Locomotion";
         private const string ControllerPath =
             "Assets/Resources/TF3D/FootballerLocomotion.controller";
+        private const string SourceAvatarPath =
+            SourceFolder + "/KinemIQ_Mannequin.fbx";
 
-        private sealed class ClipCandidate
-        {
-            public AnimationClip Clip;
-            public string SearchName;
-        }
-
-        public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
+        private sealed class ClipCandida        public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
         {
             if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
                 throw new InvalidOperationException(
                     "A valid footballer Humanoid Avatar is required for locomotion retargeting.");
 
-            string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder });
-            if (modelGuids.Length == 0)
+            if (!File.Exists(SourceAvatarPath))
                 throw new FileNotFoundException(
-                    "No CC0 locomotion FBX files were found in " + SourceFolder);
+                    "The KinemIQ reference Humanoid FBX is missing.", SourceAvatarPath);
+
+            AssetDatabase.ImportAsset(SourceAvatarPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter referenceImporter =
+                AssetImporter.GetAtPath(SourceAvatarPath) as ModelImporter;
+            if (referenceImporter == null)
+                throw new InvalidOperationException(
+                    "Unity did not recognize KinemIQ_Mannequin.fbx as a ModelImporter.");
+
+            referenceImporter.animationType = ModelImporterAnimationType.Human;
+            referenceImporter.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            referenceImporter.optimizeGameObjects = false;
+            referenceImporter.importAnimation = false;
+            referenceImporter.importCameras = false;
+            referenceImporter.importLights = false;
+            referenceImporter.SaveAndReimport();
+
+            Avatar sourceAvatar = AssetDatabase.LoadAllAssetsAtPath(SourceAvatarPath)
+                .OfType<Avatar>()
+                .FirstOrDefault(candidate =>
+                    candidate != null && candidate.isValid && candidate.isHuman);
+            if (sourceAvatar == null)
+                throw new InvalidOperationException(
+                    "Unity could not create a valid Humanoid Avatar from KinemIQ_Mannequin.fbx.");
+
+            string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder });
+            if (modelGuids.Length < 4)
+                throw new InvalidOperationException(
+                    "Expected at least four KinemIQ locomotion FBX models; found " +
+                    modelGuids.Length + ".");
 
             List<ClipCandidate> clips = new List<ClipCandidate>();
             foreach (string guid in modelGuids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (string.Equals(path, SourceAvatarPath, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
                 if (importer == null)
-                    continue;
+                    throw new InvalidOperationException(
+                        "Unity could not import animation FBX as a ModelImporter: " + path);
 
                 importer.animationType = ModelImporterAnimationType.Human;
                 importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-                importer.sourceAvatar = targetAvatar;
+                importer.sourceAvatar = sourceAvatar;
                 importer.importAnimation = true;
                 importer.materialImportMode = ModelImporterMaterialImportMode.None;
                 importer.importCameras = false;
@@ -55,6 +83,12 @@ namespace TacticForge.Unity3D.Editor
 
                 ModelImporterClipAnimation[] importedClips =
                     importer.defaultClipAnimations;
+                if (importedClips == null || importedClips.Length == 0)
+                    throw new InvalidOperationException(
+                        "KinemIQ animation FBX contains no discoverable animation takes: " +
+                        path + "; importAnimation=" + importer.importAnimation +
+                        "; avatarSetup=" + importer.avatarSetup + ".");
+
                 for (int i = 0; i < importedClips.Length; i++)
                     importedClips[i].loopTime = true;
                 importer.clipAnimations = importedClips;
@@ -67,6 +101,11 @@ namespace TacticForge.Unity3D.Editor
                         !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
                     .ToArray();
 
+                if (assetClips.Length == 0)
+                    throw new InvalidOperationException(
+                        "Unity reimported the animation FBX but produced no AnimationClip assets: " +
+                        path + "; takeCount=" + importedClips.Length + ".");
+
                 string fileName = Path.GetFileNameWithoutExtension(path);
                 foreach (AnimationClip clip in assetClips)
                 {
@@ -76,6 +115,11 @@ namespace TacticForge.Unity3D.Editor
                         SearchName = (fileName + " " + clip.name).ToLowerInvariant()
                     });
                 }
+
+                Debug.Log("[TF3D][ANIMATION_IMPORT] FBX=" + path +
+                    "; takes=" + importedClips.Length +
+                    "; clips=" + assetClips.Length +
+                    "; sourceAvatar=" + sourceAvatar.name + ".");
             }
 
             AnimationClip idle = FindClip(clips, "idle") ?? FindClip(clips, "stand");
@@ -128,7 +172,12 @@ namespace TacticForge.Unity3D.Editor
             Debug.Log("[TF3D][ANIMATION] Humanoid locomotion blend tree created. " +
                 "Idle=" + idle.name + "; Walk=" + walk.name +
                 "; Run=" + run.name + "; Sprint=" + sprint.name +
+                "; sourceAvatar=" + sourceAvatar.name +
                 "; root motion disabled; source clips=" + clips.Count + ".");
+
+            return controller;
+        }
+root motion disabled; source clips=" + clips.Count + ".");
 
             return controller;
         }
