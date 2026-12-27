@@ -33,6 +33,8 @@ for token, message in [
     ("falling back to native-resolution camera rendering", "preserves direct rendering when target allocation fails"),
     ("Screen.height / (float)camera.targetTexture.height", "converts projected player height back to display pixels"),
     ("FarPlayerVisualScaleIntervalSeconds = 0.25f", "limits far-player screen-scale checks to four times per second"),
+    ("private const float MobileRenderScale = 0.70f", "renders the GLES3 match at 70% linear resolution to reduce 3D pixel work by 51%"),
+    ("Application.targetFrameRate = 30", "requests a 30 FPS mobile presentation target"),
     ("EnsureMobileMatchRenderTexture()", "checks render-target size/context changes at runtime"),
 ]:
     require(token in source, message)
