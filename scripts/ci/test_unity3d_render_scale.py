@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Regression checks for the GLES3 3D match RenderTexture fallback."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTROLLER = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
+BUILDER = ROOT / "Unity3D/Assets/Editor/UnityPrototypeBuilder.cs"
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit("FAIL: " + message)
+    print("PASS: " + message)
+
+
+require(CONTROLLER.is_file(), "3D match controller exists")
+source = CONTROLLER.read_text(encoding="utf-8")
+builder = BUILDER.read_text(encoding="utf-8")
+
+for token, message in [
+    ("private RenderTexture mobileMatchRenderTexture", "owns a manual mobile match RenderTexture"),
+    ("new RenderTexture(renderWidth, renderHeight, 24", "allocates a reduced-resolution color/depth target"),
+    ("Mathf.RoundToInt(screenWidth * MobileRenderScale)", "scales render width from the mobile scale"),
+    ("Mathf.RoundToInt(screenHeight * MobileRenderScale)", "scales render height from the mobile scale"),
+    ("broadcastCameraComponent.targetTexture = mobileMatchRenderTexture", "routes the match camera into the reduced-resolution target"),
+    ("GUI.DrawTexture(", "upscales the 3D image through IMGUI"),
+    ("Event.current.type == EventType.Repaint", "presents the image only during repaint events"),
+    ("RenderScalePresentMarker.Auto()", "profiles the final render-texture presentation"),
+    ("ReleaseMobileMatchRenderTexture();", "releases the render target during controller teardown"),
+    ("mobileMatchRenderTexture.IsCreated()", "recovers if Android loses the render-texture backing resource"),
+    ("Screen.height / (float)camera.targetTexture.height", "converts projected player height back to display pixels"),
+    ("FarPlayerVisualScaleIntervalSeconds = 0.25f", "limits far-player screen-scale checks to four times per second"),
+    ("EnsureMobileMatchRenderTexture()", "checks render-target size/context changes at runtime"),
+]:
+    require(token in source, message)
+
+require("GraphicsDeviceType.OpenGLES3" in builder,
+        "the existing Mali-compatible OpenGL ES 3 graphics API lock is preserved")
+require("GraphicsDeviceType.Vulkan" not in builder,
+        "the fix does not silently switch the Android graphics API to Vulkan")
+
+draw_index = source.index("GUI.DrawTexture(")
+hud_index = source.index("GUI.Box(", source.index("private void OnGUI()"))
+require(draw_index < hud_index,
+        "the 3D image is drawn before the native-resolution match HUD")
+print("Unity 3D GLES3 render-scale validator passed.")
