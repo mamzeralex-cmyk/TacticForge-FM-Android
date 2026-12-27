@@ -93,9 +93,9 @@ require("Application.targetFrameRate = 30;" in source and
         "renderer.quality != SkinQuality.Bone2" in source and
         "SkinQuality.Bone1" not in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source and
-        "animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in source and
+        "animator.cullingMode = AnimatorCullingMode.CullCompletely;" in source and
         "AnimatorCullingMode.AlwaysAnimate" not in source and
-        "animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in importer,
+        "animator.cullingMode = AnimatorCullingMode.CullCompletely;" in importer,
         "all 22 Humanoid players retain smooth two-bone skinning and cull off-screen animation transforms")
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
