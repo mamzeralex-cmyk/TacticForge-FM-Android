@@ -342,7 +342,7 @@ namespace TacticForge.Unity3D
         private static readonly string[] MatchSpeedLabels =
             { "1x", "1.5x", "2x", "3x" };
         private int selectedMatchSpeedIndex;
-        private const float MobileMatchFixedDeltaTime = 0.035f;
+        private const float MobileMatchFixedDeltaTime = 0.02f;
         private const float MobileMaximumAllowedDeltaTime = 0.10f;
         private float originalFixedDeltaTime;
         private float originalMaximumDeltaTime;
@@ -406,9 +406,9 @@ namespace TacticForge.Unity3D
             if (performanceMonitor == null)
                 performanceMonitor = gameObject.AddComponent<TF3DPerformanceMonitor>();
 
-            // The match targets 30 rendered frames per second. A 0.035-second
-            // physics step reduces mobile catch-up work while retaining Rigidbody
-            // interpolation and the ball's continuous collision detection.
+            // Ball/player calibration validates a fixed step between 0.015 and
+            // 0.025 game-seconds. Keep Unity's calibrated 0.02-second (50 Hz) step;
+            // render pacing is independent and remains targeted at 30 FPS.
             // Cap long-frame catch-up so an overloaded frame cannot trigger an
             // unbounded burst of physics and per-player FixedUpdate calls.
             originalFixedDeltaTime = Time.fixedDeltaTime;
@@ -444,9 +444,9 @@ namespace TacticForge.Unity3D
                 speedIndex, 0, MatchSpeedMultipliers.Length - 1);
             selectedMatchSpeedIndex = safeIndex;
 
-            // Keep the fixed timestep at 0.035 game-seconds. At 2x Unity
-            // performs about 57 physics steps per real second, not half as many
-            // larger 0.07-second steps. The ball keeps continuous collision detection.
+            // Keep the validated 0.02 game-second physics step during fast-forward.
+            // Match speed changes through timeScale, not by enlarging the step;
+            // the ball keeps continuous collision detection.
             Time.fixedDeltaTime = matchBaseFixedDeltaTime;
             Time.timeScale = matchPeriod == MatchPeriod.HalfTime ||
                 matchPeriod == MatchPeriod.FullTime
