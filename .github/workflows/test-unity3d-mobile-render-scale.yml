@@ -11,6 +11,8 @@ on:
       - 'Unity3D/Assets/Scripts/Runtime/PrototypeGoalNet.cs'
       - 'Unity3D/Assets/Editor/UnityPrototypeBuilder.cs'
       - 'Unity3D/Assets/Editor/FootballerPrototypeAssetImporter.cs'
+      - 'Unity3D/Packages/manifest.json'
+      - 'scripts/ci/test_footballer_mesh_budget.py'
       - 'scripts/ci/test_unity3d_render_scale.py'
       - 'scripts/ci/test_unity3d_performance_monitor.py'
       - 'scripts/ci/test_unity3d_goal_net_idle_simulation.py'
