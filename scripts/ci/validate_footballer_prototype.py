@@ -92,8 +92,11 @@ require("Application.targetFrameRate = 30;" in source and
         "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
         "renderer.quality != SkinQuality.Bone2" in source and
         "SkinQuality.Bone1" not in source and
-        "skinnedRenderer.updateWhenOffscreen = false;" in source,
-        "all 22 Humanoid players retain smooth two-bone knee and ankle deformation on mobile")
+        "skinnedRenderer.updateWhenOffscreen = false;" in source and
+        "animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in source and
+        "AnimatorCullingMode.AlwaysAnimate" not in source and
+        "animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in importer,
+        "all 22 Humanoid players retain smooth two-bone skinning and cull off-screen animation transforms")
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
@@ -212,8 +215,10 @@ require('FindClip(clips, "idle")' in animation_importer and
         'blendParameter = "MoveSpeed"' in animation_importer,
         "AnimatorController contains idle/walk/run/sprint speed blending")
 require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
+        "catch (Exception exception)" in importer and
+        "retaining procedural locomotion fallback" in importer and
         "animator.runtimeAnimatorController = locomotionController;" in importer,
-        "generated Humanoid prefab receives the locomotion controller")
+        "generated Humanoid prefab uses hybrid clips when compatible and safely retains procedural locomotion when clip retargeting fails")
 require("ConfigureHybridLocomotion(animator);" in source and
         "private void LateUpdate()" in source and
         "MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime" in source and
