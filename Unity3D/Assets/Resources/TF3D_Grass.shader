@@ -48,28 +48,8 @@ Shader "TacticForge/Grass"
                 return output;
             }
 
-            float hash21(float2 point)
-            {
-                point = frac(point * float2(123.34, 456.21));
-                point += dot(point, point + 45.32);
-                return frac(point.x * point.y);
-            }
-
-            float valueNoise(float2 point)
-            {
-                float2 cell = floor(point);
-                float2 local = frac(point);
-                local = local * local * (3.0 - 2.0 * local);
-
-                float a = hash21(cell);
-                float b = hash21(cell + float2(1.0, 0.0));
-                float c = hash21(cell + float2(0.0, 1.0));
-                float d = hash21(cell + float2(1.0, 1.0));
-
-                return lerp(lerp(a, b, local.x), lerp(c, d, local.x), local.y);
-            }
-
             fixed4 frag(v2f input) : SV_Target
+            {(v2f input) : SV_Target
             {
                 // Twelve broad, stable mowing bands across the 105m pitch.
                 float bandIndex = floor((input.worldPos.z + 52.5) /
@@ -78,13 +58,9 @@ Shader "TacticForge/Grass"
                 float mowing = lerp(1.0 - _StripeStrength,
                                     1.0 + _StripeStrength, bandParity);
 
-                // Low-frequency variation and a fine blade ripple add life without
-                // textures, extra meshes, lighting dependence or additional draw calls.
-                float grain = valueNoise(input.worldPos.xz * 1.65);
-                float fineBlade = sin(input.worldPos.x * 33.0 +
-                                      sin(input.worldPos.z * 2.4) * 1.6) * 0.005;
-                float turfVariation = 0.96 +
-                    (grain - 0.5) * _GrainStrength * 0.32 + fineBlade;
+                // Mobile path: broad mowing bands only. Avoid per-pixel hash,
+                // nested sine and value-noise work on GLES3 fragment processors.
+                float turfVariation = 1.0;
 
                 float centreLift = 0.98 +
                     0.02 * saturate(1.0 - abs(input.worldPos.x) / 34.0);
