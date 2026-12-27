@@ -385,6 +385,7 @@ namespace TacticForge.Unity3D
         private GUIStyle hudSpeedButtonStyle;
         private GUIStyle hudSpeedSelectedButtonStyle;
         private string startupError;
+        private TF3DPerformanceMonitor performanceMonitor;
         private float nextPlayerVisibilityCheck;
         private float nextFarPlayerVisualScaleUpdate;
         private int lastPlayerVisibilityCount = -1;
@@ -397,8 +398,9 @@ namespace TacticForge.Unity3D
 
         private void Awake()
         {
-            if (GetComponent<TF3DPerformanceMonitor>() == null)
-                gameObject.AddComponent<TF3DPerformanceMonitor>();
+            performanceMonitor = GetComponent<TF3DPerformanceMonitor>();
+            if (performanceMonitor == null)
+                performanceMonitor = gameObject.AddComponent<TF3DPerformanceMonitor>();
 
             // Start every new match at normal speed and retain Unity's configured
             // simulation timestep. It must NOT be multiplied by Time.timeScale:
@@ -6280,6 +6282,11 @@ namespace TacticForge.Unity3D
                     Screen.width * 0.84f, Screen.height * 0.16f),
                     "3D SCENE ERROR: " + startupError, hudTextStyle);
             }
+
+            // Draw performance metrics after the reduced-resolution camera image
+            // and every match HUD control so the FPS chip is never covered.
+            if (Event.current.type == EventType.Repaint && performanceMonitor != null)
+                performanceMonitor.DrawHudOverlay();
         }
 
         private Vector3 SelectDribbleFaceUpDirection(
@@ -14461,7 +14468,7 @@ namespace TacticForge.Unity3D
 
             Debug.Log("[TF3D][ANIMATION] Hybrid Humanoid locomotion " +
                 (hybridLocomotionEnabled ? "enabled" : "unavailable; procedural fallback retained") +
-                "; Animator root motion remains disabled.");
+                "; post-Animator two-bone gait IK enabled; Animator root motion remains disabled.");
         }
 
         public void ConfigureHumanoidLimbAnimation(
@@ -16960,9 +16967,13 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            if (!hybridLocomotionEnabled && !kickPoseActive && !controlledFallActive &&
+            // Run the distance-driven two-bone solver after Mecanim even when
+            // the Humanoid Animator is active. The imported clip supplies the base
+            // pose; the motion pivots correct knee bend and keep each boot on the pitch.
+            if (!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive &&
+                !dribbleTouchAnimationActive &&
                 (normalizedSpeed > 0.035f || turnPivotPending || turnPivotActive) &&
-                !goalkeeperDiveActive)
+                visualRoot != null)
             {
                 if (turnPivotActive)
                 {
