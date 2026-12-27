@@ -1046,8 +1046,9 @@ require("Physics.defaultSolverIterations = 6;" in source and
         "ballBody.solverIterations = 10;" in source and
         "ballBody.solverVelocityIterations = 4;" in source,
         "player capsule physics uses a lower mobile solver budget while the football retains high-accuracy 10/4 physics")
-require("MobileRenderScale = 0.82f;" in source and
-        "camera.allowDynamicResolution = SystemInfo.supportsDynamicResolution;" in source and
+require("MobileRenderScale = 0.70f;" in source and
+        "broadcastCameraComponent.allowDynamicResolution = supported;" in source and
+        "bool supported = SystemInfo.supportsDynamicResolution;" in source and
         "ScalableBufferManager.ResizeBuffers(" in source,
         "broadcast camera enables a guarded mobile dynamic-resolution scale")
 
