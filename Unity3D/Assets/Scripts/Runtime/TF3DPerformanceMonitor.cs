@@ -20,6 +20,10 @@ namespace TacticForge.Unity3D
             new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.CrowdUpdate");
         public static readonly ProfilerMarker ShadowBudgetMarker =
             new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.ShadowBudget");
+        public static readonly ProfilerMarker VisualScaleMarker =
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.Player.VisualScale");
+        public static readonly ProfilerMarker RenderScalePresentMarker =
+            new ProfilerMarker(ProfilerCategory.Scripts, "TF3D.RenderScale.Present");
 
         private const int SampleCapacity = 300;
         private const float ReportIntervalSeconds = 15f;
@@ -41,6 +45,11 @@ namespace TacticForge.Unity3D
         private ProfilerRecorder tacticalRecorder;
         private ProfilerRecorder crowdRecorder;
         private ProfilerRecorder shadowRecorder;
+        private ProfilerRecorder visualScaleRecorder;
+        private ProfilerRecorder renderScalePresentRecorder;
+        private ProfilerRecorder gpuFrameRecorder;
+        private ProfilerRecorder drawCallsRecorder;
+        private ProfilerRecorder setPassCallsRecorder;
 
         private void OnEnable()
         {
@@ -61,6 +70,16 @@ namespace TacticForge.Unity3D
                 ProfilerCategory.Scripts, "TF3D.CrowdUpdate");
             shadowRecorder = StartRecorder(
                 ProfilerCategory.Scripts, "TF3D.ShadowBudget");
+            visualScaleRecorder = StartRecorder(
+                ProfilerCategory.Scripts, "TF3D.Player.VisualScale");
+            renderScalePresentRecorder = StartRecorder(
+                ProfilerCategory.Scripts, "TF3D.RenderScale.Present");
+            gpuFrameRecorder = StartRecorder(
+                ProfilerCategory.Internal, "GPU Frame Time");
+            drawCallsRecorder = StartRecorder(
+                ProfilerCategory.Render, "Draw Calls Count");
+            setPassCallsRecorder = StartRecorder(
+                ProfilerCategory.Render, "SetPass Calls Count");
             nextReportTime = Time.unscaledTime + ReportIntervalSeconds;
             hudContent = new GUIContent(hudText);
         }
@@ -100,6 +119,11 @@ namespace TacticForge.Unity3D
             DisposeRecorder(ref tacticalRecorder);
             DisposeRecorder(ref crowdRecorder);
             DisposeRecorder(ref shadowRecorder);
+            DisposeRecorder(ref visualScaleRecorder);
+            DisposeRecorder(ref renderScalePresentRecorder);
+            DisposeRecorder(ref gpuFrameRecorder);
+            DisposeRecorder(ref drawCallsRecorder);
+            DisposeRecorder(ref setPassCallsRecorder);
         }
 
         private void Update()
@@ -137,12 +161,17 @@ namespace TacticForge.Unity3D
             float mainMs = RecorderMilliseconds(mainThreadRecorder);
             float renderMs = RecorderMilliseconds(renderThreadRecorder);
             long gcBytes = gcAllocRecorder.Valid ? gcAllocRecorder.LastValue : -1L;
+            float gpuMs = RecorderMilliseconds(gpuFrameRecorder);
+            long drawCalls = drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : -1L;
+            long setPassCalls = setPassCallsRecorder.Valid ? setPassCallsRecorder.LastValue : -1L;
 
             hudText = "TF3D PERF | FPS~" + fps.ToString("0") +
                 " | frame p50/p95/max " + p50.ToString("0.0") + "/" +
                 p95.ToString("0.0") + "/" + worst.ToString("0.0") + "ms" +
                 " | CPU main/render " + FormatMetric(mainMs) + "/" +
-                FormatMetric(renderMs) + "ms | GC " +
+                FormatMetric(renderMs) + "ms | GPU " + FormatMetric(gpuMs) +
+                "ms | draws/pass " + FormatCounter(drawCalls) + "/" +
+                FormatCounter(setPassCalls) + " | GC " +
                 (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a");
             if (hudContent != null)
                 hudContent.text = hudText;
@@ -164,6 +193,11 @@ namespace TacticForge.Unity3D
                 "; cpu_render_ms=" + FormatMetric(RecorderMilliseconds(renderThreadRecorder)) +
                 "; gc_alloc_bytes_last_frame=" +
                 (gcAllocRecorder.Valid ? gcAllocRecorder.LastValue.ToString() : "n/a") +
+                "; gpu_ms=" + FormatMetric(RecorderMilliseconds(gpuFrameRecorder)) +
+                "; draw_calls=" + FormatCounter(drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : -1L) +
+                "; setpass_calls=" + FormatCounter(setPassCallsRecorder.Valid ? setPassCallsRecorder.LastValue : -1L) +
+                "; player_visual_scale_ms=" + FormatMetric(RecorderMilliseconds(visualScaleRecorder)) +
+                "; render_scale_present_ms=" + FormatMetric(RecorderMilliseconds(renderScalePresentRecorder)) +
                 "; player_late_ms=" + FormatMetric(RecorderMilliseconds(playerLateRecorder)) +
                 "; player_fixed_ms=" + FormatMetric(RecorderMilliseconds(playerFixedRecorder)) +
                 "; tactics_ms=" + FormatMetric(RecorderMilliseconds(tacticalRecorder)) +
@@ -194,6 +228,11 @@ namespace TacticForge.Unity3D
         private static string FormatMetric(float value)
         {
             return value >= 0f ? value.ToString("0.00") : "n/a";
+        }
+
+        private static string FormatCounter(long value)
+        {
+            return value >= 0L ? value.ToString() : "n/a";
         }
 
         private void OnGUI()

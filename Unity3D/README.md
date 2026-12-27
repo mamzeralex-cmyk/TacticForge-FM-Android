@@ -84,3 +84,10 @@ The TV camera uses a lower diagonal sideline angle and follows the authoritative
 - The match ball visual can cast a shadow, while its 0.22m physics collider and ball dynamics remain unchanged. The distant crowd keeps its dedicated low-cost unlit shader.
 - This is a material, lighting and surface-detail pass, not yet a full asset replacement. The repository currently has no imported FBX/GLB player models or authored turf texture maps; the existing anatomical procedural players, 910 crowd impostors, formations, match AI, player scales and camera remain in place. A later model/animation pass will require licensed skinned footballer assets.
 - Android continues to use the Unity 6000.7-supported Gradle 9.3.1 / Android Gradle Plugin 9.1.1 toolchain. Do not pin older plugin versions to work around transient Maven resolution errors.
+
+
+## GLES3 mobile render scaling and runtime profiling
+
+The Android builder intentionally keeps the Mali-compatible OpenGL ES 3 graphics API. Unity's Android dynamic-resolution path is Vulkan-only, so GLES3 devices use a manual 0.82-scale RenderTexture for the 3D match camera. The texture is upscaled with bilinear filtering through the existing IMGUI pass; the score, clock, touch speed controls, commentary and other HUD elements remain at native display resolution. If the device cannot create the render target, the camera safely falls back to native-resolution rendering. The target is recreated after display-size changes or Android render-context loss and released when the match scene is destroyed.
+
+The [TF3D][PERF][15S] log now includes CPU/GPU frame time, draw calls, SetPass calls, GC allocation, player visual-scale update cost, camera-image presentation cost and the existing per-subsystem timings. Some GPU counters are not exposed by every Android graphics driver; those values are reported as n/a. A clean APK build does not prove a specific FPS on a phone: confirm the result from these runtime logs on the target device.
