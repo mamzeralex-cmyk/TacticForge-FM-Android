@@ -165,13 +165,10 @@ namespace TacticForge.Unity3D
             long drawCalls = drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : -1L;
             long setPassCalls = setPassCallsRecorder.Valid ? setPassCallsRecorder.LastValue : -1L;
 
-            hudText = "TF3D PERF | " + fps.ToString("0") + "fps | frame " +
-                p50.ToString("0.0") + "/" + p95.ToString("0.0") + "/" +
-                worst.ToString("0.0") + "ms | CPU " + FormatMetric(mainMs) +
-                "/" + FormatMetric(renderMs) + "ms | GPU " + FormatMetric(gpuMs) +
-                "ms | D/P " + FormatCounter(drawCalls) + "/" +
-                FormatCounter(setPassCalls) + " | GC " +
-                (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a");
+            // Keep the on-screen chip compact; the complete CPU/GPU/GC breakdown
+            // remains in the periodic [TF3D][PERF][15S] device log.
+            hudText = "FPS " + fps.ToString("0") +
+                " | p95 " + p95.ToString("0") + "ms";
             if (hudContent != null)
                 hudContent.text = hudText;
         }
@@ -234,20 +231,25 @@ namespace TacticForge.Unity3D
             return value >= 0L ? value.ToString() : "n/a";
         }
 
-        private void OnGUI()
+        public void DrawHudOverlay()
         {
-            if (hudContent == null)
+            if (hudContent == null || Event.current.type != EventType.Repaint)
                 return;
             if (hudStyle == null)
             {
                 hudStyle = new GUIStyle(GUI.skin.box);
-                hudStyle.alignment = TextAnchor.MiddleLeft;
-                hudStyle.fontSize = Mathf.Clamp(Screen.width / 105, 10, 14);
+                hudStyle.alignment = TextAnchor.MiddleCenter;
+                hudStyle.fontSize = Mathf.Clamp(Screen.width / 60, 12, 16);
+                hudStyle.fontStyle = FontStyle.Bold;
                 hudStyle.normal.textColor = Color.white;
                 hudStyle.padding = new RectOffset(8, 8, 3, 3);
             }
+
+            // The score and match-speed panels occupy the upper corners. This
+            // compact chip sits in the clear centre gap on landscape displays.
+            float width = Mathf.Clamp(Screen.width * 0.16f, 108f, 150f);
             GUI.Label(
-                new Rect(8f, Screen.height - 34f, Screen.width - 16f, 26f),
+                new Rect((Screen.width - width) * 0.5f, 8f, width, 30f),
                 hudContent, hudStyle);
         }
     }
