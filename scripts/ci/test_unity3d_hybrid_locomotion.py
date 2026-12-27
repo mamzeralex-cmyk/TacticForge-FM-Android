@@ -47,7 +47,7 @@ require("private void LateUpdateInternal()" in controller and
         "distance-driven two-bone gait IK still runs after Mecanim")
 require("float upperLength = Vector3.Distance(hip.position, knee.position);" in controller and
         "float lowerLength = Vector3.Distance(knee.position, ankle.position);" in controller and
-        re.search(r"Vector3\\.ProjectOnPlane\\(\\s*visualRoot\\.forward,\\s*targetDirectionWorld\\)", controller) is not None,
+        "Vector3.ProjectOnPlane( visualRoot.forward, targetDirectionWorld)" in compact,
         "knee flex continues to use measured Humanoid segment lengths and a forward-facing pole")
 
 # Animation rate must use the exact same full-cycle distance as UpdateGaitDistance:
