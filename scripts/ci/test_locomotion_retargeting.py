@@ -38,6 +38,9 @@ require("importedClips.Length" in importer,
 require("locomotionController == null" in asset_importer and
         "throw new InvalidOperationException" in asset_importer,
         "build fails clearly rather than silently shipping procedural fallback when required locomotion clips are missing")
+require("controller.layers[0].stateMachine.AddState(\"Hybrid Locomotion\")" in importer and
+        "stateMachine.states[0].state" not in importer,
+        "locomotion controller creates its default state explicitly instead of indexing an empty state list")
 require("public bool HybridLocomotionEnabled" in runtime and
         "if (!player.HybridLocomotionEnabled)" in runtime and
         "22 active Humanoid locomotion Animators" in runtime,

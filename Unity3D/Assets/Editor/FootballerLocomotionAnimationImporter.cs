@@ -168,9 +168,13 @@ namespace TacticForge.Unity3D.Editor
             locomotion.AddChild(sprint, 1.00f);
             AssetDatabase.AddObjectToAsset(locomotion, controller);
 
+            // Create the first state explicitly. A newly-created AnimatorController
+            // has an empty state list, so indexing states[0] throws IndexOutOfRangeException.
             AnimatorState defaultState =
-                controller.layers[0].stateMachine.states[0].state;
-            defaultState.name = "Hybrid Locomotion";
+                controller.layers[0].stateMachine.AddState("Hybrid Locomotion");
+            if (defaultState == null)
+                throw new InvalidOperationException(
+                    "Unity could not create the default Humanoid locomotion state.");
             defaultState.motion = locomotion;
 
             AssetDatabase.SaveAssets();
