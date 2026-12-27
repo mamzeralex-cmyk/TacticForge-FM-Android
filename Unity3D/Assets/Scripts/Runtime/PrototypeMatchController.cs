@@ -3383,7 +3383,7 @@ namespace TacticForge.Unity3D
                 {
                     Renderer renderer = renderers[i];
                     if (renderer == null) continue;
-                    renderer.receiveShadows = true;
+                    renderer.receiveShadows = false;
                     renderer.shadowCastingMode =
                         UnityEngine.Rendering.ShadowCastingMode.Off;
 
@@ -3399,32 +3399,16 @@ namespace TacticForge.Unity3D
                 return;
             }
 
-            int shadowCasters = 0;
             for (int i = 0; i < renderers.Length; i++)
             {
                 Renderer renderer = renderers[i];
                 if (renderer == null)
                     continue;
 
-                string partName = renderer.gameObject.name;
-                bool isPrimaryShadowCaster =
-                    partName == "Shirt and Torso" ||
-                    partName == "Head" ||
-                    partName == "Left Lower Leg" ||
-                    partName == "Right Lower Leg";
-
-                renderer.receiveShadows = true;
-                renderer.shadowCastingMode = isPrimaryShadowCaster
-                    ? UnityEngine.Rendering.ShadowCastingMode.On
-                    : UnityEngine.Rendering.ShadowCastingMode.Off;
-                if (isPrimaryShadowCaster)
-                    shadowCasters++;
+                renderer.receiveShadows = false;
+                renderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-
-            if (shadowCasters != 4)
-                throw new System.InvalidOperationException(
-                    "Each footballer must provide four primary shadow casters; found " +
-                    shadowCasters + " on " + visualRoot.parent.name + ".");
 
             if (renderers.Length == 0)
                 throw new System.InvalidOperationException(
