@@ -119,9 +119,20 @@ namespace TacticForge.Unity3D
                 " with speed " + incomingVelocity.magnitude.ToString("0.0") + ".");
         }
 
+        private bool HasActivePanelSimulation()
+        {
+            for (int i = 0; i < panels.Count; i++)
+            {
+                if (panels[i].IsSimulating)
+                    return true;
+            }
+
+            return false;
+        }
+
         private void Update()
         {
-            if (!initialized)
+            if (!initialized || !HasActivePanelSimulation())
                 return;
 
             float deltaTime = Mathf.Min(Time.deltaTime, 1f / 20f);
@@ -136,11 +147,17 @@ namespace TacticForge.Unity3D
             for (int step = 0; step < substeps; step++)
             {
                 for (int panelIndex = 0; panelIndex < panels.Count; panelIndex++)
-                    panels[panelIndex].Simulate(stepTime);
+                {
+                    if (panels[panelIndex].IsSimulating)
+                        panels[panelIndex].Simulate(stepTime);
+                }
             }
 
             for (int panelIndex = 0; panelIndex < panels.Count; panelIndex++)
-                panels[panelIndex].UpdateMesh();
+            {
+                if (panels[panelIndex].HasPendingMeshUpdate)
+                    panels[panelIndex].UpdateMesh();
+            }
         }
 
         private void OnDestroy()
@@ -181,6 +198,22 @@ namespace TacticForge.Unity3D
             private readonly Vector3[] meshVertices;
             private readonly int[] meshTriangles;
             private readonly float wireWidth;
+            private bool isSimulating;
+            private bool meshDirty;
+            private int settledSubsteps;
+
+            private const float SleepDisplacementPerStep = 0.0004f;
+            private const int SleepSubsteps = 30;
+
+            public bool IsSimulating
+            {
+                get { return isSimulating; }
+            }
+
+            public bool HasPendingMeshUpdate
+            {
+                get { return meshDirty; }
+            }
 
             public NetPanel(
                 Transform parent,
@@ -348,6 +381,7 @@ namespace TacticForge.Unity3D
             {
                 const float influenceRadius = 1.42f;
                 float radiusSquared = influenceRadius * influenceRadius;
+                int impactedNodes = 0;
 
                 for (int i = 0; i < positions.Length; i++)
                 {
@@ -365,11 +399,23 @@ namespace TacticForge.Unity3D
 
                     Vector3 localImpulse = impulseVelocity * weight;
                     previousPositions[i] -= localImpulse * frameTime;
+                    impactedNodes++;
+                }
+
+                // Untouched panels remain completely idle. A new hit wakes only
+                // the panels whose free vertices were inside the impact radius.
+                if (impactedNodes > 0)
+                {
+                    isSimulating = true;
+                    settledSubsteps = 0;
                 }
             }
 
             public void Simulate(float deltaTime)
             {
+                if (!isSimulating)
+                    return;
+
                 float damping = Mathf.Exp(-2.15f * deltaTime);
                 Vector3 gravity = Vector3.down * 0.85f;
                 float deltaTimeSquared = deltaTime * deltaTime;
@@ -431,6 +477,39 @@ namespace TacticForge.Unity3D
                             positions[i] = restPositions[i];
                     }
                 }
+
+                float maxDisplacementSquared = 0f;
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    if (pinned[i])
+                        continue;
+
+                    float displacementSquared =
+                        (positions[i] - previousPositions[i]).sqrMagnitude;
+                    if (displacementSquared > maxDisplacementSquared)
+                        maxDisplacementSquared = displacementSquared;
+                }
+
+                float sleepDisplacementSquared =
+                    SleepDisplacementPerStep * SleepDisplacementPerStep;
+                if (maxDisplacementSquared <= sleepDisplacementSquared)
+                    settledSubsteps++;
+                else
+                    settledSubsteps = 0;
+
+                if (settledSubsteps >= SleepSubsteps)
+                {
+                    isSimulating = false;
+                    // Discard residual Verlet velocity but retain the settled net
+                    // shape. The next ball impact will wake this panel again.
+                    for (int i = 0; i < positions.Length; i++)
+                    {
+                        if (!pinned[i])
+                            previousPositions[i] = positions[i];
+                    }
+                }
+
+                meshDirty = true;
             }
 
             private void UpdateMeshVertices()
@@ -452,9 +531,13 @@ namespace TacticForge.Unity3D
 
             public void UpdateMesh()
             {
+                if (!meshDirty)
+                    return;
+
                 UpdateMeshVertices();
                 mesh.vertices = meshVertices;
                 mesh.RecalculateBounds();
+                meshDirty = false;
             }
 
             public void Dispose()
