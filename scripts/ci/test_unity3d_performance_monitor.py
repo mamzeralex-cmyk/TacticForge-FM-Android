@@ -16,7 +16,9 @@ require(MONITOR.is_file(), "runtime performance monitor exists")
 source = MONITOR.read_text(encoding="utf-8")
 controller = CONTROLLER.read_text(encoding="utf-8")
 
-marker_initializers = re.findall(r"new ProfilerMarker\\((.*?)\\);", source, re.DOTALL)
+# Match C# constructor calls; the previous pattern accidentally required
+# literal backslashes before the parentheses and therefore matched nothing.
+marker_initializers = re.findall(r"new ProfilerMarker\((.*?)\);", source, re.DOTALL)
 require(len(marker_initializers) == 5,
         "all five match subsystem markers are declared")
 require(all("ProfilerRecorderOptions" not in initializer
