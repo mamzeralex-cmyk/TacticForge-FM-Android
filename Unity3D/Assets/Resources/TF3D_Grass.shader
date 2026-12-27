@@ -49,7 +49,6 @@ Shader "TacticForge/Grass"
             }
 
             fixed4 frag(v2f input) : SV_Target
-            {(v2f input) : SV_Target
             {
                 // Twelve broad, stable mowing bands across the 105m pitch.
                 float bandIndex = floor((input.worldPos.z + 52.5) /
