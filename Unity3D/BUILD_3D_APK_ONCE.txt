@@ -5,3 +5,5 @@
 2026-12-27: Build exactly one Unity Android APK with post-Animator two-bone gait IK and the visible top-centre FPS chip. All Python preflight validators must pass; upload TacticForge-3D-Prototype-APK. Do not overlap or cancel an active build.
 
 2026-12-27: Build exactly one Unity 3D APK with the GLES3 manual RenderTexture fallback reduced to 0.70 scale (51% fewer 3D pixels than native) while retaining the 30 FPS target and native-resolution HUD. Run all preflight validators first; no overlapping builds.
+
+2026-12-27: Retry the single Unity Android APK build after correcting the stale imported-footballer validator that still expected the old 0.82 render scale. Validate all checks, compile once, upload artifact; do not overlap builds.
