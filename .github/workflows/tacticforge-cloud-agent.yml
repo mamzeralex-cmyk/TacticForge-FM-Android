@@ -44,6 +44,9 @@ jobs:
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           gemini_cli_version: latest
+          # Use Gemini CLI's automatic model routing so transient Pro capacity errors
+          # can fall back to an available Flash model instead of exhausting retries.
+          gemini_model: auto
           prompt: |
             You are TacticForge Autonomous Developer. Follow GEMINI.md exactly.
             Work only on the task supplied below. Inspect the code before changing it.
