@@ -43,6 +43,26 @@ require("SolveTwoBoneLeg(hip, knee, ankle, ankleTargetLocal, footPitch);" in con
         "float upperLength = Vector3.Distance(hip.position, knee.position);" in controller and
         "float lowerLength = Vector3.Distance(knee.position, ankle.position);" in controller,
         "IK bends knees using the real Humanoid segment lengths and a forward-facing knee pole")
+
+# A forward-swinging lower leg can align the hip-to-ankle vector with the
+# character's forward axis. Projecting forward onto that plane collapses to
+# zero; falling back to character-right bends the knee sideways. The pole
+# must prefer projected character-up, then forward for a vertical planted leg.
+require("bendDirection = GetKneeBendDirection(targetDirectionWorld);" in compact_controller,
+        "two-bone solver delegates knee orientation to the dedicated pole resolver")
+knee_pole = controller.split("private Vector3 GetKneeBendDirection", 1)
+require(len(knee_pole) == 2,
+        "dedicated knee bend pole resolver exists")
+if len(knee_pole) == 2:
+    knee_pole_body = knee_pole[1].split("private void UpdateGaitDistance", 1)[0]
+    up_index = knee_pole_body.find("Vector3.ProjectOnPlane(visualRoot.up, targetDirectionWorld)")
+    forward_index = knee_pole_body.find("Vector3.ProjectOnPlane(visualRoot.forward, targetDirectionWorld)")
+    right_index = knee_pole_body.find("Vector3.ProjectOnPlane(visualRoot.right, targetDirectionWorld)")
+    require(0 <= up_index < forward_index < right_index,
+            "knee pole prefers vertical bend for forward swing and uses right only as final fallback")
+    require("return bendDirection.normalized;" in knee_pole_body,
+            "knee pole always returns a normalized direction")
+
 require("!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive" in controller and
         "!dribbleTouchAnimationActive" in controller,
         "kicks, falls, goalkeeper dives and live dribble touches retain ownership of their contact poses")
