@@ -3,3 +3,5 @@
 2026-12-27: Trigger exactly one Unity Android APK build after fixing empty AnimatorStateMachine initialization in locomotion importer. Validate retargeting and build the standalone 3D prototype. One build at a time.
 2026-12-27: Verify GLES3 0.82 RenderTexture mobile fallback and extended runtime performance telemetry on the isolated optimization branch. Run one Unity Android APK build only.
 2026-12-27: Build exactly one Unity Android APK with post-Animator two-bone gait IK and the visible top-centre FPS chip. All Python preflight validators must pass; upload TacticForge-3D-Prototype-APK. Do not overlap or cancel an active build.
+
+2026-12-27: Build exactly one Unity 3D APK with the GLES3 manual RenderTexture fallback reduced to 0.70 scale (51% fewer 3D pixels than native) while retaining the 30 FPS target and native-resolution HUD. Run all preflight validators first; no overlapping builds.
