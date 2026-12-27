@@ -22,13 +22,14 @@ monitor = MONITOR.read_text(encoding="utf-8")
 # keep a visible bend. It must not be disabled merely because an Animator exists.
 require("MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime" in controller,
         "Humanoid locomotion still blends from measured player speed")
+compact_controller = " ".join(controller.split())
 primary_gait_gate = (
-    "if (!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive &&\\n"
-    "                !dribbleTouchAnimationActive &&\\n"
-    "                (normalizedSpeed > 0.035f || turnPivotPending || turnPivotActive) &&\\n"
-    "                visualRoot != null)"
+    "if (!kickPoseActive && !controlledFallActive && !goalkeeperDiveActive && "
+    "!dribbleTouchAnimationActive && "
+    "(normalizedSpeed > 0.035f || turnPivotPending || turnPivotActive) && "
+    "visualRoot != null)"
 )
-require(primary_gait_gate in controller,
+require(primary_gait_gate in compact_controller,
         "post-Animator foot IK runs during normal gait without a Humanoid-Animator exclusion")
 require("else if (!hybridLocomotionEnabled && !kickPoseActive && !controlledFallActive)" in controller,
         "authored Humanoid idle pose is preserved when the player is not moving")
