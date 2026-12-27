@@ -68,3 +68,6 @@ jobs:
       - name: Validate off-ball animation LOD and runtime bottleneck HUD
         run: python3 scripts/ci/test_unity3d_mobile_animation_lod.py
 
+      - name: Validate mobile skinned-mesh polygon budget
+        run: python3 scripts/ci/test_footballer_mesh_budget.py
+
