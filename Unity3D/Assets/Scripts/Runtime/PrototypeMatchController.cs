@@ -16337,20 +16337,13 @@ namespace TacticForge.Unity3D
             Vector3 targetDirectionWorld = requestedOffsetWorld / rawDistance;
             Vector3 targetWorld = hip.position + targetDirectionWorld * distance;
 
-            // Use the player's live facing as a stable knee pole. The imported FBX
-            // can have an almost straight neutral pose, so inheriting its tiny
-            // bind-pose bend can point the knees backward or make them appear locked.
-            // Project the forward pole onto the plane perpendicular to the hip-to-ankle
-            // line; this produces an intentional, visible football knee flex.
-            Vector3 bendDirection = Vector3.ProjectOnPlane(
-                visualRoot.forward, targetDirectionWorld);
-            if (bendDirection.sqrMagnitude < 0.001f)
-                bendDirection = Vector3.ProjectOnPlane(
-                    visualRoot.right, targetDirectionWorld);
-            if (bendDirection.sqrMagnitude < 0.001f)
-                bendDirection = Vector3.ProjectOnPlane(
-                    Vector3.up, targetDirectionWorld);
-            bendDirection.Normalize();
+            // Select a knee pole that remains anatomical throughout the stride.
+            // When the lower leg swings forward, the hip-to-ankle line can become
+            // parallel to visualRoot.forward. Projecting forward then collapses to
+            // zero; using visualRoot.right as the fallback bends the knee sideways.
+            // Character-up gives a natural raised-knee bend in that case. For a
+            // planted, near-vertical shin, character-forward is the correct pole.
+            Vector3 bendDirection = GetKneeBendDirection(targetDirectionWorld);
 
             float along = (upperLength * upperLength -
                 lowerLength * lowerLength + distance * distance) /
@@ -16385,6 +16378,20 @@ namespace TacticForge.Unity3D
             ankle.rotation = visualRoot.rotation *
                 GetNeutralAnkleLocalRotation(foot) *
                 Quaternion.Euler(footPitch, 0f, footRoll);
+        }
+
+        private Vector3 GetKneeBendDirection(Vector3 targetDirectionWorld)
+        {
+            // Prefer a vertical pole when the ankle target is in front of the hip.
+            // This lifts the knee instead of folding it out to the side.
+            Vector3 bendDirection = Vector3.ProjectOnPlane(visualRoot.up, targetDirectionWorld);
+            if (bendDirection.sqrMagnitude < 0.001f)
+                bendDirection = Vector3.ProjectOnPlane(visualRoot.forward, targetDirectionWorld);
+            if (bendDirection.sqrMagnitude < 0.001f)
+                bendDirection = Vector3.ProjectOnPlane(visualRoot.right, targetDirectionWorld);
+            if (bendDirection.sqrMagnitude < 0.001f)
+                bendDirection = Vector3.ProjectOnPlane(Vector3.up, targetDirectionWorld);
+            return bendDirection.normalized;
         }
 
         private void UpdateGaitDistance(float strideLengthWorld)
