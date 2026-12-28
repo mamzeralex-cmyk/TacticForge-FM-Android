@@ -71,6 +71,9 @@ jobs:
 
       - name: Validate exact locomotion clip names
         run: python3 scripts/ci/test_unity3d_exact_locomotion_clips.py
+
+      - name: Validate pose diagnostic overlay
+        run: python3 scripts/ci/test_unity3d_pose_diagnostic_overlay.py
       
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py

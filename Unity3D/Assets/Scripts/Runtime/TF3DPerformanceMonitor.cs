@@ -36,6 +36,8 @@ namespace TacticForge.Unity3D
         private string hudText = "FPS -- | collecting";
         private GUIStyle hudStyle;
         private GUIContent hudContent;
+        private string buildCommitShort = "nogit";
+        private GUIContent diagnosticContent;
 
         private ProfilerRecorder mainThreadRecorder;
         private ProfilerRecorder renderThreadRecorder;
@@ -87,6 +89,14 @@ namespace TacticForge.Unity3D
                 ProfilerCategory.Render, "SetPass Calls Count");
             nextReportTime = Time.unscaledTime + ReportIntervalSeconds;
             hudContent = new GUIContent(hudText);
+            // Commit stamp written by UnityPrototypeBuilder at build time.
+            // Absent in editor checkouts that were never built: show "nogit".
+            TextAsset buildInfo = Resources.Load<TextAsset>("TF3D/BuildInfo");
+            buildCommitShort = buildInfo != null ? buildInfo.text.Trim() : "nogit";
+            if (buildCommitShort.Length == 0)
+                buildCommitShort = "nogit";
+            diagnosticContent = new GUIContent(
+                BuildDiagnosticText("--", -1f, -1f, -1f, -1f));
         }
 
         private static ProfilerRecorder StartRecorder(
@@ -256,6 +266,49 @@ namespace TacticForge.Unity3D
             return value >= 0L ? value.ToString() : "n/a";
         }
 
+        // Pose diagnostic line shown directly under the FPS chip in every
+        // build (editor and player alike, never editor-gated): running commit,
+        // current locomotion clip for the ball owner and live elbow/knee
+        // interior angles (180 = straight joint). Display only; the values are
+        // read from animated bones and never feed back into gameplay or pose.
+        public void SetPoseDiagnostic(float moveSpeed01, float elbowLeft,
+            float elbowRight, float kneeLeft, float kneeRight)
+        {
+            if (diagnosticContent == null)
+                return;
+            diagnosticContent.text = BuildDiagnosticText(
+                ClipLabelForSpeed(moveSpeed01),
+                elbowLeft, elbowRight, kneeLeft, kneeRight);
+        }
+
+        private string BuildDiagnosticText(string clipLabel, float elbowLeft,
+            float elbowRight, float kneeLeft, float kneeRight)
+        {
+            return "build " + buildCommitShort + " | " + clipLabel +
+                " | elb " + FormatDiagnosticAngle(elbowLeft) + "/" +
+                FormatDiagnosticAngle(elbowRight) +
+                " kn " + FormatDiagnosticAngle(kneeLeft) + "/" +
+                FormatDiagnosticAngle(kneeRight);
+        }
+
+        private static string FormatDiagnosticAngle(float degrees)
+        {
+            return degrees >= 0f ? Mathf.RoundToInt(degrees).ToString() : "--";
+        }
+
+        // Midpoint bands of the importer blend thresholds
+        // (Idle 0.00 / Walk 0.22 / Run 0.62 / Sprint 1.00).
+        private static string ClipLabelForSpeed(float moveSpeed01)
+        {
+            if (moveSpeed01 < 0.11f)
+                return "Idle_relaxed";
+            if (moveSpeed01 < 0.42f)
+                return "Walk_forwards";
+            if (moveSpeed01 < 0.81f)
+                return "Run_jog_forwards";
+            return "Run_sprint";
+        }
+
         public void DrawHudOverlay()
         {
             if (hudContent == null || Event.current.type != EventType.Repaint)
@@ -276,6 +329,17 @@ namespace TacticForge.Unity3D
             GUI.Label(
                 new Rect((Screen.width - width) * 0.5f, 8f, width, 44f),
                 hudContent, hudStyle);
+
+            // Separate diagnostic line directly under the FPS chip so it can
+            // never be clipped by the performance plaque rect above.
+            if (diagnosticContent != null)
+            {
+                float diagnosticWidth = Mathf.Clamp(Screen.width * 0.34f, 250f, 430f);
+                GUI.Label(
+                    new Rect((Screen.width - diagnosticWidth) * 0.5f, 56f,
+                        diagnosticWidth, 22f),
+                    diagnosticContent, hudStyle);
+            }
         }
     }
 }

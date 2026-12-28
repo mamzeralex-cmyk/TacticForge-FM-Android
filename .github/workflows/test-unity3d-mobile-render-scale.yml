@@ -22,6 +22,9 @@ on:
       - 'scripts/ci/test_unity3d_mobile_physics_budget.py'
       - 'scripts/ci/test_unity3d_hybrid_locomotion.py'
       - 'scripts/ci/test_unity3d_ball_control.py'
+      - 'scripts/ci/test_unity3d_exact_locomotion_clips.py'
+      - 'Unity3D/Assets/Editor/FootballerLocomotionAnimationImporter.cs'
+      - 'scripts/ci/test_unity3d_pose_diagnostic_overlay.py'
       - 'scripts/ci/test_unity3d_animator_culling.py'
       - 'scripts/ci/test_unity3d_mobile_animation_lod.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
@@ -71,6 +74,9 @@ jobs:
 
       - name: Validate exact locomotion clip names
         run: python3 scripts/ci/test_unity3d_exact_locomotion_clips.py
+
+      - name: Validate pose diagnostic overlay
+        run: python3 scripts/ci/test_unity3d_pose_diagnostic_overlay.py
 
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py

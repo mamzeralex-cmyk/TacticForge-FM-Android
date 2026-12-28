@@ -38,6 +38,7 @@ namespace TacticForge.Unity3D.Editor
         {
             try
             {
+                WriteSceneBuildInfo();
                 FootballerPrototypeAssetImporter.Prepare();
                 GenerateMatchScene();
 
@@ -107,6 +108,52 @@ namespace TacticForge.Unity3D.Editor
             {
                 Debug.LogException(exception);
                 EditorApplication.Exit(1);
+            }
+        }
+
+        // Stamps the short commit being built into Resources/TF3D/BuildInfo.txt
+        // so the always-visible on-phone pose diagnostic line can show which
+        // build is running. Best-effort only: a missing git binary or detached
+        // checkout must never fail the APK build.
+        private static void WriteSceneBuildInfo()
+        {
+            try
+            {
+                string projectRoot = Path.GetDirectoryName(Application.dataPath);
+                string sha = "nogit";
+                System.Diagnostics.ProcessStartInfo startInfo =
+                    new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "git",
+                        Arguments = "rev-parse --short=7 HEAD",
+                        WorkingDirectory = projectRoot,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    };
+                using (System.Diagnostics.Process process =
+                    System.Diagnostics.Process.Start(startInfo))
+                {
+                    string output = process.StandardOutput.ReadToEnd().Trim();
+                    process.WaitForExit(5000);
+                    if (process.ExitCode == 0 && output.Length > 0)
+                        sha = output;
+                }
+
+                string directory = Path.Combine(
+                    Application.dataPath, "Resources", "TF3D");
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(
+                    Path.Combine(directory, "BuildInfo.txt"), sha);
+                AssetDatabase.ImportAsset(
+                    "Assets/Resources/TF3D/BuildInfo.txt",
+                    ImportAssetOptions.ForceUpdate);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning("[TF3D][BUILD] Scene build-info write skipped: " +
+                    exception.Message);
             }
         }
     }

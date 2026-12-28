@@ -393,6 +393,7 @@ namespace TacticForge.Unity3D
         private GUIStyle hudSpeedSelectedButtonStyle;
         private string startupError;
         private TF3DPerformanceMonitor performanceMonitor;
+        private float nextPoseDiagnosticTime;
         private float nextPlayerVisibilityCheck;
         private float nextFarPlayerVisualScaleUpdate;
         private int lastPlayerVisibilityCount = -1;
@@ -6195,6 +6196,39 @@ namespace TacticForge.Unity3D
             return overlapPairs;
         }
 
+        // Feeds the always-visible pose diagnostic line under the FPS chip at
+        // HUD refresh cadence (1 Hz). Read-only: it samples the ball owner's
+        // animated bones and never alters animation, pose or physics. The
+        // commit text is loaded by the monitor from Resources/TF3D/BuildInfo,
+        // which the builder stamps at build time.
+        private void UpdatePoseDiagnosticOverlay()
+        {
+            if (performanceMonitor == null ||
+                Time.unscaledTime < nextPoseDiagnosticTime)
+                return;
+            nextPoseDiagnosticTime = Time.unscaledTime + 1f;
+
+            PrototypeFootballerAgent target = ballOwner;
+            if (target == null && homeTeam.Count > 0)
+                target = homeTeam[0];
+            if (target == null && awayTeam.Count > 0)
+                target = awayTeam[0];
+            if (target == null)
+                return;
+
+            float moveSpeed;
+            float elbowLeft;
+            float elbowRight;
+            float kneeLeft;
+            float kneeRight;
+            if (target.TryGetLocomotionDiagnostic(out moveSpeed,
+                    out elbowLeft, out elbowRight, out kneeLeft, out kneeRight))
+            {
+                performanceMonitor.SetPoseDiagnostic(moveSpeed,
+                    elbowLeft, elbowRight, kneeLeft, kneeRight);
+            }
+        }
+
         private void OnGUI()
         {
             if (mobileMatchRenderTexture != null &&
@@ -6320,7 +6354,10 @@ namespace TacticForge.Unity3D
             // Draw performance metrics after the reduced-resolution camera image
             // and every match HUD control so the FPS chip is never covered.
             if (Event.current.type == EventType.Repaint && performanceMonitor != null)
+            {
+                UpdatePoseDiagnosticOverlay();
                 performanceMonitor.DrawHudOverlay();
+            }
         }
 
         private Vector3 SelectDribbleFaceUpDirection(
@@ -14583,6 +14620,42 @@ namespace TacticForge.Unity3D
             headPivot = head;
             CaptureBodyLeanRestPose();
             CaptureNeutralFootPose();
+        }
+
+        // Read-only pose diagnostic for the on-screen HUD line. Reports the
+        // locomotion Animator speed parameter and current elbow/knee interior
+        // angles (180 = straight joint) sampled from animated bones, without
+        // writing any animation state. Missing bones report -1 (shown "--").
+        public bool TryGetLocomotionDiagnostic(out float moveSpeed,
+            out float elbowLeft, out float elbowRight,
+            out float kneeLeft, out float kneeRight)
+        {
+            moveSpeed = 0f;
+            elbowLeft = elbowRight = kneeLeft = kneeRight = -1f;
+            if (locomotionAnimator == null)
+                return false;
+            moveSpeed = locomotionAnimator.GetFloat(MoveSpeedParameter);
+            elbowLeft = JointInteriorAngle(HumanBodyBones.LeftUpperArm,
+                HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+            elbowRight = JointInteriorAngle(HumanBodyBones.RightUpperArm,
+                HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+            kneeLeft = JointInteriorAngle(HumanBodyBones.LeftUpperLeg,
+                HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
+            kneeRight = JointInteriorAngle(HumanBodyBones.RightUpperLeg,
+                HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+            return true;
+        }
+
+        private float JointInteriorAngle(HumanBodyBones proximalBone,
+            HumanBodyBones jointBone, HumanBodyBones distalBone)
+        {
+            Transform proximal = locomotionAnimator.GetBoneTransform(proximalBone);
+            Transform joint = locomotionAnimator.GetBoneTransform(jointBone);
+            Transform distal = locomotionAnimator.GetBoneTransform(distalBone);
+            if (proximal == null || joint == null || distal == null)
+                return -1f;
+            return Vector3.Angle(proximal.position - joint.position,
+                distal.position - joint.position);
         }
 
         public void ConfigureHybridLocomotion(Animator animator)
