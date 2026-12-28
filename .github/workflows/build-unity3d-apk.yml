@@ -65,6 +65,9 @@ jobs:
 
       - name: Validate hybrid gait IK and visible FPS overlay
         run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
+
+      - name: Validate ball control (dribble, first touch, pass, shot, tackle)
+        run: python3 scripts/ci/test_unity3d_ball_control.py
       
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py

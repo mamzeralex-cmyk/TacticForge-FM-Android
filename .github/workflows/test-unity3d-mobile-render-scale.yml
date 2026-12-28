@@ -21,6 +21,7 @@ on:
       - 'scripts/ci/test_unity3d_goal_net_idle_simulation.py'
       - 'scripts/ci/test_unity3d_mobile_physics_budget.py'
       - 'scripts/ci/test_unity3d_hybrid_locomotion.py'
+      - 'scripts/ci/test_unity3d_ball_control.py'
       - 'scripts/ci/test_unity3d_animator_culling.py'
       - 'scripts/ci/test_unity3d_mobile_animation_lod.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
@@ -64,6 +65,9 @@ jobs:
 
       - name: Validate Humanoid gait IK and visible FPS overlay
         run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
+
+      - name: Validate ball control (dribble, first touch, pass, shot, tackle)
+        run: python3 scripts/ci/test_unity3d_ball_control.py
 
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py

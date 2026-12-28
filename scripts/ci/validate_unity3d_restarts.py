@@ -521,7 +521,8 @@ team_targets = source.split(
 require("PredictLooseBallLandingPoint(ballVelocity)" in loose_recovery and
         "reservedReceiver" in loose_recovery and
         "reservedReceiver.IsHome" in loose_recovery and
-        "BallControlDistance(winner, ball.position)" in loose_recovery and
+        "BallControlDistance(nearestHome, ball.position)" in loose_recovery and
+        "BallControlDistance(nearestAway, ball.position)" in loose_recovery and
         "GroundBallControlContactTolerance" in loose_recovery and
         "AerialBallControlContactTolerance" in loose_recovery and
         "winner.SetFacingDirection(Vector3.forward" not in loose_recovery,
@@ -701,7 +702,7 @@ require("receiver.CurrentVelocity" in pass_aim_helper and
         "kickContactDelay + flightTime" in pass_aim_helper and
         "targetDistance, action, strikeQuality" in pass_aim_helper,
         "receiver lead uses the same action-specific flight time plus the receiver's acceleration")
-require("? 3.2f : 0.72f" in pass_aim_helper and
+require("? 3.2f : 1.80f" in pass_aim_helper and
         "? 0.24f : 0.08f" in pass_aim_helper and
         "tacticalOffset * tacticalLeadWeight" in pass_aim_helper,
         "standard passes use a short receiving lead while through balls retain a larger lane lead")
@@ -1660,7 +1661,7 @@ pass_prediction = source.split(
     "private Vector3 PredictPassReceiverTarget(", 1
 )[1].split("private PrototypeFootballerAgent FindPassInterceptor(", 1)[0]
 require("action == PrototypeFootballAction.ThroughPass" in pass_prediction and
-        "? 3.2f : 0.72f" in pass_prediction and
+        "? 3.2f : 1.80f" in pass_prediction and
         "? 0.24f : 0.08f" in pass_prediction and
         "tacticalOffset * tacticalLeadWeight" in pass_prediction,
         "ordinary passes use a short receiving lead while through balls alone receive a longer run-ahead")

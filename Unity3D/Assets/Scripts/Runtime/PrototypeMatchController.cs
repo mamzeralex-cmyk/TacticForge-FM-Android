@@ -2065,7 +2065,7 @@ namespace TacticForge.Unity3D
                         nextPassTime = Time.time + 0.20f;
                         Debug.Log("[TF3D][FIRST-TOUCH] Miscontrol; ball released for a live contest.");
                     }
-                    else
+                    else if (ballOwner.Role == PrototypePlayerRole.Goalkeeper)
                     {
                         if (ballBody != null && !ballBody.isKinematic)
                             SetBallKinematic(true);
@@ -2073,6 +2073,14 @@ namespace TacticForge.Unity3D
                         // The AI may deliberately face a teammate, shield from pressure,
                         // or carry diagonally while the ball attachment follows that facing.
                         SetBallPosition(expectedControlPoint);
+                    }
+                    else
+                    {
+                        // Cushioning is finished: hand the still-live ball to
+                        // contact-driven close control instead of pinning it
+                        // kinematically to the carry anchor every frame.
+                        ballCarrierDribbleActive = true;
+                        BeginPhysicalDribble(ballOwner);
                     }
                 }
 
@@ -6388,7 +6396,13 @@ namespace TacticForge.Unity3D
                 return;
 
             dribbleControlLostAt = -1f;
-            SetBallPosition(BallPositionFor(carrier));
+            // Keep the live ball where the previous touch left it when it is
+            // already inside close control; teleporting it to the carry anchor
+            // on every dribble start was visible as a jump. Only a genuinely
+            // disconnected or still-airborne ball is re-anchored.
+            if (FlatDistance(ball.position, carrier.transform.position) > 1.45f ||
+                ball.position.y > 1.0f)
+                SetBallPosition(BallPositionFor(carrier));
             SetBallKinematic(false);
             Vector3 movementDirection = carrier.GetDesiredMovementDirection();
             movementDirection.y = 0f;
@@ -6401,9 +6415,17 @@ namespace TacticForge.Unity3D
 
             // Start the ball along the actual run lane, not the player's face-up
             // direction. A player can protect the ball while moving laterally.
-            Vector3 initialVelocity =
+            // Blend toward that lane with the same bounded impulse used by
+            // measured dribble touches instead of overwriting live momentum.
+            Vector3 desiredVelocity =
                 carrier.CurrentVelocity * 0.88f + movementDirection * 0.24f;
-            ballBody.linearVelocity = Vector3.ClampMagnitude(initialVelocity, 8.0f);
+            desiredVelocity = Vector3.ClampMagnitude(desiredVelocity, 8.0f);
+            Vector3 velocityCorrection = Vector3.ClampMagnitude(
+                desiredVelocity - ballBody.linearVelocity, 4.5f);
+            ballBody.AddForceAtPosition(
+                velocityCorrection * ballBody.mass,
+                ballBody.position - Vector3.up * (BallRadius * 0.5f),
+                ForceMode.Impulse);
             ApplyRollingSpin(ballBody.linearVelocity, 0.62f);
             ballDribbleTouchPending = false;
             carrier.CancelDribbleTouch();
@@ -6614,7 +6636,13 @@ namespace TacticForge.Unity3D
             if (carrier.IsDribbleTouchActive || Time.time < nextBallTouchTime)
                 return;
 
-            if (ballToTouchDistance > Mathf.Lerp(0.86f, 0.70f, tightControl))
+            // Outside the ideal touch pocket but still inside the wider
+            // control envelope, the next swing-foot touch pushes the ball
+            // back into the run lane (boot reach is re-checked by
+            // TrySelectDribbleFoot/BeginDribbleTouch). Abandoning it here
+            // left a lagging ball behind a sprinting carrier.
+            if (ballToTouchDistance > Mathf.Lerp(0.86f, 0.70f, tightControl) &&
+                ballToTouchDistance > maximumControlDistance)
             {
                 nextBallTouchTime = Time.time + 0.045f;
                 return;
@@ -7190,9 +7218,16 @@ namespace TacticForge.Unity3D
             contactOffset = Vector3.ClampMagnitude(
                 contactOffset, BallRadius * 0.88f);
 
+            // A fast ball arriving at a poorly-set receiver must not be
+            // silently glued to his boot: shrink the correction under speed
+            // stress so it deflects instead of instantly adopting the target
+            // velocity, and reject control below when the bounce is wild.
+            float bounceStress = speedStress * (1f - quality);
+            float correctionLimit =
+                Mathf.Lerp(5.5f, 18f, quality) * (1f - 0.55f * bounceStress);
             Vector3 velocityCorrection = Vector3.ClampMagnitude(
                 targetVelocity - ballBody.linearVelocity,
-                Mathf.Lerp(5.5f, 18f, quality));
+                correctionLimit);
             Vector3 impulse = velocityCorrection * ballBody.mass;
             ballBody.AddForceAtPosition(
                 impulse, ball.position + contactOffset, ForceMode.Impulse);
@@ -7220,6 +7255,19 @@ namespace TacticForge.Unity3D
                 // touch so the next live dribble naturally prefers the opposite boot.
                 receiver.RegisterSuccessfulDribbleTouch(touchFoot);
                 nextBallTouchTime = Time.time + 0.12f;
+            }
+            if (relativeIncomingSpeed > 10.5f && quality < 0.45f)
+            {
+                // Too hot, too poorly cushioned: the partial impulse above
+                // deflects the ball and the cushion animation still plays,
+                // but possession is not granted — it stays live for a contest.
+                ballCarrierDribbleActive = false;
+                Debug.Log(
+                    "[TF3D][FIRST-TOUCH] Fast ball bounced off #" +
+                    receiver.ShirtNumber + " (quality=" +
+                    (quality * 100f).ToString("0") + ", relative speed=" +
+                    relativeIncomingSpeed.ToString("0.0") + "m/s); no control granted.");
+                return false;
             }
             Debug.Log("[TF3D][FIRST-TOUCH] Player #" + receiver.ShirtNumber +
                 ", surface=" + receiveSurface +
@@ -8504,11 +8552,12 @@ namespace TacticForge.Unity3D
                 4f, 8f, receiver.AccelerationRating / 100f);
             float maximumSpeed = receiver.MovementSpeed *
                 Mathf.Lerp(0.76f, 1f, receiver.StaminaCondition);
-            // Ordinary passes lead only into the receiver's next step. A through
-            // ball gets a larger lane lead; applying that same velocity lead to a
-            // short pass was sending the ball several metres beyond a teammate.
+            // Ordinary passes lead the receiver into his running lane (the
+            // velocity lead is still clamped far below a through ball's), so
+            // a moving teammate meets the ball on the move instead of
+            // receiving it standing at his starting point.
             float maximumLead = action == PrototypeFootballAction.ThroughPass
-                ? 3.2f : 0.72f;
+                ? 3.2f : 1.80f;
             float tacticalLeadWeight = action == PrototypeFootballAction.ThroughPass
                 ? 0.24f : 0.08f;
 
@@ -10065,6 +10114,23 @@ namespace TacticForge.Unity3D
             {
                 challenger.CancelChallengeAction();
                 challengeResolutionInProgress = false;
+                yield break;
+            }
+
+            // A shoulder/body duel on the far side of the carrier cannot
+            // move a ball it never reaches: without boot contact the ball
+            // must genuinely be beside the challenger before it is dislodged.
+            if (!bootContact &&
+                FlatDistance(ball.position, challenger.transform.position) > 1.05f)
+            {
+                challenger.CancelChallengeAction();
+                challengeResolutionInProgress = false;
+                nextPassTime = Time.time + 0.18f;
+                lastActionLabel = "DUEL — BALL OUT OF REACH, CARRIER RETAINS";
+                Debug.Log("[TF3D][DUEL] Body duel without ball proximity; " +
+                    "ball-to-defender=" + FlatDistance(
+                        ball.position, challenger.transform.position)
+                        .ToString("0.00") + "m; possession retained.");
                 yield break;
             }
 
@@ -11789,17 +11855,33 @@ namespace TacticForge.Unity3D
                 BuildDecisionPlayer(nearestHome), predictedLanding);
             float awayArrival = EstimateDecisionArrivalTime(
                 BuildDecisionPlayer(nearestAway), predictedLanding);
-            PrototypeFootballerAgent winner = homeArrival <= awayArrival
-                ? nearestHome : nearestAway;
 
-            // A player must actually reach the ball before the possession changes.
-            // High balls remain loose until they drop into controllable height.
-            float winnerDistance = BallControlDistance(winner, ball.position);
+            // A player must actually reach the ball before the possession
+            // changes, and the player granted control is the one genuinely
+            // closest to the live ball — not merely the estimated fastest
+            // arrival at the predicted landing point. Arrival only breaks
+            // a near-exact distance tie. High balls remain loose until they
+            // drop into controllable height.
+            float homeDistance = BallControlDistance(nearestHome, ball.position);
+            float awayDistance = BallControlDistance(nearestAway, ball.position);
             float controlRadius = ball.position.y <= 0.34f
                 ? GroundBallControlContactTolerance
                 : AerialBallControlContactTolerance;
-            if (winnerDistance > controlRadius || ball.position.y > 2.10f)
+            bool homeCanControl = homeDistance <= controlRadius;
+            bool awayCanControl = awayDistance <= controlRadius;
+            if ((!homeCanControl && !awayCanControl) || ball.position.y > 2.10f)
                 return;
+            PrototypeFootballerAgent winner;
+            if (homeCanControl && awayCanControl)
+            {
+                winner = Mathf.Abs(homeDistance - awayDistance) > 0.08f
+                    ? (homeDistance < awayDistance ? nearestHome : nearestAway)
+                    : (homeArrival <= awayArrival ? nearestHome : nearestAway);
+            }
+            else
+            {
+                winner = homeCanControl ? nearestHome : nearestAway;
+            }
 
             if (CheckOffsideInterference(winner, ball.position))
                 return;
@@ -11963,6 +12045,15 @@ namespace TacticForge.Unity3D
 
             shooter.SetTarget(shooter.transform.position);
             shooter.PrepareForKick(target - shooter.transform.position);
+            // The strike pocket rotates with the shooter's facing: recompute
+            // it after the turn toward goal so the backswing aims at the ball
+            // beside the planted foot, not at the pre-turn anchor. A volley
+            // keeps its live ball position instead of a ground pocket.
+            if (!volleyOpportunity)
+            {
+                initialBallPosition = BallPositionFor(shooter);
+                SetBallPosition(initialBallPosition);
+            }
             shotFoot = shooter.SelectKickFoot(initialBallPosition, shotStyle);
             shotFootQuality = shotFoot == shooter.PreferredFoot
                 ? 1f : Mathf.Clamp01(shooter.WeakFootQuality / 100f);
