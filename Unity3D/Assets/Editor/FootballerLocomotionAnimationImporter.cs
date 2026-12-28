@@ -25,7 +25,7 @@ namespace TacticForge.Unity3D.Editor
         private sealed class ClipCandidate
         {
             public AnimationClip Clip;
-            public string SearchName;
+            public string FileName;
         }
 
         public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
@@ -118,7 +118,7 @@ namespace TacticForge.Unity3D.Editor
                     clips.Add(new ClipCandidate
                     {
                         Clip = clip,
-                        SearchName = (fileName + " " + clip.name).ToLowerInvariant()
+                        FileName = fileName
                     });
                 }
 
@@ -128,24 +128,32 @@ namespace TacticForge.Unity3D.Editor
                     "; sourceAvatar=" + sourceAvatar.name + ".");
             }
 
-            AnimationClip idle = FindClip(clips, "idle") ?? FindClip(clips, "stand");
-            AnimationClip walk = FindClip(clips, "walk");
-            AnimationClip sprint = FindClip(clips, "sprint") ?? FindClip(clips, "fast run");
-            AnimationClip run = FindClip(clips, "run", "sprint") ??
-                FindClip(clips, "jog") ?? sprint;
+            // Exact clip names only. Substring matching previously selected
+            // stylized poses (Idle_arms_folded_waiting, Walk_carrying) because
+            // FirstOrDefault follows FindAssets order, not intent. A missing
+            // required clip must fail the build instead of silently shipping
+            // the wrong pose (BuildAndroid exits 1 on this exception).
+            AnimationClip idle = FindExactClip(clips, "Idle_relaxed");
+            AnimationClip walk = FindExactClip(clips, "Walk_forwards");
+            AnimationClip run = FindExactClip(clips, "Run_jog_forwards");
+            AnimationClip sprint = FindExactClip(clips, "Run_sprint");
 
-            if (idle == null || run == null)
+            if (idle == null || walk == null || run == null || sprint == null)
             {
+                string[] missing = new[]
+                {
+                    idle == null ? "Idle_relaxed" : null,
+                    walk == null ? "Walk_forwards" : null,
+                    run == null ? "Run_jog_forwards" : null,
+                    sprint == null ? "Run_sprint" : null
+                }.Where(name => name != null).ToArray();
                 string discovered = string.Join(", ",
-                    clips.Select(candidate => candidate.SearchName).Distinct().Take(30).ToArray());
+                    clips.Select(candidate => candidate.Clip.name).Distinct().Take(40).ToArray());
                 throw new InvalidOperationException(
-                    "CC0 locomotion pack must contain Idle and Run clips. Discovered: " + discovered);
+                    "CC0 locomotion pack is missing required exact clips: " +
+                    string.Join(", ", missing) +
+                    ". Refusing to substitute stylized poses. Discovered clips: " + discovered);
             }
-
-            if (walk == null)
-                walk = run;
-            if (sprint == null)
-                sprint = run;
 
             Directory.CreateDirectory("Assets/Resources/TF3D");
             if (File.Exists(ControllerPath))
@@ -188,13 +196,14 @@ namespace TacticForge.Unity3D.Editor
             return controller;
         }
 
-        private static AnimationClip FindClip(
-            List<ClipCandidate> clips, string token, string excludedToken = null)
+        private static AnimationClip FindExactClip(
+            List<ClipCandidate> clips, string exactName)
         {
             ClipCandidate match = clips.FirstOrDefault(candidate =>
-                candidate.SearchName.Contains(token) &&
-                (string.IsNullOrEmpty(excludedToken) ||
-                 !candidate.SearchName.Contains(excludedToken)));
+                string.Equals(candidate.Clip.name, exactName,
+                    StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(candidate.FileName, exactName,
+                    StringComparison.OrdinalIgnoreCase));
             return match != null ? match.Clip : null;
         }
     }
