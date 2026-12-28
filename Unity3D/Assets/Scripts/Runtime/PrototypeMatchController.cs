@@ -3510,22 +3510,6 @@ namespace TacticForge.Unity3D
             ApplyRiggedFootballerKitTint(
                 model.transform, isHome, shirtMaterial, shirtNumber);
 
-            // Match the imported Humanoid to the club-specific kit details already
-            // used by the anatomical team models. The detail pivot sits at the
-            // pelvis height expected by the shared collar/crest/number mesh builders.
-            Transform kitDetailPivot = new GameObject(
-                "Imported Football Kit Detail Pivot").transform;
-            kitDetailPivot.SetParent(model.transform, false);
-            kitDetailPivot.localPosition = new Vector3(0f, 0.82f, 0f);
-            kitDetailPivot.localRotation = Quaternion.identity;
-            kitDetailPivot.localScale = Vector3.one;
-            Material numberMaterial = isHome
-                ? jerseyNumberHomeMaterial : jerseyNumberAwayMaterial;
-            BuildFootballerKitDetails(
-                kitDetailPivot,
-                isHome ? homeMaterial : awayMaterial,
-                isHome, shirtNumber, numberMaterial);
-
             agent.ConfigureHybridLocomotion(animator);
 
             Debug.Log("[TF3D][MODEL] Imported Humanoid prototype assembled: " +
@@ -13096,6 +13080,16 @@ namespace TacticForge.Unity3D
         private Vector3 bodyLeanRestLocalPosition;
         private Quaternion bodyLeanRestLocalRotation = Quaternion.identity;
         private bool bodyLeanRestPoseCaptured;
+        // Hybrid locomotion: the Animator owns the actual UpperChest bone
+        // (child of the motion-pivot wrapper). Cache its animated pose once
+        // per frame so body lean is added on top of it instead of replacing
+        // it with the captured bind/rest pose, and repeated SetBodyLean calls
+        // within a frame do not compound.
+        private Transform bodyLeanAnimatedBone;
+        private Vector3 bodyLeanAnimatedLocalPosition;
+        private Quaternion bodyLeanAnimatedLocalRotation = Quaternion.identity;
+        private int bodyLeanAnimatedPoseFrame = -1;
+        private Quaternion bodyLeanHybridLegacyRotation = Quaternion.identity;
         private Transform visualRoot;
         private Animator locomotionAnimator;
         private Transform mobileAnimationLodBall;
@@ -14663,11 +14657,44 @@ namespace TacticForge.Unity3D
             bodyLeanRestPoseCaptured = true;
         }
 
+        private Transform ResolveBodyLeanAnimatedBone()
+        {
+            if (bodyLeanAnimatedBone != null) return bodyLeanAnimatedBone;
+            if (locomotionAnimator == null) return null;
+            Transform upperChest =
+                locomotionAnimator.GetBoneTransform(HumanBodyBones.UpperChest);
+            if (upperChest == null)
+                upperChest = locomotionAnimator.GetBoneTransform(HumanBodyBones.Chest);
+            if (upperChest == null)
+                upperChest = locomotionAnimator.GetBoneTransform(HumanBodyBones.Spine);
+            bodyLeanAnimatedBone = upperChest;
+            return bodyLeanAnimatedBone;
+        }
+
+        private bool CacheBodyLeanAnimatedPose()
+        {
+            if (bodyLeanAnimatedPoseFrame == Time.frameCount)
+                return bodyLeanAnimatedBone != null;
+            Transform animatedBone = ResolveBodyLeanAnimatedBone();
+            if (animatedBone == null) return false;
+            bodyLeanAnimatedLocalPosition = animatedBone.localPosition;
+            bodyLeanAnimatedLocalRotation = animatedBone.localRotation;
+            bodyLeanAnimatedPoseFrame = Time.frameCount;
+            return true;
+        }
+
         private void SetBodyLeanLocalPosition(Vector3 legacyPosition)
         {
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
+            if (hybridLocomotionEnabled && CacheBodyLeanAnimatedPose())
+            {
+                bodyLeanAnimatedBone.localPosition =
+                    bodyLeanAnimatedLocalPosition +
+                    (legacyPosition - legacyRestPosition);
+                return;
+            }
             bodyLeanPivot.localPosition = bodyLeanRestLocalPosition +
                 (legacyPosition - legacyRestPosition);
         }
@@ -14676,6 +14703,13 @@ namespace TacticForge.Unity3D
         {
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
+            if (hybridLocomotionEnabled && CacheBodyLeanAnimatedPose())
+            {
+                bodyLeanHybridLegacyRotation = legacyRotation;
+                bodyLeanAnimatedBone.localRotation =
+                    bodyLeanAnimatedLocalRotation * legacyRotation;
+                return;
+            }
             bodyLeanPivot.localRotation = bodyLeanRestLocalRotation * legacyRotation;
         }
 
@@ -16815,6 +16849,10 @@ namespace TacticForge.Unity3D
             if (deltaTime <= 0f)
                 return;
 
+            // Recache the Animator pose after Mecanim evaluation so hybrid
+            // body lean is layered on this frame's animated UpperChest pose.
+            bodyLeanAnimatedPoseFrame = -1;
+
             if (physicsBody != null)
             {
                 Vector3 bodyVelocity = physicsBody.linearVelocity;
@@ -17309,7 +17347,10 @@ namespace TacticForge.Unity3D
                 Quaternion leanTarget = Quaternion.Euler(
                     bodyPitch, bodyYaw + idleSway * 0.22f, bodyRoll + idleSway);
                 SetBodyLeanLocalRotation(Quaternion.Slerp(
-                    bodyLeanPivot.localRotation, leanTarget, 1f - Mathf.Exp(-8f * deltaTime)));
+                    hybridLocomotionEnabled
+                        ? bodyLeanHybridLegacyRotation
+                        : bodyLeanPivot.localRotation,
+                    leanTarget, 1f - Mathf.Exp(-8f * deltaTime)));
                 float leftSupportLoad = leftFootPlanted &&
                     leftPhase < gaitStanceFraction
                         ? 1f - 0.52f * leftToeOffPush : 0f;

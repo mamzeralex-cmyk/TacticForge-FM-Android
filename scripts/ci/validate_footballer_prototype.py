@@ -69,15 +69,25 @@ require("ConfigureHumanoidLimbAnimation(" in source and
         "Humanoid bones are connected through the existing match motion pivots")
 require("SetBodyLeanLocalPosition(" in source and
         "SetBodyLeanLocalRotation(" in source and
-        "bodyLeanRestLocalPosition" in source,
-        "existing torso animation uses the imported chest bone's rest pose")
+        "bodyLeanRestLocalPosition" in source and
+        "hybridLocomotionEnabled && CacheBodyLeanAnimatedPose()" in source and
+        "bodyLeanAnimatedLocalRotation * legacyRotation" in source and
+        "bodyLeanAnimatedPoseFrame == Time.frameCount" in source,
+        "procedural torso animation keeps the rest pose while hybrid locomotion layers lean on the cached per-frame Animator UpperChest pose")
 require("BuildImportedFootballerSockAndBoot(" in source and
         "ApplyRiggedFootballerKitTint(" in source,
         "the imported prototype receives football socks, boots and team-kit tint")
-require("Imported Football Kit Detail Pivot" in source and
-        "BuildFootballerKitDetails(" in source and
+rigged_footballer = source.split(
+    "private void BuildRiggedFootballerPrototype(", 1
+)[1].split("private Transform RequireHumanoidBone(", 1)[0]
+require("Imported Football Kit Detail Pivot" not in rigged_footballer and
+        "BuildFootballerKitDetails(" not in rigged_footballer and
+        "BuildImportedFootballerSockAndBoot(" in rigged_footballer and
+        "ApplyRiggedFootballerKitTint(" in rigged_footballer,
+        "the imported Humanoid keeps kit tint, socks and boots without the removed kit-detail pivot/meshes")
+require("BuildFootballerKitDetails(" in source and
         "jerseyNumberHomeMaterial : jerseyNumberAwayMaterial" in source,
-        "the imported Humanoid receives collar, sleeve cuffs, crest, kit piping and front/back/shorts numbers")
+        "the procedural anatomical footballer retains collar, sleeve cuffs, crest and numbers")
 require("ModelImporterAnimationType.Human" in importer and
         "ModelImporterAvatarSetup.CreateFromThisModel" in importer and
         "optimizeGameObjects = false" in importer,
