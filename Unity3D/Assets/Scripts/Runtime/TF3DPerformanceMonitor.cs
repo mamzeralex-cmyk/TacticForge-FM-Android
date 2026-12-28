@@ -96,7 +96,7 @@ namespace TacticForge.Unity3D
             if (buildCommitShort.Length == 0)
                 buildCommitShort = "nogit";
             diagnosticContent = new GUIContent(
-                BuildDiagnosticText("--", -1f, -1f, -1f, -1f));
+                "build " + buildCommitShort + " | --");
         }
 
         private static ProfilerRecorder StartRecorder(
@@ -268,45 +268,36 @@ namespace TacticForge.Unity3D
 
         // Pose diagnostic line shown directly under the FPS chip in every
         // build (editor and player alike, never editor-gated): running commit,
-        // current locomotion clip for the ball owner and live elbow/knee
-        // interior angles (180 = straight joint). Display only; the values are
-        // read from animated bones and never feed back into gameplay or pose.
-        public void SetPoseDiagnostic(float moveSpeed01, float elbowLeft,
-            float elbowRight, float kneeLeft, float kneeRight)
+        // dominant blend clip of the ball owner, and elbow/knee/spine/shoulder
+        // angles as current(source-clip) — the source values are sampled from
+        // the pure Animator pose before post-animation writes, so toggling
+        // POST-ANIM off makes both sides converge. Interior joint angles in
+        // degrees (180 = straight). Display only; never feeds back into pose.
+        public void SetPoseDiagnostic(PrototypeFootballerAgent.PoseDiagnosticData data)
         {
             if (diagnosticContent == null)
                 return;
-            diagnosticContent.text = BuildDiagnosticText(
-                ClipLabelForSpeed(moveSpeed01),
-                elbowLeft, elbowRight, kneeLeft, kneeRight);
-        }
-
-        private string BuildDiagnosticText(string clipLabel, float elbowLeft,
-            float elbowRight, float kneeLeft, float kneeRight)
-        {
-            return "build " + buildCommitShort + " | " + clipLabel +
-                " | elb " + FormatDiagnosticAngle(elbowLeft) + "/" +
-                FormatDiagnosticAngle(elbowRight) +
-                " kn " + FormatDiagnosticAngle(kneeLeft) + "/" +
-                FormatDiagnosticAngle(kneeRight);
+            diagnosticContent.text =
+                "build " + buildCommitShort + " | " + (data.Clip ?? "--") +
+                " | e" + FormatDiagnosticAngle(data.ElbowLeft) + "/" +
+                FormatDiagnosticAngle(data.ElbowRight) +
+                "(" + FormatDiagnosticAngle(data.SourceElbowLeft) + "/" +
+                FormatDiagnosticAngle(data.SourceElbowRight) + ")" +
+                " k" + FormatDiagnosticAngle(data.KneeLeft) + "/" +
+                FormatDiagnosticAngle(data.KneeRight) +
+                "(" + FormatDiagnosticAngle(data.SourceKneeLeft) + "/" +
+                FormatDiagnosticAngle(data.SourceKneeRight) + ")" +
+                " L" + FormatDiagnosticAngle(data.SpineLean) +
+                "(" + FormatDiagnosticAngle(data.SourceSpineLean) + ")" +
+                " A" + FormatDiagnosticAngle(data.AbductionLeft) + "/" +
+                FormatDiagnosticAngle(data.AbductionRight) +
+                "(" + FormatDiagnosticAngle(data.SourceAbductionLeft) + "/" +
+                FormatDiagnosticAngle(data.SourceAbductionRight) + ")";
         }
 
         private static string FormatDiagnosticAngle(float degrees)
         {
             return degrees >= 0f ? Mathf.RoundToInt(degrees).ToString() : "--";
-        }
-
-        // Midpoint bands of the importer blend thresholds
-        // (Idle 0.00 / Walk 0.22 / Run 0.62 / Sprint 1.00).
-        private static string ClipLabelForSpeed(float moveSpeed01)
-        {
-            if (moveSpeed01 < 0.11f)
-                return "Idle_relaxed";
-            if (moveSpeed01 < 0.42f)
-                return "Walk_forwards";
-            if (moveSpeed01 < 0.81f)
-                return "Run_jog_forwards";
-            return "Run_sprint";
         }
 
         public void DrawHudOverlay()
@@ -334,7 +325,7 @@ namespace TacticForge.Unity3D
             // never be clipped by the performance plaque rect above.
             if (diagnosticContent != null)
             {
-                float diagnosticWidth = Mathf.Clamp(Screen.width * 0.34f, 250f, 430f);
+                float diagnosticWidth = Mathf.Clamp(Screen.width * 0.30f, 320f, 680f);
                 GUI.Label(
                     new Rect((Screen.width - diagnosticWidth) * 0.5f, 56f,
                         diagnosticWidth, 22f),

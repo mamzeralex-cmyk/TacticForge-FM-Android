@@ -394,6 +394,7 @@ namespace TacticForge.Unity3D
         private string startupError;
         private TF3DPerformanceMonitor performanceMonitor;
         private float nextPoseDiagnosticTime;
+        private bool matchPaused;
         private float nextPlayerVisibilityCheck;
         private float nextFarPlayerVisualScaleUpdate;
         private int lastPlayerVisibilityCount = -1;
@@ -6201,6 +6202,15 @@ namespace TacticForge.Unity3D
         // animated bones and never alters animation, pose or physics. The
         // commit text is loaded by the monitor from Resources/TF3D/BuildInfo,
         // which the builder stamps at build time.
+        private void SetMatchPaused(bool paused)
+        {
+            matchPaused = paused;
+            if (paused)
+                Time.timeScale = 0f;
+            else
+                SetMatchSpeed(selectedMatchSpeedIndex);
+        }
+
         private void UpdatePoseDiagnosticOverlay()
         {
             if (performanceMonitor == null ||
@@ -6216,17 +6226,9 @@ namespace TacticForge.Unity3D
             if (target == null)
                 return;
 
-            float moveSpeed;
-            float elbowLeft;
-            float elbowRight;
-            float kneeLeft;
-            float kneeRight;
-            if (target.TryGetLocomotionDiagnostic(out moveSpeed,
-                    out elbowLeft, out elbowRight, out kneeLeft, out kneeRight))
-            {
-                performanceMonitor.SetPoseDiagnostic(moveSpeed,
-                    elbowLeft, elbowRight, kneeLeft, kneeRight);
-            }
+            PrototypeFootballerAgent.PoseDiagnosticData diagnostic;
+            if (target.TryGetPoseDiagnostic(out diagnostic))
+                performanceMonitor.SetPoseDiagnostic(diagnostic);
         }
 
         private void OnGUI()
@@ -6327,6 +6329,42 @@ namespace TacticForge.Unity3D
                 if (GUI.Button(speedButtonRect, MatchSpeedLabels[i], speedStyle))
                     SetMatchSpeed(i);
             }
+
+            // Pose inspection toggles. Defaults (all ON, not paused) reproduce
+            // the stock build exactly; POST-ANIM OFF leaves the pure Animator
+            // pose. Inspection only - not a gameplay feature.
+            float diagButtonWidth = Mathf.Clamp(Screen.width * 0.11f, 130f, 190f);
+            float diagButtonHeight = 46f;
+            float diagButtonLeft = left;
+            float diagButtonTop = top + panelHeight + 10f;
+            if (GUI.Button(new Rect(diagButtonLeft, diagButtonTop,
+                    diagButtonWidth, diagButtonHeight),
+                    "LEG IK: " + (PrototypeFootballerAgent.LegIkEnabled ? "ON" : "OFF"),
+                    PrototypeFootballerAgent.LegIkEnabled
+                        ? hudSpeedSelectedButtonStyle : hudSpeedButtonStyle))
+                PrototypeFootballerAgent.LegIkEnabled = !PrototypeFootballerAgent.LegIkEnabled;
+            diagButtonTop += diagButtonHeight + 6f;
+            if (GUI.Button(new Rect(diagButtonLeft, diagButtonTop,
+                    diagButtonWidth, diagButtonHeight),
+                    "BODY LEAN: " + (PrototypeFootballerAgent.BodyLeanEnabled ? "ON" : "OFF"),
+                    PrototypeFootballerAgent.BodyLeanEnabled
+                        ? hudSpeedSelectedButtonStyle : hudSpeedButtonStyle))
+                PrototypeFootballerAgent.BodyLeanEnabled = !PrototypeFootballerAgent.BodyLeanEnabled;
+            diagButtonTop += diagButtonHeight + 6f;
+            if (GUI.Button(new Rect(diagButtonLeft, diagButtonTop,
+                    diagButtonWidth, diagButtonHeight),
+                    "POST-ANIM: " + (PrototypeFootballerAgent.PostAnimatorEnabled ? "ON" : "OFF"),
+                    PrototypeFootballerAgent.PostAnimatorEnabled
+                        ? hudSpeedSelectedButtonStyle : hudSpeedButtonStyle))
+                PrototypeFootballerAgent.PostAnimatorEnabled = !PrototypeFootballerAgent.PostAnimatorEnabled;
+            diagButtonTop += diagButtonHeight + 6f;
+            if (GUI.Button(new Rect(diagButtonLeft, diagButtonTop,
+                    diagButtonWidth, diagButtonHeight),
+                    matchPaused ? "RESUME" : "PAUSE",
+                    matchPaused ? hudSpeedSelectedButtonStyle : hudSpeedButtonStyle))
+                SetMatchPaused(!matchPaused);
+            if (matchPaused && Time.timeScale != 0f)
+                Time.timeScale = 0f;
 
             float barWidth = Screen.width * 0.34f;
             float barHeight = Screen.height * 0.052f;
@@ -13220,6 +13258,24 @@ namespace TacticForge.Unity3D
         private Quaternion bodyLeanHybridLegacyRotation = Quaternion.identity;
         private Transform visualRoot;
         private Animator locomotionAnimator;
+
+        // On-phone pose inspection switches, flipped by the HUD toggle buttons
+        // in PrototypeMatchController.OnGUI. Defaults reproduce stock behavior
+        // exactly; POST-ANIM off leaves the pure Animator pose for inspection.
+        public static bool LegIkEnabled = true;
+        public static bool BodyLeanEnabled = true;
+        public static bool PostAnimatorEnabled = true;
+
+        // Pure-Animator joint angles sampled right after Mecanim evaluation,
+        // before this frame's post-animation writes (diagnostic comparison).
+        private float nextSourcePoseSampleTime;
+        private float sourceElbowLeft = -1f;
+        private float sourceElbowRight = -1f;
+        private float sourceKneeLeft = -1f;
+        private float sourceKneeRight = -1f;
+        private float sourceSpineLean = -1f;
+        private float sourceAbductionLeft = -1f;
+        private float sourceAbductionRight = -1f;
         private Transform mobileAnimationLodBall;
         private bool reducedMobileAnimationActive;
         private bool hybridLocomotionEnabled;
@@ -14622,19 +14678,82 @@ namespace TacticForge.Unity3D
             CaptureNeutralFootPose();
         }
 
-        // Read-only pose diagnostic for the on-screen HUD line. Reports the
-        // locomotion Animator speed parameter and current elbow/knee interior
-        // angles (180 = straight joint) sampled from animated bones, without
-        // writing any animation state. Missing bones report -1 (shown "--").
-        public bool TryGetLocomotionDiagnostic(out float moveSpeed,
-            out float elbowLeft, out float elbowRight,
-            out float kneeLeft, out float kneeRight)
+        // Snapshot for the on-screen diagnostic line: dominant blend clip,
+        // current joint angles, and the same angles sampled from the pure
+        // Animator pose (before this frame's post-animation writes).
+        // Angles are interior joint angles in degrees (180 = straight joint);
+        // spine lean is hips-to-chest tilt from vertical; shoulder abduction
+        // is the angle between the upper arm and the shoulder-to-hips line.
+        // Missing bones report -1 (shown "--"). Read-only: never writes pose.
+        public struct PoseDiagnosticData
         {
-            moveSpeed = 0f;
-            elbowLeft = elbowRight = kneeLeft = kneeRight = -1f;
+            public string Clip;
+            public float ElbowLeft;
+            public float ElbowRight;
+            public float KneeLeft;
+            public float KneeRight;
+            public float SpineLean;
+            public float AbductionLeft;
+            public float AbductionRight;
+            public float SourceElbowLeft;
+            public float SourceElbowRight;
+            public float SourceKneeLeft;
+            public float SourceKneeRight;
+            public float SourceSpineLean;
+            public float SourceAbductionLeft;
+            public float SourceAbductionRight;
+        }
+
+        public bool TryGetPoseDiagnostic(out PoseDiagnosticData data)
+        {
+            data = default(PoseDiagnosticData);
+            data.Clip = "--";
+            data.ElbowLeft = data.ElbowRight = -1f;
+            data.KneeLeft = data.KneeRight = -1f;
+            data.SpineLean = data.AbductionLeft = data.AbductionRight = -1f;
+            data.SourceElbowLeft = sourceElbowLeft;
+            data.SourceElbowRight = sourceElbowRight;
+            data.SourceKneeLeft = sourceKneeLeft;
+            data.SourceKneeRight = sourceKneeRight;
+            data.SourceSpineLean = sourceSpineLean;
+            data.SourceAbductionLeft = sourceAbductionLeft;
+            data.SourceAbductionRight = sourceAbductionRight;
             if (locomotionAnimator == null)
                 return false;
-            moveSpeed = locomotionAnimator.GetFloat(MoveSpeedParameter);
+
+            AnimatorClipInfo[] clipInfos =
+                locomotionAnimator.GetCurrentAnimatorClipInfo(0);
+            float bestWeight = -1f;
+            for (int i = 0; i < clipInfos.Length; i++)
+            {
+                if (clipInfos[i].weight > bestWeight && clipInfos[i].clip != null)
+                {
+                    bestWeight = clipInfos[i].weight;
+                    data.Clip = clipInfos[i].clip.name;
+                }
+            }
+
+            SamplePoseMetrics(out data.ElbowLeft, out data.ElbowRight,
+                out data.KneeLeft, out data.KneeRight, out data.SpineLean,
+                out data.AbductionLeft, out data.AbductionRight);
+            return true;
+        }
+
+        private void SampleSourcePoseDiagnostic()
+        {
+            if (locomotionAnimator == null ||
+                Time.unscaledTime < nextSourcePoseSampleTime)
+                return;
+            nextSourcePoseSampleTime = Time.unscaledTime + 1f;
+            SamplePoseMetrics(out sourceElbowLeft, out sourceElbowRight,
+                out sourceKneeLeft, out sourceKneeRight, out sourceSpineLean,
+                out sourceAbductionLeft, out sourceAbductionRight);
+        }
+
+        private void SamplePoseMetrics(out float elbowLeft, out float elbowRight,
+            out float kneeLeft, out float kneeRight, out float spineLean,
+            out float abductionLeft, out float abductionRight)
+        {
             elbowLeft = JointInteriorAngle(HumanBodyBones.LeftUpperArm,
                 HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             elbowRight = JointInteriorAngle(HumanBodyBones.RightUpperArm,
@@ -14643,7 +14762,9 @@ namespace TacticForge.Unity3D
                 HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
             kneeRight = JointInteriorAngle(HumanBodyBones.RightUpperLeg,
                 HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
-            return true;
+            spineLean = SpineLeanAngle();
+            abductionLeft = ShoulderAbductionAngle(true);
+            abductionRight = ShoulderAbductionAngle(false);
         }
 
         private float JointInteriorAngle(HumanBodyBones proximalBone,
@@ -14656,6 +14777,33 @@ namespace TacticForge.Unity3D
                 return -1f;
             return Vector3.Angle(proximal.position - joint.position,
                 distal.position - joint.position);
+        }
+
+        private float SpineLeanAngle()
+        {
+            Transform hips = locomotionAnimator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform chest = bodyLeanAnimatedBone;
+            if (chest == null)
+                chest = locomotionAnimator.GetBoneTransform(HumanBodyBones.UpperChest);
+            if (hips == null || chest == null)
+                return -1f;
+            Vector3 spine = chest.position - hips.position;
+            return spine.sqrMagnitude > 0.0001f
+                ? Vector3.Angle(Vector3.up, spine)
+                : -1f;
+        }
+
+        private float ShoulderAbductionAngle(bool leftSide)
+        {
+            Transform shoulder = locomotionAnimator.GetBoneTransform(leftSide
+                ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            Transform elbow = locomotionAnimator.GetBoneTransform(leftSide
+                ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            Transform hips = locomotionAnimator.GetBoneTransform(HumanBodyBones.Hips);
+            if (shoulder == null || elbow == null || hips == null)
+                return -1f;
+            return Vector3.Angle(elbow.position - shoulder.position,
+                hips.position - shoulder.position);
         }
 
         public void ConfigureHybridLocomotion(Animator animator)
@@ -14849,6 +14997,9 @@ namespace TacticForge.Unity3D
 
         private void SetBodyLeanLocalPosition(Vector3 legacyPosition)
         {
+            // HUD pose-inspection switch: body lean off keeps the pure
+            // Animator torso (hybrid layering is transient per frame).
+            if (!BodyLeanEnabled || !PostAnimatorEnabled) return;
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
@@ -14865,6 +15016,7 @@ namespace TacticForge.Unity3D
 
         private void SetBodyLeanLocalRotation(Quaternion legacyRotation)
         {
+            if (!BodyLeanEnabled || !PostAnimatorEnabled) return;
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             if (hybridLocomotionEnabled && CacheBodyLeanAnimatedPose())
@@ -16512,6 +16664,10 @@ namespace TacticForge.Unity3D
         private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
             Vector3 targetLocal, float footPitch, float footRoll = 0f)
         {
+            // HUD pose-inspection switch: leg IK off leaves the pure Animator
+            // leg pose (defaults keep stock behavior).
+            if (!LegIkEnabled || !PostAnimatorEnabled)
+                return;
             if (visualRoot == null || hip == null || knee == null || ankle == null)
                 return;
 
@@ -17016,6 +17172,10 @@ namespace TacticForge.Unity3D
             // Recache the Animator pose after Mecanim evaluation so hybrid
             // body lean is layered on this frame's animated UpperChest pose.
             bodyLeanAnimatedPoseFrame = -1;
+
+            // Snapshot the pure Animator pose for the diagnostic comparison
+            // before any post-animation writes this frame (throttled to 1 Hz).
+            SampleSourcePoseDiagnostic();
 
             if (physicsBody != null)
             {

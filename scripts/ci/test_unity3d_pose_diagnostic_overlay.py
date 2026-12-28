@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Always-visible pose diagnostic HUD line (build commit, clip, joint angles).
+"""Always-visible pose diagnostic HUD line + on-phone inspection toggles.
 
 TF3DPerformanceMonitor draws the line as its own label directly under the FPS
-chip in every build: no editor-only gate may hide it from the player. The
-commit text comes from Resources/TF3D/BuildInfo.txt, stamped by
-UnityPrototypeBuilder at build time. Display is read-only: it samples animated
-bones and must never alter animation, pose, physics or simulation speed.
+chip in every build: no editor-only gate may hide it from the player. The line
+shows the running commit (Resources/TF3D/BuildInfo.txt stamped by the builder),
+the dominant blend clip, and current(source-clip) elbow/knee/spine/shoulder
+angles for the ball owner. HUD buttons toggle leg IK, body lean, all other
+post-Animator bone writes, and match pause. Defaults reproduce stock behavior;
+display/sampling is read-only and must never alter pose or simulation.
 """
 from pathlib import Path
 
@@ -27,36 +29,50 @@ builder = BUILDER.read_text(encoding="utf-8")
 
 require('Resources.Load<TextAsset>("TF3D/BuildInfo")' in monitor,
         "diagnostic line reads the builder-stamped commit from Resources/TF3D/BuildInfo")
-require("public void SetPoseDiagnostic(" in monitor,
-        "monitor exposes the pose diagnostic feed")
-for label in ("Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint"):
-    require('"' + label + '"' in monitor,
-            "diagnostic clip label present: " + label)
-require("moveSpeed01 < 0.11f" in monitor and
-        "moveSpeed01 < 0.42f" in monitor and
-        "moveSpeed01 < 0.81f" in monitor,
-        "clip label bands follow the importer blend thresholds 0.00/0.22/0.62/1.00")
+require("public void SetPoseDiagnostic(PrototypeFootballerAgent.PoseDiagnosticData" in monitor,
+        "monitor consumes the structured pose diagnostic snapshot")
+require("ClipLabelForSpeed" not in monitor,
+        "clip label comes from the Animator dominant weight, not speed-band mapping")
 draw = monitor[monitor.index("public void DrawHudOverlay()"):]
-require("diagnosticContent" in draw and "56f" in draw,
-        "diagnostic line is drawn as a separate label under the FPS chip, not clipped by its rect")
+require("diagnosticContent" in draw and "56f" in draw and "680f" in draw,
+        "diagnostic line is a separate wide label under the FPS chip, not clipped by its rect")
 require("UNITY_EDITOR" not in monitor and "UNITY_EDITOR" not in controller,
         "diagnostic overlay is never compiled out of player builds")
 
 require("WriteSceneBuildInfo();" in builder and
-        "rev-parse --short=7 HEAD" in builder and
-        "BuildInfo.txt" in builder,
-        "builder stamps the running commit into Resources/TF3D/BuildInfo.txt")
-require("Scene build-info write skipped" in builder,
-        "build-info stamping is best-effort and never fails the APK build")
+        "BuildInfo.txt" in builder and
+        "ReadHeadShortSha" in builder and
+        "packed-refs" in builder,
+        "builder stamps the running commit by parsing .git directly")
+require("rev-parse --short=7 HEAD" in builder,
+        "external git remains only as a fallback stamp source")
+require("scene build-info sha=" in builder and
+        "Scene build-info write skipped" in builder,
+        "stamp result is logged and stamping never fails the APK build")
 
-require("TryGetLocomotionDiagnostic" in controller and
-        "HumanBodyBones.LeftLowerArm" in controller and
+for toggle in ("LegIkEnabled", "BodyLeanEnabled", "PostAnimatorEnabled"):
+    require("public static bool " + toggle + " = true;" in controller,
+            "inspection toggle defaults to stock behavior: " + toggle)
+require("if (!LegIkEnabled || !PostAnimatorEnabled)" in controller,
+        "leg IK solver is gated by the IK and post-anim toggles")
+require(controller.count("if (!BodyLeanEnabled || !PostAnimatorEnabled)") >= 2,
+        "both body-lean setters are gated by the lean and post-anim toggles")
+require("SampleSourcePoseDiagnostic();" in controller,
+        "pure-Animator source angles are sampled before post-animation writes")
+require("GetCurrentAnimatorClipInfo" in controller and
+        "PoseDiagnosticData" in controller,
+        "agent reports dominant clip and structured current/source angles")
+require("HumanBodyBones.LeftLowerArm" in controller and
         "HumanBodyBones.RightLowerLeg" in controller,
-        "agent reports elbow/knee angles from animated bones read-only")
-require("UpdatePoseDiagnosticOverlay();" in controller and
-        "SetPoseDiagnostic(" in controller and
-        "nextPoseDiagnosticTime = Time.unscaledTime + 1f" in controller,
-        "match controller feeds the diagnostic line at HUD refresh cadence (1 Hz)")
+        "angles sampled from animated arm/leg bones read-only")
+for label in ('"LEG IK: "', '"BODY LEAN: "', '"POST-ANIM: "', '"PAUSE"', '"RESUME"'):
+    require(label in controller,
+            "large HUD inspection button present: " + label)
+require("SetMatchPaused(!matchPaused)" in controller and
+        "matchPaused && Time.timeScale != 0f" in controller,
+        "pause toggle freezes the match and survives speed-button presses")
+require("TryGetLocomotionDiagnostic" not in controller,
+        "superseded speed-based diagnostic feed removed")
 require("locomotionAnimator.SetFloat" in controller,
         "existing locomotion driving untouched by diagnostics")
 require("GetBoneTransform" in controller and

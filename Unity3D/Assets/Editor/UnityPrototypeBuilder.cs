@@ -113,14 +113,112 @@ namespace TacticForge.Unity3D.Editor
 
         // Stamps the short commit being built into Resources/TF3D/BuildInfo.txt
         // so the always-visible on-phone pose diagnostic line can show which
-        // build is running. Best-effort only: a missing git binary or detached
-        // checkout must never fail the APK build.
+        // build is running. Best-effort only: diagnostics must never fail the
+        // APK build. The .git directory is parsed directly first (the CI editor
+        // process may run as a user that git refuses, or git may be absent);
+        // an external git process is only a fallback.
         private static void WriteSceneBuildInfo()
         {
             try
             {
                 string projectRoot = Path.GetDirectoryName(Application.dataPath);
-                string sha = "nogit";
+                string sha = ReadHeadShortSha(projectRoot);
+                if (string.IsNullOrEmpty(sha))
+                    sha = ReadGitShortShaViaProcess(projectRoot);
+                if (string.IsNullOrEmpty(sha))
+                    sha = "nogit";
+                Debug.Log("[TF3D][BUILD] scene build-info sha=" + sha);
+
+                string directory = Path.Combine(
+                    Application.dataPath, "Resources", "TF3D");
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(
+                    Path.Combine(directory, "BuildInfo.txt"), sha);
+                AssetDatabase.ImportAsset(
+                    "Assets/Resources/TF3D/BuildInfo.txt",
+                    ImportAssetOptions.ForceUpdate);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning("[TF3D][BUILD] Scene build-info write skipped: " +
+                    exception.Message);
+            }
+        }
+
+        private static string ReadHeadShortSha(string projectRoot)
+        {
+            try
+            {
+                string gitDirectory = ResolveGitDirectory(projectRoot);
+                if (gitDirectory == null)
+                    return null;
+                string head = File.ReadAllText(
+                    Path.Combine(gitDirectory, "HEAD")).Trim();
+                string resolved = head;
+                if (head.StartsWith("ref:"))
+                {
+                    string referencePath = head.Substring(4).Trim();
+                    string loosePath = Path.Combine(gitDirectory,
+                        referencePath.Replace('/', Path.DirectorySeparatorChar));
+                    if (File.Exists(loosePath))
+                    {
+                        resolved = File.ReadAllText(loosePath).Trim();
+                    }
+                    else
+                    {
+                        string packedRefsPath = Path.Combine(
+                            gitDirectory, "packed-refs");
+                        if (File.Exists(packedRefsPath))
+                        {
+                            foreach (string line in File.ReadAllLines(packedRefsPath))
+                            {
+                                string[] parts = line.Split(' ');
+                                if (parts.Length == 2 &&
+                                    parts[1].Trim() == referencePath)
+                                {
+                                    resolved = parts[0].Trim();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                return resolved.Length >= 7 ? resolved.Substring(0, 7) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string ResolveGitDirectory(string projectRoot)
+        {
+            string directory = projectRoot;
+            for (int depth = 0; depth < 5 && directory != null; depth++)
+            {
+                string dotGitPath = Path.Combine(directory, ".git");
+                if (Directory.Exists(dotGitPath))
+                    return dotGitPath;
+                if (File.Exists(dotGitPath))
+                {
+                    string text = File.ReadAllText(dotGitPath).Trim();
+                    if (text.StartsWith("gitdir:"))
+                    {
+                        string path = text.Substring(7).Trim();
+                        return Path.IsPathRooted(path)
+                            ? path
+                            : Path.GetFullPath(Path.Combine(directory, path));
+                    }
+                }
+                directory = Path.GetDirectoryName(directory);
+            }
+            return null;
+        }
+
+        private static string ReadGitShortShaViaProcess(string projectRoot)
+        {
+            try
+            {
                 System.Diagnostics.ProcessStartInfo startInfo =
                     new System.Diagnostics.ProcessStartInfo
                     {
@@ -138,23 +236,14 @@ namespace TacticForge.Unity3D.Editor
                     string output = process.StandardOutput.ReadToEnd().Trim();
                     process.WaitForExit(5000);
                     if (process.ExitCode == 0 && output.Length > 0)
-                        sha = output;
+                        return output;
                 }
-
-                string directory = Path.Combine(
-                    Application.dataPath, "Resources", "TF3D");
-                Directory.CreateDirectory(directory);
-                File.WriteAllText(
-                    Path.Combine(directory, "BuildInfo.txt"), sha);
-                AssetDatabase.ImportAsset(
-                    "Assets/Resources/TF3D/BuildInfo.txt",
-                    ImportAssetOptions.ForceUpdate);
             }
-            catch (System.Exception exception)
+            catch
             {
-                Debug.LogWarning("[TF3D][BUILD] Scene build-info write skipped: " +
-                    exception.Message);
+                // Fall through to the "nogit" stamp.
             }
+            return null;
         }
     }
 }
