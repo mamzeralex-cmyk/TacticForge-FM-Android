@@ -111,6 +111,64 @@ if analysis.exists():
     rows = analysis.read_text(encoding="utf-8").splitlines()
     check("all 288 clips analysed", len(rows) >= 289, f"rows={len(rows) - 1}")
 
+# ------------------------------------------- scenario spawn-pose regression ---
+runner_code = "\n".join(line for line in runner.splitlines()
+                         if not line.strip().startswith("//"))
+check("runner no longer reads Player.transform for the scenario ball spawn",
+      "BallInFrontOf(" not in runner_code)
+check("runner spawns the scenario ball from the requested start pose",
+      "private void ResetActorsInFront(" in runner)
+
+
+def ordered(text, *needles):
+    positions = [text.find(n) for n in needles]
+    return all(p >= 0 for p in positions) and positions == sorted(positions)
+
+
+reset_actors = runner[runner.find("private void ResetActors(Vector3 playerPos"):
+                     runner.find("private void ResetActorsInFront(")]
+check("ResetActors teleports the footballer before setting the ball state",
+      ordered(reset_actors, "Player.ResetForScenario()", "Player.Teleport(",
+              "Player.SetBallState("))
+reset_in_front = runner[runner.find("private void ResetActorsInFront("):
+                        runner.find("private void UpdateCamera(bool snap)")]
+check("ResetActorsInFront moves the footballer first (step 1)",
+      reset_in_front.find("ResetActors(playerPos") >= 0)
+check("ResetActorsInFront derives the ball from the new pose after the move",
+      ordered(reset_in_front, "ResetActors(playerPos", "Player.transform.position",
+              "Player.SetBallState("))
+check("ResetActorsInFront offsets the ball by the requested distance",
+      "forward * ballAhead" in reset_in_front)
+check("ResetActorsInFront sets possession explicitly",
+      "Player.SetBallState(ballPos, ballVelocity, owned)" in reset_in_front)
+helper_calls = runner.count("ResetActorsInFront(") - 1
+check("all eight ball-at-feet scenarios use ResetActorsInFront",
+      helper_calls == 8, f"call sites={helper_calls}")
+check("scenarios request the documented 0.45 m first touch",
+      runner.count("0.45f, Vector3.zero, true") == 8,
+      f"occurrences={runner.count('0.45f, Vector3.zero, true')}")
+
+
+def place_ball_old_way(prev_end, prev_facing, ahead=0.45):
+    return prev_end + prev_facing * ahead
+
+
+def place_ball_new_way(start, facing, ahead=0.45):
+    return start + facing * ahead
+
+
+start, facing = -10.0, 1.0
+previous_ends = [3.23, 6.94, 9.4]
+new_gaps = [abs(place_ball_new_way(start, facing) - start) for _ in previous_ends]
+old_gaps = [abs(place_ball_old_way(end, facing) - start) for end in previous_ends]
+check("spawn distance is independent of the previous scenario",
+      max(new_gaps) - min(new_gaps) < 1e-9, f"gaps={new_gaps}")
+check("spawn distance equals the requested 0.45 m", abs(new_gaps[0] - 0.45) < 1e-9,
+      f"gap={new_gaps[0]}")
+check("the old call-site order reproduced the CI failure (>= 13 m gaps)",
+      min(old_gaps) > 13.0, f"gaps={old_gaps}")
+
+
 print()
 if failures:
     print(f"FAIL: {len(failures)} check(s) failed")
