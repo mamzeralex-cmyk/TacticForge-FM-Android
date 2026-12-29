@@ -275,7 +275,7 @@ namespace TacticForge.Unity3D.Editor
         {
             var clips = new Dictionary<string, AnimationClip>();
             foreach (AnimationClip clip in AssetDatabase.LoadAllAssetsAtPath(ModelPath).OfType<AnimationClip>())
-                clips[clip.name] = clip;
+                clips[FootballerPrototypeAssetImporter.StripTakePrefix(clip.name)] = clip;
             return clips;
         }
 

@@ -486,8 +486,22 @@ namespace TacticForge.Unity3D.Editor
             "Slide tackle", "Standing tackle", "Bounce ball", "Siu celebration"
         };
 
+        // Blender's FBX exporter names multi-action takes "<Armature>|<Action>".
+        // Normalise once so every lookup below works for both the original
+        // Ara takes ("Idle") and the Blender takes ("Armature|Idle").
+        internal static string StripTakePrefix(string clipName)
+        {
+            if (string.IsNullOrEmpty(clipName))
+                return clipName;
+            int separator = clipName.IndexOf('|');
+            return separator >= 0 && separator + 1 < clipName.Length
+                ? clipName.Substring(separator + 1)
+                : clipName;
+        }
+
         private static bool IsLoopingReferenceTake(string takeName)
         {
+            takeName = StripTakePrefix(takeName);
             return takeName == "Idle" || takeName == "Walk" || takeName == "Run" ||
                 takeName.Contains("Walk backwards") ||
                 takeName.Contains("Strafe left") || takeName.Contains("Strafe right");
@@ -674,10 +688,21 @@ namespace TacticForge.Unity3D.Editor
             for (int i = 0; i < manual.Length; i++)
             {
                 string takeName = ReferenceClipTakeNames[i];
+                string effectiveTakeName = takeName;
                 float firstFrame = 0f;
                 float lastFrame;
-                float[] range;
+                float[] range = null;
                 if (ranges != null && ranges.TryGetValue(takeName, out range))
+                {
+                    // Exact take name present in the FBX.
+                }
+                else if (ranges != null &&
+                    ranges.TryGetValue("Armature|" + takeName, out range))
+                {
+                    // Blender-exported takes carry the armature prefix.
+                    effectiveTakeName = "Armature|" + takeName;
+                }
+                if (range != null)
                 {
                     firstFrame = range[0];
                     lastFrame = range[1];
@@ -693,8 +718,8 @@ namespace TacticForge.Unity3D.Editor
                 }
                 ModelImporterClipAnimation clip = new ModelImporterClipAnimation
                 {
-                    name = takeName,
-                    takeName = takeName,
+                    name = effectiveTakeName,
+                    takeName = effectiveTakeName,
                     loopTime = IsLoopingReferenceTake(takeName),
                     keepOriginalOrientation = true,
                     keepOriginalPositionXZ = true,
@@ -703,7 +728,7 @@ namespace TacticForge.Unity3D.Editor
                 TrySetClipFrame(ref clip, "firstFrame", firstFrame);
                 TrySetClipFrame(ref clip, "lastFrame", lastFrame);
                 manual[i] = clip;
-                Debug.Log("[TF3D][MODEL_IMPORT] manual take " + takeName +
+                Debug.Log("[TF3D][MODEL_IMPORT] manual take " + effectiveTakeName +
                     ": frames " + firstFrame + ".." + lastFrame +
                     ", loop=" + clip.loopTime + ".");
             }
@@ -792,7 +817,7 @@ namespace TacticForge.Unity3D.Editor
             {
                 if (clip != null &&
                     !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
-                    clips[clip.name] = clip;
+                    clips[StripTakePrefix(clip.name)] = clip;
             }
             if (clips.Count == 0)
                 throw new InvalidOperationException(

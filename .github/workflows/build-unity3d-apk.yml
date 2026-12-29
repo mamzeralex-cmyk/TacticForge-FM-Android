@@ -223,6 +223,23 @@ jobs:
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
           versioning: None
 
+      # Mirrors the Unity import/test diagnostics into check-run annotations
+      # (readable via the GitHub API even when the signed job-log blob URL
+      # cannot be fetched). Diagnostics only; produces no APK.
+      - name: Surface Unity diagnostics as annotations
+        if: always()
+        shell: bash
+        run: |
+          LOG="$HOME/.config/unity3d/Editor.log"
+          if [ -f "$LOG" ]; then
+            grep -h "MODEL_IMPORT\|\[TF_DEMO\]\|InvalidOperationException\|error CS" "$LOG" | tail -n 45 | while IFS= read -r line; do
+              clean=$(printf '%s' "$line" | sed 's/^[0-9-]*T[0-9:.]*Z //' | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
+              echo "::warning::$clean"
+            done
+          else
+            echo "::warning::Editor.log not found at $LOG"
+          fi
+
       - name: Upload standalone 3D APK
         if: always()
         uses: actions/upload-artifact@v4

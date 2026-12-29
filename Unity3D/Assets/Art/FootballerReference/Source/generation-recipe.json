@@ -76,9 +76,10 @@
     },
     "fbxBytes": {
       "low": 9200000,
-      "medium": 12070396,
+      "medium": 22094540,
       "high": 14000000
     }
   },
-  "clipSelectionNote": "29 of 288 Ara clips selected for playable footballer (directional locomotion + football actions); full disposition analysis in diagnostics/footballer-reference/animation-library-analysis.{md,csv}. Sprint = Run retimed; dribble/stop/outside-foot implemented in PlayableFootballerController."
+  "clipSelectionNote": "29 of 288 Ara clips selected for playable footballer (directional locomotion + football actions); full disposition analysis in diagnostics/footballer-reference/animation-library-analysis.{md,csv}. Sprint = Run retimed; dribble/stop/outside-foot implemented in PlayableFootballerController.",
+  "fbxSource": "FootballerReference.fbx converted from Source/FootballerReference.glb with Blender 5.0 (bpy) FBX exporter (bake_anim_use_all_actions): all 29 GLB animations baked as takes named 'Armature|<action>' (prefix normalised in FootballerPrototypeAssetImporter.StripTakePrefix). The three.js-authored binary FBX imports with zero clips in Unity 6000.7 despite being spec-valid (verified with an independent ufbx parse + curve evaluation); the Blender-written file uses the same exporter family as the working KayKit FBX."
 }
