@@ -612,7 +612,7 @@ namespace TacticForge.Unity3D.Editor
     /// carry their color only in the diffuse texture, so their base color
     /// must stay white (Unity multiplies texture x color).
     /// </summary>
-    private sealed class RocketboxPostprocessor : AssetPostprocessor
+    internal sealed class RocketboxPostprocessor : AssetPostprocessor
     {
         private const string TrackedModelPath =
             "Assets/Art/RocketboxSports/Sports_Male_02.fbx";
