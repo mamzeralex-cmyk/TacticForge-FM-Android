@@ -14,7 +14,7 @@ namespace TacticForge.Unity3D.Editor
     /// Editor-only diagnostic (never shipped in the player and not part of the
     /// game): samples KinemIQ Jog/Sprint and KayKit Running_A/B through the
     /// same measuring scenario on three skeletons (the clip's native skeleton,
-    /// the old footballer, Rocketbox Sports_Male_02) and logs joint angles
+    /// the old footballer, the reference footballer) and logs joint angles
     /// over one full cycle plus foot/stride metrics. Bone tracks are written
     /// to diagnostics/locomotion-comparison/tracks.json for the comparison
     /// video renderer; no runtime behaviour is changed.
@@ -62,7 +62,7 @@ namespace TacticForge.Unity3D.Editor
         private const string OldPrefabPath =
             "Assets/Resources/TF3D/FootballerPrototype.prefab";
         private const string SportsPrefabPath =
-            "Assets/Resources/TF3D/RocketboxSportsComparison.prefab";
+            "Assets/Resources/TF3D/FootballerReference.prefab";
         private const int SamplesPerCycle = 72; // intervals; frames = SamplesPerCycle + 1
 
         [Serializable]
@@ -205,8 +205,8 @@ namespace TacticForge.Unity3D.Editor
             // Builds FootballerPrototype.prefab + FootballerLocomotion.controller
             // and imports the KinemIQ clips against the KinemIQ source avatar.
             FootballerPrototypeAssetImporter.Prepare();
-            // Builds RocketboxSportsComparison.prefab sharing that controller.
-            FootballerPrototypeAssetImporter.PrepareComparisonModel();
+            // Builds FootballerReference.prefab sharing that controller.
+            FootballerPrototypeAssetImporter.PrepareReferenceFootballer();
             // Imports the KayKit Rig_Medium movement set against its own avatar.
             PrepareKayKitAvatar();
 

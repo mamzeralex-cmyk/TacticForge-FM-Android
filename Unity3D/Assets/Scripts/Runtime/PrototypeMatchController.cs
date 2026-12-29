@@ -3430,22 +3430,23 @@ namespace TacticForge.Unity3D
             Transform visualRoot, bool isHome, int shirtNumber,
             Material shirtMaterial, PrototypeFootballerAgent agent)
         {
-            // Exactly one selected player: HOME #9 wears the MIT Rocketbox
-            // Sports_Male_02 model (own kit textures, no kit tint/socks/boots
-            // overlays) with the KayKit locomotion controller, while the
-            // other 21 stock footballers keep the main KinemIQ controller.
+            // Exactly one selected player: HOME #9 wears the anatomical
+            // reference footballer (Ara/MakeHuman CC0, own kit geometry and
+            // number 9, no kit tint/socks/boots overlays) with the KayKit
+            // locomotion controller, while the other 21 stock footballers
+            // keep the main KinemIQ controller.
             bool comparisonModel = !buildingBenchRosters && isHome && shirtNumber == 9;
             GameObject prefab = Resources.Load<GameObject>(comparisonModel
-                ? "TF3D/RocketboxSportsComparison"
+                ? "TF3D/FootballerReference"
                 : "TF3D/FootballerPrototype");
             if (prefab == null)
                 throw new System.InvalidOperationException(
                     "The imported humanoid player prefab is missing from Resources/TF3D: " +
-                    (comparisonModel ? "TF3D/RocketboxSportsComparison" : "TF3D/FootballerPrototype") + ".");
+                    (comparisonModel ? "TF3D/FootballerReference" : "TF3D/FootballerPrototype") + ".");
 
             GameObject model = Instantiate(prefab, visualRoot, false);
             model.name = comparisonModel
-                ? "Rocketbox Sports Comparison"
+                ? "Reference Footballer (HOME 9)"
                 : "Rigged Footballer Prototype";
             Animator animator = model.GetComponentInChildren<Animator>(true);
             if (animator == null || animator.avatar == null ||
@@ -3496,10 +3497,9 @@ namespace TacticForge.Unity3D
 
             // Camera calibration assumes a 2.16m visual body. Only this model child
             // is scaled; the Rigidbody and CapsuleCollider remain unchanged.
-            // The comparison player is slightly larger so he stands out.
+            // The reference footballer (HOME #9) uses the same common
+            // calibration height as every other player.
             float scale = 2.16f / bounds.size.y;
-            if (comparisonModel)
-                scale *= 1.12f;
             float bottomOffset = visualRoot.InverseTransformPoint(
                 new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)).y;
             model.transform.localScale = Vector3.one * scale;
@@ -3547,7 +3547,7 @@ namespace TacticForge.Unity3D
                 "SkinnedMeshRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
                 ", visual height=2.16m, player=" + (isHome ? "HOME" : "AWAY") +
                 "#" + shirtNumber.ToString("00") +
-                (comparisonModel ? " SELECTED-Rocketbox (KayKit controller + standard post-Animator fixes)" : "") +
+                (comparisonModel ? " SELECTED-ReferenceFootballer (KayKit controller + standard post-Animator fixes)" : "") +
                 ". Gameplay root, capsule and match physics are unchanged.");
         }
 
@@ -13319,7 +13319,7 @@ namespace TacticForge.Unity3D
         // the correction fades in/out without popping (0 = stock pose).
         private float runFixSmoothAmount;
 
-        // One selected player (Rocketbox Sports_Male_02, HOME #9, orange
+        // One selected player (reference footballer, HOME #9, orange
         // ring): he alone uses the KayKit locomotion controller and otherwise
         // receives the same post-Animator corrections as every other player
         // (leg IK foot planting, body lean, RUN FIX). The only remaining

@@ -32,6 +32,17 @@ namespace TacticForge.Unity3D.Editor
             "Assets/Resources/TF3D/RocketboxSportsComparison.prefab";
         private const long MaxComparisonModelTriangles = 10000L;
 
+        // Reference footballer (Ara 3D Gen / MakeHuman CC0, see
+        // Assets/Art/FootballerReference/Source/README.md): the single
+        // anatomical selected player (HOME #9). Medium detail exports at
+        // 42,398 triangles / 69 joints; the cap only guards against
+        // accidentally importing the 132k-triangle high detail.
+        private const string ReferenceModelAssetPath =
+            "Assets/Art/FootballerReference/FootballerReference.fbx";
+        private const string ReferencePrefabAssetPath =
+            "Assets/Resources/TF3D/FootballerReference.prefab";
+        private const long MaxReferenceModelTriangles = 60000L;
+
         // The source FBX currently imports at 143,899 vertices per player.
         // 16k retains useful body/kit silhouette at broadcast-camera pixel sizes.
         private const int MaxMobileFootballerVertices = 16000;
@@ -318,6 +329,130 @@ namespace TacticForge.Unity3D.Editor
                     "triangles=" + triangles + ", skinnedRenderers=" + skinned.Length +
                     ", avatar=" + verifiedAnimator.avatar.name +
                     ", prefab=" + RocketboxPrefabAssetPath + ".");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(wrapper);
+            }
+        }
+
+        public static void PrepareReferenceFootballer()
+        {
+            if (!File.Exists(ReferenceModelAssetPath))
+                throw new FileNotFoundException(
+                    "The reference footballer FBX is missing.", ReferenceModelAssetPath);
+
+            AssetDatabase.ImportAsset(ReferenceModelAssetPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter importer = AssetImporter.GetAtPath(ReferenceModelAssetPath) as ModelImporter;
+            if (importer == null)
+                throw new InvalidOperationException(
+                    "Unity did not recognize the reference footballer FBX as a ModelImporter.");
+
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.optimizeGameObjects = false;
+            importer.importAnimation = true;
+            importer.importBlendShapes = false;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.isReadable = true;
+            importer.meshCompression = ModelImporterMeshCompression.Off;
+            importer.SaveAndReimport();
+
+            GameObject importedModel =
+                AssetDatabase.LoadAssetAtPath<GameObject>(ReferenceModelAssetPath);
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(ReferenceModelAssetPath)
+                .OfType<Avatar>()
+                .FirstOrDefault(candidate =>
+                    candidate != null && candidate.isValid && candidate.isHuman);
+            if (avatar == null && importedModel != null)
+            {
+                Animator sourceAnimator =
+                    importedModel.GetComponentInChildren<Animator>(true);
+                if (sourceAnimator != null)
+                    avatar = sourceAnimator.avatar;
+            }
+            if (importedModel == null || avatar == null ||
+                !avatar.isValid || !avatar.isHuman)
+                throw new InvalidOperationException(
+                    "Unity could not create a valid Humanoid Avatar from the reference footballer FBX.");
+
+            RuntimeAnimatorController locomotionController =
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                    "Assets/Resources/TF3D/FootballerLocomotionKayKit.controller");
+            if (locomotionController == null)
+                locomotionController = FootballerLocomotionAnimationImporter.PrepareKayKit(avatar);
+            if (locomotionController == null)
+                throw new InvalidOperationException(
+                    "Humanoid locomotion controller is missing for the reference footballer.");
+
+            GameObject wrapper = new GameObject("FootballerReference");
+            try
+            {
+                GameObject instance = PrefabUtility.InstantiatePrefab(importedModel) as GameObject;
+                if (instance == null)
+                    throw new InvalidOperationException(
+                        "Unity could not instantiate the reference footballer model.");
+                instance.name = "Reference Footballer";
+                instance.transform.SetParent(wrapper.transform, false);
+
+                Animator animator = instance.GetComponentInChildren<Animator>(true);
+                if (animator == null)
+                    animator = instance.AddComponent<Animator>();
+                animator.avatar = avatar;
+                animator.runtimeAnimatorController = locomotionController;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
+
+                RequireHumanoidRig(animator);
+                LogHumanoidMapping(animator);
+
+                SkinnedMeshRenderer[] skinned =
+                    instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (skinned.Length == 0)
+                    throw new InvalidOperationException(
+                        "Reference footballer has no skinned renderer.");
+
+                long triangles = 0;
+                for (int i = 0; i < skinned.Length; i++)
+                {
+                    if (skinned[i].sharedMesh == null)
+                        throw new InvalidOperationException(
+                            "Reference footballer mesh is missing.");
+                    triangles += CountTriangles(skinned[i].sharedMesh);
+                }
+                if (triangles <= 0 || triangles > MaxReferenceModelTriangles)
+                    throw new InvalidOperationException(
+                        "Reference footballer triangle count is outside the expected medium-detail budget: triangles=" +
+                        triangles + ", maximum=" + MaxReferenceModelTriangles + ".");
+
+                animator.enabled = false;
+                PrefabUtility.UnpackPrefabInstance(
+                    instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                GameObject savedPrefab =
+                    PrefabUtility.SaveAsPrefabAsset(wrapper, ReferencePrefabAssetPath);
+                if (savedPrefab == null)
+                    throw new InvalidOperationException(
+                        "Unity failed to save the reference footballer prefab.");
+
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+
+                GameObject verifiedPrefab =
+                    AssetDatabase.LoadAssetAtPath<GameObject>(ReferencePrefabAssetPath);
+                Animator verifiedAnimator = verifiedPrefab != null
+                    ? verifiedPrefab.GetComponentInChildren<Animator>(true) : null;
+                if (verifiedAnimator == null || verifiedAnimator.avatar == null ||
+                    !verifiedAnimator.avatar.isValid || !verifiedAnimator.avatar.isHuman ||
+                    verifiedAnimator.runtimeAnimatorController == null ||
+                    verifiedAnimator.runtimeAnimatorController.name != "FootballerLocomotionKayKit")
+                    throw new InvalidOperationException(
+                        "Saved reference footballer prefab failed post-save Humanoid validation.");
+
+                Debug.Log("[TF3D][MODEL_IMPORT] Reference footballer prepared: " +
+                    "triangles=" + triangles + ", skinnedRenderers=" + skinned.Length +
+                    ", avatar=" + verifiedAnimator.avatar.name +
+                    ", prefab=" + ReferencePrefabAssetPath + ".");
             }
             finally
             {
