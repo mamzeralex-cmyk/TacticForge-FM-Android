@@ -602,15 +602,16 @@ namespace TacticForge.Unity3D.Editor
     }
 
     /// <summary>
-    /// Rocketbox (Bip01) hierarchy fixes applied during FBX import, adapted
-    /// from Microsoft's FixRocketboxMaxImport postprocessor (MIT): thighs are
-    /// reparented from Spine to Pelvis and clavicles from Neck to Spine2 so
-    /// the Unity Humanoid auto-configuration sees a standard rig, and the
+    /// Rocketbox (Bip01) bind-pose fix applied during FBX import, adapted
+    /// from Microsoft's FixRocketboxMaxImport postprocessor (MIT): the
     /// shoulder bones are rotated into T-pose. The raw bind pose is an
     /// A-pose; configuring a Humanoid avatar from it offsets every arm
-    /// muscle, which makes the arms drift while running. The m301 materials
-    /// carry their color only in the diffuse texture, so their base color
-    /// must stay white (Unity multiplies texture x color).
+    /// muscle, which makes the arms drift while running. Unlike the
+    /// Microsoft sample, the bone hierarchy itself is left untouched:
+    /// reparenting thighs/clavicles breaks Unity's Humanoid
+    /// auto-configuration (avatar loses bones). The m301 materials carry
+    /// their color only in the diffuse texture, so their base color must
+    /// stay white (Unity multiplies texture x color).
     /// </summary>
     internal sealed class RocketboxPostprocessor : AssetPostprocessor
     {
@@ -632,22 +633,16 @@ namespace TacticForge.Unity3D.Editor
             Transform spine2 = spine1 != null ? spine1.Find("Bip01 Spine2") : null;
             Transform neck = spine2 != null ? spine2.Find("Bip01 Neck") : null;
 
-            if (spine != null)
-            {
-                Transform leftThigh = spine.Find("Bip01 L Thigh");
-                if (leftThigh != null)
-                    leftThigh.parent = pelvis;
-                Transform rightThigh = spine.Find("Bip01 R Thigh");
-                if (rightThigh != null)
-                    rightThigh.parent = pelvis;
-            }
+            // NOTE: no reparenting here. Moving thighs/clavicles in the
+            // hierarchy breaks Unity's Humanoid auto-configuration (the
+            // avatar loses bones such as LeftUpperLeg), while rotations
+            // alone leave every bone path intact.
             if (spine2 == null || neck == null)
                 return;
 
             Transform leftClavicle = neck.Find("Bip01 L Clavicle");
             if (leftClavicle != null)
             {
-                leftClavicle.parent = spine2;
                 leftClavicle.rotation =
                     new Quaternion(-0.7215106f, 0f, 0f, 0.6924035f);
                 Transform leftUpperArm = leftClavicle.Find("Bip01 L UpperArm");
@@ -657,7 +652,6 @@ namespace TacticForge.Unity3D.Editor
             Transform rightClavicle = neck.Find("Bip01 R Clavicle");
             if (rightClavicle != null)
             {
-                rightClavicle.parent = spine2;
                 rightClavicle.rotation =
                     new Quaternion(0f, -0.6925546f, 0.721365f, 0f);
                 Transform rightUpperArm = rightClavicle.Find("Bip01 R UpperArm");
