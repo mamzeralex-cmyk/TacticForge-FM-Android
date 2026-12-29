@@ -150,6 +150,9 @@ jobs:
       - name: Validate playable footballer systems
         run: python3 scripts/ci/test_playable_footballer.py
 
+      - name: Validate training mode (measured clips, pose fix, cycle)
+        run: python3 scripts/ci/test_training_mode.py
+
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py
 

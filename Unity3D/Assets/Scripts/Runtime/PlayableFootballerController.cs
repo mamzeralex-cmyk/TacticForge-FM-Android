@@ -90,6 +90,14 @@ namespace TacticForge.Unity3D
         public Transform LeanPivot;
         public Transform Ball;
 
+        // > 0 when the locomotion blend's top clip is a measured in-place
+        // sprint clip (training mode: KayKit Running_B, matched speed
+        // 7.39 m/s on the measured skeleton). The blend position already
+        // encodes that speed, so playback stays at 1x instead of the legacy
+        // run-only retime below. Default 0 keeps the match/test behaviour
+        // (Ara Run clip retimed x1.49 toward sprint).
+        public float MeasuredSprintClipSpeed;
+
         [Header("Perception")]
         public List<PlayablePerceptionActor> Actors = new List<PlayablePerceptionActor>();
         public PrototypePlayerRole Role = PrototypePlayerRole.Striker;
@@ -1512,9 +1520,15 @@ namespace TacticForge.Unity3D
                 float dominant = Mathf.Abs(localVelocity.z);
                 if (localVelocity.z >= 0f)
                 {
-                    nominal = localVelocity.z <= WalkClipSpeed * 3.6f
+                    // Measured in-place top clip (training): its blend slot
+                    // sits at matched-speed/WalkClipSpeed, so interpolating
+                    // toward it already interpolates the no-skate speed and
+                    // 1x playback is correct at every forward speed.
+                    nominal = MeasuredSprintClipSpeed > 0f
                         ? Mathf.Max(localVelocity.z, 0.4f)
-                        : RunClipSpeed;
+                        : (localVelocity.z <= WalkClipSpeed * 3.6f
+                            ? Mathf.Max(localVelocity.z, 0.4f)
+                            : RunClipSpeed);
                 }
                 else
                 {

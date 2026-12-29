@@ -44,6 +44,12 @@ namespace TacticForge.Unity3D.Editor
             "Assets/Resources/TF3D/FootballerReference.prefab";
         private const string ReferencePlayableControllerPath =
             "Assets/Resources/TF3D/FootballerReferencePlayable.controller";
+        // Training-mode controller: same Humanoid action states, but the
+        // run/sprint slots are the measured KayKit Running_A/Running_B clips
+        // (see diagnostics/locomotion-comparison). Built only for the
+        // training scene; the match keeps the playable controller above.
+        internal const string ReferenceTrainingControllerPath =
+            "Assets/Resources/TF3D/FootballerReferenceTraining.controller";
         private const long MaxReferenceModelTriangles = 60000L;
 
         // The source FBX currently imports at 143,899 vertices per player.
@@ -384,7 +390,8 @@ namespace TacticForge.Unity3D.Editor
                     "Unity could not create a valid Humanoid Avatar from the reference footballer FBX.");
 
             RuntimeAnimatorController locomotionController =
-                BuildReferencePlayableController();
+                BuildReferencePlayableController(
+                    ReferencePlayableControllerPath, false);
             if (locomotionController == null)
                 throw new InvalidOperationException(
                     "Playable Humanoid controller could not be built for the reference footballer.");
@@ -808,7 +815,8 @@ namespace TacticForge.Unity3D.Editor
         // Run clip retimed by Animator.speed (Ara ships no dedicated sprint
         // take; the recorded Run travels 3.653 m in 0.733 s ~= 4.98 m/s, so
         // 7.4 m/s needs a x1.49 retime, inside the runtime clamp).
-        private static RuntimeAnimatorController BuildReferencePlayableController()
+        internal static RuntimeAnimatorController BuildReferencePlayableController(
+            string controllerPath, bool useKayKitRunClips)
         {
             Dictionary<string, AnimationClip> clips =
                 new Dictionary<string, AnimationClip>();
@@ -826,7 +834,46 @@ namespace TacticForge.Unity3D.Editor
 
             AnimationClip idle = FindReferenceClip(clips, "Idle", null);
             AnimationClip walk = FindReferenceClip(clips, "Walk", null);
-            AnimationClip run = FindReferenceClip(clips, "Run", null);
+            AnimationClip run = null;
+            AnimationClip sprint = null;
+            if (useKayKitRunClips)
+            {
+                // Measured run clips (diagnostics/locomotion-comparison):
+                // Running_A/B have the better foot metrics (stance slide,
+                // step length, min foot height) and their arm/torso excess is
+                // removed at runtime by TrainingRunPoseFix. Both clips are
+                // in-place; on the measured skeleton their no-skate matched
+                // speeds are 5.38 / 7.39 m/s, so the blend positions below
+                // are those speeds on the WalkClipSpeed scale used by the
+                // PlayableFootballerController directional blend
+                // (5.38/1.39 = 3.87, 7.39/1.39 = 5.32).
+                List<AnimationClip> kaykitRunClips = AssetDatabase
+                    .LoadAllAssetsAtPath(
+                        "Assets/Art/KayKitMovement/Rig_Medium_MovementBasic.fbx")
+                    .OfType<AnimationClip>()
+                    .Where(clip => clip != null &&
+                        !clip.name.StartsWith("__preview__",
+                            StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                run = kaykitRunClips.FirstOrDefault(clip =>
+                    string.Equals(clip.name, "Running_A",
+                        StringComparison.OrdinalIgnoreCase));
+                sprint = kaykitRunClips.FirstOrDefault(clip =>
+                    string.Equals(clip.name, "Running_B",
+                        StringComparison.OrdinalIgnoreCase));
+                if (run == null || sprint == null)
+                {
+                    throw new InvalidOperationException(
+                        "KayKit Running_A/Running_B clips are required for the " +
+                        "training controller. Found: " +
+                        string.Join(", ", kaykitRunClips
+                            .Select(clip => clip.name).ToArray()) + ".");
+                }
+            }
+            else
+            {
+                run = FindReferenceClip(clips, "Run", null);
+            }
             AnimationClip walkBack = FindReferenceClip(clips, null, "Walk backwards");
             AnimationClip strafeLeft = FindReferenceClip(clips, null, "Strafe left");
             AnimationClip strafeRight = FindReferenceClip(clips, null, "Strafe right");
@@ -851,7 +898,7 @@ namespace TacticForge.Unity3D.Editor
             AnimationClip jumpAir = FindReferenceClip(clips, null, "Jump (in air)");
             AnimationClip jumpLand = FindReferenceClip(clips, null, "Jump land");
 
-            var required = new[]
+            var requiredList = new System.Collections.Generic.List<AnimationClip>
             {
                 idle, walk, run, walkBack, strafeLeft, strafeRight,
                 receive, passStraight, passLeft, passForward, passRight, shoot,
@@ -859,6 +906,9 @@ namespace TacticForge.Unity3D.Editor
                 turnL45, turnR45, turnL90, turnR90, turnL180, turnR180,
                 jumpStart, jumpAir, jumpLand
             };
+            if (useKayKitRunClips)
+                requiredList.Add(sprint);
+            AnimationClip[] required = requiredList.ToArray();
             if (System.Array.TrueForAll(required, clip => clip == null) ||
                 System.Array.Exists(required, clip => clip == null))
             {
@@ -868,11 +918,11 @@ namespace TacticForge.Unity3D.Editor
             }
 
             Directory.CreateDirectory("Assets/Resources/TF3D");
-            if (File.Exists(ReferencePlayableControllerPath))
-                AssetDatabase.DeleteAsset(ReferencePlayableControllerPath);
+            if (File.Exists(controllerPath))
+                AssetDatabase.DeleteAsset(controllerPath);
 
             AnimatorController controller =
-                AnimatorController.CreateAnimatorControllerAtPath(ReferencePlayableControllerPath);
+                AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
             controller.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
             controller.AddParameter("MoveX", AnimatorControllerParameterType.Float);
             controller.AddParameter("MoveZ", AnimatorControllerParameterType.Float);
@@ -903,7 +953,17 @@ namespace TacticForge.Unity3D.Editor
             locomotion.AddChild(strafeLeft, new Vector2(-1f, 0f));
             locomotion.AddChild(strafeRight, new Vector2(1f, 0f));
             locomotion.AddChild(walk, new Vector2(0f, 1f));
-            locomotion.AddChild(run, new Vector2(0f, 3.6f));
+            if (useKayKitRunClips)
+            {
+                // Running_A at its measured no-skate speed on the measured
+                // skeleton (5.38 m/s -> 3.87), Running_B at 7.39 m/s -> 5.32.
+                locomotion.AddChild(run, new Vector2(0f, 3.87f));
+                locomotion.AddChild(sprint, new Vector2(0f, 5.32f));
+            }
+            else
+            {
+                locomotion.AddChild(run, new Vector2(0f, 3.6f));
+            }
             AssetDatabase.AddObjectToAsset(locomotion, controller);
 
             AnimatorStateMachine machine = controller.layers[0].stateMachine;
@@ -955,9 +1015,10 @@ namespace TacticForge.Unity3D.Editor
             machine.defaultState = locomotionState;
             AssetDatabase.SaveAssets();
             Debug.Log("[TF3D][ANIMATION] Reference playable controller built: " +
-                "directional locomotion (idle/walkBack/strafeL/strafeR/walk/run) + " +
+                "directional locomotion (idle/walkBack/strafeL/strafeR/walk/" +
+                (useKayKitRunClips ? "KayKit Running_A@3.87/Running_B@5.32" : "run") + ") + " +
                 "receive/pass x4/shoot/header x2/chest/slide/standing/turns x6/jump chain; " +
-                "source clips=" + clips.Count + ".");
+                "source clips=" + clips.Count + ", path=" + controllerPath + ".");
             return controller;
         }
 

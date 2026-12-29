@@ -42,6 +42,14 @@ namespace TacticForge.Unity3D.Editor
                 FootballerPrototypeAssetImporter.Prepare();
                 FootballerPrototypeAssetImporter.PrepareReferenceFootballer();
                 GenerateMatchScene();
+                // Training mode ships as the entry scene; the match scene
+                // stays in the build (second) and its code is untouched.
+                TrainingSceneBuilder.BuildTrainingScene();
+                EditorBuildSettings.scenes = new[]
+                {
+                    new EditorBuildSettingsScene(TrainingSceneBuilder.ScenePath, true),
+                    new EditorBuildSettingsScene(ScenePath, true)
+                };
 
                 bool switched = EditorUserBuildSettings.SwitchActiveBuildTarget(
                     BuildTargetGroup.Android, BuildTarget.Android);
@@ -86,7 +94,7 @@ namespace TacticForge.Unity3D.Editor
 
                 BuildPlayerOptions options = new BuildPlayerOptions
                 {
-                    scenes = new[] { ScenePath },
+                    scenes = new[] { TrainingSceneBuilder.ScenePath, ScenePath },
                     locationPathName = ApkPath,
                     target = BuildTarget.Android,
                     options = BuildOptions.None
