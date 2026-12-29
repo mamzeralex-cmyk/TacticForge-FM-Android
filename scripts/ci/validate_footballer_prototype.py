@@ -89,19 +89,24 @@ require("importer.isReadable = true;" in importer and
         "the imported FBX keeps CPU-readable vertices for runtime kit-region segmentation on Android")
 
 require("Application.targetFrameRate = 30;" in source and
-        "skinnedRenderer.quality = SkinQuality.Bone2;" in source and
-        "renderer.quality != SkinQuality.Bone2" in source and
+        "skinnedRenderer.quality = SkinQuality.Bone4;" in source and
+        "renderer.quality != SkinQuality.Bone4" in source and
+        "SkinQuality.Bone2" not in source and
         "SkinQuality.Bone1" not in source and
         "skinnedRenderer.updateWhenOffscreen = false;" in source and
         "animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in source and
         "AnimatorCullingMode.AlwaysAnimate" not in source and
         "animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;" in importer,
-        "all 22 Humanoid players retain smooth two-bone skinning and cull off-screen animation transforms")
+        "all 22 Humanoid players retain full four-bone skinning (no weight truncation tearing) and cull off-screen animation transforms")
 require("MobilePlayerShadowBudget = 4;" in source and
-        "MobileShadowDistance = 65f;" in source and
+        "MobileShadowDistance = 180f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "renderer.shadowCastingMode = desiredMode;" in source,
-        "only the four active players nearest the ball cast shadows within a 65m mobile shadow range")
+        "only the four active players nearest the ball cast shadows; the 180m range covers the ~114m broadcast-camera distance (65m contained no visible player)")
+require("skinned[i].localBounds = skinnedLocalBounds;" in source and
+        "skinnedLocalBounds.size.x * 3f" in source and
+        "skinnedLocalBounds.size.y * 1.3f" in source,
+        "skinned bounds are inflated for animated limbs so culling does not pop posed players")
 require("QualitySettings.shadowResolution = ShadowResolution.Low;" in source and
         "QualitySettings.shadowDistance = MobileShadowDistance;" in source and
         "shadowDistance = 265f" not in source,
