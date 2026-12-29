@@ -385,7 +385,7 @@ namespace TacticForge.Unity3D.Editor
                 RenderTexture.active = renderTexture;
                 texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 texture.Apply();
-                File.WriteAllBytes(file, texture.EncodeToPNG());
+                File.WriteAllBytes(file, ImageConversion.EncodeToPNG(texture));
             }
             finally
             {

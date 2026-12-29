@@ -220,7 +220,7 @@ namespace TacticForge.Unity3D
                 RenderTexture.active = frameRenderTexture;
                 frameTexture.ReadPixels(new Rect(0, 0, FrameWidth, FrameHeight), 0, 0);
                 frameTexture.Apply();
-                File.WriteAllBytes(Path.Combine(directory, fileName), frameTexture.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(directory, fileName), ImageConversion.EncodeToPNG(frameTexture));
             }
             catch (Exception exception)
             {
