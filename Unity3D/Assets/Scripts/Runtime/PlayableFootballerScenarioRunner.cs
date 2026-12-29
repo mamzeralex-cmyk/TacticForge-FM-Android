@@ -496,7 +496,12 @@ namespace TacticForge.Unity3D
 
         private static string Slug(string name)
         {
-            return name.ToLowerInvariant().Replace(' ', '-').Replace('/', '-');
+            // Artifact upload rejects ':' ',' '|' and friends in file names.
+            var sb = new System.Text.StringBuilder(name.Length);
+            foreach (char c in name.ToLowerInvariant())
+                sb.Append((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'
+                    ? c : '-');
+            return sb.ToString();
         }
 
         private IEnumerator WaitCondition(Func<bool> condition, float timeoutSeconds)
@@ -658,7 +663,9 @@ namespace TacticForge.Unity3D
             RecordScenario("Change direction at pace", firstLeg && secondLeg && Player.HasBall && cutContinuously,
                 "legs=" + firstLeg + "/" + secondLeg +
                 ", lowest speed in cut=" + minSpeedDuringCut.ToString("0.0") + " m/s" +
-                ", touches=" + Player.DribbleTouchCount + ", retained=" + Player.HasBall);
+                ", touches=" + Player.DribbleTouchCount + ", retained=" + Player.HasBall +
+                ", end=(" + Player.transform.position.x.ToString("0.0") + "," +
+                Player.transform.position.z.ToString("0.0") + ")");
             yield return Pause(0.5f);
         }
 

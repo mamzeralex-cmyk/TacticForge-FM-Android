@@ -148,6 +148,7 @@ namespace TacticForge.Unity3D.Editor
         private static bool keepAliveEnteredPlaymode;
         private static double keepAliveStartedAt;
         private static int keepAliveTick;
+        private static double keepAliveLastDiagAt;
 
         private static string SuiteResultsPath
         {
@@ -186,8 +187,9 @@ namespace TacticForge.Unity3D.Editor
         {
             keepAliveTick++;
             double elapsed = EditorApplication.timeSinceStartup - keepAliveStartedAt;
-            if (keepAliveTick % 180 == 0)
+            if (elapsed - keepAliveLastDiagAt >= 15.0)
             {
+                keepAliveLastDiagAt = elapsed;
                 Diag("keep-alive tick=" + keepAliveTick +
                     " elapsed=" + elapsed.ToString("0") + "s" +
                     " isPlaying=" + EditorApplication.isPlaying +

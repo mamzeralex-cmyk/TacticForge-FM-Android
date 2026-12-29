@@ -895,7 +895,7 @@ namespace TacticForge.Unity3D
             // Touch spacing grows with pace (long touches at sprint, short
             // close-control touches under pressure). First touch after a
             // receive is short so possession is secured before opening up.
-            float spacing = Mathf.Clamp(0.85f + speed * 0.20f, 1.0f, 2.5f);
+            float spacing = Mathf.Clamp(0.8f + speed * 0.17f, 0.9f, 2.1f);
             spacing *= 1f - pressure * 0.38f;
             spacing *= Mathf.Lerp(1.12f, 0.88f, DribblingRating / 100f);
             if (DribbleTouchCount == 0) spacing *= 0.62f;
@@ -946,7 +946,7 @@ namespace TacticForge.Unity3D
                 new Vector3(controlPoint.x, 0f, controlPoint.z));
 
             bool dueByDistance = dribbleDistanceSinceTouch >= spacing;
-            bool ballClose = ballDistance < 1.15f &&
+            bool ballClose = ballDistance < 1.5f &&
                 (ballAheadOfBody > -0.35f || ballSeparation < 0.9f);
             if (speed < 0.25f)
             {
@@ -969,12 +969,21 @@ namespace TacticForge.Unity3D
             direction.Normalize();
             float speed = Speed;
             float nearest = NearestOpponentDistance(out _);
-            float pressureBoost = nearest < 1.4f ? 0.55f : 0f;
-            float firstTouchFactor = DribbleTouchCount == 0 ? 0.55f : 1f;
+            // The ball leaves the foot only slightly faster than the player
+            // runs: rolling resistance (1.8 m/s^2) then settles it back to
+            // stride distance within a fraction of a second, so separation
+            // stays bounded at any pace and during acceleration. (The old
+            // speed*1.12+0.85 formula launched the ball +2.3 m/s clear at
+            // sprint; CI measured 17.45 m separation.) Under pressure the
+            // lead shrinks: short touches keep the ball glued to the feet.
+            float lead = Mathf.Lerp(0.55f, 1.35f,
+                Mathf.Clamp01(speed / Mathf.Max(1f, MaxSpeed)));
+            if (nearest < 1.4f) lead *= 0.5f;
+            else if (nearest < 2.6f) lead *= 0.78f;
+            float firstTouchFactor = DribbleTouchCount == 0 ? 0.75f : 1f;
             float touchSpeed = Mathf.Clamp(
-                (speed * 1.12f + 0.85f + pressureBoost) * firstTouchFactor * powerScale,
-                0.8f, 9.5f);
-            ballVelocity = direction * touchSpeed + velocity * 0.18f;
+                (speed + lead) * firstTouchFactor * powerScale, 0.8f, 12f);
+            ballVelocity = direction * touchSpeed;
             ballVelocity.y = 0f;
             dribbleDistanceSinceTouch = 0f;
             DribbleTouchCount++;
