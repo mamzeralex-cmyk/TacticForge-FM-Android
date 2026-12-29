@@ -191,11 +191,13 @@ jobs:
           import json, pathlib, sys
           path = pathlib.Path('diagnostics/footballer-reference/playable-test/results.json')
           if not path.exists():
-              print('FAIL: scenario results.json was not produced (play mode did not run to completion)')
+              print('::error::PLAYABLE results.json was not produced (play mode did not run to completion)')
               sys.exit(1)
           data = json.loads(path.read_text())
+          print('::warning::PLAYABLE passed %s/%s AllPassed=%s' % (data.get('PassedCount'), len(data.get('Scenarios', [])), data.get('AllPassed')))
           for sc in data.get('Scenarios', []):
               print(('PASS' if sc.get('Passed') else 'FAIL'), sc.get('Name'), '-', sc.get('Detail'))
+              print('::warning::SCENARIO %s %s %s' % ('PASS' if sc.get('Passed') else 'FAIL', sc.get('Name'), str(sc.get('Detail')).replace('%', '%25')[:180]))
           if not data.get('AllPassed') or len(data.get('Scenarios', [])) != 11:
               print('FAIL: expected 11/11 scenarios passed, got', data.get('PassedCount'))
               sys.exit(1)
@@ -223,22 +225,29 @@ jobs:
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
           versioning: None
 
-      # Mirrors the Unity import/test diagnostics into check-run annotations
-      # (readable via the GitHub API even when the signed job-log blob URL
-      # cannot be fetched). Diagnostics only; produces no APK.
+      # Mirrors Unity diagnostics into check-run annotations (readable via
+      # the GitHub API even when signed job-log/artifact blobs cannot be
+      # fetched from outside). The playable suite appends to
+      # diagnostics/ci/playable-diagnostics.txt in the workspace; the
+      # fallbacks cover demo-step output. Diagnostics only; no APK.
       - name: Surface Unity diagnostics as annotations
         if: always()
         shell: bash
         run: |
-          LOG="$HOME/.config/unity3d/Editor.log"
-          if [ -f "$LOG" ]; then
-            grep -h "MODEL_IMPORT\|\[TF_DEMO\]\|InvalidOperationException\|error CS" "$LOG" | tail -n 45 | while IFS= read -r line; do
-              clean=$(printf '%s' "$line" | sed 's/^[0-9-]*T[0-9:.]*Z //' | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
-              echo "::warning::$clean"
-            done
+          emit() {
+            clean=$(printf '%s' "$1" | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
+            echo "::warning::$clean"
+          }
+          if [ -f diagnostics/ci/playable-diagnostics.txt ]; then
+            tail -n 45 diagnostics/ci/playable-diagnostics.txt | while IFS= read -r line; do emit "$line"; done
           else
-            echo "::warning::Editor.log not found at $LOG"
+            emit "playable-diagnostics.txt not found (suite produced no diagnostics)"
           fi
+          for f in diagnostics/footballer-reference/playable-test/results.json; do
+            if [ -f "$f" ]; then
+              python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('RESULTS passed=%s/%s AllPassed=%s' % (d.get('PassedCount'), len(d.get('Scenarios',[])), d.get('AllPassed'))); [print('SCENARIO %s %s %s' % ('PASS' if sc.get('Passed') else 'FAIL', sc.get('Name'), str(sc.get('Detail'))[:160])) for sc in d.get('Scenarios',[])]" "$f" | while IFS= read -r line; do emit "$line"; done
+            fi
+          done
 
       - name: Upload standalone 3D APK
         if: always()

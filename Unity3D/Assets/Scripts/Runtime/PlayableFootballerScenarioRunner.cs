@@ -94,8 +94,31 @@ namespace TacticForge.Unity3D
             }
         }
 
+        // Appends one diagnostic line to diagnostics/ci/playable-diagnostics.txt
+        // (workspace file the CI job mirrors into check-run annotations) and
+        // to the Unity log. Never throws.
+        public static void Diag(string message)
+        {
+            try
+            {
+                string dir = Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", "..", "diagnostics", "ci"));
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "playable-diagnostics.txt"),
+                    DateTime.UtcNow.ToString("o") + " " + message + "\n");
+            }
+            catch
+            {
+                // Diagnostics must never break the suite.
+            }
+            Debug.Log("[TF_PLAYABLE_DIAG] " + message);
+        }
+
         private void Start()
         {
+            Diag("Runner.Start fired. RunOnAwake=" + RunOnAwake +
+                ", running=" + running + ", Player=" + (Player != null) +
+                ", Camera=" + (TestCamera != null));
             if (RunOnAwake && !running)
                 StartCoroutine(RunAllScenarios());
         }
@@ -337,6 +360,39 @@ namespace TacticForge.Unity3D
         private IEnumerator RunAllScenarios()
         {
             if (running) yield break;
+            // Pump the inner suite manually so an exception in any scenario
+            // is caught here (yield inside try/catch is not legal C#) and
+            // still produces results.json via FinishSuite.
+            IEnumerator inner = RunAllScenariosInner();
+            Exception suiteError = null;
+            while (suiteError == null)
+            {
+                object current = null;
+                bool moved;
+                try
+                {
+                    moved = inner.MoveNext();
+                    if (moved) current = inner.Current;
+                }
+                catch (Exception exception)
+                {
+                    suiteError = exception;
+                    moved = false;
+                }
+                if (!moved) break;
+                yield return current;
+            }
+            if (suiteError != null)
+            {
+                Diag("SUITE EXCEPTION: " + suiteError);
+                FinishSuite();
+                running = false;
+            }
+        }
+
+        private IEnumerator RunAllScenariosInner()
+        {
+            if (running) yield break;
             running = true;
             suiteStartedRealtime = Time.realtimeSinceStartup;
             results.Clear();
@@ -384,8 +440,33 @@ namespace TacticForge.Unity3D
                 TotalDurationSeconds = total,
                 GeneratedAtUtc = DateTime.UtcNow.ToString("o")
             };
-            Directory.CreateDirectory(Path.GetDirectoryName(ResultsPath));
-            File.WriteAllText(ResultsPath, JsonUtility.ToJson(file, true));
+            Diag("FinishSuite: passed=" + passed + "/" + results.Count +
+                ", writing " + ResultsPath);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ResultsPath));
+                File.WriteAllText(ResultsPath, JsonUtility.ToJson(file, true));
+            }
+            catch (Exception exception)
+            {
+                Diag("FinishSuite write failed: " + exception);
+                // Fall back to a minimal hand-built JSON so CI validation can
+                // still report how far the suite got.
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(ResultsPath));
+                    File.WriteAllText(ResultsPath,
+                        "{\"AllPassed\":false,\"PassedCount\":" + passed +
+                        ",\"TotalDurationSeconds\":" + total +
+                        ",\"Scenarios\":[],\"GeneratedAtUtc\":\"" +
+                        DateTime.UtcNow.ToString("o") + "\"}");
+                    Diag("FinishSuite fallback JSON written.");
+                }
+                catch (Exception fallbackException)
+                {
+                    Diag("FinishSuite fallback write also failed: " + fallbackException);
+                }
+            }
             Debug.Log("[TF_PLAYABLE] suite finished: " + passed + "/" + results.Count +
                 " passed. Results: " + ResultsPath);
 #if UNITY_EDITOR

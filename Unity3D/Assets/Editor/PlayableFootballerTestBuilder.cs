@@ -135,6 +135,90 @@ namespace TacticForge.Unity3D.Editor
             Debug.Log("[TF_PLAYABLE_SCENE] built: " + ScenePath);
         }
 
+        // --- Suite keep-alive --------------------------------------------
+        // game-ci's unity-builder passes -quit: without an editor-side
+        // anchor, batchmode Unity exits as soon as the executeMethod
+        // returns, killing playmode before the runner pumps a frame
+        // (CI run 52468327822: playable step lasted 36 s, no results).
+        // Hold the session open with EditorApplication.update until the
+        // runner writes results.json (then exit 0) or a hard timeout hits
+        // (write diagnostics, exit 1). Also records playmode transitions
+        // into the same diagnostics file the runner uses.
+        private static bool keepAliveHooked;
+        private static bool keepAliveEnteredPlaymode;
+        private static double keepAliveStartedAt;
+        private static int keepAliveTick;
+
+        private static string SuiteResultsPath
+        {
+            get
+            {
+                return Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", "..",
+                    "diagnostics", "footballer-reference", "playable-test",
+                    "results.json"));
+            }
+        }
+
+        private static void Diag(string message)
+        {
+            PlayableFootballerScenarioRunner.Diag("[editor] " + message);
+        }
+
+        private static void HookSuiteKeepAlive()
+        {
+            if (keepAliveHooked) return;
+            keepAliveHooked = true;
+            keepAliveStartedAt = EditorApplication.timeSinceStartup;
+            EditorApplication.playModeStateChanged += OnSuitePlayModeStateChanged;
+            EditorApplication.update += OnSuiteEditorUpdate;
+            Diag("keep-alive hooked; entering playmode");
+        }
+
+        private static void OnSuitePlayModeStateChanged(PlayModeStateChange change)
+        {
+            Diag("playModeStateChanged -> " + change);
+            if (change == PlayModeStateChange.EnteredPlayMode)
+                keepAliveEnteredPlaymode = true;
+        }
+
+        private static void OnSuiteEditorUpdate()
+        {
+            keepAliveTick++;
+            double elapsed = EditorApplication.timeSinceStartup - keepAliveStartedAt;
+            if (keepAliveTick % 180 == 0)
+            {
+                Diag("keep-alive tick=" + keepAliveTick +
+                    " elapsed=" + elapsed.ToString("0") + "s" +
+                    " isPlaying=" + EditorApplication.isPlaying +
+                    " enteredPlaymode=" + keepAliveEnteredPlaymode +
+                    " resultsExists=" + File.Exists(SuiteResultsPath));
+            }
+            if (File.Exists(SuiteResultsPath))
+            {
+                Diag("results.json detected; exiting editor with success");
+                EditorApplication.update -= OnSuiteEditorUpdate;
+                EditorApplication.playModeStateChanged -= OnSuitePlayModeStateChanged;
+                EditorApplication.Exit(0);
+                return;
+            }
+            // Playmode never engaged: fail fast instead of burning CI time.
+            if (!keepAliveEnteredPlaymode && elapsed > 120.0)
+            {
+                Diag("playmode never entered within 120 s; exiting with failure");
+                EditorApplication.update -= OnSuiteEditorUpdate;
+                EditorApplication.Exit(1);
+                return;
+            }
+            // Suite watchdog is 420 s; allow margin, then fail loudly.
+            if (elapsed > 600.0)
+            {
+                Diag("suite hard timeout 600 s without results.json; exiting with failure");
+                EditorApplication.update -= OnSuiteEditorUpdate;
+                EditorApplication.Exit(1);
+            }
+        }
+
         public static void RunPlayableScenarioTests()
         {
             try
@@ -150,6 +234,7 @@ namespace TacticForge.Unity3D.Editor
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene);
                 Debug.Log("[TF_PLAYABLE] entering play mode for scenario suite");
+                HookSuiteKeepAlive();
                 EditorApplication.EnterPlaymode();
             }
             catch (Exception exception)
@@ -171,7 +256,8 @@ namespace TacticForge.Unity3D.Editor
             AnimationClip idle = AssetDatabase
                 .LoadAllAssetsAtPath("Assets/Art/FootballerReference/FootballerReference.fbx")
                 .OfType<AnimationClip>()
-                .FirstOrDefault(clip => clip.name == "Idle");
+                .FirstOrDefault(clip => FootballerPrototypeAssetImporter
+                    .StripTakePrefix(clip.name) == "Idle");
             bool sampling = false;
             try
             {
