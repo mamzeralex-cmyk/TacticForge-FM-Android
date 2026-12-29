@@ -76,4 +76,20 @@ require(controller.count("if (comparisonModel)") >= 5,
         "post-Animator corrections are gated off for the comparison player "
         "(lean setters x2, leg IK, RUN FIX, reduced-motion fallback)")
 
+require("AssetDatabase.ImportAsset(texturePaths[i], ImportAssetOptions.ForceUpdate);" in importer,
+        "textures are imported before the FBX so its materials can resolve them")
+require("TextureImporterFormat.ASTC_6x6" in importer,
+        "Android texture settings compress the Rocketbox maps as ASTC 6x6")
+require("FixRocketboxMaterials(instance);" in importer
+        and '"_MainTex"' in importer and '"_BumpMap"' in importer,
+        "FBX materials get explicit diffuse/normal assignments (no white model)")
+require("RocketboxPostprocessor" in importer
+        and "leftThigh.parent = pelvis;" in importer
+        and "leftClavicle.parent = spine2;" in importer,
+        "Bip01 thighs/clavicles are reparented to Pelvis/Spine2 at import")
+require("-0.7215106f" in importer and "0.721365f" in importer,
+        "shoulder bones are rotated into T-pose at import (no A-pose muscle offset)")
+require("LogHumanoidMapping(animator);" in importer,
+        "humanoid bone mapping is logged during the build for verification")
+
 print("ALL ROCKETBOX COMPARISON CHECKS PASSED")

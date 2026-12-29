@@ -269,6 +269,8 @@ namespace TacticForge.Unity3D.Editor
                 animator.cullingMode = AnimatorCullingMode.CullCompletely;
 
                 RequireHumanoidRig(animator);
+                FixRocketboxMaterials(instance);
+                LogHumanoidMapping(animator);
 
                 SkinnedMeshRenderer[] skinned =
                     instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -339,6 +341,11 @@ namespace TacticForge.Unity3D.Editor
                 if (!File.Exists(texturePaths[i]))
                     throw new FileNotFoundException(
                         "Rocketbox comparison texture is missing.", texturePaths[i]);
+                // Import explicitly first so the FBX material import below can
+                // find the textures by name. In a fresh CI checkout the import
+                // order of .fbx vs .png is not guaranteed; unresolved diffuse
+                // textures leave the model pure white.
+                AssetDatabase.ImportAsset(texturePaths[i], ImportAssetOptions.ForceUpdate);
                 TextureImporter textureImporter =
                     AssetImporter.GetAtPath(texturePaths[i]) as TextureImporter;
                 if (textureImporter == null)
@@ -348,7 +355,106 @@ namespace TacticForge.Unity3D.Editor
                         ? TextureImporterType.NormalMap
                         : TextureImporterType.Default;
                 textureImporter.maxTextureSize = 1024;
+                TextureImporterPlatformSettings androidSettings =
+                    new TextureImporterPlatformSettings();
+                androidSettings.name = "Android";
+                androidSettings.overridden = true;
+                androidSettings.maxTextureSize = 1024;
+                androidSettings.format = TextureImporterFormat.ASTC_6x6;
+                androidSettings.textureCompression =
+                    TextureImporterCompression.Compressed;
+                androidSettings.compressionQuality = 50;
+                textureImporter.SetPlatformTextureSettings(androidSettings);
                 textureImporter.SaveAndReimport();
+            }
+        }
+
+        // The FBX materials (m301_body / m301_head) reference .tga textures by
+        // long Windows paths, so Unity's name search can miss our committed
+        // PNGs and leave the model white. Assign the maps explicitly to
+        // material copies saved as assets; the prefab then always carries
+        // resolved textures.
+        private static void FixRocketboxMaterials(GameObject instance)
+        {
+            const string textureFolder = "Assets/Art/RocketboxSports/Textures/";
+            Texture2D bodyColor = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                textureFolder + "m301_body_color.png");
+            Texture2D headColor = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                textureFolder + "m301_head_color.png");
+            Texture2D bodyNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                textureFolder + "m301_body_normal.png");
+            Texture2D headNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                textureFolder + "m301_head_normal.png");
+            Texture2D bodySpecular = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                textureFolder + "m301_body_specular.png");
+            Texture2D headSpecular = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                textureFolder + "m301_head_specular.png");
+            if (bodyColor == null || headColor == null ||
+                bodyNormal == null || headNormal == null)
+                throw new InvalidOperationException(
+                    "Rocketbox comparison textures failed to import; refusing a white-textured model.");
+
+            Directory.CreateDirectory("Assets/Art/RocketboxSports/Materials");
+            SkinnedMeshRenderer[] renderers =
+                instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material[] shared = renderers[r].sharedMaterials;
+                Material[] fixedMaterials = new Material[shared.Length];
+                for (int i = 0; i < shared.Length; i++)
+                {
+                    Material source = shared[i];
+                    bool head = source != null &&
+                        source.name.ToLowerInvariant().Contains("head");
+                    Material material = source != null
+                        ? new Material(source)
+                        : new Material(Shader.Find("Standard"));
+                    material.name = (source != null ? source.name : "RocketboxMaterial") +
+                        (head ? "_HeadFixed" : "_BodyFixed");
+                    material.color = Color.white;
+                    Texture2D diffuse = head ? headColor : bodyColor;
+                    Texture2D normal = head ? headNormal : bodyNormal;
+                    Texture2D specular = head ? headSpecular : bodySpecular;
+                    if (material.HasProperty("_MainTex"))
+                        material.SetTexture("_MainTex", diffuse);
+                    if (material.HasProperty("_BaseMap"))
+                        material.SetTexture("_BaseMap", diffuse);
+                    if (material.HasProperty("_BumpMap"))
+                        material.SetTexture("_BumpMap", normal);
+                    if (specular != null && material.HasProperty("_SpecGlossMap"))
+                        material.SetTexture("_SpecGlossMap", specular);
+                    string materialPath =
+                        "Assets/Art/RocketboxSports/Materials/" + material.name + ".mat";
+                    AssetDatabase.DeleteAsset(materialPath);
+                    AssetDatabase.CreateAsset(material, materialPath);
+                    fixedMaterials[i] = material;
+                    Debug.Log("[TF3D][MODEL_IMPORT] Rocketbox material " + material.name +
+                        ": diffuse=" + diffuse.name + ", normal=" + normal.name + ".");
+                }
+                renderers[r].sharedMaterials = fixedMaterials;
+            }
+        }
+
+        private static void LogHumanoidMapping(Animator animator)
+        {
+            HumanBodyBones[] bones =
+            {
+                HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest,
+                HumanBodyBones.UpperChest, HumanBodyBones.Neck, HumanBodyBones.Head,
+                HumanBodyBones.LeftShoulder, HumanBodyBones.LeftUpperArm,
+                HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
+                HumanBodyBones.RightShoulder, HumanBodyBones.RightUpperArm,
+                HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+                HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
+                HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes,
+                HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
+                HumanBodyBones.RightFoot, HumanBodyBones.RightToes
+            };
+            for (int i = 0; i < bones.Length; i++)
+            {
+                Transform bone = animator.GetBoneTransform(bones[i]);
+                Debug.Log("[TF3D][MODEL_IMPORT] Rocketbox humanoid " + bones[i] +
+                    " -> " + (bone != null ? bone.name : "NULL") + ".");
             }
         }
 
@@ -492,6 +598,78 @@ namespace TacticForge.Unity3D.Editor
                         "The imported Humanoid Avatar is missing required bone " +
                         requiredBones[i] + ".");
             }
+        }
+    }
+
+    /// <summary>
+    /// Rocketbox (Bip01) hierarchy fixes applied during FBX import, adapted
+    /// from Microsoft's FixRocketboxMaxImport postprocessor (MIT): thighs are
+    /// reparented from Spine to Pelvis and clavicles from Neck to Spine2 so
+    /// the Unity Humanoid auto-configuration sees a standard rig, and the
+    /// shoulder bones are rotated into T-pose. The raw bind pose is an
+    /// A-pose; configuring a Humanoid avatar from it offsets every arm
+    /// muscle, which makes the arms drift while running. The m301 materials
+    /// carry their color only in the diffuse texture, so their base color
+    /// must stay white (Unity multiplies texture x color).
+    /// </summary>
+    private sealed class RocketboxPostprocessor : AssetPostprocessor
+    {
+        private const string TrackedModelPath =
+            "Assets/Art/RocketboxSports/Sports_Male_02.fbx";
+
+        private void OnPostprocessModel(GameObject root)
+        {
+            if (!string.Equals(assetPath, TrackedModelPath, StringComparison.Ordinal))
+                return;
+            Transform bip = root.transform.Find("Bip01");
+            if (bip == null)
+                return;
+            Transform pelvis = bip.Find("Bip01 Pelvis");
+            if (pelvis == null)
+                return;
+            Transform spine = pelvis.Find("Bip01 Spine");
+            Transform spine1 = spine != null ? spine.Find("Bip01 Spine1") : null;
+            Transform spine2 = spine1 != null ? spine1.Find("Bip01 Spine2") : null;
+            Transform neck = spine2 != null ? spine2.Find("Bip01 Neck") : null;
+
+            if (spine != null)
+            {
+                Transform leftThigh = spine.Find("Bip01 L Thigh");
+                if (leftThigh != null)
+                    leftThigh.parent = pelvis;
+                Transform rightThigh = spine.Find("Bip01 R Thigh");
+                if (rightThigh != null)
+                    rightThigh.parent = pelvis;
+            }
+            if (spine2 == null || neck == null)
+                return;
+
+            Transform leftClavicle = neck.Find("Bip01 L Clavicle");
+            if (leftClavicle != null)
+            {
+                leftClavicle.parent = spine2;
+                leftClavicle.rotation =
+                    new Quaternion(-0.7215106f, 0f, 0f, 0.6924035f);
+                Transform leftUpperArm = leftClavicle.Find("Bip01 L UpperArm");
+                if (leftUpperArm != null)
+                    leftUpperArm.rotation = Quaternion.identity;
+            }
+            Transform rightClavicle = neck.Find("Bip01 R Clavicle");
+            if (rightClavicle != null)
+            {
+                rightClavicle.parent = spine2;
+                rightClavicle.rotation =
+                    new Quaternion(0f, -0.6925546f, 0.721365f, 0f);
+                Transform rightUpperArm = rightClavicle.Find("Bip01 R UpperArm");
+                if (rightUpperArm != null)
+                    rightUpperArm.rotation = Quaternion.identity;
+            }
+        }
+
+        private void OnPostprocessMaterial(Material material)
+        {
+            if (material != null && material.name.StartsWith("m301"))
+                material.color = Color.white;
         }
     }
 }
