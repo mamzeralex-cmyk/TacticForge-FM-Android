@@ -233,10 +233,11 @@ require("ModelImporterAvatarSetup.CreateFromThisModel" in animation_importer and
         "locomotion clips are imported against the KinemIQ reference Humanoid Avatar with explicit empty-take rejection")
 require('FindExactClip(clips, "Idle_relaxed")' in animation_importer and
         'FindExactClip(clips, "Walk_forwards")' in animation_importer and
-        'FindExactClip(clips, "Run_jog_forwards")' in animation_importer and
-        'FindExactClip(clips, "Run_sprint")' in animation_importer and
+        'FindExactClip(kaykitClips, "Running_A")' in animation_importer and
+        'FindExactClip(kaykitClips, "Running_B")' in animation_importer and
+        "PrepareKayKitAvatar" in animation_importer and
         'blendParameter = "MoveSpeed"' in animation_importer,
-        "AnimatorController binds exact idle/walk/run/sprint clips by name")
+        "AnimatorController binds exact idle/walk clips plus KayKit Running_A/Running_B by name")
 require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
         "locomotionController == null" in importer and
         "refusing a fallback-only APK" in importer and

@@ -9,8 +9,13 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports CC0 locomotion clips against the KinemIQ reference Humanoid Avatar
+    /// Imports CC0 locomotion clips against Humanoid reference Avatars
     /// and creates one compact 1D speed blend tree for the footballer model.
+    /// Idle/walk come from the KinemIQ pack; the run and sprint slots use the
+    /// KayKit Rig_Medium Running_A/Running_B clips, which measured better than
+    /// the KinemIQ jog/sprint clips on all three test skeletons in
+    /// diagnostics/locomotion-comparison (foot contact, stance slide, knee
+    /// amplitude and step length; see comparison.csv there).
     /// Root motion stays disabled: match physics remains the only source of translation.
     /// </summary>
     public static class FootballerLocomotionAnimationImporter
@@ -21,6 +26,12 @@ namespace TacticForge.Unity3D.Editor
             "Assets/Resources/TF3D/FootballerLocomotion.controller";
         private const string SourceAvatarPath =
             SourceFolder + "/KinemIQ_Mannequin.fbx";
+        private const string KayKitModelPath =
+            "Assets/Art/KayKitMovement/Rig_Medium_MovementBasic.fbx";
+        // Generated copy of the same FBX used only as the Humanoid source
+        // avatar (avoids a self-referencing CopyFromOther avatar setup).
+        private const string KayKitRigPath =
+            "Assets/Art/KayKitMovement/Rig_Medium_Rig.fbx";
 
         private sealed class ClipCandidate
         {
@@ -135,8 +146,30 @@ namespace TacticForge.Unity3D.Editor
             // the wrong pose (BuildAndroid exits 1 on this exception).
             AnimationClip idle = FindExactClip(clips, "Idle_relaxed");
             AnimationClip walk = FindExactClip(clips, "Walk_forwards");
-            AnimationClip run = FindExactClip(clips, "Run_jog_forwards");
-            AnimationClip sprint = FindExactClip(clips, "Run_sprint");
+
+            // Run/sprint slots: KayKit Rig_Medium clips imported against the
+            // KayKit rig's own Humanoid Avatar (same setup the measurement
+            // scenario validated in the editor).
+            PrepareKayKitAvatar();
+            List<ClipCandidate> kaykitClips = new List<ClipCandidate>();
+            AnimationClip[] kaykitAssets = AssetDatabase
+                .LoadAllAssetsAtPath(KayKitModelPath)
+                .OfType<AnimationClip>()
+                .Where(clip => clip != null &&
+                    !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            string kaykitFileName = Path.GetFileNameWithoutExtension(KayKitModelPath);
+            foreach (AnimationClip clip in kaykitAssets)
+            {
+                kaykitClips.Add(new ClipCandidate
+                {
+                    Clip = clip,
+                    FileName = kaykitFileName
+                });
+            }
+
+            AnimationClip run = FindExactClip(kaykitClips, "Running_A");
+            AnimationClip sprint = FindExactClip(kaykitClips, "Running_B");
 
             if (idle == null || walk == null || run == null || sprint == null)
             {
@@ -144,11 +177,12 @@ namespace TacticForge.Unity3D.Editor
                 {
                     idle == null ? "Idle_relaxed" : null,
                     walk == null ? "Walk_forwards" : null,
-                    run == null ? "Run_jog_forwards" : null,
-                    sprint == null ? "Run_sprint" : null
+                    run == null ? "Running_A" : null,
+                    sprint == null ? "Running_B" : null
                 }.Where(name => name != null).ToArray();
                 string discovered = string.Join(", ",
-                    clips.Select(candidate => candidate.Clip.name).Distinct().Take(40).ToArray());
+                    clips.Concat(kaykitClips)
+                        .Select(candidate => candidate.Clip.name).Distinct().Take(40).ToArray());
                 throw new InvalidOperationException(
                     "CC0 locomotion pack is missing required exact clips: " +
                     string.Join(", ", missing) +
@@ -191,9 +225,85 @@ namespace TacticForge.Unity3D.Editor
                 "Idle=" + idle.name + "; Walk=" + walk.name +
                 "; Run=" + run.name + "; Sprint=" + sprint.name +
                 "; sourceAvatar=" + sourceAvatar.name +
-                "; root motion disabled; source clips=" + clips.Count + ".");
+                "; root motion disabled; source clips=" + clips.Count +
+                "; KayKit clips=" + kaykitClips.Count + ".");
 
             return controller;
+        }
+
+        private static Avatar PrepareKayKitAvatar()
+        {
+            if (!File.Exists(KayKitModelPath))
+                throw new FileNotFoundException(
+                    "The KayKit Rig_Medium Movement Basic FBX is missing.", KayKitModelPath);
+
+            if (!File.Exists(KayKitRigPath))
+                File.Copy(KayKitModelPath, KayKitRigPath);
+
+            AssetDatabase.ImportAsset(KayKitRigPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter rigImporter =
+                AssetImporter.GetAtPath(KayKitRigPath) as ModelImporter;
+            if (rigImporter == null)
+                throw new InvalidOperationException(
+                    "Unity did not recognize the KayKit rig FBX as a ModelImporter.");
+
+            rigImporter.animationType = ModelImporterAnimationType.Human;
+            rigImporter.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            rigImporter.optimizeGameObjects = false;
+            rigImporter.importAnimation = false;
+            rigImporter.importBlendShapes = false;
+            rigImporter.importCameras = false;
+            rigImporter.importLights = false;
+            rigImporter.materialImportMode = ModelImporterMaterialImportMode.None;
+            rigImporter.meshCompression = ModelImporterMeshCompression.Off;
+            rigImporter.SaveAndReimport();
+
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(KayKitRigPath)
+                .OfType<Avatar>()
+                .FirstOrDefault(candidate =>
+                    candidate != null && candidate.isValid && candidate.isHuman);
+            if (avatar == null)
+            {
+                GameObject model =
+                    AssetDatabase.LoadAssetAtPath<GameObject>(KayKitRigPath);
+                Animator animator = model != null
+                    ? model.GetComponentInChildren<Animator>(true) : null;
+                if (animator != null)
+                    avatar = animator.avatar;
+            }
+            if (avatar == null || !avatar.isValid || !avatar.isHuman)
+                throw new InvalidOperationException(
+                    "Unity could not create a valid Humanoid Avatar from the KayKit Rig_Medium FBX.");
+
+            AssetDatabase.ImportAsset(KayKitModelPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter importer =
+                AssetImporter.GetAtPath(KayKitModelPath) as ModelImporter;
+            if (importer == null)
+                throw new InvalidOperationException(
+                    "Unity did not recognize the KayKit FBX as a ModelImporter.");
+
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+            importer.sourceAvatar = avatar;
+            importer.optimizeGameObjects = false;
+            importer.importAnimation = true;
+            importer.importBlendShapes = false;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            importer.meshCompression = ModelImporterMeshCompression.Off;
+            ModelImporterClipAnimation[] clipAnimations = importer.defaultClipAnimations;
+            if (clipAnimations != null)
+            {
+                for (int i = 0; i < clipAnimations.Length; i++)
+                    clipAnimations[i].loopTime = true;
+                importer.clipAnimations = clipAnimations;
+            }
+            importer.SaveAndReimport();
+
+            Debug.Log("[TF3D][ANIMATION_IMPORT] KayKit Rig_Medium avatar prepared: " +
+                avatar.name + ".");
+            return avatar;
         }
 
         private static AnimationClip FindExactClip(

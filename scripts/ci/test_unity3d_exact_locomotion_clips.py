@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerLocomotionAnimationImporter.cs"
 LOCOMOTION_DIR = ROOT / "Unity3D/Assets/Art/FootballerAnimations/Locomotion"
 
-REQUIRED = ("Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint")
+KINEMIQ_REQUIRED = ("Idle_relaxed", "Walk_forwards")
+KAYKIT_REQUIRED = ("Running_A", "Running_B")
 
 
 def require(condition: bool, message: str) -> None:
@@ -23,9 +24,14 @@ def require(condition: bool, message: str) -> None:
 
 importer = IMPORTER.read_text(encoding="utf-8")
 
-for name in REQUIRED:
+for name in KINEMIQ_REQUIRED:
     require('FindExactClip(clips, "' + name + '")' in importer,
             "exact locomotion clip required by name: " + name)
+for name in KAYKIT_REQUIRED:
+    require('FindExactClip(kaykitClips, "' + name + '")' in importer,
+            "exact KayKit locomotion clip required by name: " + name)
+require("Rig_Medium_MovementBasic.fbx" in importer and "PrepareKayKitAvatar" in importer,
+        "KayKit Rig_Medium FBX imported through its own Humanoid Avatar")
 
 require("string.Equals(candidate.Clip.name, exactName" in importer and
         "StringComparison.OrdinalIgnoreCase" in importer,
@@ -60,9 +66,13 @@ require("locomotion.AddChild(idle, 0.00f)" in importer and
 fbx_names = {p.stem.lower() for p in LOCOMOTION_DIR.glob("*.fbx")} \
     if LOCOMOTION_DIR.is_dir() else set()
 if fbx_names:
-    for name in REQUIRED:
+    for name in KINEMIQ_REQUIRED:
         require(name.lower() in fbx_names,
                 "downloaded locomotion pack contains exact FBX: " + name + ".fbx")
 else:
     print("SKIP: locomotion FBX folder not downloaded; "
           "exact-name presence is enforced at build time by the importer")
+
+kaykit_fbx = ROOT / "Unity3D/Assets/Art/KayKitMovement/Rig_Medium_MovementBasic.fbx"
+require(kaykit_fbx.is_file(),
+        "KayKit Rig_Medium Movement Basic FBX present in repository")

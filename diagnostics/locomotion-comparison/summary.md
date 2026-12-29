@@ -18,3 +18,22 @@ Source data: `tracks.json` from the Unity editor measurement (AnimationMode samp
 | KayKit | Running_B | SportsMale02 | 54.3/72.5 | 64.8/88.8 | 53.7/114.1 | 104.6 | 0.0/0.0 | 12.4/14.7 | 5.7 | 15.9 | 0.59 | 74.3 | 2.74 | 7.63 | 0.00 |
 
 Video: `comparison.mp4` (phase-matched cycle, side view; red/yellow foot = ground contact, dots = recent foot trail).
+
+## Corrected foot metrics (recomputed from tracks.json)
+
+Method: fixed facing axis per track (root travel for root-moving clips, toe direction for in-place KayKit); stance = ankle moving backward relative to the hips while foot height is within 8% leg length of its minimum. `Matched speed` is the backward ankle speed relative to the hips during stance - the character speed at which the planted foot does not skate (game disables root motion). The slide ratio in the table above is not valid for in-place clips. Min foot height is the lowest ankle/toe point over the cycle (negative = below ground).
+
+| Source | Clip | Setup | Matched speed (m/s) | Touchdown off. (%leg) | Step at touchdown (m) | Stance (s) | Min foot h (cm) | Clip-frame stance slide (m/s) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| KinemIQ | Run_jog_forwards | NativeKinemIQ | 5.48 | 43.3 | 0.99 | 0.151 | 1.0 | +0.47 |
+| KinemIQ | Run_jog_forwards | OldPlayer | 4.18 | 34.6 | 0.91 | 0.096 | -0.3 | +1.33 |
+| KinemIQ | Run_jog_forwards | SportsMale02 | 4.66 | 24.1 | 0.61 | 0.120 | -3.9 | +1.28 |
+| KinemIQ | Run_sprint | NativeKinemIQ | 7.33 | 41.7 | 0.68 | 0.127 | 1.1 | +1.60 |
+| KinemIQ | Run_sprint | OldPlayer | 5.43 | 24.8 | 0.66 | 0.101 | 4.5 | +3.41 |
+| KinemIQ | Run_sprint | SportsMale02 | 7.52 | 27.6 | 0.35 | 0.092 | -3.4 | +1.32 |
+| KayKit | Running_A | NativeKayKit | 2.40 | 20.9 | 0.22 | 0.133 | 2.4 | -2.40 |
+| KayKit | Running_A | OldPlayer | 4.80 | 18.4 | 0.68 | 0.144 | 7.8 | -4.52 |
+| KayKit | Running_A | SportsMale02 | 5.38 | 16.2 | 0.64 | 0.122 | 2.6 | -5.09 |
+| KayKit | Running_B | NativeKayKit | 4.77 | 15.0 | 0.12 | 0.044 | 1.5 | -4.73 |
+| KayKit | Running_B | OldPlayer | 6.36 | 15.4 | 0.52 | 0.094 | 8.5 | -6.19 |
+| KayKit | Running_B | SportsMale02 | 7.39 | 13.3 | 0.53 | 0.078 | 3.2 | -7.11 |
