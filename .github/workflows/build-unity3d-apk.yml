@@ -183,6 +183,7 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.PlayableFootballerTestBuilder.RunPlayableScenarioTests
+          manualExit: true
           versioning: None
 
       - name: Validate scenario results and encode gameplay video
