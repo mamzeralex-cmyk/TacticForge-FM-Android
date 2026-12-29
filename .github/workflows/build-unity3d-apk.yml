@@ -24,7 +24,7 @@ jobs:
       - name: Checkout Unity prototype
         uses: actions/checkout@v4
         with:
-          ref: unity3d-prototype
+          ref: ${{ github.sha }}
 
       - name: Download CC0 rigged footballer source
         run: bash scripts/ci/download_footballer_prototype.sh
