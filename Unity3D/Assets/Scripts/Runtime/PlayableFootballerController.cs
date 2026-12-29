@@ -559,25 +559,26 @@ namespace TacticForge.Unity3D
                 float ballSeparationNow = toBallNow.magnitude;
                 float turnAngleNow = Vector3.SignedAngle(
                     facingDirection, desiredDirection, Vector3.up);
-                float ballAheadNow = Vector3.Dot(toBallNow, facingDirection);
-                if (ballAheadNow < 0.15f && ballSeparationNow > 0.55f)
-                {
-                    // Ball at/behind the feet while dribbling: never sprint
-                    // away from it. (Run-through failure measured in CI:
-                    // soft first touch, player accelerates past the ball,
-                    // then must loop back for it - peak separation 17.45 m.)
-                    // Cap pace just above the ball's own until it is back
-                    // in front of the body and can be touched cleanly.
-                    float ballSpeedNow = new Vector2(ballVelocity.x, ballVelocity.z).magnitude;
-                    desiredSpeed = Mathf.Min(desiredSpeed,
-                        Mathf.Max(ballSpeedNow, 1.1f) + 1.1f);
-                }
-                else if (ballSeparationNow > 1.7f)
+                if (ballSeparationNow > 1.7f)
                 {
                     // The owned ball ran loose (heavy touch, tackle): go back
                     // and collect it instead of sprinting away from it.
                     desiredDirection = toBallNow / ballSeparationNow;
                     desiredSpeed = Mathf.Min(cruise, 4.0f);
+                }
+                else if (ballSeparationNow > 0.55f)
+                {
+                    // Pace governor: while the owned ball is within stride
+                    // reach, never demand more speed than the ball itself
+                    // has (+1.6 m/s). This kills the run-through failure
+                    // (soft first touch, player accelerates past the ball
+                    // and must loop back metres to collect it) at every
+                    // pace: at sprint the ball's pace after a touch exceeds
+                    // cruise so the governor never binds; during
+                    // acceleration it binds continuously and the pair
+                    // leapfrog faster touch by touch.
+                    float ballSpeedNow = new Vector2(ballVelocity.x, ballVelocity.z).magnitude;
+                    desiredSpeed = Mathf.Min(desiredSpeed, ballSpeedNow + 1.6f);
                 }
                 else if (Mathf.Abs(turnAngleNow) > 100f && !turnTouchApplied)
                 {
