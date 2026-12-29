@@ -5336,7 +5336,7 @@ namespace TacticForge.Unity3D
             directional.renderMode = LightRenderMode.ForcePixel;
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
-            Debug.Log("[TF3D][PERF] Mobile profile: targetFPS=30, playerSkinning=Bone4, "
+            Debug.Log("[TF3D][PERF] Mobile profile: targetFPS=30, playerSkinning=Bone4, " +
                 "shadowCasters=" + MobilePlayerShadowBudget +
                 ", shadowDistance=" + MobileShadowDistance.ToString("0") + "m.");
 
