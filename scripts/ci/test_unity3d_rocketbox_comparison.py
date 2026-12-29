@@ -84,13 +84,16 @@ require("FixRocketboxMaterials(instance);" in importer
         and '"_MainTex"' in importer and '"_BumpMap"' in importer,
         "FBX materials get explicit diffuse/normal assignments (no white model)")
 require("RocketboxPostprocessor" in importer
-        and "leftClavicle.rotation =" in importer
+        and "private void OnPostprocessModel" not in importer
+        and "leftClavicle.rotation =" not in importer
+        and "-0.7215106f" not in importer
+        and "0.721365f" not in importer
         and ".parent = pelvis;" not in importer
         and ".parent = spine2;" not in importer,
-        "Bip01 bind pose is T-posed by rotations only (reparenting breaks "
-        "the Humanoid auto-configuration and loses bones)")
-require("-0.7215106f" in importer and "0.721365f" in importer,
-        "shoulder bones are rotated into T-pose at import (no A-pose muscle offset)")
+        "model bones are not rotated/reparented at import (the b9a7cb9 "
+        "Humanoid motion is restored; import-time bone edits spoil retargeting)")
+require("material.color = Color.white;" in importer,
+        "Rocketbox materials keep a white base color so the diffuse textures show")
 require("LogHumanoidMapping(animator);" in importer,
         "humanoid bone mapping is logged during the build for verification")
 

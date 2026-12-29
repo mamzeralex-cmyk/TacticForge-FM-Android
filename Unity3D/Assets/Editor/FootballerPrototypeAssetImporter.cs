@@ -602,64 +602,19 @@ namespace TacticForge.Unity3D.Editor
     }
 
     /// <summary>
-    /// Rocketbox (Bip01) bind-pose fix applied during FBX import, adapted
-    /// from Microsoft's FixRocketboxMaxImport postprocessor (MIT): the
-    /// shoulder bones are rotated into T-pose. The raw bind pose is an
-    /// A-pose; configuring a Humanoid avatar from it offsets every arm
-    /// muscle, which makes the arms drift while running. Unlike the
-    /// Microsoft sample, the bone hierarchy itself is left untouched:
-    /// reparenting thighs/clavicles breaks Unity's Humanoid
-    /// auto-configuration (avatar loses bones). The m301 materials carry
-    /// their color only in the diffuse texture, so their base color must
-    /// stay white (Unity multiplies texture x color).
+    /// Material-only Rocketbox import fix, adapted from Microsoft's
+    /// FixRocketboxMaxImport postprocessor (MIT). There is deliberately no
+    /// model postprocessing here: the b9a7cb9 comparison showed that the
+    /// original Humanoid import of this FBX retargets the shared locomotion
+    /// clips correctly, while rotating Bip01 clavicle/upper-arm bones during
+    /// import changes the Avatar reference pose and spoils the run cycle.
+    /// The m301 materials carry their color only in the diffuse texture, so
+    /// their base color must stay white (Unity multiplies texture x color).
+    /// Explicit diffuse/normal assignment still happens in
+    /// FixRocketboxMaterials() when the comparison prefab is built.
     /// </summary>
     internal sealed class RocketboxPostprocessor : AssetPostprocessor
     {
-        private const string TrackedModelPath =
-            "Assets/Art/RocketboxSports/Sports_Male_02.fbx";
-
-        private void OnPostprocessModel(GameObject root)
-        {
-            if (!string.Equals(assetPath, TrackedModelPath, StringComparison.Ordinal))
-                return;
-            Transform bip = root.transform.Find("Bip01");
-            if (bip == null)
-                return;
-            Transform pelvis = bip.Find("Bip01 Pelvis");
-            if (pelvis == null)
-                return;
-            Transform spine = pelvis.Find("Bip01 Spine");
-            Transform spine1 = spine != null ? spine.Find("Bip01 Spine1") : null;
-            Transform spine2 = spine1 != null ? spine1.Find("Bip01 Spine2") : null;
-            Transform neck = spine2 != null ? spine2.Find("Bip01 Neck") : null;
-
-            // NOTE: no reparenting here. Moving thighs/clavicles in the
-            // hierarchy breaks Unity's Humanoid auto-configuration (the
-            // avatar loses bones such as LeftUpperLeg), while rotations
-            // alone leave every bone path intact.
-            if (spine2 == null || neck == null)
-                return;
-
-            Transform leftClavicle = neck.Find("Bip01 L Clavicle");
-            if (leftClavicle != null)
-            {
-                leftClavicle.rotation =
-                    new Quaternion(-0.7215106f, 0f, 0f, 0.6924035f);
-                Transform leftUpperArm = leftClavicle.Find("Bip01 L UpperArm");
-                if (leftUpperArm != null)
-                    leftUpperArm.rotation = Quaternion.identity;
-            }
-            Transform rightClavicle = neck.Find("Bip01 R Clavicle");
-            if (rightClavicle != null)
-            {
-                rightClavicle.rotation =
-                    new Quaternion(0f, -0.6925546f, 0.721365f, 0f);
-                Transform rightUpperArm = rightClavicle.Find("Bip01 R UpperArm");
-                if (rightUpperArm != null)
-                    rightUpperArm.rotation = Quaternion.identity;
-            }
-        }
-
         private void OnPostprocessMaterial(Material material)
         {
             if (material != null && material.name.StartsWith("m301"))
