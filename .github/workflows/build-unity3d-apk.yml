@@ -67,6 +67,21 @@ jobs:
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.LocomotionMeasurement.RunMeasurement
 
+      - name: Surface Unity diagnostics as annotations
+        if: always()
+        shell: bash
+        run: |
+          emit() {
+            clean=$(printf '%s' "$1" | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
+            echo "::warning::$clean"
+          }
+          editor_log=$(find /root /home -maxdepth 4 -name 'Editor.log' 2>/dev/null | head -n 1)
+          if [ -n "$editor_log" ] && [ -f "$editor_log" ]; then
+            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|FAILED|Exception:' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done
+          else
+            emit "Unity Editor.log not found (no editor diagnostics surfaced)"
+          fi
+
       - name: Render comparison video and summary
         run: |
           sudo chown -R "$(id -un)" diagnostics/locomotion-comparison
