@@ -34,6 +34,28 @@ namespace TacticForge.Unity3D.Editor
             Debug.Log("TacticForge 3D prototype scene generated: " + ScenePath);
         }
 
+        [MenuItem("TacticForge/3D Prototype/Generate Movement Test Scene")]
+        public static void GenerateMovementTestScene()
+        {
+            Directory.CreateDirectory("Assets/Scenes");
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            GameObject testRoot = new GameObject("TacticForge Movement Test");
+            PrototypeMatchController controller = testRoot.AddComponent<PrototypeMatchController>();
+            controller.movementTestMode = true;
+
+            if (!EditorSceneManager.SaveScene(scene, MovementTestScenePath))
+                throw new System.Exception("Could not save the movement test scene: " + MovementTestScenePath);
+
+            // Deliberately not added to EditorBuildSettings.scenes: the APK keeps
+            // shipping the full match scene only. Open the test scene in the
+            // editor and press Play (import the footballer assets first, same
+            // as for the match scene) to judge locomotion and ball contact.
+            AssetDatabase.SaveAssets();
+            Debug.Log("TacticForge movement test scene generated: " + MovementTestScenePath
+                + " (open it and press Play; not part of the APK build scenes)");
+        }
+
         public static void BuildAndroid()
         {
             try

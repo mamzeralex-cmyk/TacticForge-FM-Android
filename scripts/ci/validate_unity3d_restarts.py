@@ -3264,4 +3264,40 @@ require("away.sqrMagnitude" in decision_separation and
         "Mathf.Sqrt(distanceSquared)" in decision_separation,
         "player separation rejects distant pairs using squared distance before calculating the exact near-contact distance")
 
+require("applyRootMotion = true" not in source and
+        source.count("applyRootMotion = false") >= 2,
+        "locomotion is never driven by root motion; only the match Rigidbody motor moves players")
+
+require("leftSleeveCuff.SetParent(leftUpperArm, true)" in source and
+        "rightSleeveCuff.SetParent(rightUpperArm, true)" in source and
+        "kitDetailPivot.SetParent(torsoBone, true)" in source and
+        "leftSleeveCuff.SetParent(leftArmPivot, false)" in source and
+        "rightSleeveCuff.SetParent(rightArmPivot, false)" in source,
+        "kit trim rides the animated bones: imported cuffs follow the upper-arm bones, "
+        "the detail pivot follows the chest bone, and anatomical cuffs sit on the arm pivots "
+        "(no torso-fixed gold bars left floating beside swinging arms)")
+
+require("RestoreHybridLimbWrapperRestPose(deltaTime);" in source and
+        source.count("CaptureLimbWrapperRestPose();") >= 2 and
+        "limbWrapperRestPoseCaptured" in source,
+        "hybrid pose overlays ease limb wrappers back to their captured rest pose "
+        "instead of leaving the last kick/fall pose stuck on the rig")
+
+require(source.count("CaptureLegPoseBlendStart();") >= 4 and
+        "UpdateLegPoseBlend(deltaTime);" in source and
+        "legPoseBlendActive = false;" in source,
+        "procedural legs blend out of kick/fall poses over a short window "
+        "instead of snapping to fresh gait IK targets in one frame")
+
+require(source.count("1f - Mathf.Exp(-14f * deltaTime)") >= 2,
+        "procedural arm swing slerps toward its gait target so pose handovers do not snap the arms")
+
+builder_source = (ROOT / "Unity3D/Assets/Editor/UnityPrototypeBuilder.cs").read_text(encoding="utf-8")
+require("public bool movementTestMode = false;" in source and
+        "BuildMovementTestScene();" in source and
+        "RunMovementTest(" in source and
+        "Generate Movement Test Scene" in builder_source and
+        "controller.movementTestMode = true;" in builder_source,
+        "a two-player movement test scene can be generated and driven before full-match judgement")
+
 print("PASS: technique-specific shot/pass contact, measured boot speed, predictive spin, and context-aware finishing")

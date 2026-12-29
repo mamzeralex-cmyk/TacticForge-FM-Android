@@ -1243,6 +1243,13 @@ namespace TacticForge.Unity3D
             CompleteCentreKickoffSequence();
         }
 
+        // Editor-only movement verification mode (menu: "TacticForge/3D
+        // Prototype/Generate Movement Test Scene"). When true, Start builds a
+        // two-outfield-player pitch/ball scene and runs a scripted
+        // stand-accelerate-stop-turn-pass sequence instead of the full
+        // 22-player match. The APK match scene never sets this flag.
+        public bool movementTestMode = false;
+
         private void Start()
         {
             try
@@ -1277,6 +1284,15 @@ namespace TacticForge.Unity3D
                 BuildPitch();
                 BuildGoals();
                 useStaticGeometryRoot = false;
+
+                if (movementTestMode)
+                {
+                    // Small verification scene first: two outfield players, the
+                    // pitch and the ball, driven through a scripted movement
+                    // sequence before any full-match judgement is made.
+                    BuildMovementTestScene();
+                    return;
+                }
 
                 // Runtime-created primitives are not marked Static. Avoid combining them
                 // into a static batch on mobile; leave their renderers independently visible.
@@ -1325,6 +1341,15 @@ namespace TacticForge.Unity3D
             if (!ballBody.isKinematic)
                 ApplyBallAerodynamics();
 
+            if (movementTestMode)
+            {
+                // No goal/out-of-play match handling in the two-player test
+                // scene; the scripted pass simply rolls out.
+                previousPhysicsBallPosition = ballBody.position;
+                hasPreviousPhysicsBallPosition = true;
+                return;
+            }
+
             // Rigidbody Interpolate is for rendered smoothness only. Match-law
             // boundary checks must sample the authoritative fixed-step position.
             Vector3 currentPosition = ballBody.position;
@@ -1353,6 +1378,224 @@ namespace TacticForge.Unity3D
             // Retain the post-handler physics position, not the pre-restart sample.
             previousPhysicsBallPosition = ballBody.position;
             hasPreviousPhysicsBallPosition = true;
+        }
+
+        private void BuildMovementTestScene()
+        {
+            // Two outfield players (same CreatePlayer pipeline, rig and motor
+            // as the match), the full pitch, the match ball and a close
+            // side camera. Bench rosters, the 22-player validations and the
+            // broadcast scale calibration are match-only and intentionally
+            // skipped; visual root scale stays 1 (true-size model).
+            PrototypeFootballerAgent homeTestPlayer = CreatePlayer(
+                "HOME", 8, new Vector3(-7f, 0f, 0f), homeMaterial, true);
+            PrototypeFootballerAgent awayTestPlayer = CreatePlayer(
+                "AWAY", 8, new Vector3(7f, 0f, 0f), awayMaterial, false);
+            homeTeam.Add(homeTestPlayer);
+            awayTeam.Add(awayTestPlayer);
+
+            BuildBall();
+            ValidateBallVisualPhysicsSeparation();
+            ValidateBallPhysicsConfiguration();
+            BuildLighting();
+            BuildMovementTestCamera();
+
+            ballOwner = null;
+            looseBall = false;
+            passInProgress = false;
+            homePossession = true;
+            SetBallKinematic(true);
+            SetBallPosition(new Vector3(-4.2f, BallRadius, 2.6f));
+            previousPhysicsBallPosition = ballBody.position;
+            hasPreviousPhysicsBallPosition = true;
+            lastObservedBallPosition = ball.position;
+            hasObservedBallPosition = true;
+            nextTacticalDecisionTime = float.MaxValue;
+
+            Debug.Log("[TF3D][TEST] Movement test scene ready: HOME #8 and AWAY #8 "
+                + "(outfield), pitch, ball, close camera; full-match tactics disabled.");
+            StartCoroutine(RunMovementTest(homeTestPlayer, awayTestPlayer));
+        }
+
+        private void BuildMovementTestCamera()
+        {
+            GameObject cameraObject = new GameObject("Movement Test Camera");
+            Camera testCamera = cameraObject.AddComponent<Camera>();
+            testCamera.fieldOfView = 50f;
+            testCamera.nearClipPlane = 0.1f;
+            testCamera.farClipPlane = 400f;
+            testCamera.clearFlags = CameraClearFlags.SolidColor;
+            testCamera.backgroundColor = new Color(0.32f, 0.47f, 0.62f);
+            cameraObject.AddComponent<AudioListener>();
+            cameraObject.transform.position = new Vector3(0f, 3.4f, 12.5f);
+            cameraObject.transform.LookAt(new Vector3(0f, 0.9f, 0f));
+        }
+
+        private IEnumerator RunMovementTest(
+            PrototypeFootballerAgent home, PrototypeFootballerAgent away)
+        {
+            // Scripted locomotion/ball verification on the two-player scene.
+            // Every phase logs measured speed/settling so the sequence can be
+            // judged from Play Mode video/screenshots and the console log:
+            // stand, accelerate, decelerate to a stop, 180-degree turn back,
+            // run to the ball, then a pass launched only on measured boot
+            // contact (same gating as match kicks).
+            Vector3 homeStart = new Vector3(-7f, 0f, 0f);
+            Vector3 ballStart = new Vector3(-4.2f, BallRadius, 2.6f);
+
+            home.SetFacingDirection(new Vector3(1f, 0f, 0f));
+            away.SetFacingDirection(new Vector3(-1f, 0f, 0f));
+
+            lastActionLabel = "TEST 0 — STAND";
+            Debug.Log("[TF3D][TEST] Phase 0: stand still for 2.5s; feet should be "
+                + "planted with no skating or sinking.");
+            yield return new WaitForSeconds(2.5f);
+
+            Vector3 runTarget = new Vector3(3f, 0f, 0f);
+            lastActionLabel = "TEST 1 — ACCELERATE";
+            home.SetTarget(runTarget);
+            home.SetFacingDirection(new Vector3(1f, 0f, 0f));
+            float peakSpeed = 0f;
+            float phaseTime = 0f;
+            Debug.Log("[TF3D][TEST] Phase 1: accelerate from standstill toward " + runTarget + ".");
+            while (phaseTime < 7f)
+            {
+                phaseTime += Time.deltaTime;
+                peakSpeed = Mathf.Max(peakSpeed, home.CurrentVelocity.magnitude);
+                if (FlatDistance(home.transform.position, runTarget) < 0.55f)
+                    break;
+                yield return null;
+            }
+            Debug.Log("[TF3D][TEST] Phase 1 done: peak speed=" + peakSpeed.ToString("0.00")
+                + "m/s in " + phaseTime.ToString("0.0") + "s; distance to target="
+                + FlatDistance(home.transform.position, runTarget).ToString("0.00") + "m.");
+
+            lastActionLabel = "TEST 2 — STOP";
+            float stopStartTime = Time.time;
+            home.SetTarget(home.transform.position);
+            float quietTime = 0f;
+            phaseTime = 0f;
+            Debug.Log("[TF3D][TEST] Phase 2: decelerate to a full stop.");
+            while (phaseTime < 4f)
+            {
+                phaseTime += Time.deltaTime;
+                if (home.CurrentVelocity.magnitude < 0.06f)
+                {
+                    quietTime += Time.deltaTime;
+                    if (quietTime > 0.4f)
+                        break;
+                }
+                else
+                {
+                    quietTime = 0f;
+                }
+                yield return null;
+            }
+            Debug.Log("[TF3D][TEST] Phase 2 done: settled=" + (quietTime > 0.4f)
+                + " after " + (Time.time - stopStartTime).ToString("0.00") + "s; final speed="
+                + home.CurrentVelocity.magnitude.ToString("0.000") + "m/s.");
+
+            lastActionLabel = "TEST 3 — TURN BACK";
+            Debug.Log("[TF3D][TEST] Phase 3: 180-degree turn and run back to " + homeStart + ".");
+            home.SetTarget(homeStart);
+            home.SetFacingDirection(new Vector3(-1f, 0f, 0f));
+            phaseTime = 0f;
+            while (phaseTime < 8f)
+            {
+                phaseTime += Time.deltaTime;
+                if (FlatDistance(home.transform.position, homeStart) < 0.55f &&
+                    home.CurrentVelocity.magnitude < 0.35f)
+                    break;
+                yield return null;
+            }
+            Debug.Log("[TF3D][TEST] Phase 3 done in " + phaseTime.ToString("0.0")
+                + "s; distance=" + FlatDistance(home.transform.position, homeStart).ToString("0.00") + "m.");
+
+            lastActionLabel = "TEST 4 — RUN TO BALL";
+            Debug.Log("[TF3D][TEST] Phase 4: run to the ball at " + ballStart + ".");
+            Vector3 approach = ballStart + new Vector3(-0.62f, 0f, 0f);
+            approach.y = 0f;
+            home.SetTarget(approach);
+            home.SetFacingDirection(new Vector3(1f, 0f, 0f));
+            phaseTime = 0f;
+            while (phaseTime < 8f)
+            {
+                phaseTime += Time.deltaTime;
+                if (FlatDistance(home.transform.position, approach) < 0.45f)
+                    break;
+                yield return null;
+            }
+            home.SetTarget(home.transform.position);
+            Vector3 passDirection = away.transform.position - home.transform.position;
+            passDirection.y = 0f;
+            if (passDirection.sqrMagnitude < 0.001f)
+                passDirection = Vector3.right;
+            passDirection.Normalize();
+            home.SetFacingDirection(passDirection);
+            yield return new WaitForSeconds(0.8f);
+
+            lastActionLabel = "TEST 5 — PASS (MEASURED CONTACT)";
+            SetBallKinematic(true);
+            Vector3 kickStart = BallPositionFor(home);
+            Debug.Log("[TF3D][TEST] Phase 5: pass alignment error="
+                + FlatDistance(kickStart, ball.position).ToString("0.00")
+                + "m (ball control point vs ball).");
+            SetBallPosition(kickStart);
+            home.PrepareForKick(passDirection);
+            PrototypeFootSide kickFoot = home.SelectKickFoot(
+                kickStart, PrototypeKickStyle.InsideFootPass);
+            bool kickStarted = home.BeginKick(
+                kickFoot, kickStart, 0.66f, 0.56f, 0.62f,
+                PrototypeKickStyle.InsideFootPass);
+            float kickWait = 0f;
+            while (kickStarted && !home.KickContactTriggered && kickWait < 1.10f)
+            {
+                SetBallPosition(home.KickBallWorldPosition);
+                kickWait += Time.deltaTime;
+                yield return null;
+            }
+
+            if (!kickStarted || !home.KickContactTriggered)
+            {
+                if (kickStarted)
+                    home.CancelKick();
+                lastActionLabel = "TEST 5 — CONTACT MISSED";
+                Debug.LogWarning("[TF3D][TEST] Phase 5 aborted: measured boot contact "
+                    + "was not reached; ball not launched.");
+            }
+            else
+            {
+                kickStart = home.KickBallWorldPosition;
+                SetBallPosition(kickStart);
+                Vector3 receivePoint = away.transform.position + Vector3.up * BallRadius;
+                Vector3 launchVelocity = SolveGroundPassVelocity(
+                    kickStart, receivePoint, 6f, 19f);
+                if (launchVelocity.sqrMagnitude < 0.01f)
+                    launchVelocity = passDirection * 6.8f;
+                SetBallKinematic(false);
+                ballBody.linearVelocity = launchVelocity;
+                ballBody.angularVelocity = Vector3.zero;
+                ApplyRollingSpin(launchVelocity, 0.035f);
+                Debug.Log("[TF3D][TEST] Phase 5: measured contact reached; ball launched at "
+                    + launchVelocity.magnitude.ToString("0.0") + "m/s toward the away player.");
+
+                float receiveWait = 0f;
+                while (receiveWait < 4f)
+                {
+                    receiveWait += Time.deltaTime;
+                    if (FlatDistance(ball.position, away.transform.position) < 0.85f)
+                        break;
+                    yield return null;
+                }
+                SetBallKinematic(true);
+                Debug.Log("[TF3D][TEST] Phase 5 done: ball stopped near receiver after "
+                    + receiveWait.ToString("0.0") + "s; gap="
+                    + FlatDistance(ball.position, away.transform.position).ToString("0.00") + "m.");
+            }
+
+            lastActionLabel = "TEST COMPLETE";
+            Debug.Log("[TF3D][TEST] Movement test sequence complete. "
+                + "Re-enter Play Mode to run it again.");
         }
 
         private static float CalculateBallAirDragCoefficient(float speed)
@@ -1961,6 +2204,11 @@ namespace TacticForge.Unity3D
             // against physics speed; perspective already shrinks far players.
             using (TF3DPerformanceMonitor.ShadowBudgetMarker.Auto())
                 UpdateMobilePlayerShadowBudget();
+
+            // Movement test mode drives the two players from its own scripted
+            // sequence; match clock, tactics and restarts stay out of the way.
+            if (movementTestMode)
+                return;
 
             // Half-time is a short real-time intermission. Unity's scaled gameplay,
             // physics and coroutines stay frozen; only this countdown uses unscaled time.
@@ -3520,6 +3768,22 @@ namespace TacticForge.Unity3D
                 isHome ? homeMaterial : awayMaterial,
                 isHome, shirtNumber, numberMaterial);
 
+            // Kit trim must ride the animated bones. The detail pivot (and the
+            // gold sleeve cuffs built on it) previously stayed rigid under the
+            // model root while the skinned torso and arms moved underneath:
+            // every arm swing left the torso-fixed cuffs floating beside the
+            // player as detached yellow bars, and the collar/crest/numbers
+            // stopped tracking chest rotation. Parenting with world-position
+            // preservation keeps the authored placement at build time, then
+            // follows the chest and upper-arm bones.
+            Transform leftSleeveCuff = kitDetailPivot.Find("Left Sleeve Cuff");
+            if (leftSleeveCuff != null)
+                leftSleeveCuff.SetParent(leftUpperArm, true);
+            Transform rightSleeveCuff = kitDetailPivot.Find("Right Sleeve Cuff");
+            if (rightSleeveCuff != null)
+                rightSleeveCuff.SetParent(rightUpperArm, true);
+            kitDetailPivot.SetParent(torsoBone, true);
+
             // Animation-safe culling bounds, applied LAST in rig assembly:
             // after kit tint replaced each renderer's sharedMesh with its
             // segmented copy, so no later assignment can overwrite them.
@@ -4036,6 +4300,28 @@ namespace TacticForge.Unity3D
             GameObject rightHand = MakePrimitive(PrimitiveType.Sphere, "Right Hand",
                 Vector3.zero, new Vector3(0.085f, 0.095f, 0.065f), playerSkin, rightElbow);
             rightHand.transform.localPosition = new Vector3(0.09f, -0.31f, 0.025f);
+
+            // Sleeve cuffs are authored in torso space with the rest of the kit
+            // trim, but a torso-fixed cuff is left behind whenever the arm
+            // swings and reads as a floating gold bar beside the player. Seat
+            // each cuff at the mouth of its own sleeve loft so it rides the
+            // arm swing and sits proud of the sleeve radius there.
+            Transform leftSleeveCuff = bodyLeanPivot.Find("Left Sleeve Cuff");
+            if (leftSleeveCuff != null)
+            {
+                leftSleeveCuff.SetParent(leftArmPivot, false);
+                leftSleeveCuff.localPosition = new Vector3(-0.02f, -0.30f, 0f);
+                leftSleeveCuff.localRotation = Quaternion.identity;
+                leftSleeveCuff.localScale = new Vector3(0.175f, 0.028f, 0.175f);
+            }
+            Transform rightSleeveCuff = bodyLeanPivot.Find("Right Sleeve Cuff");
+            if (rightSleeveCuff != null)
+            {
+                rightSleeveCuff.SetParent(rightArmPivot, false);
+                rightSleeveCuff.localPosition = new Vector3(0.02f, -0.30f, 0f);
+                rightSleeveCuff.localRotation = Quaternion.identity;
+                rightSleeveCuff.localScale = new Vector3(0.175f, 0.028f, 0.175f);
+            }
 
             // Each leg keeps its existing hip/knee/ankle pivots for the current
             // stride solver, but uses anatomical taper and a rounded boot silhouette.
@@ -12927,6 +13213,36 @@ namespace TacticForge.Unity3D
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
         private Quaternion rightNeutralAnkleLocalRotation = Quaternion.identity;
         private bool neutralFootPoseCaptured;
+
+        // Rest rotations of the motion-wrapper pivots, captured at configure
+        // time. Kick/fall/dribble pose overlays write these wrappers directly;
+        // in hybrid (Animator-driven) mode nothing else ever writes them, so
+        // without an explicit restore the last pose sticks forever and the
+        // limb snaps when the next pose takes over.
+        private Quaternion leftLegRestRotation = Quaternion.identity;
+        private Quaternion rightLegRestRotation = Quaternion.identity;
+        private Quaternion leftKneeRestRotation = Quaternion.identity;
+        private Quaternion rightKneeRestRotation = Quaternion.identity;
+        private Quaternion leftAnkleRestRotation = Quaternion.identity;
+        private Quaternion rightAnkleRestRotation = Quaternion.identity;
+        private Quaternion leftArmRestRotation = Quaternion.identity;
+        private Quaternion rightArmRestRotation = Quaternion.identity;
+        private Quaternion leftElbowRestRotation = Quaternion.identity;
+        private Quaternion rightElbowRestRotation = Quaternion.identity;
+        private bool limbWrapperRestPoseCaptured;
+
+        // Procedural-mode blend applied when a kick/fall pose hands the legs
+        // back to gait IK, so the first gait frame eases out of the pose
+        // instead of snapping the limbs onto fresh IK targets.
+        private bool legPoseBlendActive;
+        private float legPoseBlendElapsed;
+        private const float LegPoseBlendDuration = 0.22f;
+        private Quaternion legBlendLeftHipRotation = Quaternion.identity;
+        private Quaternion legBlendRightHipRotation = Quaternion.identity;
+        private Quaternion legBlendLeftKneeRotation = Quaternion.identity;
+        private Quaternion legBlendRightKneeRotation = Quaternion.identity;
+        private Quaternion legBlendLeftAnkleRotation = Quaternion.identity;
+        private Quaternion legBlendRightAnkleRotation = Quaternion.identity;
         public const float HumanoidBootAnkleGroundOffset = 0.122f;
         private const float GenericFootAnkleGroundOffset = 0.06f;
         private float footAnkleGroundOffset = GenericFootAnkleGroundOffset;
@@ -14269,6 +14585,7 @@ namespace TacticForge.Unity3D
 
         public void CancelKick()
         {
+            CaptureLegPoseBlendStart();
             kickActive = false;
             kickContactTriggered = false;
             kickSupportPlantInitialized = false;
@@ -14302,6 +14619,7 @@ namespace TacticForge.Unity3D
             headPivot = head;
             CaptureBodyLeanRestPose();
             CaptureNeutralFootPose();
+            CaptureLimbWrapperRestPose();
         }
 
         public void ConfigureHybridLocomotion(Animator animator)
@@ -14360,6 +14678,7 @@ namespace TacticForge.Unity3D
             footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;
             CaptureBodyLeanRestPose();
             CaptureNeutralFootPose();
+            CaptureLimbWrapperRestPose();
             if (!HasCompleteMovementRig)
                 throw new System.InvalidOperationException(
                     "Imported Humanoid model did not provide the complete football movement rig.");
@@ -14380,6 +14699,141 @@ namespace TacticForge.Unity3D
             rightNeutralAnkleLocalRotation =
                 Quaternion.Inverse(visualRoot.rotation) * rightAnklePivot.rotation;
             neutralFootPoseCaptured = true;
+        }
+
+        private void CaptureLimbWrapperRestPose()
+        {
+            leftLegRestRotation = leftLegPivot != null
+                ? leftLegPivot.localRotation : Quaternion.identity;
+            rightLegRestRotation = rightLegPivot != null
+                ? rightLegPivot.localRotation : Quaternion.identity;
+            leftKneeRestRotation = leftKneePivot != null
+                ? leftKneePivot.localRotation : Quaternion.identity;
+            rightKneeRestRotation = rightKneePivot != null
+                ? rightKneePivot.localRotation : Quaternion.identity;
+            leftAnkleRestRotation = leftAnklePivot != null
+                ? leftAnklePivot.localRotation : Quaternion.identity;
+            rightAnkleRestRotation = rightAnklePivot != null
+                ? rightAnklePivot.localRotation : Quaternion.identity;
+            leftArmRestRotation = leftArmPivot != null
+                ? leftArmPivot.localRotation : Quaternion.identity;
+            rightArmRestRotation = rightArmPivot != null
+                ? rightArmPivot.localRotation : Quaternion.identity;
+            leftElbowRestRotation = leftElbowPivot != null
+                ? leftElbowPivot.localRotation : Quaternion.identity;
+            rightElbowRestRotation = rightElbowPivot != null
+                ? rightElbowPivot.localRotation : Quaternion.identity;
+            limbWrapperRestPoseCaptured = true;
+        }
+
+        private void CaptureLegPoseBlendStart()
+        {
+            if (leftLegPivot != null)
+                legBlendLeftHipRotation = leftLegPivot.localRotation;
+            if (rightLegPivot != null)
+                legBlendRightHipRotation = rightLegPivot.localRotation;
+            if (leftKneePivot != null)
+                legBlendLeftKneeRotation = leftKneePivot.localRotation;
+            if (rightKneePivot != null)
+                legBlendRightKneeRotation = rightKneePivot.localRotation;
+            if (leftAnklePivot != null)
+                legBlendLeftAnkleRotation = leftAnklePivot.localRotation;
+            if (rightAnklePivot != null)
+                legBlendRightAnkleRotation = rightAnklePivot.localRotation;
+            legPoseBlendActive = true;
+            legPoseBlendElapsed = 0f;
+        }
+
+        private void UpdateLegPoseBlend(float deltaTime)
+        {
+            if (!legPoseBlendActive || hybridLocomotionEnabled)
+                return;
+
+            // A new limb-owning pose supersedes the blend; its own end will
+            // capture a fresh start pose when it hands the legs back.
+            if (kickActive || controlledFallActive || goalkeeperDiveActive ||
+                dribbleTouchAnimationActive || firstTouchAnimationActive ||
+                challengeAnimationActive || aerialAnimationActive)
+            {
+                legPoseBlendActive = false;
+                return;
+            }
+
+            legPoseBlendElapsed += deltaTime;
+            float blend = Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(legPoseBlendElapsed / LegPoseBlendDuration));
+            if (blend >= 1f)
+            {
+                legPoseBlendActive = false;
+                return;
+            }
+
+            if (leftLegPivot != null)
+                leftLegPivot.localRotation = Quaternion.Slerp(
+                    legBlendLeftHipRotation, leftLegPivot.localRotation, blend);
+            if (rightLegPivot != null)
+                rightLegPivot.localRotation = Quaternion.Slerp(
+                    legBlendRightHipRotation, rightLegPivot.localRotation, blend);
+            if (leftKneePivot != null)
+                leftKneePivot.localRotation = Quaternion.Slerp(
+                    legBlendLeftKneeRotation, leftKneePivot.localRotation, blend);
+            if (rightKneePivot != null)
+                rightKneePivot.localRotation = Quaternion.Slerp(
+                    legBlendRightKneeRotation, rightKneePivot.localRotation, blend);
+            if (leftAnklePivot != null)
+                leftAnklePivot.localRotation = Quaternion.Slerp(
+                    legBlendLeftAnkleRotation, leftAnklePivot.localRotation, blend);
+            if (rightAnklePivot != null)
+                rightAnklePivot.localRotation = Quaternion.Slerp(
+                    legBlendRightAnkleRotation, rightAnklePivot.localRotation, blend);
+        }
+
+        private void RestoreHybridLimbWrapperRestPose(float deltaTime)
+        {
+            // The Animator owns the bones in hybrid mode, but pose overlays
+            // (kick follow-through, fall arm-spread, dribble brace) write the
+            // wrapper pivots and previously left them at their last pose:
+            // arms stayed pitched/out after the first duel or kick. Ease every
+            // wrapper back to its configure-time rest rotation once no pose
+            // owns the rig; identity wrappers leave the Animator pose intact.
+            if (!hybridLocomotionEnabled || !limbWrapperRestPoseCaptured ||
+                kickActive || controlledFallActive || goalkeeperDiveActive ||
+                dribbleTouchAnimationActive || firstTouchAnimationActive ||
+                challengeAnimationActive || aerialAnimationActive ||
+                goalCelebrationActive || throwInPoseActive)
+                return;
+
+            float blend = 1f - Mathf.Exp(-10f * deltaTime);
+            if (leftLegPivot != null)
+                leftLegPivot.localRotation = Quaternion.Slerp(
+                    leftLegPivot.localRotation, leftLegRestRotation, blend);
+            if (rightLegPivot != null)
+                rightLegPivot.localRotation = Quaternion.Slerp(
+                    rightLegPivot.localRotation, rightLegRestRotation, blend);
+            if (leftKneePivot != null)
+                leftKneePivot.localRotation = Quaternion.Slerp(
+                    leftKneePivot.localRotation, leftKneeRestRotation, blend);
+            if (rightKneePivot != null)
+                rightKneePivot.localRotation = Quaternion.Slerp(
+                    rightKneePivot.localRotation, rightKneeRestRotation, blend);
+            if (leftAnklePivot != null)
+                leftAnklePivot.localRotation = Quaternion.Slerp(
+                    leftAnklePivot.localRotation, leftAnkleRestRotation, blend);
+            if (rightAnklePivot != null)
+                rightAnklePivot.localRotation = Quaternion.Slerp(
+                    rightAnklePivot.localRotation, rightAnkleRestRotation, blend);
+            if (leftArmPivot != null)
+                leftArmPivot.localRotation = Quaternion.Slerp(
+                    leftArmPivot.localRotation, leftArmRestRotation, blend);
+            if (rightArmPivot != null)
+                rightArmPivot.localRotation = Quaternion.Slerp(
+                    rightArmPivot.localRotation, rightArmRestRotation, blend);
+            if (leftElbowPivot != null)
+                leftElbowPivot.localRotation = Quaternion.Slerp(
+                    leftElbowPivot.localRotation, leftElbowRestRotation, blend);
+            if (rightElbowPivot != null)
+                rightElbowPivot.localRotation = Quaternion.Slerp(
+                    rightElbowPivot.localRotation, rightElbowRestRotation, blend);
         }
 
         // IK vectors are visual-root-space offsets from the actual hip joint.
@@ -15258,6 +15712,7 @@ namespace TacticForge.Unity3D
 
             if (progress >= 1f)
             {
+                CaptureLegPoseBlendStart();
                 controlledFallActive = false;
                 contactStagger = Mathf.Max(contactStagger, 0.72f);
                 if (visualRoot != null)
@@ -16005,6 +16460,7 @@ namespace TacticForge.Unity3D
                 else if (kickElapsed >=
                     kickDuration * kickContactFraction + KickContactMaximumWait)
                 {
+                    CaptureLegPoseBlendStart();
                     kickActive = false;
                     leftFootPlanted = false;
                     rightFootPlanted = false;
@@ -16039,6 +16495,7 @@ namespace TacticForge.Unity3D
 
             if (normalizedTime >= 1f && kickContactTriggered)
             {
+                CaptureLegPoseBlendStart();
                 kickActive = false;
                 leftFootPlanted = false;
                 rightFootPlanted = false;
@@ -17067,12 +17524,22 @@ namespace TacticForge.Unity3D
                         rightElbowPivot.localRotation,
                         Quaternion.Euler(-rightElbowFlex, 0f, 0f),
                         1f - Mathf.Exp(-12f * deltaTime));
+                // Slerp toward the gait target instead of assigning it: the
+                // target is continuous during gait, but jumps when a kick,
+                // fall or dribble pose hands the arms back, and a direct
+                // assignment turned every such handover into a visible snap.
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(
-                        -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle);
+                    leftArmPivot.localRotation = Quaternion.Slerp(
+                        leftArmPivot.localRotation,
+                        Quaternion.Euler(
+                            -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle),
+                        1f - Mathf.Exp(-14f * deltaTime));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(
-                        armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
+                    rightArmPivot.localRotation = Quaternion.Slerp(
+                        rightArmPivot.localRotation,
+                        Quaternion.Euler(
+                            armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle),
+                        1f - Mathf.Exp(-14f * deltaTime));
             }
 
             if (dribbleTouchAnimationActive)
@@ -17212,6 +17679,13 @@ namespace TacticForge.Unity3D
             UpdateGoalkeeperDiveVisual();
             UpdateChallengeAnimation(deltaTime);
             UpdateAerialAnimation(deltaTime);
+
+            // Pose handovers run last so they blend from (never fight) whatever
+            // the gait/pose drivers wrote this frame: hybrid wrappers ease back
+            // to rest once no pose owns the rig, procedural legs ease out of
+            // the kick/fall pose they were captured in.
+            RestoreHybridLimbWrapperRestPose(deltaTime);
+            UpdateLegPoseBlend(deltaTime);
         }
     }
 }
