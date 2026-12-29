@@ -66,6 +66,7 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.LocomotionMeasurement.RunMeasurement
+          customParameters: -logFile Logs/Editor.log
 
       - name: Surface Unity diagnostics as annotations
         if: always()
@@ -81,7 +82,7 @@ jobs:
           ws_logs=$(find . -maxdepth 4 -name '*.log' -type f 2>/dev/null | head -20)
           emit "LOGSEARCH workspace logs: $ws_logs"
           editor_log=""
-          for p in "$HOME/.config/unity3d/Editor.log" "/root/.config/unity3d/Editor.log" "unity-log.txt" "Unity3D/unity-log.txt" "Unity3D/Editor.log" "Editor.log"; do
+          for p in "Unity3D/Logs/Editor.log" "$HOME/.config/unity3d/Editor.log" "/root/.config/unity3d/Editor.log" "unity-log.txt" "Unity3D/unity-log.txt" "Unity3D/Editor.log" "Editor.log"; do
             if [ -f "$p" ]; then editor_log="$p"; break; fi
           done
           if [ -z "$editor_log" ]; then
@@ -92,7 +93,7 @@ jobs:
           fi
           emit "LOGSEARCH picked: $editor_log"
           if [ -n "$editor_log" ] && [ -f "$editor_log" ]; then
-            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|Failed|FAILED|Exception:|Aborting' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done
+            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|Failed|FAILED|Exception:|Aborting' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done || true
           else
             emit "Unity Editor.log not found (no editor diagnostics surfaced)"
           fi
@@ -299,7 +300,7 @@ jobs:
           ws_logs=$(find . -maxdepth 4 -name '*.log' -type f 2>/dev/null | head -20)
           emit "LOGSEARCH workspace logs: $ws_logs"
           editor_log=""
-          for p in "$HOME/.config/unity3d/Editor.log" "/root/.config/unity3d/Editor.log" "unity-log.txt" "Unity3D/unity-log.txt" "Unity3D/Editor.log" "Editor.log"; do
+          for p in "Unity3D/Logs/Editor.log" "$HOME/.config/unity3d/Editor.log" "/root/.config/unity3d/Editor.log" "unity-log.txt" "Unity3D/unity-log.txt" "Unity3D/Editor.log" "Editor.log"; do
             if [ -f "$p" ]; then editor_log="$p"; break; fi
           done
           if [ -z "$editor_log" ]; then
@@ -310,7 +311,7 @@ jobs:
           fi
           emit "LOGSEARCH picked: $editor_log"
           if [ -n "$editor_log" ] && [ -f "$editor_log" ]; then
-            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|Failed|FAILED|Exception:|Aborting' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done
+            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|Failed|FAILED|Exception:|Aborting' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done || true
           else
             emit "Unity Editor.log not found (no editor diagnostics surfaced)"
           fi
