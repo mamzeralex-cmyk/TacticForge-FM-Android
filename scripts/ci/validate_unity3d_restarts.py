@@ -3297,6 +3297,7 @@ require("public bool movementTestMode = false;" in source and
         "BuildMovementTestScene();" in source and
         "RunMovementTest(" in source and
         "Generate Movement Test Scene" in builder_source and
+        "private const string MovementTestScenePath" in builder_source and
         "controller.movementTestMode = true;" in builder_source,
         "a two-player movement test scene can be generated and driven before full-match judgement")
 

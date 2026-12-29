@@ -11,6 +11,7 @@ namespace TacticForge.Unity3D.Editor
     public static class UnityPrototypeBuilder
     {
         private const string ScenePath = "Assets/Scenes/3DMatchPrototype.unity";
+        private const string MovementTestScenePath = "Assets/Scenes/3DMovementTest.unity";
         private const string ApkPath = "Builds/Android/TacticForge3DPrototype.apk";
 
         [MenuItem("TacticForge/3D Prototype/Generate Match Scene")]
