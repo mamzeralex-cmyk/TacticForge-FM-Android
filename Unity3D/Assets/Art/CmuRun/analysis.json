@@ -1,0 +1,36 @@
+{
+  "source": "CMU Graphics Lab Motion Capture Database, subject 09 trial 01 (run), BVH conversion by B. Hahne (cgspeed)",
+  "source_file": "data/009/09_01.bvh (una-dinosauria/cmu-mocap mirror)",
+  "segment_frames_original": [
+    35,
+    120
+  ],
+  "segment_frame_count": 86,
+  "frame_time_s": 0.0083333,
+  "duration_s": 0.7083,
+  "root_travel_m": [
+    -0.012,
+    0.022,
+    2.554
+  ],
+  "native_speed_mps": 3.606,
+  "lateral_range_m": 0.016,
+  "torso_lean_mean_deg": 13.56,
+  "torso_lean_max_deg": 16.77,
+  "stance_slide_mean_mps": 0.344,
+  "stance_slide_max_mps": 0.982,
+  "contacts": [
+    {
+      "foot": "Right",
+      "segment_frame": 8,
+      "time_s": 0.0667
+    },
+    {
+      "foot": "Left",
+      "segment_frame": 51,
+      "time_s": 0.425
+    }
+  ],
+  "units": "centimetres (converter units x5.64444)",
+  "license": "CMU: free for research and commercial projects worldwide; no direct resale of the data. Citation: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+}

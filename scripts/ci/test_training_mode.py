@@ -126,6 +126,15 @@ for token in [
     "DribbleStraightEnd", "DribbleTurnEnd", "ShootTarget",
 ]:
     check(f"training cycle/UI implements {token}", token in mode)
+check("CMU straight mode replaces the legacy cycle in training",
+      "CmuStraightMode" in mode and "Phase.CmuDribbleStraight" in mode
+      and "CmuMeasureDribbleSeconds" in mode
+      and "ResetCmuLaneRun" in mode)
+check("CMU measurement records lean/slip/root travel",
+      all(token in mode for token in [
+          "LeanMean", "LeanMax", "SlipMeanMps", "SlipMaxMps", "RootTravel"]))
+check("CMU measurement captures side stills",
+      "CaptureCmuStill" in mode and '"stills"' in mode)
 check("training UI has exactly two buttons",
       mode.count("GUI.Button(") == 2,
       f"found {mode.count('GUI.Button(')}")
@@ -138,14 +147,77 @@ for token in [
     "BuildReferencePlayableController(",
     "ReferenceTrainingControllerPath",
     "PrepareKayKit(animator.avatar)",
-    "MeasuredSprintClipSpeed = KayKitRunningBMatchedSpeed",
-    "StepLockedDribbleEnabled = true",
+    "MeasuredSprintClipSpeed = 0f",
+    "StepLockedDribbleEnabled = false",
+    "CmuRootMotionDribbleEnabled = true",
+    "CmuNativeSpeed = 3.606f",
+    "CmuRunClipBuilder.PrepareCmuRunClip()",
+    "CmuRunMotionDriver",
+    "animator.applyRootMotion = true",
+    "mode.CmuStraightMode = true",
     "RunTrainingMeasurement",
     "diagnostics/training-mode/results.json",
-    "TrainingRunPoseFix",
     "TrainingModeController",
 ]:
     check(f"training scene builder implements {token}", token in scene_builder)
+
+# ------------------------------------------------------------- CMU mocap --
+for token in [
+    "public bool CmuRootMotionDribbleEnabled;",
+    "public float CmuNativeSpeed = 3.606f;",
+    "OnCmuStepContact",
+    "OnCmuAnimatorMove",
+    "TryCmuContact",
+    "CmuRightContactNormalized = 0.0941f",
+    "CmuLeftContactNormalized = 0.6000f",
+    "CmuTorsoLeanMean",
+    "CmuStanceSlipMeanMps",
+    "CMU training dribble: touches come only from the clip's",
+]:
+    check(f"CMU dribble implements {token}", token in playable)
+check("legacy/step-locked touches stay (disabled in training scene)",
+      "TryTrainingStepTouch" in playable
+      and "StepLockedDribbleEnabled = false" in scene_builder)
+check("training pose fix not added (mocap pose measured as captured)",
+      "AddComponent<TrainingRunPoseFix>" not in scene_builder)
+
+driver = read("Unity3D/Assets/Scripts/Runtime/CmuRunMotionDriver.cs")
+for token in ["OnAnimatorMove", "OnCmuStepContact", "GetComponent<Animator>()"]:
+    check(f"CMU motion driver forwards {token}", token in driver)
+
+clip_builder = read("Unity3D/Assets/Editor/CmuRunClipBuilder.cs")
+for token in [
+    "CmuRunStraight.bvh",
+    "RightContactTime = 8f / 120f",
+    "LeftContactTime = 51f / 120f",
+    "OnCmuStepContact",
+    "keepOriginalPositionXZ = false",
+    "keepOriginalPositionY = false",
+    "loopBlend = true",
+]:
+    check(f"CMU clip builder implements {token}", token in clip_builder)
+
+bvh_path = ROOT / "Unity3D/Assets/Art/CmuRun/CmuRunStraight.bvh"
+check("CMU BVH segment present", bvh_path.exists(), str(bvh_path))
+if bvh_path.exists():
+    bvh = bvh_path.read_text(encoding="utf-8", errors="ignore")
+    check("CMU BVH is the 86-frame straight segment",
+          "Frames: 86" in bvh and "ROOT Hips" in bvh and "LeftUpLeg" in bvh)
+source_txt = read("Unity3D/Assets/Art/CmuRun/SOURCE.txt")
+check("CMU license/citation recorded",
+      "mocap.cs.cmu.edu" in source_txt and "NSF EIA-0196217" in source_txt)
+analysis_path = ROOT / "Unity3D/Assets/Art/CmuRun/analysis.json"
+check("CMU segment analysis present", analysis_path.exists(), str(analysis_path))
+if analysis_path.exists():
+    import json as _json
+    analysis = _json.loads(analysis_path.read_text(encoding="utf-8"))
+    check("CMU native speed is 3.606 m/s",
+          abs(float(analysis["native_speed_mps"]) - 3.606) < 0.01,
+          str(analysis.get("native_speed_mps")))
+    contacts = analysis.get("contacts", [])
+    check("CMU contact frames recorded (R8/L51)",
+          [(c["foot"], c["segment_frame"]) for c in contacts] ==
+          [("Right", 8), ("Left", 51)], str(contacts))
 
 builder = read("Unity3D/Assets/Editor/UnityPrototypeBuilder.cs")
 check("APK builds training scene first, match scene second",
@@ -157,6 +229,9 @@ workflow = read(".github/workflows/build-unity3d-apk.yml")
 check("CI validates training mode", "test_training_mode.py" in workflow)
 check("CI measures training dribble in the same single run",
       "RunTrainingMeasurement" in workflow and "TF_TRAINING_MEASURE" not in workflow)
+check("CI surfaces CMU lean/slip and uploads training evidence",
+      "LeanMean" in workflow and "SlipMeanMps" in workflow
+      and "TrainingMode-CmuDribble" in workflow)
 runner = read("Unity3D/Assets/Scripts/Runtime/PlayableFootballerScenarioRunner.cs")
 check("scenario detail surfaces foot-ball touch metrics (legacy before)",
       "MeanTouchFootBallDistance" in runner and "MaxFootBallDistanceDuringDribble" in runner)

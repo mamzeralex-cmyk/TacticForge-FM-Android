@@ -104,6 +104,26 @@ namespace TacticForge.Unity3D
         // it. Default false: the match/test scenes keep legacy behaviour.
         public bool StepLockedDribbleEnabled;
 
+        // Training-only CMU mocap dribble: the player runs from a real
+        // motion-capture clip with root motion (applyRootMotion=true;
+        // deltas applied via CmuRunMotionDriver.OnAnimatorMove) and the
+        // ball is impulsed only on the clip's foot-touchdown Animation
+        // Events (OnCmuStepContact) when that foot is next to the ball.
+        // Legacy timer touches and the step-locked touch are fully
+        // skipped while enabled; the training scene replaces them, it
+        // does not layer on top.
+        public bool CmuRootMotionDribbleEnabled;
+        public float CmuNativeSpeed = 3.606f;
+        public float CmuCruiseSpeed = 4.9f;
+        public float CmuRootScale = 1f;
+
+        // Foot-touchdown moments on the CMU clip as fractions of its
+        // loop (segment frames 8 and 51 of 85 intervals: 8/85, 51/85).
+        // Fallback detection only; the clip's Animation Events are the
+        // primary contact source.
+        public const float CmuRightContactNormalized = 0.0941f;
+        public const float CmuLeftContactNormalized = 0.6000f;
+
         [Header("Perception")]
         public List<PlayablePerceptionActor> Actors = new List<PlayablePerceptionActor>();
         public PrototypePlayerRole Role = PrototypePlayerRole.Striker;
@@ -175,6 +195,18 @@ namespace TacticForge.Unity3D
         private float lastTouchFootTime = -10f;
         private float simTime;
         private float animatorSpeedFactor = 1f;
+        private float cmuDesiredSpeed;
+        private Vector3 cmuActualVelocity;
+        private bool cmuEventTouchSeen;
+        private float cmuLastContactTimeLeft = -10f;
+        private float cmuLastContactTimeRight = -10f;
+        private float cmuPrevNormalized = -1f;
+        private float cmuLeanSum;
+        private int cmuLeanCount;
+        private float cmuSlipSum;
+        private int cmuSlipCount;
+        private Transform cmuHipsBone;
+        private Transform cmuChestBone;
 
         public Vector3 Velocity { get { return velocity; } }
         public float Speed { get { return new Vector2(velocity.x, velocity.z).magnitude; } }
@@ -211,6 +243,19 @@ namespace TacticForge.Unity3D
         public int TrainingRecoveryCount { get; private set; }
         public bool TrainingRecovering { get; private set; }
 
+        // CMU training measurements (dribble phase only): torso lean
+        // from the hips->chest bone vector, absolute stance-foot ground
+        // speed while planted, and total root-motion travel.
+        public float CmuTorsoLeanMean { get; private set; }
+        public float CmuTorsoLeanMax { get; private set; }
+        public float CmuStanceSlipMeanMps { get; private set; }
+        public float CmuStanceSlipMaxMps { get; private set; }
+        public float CmuRootTravel { get; private set; }
+        public float CmuActualSpeed
+        {
+            get { return new Vector2(cmuActualVelocity.x, cmuActualVelocity.z).magnitude; }
+        }
+
         private int AttackSign
         {
             get
@@ -227,6 +272,8 @@ namespace TacticForge.Unity3D
             if (AnimatorComponent != null)
             {
                 AnimatorComponent.applyRootMotion = false;
+                if (CmuRootMotionDribbleEnabled)
+                    AnimatorComponent.applyRootMotion = true;
                 AnimatorComponent.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
             facingDirection = transform.forward;
@@ -287,6 +334,21 @@ namespace TacticForge.Unity3D
             lastTouchFootIndex = -1;
             lastTouchFootTime = -10f;
             dribbleDistanceSinceTouch = 0f;
+            cmuDesiredSpeed = 0f;
+            cmuActualVelocity = Vector3.zero;
+            cmuEventTouchSeen = false;
+            cmuLastContactTimeLeft = -10f;
+            cmuLastContactTimeRight = -10f;
+            cmuPrevNormalized = -1f;
+            cmuLeanSum = 0f;
+            cmuLeanCount = 0;
+            cmuSlipSum = 0f;
+            cmuSlipCount = 0;
+            CmuTorsoLeanMean = 0f;
+            CmuTorsoLeanMax = 0f;
+            CmuStanceSlipMeanMps = 0f;
+            CmuStanceSlipMaxMps = 0f;
+            CmuRootTravel = 0f;
         }
 
         public void Teleport(Vector3 position, Vector3 facing)
@@ -302,6 +364,8 @@ namespace TacticForge.Unity3D
             }
             hasExplicitFacing = false;
             footTrackingInitialized = false;
+            cmuActualVelocity = Vector3.zero;
+            cmuPrevNormalized = -1f;
         }
 
         public void SetBallState(Vector3 position, Vector3 ballVelocityValue, bool owned)
@@ -498,6 +562,14 @@ namespace TacticForge.Unity3D
             Vector3 desiredDirection;
             float desiredSpeed;
             ComputeDesiredMotion(dt, out desiredDirection, out desiredSpeed);
+            if (CmuRootMotionDribbleEnabled)
+            {
+                // In CMU mode the clip's root motion is the translation
+                // source: clamp the wish speed to the cruise band; the
+                // animator playback rate follows it in UpdateAnimation.
+                cmuDesiredSpeed = Mathf.Clamp(desiredSpeed, 0f,
+                    CmuCruiseSpeed + 0.7f);
+            }
 
             // Motor: accelerate / brake / rotate toward the desired velocity
             // with agility-limited turn rate (sharp cuts slow the player).
@@ -522,11 +594,24 @@ namespace TacticForge.Unity3D
             velocity = nextVelocity;
             velocity.y = 0f;
 
-            Vector3 newPosition = transform.position + velocity * dt;
-            newPosition.x = Mathf.Clamp(newPosition.x, -PitchHalfWidth, PitchHalfWidth);
-            newPosition.z = Mathf.Clamp(newPosition.z, -PitchHalfLength, PitchHalfLength);
-            newPosition.y = 0f;
-            transform.position = newPosition;
+            if (!CmuRootMotionDribbleEnabled)
+            {
+                Vector3 newPosition = transform.position + velocity * dt;
+                newPosition.x = Mathf.Clamp(newPosition.x, -PitchHalfWidth, PitchHalfWidth);
+                newPosition.z = Mathf.Clamp(newPosition.z, -PitchHalfLength, PitchHalfLength);
+                newPosition.y = 0f;
+                transform.position = newPosition;
+            }
+            else
+            {
+                // Root motion (OnCmuAnimatorMove) already translated the
+                // player this step; only keep it inside the pitch.
+                Vector3 clamped = transform.position;
+                clamped.x = Mathf.Clamp(clamped.x, -PitchHalfWidth, PitchHalfWidth);
+                clamped.z = Mathf.Clamp(clamped.z, -PitchHalfLength, PitchHalfLength);
+                clamped.y = 0f;
+                transform.position = clamped;
+            }
 
             UpdateFacing(dt);
             IntegrateBall(dt);
@@ -614,6 +699,35 @@ namespace TacticForge.Unity3D
                 float ballSeparationNow = toBallNow.magnitude;
                 float turnAngleNow = Vector3.SignedAngle(
                     facingDirection, desiredDirection, Vector3.up);
+                if (CmuRootMotionDribbleEnabled)
+                {
+                    // CMU straight-lane pace control (replaces the legacy
+                    // governor and the step-locked recovery): stay beside
+                    // the ball's pace, never outrun it by more than a
+                    // step, and steer back toward it when it drifts wide
+                    // or drops behind. No touches are issued here; ball
+                    // impulses come only from foot-contact events.
+                    Vector3 laneDir = desiredDirection;
+                    Vector3 laneSide = Vector3.Cross(Vector3.up, laneDir);
+                    float along = Vector3.Dot(toBallNow, laneDir);
+                    float lateral = Vector3.Dot(toBallNow, laneSide);
+                    float ballAlongSpeed = Vector2.Dot(
+                        new Vector2(ballVelocity.x, ballVelocity.z),
+                        new Vector2(laneDir.x, laneDir.z));
+                    float target = Mathf.Min(cruise, CmuCruiseSpeed);
+                    if (along > 1.25f)
+                        target = Mathf.Min(cruise + 0.7f, CmuCruiseSpeed + 0.7f);
+                    else if (along < 0.45f)
+                        target = Mathf.Clamp(ballAlongSpeed + 0.25f, 2.4f, target);
+                    desiredSpeed = target;
+                    Vector3 steer = laneDir +
+                        laneSide * Mathf.Clamp(lateral * 0.55f, -0.55f, 0.55f);
+                    if (along < 0.1f && ballSeparationNow > 0.05f)
+                        steer += (toBallNow / ballSeparationNow) * 0.55f;
+                    if (steer.sqrMagnitude > 0.001f)
+                        desiredDirection = steer.normalized;
+                    return;
+                }
                 if (StepLockedDribbleEnabled)
                 {
                     // Training step-locked dribble: keep the ball in the
@@ -1026,6 +1140,14 @@ namespace TacticForge.Unity3D
 
         private void UpdateDribble(float dt)
         {
+            if (CmuRootMotionDribbleEnabled)
+            {
+                // CMU training dribble: touches come only from the clip's
+                // foot-touchdown events (OnCmuStepContact). The legacy
+                // distance-timer touch and the step-locked touch are both
+                // disabled in this mode.
+                return;
+            }
             float speed = Speed;
             dribbleDistanceSinceTouch += speed * dt;
             float nearest = NearestOpponentDistance(out _);
@@ -1178,7 +1300,38 @@ namespace TacticForge.Unity3D
                     MaxFootBallDistanceDuringDribble = nearest;
             }
 
-            if (StepLockedDribbleEnabled && Speed > 1.2f && !IsActionActive)
+            if (CmuRootMotionDribbleEnabled && Speed > 1.2f && !IsActionActive)
+            {
+                if (cmuHipsBone == null)
+                    cmuHipsBone = AnimatorComponent.GetBoneTransform(
+                        HumanBodyBones.Hips);
+                if (cmuChestBone == null)
+                {
+                    cmuChestBone = AnimatorComponent.GetBoneTransform(
+                        HumanBodyBones.Chest);
+                    if (cmuChestBone == null)
+                        cmuChestBone = AnimatorComponent.GetBoneTransform(
+                            HumanBodyBones.UpperChest);
+                }
+                if (cmuHipsBone != null && cmuChestBone != null)
+                {
+                    Vector3 torso = cmuChestBone.position - cmuHipsBone.position;
+                    if (torso.sqrMagnitude > 0.0001f)
+                    {
+                        float lean = Vector3.Angle(
+                            Vector3.up, torso.normalized);
+                        cmuLeanSum += lean;
+                        cmuLeanCount++;
+                        CmuTorsoLeanMean = cmuLeanSum /
+                            Mathf.Max(1, cmuLeanCount);
+                        if (lean > CmuTorsoLeanMax)
+                            CmuTorsoLeanMax = lean;
+                    }
+                }
+            }
+
+            if ((StepLockedDribbleEnabled || CmuRootMotionDribbleEnabled) &&
+                Speed > 1.2f && !IsActionActive)
             {
                 Vector3 sideAxis = Vector3.Cross(Vector3.up, facingDirection);
                 for (int foot = 0; foot < 2; foot++)
@@ -1197,6 +1350,17 @@ namespace TacticForge.Unity3D
                         continue;
                     float slip = new Vector2(pointVelocity.x, pointVelocity.z).magnitude / Speed;
                     EstimatedFootSlipRatio = Mathf.Lerp(EstimatedFootSlipRatio, slip, 0.3f);
+                    if (CmuRootMotionDribbleEnabled)
+                    {
+                        float stanceSpeed = new Vector2(
+                            pointVelocity.x, pointVelocity.z).magnitude;
+                        cmuSlipSum += stanceSpeed;
+                        cmuSlipCount++;
+                        CmuStanceSlipMeanMps = cmuSlipSum /
+                            Mathf.Max(1, cmuSlipCount);
+                        if (stanceSpeed > CmuStanceSlipMaxMps)
+                            CmuStanceSlipMaxMps = stanceSpeed;
+                    }
                 }
             }
         }
@@ -1319,6 +1483,134 @@ namespace TacticForge.Unity3D
                 " foot-ball " + bestDistance.ToString("0.00") + "m" +
                 " speed " + touchSpeed.ToString("0.0");
             return true;
+        }
+
+        // Root-motion delta for this animator step (CMU training mode).
+        // Called by CmuRunMotionDriver.OnAnimatorMove on the Animator
+        // GameObject; translates the player root by the clip's own XZ
+        // travel so the planted feet keep the ground they were captured
+        // on. Y is dropped: the humanoid pose carries the bob.
+        public void OnCmuAnimatorMove(Animator animator)
+        {
+            if (!CmuRootMotionDribbleEnabled || animator == null)
+                return;
+            Vector3 delta = animator.deltaPosition;
+            delta.y = 0f;
+            delta *= CmuRootScale;
+            if (delta.sqrMagnitude < 1e-10f)
+                return;
+            Vector3 pos = transform.position + delta;
+            pos.x = Mathf.Clamp(pos.x, -PitchHalfWidth, PitchHalfWidth);
+            pos.z = Mathf.Clamp(pos.z, -PitchHalfLength, PitchHalfLength);
+            pos.y = 0f;
+            transform.position = pos;
+            CmuRootTravel += delta.magnitude;
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector3 frameVelocity = delta / dt;
+            cmuActualVelocity = Vector3.Lerp(cmuActualVelocity,
+                frameVelocity, 0.35f);
+            cmuActualVelocity.y = 0f;
+        }
+
+        // Animation Event from the CMU clip (forwarded by
+        // CmuRunMotionDriver): the named foot's touchdown frame. The
+        // ball is impulsed only when that foot is low and next to it.
+        public void OnCmuStepContact(string foot)
+        {
+            int footIndex = string.Equals(foot, "Left",
+                System.StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            TryCmuContact(footIndex, true);
+        }
+
+        private bool TryCmuContact(int footIndex, bool fromEvent)
+        {
+            if (!CmuRootMotionDribbleEnabled || !hasBall || Ball == null)
+                return false;
+            if (IsActionActive || Speed < 0.8f)
+                return false;
+            float lastTime = footIndex == 0
+                ? cmuLastContactTimeLeft : cmuLastContactTimeRight;
+            if (simTime - lastTime < 0.18f)
+                return false;
+            Vector3 ballPos = Ball.position;
+            if (ballPos.y > 0.5f)
+                return false;
+            Vector3 leftPoint;
+            Vector3 rightPoint;
+            if (!TryGetFootContactPoints(out leftPoint, out rightPoint))
+                return false;
+            Vector3 point = footIndex == 0 ? leftPoint : rightPoint;
+            if (point.y > 0.45f)
+                return false;
+            float distance = Vector3.Distance(point, ballPos);
+            if (distance > 0.62f)
+                return false;
+
+            Vector3 footToBall = ballPos - point;
+            footToBall.y = 0f;
+            Vector3 touchDir = facingDirection;
+            if (footToBall.sqrMagnitude > 0.0001f)
+            {
+                touchDir = (facingDirection * 0.75f +
+                    footToBall.normalized * 0.45f).normalized;
+            }
+            float playerAlongDir = Vector3.Dot(cmuActualVelocity, touchDir);
+            if (playerAlongDir < 0.4f)
+                playerAlongDir = Vector3.Dot(velocity, touchDir);
+            float touchSpeed = Mathf.Clamp(playerAlongDir + 0.55f, 1.8f,
+                CmuCruiseSpeed + 1.0f);
+            ballVelocity = touchDir * touchSpeed;
+            ballVelocity.y = 0f;
+            dribbleDistanceSinceTouch = 0f;
+            DribbleTouchCount++;
+            if (footIndex == 0)
+                cmuLastContactTimeLeft = simTime;
+            else
+                cmuLastContactTimeRight = simTime;
+            if (fromEvent)
+                cmuEventTouchSeen = true;
+            RecordTouchFootDistance(footIndex);
+            LastEvent = "cmu foot touch " + (footIndex == 0 ? "L" : "R") +
+                " foot-ball " + distance.ToString("0.00") + "m" +
+                " speed " + touchSpeed.ToString("0.0") +
+                (fromEvent ? " (event)" : " (normalized-time)");
+            return true;
+        }
+
+        // Fallback contact detection from the locomotion state's
+        // normalized time (thresholds = the touchdown frames above), in
+        // case the clip's Animation Events do not fire. Once an event
+        // touch has succeeded, events are authoritative and this stays
+        // silent so a touch is never doubled.
+        private void UpdateCmuContactFallback()
+        {
+            if (!hasBall || IsActionActive || Speed < 0.8f)
+            {
+                cmuPrevNormalized = -1f;
+                return;
+            }
+            AnimatorStateInfo state =
+                AnimatorComponent.GetCurrentAnimatorStateInfo(0);
+            float frac = state.normalizedTime -
+                Mathf.Floor(state.normalizedTime);
+            if (cmuPrevNormalized >= 0f && !cmuEventTouchSeen)
+            {
+                if (CrossedThreshold(cmuPrevNormalized, frac,
+                        CmuRightContactNormalized))
+                    TryCmuContact(1, false);
+                if (CrossedThreshold(cmuPrevNormalized, frac,
+                        CmuLeftContactNormalized))
+                    TryCmuContact(0, false);
+            }
+            cmuPrevNormalized = frac;
+        }
+
+        private static bool CrossedThreshold(float prev, float now, float threshold)
+        {
+            if (now >= prev)
+                return prev < threshold && now >= threshold;
+            // Wrapped past the loop end: a threshold sits in the seam.
+            return prev < threshold || now >= threshold;
         }
 
         private void ApplyDribbleTouch(Vector3 direction, float powerScale)
@@ -1894,7 +2186,21 @@ namespace TacticForge.Unity3D
                 }
             }
 
-            if (LeanPivot != null)
+            if (CmuRootMotionDribbleEnabled)
+            {
+                // CMU root-motion clip: playback rate = clamped wish
+                // speed / the clip's recorded ground speed, so the
+                // deltaPosition magnitude matches the motor plan and
+                // the planted foot does not skate.
+                float cmuFactor = cmuDesiredSpeed < 0.05f
+                    ? 0f
+                    : Mathf.Clamp(cmuDesiredSpeed /
+                        Mathf.Max(CmuNativeSpeed, 0.2f), 0.15f, 1.8f);
+                AnimatorComponent.speed = cmuFactor;
+                UpdateCmuContactFallback();
+            }
+
+            if (!CmuRootMotionDribbleEnabled && LeanPivot != null)
             {
                 Vector3 accel = dt > 0f ? (velocity - previousVelocity) / dt : Vector3.zero;
                 Vector3 localAccel = transform.InverseTransformDirection(accel);

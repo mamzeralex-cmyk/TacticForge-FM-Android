@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,10 +12,13 @@ namespace TacticForge.Unity3D.Editor
     /// <summary>
     /// Builds the training scene shipped as the APK entry scene:
     /// pitch slice, one goal, one ball, the single reference footballer
-    /// driven by PlayableFootballerController with the measured-clip
-    /// training controller (KayKit Running_A/Running_B in the run/sprint
-    /// blend slots), TrainingRunPoseFix, a close side camera and
-    /// TrainingModeController (cycle + PAUSE / СНАЧАЛА buttons).
+    /// driven by PlayableFootballerController. Locomotion is the CMU
+    /// mocap straight run (root motion + foot-contact events, see
+    /// CmuRunClipBuilder); the legacy KayKit blend controller is built
+    /// first and its Locomotion state motion is swapped for the CMU
+    /// clip. TrainingRunPoseFix is deliberately not added: the mocap
+    /// pose is measured as captured. Close side camera +
+    /// TrainingModeController (CMU straight cycle + PAUSE / СНАЧАЛА).
     /// The match scene and its code are untouched; BuildAndroid includes
     /// both scenes with this one first.
     /// </summary>
@@ -94,6 +98,34 @@ namespace TacticForge.Unity3D.Editor
             animator.runtimeAnimatorController = trainingController;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
+            // --- CMU mocap run (training only) --------------------------
+            // Replace the Locomotion blend tree with the single
+            // root-motion CMU clip (foot-contact Animation Events burned
+            // in). Blend parameters are still written at runtime but no
+            // blend tree reads them in this state.
+            AnimationClip cmuClip = CmuRunClipBuilder.PrepareCmuRunClip();
+            AnimatorController cmuController =
+                trainingController as AnimatorController;
+            bool cmuStateFound = false;
+            if (cmuController != null)
+            {
+                foreach (ChildAnimatorState child in cmuController
+                    .layers[0].stateMachine.states)
+                {
+                    if (child.state != null &&
+                        child.state.name == "Locomotion")
+                    {
+                        child.state.motion = cmuClip;
+                        cmuStateFound = true;
+                    }
+                }
+                EditorUtility.SetDirty(cmuController);
+            }
+            if (!cmuStateFound)
+                throw new InvalidOperationException(
+                    "Training controller has no Locomotion state to swap " +
+                    "the CMU clip into.");
+
             // --- Ball ---------------------------------------------------
             GameObject ball = CreateBall(scene);
 
@@ -101,20 +133,31 @@ namespace TacticForge.Unity3D.Editor
             PlayableFootballerController controller =
                 playerRoot.AddComponent<PlayableFootballerController>();
             controller.AnimatorComponent = animator;
-            controller.LeanPivot = leanPivot.transform;
+            // LeanPivot intentionally left null: in CMU mode the mocap
+            // torso lean is measured as-is, no scripted pitch/roll added.
             controller.Ball = ball.transform;
             controller.Role = PrototypePlayerRole.Striker;
             controller.AiEnabled = false;
-            controller.MeasuredSprintClipSpeed = KayKitRunningBMatchedSpeed;
-            controller.StepLockedDribbleEnabled = true;
+            controller.MeasuredSprintClipSpeed = 0f;
+            // Legacy and step-locked touches are OFF in training: the CMU
+            // root-motion dribble replaces them, nothing layers on top.
+            controller.StepLockedDribbleEnabled = false;
+            controller.CmuRootMotionDribbleEnabled = true;
+            controller.CmuNativeSpeed = 3.606f;
+            controller.CmuCruiseSpeed = 4.9f;
+            controller.CmuRootScale = 1f;
             controller.OwnGoalPosition = new Vector3(0f, 0f, -20f);
             controller.AttackGoalPosition = TrainingModeController.GoalPosition;
             controller.PitchHalfWidth = 20f;
             controller.PitchHalfLength = 30f;
 
-            TrainingRunPoseFix poseFix = playerRoot.AddComponent<TrainingRunPoseFix>();
-            poseFix.Player = controller;
-            poseFix.AnimatorComponent = animator;
+            // Root-motion/contact-event forwarder on the Animator
+            // GameObject (OnAnimatorMove and Animation Events dispatch
+            // there). No TrainingRunPoseFix: mocap pose stays untouched.
+            CmuRunMotionDriver cmuDriver =
+                animator.gameObject.AddComponent<CmuRunMotionDriver>();
+            cmuDriver.Controller = controller;
+            animator.applyRootMotion = true;
 
             // --- Camera ---------------------------------------------------
             GameObject cameraObject = new GameObject("TrainingCamera");
@@ -136,13 +179,15 @@ namespace TacticForge.Unity3D.Editor
                 modeObject.AddComponent<TrainingModeController>();
             mode.Player = controller;
             mode.TrainingCamera = camera;
+            mode.CmuStraightMode = true;
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new Exception("Could not save training scene: " + ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[TF_TRAINING_SCENE] built: " + ScenePath +
-                " (KayKit Running_A matched " + KayKitRunningAMatchedSpeed +
-                " m/s, Running_B matched " + KayKitRunningBMatchedSpeed + " m/s)");
+                " (CMU mocap straight run, native speed 3.606 m/s, " +
+                "root motion on, foot-contact events; KayKit blend " +
+                "retired in training)");
         }
 
         // --- Measurement playmode (CI) ------------------------------------
@@ -183,7 +228,7 @@ namespace TacticForge.Unity3D.Editor
                 try { File.Delete(TrainingMeasureResultsPath); }
                 catch (Exception) { }
                 Debug.Log("[TF_TRAINING_MEASURE] entering playmode " +
-                    "(step-locked dribble measurement)");
+                    "(CMU root-motion dribble measurement)");
                 HookTrainingMeasureKeepAlive();
                 EditorApplication.EnterPlaymode();
             }

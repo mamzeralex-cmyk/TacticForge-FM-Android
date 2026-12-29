@@ -75,3 +75,47 @@ detail and training-mode values as `TRAINING_MEASURE` from
 `TrainingSceneBuilder.RunTrainingMeasurement`
 (`diagnostics/training-mode/results.json`, same single workflow run,
 before the one APK step).
+
+## CMU mocap straight dribble (root motion, contact events)
+
+Training now uses a real motion-capture run instead of the KayKit
+in-place clips: CMU subject 09 trial 01 (straight run), trimmed to one
+stride (absolute frames 35..120, 86 frames @120 Hz), imported as a
+Humanoid root-motion clip (`Assets/Art/CmuRun/`, license/citation in
+`SOURCE.txt`, regeneration via `scripts/mocap/prepare_cmu_run.py`).
+Measured on the segment: native speed 3.606 m/s, root travel 2.554 m,
+lateral range 0.016 m, torso lean mean/max 13.6/16.8 deg, stance slide
+mean 0.34 m/s.
+
+How it runs:
+
+- `CmuRunClipBuilder` (editor) imports the BVH (nothing baked into the
+  pose) and burns foot-touchdown Animation Events into an editable
+  clip copy: Right at 8/120 s, Left at 51/120 s (FK height/speed
+  series), calling `CmuRunMotionDriver.OnCmuStepContact` on the
+  Animator GameObject.
+- `CmuRunMotionDriver.OnAnimatorMove` forwards `deltaPosition` to
+  `PlayableFootballerController.OnCmuAnimatorMove`, which translates
+  the player root (XZ) at the playback rate
+  `wishSpeed / 3.606 m/s`, so planted feet keep their captured ground
+  track. `applyRootMotion=false` everywhere else (match/tests).
+- Ball impulses come ONLY from those contact events when the named
+  foot is low (<=0.45 m) and within 0.62 m of the ball
+  (`TryCmuContact`); a normalized-time fallback (0.0941 / 0.6000)
+  covers events not firing, and disables itself after the first real
+  event touch. Legacy distance-timer touches and the step-locked
+  touch are skipped entirely in this mode (`StepLockedDribbleEnabled`
+  stays false in the training scene); `TrainingRunPoseFix` is not
+  added, so the mocap pose/lean is measured as captured.
+- `TrainingModeController.CmuStraightMode`: root-motion run-up to the
+  standing ball, ownership handed over at touching distance, then
+  straight dribbles down the lane with pace control beside the ball;
+  lane resets rewind player+ball without clearing metrics. Turns and
+  the shot are not part of this step yet.
+
+Measurement (`RunTrainingMeasurement`, same single CI run as the APK):
+18 sim-seconds of owned-ball running, side-view stills every 0.45 s in
+`diagnostics/training-mode/stills/`, and results.json fields
+Touches/TouchFootMean/TouchFootMax/MaxFootBall/MaxBodyBall plus
+LeanMean/LeanMax (deg), SlipMeanMps/SlipMaxMps (stance foot ground
+speed while planted), RootTravel (m).

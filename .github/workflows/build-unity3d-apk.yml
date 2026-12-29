@@ -213,7 +213,7 @@ jobs:
           rm -rf diagnostics/footballer-reference/playable-test/frames
           ls -lh diagnostics/footballer-reference/playable-test/
 
-      - name: Measure training dribble in play mode (step-locked touches, no APK)
+      - name: Measure training dribble in play mode (CMU root-motion run, no APK)
         if: always()
         uses: game-ci/unity-builder@v4
         env:
@@ -264,7 +264,7 @@ jobs:
             emit "playable-diagnostics.txt not found (suite produced no diagnostics)"
           fi
           if [ -f diagnostics/training-mode/results.json ]; then
-            python3 -c "import json; d=json.load(open('diagnostics/training-mode/results.json')); print('TRAINING_MEASURE touches=%s touchFootMean=%sm touchFootMax=%sm maxFootBall=%sm maxBodyBall=%sm recoveries=%s slip=%s' % (d.get('Touches'), d.get('TouchFootMean'), d.get('TouchFootMax'), d.get('MaxFootBall'), d.get('MaxBodyBall'), d.get('Recoveries'), d.get('Slip')))" | while IFS= read -r line; do emit "$line"; done
+            python3 -c "import json; d=json.load(open('diagnostics/training-mode/results.json')); print('TRAINING_MEASURE touches=%s touchFootMean=%sm touchFootMax=%sm maxFootBall=%sm maxBodyBall=%sm recoveries=%s slip=%s leanMean=%sdeg leanMax=%sdeg slipMean=%smps slipMax=%smps rootTravel=%sm' % (d.get('Touches'), d.get('TouchFootMean'), d.get('TouchFootMax'), d.get('MaxFootBall'), d.get('MaxBodyBall'), d.get('Recoveries'), d.get('Slip'), d.get('LeanMean'), d.get('LeanMax'), d.get('SlipMeanMps'), d.get('SlipMaxMps'), d.get('RootTravel')))" | while IFS= read -r line; do emit "$line"; done
           else
             emit "training-mode/results.json not found (training measurement produced no results)"
           fi
@@ -298,6 +298,15 @@ jobs:
         with:
           name: PlayableFootballer-Test
           path: diagnostics/footballer-reference/playable-test/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload training measurement and side stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrainingMode-CmuDribble
+          path: diagnostics/training-mode/
           if-no-files-found: warn
           retention-days: 14
 
