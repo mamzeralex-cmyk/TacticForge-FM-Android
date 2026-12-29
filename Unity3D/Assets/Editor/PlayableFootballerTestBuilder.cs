@@ -76,7 +76,7 @@ namespace TacticForge.Unity3D.Editor
 
             PlayableFootballerController controller = playerRoot.AddComponent<PlayableFootballerController>();
             controller.AnimatorComponent = animator;
-            controller.LeanPivot = leanPivot;
+            controller.LeanPivot = leanPivot.transform;
             controller.Ball = ball.transform;
             controller.Role = PrototypePlayerRole.Striker;
             controller.AiEnabled = false;
@@ -342,7 +342,7 @@ namespace TacticForge.Unity3D.Editor
             light.shadows = LightShadows.Soft;
             lightObject.transform.rotation = Quaternion.Euler(52f, -38f, 0f);
 
-            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.50f, 0.53f, 0.50f);
             RenderSettings.fog = false;
             RenderSettings.skybox = null;
