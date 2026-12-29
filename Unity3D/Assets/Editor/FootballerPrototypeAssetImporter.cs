@@ -467,24 +467,71 @@ namespace TacticForge.Unity3D.Editor
         // valid Avatar and mesh with zero clips (observed in CI: the demo
         // builder found an empty clip list). Locomotion takes loop; football
         // actions are one-shots whose contact fractions the runtime polls.
-        private static void ConfigureReferenceClipAnimations(ModelImporter importer)
+        // Exact AnimStack names inside FootballerReference.fbx (verified by
+        // parsing the FBX Takes section). Used as a fallback when Unity does
+        // not surface defaultClipAnimations for this exporter output.
+        internal static readonly string[] ReferenceClipTakeNames =
+        {
+            "Idle", "Walk", "Run", "Walk backwards", "Strafe left", "Strafe right",
+            "Turn left 45\u00B0", "Turn right 45\u00B0",
+            "Turn left 90\u00B0", "Turn right 90\u00B0",
+            "Turn left 180\u00B0", "Turn right 180\u00B0",
+            "Jump start", "Jump (in air)", "Jump land", "Running jump",
+            "Shoot (football)", "Pass (straight)",
+            "Side pass left (inside foot)", "Side pass forward (inside foot)",
+            "Side pass right (inside foot)", "Receive ball (inside foot)",
+            "Header", "Jumping header", "Chest control",
+            "Slide tackle", "Standing tackle", "Bounce ball", "Siu celebration"
+        };
+
+        private static bool IsLoopingReferenceTake(string takeName)
+        {
+            return takeName == "Idle" || takeName == "Walk" || takeName == "Run" ||
+                takeName.Contains("Walk backwards") ||
+                takeName.Contains("Strafe left") || takeName.Contains("Strafe right");
+        }
+
+        internal static ModelImporterClipAnimation[] BuildReferenceClipAnimations(
+            ModelImporter importer)
         {
             ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
-            if (takes == null || takes.Length == 0)
-                throw new InvalidOperationException(
-                    "Reference footballer FBX exposes no animation takes to Unity; " +
-                    "expected the Ara soccer clip subset.");
-            for (int i = 0; i < takes.Length; i++)
+            if (takes != null && takes.Length > 0)
             {
-                string takeName = takes[i].name ?? string.Empty;
-                takes[i].loopTime =
-                    takeName == "Idle" || takeName == "Walk" || takeName == "Run" ||
-                    takeName.Contains("Walk backwards") ||
-                    takeName.Contains("Strafe left") || takeName.Contains("Strafe right");
-                takes[i].keepOriginalOrientation = true;
-                takes[i].keepOriginalPositionXZ = true;
-                takes[i].keepOriginalPositionY = true;
+                for (int i = 0; i < takes.Length; i++)
+                {
+                    string takeName = takes[i].name ?? string.Empty;
+                    takes[i].loopTime = IsLoopingReferenceTake(takeName);
+                    takes[i].keepOriginalOrientation = true;
+                    takes[i].keepOriginalPositionXZ = true;
+                    takes[i].keepOriginalPositionY = true;
+                }
+                Debug.Log("[TF3D][MODEL_IMPORT] defaultClipAnimations from FBX: " +
+                    takes.Length + " takes.");
+                return takes;
             }
+            Debug.LogWarning("[TF3D][MODEL_IMPORT] defaultClipAnimations is empty; " +
+                "building clipAnimations manually from known FBX take names.");
+            ModelImporterClipAnimation[] manual =
+                new ModelImporterClipAnimation[ReferenceClipTakeNames.Length];
+            for (int i = 0; i < manual.Length; i++)
+            {
+                string takeName = ReferenceClipTakeNames[i];
+                manual[i] = new ModelImporterClipAnimation
+                {
+                    name = takeName,
+                    takeName = takeName,
+                    loopTime = IsLoopingReferenceTake(takeName),
+                    keepOriginalOrientation = true,
+                    keepOriginalPositionXZ = true,
+                    keepOriginalPositionY = true
+                };
+            }
+            return manual;
+        }
+
+        private static void ConfigureReferenceClipAnimations(ModelImporter importer)
+        {
+            ModelImporterClipAnimation[] takes = BuildReferenceClipAnimations(importer);
             importer.clipAnimations = takes;
             Debug.Log("[TF3D][MODEL_IMPORT] Reference footballer takes configured: " +
                 takes.Length + " (" + string.Join(", ",

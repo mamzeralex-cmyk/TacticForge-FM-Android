@@ -168,8 +168,10 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.FootballerReferenceDemoBuilder.RenderDemoStills
+          versioning: None
 
       - name: Check - build test scene and run gameplay scenarios in play mode (no APK build)
+        if: always()
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -181,6 +183,7 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.PlayableFootballerTestBuilder.RunPlayableScenarioTests
+          versioning: None
 
       - name: Validate scenario results and encode gameplay video
         run: |
@@ -218,6 +221,7 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
+          versioning: None
 
       - name: Upload standalone 3D APK
         if: always()
