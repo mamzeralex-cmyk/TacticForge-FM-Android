@@ -3430,13 +3430,23 @@ namespace TacticForge.Unity3D
             Transform visualRoot, bool isHome, int shirtNumber,
             Material shirtMaterial, PrototypeFootballerAgent agent)
         {
-            GameObject prefab = Resources.Load<GameObject>("TF3D/FootballerPrototype");
+            // Exactly one comparison player: HOME #9 wears the MIT Rocketbox
+            // Sports_Male_02 model (own kit textures, no kit tint/socks/boots
+            // overlays, no post-Animator corrections) so it can be compared
+            // against the other 21 stock footballers in-match.
+            bool comparisonModel = !buildingBenchRosters && isHome && shirtNumber == 9;
+            GameObject prefab = Resources.Load<GameObject>(comparisonModel
+                ? "TF3D/RocketboxSportsComparison"
+                : "TF3D/FootballerPrototype");
             if (prefab == null)
                 throw new System.InvalidOperationException(
-                    "The imported humanoid player prefab is missing from Resources/TF3D.");
+                    "The imported humanoid player prefab is missing from Resources/TF3D: " +
+                    (comparisonModel ? "TF3D/RocketboxSportsComparison" : "TF3D/FootballerPrototype") + ".");
 
             GameObject model = Instantiate(prefab, visualRoot, false);
-            model.name = "Rigged Footballer Prototype";
+            model.name = comparisonModel
+                ? "Rocketbox Sports Comparison"
+                : "Rigged Footballer Prototype";
             Animator animator = model.GetComponentInChildren<Animator>(true);
             if (animator == null || animator.avatar == null ||
                 !animator.avatar.isValid || !animator.avatar.isHuman)
@@ -3486,7 +3496,10 @@ namespace TacticForge.Unity3D
 
             // Camera calibration assumes a 2.16m visual body. Only this model child
             // is scaled; the Rigidbody and CapsuleCollider remain unchanged.
+            // The comparison player is slightly larger so he stands out.
             float scale = 2.16f / bounds.size.y;
+            if (comparisonModel)
+                scale *= 1.12f;
             float bottomOffset = visualRoot.InverseTransformPoint(
                 new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)).y;
             model.transform.localScale = Vector3.one * scale;
@@ -3513,20 +3526,47 @@ namespace TacticForge.Unity3D
                 leftElbowPivot, rightElbowPivot, leftHandPivot, rightHandPivot,
                 chestPivot, headPivot);
 
-            Material sock = isHome ? homeSockMaterial : awaySockMaterial;
-            Material boot = bootMaterials[(shirtNumber + (isHome ? 0 : 1)) % bootMaterials.Length];
-            BuildImportedFootballerSockAndBoot(leftLowerLeg, leftFoot, leftToes, sock, boot, "Left");
-            BuildImportedFootballerSockAndBoot(rightLowerLeg, rightFoot, rightToes, sock, boot, "Right");
-            ApplyRiggedFootballerKitTint(
-                model.transform, isHome, shirtMaterial, shirtNumber);
+            if (!comparisonModel)
+            {
+                Material sock = isHome ? homeSockMaterial : awaySockMaterial;
+                Material boot = bootMaterials[(shirtNumber + (isHome ? 0 : 1)) % bootMaterials.Length];
+                BuildImportedFootballerSockAndBoot(leftLowerLeg, leftFoot, leftToes, sock, boot, "Left");
+                BuildImportedFootballerSockAndBoot(rightLowerLeg, rightFoot, rightToes, sock, boot, "Right");
+                ApplyRiggedFootballerKitTint(
+                    model.transform, isHome, shirtMaterial, shirtNumber);
+            }
 
             agent.ConfigureHybridLocomotion(animator);
+            if (comparisonModel)
+            {
+                agent.SetComparisonModel(true);
+                BuildComparisonMarker(visualRoot);
+            }
 
             Debug.Log("[TF3D][MODEL] Imported Humanoid prototype assembled: " +
                 "SkinnedMeshRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
                 ", visual height=2.16m, player=" + (isHome ? "HOME" : "AWAY") +
                 "#" + shirtNumber.ToString("00") +
+                (comparisonModel ? " COMPARISON-Rocketbox (no post-Animator fixes)" : "") +
                 ". Gameplay root, capsule and match physics are unchanged.");
+        }
+
+        // Bright ground ring under the comparison player so he is easy to
+        // find in a broadcast view. Visual only: collider removed, and
+        // ConfigurePlayerVisualLighting disables its shadow flags.
+        private void BuildComparisonMarker(Transform visualRoot)
+        {
+            GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            marker.name = "Comparison Marker Ring";
+            Collider markerCollider = marker.GetComponent<Collider>();
+            if (markerCollider != null)
+                Destroy(markerCollider);
+            marker.transform.SetParent(visualRoot, false);
+            marker.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            marker.transform.localScale = new Vector3(1.15f, 0.02f, 1.15f);
+            Renderer markerRenderer = marker.GetComponent<Renderer>();
+            if (markerRenderer != null)
+                markerRenderer.sharedMaterial = MakeMaterial(new Color(1f, 0.45f, 0f));
         }
 
         private Transform RequireHumanoidBone(Animator animator, HumanBodyBones bone, string label)
@@ -13279,6 +13319,17 @@ namespace TacticForge.Unity3D
         // the correction fades in/out without popping (0 = stock pose).
         private float runFixSmoothAmount;
 
+        // One-player comparison model (Rocketbox Sports_Male_02): every
+        // post-Animator bone correction (leg IK, body lean setters, RUN FIX
+        // and the reduced-motion procedural fallback) is skipped for this
+        // agent so the pure Animator pose can be compared in-match.
+        private bool comparisonModel;
+
+        public void SetComparisonModel(bool value)
+        {
+            comparisonModel = value;
+        }
+
         // Pure-Animator joint angles sampled right after Mecanim evaluation,
         // before this frame's post-animation writes (diagnostic comparison).
         private float nextSourcePoseSampleTime;
@@ -15013,6 +15064,7 @@ namespace TacticForge.Unity3D
             // HUD pose-inspection switch: body lean off keeps the pure
             // Animator torso (hybrid layering is transient per frame).
             if (!BodyLeanEnabled || !PostAnimatorEnabled) return;
+            if (comparisonModel) return;
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
@@ -15030,6 +15082,7 @@ namespace TacticForge.Unity3D
         private void SetBodyLeanLocalRotation(Quaternion legacyRotation)
         {
             if (!BodyLeanEnabled || !PostAnimatorEnabled) return;
+            if (comparisonModel) return;
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             if (hybridLocomotionEnabled && CacheBodyLeanAnimatedPose())
@@ -15054,6 +15107,8 @@ namespace TacticForge.Unity3D
         private void ApplyRunFix(float normalizedSpeed, float deltaTime)
         {
             if (!RunFixEnabled || !PostAnimatorEnabled)
+                return;
+            if (comparisonModel)
                 return;
             if (!hybridLocomotionEnabled || locomotionAnimator == null)
                 return;
@@ -16841,6 +16896,8 @@ namespace TacticForge.Unity3D
             // leg pose (defaults keep stock behavior).
             if (!LegIkEnabled || !PostAnimatorEnabled)
                 return;
+            if (comparisonModel)
+                return;
             if (visualRoot == null || hip == null || knee == null || ankle == null)
                 return;
 
@@ -17275,6 +17332,8 @@ namespace TacticForge.Unity3D
 
         private bool ShouldUseReducedMobileAnimation()
         {
+            if (comparisonModel)
+                return false;
             if (mobileAnimationLodBall == null || !HybridLocomotionEnabled ||
                 !HasCompleteMovementRig || RequiresFullDetailAnimation)
                 return false;

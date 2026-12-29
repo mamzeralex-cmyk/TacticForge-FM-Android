@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""One-player Rocketbox Sports_Male_02 comparison model (MIT).
+
+HOME #9 alone wears the Microsoft Rocketbox avatar (Assets/Art/RocketboxSports,
+MIT - see its LICENSE.txt). The editor importer builds a Humanoid prefab with
+the same locomotion controller inside a 10k-triangle budget. At runtime the
+comparison player is slightly larger, carries a bright ground marker ring,
+keeps his own kit textures (no kit tint, no sock/boot overlays), and every
+post-Animator bone correction (leg IK, body-lean setters, RUN FIX, reduced
+motion fallback) is skipped for him. The other 21 players are unchanged.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ASSET_DIR = ROOT / "Unity3D/Assets/Art/RocketboxSports"
+IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerPrototypeAssetImporter.cs"
+BUILDER = ROOT / "Unity3D/Assets/Editor/UnityPrototypeBuilder.cs"
+CONTROLLER = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit("FAIL: " + message)
+    print("PASS: " + message)
+
+
+fbx = ASSET_DIR / "Sports_Male_02.fbx"
+require(fbx.is_file() and fbx.stat().st_size > 100_000,
+        "Rocketbox Sports_Male_02 FBX is committed in the repository")
+
+license_text = (ASSET_DIR / "LICENSE.txt").read_text(encoding="utf-8")
+require("MIT License" in license_text and "Microsoft" in license_text,
+        "MIT license text with Microsoft copyright ships next to the model")
+
+for name in ("m301_body_color", "m301_head_color", "m301_body_normal",
+             "m301_head_normal", "m301_body_specular", "m301_head_specular"):
+    tex = ASSET_DIR / "Textures" / (name + ".png")
+    require(tex.is_file() and 0 < tex.stat().st_size < 5_000_000,
+            "compressed texture present and downscaled: " + name + ".png")
+
+importer = IMPORTER.read_text(encoding="utf-8")
+require("public static void PrepareComparisonModel()" in importer,
+        "editor importer prepares the comparison model prefab")
+require("MaxComparisonModelTriangles = 10000L" in importer,
+        "comparison model has a hard 10k triangle budget in the importer")
+require("triangles > MaxComparisonModelTriangles" in importer,
+        "importer fails the build if the Rocketbox mesh exceeds the budget")
+require("Assets/Art/RocketboxSports/Sports_Male_02.fbx" in importer,
+        "importer reads the committed Rocketbox FBX path")
+require("RocketboxSportsComparison.prefab" in importer,
+        "comparison prefab is saved into Resources/TF3D")
+require("TextureImporterType.NormalMap" in importer,
+        "normal maps are imported as NormalMap texture type")
+
+builder = BUILDER.read_text(encoding="utf-8")
+require("FootballerPrototypeAssetImporter.PrepareComparisonModel();" in builder,
+        "Android builder prepares the comparison model before building")
+
+controller = CONTROLLER.read_text(encoding="utf-8")
+require("TF3D/RocketboxSportsComparison" in controller,
+        "runtime loads the Rocketbox prefab for the comparison player")
+require("bool comparisonModel = !buildingBenchRosters && isHome && shirtNumber == 9;" in controller,
+        "exactly HOME #9 (match roster only) is the comparison player")
+require("scale *= 1.12f;" in controller,
+        "comparison player is scaled slightly larger")
+require("BuildComparisonMarker(visualRoot);" in controller
+        and "Comparison Marker Ring" in controller
+        and "Destroy(markerCollider);" in controller,
+        "bright ground marker ring is added without a physics collider")
+require("agent.SetComparisonModel(true);" in controller,
+        "comparison agent is flagged at build time")
+require("if (!comparisonModel)" in controller
+        and "ApplyRiggedFootballerKitTint(" in controller,
+        "kit tint and sock/boot overlays are skipped for the comparison model")
+require(controller.count("if (comparisonModel)") >= 5,
+        "post-Animator corrections are gated off for the comparison player "
+        "(lean setters x2, leg IK, RUN FIX, reduced-motion fallback)")
+
+print("ALL ROCKETBOX COMPARISON CHECKS PASSED")

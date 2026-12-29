@@ -26,6 +26,7 @@ on:
       - 'Unity3D/Assets/Editor/FootballerLocomotionAnimationImporter.cs'
       - 'scripts/ci/test_unity3d_pose_diagnostic_overlay.py'
       - 'scripts/ci/test_unity3d_run_fix.py'
+      - 'scripts/ci/test_unity3d_rocketbox_comparison.py'
       - 'scripts/ci/test_unity3d_animator_culling.py'
       - 'scripts/ci/test_unity3d_mobile_animation_lod.py'
       - 'scripts/ci/validate_unity3d_restarts.py'
@@ -80,6 +81,8 @@ jobs:
         run: python3 scripts/ci/test_unity3d_pose_diagnostic_overlay.py
       - name: Validate RUN FIX pose cleanup
         run: python3 scripts/ci/test_unity3d_run_fix.py
+      - name: Validate Rocketbox comparison model
+        run: python3 scripts/ci/test_unity3d_rocketbox_comparison.py
 
       - name: Validate complete offscreen Animator culling
         run: python3 scripts/ci/test_unity3d_animator_culling.py

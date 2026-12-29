@@ -22,6 +22,16 @@ namespace TacticForge.Unity3D.Editor
         private const string MobileMeshAssetPath =
             "Assets/Resources/TF3D/FootballerPrototypeMobileMesh.asset";
 
+        // Microsoft Rocketbox Sports_Male_02 (MIT, see
+        // Assets/Art/RocketboxSports/LICENSE.txt): one comparison player only.
+        // The source FBX mesh measures 4095 vertices / 8146 triangles, inside
+        // the 10k triangle budget for a shared 22-player match model.
+        private const string RocketboxModelAssetPath =
+            "Assets/Art/RocketboxSports/Sports_Male_02.fbx";
+        private const string RocketboxPrefabAssetPath =
+            "Assets/Resources/TF3D/RocketboxSportsComparison.prefab";
+        private const long MaxComparisonModelTriangles = 10000L;
+
         // The source FBX currently imports at 143,899 vertices per player.
         // 16k retains useful body/kit silhouette at broadcast-camera pixel sizes.
         private const int MaxMobileFootballerVertices = 16000;
@@ -180,6 +190,165 @@ namespace TacticForge.Unity3D.Editor
             finally
             {
                 UnityEngine.Object.DestroyImmediate(wrapper);
+            }
+        }
+
+        /// <summary>
+        /// Imports the MIT-licensed Microsoft Rocketbox Sports_Male_02 avatar
+        /// as a second Humanoid prefab driven by the same locomotion
+        /// controller. Used for exactly one comparison player; the runtime
+        /// keeps every post-Animator bone correction off for that player.
+        /// </summary>
+        public static void PrepareComparisonModel()
+        {
+            if (!File.Exists(RocketboxModelAssetPath))
+                throw new FileNotFoundException(
+                    "The Rocketbox comparison FBX is missing.", RocketboxModelAssetPath);
+
+            ConfigureRocketboxTextureImporters();
+
+            AssetDatabase.ImportAsset(RocketboxModelAssetPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter importer = AssetImporter.GetAtPath(RocketboxModelAssetPath) as ModelImporter;
+            if (importer == null)
+                throw new InvalidOperationException(
+                    "Unity did not recognize the Rocketbox FBX as a ModelImporter.");
+
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.optimizeGameObjects = false;
+            importer.importAnimation = true;
+            importer.importBlendShapes = false;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.meshCompression = ModelImporterMeshCompression.Off;
+            importer.SaveAndReimport();
+
+            GameObject importedModel =
+                AssetDatabase.LoadAssetAtPath<GameObject>(RocketboxModelAssetPath);
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(RocketboxModelAssetPath)
+                .OfType<Avatar>()
+                .FirstOrDefault(candidate =>
+                    candidate != null && candidate.isValid && candidate.isHuman);
+            if (avatar == null && importedModel != null)
+            {
+                Animator sourceAnimator =
+                    importedModel.GetComponentInChildren<Animator>(true);
+                if (sourceAnimator != null)
+                    avatar = sourceAnimator.avatar;
+            }
+            if (importedModel == null || avatar == null ||
+                !avatar.isValid || !avatar.isHuman)
+                throw new InvalidOperationException(
+                    "Unity could not create a valid Humanoid Avatar from the Rocketbox FBX (Bip01 rig).");
+
+            RuntimeAnimatorController locomotionController =
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                    "Assets/Resources/TF3D/FootballerLocomotion.controller");
+            if (locomotionController == null)
+                locomotionController = FootballerLocomotionAnimationImporter.Prepare(avatar);
+            if (locomotionController == null)
+                throw new InvalidOperationException(
+                    "Humanoid locomotion controller is missing for the Rocketbox comparison model.");
+
+            GameObject wrapper = new GameObject("RocketboxSportsComparison");
+            try
+            {
+                GameObject instance = PrefabUtility.InstantiatePrefab(importedModel) as GameObject;
+                if (instance == null)
+                    throw new InvalidOperationException(
+                        "Unity could not instantiate the Rocketbox comparison model.");
+                instance.name = "Rocketbox Sports Male 02";
+                instance.transform.SetParent(wrapper.transform, false);
+
+                Animator animator = instance.GetComponentInChildren<Animator>(true);
+                if (animator == null)
+                    animator = instance.AddComponent<Animator>();
+                animator.avatar = avatar;
+                animator.runtimeAnimatorController = locomotionController;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
+
+                RequireHumanoidRig(animator);
+
+                SkinnedMeshRenderer[] skinned =
+                    instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (skinned.Length == 0)
+                    throw new InvalidOperationException(
+                        "Rocketbox comparison model has no skinned renderer.");
+
+                long triangles = 0;
+                for (int i = 0; i < skinned.Length; i++)
+                {
+                    if (skinned[i].sharedMesh == null)
+                        throw new InvalidOperationException(
+                            "Rocketbox comparison mesh is missing.");
+                    triangles += CountTriangles(skinned[i].sharedMesh);
+                }
+                if (triangles > MaxComparisonModelTriangles)
+                    throw new InvalidOperationException(
+                        "Rocketbox comparison model exceeds the triangle budget: triangles=" +
+                        triangles + ", maximum=" + MaxComparisonModelTriangles + ".");
+
+                animator.enabled = false;
+                PrefabUtility.UnpackPrefabInstance(
+                    instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                GameObject savedPrefab =
+                    PrefabUtility.SaveAsPrefabAsset(wrapper, RocketboxPrefabAssetPath);
+                if (savedPrefab == null)
+                    throw new InvalidOperationException(
+                        "Unity failed to save the Rocketbox comparison prefab.");
+
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+
+                GameObject verifiedPrefab =
+                    AssetDatabase.LoadAssetAtPath<GameObject>(RocketboxPrefabAssetPath);
+                Animator verifiedAnimator = verifiedPrefab != null
+                    ? verifiedPrefab.GetComponentInChildren<Animator>(true) : null;
+                if (verifiedAnimator == null || verifiedAnimator.avatar == null ||
+                    !verifiedAnimator.avatar.isValid || !verifiedAnimator.avatar.isHuman ||
+                    verifiedAnimator.runtimeAnimatorController == null ||
+                    verifiedAnimator.runtimeAnimatorController.name != "FootballerLocomotion")
+                    throw new InvalidOperationException(
+                        "Saved Rocketbox comparison prefab failed post-save Humanoid validation.");
+
+                Debug.Log("[TF3D][MODEL_IMPORT] Rocketbox comparison model prepared: " +
+                    "triangles=" + triangles + ", skinnedRenderers=" + skinned.Length +
+                    ", avatar=" + verifiedAnimator.avatar.name +
+                    ", prefab=" + RocketboxPrefabAssetPath + ".");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(wrapper);
+            }
+        }
+
+        private static void ConfigureRocketboxTextureImporters()
+        {
+            string[] texturePaths =
+            {
+                "Assets/Art/RocketboxSports/Textures/m301_body_color.png",
+                "Assets/Art/RocketboxSports/Textures/m301_head_color.png",
+                "Assets/Art/RocketboxSports/Textures/m301_body_normal.png",
+                "Assets/Art/RocketboxSports/Textures/m301_head_normal.png",
+                "Assets/Art/RocketboxSports/Textures/m301_body_specular.png",
+                "Assets/Art/RocketboxSports/Textures/m301_head_specular.png"
+            };
+            for (int i = 0; i < texturePaths.Length; i++)
+            {
+                if (!File.Exists(texturePaths[i]))
+                    throw new FileNotFoundException(
+                        "Rocketbox comparison texture is missing.", texturePaths[i]);
+                TextureImporter textureImporter =
+                    AssetImporter.GetAtPath(texturePaths[i]) as TextureImporter;
+                if (textureImporter == null)
+                    continue;
+                textureImporter.textureType =
+                    texturePaths[i].Contains("_normal")
+                        ? TextureImporterType.NormalMap
+                        : TextureImporterType.Default;
+                textureImporter.maxTextureSize = 1024;
+                textureImporter.SaveAndReimport();
             }
         }
 
