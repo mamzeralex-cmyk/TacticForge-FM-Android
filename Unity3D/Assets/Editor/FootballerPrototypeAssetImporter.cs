@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 using UnityMeshSimplifier;
 
@@ -41,6 +42,8 @@ namespace TacticForge.Unity3D.Editor
             "Assets/Art/FootballerReference/FootballerReference.fbx";
         private const string ReferencePrefabAssetPath =
             "Assets/Resources/TF3D/FootballerReference.prefab";
+        private const string ReferencePlayableControllerPath =
+            "Assets/Resources/TF3D/FootballerReferencePlayable.controller";
         private const long MaxReferenceModelTriangles = 60000L;
 
         // The source FBX currently imports at 143,899 vertices per player.
@@ -357,6 +360,7 @@ namespace TacticForge.Unity3D.Editor
             importer.importLights = false;
             importer.isReadable = true;
             importer.meshCompression = ModelImporterMeshCompression.Off;
+            ConfigureReferenceClipAnimations(importer);
             importer.SaveAndReimport();
 
             GameObject importedModel =
@@ -378,13 +382,10 @@ namespace TacticForge.Unity3D.Editor
                     "Unity could not create a valid Humanoid Avatar from the reference footballer FBX.");
 
             RuntimeAnimatorController locomotionController =
-                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
-                    "Assets/Resources/TF3D/FootballerLocomotionKayKit.controller");
-            if (locomotionController == null)
-                locomotionController = FootballerLocomotionAnimationImporter.PrepareKayKit(avatar);
+                BuildReferencePlayableController();
             if (locomotionController == null)
                 throw new InvalidOperationException(
-                    "Humanoid locomotion controller is missing for the reference footballer.");
+                    "Playable Humanoid controller could not be built for the reference footballer.");
 
             GameObject wrapper = new GameObject("FootballerReference");
             try
@@ -445,7 +446,7 @@ namespace TacticForge.Unity3D.Editor
                 if (verifiedAnimator == null || verifiedAnimator.avatar == null ||
                     !verifiedAnimator.avatar.isValid || !verifiedAnimator.avatar.isHuman ||
                     verifiedAnimator.runtimeAnimatorController == null ||
-                    verifiedAnimator.runtimeAnimatorController.name != "FootballerLocomotionKayKit")
+                    verifiedAnimator.runtimeAnimatorController.name != "FootballerReferencePlayable")
                     throw new InvalidOperationException(
                         "Saved reference footballer prefab failed post-save Humanoid validation.");
 
@@ -458,6 +459,233 @@ namespace TacticForge.Unity3D.Editor
             {
                 UnityEngine.Object.DestroyImmediate(wrapper);
             }
+        }
+
+        // The Ara FBX carries every clip as a separate take, but Unity only
+        // materialises AnimationClip assets for the takes listed in
+        // clipAnimations. Without this assignment the reimport produces a
+        // valid Avatar and mesh with zero clips (observed in CI: the demo
+        // builder found an empty clip list). Locomotion takes loop; football
+        // actions are one-shots whose contact fractions the runtime polls.
+        private static void ConfigureReferenceClipAnimations(ModelImporter importer)
+        {
+            ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
+            if (takes == null || takes.Length == 0)
+                throw new InvalidOperationException(
+                    "Reference footballer FBX exposes no animation takes to Unity; " +
+                    "expected the Ara soccer clip subset.");
+            for (int i = 0; i < takes.Length; i++)
+            {
+                string takeName = takes[i].name ?? string.Empty;
+                takes[i].loopTime =
+                    takeName == "Idle" || takeName == "Walk" || takeName == "Run" ||
+                    takeName.Contains("Walk backwards") ||
+                    takeName.Contains("Strafe left") || takeName.Contains("Strafe right");
+                takes[i].keepOriginalOrientation = true;
+                takes[i].keepOriginalPositionXZ = true;
+                takes[i].keepOriginalPositionY = true;
+            }
+            importer.clipAnimations = takes;
+            Debug.Log("[TF3D][MODEL_IMPORT] Reference footballer takes configured: " +
+                takes.Length + " (" + string.Join(", ",
+                    System.Array.ConvertAll(takes, take => take.name)) + ").");
+        }
+
+        private static AnimationClip FindReferenceClip(
+            Dictionary<string, AnimationClip> clips, string exactName, string containsName)
+        {
+            if (exactName != null && clips.TryGetValue(exactName, out AnimationClip exact))
+                return exact;
+            if (containsName != null)
+            {
+                foreach (KeyValuePair<string, AnimationClip> pair in clips)
+                {
+                    if (pair.Key.IndexOf(containsName, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return pair.Value;
+                }
+            }
+            return null;
+        }
+
+        // One Animator controller for the playable reference footballer:
+        // a directional locomotion blend (idle / walk back / strafe L-R /
+        // walk / run) driven by body-local velocity, plus one-shot football
+        // action states triggered by the runtime ball logic. Sprint is the
+        // Run clip retimed by Animator.speed (Ara ships no dedicated sprint
+        // take; the recorded Run travels 3.653 m in 0.733 s ~= 4.98 m/s, so
+        // 7.4 m/s needs a x1.49 retime, inside the runtime clamp).
+        private static RuntimeAnimatorController BuildReferencePlayableController()
+        {
+            Dictionary<string, AnimationClip> clips =
+                new Dictionary<string, AnimationClip>();
+            foreach (AnimationClip clip in AssetDatabase
+                .LoadAllAssetsAtPath(ReferenceModelAssetPath).OfType<AnimationClip>())
+            {
+                if (clip != null &&
+                    !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
+                    clips[clip.name] = clip;
+            }
+            if (clips.Count == 0)
+                throw new InvalidOperationException(
+                    "Reference footballer FBX produced no AnimationClip assets after " +
+                    "reimport; check ConfigureReferenceClipAnimations.");
+
+            AnimationClip idle = FindReferenceClip(clips, "Idle", null);
+            AnimationClip walk = FindReferenceClip(clips, "Walk", null);
+            AnimationClip run = FindReferenceClip(clips, "Run", null);
+            AnimationClip walkBack = FindReferenceClip(clips, null, "Walk backwards");
+            AnimationClip strafeLeft = FindReferenceClip(clips, null, "Strafe left");
+            AnimationClip strafeRight = FindReferenceClip(clips, null, "Strafe right");
+            AnimationClip receive = FindReferenceClip(clips, null, "Receive ball");
+            AnimationClip passStraight = FindReferenceClip(clips, null, "Pass (straight)");
+            AnimationClip passLeft = FindReferenceClip(clips, null, "Side pass left");
+            AnimationClip passForward = FindReferenceClip(clips, null, "Side pass forward");
+            AnimationClip passRight = FindReferenceClip(clips, null, "Side pass right");
+            AnimationClip shoot = FindReferenceClip(clips, null, "Shoot");
+            AnimationClip header = FindReferenceClip(clips, "Header", null);
+            AnimationClip jumpHeader = FindReferenceClip(clips, null, "Jumping header");
+            AnimationClip chest = FindReferenceClip(clips, null, "Chest control");
+            AnimationClip slide = FindReferenceClip(clips, null, "Slide tackle");
+            AnimationClip standing = FindReferenceClip(clips, null, "Standing tackle");
+            AnimationClip turnL45 = FindReferenceClip(clips, null, "Turn left 45");
+            AnimationClip turnR45 = FindReferenceClip(clips, null, "Turn right 45");
+            AnimationClip turnL90 = FindReferenceClip(clips, null, "Turn left 90");
+            AnimationClip turnR90 = FindReferenceClip(clips, null, "Turn right 90");
+            AnimationClip turnL180 = FindReferenceClip(clips, null, "Turn left 180");
+            AnimationClip turnR180 = FindReferenceClip(clips, null, "Turn right 180");
+            AnimationClip jumpStart = FindReferenceClip(clips, null, "Jump start");
+            AnimationClip jumpAir = FindReferenceClip(clips, null, "Jump (in air)");
+            AnimationClip jumpLand = FindReferenceClip(clips, null, "Jump land");
+
+            var required = new[]
+            {
+                idle, walk, run, walkBack, strafeLeft, strafeRight,
+                receive, passStraight, passLeft, passForward, passRight, shoot,
+                header, jumpHeader, chest, slide, standing,
+                turnL45, turnR45, turnL90, turnR90, turnL180, turnR180,
+                jumpStart, jumpAir, jumpLand
+            };
+            if (System.Array.TrueForAll(required, clip => clip == null) ||
+                System.Array.Exists(required, clip => clip == null))
+            {
+                throw new InvalidOperationException(
+                    "Reference footballer FBX is missing required playable clips. Found: " +
+                    string.Join(", ", clips.Keys) + ".");
+            }
+
+            Directory.CreateDirectory("Assets/Resources/TF3D");
+            if (File.Exists(ReferencePlayableControllerPath))
+                AssetDatabase.DeleteAsset(ReferencePlayableControllerPath);
+
+            AnimatorController controller =
+                AnimatorController.CreateAnimatorControllerAtPath(ReferencePlayableControllerPath);
+            controller.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
+            controller.AddParameter("MoveX", AnimatorControllerParameterType.Float);
+            controller.AddParameter("MoveZ", AnimatorControllerParameterType.Float);
+            controller.AddParameter("SpeedMs", AnimatorControllerParameterType.Float);
+            string[] triggers =
+            {
+                "Receive", "ChestControl", "Pass", "PassLeft", "PassForward", "PassRight",
+                "Shoot", "Header", "JumpHeader", "SlideTackle", "StandingTackle",
+                "TurnLeft45", "TurnRight45", "TurnLeft90", "TurnRight90",
+                "TurnLeft180", "TurnRight180", "Jump"
+            };
+            for (int i = 0; i < triggers.Length; i++)
+                controller.AddParameter(triggers[i], AnimatorControllerParameterType.Trigger);
+
+            BlendTree locomotion = new BlendTree
+            {
+                name = "TF Reference Locomotion",
+                blendType = BlendTreeType.FreeformCartesian2D,
+                useAutomaticThresholds = false
+            };
+            locomotion.blendParameter = "MoveX";
+            locomotion.blendParameterY = "MoveZ";
+            // MoveZ is forward speed / recorded Walk speed (1.39 m/s): Run sits
+            // at 4.98/1.39 ~= 3.6. MoveX is lateral speed on the same scale;
+            // strafe clips are short side-steps, retimed by the runtime.
+            locomotion.AddChild(idle, new Vector2(0f, 0f));
+            locomotion.AddChild(walkBack, new Vector2(0f, -1f));
+            locomotion.AddChild(strafeLeft, new Vector2(-1f, 0f));
+            locomotion.AddChild(strafeRight, new Vector2(1f, 0f));
+            locomotion.AddChild(walk, new Vector2(0f, 1f));
+            locomotion.AddChild(run, new Vector2(0f, 3.6f));
+            AssetDatabase.AddObjectToAsset(locomotion, controller);
+
+            AnimatorStateMachine machine = controller.layers[0].stateMachine;
+            AnimatorState locomotionState = machine.AddState("Locomotion");
+            locomotionState.motion = locomotion;
+            locomotionState.speed = 1f;
+
+            AddActionState(machine, locomotionState, "Receive", receive, "Receive", 0.10f);
+            AddActionState(machine, locomotionState, "ChestControl", chest, "ChestControl", 0.10f);
+            AddActionState(machine, locomotionState, "PassStraight", passStraight, "Pass", 0.10f);
+            AddActionState(machine, locomotionState, "PassLeft", passLeft, "PassLeft", 0.10f);
+            AddActionState(machine, locomotionState, "PassForward", passForward, "PassForward", 0.10f);
+            AddActionState(machine, locomotionState, "PassRight", passRight, "PassRight", 0.10f);
+            AddActionState(machine, locomotionState, "Shoot", shoot, "Shoot", 0.08f);
+            AddActionState(machine, locomotionState, "Header", header, "Header", 0.10f);
+            AddActionState(machine, locomotionState, "JumpHeader", jumpHeader, "JumpHeader", 0.10f);
+            AddActionState(machine, locomotionState, "SlideTackle", slide, "SlideTackle", 0.08f);
+            AddActionState(machine, locomotionState, "StandingTackle", standing, "StandingTackle", 0.10f);
+            AddActionState(machine, locomotionState, "TurnLeft45", turnL45, "TurnLeft45", 0.12f);
+            AddActionState(machine, locomotionState, "TurnRight45", turnR45, "TurnRight45", 0.12f);
+            AddActionState(machine, locomotionState, "TurnLeft90", turnL90, "TurnLeft90", 0.12f);
+            AddActionState(machine, locomotionState, "TurnRight90", turnR90, "TurnRight90", 0.12f);
+            AddActionState(machine, locomotionState, "TurnLeft180", turnL180, "TurnLeft180", 0.14f);
+            AddActionState(machine, locomotionState, "TurnRight180", turnR180, "TurnRight180", 0.14f);
+
+            AnimatorState jumpStartState = AddActionState(
+                machine, locomotionState, "JumpStart", jumpStart, "Jump", 0.10f);
+            AnimatorState jumpAirState = machine.AddState("JumpAir");
+            jumpAirState.motion = jumpAir;
+            AnimatorState jumpLandState = machine.AddState("JumpLand");
+            jumpLandState.motion = jumpLand;
+            AnimatorStateTransition startToAir = jumpStartState.AddTransition(jumpAirState);
+            startToAir.hasExitTime = true;
+            startToAir.exitTime = 0.92f;
+            startToAir.duration = 0.08f;
+            startToAir.hasFixedDuration = true;
+            AnimatorStateTransition airToLand = jumpAirState.AddTransition(jumpLandState);
+            airToLand.hasExitTime = true;
+            airToLand.exitTime = 0.85f;
+            airToLand.duration = 0.08f;
+            airToLand.hasFixedDuration = true;
+            AnimatorStateTransition landToLocomotion =
+                jumpLandState.AddTransition(locomotionState);
+            landToLocomotion.hasExitTime = true;
+            landToLocomotion.exitTime = 0.85f;
+            landToLocomotion.duration = 0.18f;
+            landToLocomotion.hasFixedDuration = true;
+
+            machine.defaultState = locomotionState;
+            AssetDatabase.SaveAssets();
+            Debug.Log("[TF3D][ANIMATION] Reference playable controller built: " +
+                "directional locomotion (idle/walkBack/strafeL/strafeR/walk/run) + " +
+                "receive/pass x4/shoot/header x2/chest/slide/standing/turns x6/jump chain; " +
+                "source clips=" + clips.Count + ".");
+            return controller;
+        }
+
+        private static AnimatorState AddActionState(
+            AnimatorStateMachine machine, AnimatorState locomotionState,
+            string stateName, AnimationClip clip, string triggerParameter, float blendDuration)
+        {
+            AnimatorState state = machine.AddState(stateName);
+            state.motion = clip;
+            state.speed = 1f;
+            AnimatorStateTransition enter = machine.AddAnyStateTransition(state);
+            enter.canTransitionToSelf = false;
+            enter.hasExitTime = false;
+            enter.hasFixedDuration = true;
+            enter.duration = blendDuration;
+            enter.AddCondition(AnimatorConditionMode.If, 0f, triggerParameter);
+            AnimatorStateTransition exit = state.AddTransition(locomotionState);
+            exit.hasExitTime = true;
+            exit.exitTime = 0.88f;
+            exit.duration = 0.18f;
+            exit.hasFixedDuration = true;
+            return state;
         }
 
         private static void ConfigureRocketboxTextureImporters()

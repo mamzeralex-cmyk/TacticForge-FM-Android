@@ -78,3 +78,16 @@ header, shoot, pass, receive, slide tackle) into `unity-stills/` via the
   counter-rotation, gait-driven arms).
 - The 21 stock footballers, their KinemIQ controller and all match logic
   are untouched.
+
+## Update: playable footballer (supersedes the KayKit binding above)
+
+The reference player now uses the **FootballerReferencePlayable** controller
+(directional locomotion: idle/walk/run/walk-back/strafe + football action
+states) built from the model's own 29 clips, and `PlayableFootballerController`
+adds a velocity motor, physical dribble/receive/pass/shoot ball control and
+decision-engine execution. The full-match agent feeds MoveX/MoveZ for the
+same directional blend. See `playable-footballer.md` and
+`animation-library-analysis.md`; the 10-scenario Unity test scene is built by
+`PlayableFootballerTestBuilder` and run by the `playable-test` CI job.
+The FBX was re-exported with walk-back/strafe/turn-45/jump-running/
+side-pass-forward/right added (still 42,398 triangles, 20 materials, 69 joints).

@@ -13347,6 +13347,11 @@ namespace TacticForge.Unity3D
         private bool hybridLocomotionEnabled;
         private static readonly int MoveSpeedParameter =
             Animator.StringToHash("MoveSpeed");
+        private static readonly int MoveXParameter =
+            Animator.StringToHash("MoveX");
+        private static readonly int MoveZParameter =
+            Animator.StringToHash("MoveZ");
+        private bool hasDirectionalBlend;
         private Vector3 leftNeutralAnkleLocalPosition;
         private Vector3 rightNeutralAnkleLocalPosition;
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
@@ -14893,8 +14898,29 @@ namespace TacticForge.Unity3D
             {
                 locomotionAnimator.applyRootMotion = false;
                 locomotionAnimator.enabled = hybridLocomotionEnabled;
+                hasDirectionalBlend = false;
                 if (hybridLocomotionEnabled)
+                {
                     locomotionAnimator.SetFloat(MoveSpeedParameter, 0f);
+                    // The reference playable controller blends locomotion from
+                    // body-local velocity (MoveX/MoveZ); the stock controllers
+                    // only expose MoveSpeed, so detection is by parameter name.
+                    AnimatorControllerParameter[] parameters =
+                        locomotionAnimator.parameters;
+                    bool foundX = false;
+                    bool foundZ = false;
+                    for (int i = 0; i < parameters.Length; i++)
+                    {
+                        if (parameters[i].name == "MoveX") foundX = true;
+                        else if (parameters[i].name == "MoveZ") foundZ = true;
+                    }
+                    hasDirectionalBlend = foundX && foundZ;
+                    if (hasDirectionalBlend)
+                    {
+                        locomotionAnimator.SetFloat(MoveXParameter, 0f);
+                        locomotionAnimator.SetFloat(MoveZParameter, 0f);
+                    }
+                }
             }
 
             Debug.Log("[TF3D][ANIMATION] Hybrid Humanoid locomotion " +
@@ -17601,6 +17627,23 @@ namespace TacticForge.Unity3D
                 localVelocity.z / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
             float lateralTravel = Mathf.Clamp(
                 localVelocity.x / Mathf.Max(0.1f, effectiveMaxSpeed), -1f, 1f);
+
+            if (hasDirectionalBlend && locomotionAnimator != null &&
+                locomotionAnimator.enabled)
+            {
+                // Directional blend input: body-local velocity scaled by the
+                // recorded Walk speed (1.39 m/s), matching the blend-tree
+                // child positions (walk back -1, walk +1, run +3.6). Backward
+                // and side-stepping carriers therefore keep chest-up football
+                // posture instead of turning their whole body to travel.
+                const float walkReferenceSpeed = 1.39f;
+                locomotionAnimator.SetFloat(MoveZParameter,
+                    Mathf.Clamp(localVelocity.z / walkReferenceSpeed, -1.4f, 5.6f),
+                    0.08f, deltaTime);
+                locomotionAnimator.SetFloat(MoveXParameter,
+                    Mathf.Clamp(localVelocity.x / walkReferenceSpeed, -1.4f, 1.4f),
+                    0.08f, deltaTime);
+            }
 
             UpdateGaitDistance(strideLengthWorld);
             if (turnPivotPending && movementVelocity.magnitude < 0.65f)

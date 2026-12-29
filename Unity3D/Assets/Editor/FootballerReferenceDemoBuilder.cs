@@ -256,6 +256,24 @@ namespace TacticForge.Unity3D.Editor
             importer.importLights = false;
             importer.isReadable = true;
             importer.meshCompression = ModelImporterMeshCompression.Off;
+            // Unity only materialises AnimationClip assets for takes listed in
+            // clipAnimations; without this the FBX imports with zero clips.
+            ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
+            if (takes != null && takes.Length > 0)
+            {
+                for (int i = 0; i < takes.Length; i++)
+                {
+                    string takeName = takes[i].name ?? string.Empty;
+                    takes[i].loopTime =
+                        takeName == "Idle" || takeName == "Walk" || takeName == "Run" ||
+                        takeName.Contains("Walk backwards") ||
+                        takeName.Contains("Strafe left") || takeName.Contains("Strafe right");
+                    takes[i].keepOriginalOrientation = true;
+                    takes[i].keepOriginalPositionXZ = true;
+                    takes[i].keepOriginalPositionY = true;
+                }
+                importer.clipAnimations = takes;
+            }
             importer.SaveAndReimport();
         }
 

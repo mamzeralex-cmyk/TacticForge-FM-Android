@@ -9,7 +9,9 @@ unchanged until this model is approved.
 - `../FootballerReference.fbx` — game asset (Unity Humanoid, medium detail):
   42,398 triangles, 69 joints with full finger chains, 20 materials
   (skin/face details, football shirt with number 9, shorts, socks, shoes,
-  hair), 21 embedded animation clips, textures embedded.
+  hair), 29 embedded animation clips (directional locomotion incl.
+  walk-back/strafe, turns 45/90/180, jump chain, shoot/pass x4/receive/
+  header x2/chest/tackles), textures embedded.
 - `FootballerReference.glb` — same export in glTF binary (source/inspection).
 - `generation-recipe.json` — exact generator preset, overrides, clip subset
   and measured triangle counts for the low/medium/high details.

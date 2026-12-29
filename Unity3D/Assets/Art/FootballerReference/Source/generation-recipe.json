@@ -7,9 +7,22 @@
     "detail": "medium",
     "animations": true,
     "garmentStyles": {
-      "football_shirt": { "pattern": "solid", "color": "#1e7a3c", "color2": "#f2f2ef", "number": 9 },
-      "resort_shorts": { "pattern": "solid", "color": "#f2f2ef", "color2": "#1e7a3c" },
-      "sport_socks": { "pattern": "solid", "color": "#1e7a3c", "color2": "#f2f2ef" }
+      "football_shirt": {
+        "pattern": "solid",
+        "color": "#1e7a3c",
+        "color2": "#f2f2ef",
+        "number": 9
+      },
+      "resort_shorts": {
+        "pattern": "solid",
+        "color": "#f2f2ef",
+        "color2": "#1e7a3c"
+      },
+      "sport_socks": {
+        "pattern": "solid",
+        "color": "#1e7a3c",
+        "color2": "#f2f2ef"
+      }
     }
   },
   "localGeneratorPatch": "src/core/garments/loose-shorts.ts: resort_shorts upper-leg coverage t<0.72 -> t<0.52 (mid-thigh football shorts instead of knee-length)",
@@ -22,18 +35,50 @@
     "stageProps": false
   },
   "clips": [
-    "idle", "walk", "run",
-    "turn_left_90", "turn_right_90", "turn_left_180", "turn_right_180",
-    "jump_start", "jump_air", "jump_land",
-    "soccer_shoot", "soccer_pass", "soccer_side_pass_left", "soccer_receive",
-    "soccer_header", "soccer_jump_header", "soccer_chest_control",
-    "slide_tackle", "standing_tackle", "ball_bounce", "siu_celebration"
+    "idle",
+    "walk",
+    "run",
+    "walk_back",
+    "strafe_left",
+    "strafe_right",
+    "turn_left_45",
+    "turn_right_45",
+    "turn_left_90",
+    "turn_right_90",
+    "turn_left_180",
+    "turn_right_180",
+    "jump_start",
+    "jump_air",
+    "jump_land",
+    "jump_running",
+    "soccer_shoot",
+    "soccer_pass",
+    "soccer_side_pass_left",
+    "soccer_side_pass_forward",
+    "soccer_side_pass_right",
+    "soccer_receive",
+    "soccer_header",
+    "soccer_jump_header",
+    "soccer_chest_control",
+    "slide_tackle",
+    "standing_tackle",
+    "ball_bounce",
+    "siu_celebration"
   ],
   "measured": {
     "heightMeters": 1.841,
     "joints": 69,
     "materials": 20,
-    "triangles": { "low": 26330, "medium": 42398, "high": 132002 },
-    "fbxBytes": { "low": 9200000, "medium": 9900000, "high": 14000000 }
-  }
+    "triangles": {
+      "low": 26330,
+      "medium": 42398,
+      "high": 132002
+    },
+    "fbxBytes": {
+      "low": 9200000,
+      "medium": 12000000,
+      "high": 14000000
+    }
+  },
+  "clipSelectionNote": "29 of 288 Ara clips selected for playable footballer (directional locomotion + football actions); full disposition analysis in diagnostics/footballer-reference/animation-library-analysis.{md,csv}. Sprint = Run retimed; dribble/stop/outside-foot implemented in PlayableFootballerController."
 }
