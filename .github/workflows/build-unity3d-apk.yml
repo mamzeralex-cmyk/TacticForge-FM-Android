@@ -69,6 +69,7 @@ jobs:
 
       - name: Render comparison video and summary
         run: |
+          sudo chown -R "$(id -un)" diagnostics/locomotion-comparison
           python3 -m pip install --quiet pillow
           if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
           python3 scripts/ci/render_locomotion_comparison.py --tracks diagnostics/locomotion-comparison/tracks.json --out diagnostics/locomotion-comparison/comparison.mp4 --summary diagnostics/locomotion-comparison/summary.md
