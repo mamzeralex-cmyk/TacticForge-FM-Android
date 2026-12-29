@@ -71,13 +71,28 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e
           emit() {
             clean=$(printf '%s' "$1" | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
             echo "::warning::$clean"
           }
-          editor_log=$(find /root /home -maxdepth 4 -name 'Editor.log' 2>/dev/null | head -n 1)
+          emit "LOGSEARCH home=$HOME workspace=$(pwd)"
+          ls -la "$HOME/.config/unity3d" 2>/dev/null | head -5 | while IFS= read -r l; do emit "HOMELOG $l"; done
+          ws_logs=$(find . -maxdepth 4 -name '*.log' -type f 2>/dev/null | head -20)
+          emit "LOGSEARCH workspace logs: $ws_logs"
+          editor_log=""
+          for p in "$HOME/.config/unity3d/Editor.log" "/root/.config/unity3d/Editor.log" "unity-log.txt" "Unity3D/unity-log.txt" "Unity3D/Editor.log" "Editor.log"; do
+            if [ -f "$p" ]; then editor_log="$p"; break; fi
+          done
+          if [ -z "$editor_log" ]; then
+            for p in $ws_logs; do editor_log="$p"; break; done
+          fi
+          if [ -z "$editor_log" ]; then
+            editor_log=$(find /root /home /opt /tmp -maxdepth 6 -name 'Editor.log' -type f 2>/dev/null | head -n 1)
+          fi
+          emit "LOGSEARCH picked: $editor_log"
           if [ -n "$editor_log" ] && [ -f "$editor_log" ]; then
-            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|FAILED|Exception:' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done
+            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|Failed|FAILED|Exception:|Aborting' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done
           else
             emit "Unity Editor.log not found (no editor diagnostics surfaced)"
           fi
@@ -269,6 +284,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e
           emit() {
             clean=$(printf '%s' "$1" | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
             echo "::warning::$clean"
@@ -278,9 +294,23 @@ jobs:
           else
             emit "playable-diagnostics.txt not found (suite produced no diagnostics)"
           fi
-          editor_log=$(find /root /home -maxdepth 4 -name 'Editor.log' 2>/dev/null | head -n 1)
+          emit "LOGSEARCH home=$HOME workspace=$(pwd)"
+          ls -la "$HOME/.config/unity3d" 2>/dev/null | head -5 | while IFS= read -r l; do emit "HOMELOG $l"; done
+          ws_logs=$(find . -maxdepth 4 -name '*.log' -type f 2>/dev/null | head -20)
+          emit "LOGSEARCH workspace logs: $ws_logs"
+          editor_log=""
+          for p in "$HOME/.config/unity3d/Editor.log" "/root/.config/unity3d/Editor.log" "unity-log.txt" "Unity3D/unity-log.txt" "Unity3D/Editor.log" "Editor.log"; do
+            if [ -f "$p" ]; then editor_log="$p"; break; fi
+          done
+          if [ -z "$editor_log" ]; then
+            for p in $ws_logs; do editor_log="$p"; break; done
+          fi
+          if [ -z "$editor_log" ]; then
+            editor_log=$(find /root /home /opt /tmp -maxdepth 6 -name 'Editor.log' -type f 2>/dev/null | head -n 1)
+          fi
+          emit "LOGSEARCH picked: $editor_log"
           if [ -n "$editor_log" ] && [ -f "$editor_log" ]; then
-            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|FAILED|Exception:' "$editor_log" 2>/dev/null | tail -n 25 | while IFS= read -r line; do emit "$line"; done
+            grep -E 'TF_CMU_RUN|TF_TRAINING|error CS[0-9]+|Compilation failed|Failed|FAILED|Exception:|Aborting' "$editor_log" 2>/dev/null | tail -n 30 | while IFS= read -r line; do emit "$line"; done
           else
             emit "Unity Editor.log not found (no editor diagnostics surfaced)"
           fi
