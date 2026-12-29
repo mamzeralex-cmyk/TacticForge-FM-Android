@@ -213,6 +213,22 @@ jobs:
           rm -rf diagnostics/footballer-reference/playable-test/frames
           ls -lh diagnostics/footballer-reference/playable-test/
 
+      - name: Measure training dribble in play mode (step-locked touches, no APK)
+        if: always()
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: Unity3D
+          targetPlatform: Android
+          unityVersion: auto
+          containerRegistryImageVersion: 4.0
+          buildMethod: TacticForge.Unity3D.Editor.TrainingSceneBuilder.RunTrainingMeasurement
+          manualExit: true
+          versioning: None
+
       - name: Build Android APK with Unity (only APK-producing step)
         if: always()
         uses: game-ci/unity-builder@v4
@@ -246,6 +262,11 @@ jobs:
             tail -n 45 diagnostics/ci/playable-diagnostics.txt | while IFS= read -r line; do emit "$line"; done
           else
             emit "playable-diagnostics.txt not found (suite produced no diagnostics)"
+          fi
+          if [ -f diagnostics/training-mode/results.json ]; then
+            python3 -c "import json; d=json.load(open('diagnostics/training-mode/results.json')); print('TRAINING_MEASURE touches=%s touchFootMean=%sm touchFootMax=%sm maxFootBall=%sm maxBodyBall=%sm recoveries=%s slip=%s' % (d.get('Touches'), d.get('TouchFootMean'), d.get('TouchFootMax'), d.get('MaxFootBall'), d.get('MaxBodyBall'), d.get('Recoveries'), d.get('Slip')))" | while IFS= read -r line; do emit "$line"; done
+          else
+            emit "training-mode/results.json not found (training measurement produced no results)"
           fi
           for f in diagnostics/footballer-reference/playable-test/results.json; do
             if [ -f "$f" ]; then

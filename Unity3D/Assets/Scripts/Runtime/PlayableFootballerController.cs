@@ -98,6 +98,12 @@ namespace TacticForge.Unity3D
         // (Ara Run clip retimed x1.49 toward sprint).
         public float MeasuredSprintClipSpeed;
 
+        // Training-only step-locked dribbling: the ball's velocity changes
+        // only on a detected swing-foot contact (TryTrainingStepTouch) and
+        // the player slows/returns for a loose ball instead of running past
+        // it. Default false: the match/test scenes keep legacy behaviour.
+        public bool StepLockedDribbleEnabled;
+
         [Header("Perception")]
         public List<PlayablePerceptionActor> Actors = new List<PlayablePerceptionActor>();
         public PrototypePlayerRole Role = PrototypePlayerRole.Striker;
@@ -154,6 +160,19 @@ namespace TacticForge.Unity3D
         private float decisionTimer;
         private float turnClipCooldownUntil;
         private float gaitDistance;
+        private float touchFootBallDistanceSum;
+        private int touchFootBallDistanceCount;
+        private Transform leftFootBone;
+        private Transform rightFootBone;
+        private Transform leftToeBone;
+        private Transform rightToeBone;
+        private Vector3 previousLeftFootPoint;
+        private Vector3 previousRightFootPoint;
+        private Vector3 leftFootPointVelocity;
+        private Vector3 rightFootPointVelocity;
+        private bool footTrackingInitialized;
+        private int lastTouchFootIndex = -1;
+        private float lastTouchFootTime = -10f;
         private float simTime;
         private float animatorSpeedFactor = 1f;
 
@@ -181,6 +200,16 @@ namespace TacticForge.Unity3D
         public string CurrentDecisionReason { get; private set; }
         public string LastEvent { get; private set; }
         public float EstimatedFootSlipRatio { get; private set; }
+
+        // Foot/ball contact measurements (all modes; recorded at every
+        // dribble touch and while owned). Training uses them for the
+        // step-locked gate below and for diagnostics/training-mode results.
+        public float LastTouchFootBallDistance { get; private set; }
+        public float MeanTouchFootBallDistance { get; private set; }
+        public float MaxTouchFootBallDistance { get; private set; }
+        public float MaxFootBallDistanceDuringDribble { get; private set; }
+        public int TrainingRecoveryCount { get; private set; }
+        public bool TrainingRecovering { get; private set; }
 
         private int AttackSign
         {
@@ -246,6 +275,17 @@ namespace TacticForge.Unity3D
             LastShotScored = false;
             LastShotCrossingSpeed = 0f;
             EstimatedFootSlipRatio = 0f;
+            LastTouchFootBallDistance = 0f;
+            MeanTouchFootBallDistance = 0f;
+            MaxTouchFootBallDistance = 0f;
+            MaxFootBallDistanceDuringDribble = 0f;
+            TrainingRecoveryCount = 0;
+            TrainingRecovering = false;
+            touchFootBallDistanceSum = 0f;
+            touchFootBallDistanceCount = 0;
+            footTrackingInitialized = false;
+            lastTouchFootIndex = -1;
+            lastTouchFootTime = -10f;
             dribbleDistanceSinceTouch = 0f;
         }
 
@@ -261,6 +301,7 @@ namespace TacticForge.Unity3D
                 transform.rotation = Quaternion.LookRotation(facingDirection, Vector3.up);
             }
             hasExplicitFacing = false;
+            footTrackingInitialized = false;
         }
 
         public void SetBallState(Vector3 position, Vector3 ballVelocityValue, bool owned)
@@ -269,6 +310,12 @@ namespace TacticForge.Unity3D
             Ball.position = position;
             ballVelocity = ballVelocityValue;
             hasBall = owned;
+            if (owned)
+            {
+                footTrackingInitialized = false;
+                lastTouchFootIndex = -1;
+                lastTouchFootTime = -10f;
+            }
             dribbleDistanceSinceTouch = 0f;
         }
 
@@ -567,7 +614,72 @@ namespace TacticForge.Unity3D
                 float ballSeparationNow = toBallNow.magnitude;
                 float turnAngleNow = Vector3.SignedAngle(
                     facingDirection, desiredDirection, Vector3.up);
-                if (ballSeparationNow > 1.7f)
+                if (StepLockedDribbleEnabled)
+                {
+                    // Training step-locked dribble: keep the ball in the
+                    // swing-foot pocket. Loose ball -> run to its intercept
+                    // point (from behind, along the dribble lane) and slow
+                    // near it so a foot, not the body, regains control.
+                    // Close ball -> never outrun the ball by more than a
+                    // step's worth of pace, and stay light in turns so the
+                    // next swing foot reaches it. No timer touches here:
+                    // UpdateDribble only impulses on foot contact.
+                    float ballSpeedNow = new Vector2(ballVelocity.x, ballVelocity.z).magnitude;
+                    if (ballSeparationNow > 1.0f)
+                    {
+                        if (!TrainingRecovering)
+                            TrainingRecoveryCount++;
+                        TrainingRecovering = true;
+                        Vector3 intercept = PredictInterceptPoint(1.8f);
+                        Vector3 recoveryPoint = intercept - desiredDirection * 0.35f;
+                        recoveryPoint.y = 0f;
+                        Vector3 toRecovery = recoveryPoint - transform.position;
+                        toRecovery.y = 0f;
+                        float recoveryDist = toRecovery.magnitude;
+                        if (recoveryDist > 0.05f)
+                        {
+                            desiredDirection = toRecovery / recoveryDist;
+                            if (recoveryDist > 3f)
+                            {
+                                desiredSpeed = Mathf.Max(cruise,
+                                    Mathf.Min(MaxSpeed, ballSpeedNow + 2.0f));
+                            }
+                            else if (recoveryDist > 1.2f)
+                            {
+                                desiredSpeed = Mathf.Min(
+                                    Mathf.Max(cruise, ballSpeedNow + 1.2f),
+                                    SpeedForMode(PlayableSpeedMode.Run));
+                            }
+                            else
+                            {
+                                desiredSpeed = Mathf.Min(desiredSpeed, 2.4f);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        TrainingRecovering = false;
+                        if (ballSeparationNow > 0.55f)
+                        {
+                            float ballAlongDir = Vector2.Dot(
+                                new Vector2(ballVelocity.x, ballVelocity.z),
+                                new Vector2(desiredDirection.x, desiredDirection.z));
+                            desiredSpeed = Mathf.Min(desiredSpeed,
+                                Mathf.Max(0.9f, ballAlongDir) + 0.75f);
+                            Vector3 toBallDir = toBallNow / ballSeparationNow;
+                            if (Vector3.Dot(desiredDirection, toBallDir) < 0.92f)
+                            {
+                                desiredDirection = (desiredDirection * 0.7f +
+                                    toBallDir * 0.3f).normalized;
+                            }
+                        }
+                        if (Mathf.Abs(turnAngleNow) > 100f)
+                            desiredSpeed = Mathf.Min(desiredSpeed, 2.2f);
+                        else if (Mathf.Abs(turnAngleNow) > 55f)
+                            desiredSpeed = Mathf.Min(desiredSpeed, 3.4f);
+                    }
+                }
+                else if (ballSeparationNow > 1.7f)
                 {
                     // The owned ball ran loose (heavy touch, tackle): go back
                     // and collect it instead of sprinting away from it.
@@ -847,6 +959,7 @@ namespace TacticForge.Unity3D
             {
                 if (separation > MaxBallSeparation) MaxBallSeparation = separation;
                 if (separation > 2.8f) BallSeparationTime += dt;
+                UpdateTrainingFootTracking(dt);
                 UpdateDribble(dt);
                 return;
             }
@@ -899,6 +1012,9 @@ namespace TacticForge.Unity3D
                     exitVelocity += Vector3.up * 1.6f;
                 ballVelocity = exitVelocity;
                 hasBall = true;
+                footTrackingInitialized = false;
+                lastTouchFootIndex = -1;
+                lastTouchFootTime = -10f;
                 PossessionsGained++;
                 receiveArmed = false;
                 dribbleDistanceSinceTouch = 0f;
@@ -935,6 +1051,16 @@ namespace TacticForge.Unity3D
             toBallFlat.y = 0f;
             float ballSeparation = toBallFlat.magnitude;
             float turnAngle = Vector3.SignedAngle(facingDirection, desiredDir, Vector3.up);
+
+            if (StepLockedDribbleEnabled)
+            {
+                // No distance-timer touches in training: the ball keeps the
+                // velocity of the last foot contact (matched to the run)
+                // until the next swing foot reaches it.
+                if (speed > 0.25f && !IsActionActive)
+                    TryTrainingStepTouch(desiredDir, turnAngle);
+                return;
+            }
 
             // Turn with the ball at the feet: roll one diagonal wrap-around
             // touch around the body toward the new lane, instead of running
@@ -983,12 +1109,225 @@ namespace TacticForge.Unity3D
             }
         }
 
+        // Foot contact point between ankle and toes (midfoot). The bones
+        // are cached after first resolve; null bones retry next step.
+        private bool TryGetFootContactPoints(out Vector3 leftPoint, out Vector3 rightPoint)
+        {
+            leftPoint = Vector3.zero;
+            rightPoint = Vector3.zero;
+            if (AnimatorComponent == null)
+                return false;
+            if (leftFootBone == null)
+                leftFootBone = AnimatorComponent.GetBoneTransform(HumanBodyBones.LeftFoot);
+            if (rightFootBone == null)
+                rightFootBone = AnimatorComponent.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (leftToeBone == null)
+                leftToeBone = AnimatorComponent.GetBoneTransform(HumanBodyBones.LeftToes);
+            if (rightToeBone == null)
+                rightToeBone = AnimatorComponent.GetBoneTransform(HumanBodyBones.RightToes);
+            if (leftFootBone == null || rightFootBone == null)
+                return false;
+            leftPoint = leftToeBone != null
+                ? Vector3.Lerp(leftFootBone.position, leftToeBone.position, 0.55f)
+                : leftFootBone.position;
+            rightPoint = rightToeBone != null
+                ? Vector3.Lerp(rightFootBone.position, rightToeBone.position, 0.55f)
+                : rightFootBone.position;
+            return true;
+        }
+
+        // Runs once per owned-ball step before UpdateDribble: foot-point
+        // velocities (swing vs stance), the max foot-to-ball distance while
+        // dribbling, and a real stance-slip estimate (stance foot world
+        // speed relative to root speed) used in training instead of the
+        // legacy nominal-speed estimate in UpdateAnimation.
+        private void UpdateTrainingFootTracking(float dt)
+        {
+            Vector3 leftPoint;
+            Vector3 rightPoint;
+            if (!TryGetFootContactPoints(out leftPoint, out rightPoint))
+            {
+                footTrackingInitialized = false;
+                leftFootPointVelocity = Vector3.zero;
+                rightFootPointVelocity = Vector3.zero;
+                return;
+            }
+            if (footTrackingInitialized && dt > 0f)
+            {
+                leftFootPointVelocity = (leftPoint - previousLeftFootPoint) / dt;
+                rightFootPointVelocity = (rightPoint - previousRightFootPoint) / dt;
+            }
+            else
+            {
+                leftFootPointVelocity = Vector3.zero;
+                rightFootPointVelocity = Vector3.zero;
+            }
+            previousLeftFootPoint = leftPoint;
+            previousRightFootPoint = rightPoint;
+            footTrackingInitialized = true;
+
+            if (Ball == null)
+                return;
+
+            if (Speed > 0.45f && !IsActionActive)
+            {
+                float nearest = Mathf.Min(
+                    Vector3.Distance(leftPoint, Ball.position),
+                    Vector3.Distance(rightPoint, Ball.position));
+                if (nearest > MaxFootBallDistanceDuringDribble)
+                    MaxFootBallDistanceDuringDribble = nearest;
+            }
+
+            if (StepLockedDribbleEnabled && Speed > 1.2f && !IsActionActive)
+            {
+                Vector3 sideAxis = Vector3.Cross(Vector3.up, facingDirection);
+                for (int foot = 0; foot < 2; foot++)
+                {
+                    Vector3 point = foot == 0 ? leftPoint : rightPoint;
+                    Vector3 pointVelocity = foot == 0
+                        ? leftFootPointVelocity : rightFootPointVelocity;
+                    if (point.y > 0.20f)
+                        continue;
+                    float relLongitudinal = Vector3.Dot(
+                        pointVelocity - velocity, facingDirection);
+                    float relLateral = Vector3.Dot(
+                        pointVelocity - velocity, sideAxis);
+                    // Stance: planted foot moves backward relative to root.
+                    if (relLongitudinal > -0.35f || Mathf.Abs(relLateral) > 1.2f)
+                        continue;
+                    float slip = new Vector2(pointVelocity.x, pointVelocity.z).magnitude / Speed;
+                    EstimatedFootSlipRatio = Mathf.Lerp(EstimatedFootSlipRatio, slip, 0.3f);
+                }
+            }
+        }
+
+        // Records the foot-to-ball distance for one touch (footIndex 0/1,
+        // or -1 for the nearer foot). Returns -1 when no rig is available.
+        private float RecordTouchFootDistance(int footIndex)
+        {
+            Vector3 leftPoint;
+            Vector3 rightPoint;
+            if (Ball == null || !TryGetFootContactPoints(out leftPoint, out rightPoint))
+                return -1f;
+            float distance;
+            if (footIndex == 0)
+                distance = Vector3.Distance(leftPoint, Ball.position);
+            else if (footIndex == 1)
+                distance = Vector3.Distance(rightPoint, Ball.position);
+            else
+                distance = Mathf.Min(
+                    Vector3.Distance(leftPoint, Ball.position),
+                    Vector3.Distance(rightPoint, Ball.position));
+            LastTouchFootBallDistance = distance;
+            touchFootBallDistanceSum += distance;
+            touchFootBallDistanceCount++;
+            MeanTouchFootBallDistance = touchFootBallDistanceSum /
+                Mathf.Max(1, touchFootBallDistanceCount);
+            if (distance > MaxTouchFootBallDistance)
+                MaxTouchFootBallDistance = distance;
+            return distance;
+        }
+
+        // Training dribble touch: fires only when a swing foot (moving
+        // forward relative to the root, low, closing on the ball) reaches
+        // the ball inside the pocket ahead of the body. Feet alternate.
+        // The impulse matches the player's current run velocity along the
+        // dribble lane plus a small step lead, so between touches the ball
+        // travels with the player instead of rolling away on its own, and
+        // in a turn the lane (and lead) already bend with the next steps.
+        private bool TryTrainingStepTouch(Vector3 desiredDir, float turnAngle)
+        {
+            if (!footTrackingInitialized || IsActionActive || Ball == null)
+                return false;
+            float speed = Speed;
+            if (speed < 0.45f)
+                return false;
+            if (simTime - lastTouchFootTime < 0.14f)
+                return false;
+
+            Vector3 ballPos = Ball.position;
+            if (ballPos.y > 0.55f)
+                return false;
+
+            Vector3 sideAxis = Vector3.Cross(Vector3.up, facingDirection);
+            int bestFoot = -1;
+            float bestDistance = float.MaxValue;
+            Vector3 bestPoint = Vector3.zero;
+            for (int foot = 0; foot < 2; foot++)
+            {
+                if (foot == lastTouchFootIndex &&
+                    simTime - lastTouchFootTime < 0.45f)
+                    continue;
+                Vector3 point = foot == 0 ? previousLeftFootPoint : previousRightFootPoint;
+                Vector3 pointVelocity = foot == 0
+                    ? leftFootPointVelocity : rightFootPointVelocity;
+                if (point.y > 0.50f)
+                    continue;
+                Vector3 toBall = ballPos - point;
+                float distance = toBall.magnitude;
+                if (distance > 0.42f || distance >= bestDistance)
+                    continue;
+                Vector3 fromRoot = point - transform.position;
+                fromRoot.y = 0f;
+                float longitudinal = Vector3.Dot(fromRoot, facingDirection);
+                if (longitudinal < -0.15f || longitudinal > 1.0f)
+                    continue;
+                if (Mathf.Abs(Vector3.Dot(fromRoot, sideAxis)) > 0.45f)
+                    continue;
+                Vector3 relativeVelocity = pointVelocity - velocity;
+                float forwardSwing = Vector3.Dot(relativeVelocity, facingDirection);
+                if (forwardSwing < 0.55f)
+                    continue;
+                Vector3 toBallFlat = toBall;
+                toBallFlat.y = 0f;
+                if (toBallFlat.sqrMagnitude < 0.0001f)
+                    continue;
+                float closing = Vector3.Dot(
+                    pointVelocity - ballVelocity, toBallFlat.normalized);
+                if (closing < 0.15f)
+                    continue;
+                bestFoot = foot;
+                bestDistance = distance;
+                bestPoint = point;
+            }
+            if (bestFoot < 0)
+                return false;
+
+            Vector3 footToBall = ballPos - bestPoint;
+            footToBall.y = 0f;
+            Vector3 touchDir = desiredDir;
+            if (footToBall.sqrMagnitude > 0.0001f)
+            {
+                touchDir = (desiredDir * 0.65f +
+                    footToBall.normalized * 0.35f).normalized;
+            }
+            float playerAlongDir = Vector3.Dot(velocity, touchDir);
+            float lead = Mathf.Clamp(0.38f + speed * 0.045f, 0.42f, 0.72f);
+            if (Mathf.Abs(turnAngle) > 50f)
+                lead *= 0.55f;
+            if (TrainingRecovering)
+                lead *= 0.75f;
+            float touchSpeed = Mathf.Clamp(playerAlongDir + lead, 0.85f, speed + 0.85f);
+            ballVelocity = touchDir * touchSpeed;
+            ballVelocity.y = 0f;
+            dribbleDistanceSinceTouch = 0f;
+            DribbleTouchCount++;
+            lastTouchFootIndex = bestFoot;
+            lastTouchFootTime = simTime;
+            RecordTouchFootDistance(bestFoot);
+            LastEvent = "training foot touch " + (bestFoot == 0 ? "L" : "R") +
+                " foot-ball " + bestDistance.ToString("0.00") + "m" +
+                " speed " + touchSpeed.ToString("0.0");
+            return true;
+        }
+
         private void ApplyDribbleTouch(Vector3 direction, float powerScale)
         {
             if (Ball == null) return;
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.001f) direction = facingDirection;
             direction.Normalize();
+            float touchFootBallDistance = RecordTouchFootDistance(-1);
             float speed = Speed;
             float nearest = NearestOpponentDistance(out _);
             // The ball leaves the foot only slightly faster than the player
@@ -1010,7 +1349,10 @@ namespace TacticForge.Unity3D
             dribbleDistanceSinceTouch = 0f;
             DribbleTouchCount++;
             LastEvent = "dribble touch #" + DribbleTouchCount +
-                " speed " + touchSpeed.ToString("0.0");
+                " speed " + touchSpeed.ToString("0.0") +
+                (touchFootBallDistance >= 0f
+                    ? " foot-ball " + touchFootBallDistance.ToString("0.00") + "m"
+                    : "");
         }
 
         private void AdvanceAction(float dt)
@@ -1543,7 +1885,7 @@ namespace TacticForge.Unity3D
                     1f - Mathf.Exp(-6f * dt));
                 AnimatorComponent.speed = animatorSpeedFactor;
 
-                if (speed > 1.2f)
+                if (speed > 1.2f && !StepLockedDribbleEnabled)
                 {
                     float expected = nominal * animatorSpeedFactor;
                     float slip = Mathf.Abs(speed - expected) / Mathf.Max(speed, expected);

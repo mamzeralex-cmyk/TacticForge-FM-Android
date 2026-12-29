@@ -28,6 +28,8 @@ namespace TacticForge.Unity3D.Editor
         // Measured no-skate matched speeds on the Sports_Male_02 skeleton
         // (diagnostics/locomotion-comparison/comparison.csv).
         private const float KayKitRunningAMatchedSpeed = 5.38f;
+        internal const string TrainingResultsRelativePath =
+            "diagnostics/training-mode/results.json";
         private const float KayKitRunningBMatchedSpeed = 7.39f;
 
         [MenuItem("TacticForge/3D Prototype/Build Training Scene")]
@@ -104,6 +106,7 @@ namespace TacticForge.Unity3D.Editor
             controller.Role = PrototypePlayerRole.Striker;
             controller.AiEnabled = false;
             controller.MeasuredSprintClipSpeed = KayKitRunningBMatchedSpeed;
+            controller.StepLockedDribbleEnabled = true;
             controller.OwnGoalPosition = new Vector3(0f, 0f, -20f);
             controller.AttackGoalPosition = TrainingModeController.GoalPosition;
             controller.PitchHalfWidth = 20f;
@@ -140,6 +143,101 @@ namespace TacticForge.Unity3D.Editor
             Debug.Log("[TF_TRAINING_SCENE] built: " + ScenePath +
                 " (KayKit Running_A matched " + KayKitRunningAMatchedSpeed +
                 " m/s, Running_B matched " + KayKitRunningBMatchedSpeed + " m/s)");
+        }
+
+        // --- Measurement playmode (CI) ------------------------------------
+        // Builds the training scene, enables TrainingModeController.
+        // MeasurementMode, holds the editor open (game-ci passes -quit)
+        // until the first full cycle writes diagnostics/training-mode/
+        // results.json, then exits 0. Hard timeout exits 1 so a stuck
+        // cycle fails loudly instead of burning the job.
+        private static bool trainingMeasureHooked;
+        private static bool trainingMeasureEnteredPlaymode;
+        private static double trainingMeasureStartedAt;
+
+        private static string TrainingMeasureResultsPath
+        {
+            get
+            {
+                return Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", "..",
+                    TrainingResultsRelativePath));
+            }
+        }
+
+        public static void RunTrainingMeasurement()
+        {
+            try
+            {
+                BuildTrainingScene();
+                Scene scene = EditorSceneManager.GetActiveScene();
+                TrainingModeController mode = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<TrainingModeController>(true))
+                    .FirstOrDefault();
+                if (mode == null)
+                    throw new InvalidOperationException(
+                        "Training mode controller missing in training scene.");
+                mode.MeasurementMode = true;
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
+                try { File.Delete(TrainingMeasureResultsPath); }
+                catch (Exception) { }
+                Debug.Log("[TF_TRAINING_MEASURE] entering playmode " +
+                    "(step-locked dribble measurement)");
+                HookTrainingMeasureKeepAlive();
+                EditorApplication.EnterPlaymode();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                Debug.LogError("[TF_TRAINING_MEASURE] FAILED to start: " +
+                    exception.Message);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void HookTrainingMeasureKeepAlive()
+        {
+            if (trainingMeasureHooked) return;
+            trainingMeasureHooked = true;
+            trainingMeasureStartedAt = EditorApplication.timeSinceStartup;
+            EditorApplication.playModeStateChanged += OnTrainingMeasurePlayModeStateChanged;
+            EditorApplication.update += OnTrainingMeasureUpdate;
+        }
+
+        private static void OnTrainingMeasurePlayModeStateChanged(PlayModeStateChange change)
+        {
+            if (change == PlayModeStateChange.EnteredPlayMode)
+                trainingMeasureEnteredPlaymode = true;
+        }
+
+        private static void OnTrainingMeasureUpdate()
+        {
+            double elapsed = EditorApplication.timeSinceStartup - trainingMeasureStartedAt;
+            if (File.Exists(TrainingMeasureResultsPath))
+            {
+                Debug.Log("[TF_TRAINING_MEASURE] results.json detected; " +
+                    "exiting editor with success");
+                EditorApplication.update -= OnTrainingMeasureUpdate;
+                EditorApplication.playModeStateChanged -= OnTrainingMeasurePlayModeStateChanged;
+                EditorApplication.Exit(0);
+                return;
+            }
+            if (!trainingMeasureEnteredPlaymode && elapsed > 120.0)
+            {
+                Debug.LogError("[TF_TRAINING_MEASURE] playmode never entered " +
+                    "within 120 s; exiting with failure");
+                EditorApplication.update -= OnTrainingMeasureUpdate;
+                EditorApplication.Exit(1);
+                return;
+            }
+            if (elapsed > 420.0)
+            {
+                Debug.LogError("[TF_TRAINING_MEASURE] hard timeout 420 s " +
+                    "without results.json; exiting with failure");
+                EditorApplication.update -= OnTrainingMeasureUpdate;
+                EditorApplication.Exit(1);
+            }
         }
 
         private static void CalibrateModel(GameObject model)

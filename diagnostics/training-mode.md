@@ -41,3 +41,37 @@ CSV values above and every correction constant/wiring token in CI.
 On-device visual verification is pending the training APK run itself
 (no emulator/device in the build sandbox), same status as the earlier
 selected-player corrections in `diagnostics/selected-player/measurements.md`.
+
+## Step-locked dribbling (training only)
+
+`PlayableFootballerController.StepLockedDribbleEnabled` is set only by
+`TrainingSceneBuilder`. In this mode the legacy distance-timer touches
+are off:
+
+- A dribble impulse fires only on a detected swing-foot contact
+  (`TryTrainingStepTouch`): the midfoot point (ankle->toe) is low,
+  inside the pocket ahead of the body, moving forward relative to the
+  root and closing on the ball; feet alternate. The impulse matches
+  the current run velocity along the dribble lane plus a small lead
+  (smaller in turns), so between steps the ball travels with the
+  player instead of rolling away on its own.
+- If the ball gets loose (>1.0 m from the root), the player runs to
+  the predicted intercept point from behind along the dribble lane
+  and slows near it (`TrainingRecovering` / `TrainingRecoveryCount`),
+  regaining control with a foot touch instead of running past it.
+  Inside 1.0 m the player never demands more than ball pace + 0.75 m/s,
+  and turn pace is capped (3.4 m/s past 55 deg, 2.2 m/s past 100 deg).
+- Speed/step sync is unchanged: measured-clip blend slots with 1x
+  playback; training stance slip is now measured from real foot-point
+  world velocity (`EstimatedFootSlipRatio`) instead of the legacy
+  nominal-speed estimate.
+
+Measurements (recorded for every touch in all modes):
+`Last/Mean/MaxTouchFootBallDistance` (foot point to ball centre at the
+touch), `MaxFootBallDistanceDuringDribble` (nearest foot while owned
+and moving) and the existing `MaxBallSeparation` (root to ball).
+CI surfaces legacy-mode values in the "Dribble at speed" scenario
+detail and training-mode values as `TRAINING_MEASURE` from
+`TrainingSceneBuilder.RunTrainingMeasurement`
+(`diagnostics/training-mode/results.json`, same single workflow run,
+before the one APK step).

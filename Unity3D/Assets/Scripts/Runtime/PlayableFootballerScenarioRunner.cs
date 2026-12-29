@@ -637,7 +637,10 @@ namespace TacticForge.Unity3D
                 ", max separation=" + Player.MaxBallSeparation.ToString("0.00") + " m" +
                 ", lost-control time=" + Player.BallSeparationTime.ToString("0.00") + " s" +
                 ", top speed=" + Player.MaxSpeedObserved.ToString("0.0") + " m/s" +
-                ", foot slip=" + Player.EstimatedFootSlipRatio.ToString("0.00"));
+                ", foot slip=" + Player.EstimatedFootSlipRatio.ToString("0.00") +
+                ", touch foot-ball mean=" + Player.MeanTouchFootBallDistance.ToString("0.00") + "m" +
+                " max=" + Player.MaxTouchFootBallDistance.ToString("0.00") + "m" +
+                ", max foot-ball=" + Player.MaxFootBallDistanceDuringDribble.ToString("0.00") + "m");
             yield return Pause(0.5f);
         }
 

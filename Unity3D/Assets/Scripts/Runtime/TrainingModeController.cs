@@ -1,3 +1,6 @@
+using System;
+using System.Globalization;
+using System.IO;
 using UnityEngine;
 
 namespace TacticForge.Unity3D
@@ -29,6 +32,11 @@ namespace TacticForge.Unity3D
         public float SideCameraDistance = 9f;
         public float SideCameraHeight = 3.0f;
 
+        // Editor measurement only (TrainingSceneBuilder.RunTrainingMeasurement):
+        // runs the cycle at 2x and writes diagnostics/training-mode/results.json
+        // at the first Finish. Never set in the shipped training scene.
+        public bool MeasurementMode;
+
         private enum Phase
         {
             Stand,
@@ -50,6 +58,7 @@ namespace TacticForge.Unity3D
         private Vector3 approachDirection = Vector3.forward;
         private Vector3 sideDirection = Vector3.right;
         private bool cameraSnapped;
+        private bool measurementWritten;
 
         private void Awake()
         {
@@ -63,13 +72,15 @@ namespace TacticForge.Unity3D
 
         private void Start()
         {
+            if (MeasurementMode)
+                Time.timeScale = 2f;
             StartCycle();
         }
 
         private void OnDisable()
         {
             // Never leave a paused game behind when leaving the scene.
-            if (paused)
+            if (paused || MeasurementMode)
                 Time.timeScale = 1f;
         }
 
@@ -103,6 +114,7 @@ namespace TacticForge.Unity3D
             cameraSnapped = false;
 
             shotIssued = false;
+            measurementWritten = false;
             EnterPhase(Phase.Stand);
         }
 
@@ -111,6 +123,8 @@ namespace TacticForge.Unity3D
             phase = next;
             phaseTime = 0f;
             retryTimer = 0f;
+            if (next == Phase.Finish && MeasurementMode && !measurementWritten)
+                WriteMeasurementResults();
 
             switch (next)
             {
@@ -177,6 +191,39 @@ namespace TacticForge.Unity3D
 
             TickPhase(dt);
             UpdateCamera(dt);
+        }
+
+        private static string Num(float value)
+        {
+            return value.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        private void WriteMeasurementResults()
+        {
+            measurementWritten = true;
+            if (Player == null)
+                return;
+            string json = "{\"Touches\":" + Player.DribbleTouchCount +
+                ",\"TouchFootMean\":" + Num(Player.MeanTouchFootBallDistance) +
+                ",\"TouchFootMax\":" + Num(Player.MaxTouchFootBallDistance) +
+                ",\"MaxFootBall\":" + Num(Player.MaxFootBallDistanceDuringDribble) +
+                ",\"MaxBodyBall\":" + Num(Player.MaxBallSeparation) +
+                ",\"Recoveries\":" + Player.TrainingRecoveryCount +
+                ",\"Slip\":" + Num(Player.EstimatedFootSlipRatio) + "}";
+            Debug.Log("[TF_TRAINING_MEASURE] " + json);
+            try
+            {
+                string dir = Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", "..",
+                    "diagnostics", "training-mode"));
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "results.json"), json);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[TF_TRAINING_MEASURE] results write failed: " +
+                    exception.Message);
+            }
         }
 
         private void TickPhase(float dt)

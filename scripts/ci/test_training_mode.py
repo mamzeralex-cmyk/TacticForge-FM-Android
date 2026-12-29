@@ -82,6 +82,22 @@ playable = read("Unity3D/Assets/Scripts/Runtime/PlayableFootballerController.cs"
 check("measured-clip retime switch exists (default off = legacy)",
       "public float MeasuredSprintClipSpeed;" in playable
       and "MeasuredSprintClipSpeed > 0f" in playable)
+for token in [
+    "public bool StepLockedDribbleEnabled;",
+    "TryTrainingStepTouch",
+    "TryGetFootContactPoints",
+    "HumanBodyBones.LeftFoot",
+    "HumanBodyBones.RightFoot",
+    "MeanTouchFootBallDistance",
+    "MaxTouchFootBallDistance",
+    "MaxFootBallDistanceDuringDribble",
+    "TrainingRecoveryCount",
+    "PredictInterceptPoint(1.8f)",
+]:
+    check(f"step-locked dribble implements {token}", token in playable)
+check("legacy timer touch is skipped in step-locked training branch",
+      "if (StepLockedDribbleEnabled)" in playable
+      and "No distance-timer touches in training" in playable)
 
 # --------------------------------------------------------------- pose fix --
 pose = read("Unity3D/Assets/Scripts/Runtime/TrainingRunPoseFix.cs")
@@ -103,6 +119,7 @@ check("pose fix never writes elbows (elbow flex untouched)",
 # ------------------------------------------------------------ cycle + UI ---
 mode = read("Unity3D/Assets/Scripts/Runtime/TrainingModeController.cs")
 for token in [
+    "MeasurementMode", "TF_TRAINING_MEASURE", "results.json",
     "CommandMoveTo", "CommandReceive", "CommandDribbleTo", "CommandShootAt",
     "CommandStop", "PlayableSpeedMode.Sprint", "PlayableSpeedMode.Run",
     '"PAUSE"', '"СНАЧАЛА"', "Time.timeScale",
@@ -122,6 +139,9 @@ for token in [
     "ReferenceTrainingControllerPath",
     "PrepareKayKit(animator.avatar)",
     "MeasuredSprintClipSpeed = KayKitRunningBMatchedSpeed",
+    "StepLockedDribbleEnabled = true",
+    "RunTrainingMeasurement",
+    "diagnostics/training-mode/results.json",
     "TrainingRunPoseFix",
     "TrainingModeController",
 ]:
@@ -135,6 +155,11 @@ check("BuildAndroid builds the training scene",
 
 workflow = read(".github/workflows/build-unity3d-apk.yml")
 check("CI validates training mode", "test_training_mode.py" in workflow)
+check("CI measures training dribble in the same single run",
+      "RunTrainingMeasurement" in workflow and "TF_TRAINING_MEASURE" not in workflow)
+runner = read("Unity3D/Assets/Scripts/Runtime/PlayableFootballerScenarioRunner.cs")
+check("scenario detail surfaces foot-ball touch metrics (legacy before)",
+      "MeanTouchFootBallDistance" in runner and "MaxFootBallDistanceDuringDribble" in runner)
 check("exactly one APK-producing step remains",
       workflow.count("androidExportType") == 1
       and workflow.count("UnityPrototypeBuilder.BuildAndroid") == 1)
