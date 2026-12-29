@@ -541,6 +541,23 @@ namespace TacticForge.Unity3D
             UpdateCameraImmediate();
         }
 
+        // Scenario setup where the ball belongs at the player's feet.
+        // Move the footballer first, then derive the ball from the new pose.
+        private void ResetActorsInFront(Vector3 playerPos, Vector3 playerFacing,
+            float ballAhead, Vector3 ballVelocity, bool owned,
+            Vector3 opponentA, Vector3 opponentB, Vector3 teammate)
+        {
+            ResetActors(playerPos, playerFacing, playerPos, Vector3.zero, false,
+                opponentA, opponentB, teammate);
+            Vector3 forward = Player.Facing;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
+            Vector3 ballPos = Player.transform.position + forward * ballAhead +
+                Vector3.up * PlayableFootballerController.BallRadius;
+            Player.SetBallState(ballPos, ballVelocity, owned);
+        }
+
         private void UpdateCamera(bool snap)
         {
             UpdateCamera();
@@ -553,15 +570,6 @@ namespace TacticForge.Unity3D
             if (Player.Ball != null) focus = (focus + Player.BallPosition) * 0.5f;
             TestCamera.transform.position = new Vector3(focus.x * 0.55f + 10.5f, 6.2f, focus.z - 11.5f);
             TestCamera.transform.LookAt(focus + Vector3.up * 0.8f);
-        }
-
-        private static Vector3 BallInFrontOf(Transform player, float distance)
-        {
-            Vector3 f = player.forward;
-            f.y = 0f;
-            f.Normalize();
-            return player.position + f * distance +
-                Vector3.up * PlayableFootballerController.BallRadius;
         }
 
         private bool BallControlled()
@@ -608,8 +616,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioTurnWithBall()
         {
-            ResetActors(new Vector3(0f, 0f, -2f), Vector3.back,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(0f, 0f, -2f),
+                Vector3.back, 0.45f, Vector3.zero, true,
                 new Vector3(14f, 0f, 6f), new Vector3(-14f, 0f, 10f), new Vector3(10f, 0f, -8f));
             Player.CommandDribbleTo(new Vector3(0f, 0f, 9f), PlayableSpeedMode.Run);
             yield return WaitCondition(() =>
@@ -623,8 +631,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioDribbleAtSpeed()
         {
-            ResetActors(new Vector3(0f, 0f, -10f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(0f, 0f, -10f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(15f, 0f, 4f), new Vector3(-15f, 0f, 12f), new Vector3(12f, 0f, -12f));
             Player.CommandDribbleTo(new Vector3(0f, 0f, 16f), PlayableSpeedMode.Sprint);
             yield return WaitCondition(() => Player.transform.position.z > 15f, 9f);
@@ -643,8 +651,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioChangeDirection()
         {
-            ResetActors(new Vector3(0f, 0f, -8f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(0f, 0f, -8f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(15f, 0f, 6f), new Vector3(-15f, 0f, -2f), new Vector3(-12f, 0f, 12f));
             Player.CommandDribbleTo(new Vector3(0f, 0f, 2f), PlayableSpeedMode.Run);
             yield return WaitCondition(() => Player.transform.position.z > 1.2f, 6f);
@@ -671,8 +679,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioBeatObstacle()
         {
-            ResetActors(new Vector3(-2f, 0f, -6f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(-2f, 0f, -6f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(0f, 0f, 3f), new Vector3(-15f, 0f, 14f), new Vector3(13f, 0f, -10f));
             patrolOpponentA = true;
             Player.CommandDribbleTo(new Vector3(1f, 0f, 13f), PlayableSpeedMode.Sprint);
@@ -690,8 +698,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioPassToTarget()
         {
-            ResetActors(new Vector3(-4f, 0f, 0f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(-4f, 0f, 0f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(15f, 0f, 10f), new Vector3(-15f, 0f, 12f), new Vector3(12f, 0f, -8f));
             Vector3 target = new Vector3(7f, PlayableFootballerController.BallRadius, 7f);
             bool launched = Player.CommandPassTo(target, PlayablePassStyle.InsideFoot, 1f);
@@ -713,8 +721,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioOneTwoReturn()
         {
-            ResetActors(new Vector3(-3f, 0f, -2f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(-3f, 0f, -2f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(-13f, 0f, 8f), new Vector3(14f, 0f, 0f), new Vector3(4f, 0f, 3f));
             bool launched = Player.CommandPassTo(
                 new Vector3(4f, PlayableFootballerController.BallRadius, 3f),
@@ -750,8 +758,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioCutInsideToShootLane()
         {
-            ResetActors(new Vector3(-8f, 0f, 5f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(-8f, 0f, 5f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(-4f, 0f, 10f), new Vector3(13f, 0f, 16f), new Vector3(-13f, 0f, -6f));
             Player.CommandDribbleTo(new Vector3(-1f, 0f, 15f), PlayableSpeedMode.Sprint);
             yield return WaitCondition(() =>
@@ -768,8 +776,8 @@ namespace TacticForge.Unity3D
 
         private IEnumerator ScenarioShootAtGoal()
         {
-            ResetActors(new Vector3(1.5f, 0f, 13f), Vector3.forward,
-                BallInFrontOf(Player.transform, 0.45f), Vector3.zero, true,
+            ResetActorsInFront(new Vector3(1.5f, 0f, 13f),
+                Vector3.forward, 0.45f, Vector3.zero, true,
                 new Vector3(-1.6f, 0f, 26.5f), new Vector3(-12f, 0f, 8f), new Vector3(12f, 0f, 2f));
             Vector3 target = new Vector3(2.8f, 1.7f, Player.AttackGoalPosition.z);
             bool kicked = Player.CommandShootAt(target, 1.05f);
