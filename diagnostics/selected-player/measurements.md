@@ -18,3 +18,15 @@ Runtime corrections enabled for the selected player (same systems as the other 2
 - The selected player never enters the reduced-motion LOD path, so IK/foot planting is always active for him.
 
 Status: clip metrics measured in Unity; runtime mechanisms verified by code inspection and the 14 CI validators. On-device visual verification (acceleration, braking, 90/180 turns, stop, reversal, with/without ball) is pending the APK below - no emulator/device is available in the build sandbox.
+
+## Biomechanics tuning for the selected player (comparisonModel only)
+
+Root causes found in the Animator -> gait/IK chain and fixed for HOME #9 only (the other 21 players keep the previous generic values):
+
+1. Clip phase vs IK leg phase drift: the KayKit torso/arm animation ran at fixed clip speed while the IK legs followed actual travelled distance, so arms fell out of contralateral sync with the legs. Fix: Animator playback speed is retimed to the measured gait cadence (speed / stride length, clamped 0.8-1.75) and arm swing / elbow flex are driven from the same gait phase, blended in above walk speed. Elbow base flexes 30 -> 84 deg toward sprint; arms hang at ~6 deg abduction instead of the clip's winged carriage.
+2. Flat-footed stance roll (+2.5 / -3.5 deg): replaced for the selected player with a phase roll - heel strike (+13 deg) at jog speeds fading by 30% stance, forefoot plant (-14 deg) at sprint speeds, plantarflexion to -27 deg through toe-off; swing recovers from toe-off pitch to a heel-strike-ready (jog) or forefoot-ready (sprint) landing posture.
+3. Generic stride length: replaced with a cadence-targeted stride (step frequency 1.9 -> 4.3 steps/s with speed, +28% cadence when cutting, turning or on the ball), so speed = stride x cadence again and the body never outruns the legs. Stance fraction ramps 0.58 -> 0.36 (flight phase at run/sprint), shortened further while maneuvering.
+4. Rigid pelvis/torso (KayKit Running_A has zero authored yaw): gait-synced pelvis yaw (+/-8.5 deg) and roll (+/-3.2 deg) are applied before the leg IK solves so the planted foot stays fixed while the pelvis rotates over it; shoulders counter-rotate (-/+7 deg) through the body-lean channel.
+5. Maneuvering states reuse the existing systems, now reached by the selected player with the tuned gait: turn pivot foot plant for 78+ deg heading changes (90/180 deg turns, reversals), braking preparation before the pivot lock, dribble support-foot lock and inside/outside-foot touch selection for play with the ball.
+
+Verification status: clip metrics measured in Unity (comparison.csv); mechanisms verified by code inspection and the 14 CI validators (test_unity3d_rocketbox_comparison now also pins the selected-only tuning tokens). In-game visual verification of acceleration, braking, 90/180 deg turns, stop, reversal and dribbling is pending the APK below - no emulator/device exists in the build sandbox.

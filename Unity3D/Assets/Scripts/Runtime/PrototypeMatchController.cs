@@ -15875,6 +15875,19 @@ namespace TacticForge.Unity3D
                 float heelStrikeBlend = 1f - Mathf.SmoothStep(0f, 0.12f, stanceProgress);
                 float toeOffBlend = Mathf.SmoothStep(0.88f, 1f, stanceProgress);
                 footPitch = heelStrikeBlend * 2.5f - toeOffBlend * 3.5f;
+                if (comparisonModel)
+                {
+                    // Selected player only: a real stance roll instead of a
+                    // flat sole - heel strike at jog speeds, forefoot plant
+                    // at sprint speeds, then plantarflexion through toe-off.
+                    float sprintBlendSel = Mathf.SmoothStep(0.45f, 0.95f, normalizedSpeed);
+                    float landingPitchSel = Mathf.Lerp(13f, -14f, sprintBlendSel) *
+                        (1f - Mathf.SmoothStep(0f, 0.30f, stanceProgress));
+                    float toeOffPitchSel = -27f *
+                        Mathf.SmoothStep(0.60f, 1f, stanceProgress) *
+                        Mathf.Lerp(0.55f, 1f, sprintBlendSel);
+                    footPitch = landingPitchSel + toeOffPitchSel;
+                }
             }
             else
             {
@@ -15904,6 +15917,18 @@ namespace TacticForge.Unity3D
                 // in an exaggerated pointed-foot pose throughout the swing.
                 footPitch = -Mathf.Sin(swingProgress * Mathf.PI) *
                     Mathf.Lerp(4f, 8f, normalizedSpeed);
+                if (comparisonModel)
+                {
+                    // Selected player only: swing keeps the toe-off
+                    // plantarflexion briefly, then recovers - dorsiflexed
+                    // for a heel-strike landing at jog speeds, forefoot
+                    // ready at sprint speeds.
+                    float sprintBlendSel = Mathf.SmoothStep(0.45f, 0.95f, normalizedSpeed);
+                    float latePitchSel = Mathf.Lerp(8f, -12f, sprintBlendSel);
+                    footPitch = Mathf.Lerp(-10f, latePitchSel,
+                        Mathf.SmoothStep(0.05f, 0.60f, swingProgress)) *
+                        (1f - 0.5f * Mathf.SmoothStep(0.92f, 1f, swingProgress));
+                }
             }
 
             // Preserve a small left/right corridor in the character's local space.
@@ -17460,16 +17485,63 @@ namespace TacticForge.Unity3D
             float strideLengthWorld = Mathf.Lerp(0.40f, 1.38f, strideBlend) *
                 Mathf.Lerp(0.94f, 1.06f, paceRating / 100f);
             strideLengthWorld = Mathf.Clamp(strideLengthWorld, 0.38f, 1.46f);
+            float selectedStanceTarget = -1f;
+            if (comparisonModel)
+            {
+                // Selected player only: cadence-targeted stride. Step length
+                // follows actual horizontal speed at a human step frequency
+                // (shorter, quicker steps when cutting or on the ball; longer
+                // steps in a free sprint), so the body never travels faster
+                // than the legs can plant. Stance shortens with speed so real
+                // flight appears at run/sprint instead of a flat-footed shuffle.
+                float horizontalSpeedSel = movementVelocity.magnitude;
+                float cadenceTargetSel = Mathf.Lerp(1.9f, 4.3f,
+                    Mathf.SmoothStep(0.05f, 1f, normalizedSpeed));
+                float sideRatioSel = 0f;
+                if (horizontalSpeedSel > 0.35f && visualRoot != null)
+                {
+                    float forwardAmountSel = Mathf.Abs(
+                        Vector3.Dot(movementVelocity.normalized, visualRoot.forward));
+                    sideRatioSel = 1f - Mathf.Clamp01(forwardAmountSel);
+                }
+                float maneuverSel = Mathf.Clamp01(sideRatioSel * 1.4f
+                    + ((turnPivotPending || turnPivotActive) ? 0.7f : 0f)
+                    + (dribbleTouchAnimationActive ? 0.55f : 0f));
+                cadenceTargetSel *= 1f + 0.28f * maneuverSel;
+                float cadenceStrideSel = horizontalSpeedSel /
+                    Mathf.Max(cadenceTargetSel, 0.1f);
+                strideLengthWorld = Mathf.Clamp(
+                    cadenceStrideSel * Mathf.Lerp(0.94f, 1.06f, paceRating / 100f),
+                    0.45f, 1.62f);
+                selectedStanceTarget = Mathf.Lerp(0.58f, 0.36f,
+                    Mathf.SmoothStep(0.10f, 0.90f, normalizedSpeed))
+                    * (1f - 0.12f * maneuverSel);
+            }
             float visualScaleForGait = Mathf.Max(0.65f, visualRoot != null
                 ? visualRoot.lossyScale.x : 1f);
 
-            float targetStanceFraction = Mathf.Lerp(
-                0.62f, 0.44f,
-                Mathf.SmoothStep(0.15f, 0.90f, normalizedSpeed));
+            float targetStanceFraction = selectedStanceTarget >= 0f
+                ? selectedStanceTarget
+                : Mathf.Lerp(
+                    0.62f, 0.44f,
+                    Mathf.SmoothStep(0.15f, 0.90f, normalizedSpeed));
             targetStanceFraction = GetReachLimitedGaitStanceFraction(
                 targetStanceFraction, strideLengthWorld);
             gaitStanceFraction = Mathf.MoveTowards(
                 gaitStanceFraction, targetStanceFraction, deltaTime * 1.8f);
+
+            if (comparisonModel && hybridLocomotionEnabled && locomotionAnimator != null)
+            {
+                // Selected player only: retime the Animator clip playback to
+                // the distance-driven gait cadence so torso/arm swing (from
+                // the clip) and the IK legs share one step frequency instead
+                // of drifting in and out of phase with each other.
+                float gaitCadenceSel = strideLengthWorld > 0.01f
+                    ? movementVelocity.magnitude / strideLengthWorld : 0f;
+                float syncSpeedSel = Mathf.Clamp(gaitCadenceSel / 2.5f, 0.8f, 1.75f);
+                float syncWeightSel = Mathf.SmoothStep(0.12f, 0.45f, normalizedSpeed);
+                locomotionAnimator.speed = Mathf.Lerp(1f, syncSpeedSel, syncWeightSel);
+            }
 
             // High-intensity running gradually consumes stamina. Better endurance
             // reduces the drain and restores the player's speed ceiling late in a match.
@@ -17563,6 +17635,37 @@ namespace TacticForge.Unity3D
             bool kickPoseActive = kickActive;
             if (kickPoseActive)
                 UpdateKickAnimation(deltaTime);
+
+            if (comparisonModel && !kickPoseActive && !controlledFallActive &&
+                !goalkeeperDiveActive && !dribbleTouchAnimationActive &&
+                hybridLocomotionEnabled && locomotionAnimator != null && visualRoot != null)
+            {
+                // Selected player only: gait-synced pelvis yaw/roll applied
+                // before the leg IK solves, so the planted foot stays put
+                // while the pelvis rotates over it (KayKit Running_A has no
+                // authored pelvis yaw, which reads as a rigid wooden torso).
+                float pelvisEnvelopeSel = Mathf.SmoothStep(0.08f, 0.35f, normalizedSpeed);
+                if (pelvisEnvelopeSel > 0.001f)
+                {
+                    Transform hipsBoneSel = locomotionAnimator.GetBoneTransform(
+                        HumanBodyBones.Hips);
+                    Vector3 upAxisSel = visualRoot.up;
+                    Vector3 forwardAxisSel = visualRoot.forward;
+                    if (hipsBoneSel != null && upAxisSel.sqrMagnitude > 0.001f &&
+                        forwardAxisSel.sqrMagnitude > 0.001f)
+                    {
+                        float pelvisPhaseSel = leftPhase * Mathf.PI * 2f;
+                        float pelvisYawSel = Mathf.Sin(pelvisPhaseSel) *
+                            8.5f * pelvisEnvelopeSel;
+                        float pelvisRollSel = Mathf.Sin(pelvisPhaseSel + 1.35f) *
+                            3.2f * pelvisEnvelopeSel;
+                        hipsBoneSel.rotation =
+                            Quaternion.AngleAxis(pelvisRollSel, forwardAxisSel.normalized) *
+                            Quaternion.AngleAxis(pelvisYawSel, upAxisSel.normalized) *
+                            hipsBoneSel.rotation;
+                    }
+                }
+            }
 
             // A sharp requested heading change first enters a braking/preparation phase.
             // Keep normal gait moving during deceleration; do not pin a foot while the
@@ -17896,8 +17999,16 @@ namespace TacticForge.Unity3D
                 float landingCompression = Mathf.Max(
                     leftLandingCompression, rightLandingCompression);
                 float toeOffPush = Mathf.Max(leftToeOffPush, rightToeOffPush);
+                // Selected player only: shoulders counter-rotate against the
+                // gait-synced pelvis yaw above instead of the clip's rigid
+                // torso line (Running_A has no authored torso yaw).
+                float selectedTorsoYaw = comparisonModel
+                    ? -Mathf.Sin(gaitPhase) * 7f *
+                        Mathf.SmoothStep(0.08f, 0.35f, normalizedSpeed)
+                    : 0f;
                 Quaternion leanTarget = Quaternion.Euler(
-                    bodyPitch, bodyYaw + idleSway * 0.22f, bodyRoll + idleSway);
+                    bodyPitch, bodyYaw + idleSway * 0.22f + selectedTorsoYaw,
+                    bodyRoll + idleSway);
                 SetBodyLeanLocalRotation(Quaternion.Slerp(
                     hybridLocomotionEnabled
                         ? bodyLeanHybridLegacyRotation
@@ -17961,6 +18072,49 @@ namespace TacticForge.Unity3D
                 if (rightArmPivot != null)
                     rightArmPivot.localRotation = Quaternion.Euler(
                         armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
+            }
+            else if (comparisonModel && !kickPoseActive && !controlledFallActive &&
+                !goalkeeperDiveActive && !dribbleTouchAnimationActive)
+            {
+                // Selected player only: arm swing and elbow flex are driven
+                // from the same distance-based gait phase as the IK legs, so
+                // arms stay contralateral to the legs at every speed. Elbows
+                // bend deeper toward sprint (hands rising) and the arms hang
+                // close to the torso instead of the clip's winged carriage;
+                // the blend fades in from the clip pose above walk speed.
+                float selectedArmBlend = Mathf.SmoothStep(0.04f, 0.22f, normalizedSpeed);
+                float selectedArmWrite = (1f - Mathf.Exp(-12f * deltaTime)) *
+                    selectedArmBlend;
+                float selectedElbowBase = Mathf.Lerp(30f, 84f,
+                    Mathf.SmoothStep(0.25f, 1f, normalizedSpeed));
+                float leftElbowFlexSel = selectedElbowBase +
+                    Mathf.Max(0f, -armSwing) * 0.30f;
+                float rightElbowFlexSel = selectedElbowBase +
+                    Mathf.Max(0f, armSwing) * 0.30f;
+                if (leftElbowPivot != null)
+                    leftElbowPivot.localRotation = Quaternion.Slerp(
+                        leftElbowPivot.localRotation,
+                        Quaternion.Euler(-leftElbowFlexSel, 0f, 0f),
+                        selectedArmWrite);
+                if (rightElbowPivot != null)
+                    rightElbowPivot.localRotation = Quaternion.Slerp(
+                        rightElbowPivot.localRotation,
+                        Quaternion.Euler(-rightElbowFlexSel, 0f, 0f),
+                        selectedArmWrite);
+                if (leftArmPivot != null)
+                    leftArmPivot.localRotation = Quaternion.Slerp(
+                        leftArmPivot.localRotation,
+                        Quaternion.Euler(
+                            -armSwing * 1.12f - lateralSwing * 0.30f + idleArmMotion,
+                            0f, -6f),
+                        selectedArmWrite);
+                if (rightArmPivot != null)
+                    rightArmPivot.localRotation = Quaternion.Slerp(
+                        rightArmPivot.localRotation,
+                        Quaternion.Euler(
+                            armSwing * 1.12f + lateralSwing * 0.30f - idleArmMotion,
+                            0f, 6f),
+                        selectedArmWrite);
             }
 
             if (dribbleTouchAnimationActive)

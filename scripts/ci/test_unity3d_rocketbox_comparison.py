@@ -102,6 +102,17 @@ require("FootballerLocomotionKayKit.controller" in importer
         "selected comparison prefab is bound to the KayKit locomotion "
         "controller only; the stock prefab keeps the main controller")
 
+for token, message in (
+    ("cadenceTargetSel", "selected player uses cadence-targeted stride length"),
+    ("selectedStanceTarget", "selected player uses speed-ramped stance fraction"),
+    ("locomotionAnimator.speed", "selected player clip playback is retimed to gait cadence"),
+    ("pelvisYawSel", "selected player pelvis yaw is gait-synced before leg IK"),
+    ("landingPitchSel", "selected player foot roll: heel strike to forefoot plant"),
+    ("selectedTorsoYaw", "selected player shoulders counter-rotate against pelvis"),
+    ("selectedElbowBase", "selected player arm swing/elbow flex follow gait phase"),
+):
+    require(token in controller, message)
+
 require("AssetDatabase.ImportAsset(texturePaths[i], ImportAssetOptions.ForceUpdate);" in importer,
         "textures are imported before the FBX so its materials can resolve them")
 require("TextureImporterFormat.ASTC_6x6" in importer,
