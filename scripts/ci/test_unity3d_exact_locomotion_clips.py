@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerLocomotionAnimationImporter.cs"
 LOCOMOTION_DIR = ROOT / "Unity3D/Assets/Art/FootballerAnimations/Locomotion"
 
-KINEMIQ_REQUIRED = ("Idle_relaxed", "Walk_forwards")
+KINEMIQ_REQUIRED = ("Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint")
 KAYKIT_REQUIRED = ("Running_A", "Running_B")
 
 

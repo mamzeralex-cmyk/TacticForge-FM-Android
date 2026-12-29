@@ -195,9 +195,9 @@ namespace TacticForge.Unity3D.Editor
 
         /// <summary>
         /// Imports the MIT-licensed Microsoft Rocketbox Sports_Male_02 avatar
-        /// as a second Humanoid prefab driven by the same locomotion
-        /// controller. Used for exactly one comparison player; the runtime
-        /// keeps every post-Animator bone correction off for that player.
+        /// as a second Humanoid prefab driven by the KayKit locomotion
+        /// controller. Used for exactly one selected comparison player; every
+        /// other player keeps the main KinemIQ locomotion controller.
         /// </summary>
         public static void PrepareComparisonModel()
         {
@@ -243,9 +243,9 @@ namespace TacticForge.Unity3D.Editor
 
             RuntimeAnimatorController locomotionController =
                 AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
-                    "Assets/Resources/TF3D/FootballerLocomotion.controller");
+                    "Assets/Resources/TF3D/FootballerLocomotionKayKit.controller");
             if (locomotionController == null)
-                locomotionController = FootballerLocomotionAnimationImporter.Prepare(avatar);
+                locomotionController = FootballerLocomotionAnimationImporter.PrepareKayKit(avatar);
             if (locomotionController == null)
                 throw new InvalidOperationException(
                     "Humanoid locomotion controller is missing for the Rocketbox comparison model.");
@@ -310,7 +310,7 @@ namespace TacticForge.Unity3D.Editor
                 if (verifiedAnimator == null || verifiedAnimator.avatar == null ||
                     !verifiedAnimator.avatar.isValid || !verifiedAnimator.avatar.isHuman ||
                     verifiedAnimator.runtimeAnimatorController == null ||
-                    verifiedAnimator.runtimeAnimatorController.name != "FootballerLocomotion")
+                    verifiedAnimator.runtimeAnimatorController.name != "FootballerLocomotionKayKit")
                     throw new InvalidOperationException(
                         "Saved Rocketbox comparison prefab failed post-save Humanoid validation.");
 

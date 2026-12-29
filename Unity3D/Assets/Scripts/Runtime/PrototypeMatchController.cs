@@ -3430,10 +3430,10 @@ namespace TacticForge.Unity3D
             Transform visualRoot, bool isHome, int shirtNumber,
             Material shirtMaterial, PrototypeFootballerAgent agent)
         {
-            // Exactly one comparison player: HOME #9 wears the MIT Rocketbox
+            // Exactly one selected player: HOME #9 wears the MIT Rocketbox
             // Sports_Male_02 model (own kit textures, no kit tint/socks/boots
-            // overlays, no post-Animator corrections) so it can be compared
-            // against the other 21 stock footballers in-match.
+            // overlays) with the KayKit locomotion controller, while the
+            // other 21 stock footballers keep the main KinemIQ controller.
             bool comparisonModel = !buildingBenchRosters && isHome && shirtNumber == 9;
             GameObject prefab = Resources.Load<GameObject>(comparisonModel
                 ? "TF3D/RocketboxSportsComparison"
@@ -3547,7 +3547,7 @@ namespace TacticForge.Unity3D
                 "SkinnedMeshRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
                 ", visual height=2.16m, player=" + (isHome ? "HOME" : "AWAY") +
                 "#" + shirtNumber.ToString("00") +
-                (comparisonModel ? " COMPARISON-Rocketbox (no post-Animator fixes)" : "") +
+                (comparisonModel ? " SELECTED-Rocketbox (KayKit controller + standard post-Animator fixes)" : "") +
                 ". Gameplay root, capsule and match physics are unchanged.");
         }
 
@@ -13319,10 +13319,12 @@ namespace TacticForge.Unity3D
         // the correction fades in/out without popping (0 = stock pose).
         private float runFixSmoothAmount;
 
-        // One-player comparison model (Rocketbox Sports_Male_02): every
-        // post-Animator bone correction (leg IK, body lean setters, RUN FIX
-        // and the reduced-motion procedural fallback) is skipped for this
-        // agent so the pure Animator pose can be compared in-match.
+        // One selected player (Rocketbox Sports_Male_02, HOME #9, orange
+        // ring): he alone uses the KayKit locomotion controller and otherwise
+        // receives the same post-Animator corrections as every other player
+        // (leg IK foot planting, body lean, RUN FIX). The only remaining
+        // special case is the reduced-motion LOD below: he always stays in
+        // the full-detail gait path so his KayKit stride is planted by IK.
         private bool comparisonModel;
 
         public void SetComparisonModel(bool value)
@@ -15064,7 +15066,6 @@ namespace TacticForge.Unity3D
             // HUD pose-inspection switch: body lean off keeps the pure
             // Animator torso (hybrid layering is transient per frame).
             if (!BodyLeanEnabled || !PostAnimatorEnabled) return;
-            if (comparisonModel) return;
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             Vector3 legacyRestPosition = new Vector3(0f, 0.82f, 0f);
@@ -15082,7 +15083,6 @@ namespace TacticForge.Unity3D
         private void SetBodyLeanLocalRotation(Quaternion legacyRotation)
         {
             if (!BodyLeanEnabled || !PostAnimatorEnabled) return;
-            if (comparisonModel) return;
             if (bodyLeanPivot == null) return;
             if (!bodyLeanRestPoseCaptured) CaptureBodyLeanRestPose();
             if (hybridLocomotionEnabled && CacheBodyLeanAnimatedPose())
@@ -15107,8 +15107,6 @@ namespace TacticForge.Unity3D
         private void ApplyRunFix(float normalizedSpeed, float deltaTime)
         {
             if (!RunFixEnabled || !PostAnimatorEnabled)
-                return;
-            if (comparisonModel)
                 return;
             if (!hybridLocomotionEnabled || locomotionAnimator == null)
                 return;
@@ -16895,8 +16893,6 @@ namespace TacticForge.Unity3D
             // HUD pose-inspection switch: leg IK off leaves the pure Animator
             // leg pose (defaults keep stock behavior).
             if (!LegIkEnabled || !PostAnimatorEnabled)
-                return;
-            if (comparisonModel)
                 return;
             if (visualRoot == null || hip == null || knee == null || ankle == null)
                 return;

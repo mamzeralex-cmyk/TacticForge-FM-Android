@@ -11,11 +11,13 @@ namespace TacticForge.Unity3D.Editor
     /// <summary>
     /// Imports CC0 locomotion clips against Humanoid reference Avatars
     /// and creates one compact 1D speed blend tree for the footballer model.
-    /// Idle/walk come from the KinemIQ pack; the run and sprint slots use the
-    /// KayKit Rig_Medium Running_A/Running_B clips, which measured better than
-    /// the KinemIQ jog/sprint clips on all three test skeletons in
+    /// Idle/walk come from the KinemIQ pack. The main controller keeps the
+    /// KinemIQ jog/sprint clips for every player; a separate KayKit controller
+    /// (PrepareKayKit) binds the Rig_Medium Running_A/Running_B clips, which
+    /// measured better on the Sports_Male_02 comparison skeleton in
     /// diagnostics/locomotion-comparison (foot contact, stance slide, knee
-    /// amplitude and step length; see comparison.csv there).
+    /// amplitude and step length; see comparison.csv there), and is assigned
+    /// only to the single selected comparison player.
     /// Root motion stays disabled: match physics remains the only source of translation.
     /// </summary>
     public static class FootballerLocomotionAnimationImporter
@@ -24,6 +26,8 @@ namespace TacticForge.Unity3D.Editor
             "Assets/Art/FootballerAnimations/Locomotion";
         private const string ControllerPath =
             "Assets/Resources/TF3D/FootballerLocomotion.controller";
+        private const string KayKitControllerPath =
+            "Assets/Resources/TF3D/FootballerLocomotionKayKit.controller";
         private const string SourceAvatarPath =
             SourceFolder + "/KinemIQ_Mannequin.fbx";
         private const string KayKitModelPath =
@@ -40,6 +44,17 @@ namespace TacticForge.Unity3D.Editor
         }
 
         public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
+        {
+            return PrepareInternal(targetAvatar, false, ControllerPath);
+        }
+
+        public static RuntimeAnimatorController PrepareKayKit(Avatar targetAvatar)
+        {
+            return PrepareInternal(targetAvatar, true, KayKitControllerPath);
+        }
+
+        private static RuntimeAnimatorController PrepareInternal(
+            Avatar targetAvatar, bool useKayKitRunClips, string controllerPath)
         {
             if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
                 throw new InvalidOperationException(
@@ -147,29 +162,40 @@ namespace TacticForge.Unity3D.Editor
             AnimationClip idle = FindExactClip(clips, "Idle_relaxed");
             AnimationClip walk = FindExactClip(clips, "Walk_forwards");
 
-            // Run/sprint slots: KayKit Rig_Medium clips imported against the
-            // KayKit rig's own Humanoid Avatar (same setup the measurement
-            // scenario validated in the editor).
-            PrepareKayKitAvatar();
+            // Run/sprint slots: KayKit Rig_Medium clips (selected comparison
+            // player only) imported against the KayKit rig's own Humanoid
+            // Avatar - the same setup the measurement scenario validated in
+            // the editor - or the KinemIQ clips for the main controller.
             List<ClipCandidate> kaykitClips = new List<ClipCandidate>();
-            AnimationClip[] kaykitAssets = AssetDatabase
-                .LoadAllAssetsAtPath(KayKitModelPath)
-                .OfType<AnimationClip>()
-                .Where(clip => clip != null &&
-                    !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            string kaykitFileName = Path.GetFileNameWithoutExtension(KayKitModelPath);
-            foreach (AnimationClip clip in kaykitAssets)
+            AnimationClip run;
+            AnimationClip sprint;
+            if (useKayKitRunClips)
             {
-                kaykitClips.Add(new ClipCandidate
+                PrepareKayKitAvatar();
+                AnimationClip[] kaykitAssets = AssetDatabase
+                    .LoadAllAssetsAtPath(KayKitModelPath)
+                    .OfType<AnimationClip>()
+                    .Where(clip => clip != null &&
+                        !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                string kaykitFileName = Path.GetFileNameWithoutExtension(KayKitModelPath);
+                foreach (AnimationClip clip in kaykitAssets)
                 {
-                    Clip = clip,
-                    FileName = kaykitFileName
-                });
-            }
+                    kaykitClips.Add(new ClipCandidate
+                    {
+                        Clip = clip,
+                        FileName = kaykitFileName
+                    });
+                }
 
-            AnimationClip run = FindExactClip(kaykitClips, "Running_A");
-            AnimationClip sprint = FindExactClip(kaykitClips, "Running_B");
+                run = FindExactClip(kaykitClips, "Running_A");
+                sprint = FindExactClip(kaykitClips, "Running_B");
+            }
+            else
+            {
+                run = FindExactClip(clips, "Run_jog_forwards");
+                sprint = FindExactClip(clips, "Run_sprint");
+            }
 
             if (idle == null || walk == null || run == null || sprint == null)
             {
@@ -177,8 +203,8 @@ namespace TacticForge.Unity3D.Editor
                 {
                     idle == null ? "Idle_relaxed" : null,
                     walk == null ? "Walk_forwards" : null,
-                    run == null ? "Running_A" : null,
-                    sprint == null ? "Running_B" : null
+                    run == null ? (useKayKitRunClips ? "Running_A" : "Run_jog_forwards") : null,
+                    sprint == null ? (useKayKitRunClips ? "Running_B" : "Run_sprint") : null
                 }.Where(name => name != null).ToArray();
                 string discovered = string.Join(", ",
                     clips.Concat(kaykitClips)
@@ -190,11 +216,11 @@ namespace TacticForge.Unity3D.Editor
             }
 
             Directory.CreateDirectory("Assets/Resources/TF3D");
-            if (File.Exists(ControllerPath))
-                AssetDatabase.DeleteAsset(ControllerPath);
+            if (File.Exists(controllerPath))
+                AssetDatabase.DeleteAsset(controllerPath);
 
             AnimatorController controller =
-                AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+                AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
             controller.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
 
             BlendTree locomotion = new BlendTree

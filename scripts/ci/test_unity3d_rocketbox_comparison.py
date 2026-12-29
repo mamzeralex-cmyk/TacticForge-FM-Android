@@ -3,11 +3,13 @@
 
 HOME #9 alone wears the Microsoft Rocketbox avatar (Assets/Art/RocketboxSports,
 MIT - see its LICENSE.txt). The editor importer builds a Humanoid prefab with
-the same locomotion controller inside a 10k-triangle budget. At runtime the
-comparison player is slightly larger, carries a bright ground marker ring,
-keeps his own kit textures (no kit tint, no sock/boot overlays), and every
-post-Animator bone correction (leg IK, body-lean setters, RUN FIX, reduced
-motion fallback) is skipped for him. The other 21 players are unchanged.
+the KayKit locomotion controller (Running_A/Running_B) inside a 10k-triangle
+budget; the other 21 players keep the main KinemIQ controller. At runtime the
+selected player is slightly larger, carries a bright ground marker ring,
+keeps his own kit textures (no kit tint, no sock/boot overlays), always stays
+in the full-detail gait path (no reduced-motion LOD), and receives the same
+post-Animator corrections as everyone else (leg IK foot planting, body lean,
+RUN FIX) so his KayKit stride is planted and cleaned up exactly like theirs.
 """
 from pathlib import Path
 
@@ -72,9 +74,33 @@ require("agent.SetComparisonModel(true);" in controller,
 require("if (!comparisonModel)" in controller
         and "ApplyRiggedFootballerKitTint(" in controller,
         "kit tint and sock/boot overlays are skipped for the comparison model")
-require(controller.count("if (comparisonModel)") >= 5,
-        "post-Animator corrections are gated off for the comparison player "
-        "(lean setters x2, leg IK, RUN FIX, reduced-motion fallback)")
+require(controller.count("if (comparisonModel)") >= 2,
+        "selected player still skips only the reduced-motion LOD and the "
+        "builder-only scale/marker branches")
+
+def method_body(signature, next_signature):
+    start = controller.index(signature)
+    end = controller.index(next_signature, start)
+    return controller[start:end]
+
+run_fix_body = method_body("private void ApplyRunFix(float normalizedSpeed",
+                           "private void ApplyRunFixArm")
+require("comparisonModel" not in run_fix_body,
+        "RUN FIX (arm abduction cap + torso lean) applies to the selected "
+        "player too, not only to the other 21")
+leg_ik_body = method_body("private void SolveTwoBoneLeg",
+                          "private void UpdateGaitDistance")
+require("comparisonModel" not in leg_ik_body,
+        "leg IK foot planting applies to the selected player (contact/slide fix)")
+lean_body = method_body("private void SetBodyLeanLocalPosition",
+                        "private void SetBodyLeanLocalRotation")
+require("comparisonModel" not in lean_body,
+        "body-lean setters apply to the selected player")
+require("FootballerLocomotionKayKit.controller" in importer
+        and "FootballerLocomotionAnimationImporter.PrepareKayKit(avatar)" in importer
+        and '"FootballerLocomotionKayKit"' in importer,
+        "selected comparison prefab is bound to the KayKit locomotion "
+        "controller only; the stock prefab keeps the main controller")
 
 require("AssetDatabase.ImportAsset(texturePaths[i], ImportAssetOptions.ForceUpdate);" in importer,
         "textures are imported before the FBX so its materials can resolve them")
