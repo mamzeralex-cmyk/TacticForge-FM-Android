@@ -257,12 +257,10 @@ namespace TacticForge.Unity3D.Editor
             importer.importLights = false;
             importer.isReadable = true;
             importer.meshCompression = ModelImporterMeshCompression.Off;
-            // Unity only materialises AnimationClip assets for takes listed in
-            // clipAnimations; without this the FBX imports with zero clips.
-            ModelImporterClipAnimation[] takes =
-                FootballerPrototypeAssetImporter.BuildReferenceClipAnimations(importer);
-            importer.clipAnimations = takes;
-            importer.SaveAndReimport();
+            // Reimports internally: untouched clipAnimations first (the
+            // KayKit-proven path), explicit takes with frame ranges only as
+            // fallback. See ConfigureReferenceClipAnimations.
+            FootballerPrototypeAssetImporter.ConfigureReferenceClipAnimations(importer);
         }
 
         private static Avatar FindAvatar()

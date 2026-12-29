@@ -76,10 +76,9 @@
     },
     "fbxBytes": {
       "low": 9200000,
-      "medium": 18502836,
+      "medium": 12070396,
       "high": 14000000
     }
   },
-  "clipSelectionNote": "29 of 288 Ara clips selected for playable footballer (directional locomotion + football actions); full disposition analysis in diagnostics/footballer-reference/animation-library-analysis.{md,csv}. Sprint = Run retimed; dribble/stop/outside-foot implemented in PlayableFootballerController.",
-  "fbxNote": "FBX rewritten with uncompressed binary arrays (encoding=0): Unity 6000.7 FBX importer returned zero takes for the original zlib-compressed (encoding=1) three.js-exporter arrays. Node tree and all values identical; verified by full re-parse (86,403 nodes, 29 AnimStacks, 13,516 connections)."
+  "clipSelectionNote": "29 of 288 Ara clips selected for playable footballer (directional locomotion + football actions); full disposition analysis in diagnostics/footballer-reference/animation-library-analysis.{md,csv}. Sprint = Run retimed; dribble/stop/outside-foot implemented in PlayableFootballerController."
 }

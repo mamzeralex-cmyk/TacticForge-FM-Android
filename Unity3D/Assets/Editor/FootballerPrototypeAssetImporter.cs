@@ -360,8 +360,10 @@ namespace TacticForge.Unity3D.Editor
             importer.importLights = false;
             importer.isReadable = true;
             importer.meshCompression = ModelImporterMeshCompression.Off;
+            // Reimports internally (untouched clipAnimations first, explicit
+            // takes with frame ranges only as fallback) and applies loop
+            // flags to the materialised clips.
             ConfigureReferenceClipAnimations(importer);
-            importer.SaveAndReimport();
 
             GameObject importedModel =
                 AssetDatabase.LoadAssetAtPath<GameObject>(ReferenceModelAssetPath);
@@ -491,32 +493,205 @@ namespace TacticForge.Unity3D.Editor
                 takeName.Contains("Strafe left") || takeName.Contains("Strafe right");
         }
 
-        internal static ModelImporterClipAnimation[] BuildReferenceClipAnimations(
+        // Clip materialisation for the reference FBX, with full diagnostics.
+        // Evidence from CI runs 52464069118 / 52465355548:
+        //  * The FBX itself is valid: an independent ufbx parse finds all 29
+        //    animation stacks, each with a layer and sane durations.
+        //  * Manually assigning clipAnimations built from take names alone
+        //    (no firstFrame/lastFrame) materialised ZERO clips in Unity
+        //    6000.7, and defaultClipAnimations came back empty. A rewritten
+        //    FBX with uncompressed arrays was worse (invalid avatar), so the
+        //    original exporter file is kept verbatim.
+        //  * The KayKit FBX, whose importer settings are never touched beyond
+        //    animationType/importAnimation, imports its clips fine (see
+        //    FootballerLocomotionAnimationImporter.PrepareKayKitAvatar).
+        // So: reimport untouched first and count the clips; only if that
+        // yields none, fall back to explicit clipAnimations WITH frame
+        // ranges from ModelImporter.GetTakeInfos() (30 fps duration table
+        // as last resort). Loop flags are applied to the imported clips.
+        internal static void ConfigureReferenceClipAnimations(ModelImporter importer)
+        {
+            LogReferenceTakeDiagnostics(importer);
+            importer.SaveAndReimport();
+            int clipCount = CountReferenceClips();
+            Debug.Log("[TF3D][MODEL_IMPORT] Reference FBX clips after untouched reimport: " +
+                clipCount + ".");
+            if (clipCount == 0)
+            {
+                ModelImporterClipAnimation[] manual =
+                    BuildManualReferenceClipAnimations(importer);
+                importer.clipAnimations = manual;
+                importer.SaveAndReimport();
+                clipCount = CountReferenceClips();
+                Debug.Log("[TF3D][MODEL_IMPORT] Reference FBX clips after manual " +
+                    "clipAnimations reimport: " + clipCount + ".");
+            }
+            ApplyReferenceLoopSettings();
+            if (clipCount == 0)
+                Debug.LogWarning("[TF3D][MODEL_IMPORT] Reference FBX still produced zero " +
+                    "AnimationClips; see take diagnostics above.");
+        }
+
+        private static int CountReferenceClips()
+        {
+            return AssetDatabase.LoadAllAssetsAtPath(ReferenceModelAssetPath)
+                .OfType<AnimationClip>()
+                .Count(clip => clip != null &&
+                    !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void LogReferenceTakeDiagnostics(ModelImporter importer)
+        {
+            try
+            {
+                ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
+                Debug.Log("[TF3D][MODEL_IMPORT] defaultClipAnimations count=" +
+                    (defaults != null ? defaults.Length.ToString() : "<null>") + ": " +
+                    (defaults != null
+                        ? string.Join(", ",
+                            System.Array.ConvertAll(defaults, take => take.name))
+                        : "<null>"));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[TF3D][MODEL_IMPORT] defaultClipAnimations read failed: " +
+                    exception.Message);
+            }
+            try
+            {
+                Dictionary<string, float[]> ranges = ReadTakeRanges(importer);
+                if (ranges == null)
+                {
+                    Debug.Log("[TF3D][MODEL_IMPORT] GetTakeInfos unavailable.");
+                }
+                else
+                {
+                    List<string> lines = new List<string>();
+                    foreach (KeyValuePair<string, float[]> pair in ranges)
+                        lines.Add(pair.Key + "[" + pair.Value[0] + ".." + pair.Value[1] + "]");
+                    Debug.Log("[TF3D][MODEL_IMPORT] GetTakeInfos count=" + ranges.Count +
+                        ": " + string.Join(", ", lines));
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[TF3D][MODEL_IMPORT] GetTakeInfos failed: " +
+                    exception.GetType().Name + " " + exception.Message);
+            }
+        }
+
+        // Reads ModelImporter.GetTakeInfos() via reflection (member types vary
+        // across Unity versions) into name -> [firstFrame, lastFrame].
+        // Returns null when the API is unavailable.
+        private static Dictionary<string, float[]> ReadTakeRanges(ModelImporter importer)
+        {
+            System.Reflection.MethodInfo method =
+                typeof(ModelImporter).GetMethod("GetTakeInfos");
+            if (method == null)
+                return null;
+            System.Collections.IEnumerable items =
+                method.Invoke(importer, null) as System.Collections.IEnumerable;
+            if (items == null)
+                return null;
+            Dictionary<string, float[]> ranges = new Dictionary<string, float[]>();
+            foreach (object item in items)
+            {
+                if (item == null)
+                    continue;
+                string name = ReadTakeMember(item, "name") as string;
+                if (string.IsNullOrEmpty(name))
+                    continue;
+                ranges[name] = new[]
+                {
+                    ReadTakeFloat(item, "firstFrame"),
+                    ReadTakeFloat(item, "lastFrame")
+                };
+            }
+            return ranges;
+        }
+
+        private static object ReadTakeMember(object target, string memberName)
+        {
+            Type type = target.GetType();
+            System.Reflection.PropertyInfo property = type.GetProperty(memberName,
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            if (property != null)
+                return property.GetValue(target, null);
+            System.Reflection.FieldInfo field = type.GetField(memberName,
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            return field != null ? field.GetValue(target) : null;
+        }
+
+        private static float ReadTakeFloat(object target, string memberName)
+        {
+            object value = ReadTakeMember(target, memberName);
+            return value == null ? 0f : System.Convert.ToSingle(value);
+        }
+
+        // Durations (seconds) of the 29 reference takes, measured with an
+        // independent FBX parse; only used for frame ranges when
+        // GetTakeInfos() cannot supply them (FBX CustomFrameRate is 30).
+        private static readonly Dictionary<string, float> ReferenceTakeDurationsSeconds =
+            new Dictionary<string, float>
+            {
+                { "Idle", 3.2f }, { "Walk", 1.066667f }, { "Run", 0.7333f },
+                { "Walk backwards", 1.066667f },
+                { "Strafe left", 0.9917f }, { "Strafe right", 0.9917f },
+                { "Turn left 45°", 0.95f }, { "Turn right 45°", 0.95f },
+                { "Turn left 90°", 0.95f }, { "Turn right 90°", 0.95f },
+                { "Turn left 180°", 1.8f }, { "Turn right 180°", 1.8f },
+                { "Jump start", 0.45f }, { "Jump (in air)", 0.8f },
+                { "Jump land", 0.6f }, { "Running jump", 0.9f },
+                { "Shoot (football)", 0.95f }, { "Pass (straight)", 0.7f },
+                { "Side pass left (inside foot)", 0.75f },
+                { "Side pass forward (inside foot)", 0.75f },
+                { "Side pass right (inside foot)", 0.75f },
+                { "Receive ball (inside foot)", 0.7f },
+                { "Header", 0.8f }, { "Jumping header", 1.1f },
+                { "Chest control", 0.9f }, { "Slide tackle", 1.25f },
+                { "Standing tackle", 0.85f }, { "Bounce ball", 0.7f },
+                { "Siu celebration", 2.4f }
+            };
+
+        private static ModelImporterClipAnimation[] BuildManualReferenceClipAnimations(
             ModelImporter importer)
         {
-            ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
-            if (takes != null && takes.Length > 0)
+            Dictionary<string, float[]> ranges = null;
+            try
             {
-                for (int i = 0; i < takes.Length; i++)
-                {
-                    string takeName = takes[i].name ?? string.Empty;
-                    takes[i].loopTime = IsLoopingReferenceTake(takeName);
-                    takes[i].keepOriginalOrientation = true;
-                    takes[i].keepOriginalPositionXZ = true;
-                    takes[i].keepOriginalPositionY = true;
-                }
-                Debug.Log("[TF3D][MODEL_IMPORT] defaultClipAnimations from FBX: " +
-                    takes.Length + " takes.");
-                return takes;
+                ranges = ReadTakeRanges(importer);
             }
-            Debug.LogWarning("[TF3D][MODEL_IMPORT] defaultClipAnimations is empty; " +
-                "building clipAnimations manually from known FBX take names.");
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[TF3D][MODEL_IMPORT] GetTakeInfos for manual ranges " +
+                    "failed: " + exception.Message);
+            }
+            Debug.Log("[TF3D][MODEL_IMPORT] Building manual clipAnimations for " +
+                ReferenceClipTakeNames.Length + " takes (GetTakeInfos ranges: " +
+                (ranges != null ? ranges.Count.ToString() : "<unavailable>") + ").");
             ModelImporterClipAnimation[] manual =
                 new ModelImporterClipAnimation[ReferenceClipTakeNames.Length];
             for (int i = 0; i < manual.Length; i++)
             {
                 string takeName = ReferenceClipTakeNames[i];
-                manual[i] = new ModelImporterClipAnimation
+                float firstFrame = 0f;
+                float lastFrame;
+                float[] range;
+                if (ranges != null && ranges.TryGetValue(takeName, out range))
+                {
+                    firstFrame = range[0];
+                    lastFrame = range[1];
+                }
+                else if (ReferenceTakeDurationsSeconds.TryGetValue(
+                    takeName, out float seconds))
+                {
+                    lastFrame = seconds * 30f;
+                }
+                else
+                {
+                    lastFrame = 30f;
+                }
+                ModelImporterClipAnimation clip = new ModelImporterClipAnimation
                 {
                     name = takeName,
                     takeName = takeName,
@@ -525,17 +700,64 @@ namespace TacticForge.Unity3D.Editor
                     keepOriginalPositionXZ = true,
                     keepOriginalPositionY = true
                 };
+                TrySetClipFrame(ref clip, "firstFrame", firstFrame);
+                TrySetClipFrame(ref clip, "lastFrame", lastFrame);
+                manual[i] = clip;
+                Debug.Log("[TF3D][MODEL_IMPORT] manual take " + takeName +
+                    ": frames " + firstFrame + ".." + lastFrame +
+                    ", loop=" + clip.loopTime + ".");
             }
             return manual;
         }
 
-        private static void ConfigureReferenceClipAnimations(ModelImporter importer)
+        private static void TrySetClipFrame(
+            ref ModelImporterClipAnimation clip, string propertyName, float value)
         {
-            ModelImporterClipAnimation[] takes = BuildReferenceClipAnimations(importer);
-            importer.clipAnimations = takes;
-            Debug.Log("[TF3D][MODEL_IMPORT] Reference footballer takes configured: " +
-                takes.Length + " (" + string.Join(", ",
-                    System.Array.ConvertAll(takes, take => take.name)) + ").");
+            System.Reflection.PropertyInfo property =
+                typeof(ModelImporterClipAnimation).GetProperty(propertyName);
+            if (property == null)
+            {
+                Debug.LogWarning("[TF3D][MODEL_IMPORT] ModelImporterClipAnimation." +
+                    propertyName + " not found; leaving default frame range.");
+                return;
+            }
+            object boxed = clip;
+            property.SetValue(boxed,
+                System.Convert.ChangeType(value, property.PropertyType), null);
+            clip = (ModelImporterClipAnimation)boxed;
+        }
+
+        // Ensures the locomotion takes loop. Works whether the clips came
+        // from the untouched import or the manual fallback; failures are
+        // logged, not fatal (the runtime also guards loop points).
+        private static void ApplyReferenceLoopSettings()
+        {
+            foreach (AnimationClip clip in AssetDatabase
+                .LoadAllAssetsAtPath(ReferenceModelAssetPath).OfType<AnimationClip>())
+            {
+                if (clip == null ||
+                    clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase) ||
+                    !IsLoopingReferenceTake(clip.name))
+                    continue;
+                try
+                {
+                    AnimationClipSettings settings =
+                        AnimationUtility.GetAnimationClipSettings(clip);
+                    if (!settings.loopTime)
+                    {
+                        settings.loopTime = true;
+                        AnimationUtility.SetAnimationClipSettings(clip, settings);
+                        Debug.Log("[TF3D][MODEL_IMPORT] loopTime enabled on imported " +
+                            "clip " + clip.name + ".");
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[TF3D][MODEL_IMPORT] loopTime on " + clip.name +
+                        " failed: " + exception.Message);
+                }
+            }
+            AssetDatabase.SaveAssets();
         }
 
         private static AnimationClip FindReferenceClip(
