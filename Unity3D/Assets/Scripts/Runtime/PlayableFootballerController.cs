@@ -559,7 +559,20 @@ namespace TacticForge.Unity3D
                 float ballSeparationNow = toBallNow.magnitude;
                 float turnAngleNow = Vector3.SignedAngle(
                     facingDirection, desiredDirection, Vector3.up);
-                if (ballSeparationNow > 1.7f)
+                float ballAheadNow = Vector3.Dot(toBallNow, facingDirection);
+                if (ballAheadNow < 0.15f && ballSeparationNow > 0.55f)
+                {
+                    // Ball at/behind the feet while dribbling: never sprint
+                    // away from it. (Run-through failure measured in CI:
+                    // soft first touch, player accelerates past the ball,
+                    // then must loop back for it - peak separation 17.45 m.)
+                    // Cap pace just above the ball's own until it is back
+                    // in front of the body and can be touched cleanly.
+                    float ballSpeedNow = new Vector2(ballVelocity.x, ballVelocity.z).magnitude;
+                    desiredSpeed = Mathf.Min(desiredSpeed,
+                        Mathf.Max(ballSpeedNow, 1.1f) + 1.1f);
+                }
+                else if (ballSeparationNow > 1.7f)
                 {
                     // The owned ball ran loose (heavy touch, tackle): go back
                     // and collect it instead of sprinting away from it.
@@ -947,7 +960,7 @@ namespace TacticForge.Unity3D
 
             bool dueByDistance = dribbleDistanceSinceTouch >= spacing;
             bool ballClose = ballDistance < 1.5f &&
-                (ballAheadOfBody > -0.35f || ballSeparation < 0.9f);
+                (ballAheadOfBody > -0.35f || ballSeparation < 1.2f);
             if (speed < 0.25f)
             {
                 // Standing with the ball: leave it at the feet. Repeated
