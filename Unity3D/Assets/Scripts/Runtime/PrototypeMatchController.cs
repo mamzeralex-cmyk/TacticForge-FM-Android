@@ -219,11 +219,17 @@ namespace TacticForge.Unity3D
         private const int RiggedPlayerShortsSlot = 2;
         private const int RiggedPlayerHairSlot = 3;
         private const int RiggedPlayerKitSlotCount = 4;
-        // Mobile render budget: only the six footballers closest to the live ball
+        // Mobile render budget: only the four footballers closest to the live ball
         // cast the directional shadow. All other skinned meshes remain fully lit.
         private const int MobilePlayerShadowBudget = 4;
         private const float MobileShadowBudgetInterval = 0.40f;
-        private const float MobileShadowDistance = 65f;
+        // Unity measures shadow distance from the camera. The broadcast camera
+        // sits ~114m from the pitch centre and over 160m from the far corners,
+        // so the previous 65m range contained no visible player at all and
+        // every footballer appeared to float. 180m covers the whole stadium
+        // view; the caster budget above (nearest four to the ball) is what
+        // actually bounds the shadow-render cost, not this distance.
+        private const float MobileShadowDistance = 180f;
         private const float MobileRenderScale = 0.82f;
         private readonly List<PrototypeFootballerAgent> mobileShadowBudgetPlayers =
             new List<PrototypeFootballerAgent>(34);
@@ -381,7 +387,6 @@ namespace TacticForge.Unity3D
         private GUIStyle hudSpeedSelectedButtonStyle;
         private string startupError;
         private float nextPlayerVisibilityCheck;
-        private float nextFarPlayerVisualScaleUpdate;
         private int lastPlayerVisibilityCount = -1;
         private int lastPlayerOverlapPairs = -1;
         private int lastPlayersFullyOnScreen = -1;
@@ -1949,7 +1954,10 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
-            UpdateFarPlayerVisualReadabilityScale();
+            // Player visual scale is fixed at kickoff calibration for the whole
+            // match. Dynamically rescaling distant players (even smoothed ones)
+            // made figures grow/shrink mid-stride and broke foot planting
+            // against physics speed; perspective already shrinks far players.
             using (TF3DPerformanceMonitor.ShadowBudgetMarker.Auto())
                 UpdateMobilePlayerShadowBudget();
 
@@ -3358,9 +3366,11 @@ namespace TacticForge.Unity3D
                     SkinnedMeshRenderer skinnedRenderer = renderer as SkinnedMeshRenderer;
                     if (skinnedRenderer != null)
                     {
-                        // Two influences are sufficient for this broadcast-scale
-                        // model and halve the per-vertex bone transform workload.
-                        skinnedRenderer.quality = SkinQuality.Bone2;
+                        // Keep all four authored influences. Truncating to two
+                        // (Bone2) renormalises weights at the shoulders, hips and
+                        // neck and visibly tears/stretches the mesh when limbs swing;
+                        // the broadcast-size models do not repay that deformation.
+                        skinnedRenderer.quality = SkinQuality.Bone4;
                         skinnedRenderer.updateWhenOffscreen = false;
                     }
                 }
@@ -3463,6 +3473,22 @@ namespace TacticForge.Unity3D
                 new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)).y;
             model.transform.localScale = Vector3.one * scale;
             model.transform.localPosition += Vector3.up * (-bottomOffset * scale);
+
+            // Animated limbs leave the bind-pose bounds (strides, kicks, dives).
+            // With CullUpdateTransforms an unexpanded bounds box culls or pops
+            // players the moment a posed limb leaves the rest-pose box, so each
+            // skinned renderer gets a generous animation-safe bounds volume.
+            for (int i = 0; i < skinned.Length; i++)
+            {
+                Bounds skinnedLocalBounds = skinned[i].localBounds;
+                if (skinnedLocalBounds.size.sqrMagnitude <= 0f)
+                    continue;
+                skinnedLocalBounds.size = new Vector3(
+                    skinnedLocalBounds.size.x * 3f,
+                    skinnedLocalBounds.size.y * 1.3f,
+                    skinnedLocalBounds.size.z * 3f);
+                skinned[i].localBounds = skinnedLocalBounds;
+            }
 
             Transform chestPivot = WrapHumanoidBoneForMotion(torsoBone, "TF Chest Motion Pivot");
             Transform headPivot = WrapHumanoidBoneForMotion(head, "TF Head Motion Pivot");
@@ -5310,13 +5336,14 @@ namespace TacticForge.Unity3D
             directional.renderMode = LightRenderMode.ForcePixel;
             sun.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
 
-            Debug.Log("[TF3D][PERF] Mobile profile: targetFPS=30, playerSkinning=Bone2, " +
+            Debug.Log("[TF3D][PERF] Mobile profile: targetFPS=30, playerSkinning=Bone4, " +
                 "shadowCasters=" + MobilePlayerShadowBudget +
                 ", shadowDistance=" + MobileShadowDistance.ToString("0") + "m.");
 
-            // Long-lens broadcast camera: six nearby player shadows are enough
-            // to ground the action. The previous 265m range rendered shadows for
-            // all 22 high-detail skinned meshes and was a major mobile GPU cost.
+            // Long-lens broadcast camera: four nearby player shadows ground the
+            // action. The caster budget (nearest four to the ball), not the shadow
+            // distance, bounds the cost; 180m simply keeps those casters inside
+            // the shadow camera from ~114m away.
             QualitySettings.shadows = ShadowQuality.HardOnly;
             QualitySettings.shadowResolution = ShadowResolution.Low;
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
@@ -5600,8 +5627,8 @@ namespace TacticForge.Unity3D
                 "#" + referencePlayer.ShirtNumber.ToString("00") +
                 ", calibrated height=" + calibratedPlayerHeightPixels.ToString("F1") +
                 "px, target=" + targetPlayerHeightPixels.ToString("0") +
-                "px. Far-player visual-only compensation is capped at +40%; " +
-                "Rigidbody and CapsuleCollider dimensions remain unchanged.");
+                "px. This uniform scale is fixed for the whole match (no " +
+                "per-player rescaling); Rigidbody and CapsuleCollider dimensions remain unchanged.");
         }
 
         private void UpdateMobilePlayerShadowBudget()
@@ -5679,74 +5706,10 @@ namespace TacticForge.Unity3D
                 if (renderer.shadowCastingMode != desiredMode)
                     renderer.shadowCastingMode = desiredMode;
 
-                // Two-bone deformation stays active on all 22 models. Only
+                // Four-bone deformation stays active on all 22 models. Only
                 // shadows are distance-budgeted; skinning quality is not.
-                if (renderer.quality != SkinQuality.Bone2)
-                    renderer.quality = SkinQuality.Bone2;
-            }
-        }
-
-        private void UpdateFarPlayerVisualReadabilityScale()
-        {
-            if (broadcastCameraComponent == null || sharedPlayerVisualScale <= 0f ||
-                Time.unscaledTime < nextFarPlayerVisualScaleUpdate)
-                return;
-
-            nextFarPlayerVisualScaleUpdate = Time.unscaledTime + 0.10f;
-            float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.054f;
-            UpdateTeamFarPlayerVisualReadabilityScale(homeTeam, targetHeightPixels);
-            UpdateTeamFarPlayerVisualReadabilityScale(awayTeam, targetHeightPixels);
-        }
-
-        private void UpdateTeamFarPlayerVisualReadabilityScale(
-            List<PrototypeFootballerAgent> team, float targetHeightPixels)
-        {
-            if (team == null)
-                return;
-
-            for (int i = 0; i < team.Count; i++)
-            {
-                PrototypeFootballerAgent player = team[i];
-                if (player == null || !player.HasVisualModel)
-                    continue;
-
-                // Freeze screen-space resizing while a foot/body is actively
-                // controlling the live ball. IK contact targets must not drift
-                // because a TV-readability scale changed halfway through a touch.
-                if (player.HasActiveBallContactAnimation)
-                    continue;
-
-                float desiredScale = sharedPlayerVisualScale;
-                Vector3 viewportCenter = broadcastCameraComponent.WorldToViewportPoint(
-                    player.transform.position + Vector3.up);
-                bool relevantOnScreen = viewportCenter.z > broadcastCameraComponent.nearClipPlane &&
-                    viewportCenter.x >= -0.10f && viewportCenter.x <= 1.10f &&
-                    viewportCenter.y >= -0.10f && viewportCenter.y <= 1.10f;
-
-                if (relevantOnScreen)
-                {
-                    float currentVisualScale = Mathf.Max(0.001f, player.VisualScale);
-                    float currentProjectedHeight =
-                        player.GetProjectedHeightPixels(broadcastCameraComponent);
-                    float baselineProjectedHeight = currentProjectedHeight *
-                        sharedPlayerVisualScale / currentVisualScale;
-
-                    if (baselineProjectedHeight > 0.1f &&
-                        baselineProjectedHeight < targetHeightPixels)
-                    {
-                        float compensation = Mathf.Clamp(
-                            targetHeightPixels / baselineProjectedHeight,
-                            1f, 1.40f);
-                        desiredScale = Mathf.Min(
-                            PrototypeFootballerAgent.MaxPlayerVisualScale,
-                            sharedPlayerVisualScale * compensation);
-                    }
-                }
-
-                float smoothedScale = Mathf.Lerp(
-                    player.VisualScale, desiredScale, 0.32f);
-                if (Mathf.Abs(smoothedScale - player.VisualScale) > 0.002f)
-                    player.SetVisualScale(smoothedScale);
+                if (renderer.quality != SkinQuality.Bone4)
+                    renderer.quality = SkinQuality.Bone4;
             }
         }
 

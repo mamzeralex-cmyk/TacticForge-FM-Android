@@ -95,21 +95,14 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "Mathf.Abs(calibratedPlayerHeightPixels - targetPlayerHeightPixels) > 0.75f" in source and
         "player.SetVisualScale(uniformScale);" in source and
         "replacement.SetVisualScale(sharedPlayerVisualScale);" in source and
-        "private void UpdateFarPlayerVisualReadabilityScale()" in source and
-        "private void UpdateTeamFarPlayerVisualReadabilityScale(" in source and
-        "private float nextFarPlayerVisualScaleUpdate;" in source and
-        "Time.unscaledTime < nextFarPlayerVisualScaleUpdate" in source and
-        "float targetHeightPixels = Mathf.Max(1f, Screen.height) * 0.054f;" in source and
-        "targetHeightPixels / baselineProjectedHeight" in source and
-        "1f, 1.40f" in source and
-        "player.SetVisualScale(smoothedScale);" in source and
-        "baselineProjectedHeight < targetHeightPixels" in source and
-        "viewportCenter.x >= -0.10f" in source and
-        "UpdateFarPlayerVisualReadabilityScale();" in source and
+        "UpdateFarPlayerVisualReadabilityScale" not in source and
+        "UpdateTeamFarPlayerVisualReadabilityScale" not in source and
+        "nextFarPlayerVisualScaleUpdate" not in source and
+        "player.SetVisualScale(smoothedScale);" not in source and
         "UpdateScreenSpaceVisualScale" not in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
-        "far-side player visuals receive smooth, bounded screen-space readability compensation while the kickoff calibration remains consistent")
+        "one uniform kickoff-calibrated visual scale stays fixed for the whole match; distant players are never rescaled mid-stride (perspective handles far-side size)")
 crowd_update = source.split("private void UpdateStadiumCrowd()", 1)[1].split(
     "private void BuildDugout(", 1
 )[0]
@@ -1013,7 +1006,7 @@ require("directional.shadows = LightShadows.Hard;" in lighting and
         "QualitySettings.shadowResolution = ShadowResolution.Low;" in lighting and
         "QualitySettings.shadowCascades = 0;" in lighting and
         "MobilePlayerShadowBudget = 4;" in source and
-        "MobileShadowDistance = 65f;" in source and
+        "MobileShadowDistance = 180f;" in source and
         "AmbientMode.Trilight" in lighting,
         "mobile lighting uses one bounded low-resolution shadow map with a four-player dynamic shadow budget and ambient gradient")
 player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
@@ -1026,12 +1019,13 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "shadowCasters != 4" in player_lighting and
         "renderer.shadowCastingMode =" in player_lighting and
         "ShadowCastingMode.Off" in player_lighting and
-        "skinnedRenderer.quality = SkinQuality.Bone2;" in player_lighting and
-        "renderer.quality != SkinQuality.Bone2" in source and
+        "skinnedRenderer.quality = SkinQuality.Bone4;" in player_lighting and
+        "renderer.quality != SkinQuality.Bone4" in source and
+        "SkinQuality.Bone2" not in source and
         "SkinQuality.Bone1" not in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "all Humanoid players use two-bone skinning while the four-player shadow budget remains independent")
+        "all Humanoid players use four-bone skinning while the four-player shadow budget remains independent")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
@@ -2990,9 +2984,8 @@ ball_visual_setup = source.split(
 ball_visual_validation = source.split(
     "private void ValidateBallVisualPhysicsSeparation()", 1
 )[1].split("private void ValidateBallPhysicsConfiguration()", 1)[0]
-far_scale_update = source.split(
-    "private void UpdateTeamFarPlayerVisualReadabilityScale(", 1
-)[1].split("private static void SelectScaleReference(", 1)[0]
+# Far-player dynamic rescaling was removed: visual scale is calibrated once
+# at kickoff and fixed for the whole match (see ApplyUniformPlayerVisualScale).
 require("private const float BallVisualDiameter = 0.275f;" in source and
         "private float ballVisualDiameter = BallVisualDiameter;" in source and
         "ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;" in ball_visual_setup and
@@ -3003,11 +2996,10 @@ require("private const float BallVisualDiameter = 0.275f;" in source and
         "nextBallVisualScaleUpdate" not in source and
         "BallVisualPlayerHeightRatio" not in source,
         "visible football renders 25% larger than the regulation 0.22m physics ball while collider and rolling/flight physics remain unchanged")
-require("player.HasActiveBallContactAnimation" in far_scale_update and
-        "public bool HasActiveBallContactAnimation" in agent_source and
+require("public bool HasActiveBallContactAnimation" in agent_source and
         "public bool IsFirstTouchAnimationActive" in agent_source and
         "if (carrier.IsFirstTouchAnimationActive)" in dribble_controller,
-        "player display compensation pauses during live ball-contact poses so foot IK targets stay stable")
+        "ball-contact poses expose stable IK state; no display rescaling disturbs foot targets mid-touch")
 require("maximumControlDistance = Mathf.Lerp(1.43f, 1.22f, tightControl)" in dribble_controller and
         "DribbleControlGraceSeconds" in source and
         "dribbleControlLostAt" in dribble_controller and
