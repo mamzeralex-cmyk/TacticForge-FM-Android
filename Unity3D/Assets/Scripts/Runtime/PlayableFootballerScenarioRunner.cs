@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using UnityEngine;
 
 namespace TacticForge.Unity3D
@@ -220,7 +221,7 @@ namespace TacticForge.Unity3D
                 RenderTexture.active = frameRenderTexture;
                 frameTexture.ReadPixels(new Rect(0, 0, FrameWidth, FrameHeight), 0, 0);
                 frameTexture.Apply();
-                File.WriteAllBytes(Path.Combine(directory, fileName), ImageConversion.EncodeToPNG(frameTexture));
+                File.WriteAllBytes(Path.Combine(directory, fileName), EncodePng(frameTexture));
             }
             catch (Exception exception)
             {
@@ -231,6 +232,102 @@ namespace TacticForge.Unity3D
                 TestCamera.targetTexture = previousTarget;
                 RenderTexture.active = previous;
             }
+        }
+
+
+        // Manual PNG encoder (Unity 6 removed Texture2D.EncodeToPNG and this
+        // project targets a build without ImageConversion available).
+        private static byte[] EncodePng(Texture2D texture)
+        {
+            int width = texture.width;
+            int height = texture.height;
+            Color32[] pixels = texture.GetPixels32();
+            byte[] raw = new byte[(width * 4 + 1) * height];
+            int p = 0;
+            for (int y = height - 1; y >= 0; y--)
+            {
+                raw[p++] = 0;
+                int rowStart = y * width;
+                for (int x = 0; x < width; x++)
+                {
+                    Color32 c = pixels[rowStart + x];
+                    raw[p++] = c.r;
+                    raw[p++] = c.g;
+                    raw[p++] = c.b;
+                    raw[p++] = c.a;
+                }
+            }
+            byte[] compressed;
+            using (MemoryStream ms = new MemoryStream())
+            {
+                ms.WriteByte(0x78);
+                ms.WriteByte(0x9C);
+                using (DeflateStream deflate = new DeflateStream(ms, CompressionMode.Compress, true))
+                {
+                    deflate.Write(raw, 0, raw.Length);
+                }
+                uint sumA = 1;
+                uint sumB = 0;
+                for (int i = 0; i < raw.Length; i++)
+                {
+                    sumA = (sumA + raw[i]) % 65521;
+                    sumB = (sumB + sumA) % 65521;
+                }
+                uint adler = (sumB << 16) | sumA;
+                ms.WriteByte((byte)(adler >> 24));
+                ms.WriteByte((byte)(adler >> 16));
+                ms.WriteByte((byte)(adler >> 8));
+                ms.WriteByte((byte)adler);
+                compressed = ms.ToArray();
+            }
+            using (MemoryStream png = new MemoryStream())
+            {
+                png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, 0, 8);
+                byte[] ihdr = new byte[13];
+                WriteBe32(ihdr, 0, (uint)width);
+                WriteBe32(ihdr, 4, (uint)height);
+                ihdr[8] = 8;  // bit depth
+                ihdr[9] = 6;  // RGBA
+                WritePngChunk(png, "IHDR", ihdr);
+                WritePngChunk(png, "IDAT", compressed);
+                WritePngChunk(png, "IEND", new byte[0]);
+                return png.ToArray();
+            }
+        }
+
+        private static void WriteBe32(byte[] data, int offset, uint value)
+        {
+            data[offset] = (byte)(value >> 24);
+            data[offset + 1] = (byte)(value >> 16);
+            data[offset + 2] = (byte)(value >> 8);
+            data[offset + 3] = (byte)value;
+        }
+
+        private static void WritePngChunk(Stream stream, string type, byte[] data)
+        {
+            byte[] length = new byte[4];
+            WriteBe32(length, 0, (uint)data.Length);
+            stream.Write(length, 0, 4);
+            uint crc = 0xFFFFFFFF;
+            for (int i = 0; i < type.Length; i++)
+            {
+                stream.WriteByte((byte)type[i]);
+                crc = Crc32Update(crc, (byte)type[i]);
+            }
+            stream.Write(data, 0, data.Length);
+            for (int i = 0; i < data.Length; i++) crc = Crc32Update(crc, data[i]);
+            crc ^= 0xFFFFFFFF;
+            byte[] crcBytes = new byte[4];
+            WriteBe32(crcBytes, 0, crc);
+            stream.Write(crcBytes, 0, 4);
+        }
+
+        private static uint Crc32Update(uint crc, byte value)
+        {
+            crc ^= value;
+            for (int i = 0; i < 8; i++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+            return crc;
         }
 
         // ------------------------------------------------------------------
