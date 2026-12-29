@@ -135,7 +135,9 @@ namespace TacticForge.Unity3D.Editor
                 AnimationUtility.GetAnimationClipSettings(editable);
             settings.loopTime = true;
             settings.loopBlend = true;
-            settings.loopPose = true;
+            settings.loopBlendOrientation = true;
+            settings.loopBlendPositionXZ = true;
+            settings.loopBlendPositionY = true;
             AnimationUtility.SetAnimationClipSettings(editable, settings);
 
             editable.AddEvent(new AnimationEvent
