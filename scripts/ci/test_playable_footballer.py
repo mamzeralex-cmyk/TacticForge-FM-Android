@@ -98,8 +98,11 @@ check("match agent feeds directional blend",
       "MoveXParameter" in match_controller and "hasDirectionalBlend" in match_controller)
 
 workflow = read(".github/workflows/build-unity3d-apk.yml")
-check("CI playable-test job wired",
-      "playable-test:" in workflow and "RunPlayableScenarioTests" in workflow)
+check("CI playable check wired in the single build job (no separate APK builds)",
+      "RunPlayableScenarioTests" in workflow
+      and "RenderDemoStills" in workflow
+      and workflow.count("androidExportType") == 1
+      and workflow.count("UnityPrototypeBuilder.BuildAndroid") == 1)
 check("CI validates playable systems", "test_playable_footballer.py" in workflow)
 
 analysis = ROOT / "diagnostics/footballer-reference/animation-library-analysis.csv"
