@@ -80,16 +80,19 @@ before the one APK step).
 
 Training now uses a real motion-capture run instead of the KayKit
 in-place clips: CMU subject 09 trial 01 (straight run), trimmed to one
-stride (absolute frames 35..120, 86 frames @120 Hz), imported as a
-Humanoid root-motion clip (`Assets/Art/CmuRun/`, license/citation in
-`SOURCE.txt`, regeneration via `scripts/mocap/prepare_cmu_run.py`).
+stride (absolute frames 35..120, 86 frames @120 Hz; BVH in
+`scripts/mocap/`, converted to FBX with Blender since Unity has no
+BVH importer, imported as a Humanoid root-motion clip from
+`Assets/Art/CmuRun/CmuRunStraight.fbx`; license/citation in
+`SOURCE.txt`, regeneration via `scripts/mocap/prepare_cmu_run.py` +
+`scripts/mocap/bvh_to_fbx.py`).
 Measured on the segment: native speed 3.606 m/s, root travel 2.554 m,
 lateral range 0.016 m, torso lean mean/max 13.6/16.8 deg, stance slide
 mean 0.34 m/s.
 
 How it runs:
 
-- `CmuRunClipBuilder` (editor) imports the BVH (nothing baked into the
+- `CmuRunClipBuilder` (editor) imports the FBX (nothing baked into the
   pose) and burns foot-touchdown Animation Events into an editable
   clip copy: Right at 8/120 s, Left at 51/120 s (FK height/speed
   series), calling `CmuRunMotionDriver.OnCmuStepContact` on the

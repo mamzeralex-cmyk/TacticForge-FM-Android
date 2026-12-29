@@ -1,4 +1,4 @@
-CmuRunStraight.bvh — straight-run motion capture segment
+CmuRunStraight.fbx — straight-run motion capture segment
 ==========================================================
 
 Source data
@@ -8,11 +8,14 @@ subject 09, trial 01 ("run"), BVH conversion by B. Hahne (cgspeed,
 CMU BVH conversion v1.1), as mirrored at
 https://github.com/una-dinosauria/cmu-mocap (data/009/09_01.bvh).
 
-This file is absolute frames 35..120 of that trial (86 frames at
-120 Hz, one full stride), finger/thumb leaf joints pruned, units
-converted to centimetres. Regenerate with
-scripts/mocap/prepare_cmu_run.py. Segment analysis (speed, torso
-lean, stance slide, foot-contact frames) is in analysis.json.
+The segment BVH (scripts/mocap/CmuRunStraight.bvh) is absolute
+frames 35..120 of that trial (86 frames at 120 Hz, one full stride),
+finger/thumb leaf joints pruned, units converted to centimetres.
+Regenerate with scripts/mocap/prepare_cmu_run.py. Unity does not
+import BVH, so CmuRunStraight.fbx next to this file is the same
+segment converted with Blender (scripts/mocap/bvh_to_fbx.py).
+Segment analysis (speed, torso lean, stance slide, foot-contact
+frames) is in analysis.json.
 
 License / usage rights
 ----------------------

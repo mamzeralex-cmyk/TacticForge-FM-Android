@@ -27,7 +27,8 @@ dropping below ~0.8 m/s (right: abs 43, h=0.064 m, v=0.57 m/s;
 left: abs 86, h=0.056 m, v=0.63 m/s).
 
 Usage: prepare_cmu_run.py <path-to-09_01.bvh> [out-dir]
-Default out-dir: Unity3D/Assets/Art/CmuRun (relative to repo root).
+Default out-dir: scripts/mocap (next to this script). BVH -> FBX
+for Unity is a separate step: scripts/mocap/bvh_to_fbx.py.
 """
 import json
 import math
@@ -134,7 +135,7 @@ def fk(joints, vals):
 def main():
     src = Path(sys.argv[1])
     outdir = Path(sys.argv[2]) if len(sys.argv) > 2 else \
-        Path(__file__).resolve().parents[2] / "Unity3D/Assets/Art/CmuRun"
+        Path(__file__).resolve().parent
     outdir.mkdir(parents=True, exist_ok=True)
     joints, root, frames = parse_bvh(src.read_text())
     by_name = {j["name"]: j for j in joints}

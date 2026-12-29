@@ -8,22 +8,25 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports the CMU mocap straight-run segment
-    /// (Assets/Art/CmuRun/CmuRunStraight.bvh, see SOURCE.txt next to it)
-    /// as a Humanoid root-motion clip and returns an editable copy with
-    /// foot-touchdown Animation Events burned in:
+    /// Prepares the CMU mocap straight-run clip for training mode.
+    /// Unity does not import BVH, so the segment ships as FBX
+    /// (Assets/Art/CmuRun/CmuRunStraight.fbx, converted from the BVH in
+    /// scripts/mocap/ by scripts/mocap/bvh_to_fbx.py; license/citation
+    /// in Assets/Art/CmuRun/SOURCE.txt).
+    ///
+    /// The FBX is imported as Humanoid (Create From This Model) with
+    /// root motion kept (keepOriginal* = false: nothing baked into the
+    /// pose), then duplicated to an editable .anim with foot-touchdown
+    /// Animation Events burned in:
     ///   Right touchdown at 8/120 s, Left touchdown at 51/120 s
     /// (segment frames; analysis.json). Events call
     /// CmuRunMotionDriver.OnCmuStepContact on the Animator GameObject.
-    ///
-    /// Root motion is kept (keepOriginal* = false: nothing baked into the
-    /// pose) so PlayableFootballerController can translate the player by
-    /// the clip's own deltaPosition. The BVH is stored in centimetres
-    /// (see scripts/mocap/prepare_cmu_run.py).
+    /// PlayableFootballerController translates the player root by the
+    /// clip's deltaPosition.
     /// </summary>
     public static class CmuRunClipBuilder
     {
-        internal const string BvhPath = "Assets/Art/CmuRun/CmuRunStraight.bvh";
+        internal const string FbxPath = "Assets/Art/CmuRun/CmuRunStraight.fbx";
         internal const string EditableClipPath =
             "Assets/Art/CmuRun/CmuRunStraight.anim";
 
@@ -31,33 +34,35 @@ namespace TacticForge.Unity3D.Editor
         // right foot plants at segment frame 8, left at frame 51.
         internal const float RightContactTime = 8f / 120f;
         internal const float LeftContactTime = 51f / 120f;
-        internal const float FramesPerSecond = 120f;
         internal const int SegmentFrameCount = 86;
 
         public static AnimationClip PrepareCmuRunClip()
         {
-            if (!File.Exists(BvhPath))
+            if (!File.Exists(FbxPath))
                 throw new FileNotFoundException(
-                    "CMU run BVH missing (see Assets/Art/CmuRun/SOURCE.txt).",
-                    BvhPath);
+                    "CMU run FBX missing (regenerate from the BVH with " +
+                    "scripts/mocap/bvh_to_fbx.py; see SOURCE.txt).",
+                    FbxPath);
 
+            AssetDatabase.ImportAsset(FbxPath, ImportAssetOptions.ForceUpdate);
             ModelImporter importer =
-                AssetImporter.GetAtPath(BvhPath) as ModelImporter;
+                AssetImporter.GetAtPath(FbxPath) as ModelImporter;
             if (importer == null)
                 throw new InvalidOperationException(
-                    "Unity did not recognize the CMU BVH as a ModelImporter: " +
-                    BvhPath);
+                    "Unity did not recognize the CMU FBX as a ModelImporter: " +
+                    FbxPath);
 
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.optimizeGameObjects = false;
             importer.importAnimation = true;
+            importer.importBlendShapes = false;
             importer.importCameras = false;
             importer.importLights = false;
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
 
             // Prefer the importer's own take list so frame ranges stay
-            // exactly as parsed; only the loop/root-motion flags change.
+            // exactly as exported; only loop/root-motion flags change.
             bool configuredFromDefaults = false;
             try
             {
@@ -74,7 +79,7 @@ namespace TacticForge.Unity3D.Editor
                     }
                     importer.clipAnimations = defaults;
                     configuredFromDefaults = true;
-                    Debug.Log("[TF_CMU_RUN] BVH takes from defaults: " +
+                    Debug.Log("[TF_CMU_RUN] FBX takes from defaults: " +
                         string.Join(", ", defaults.Select(t => t.name).ToArray()));
                 }
             }
@@ -102,17 +107,17 @@ namespace TacticForge.Unity3D.Editor
             }
             if (sourceClip == null)
                 throw new InvalidOperationException(
-                    "CMU BVH produced no AnimationClip after import; see " +
+                    "CMU FBX produced no AnimationClip after import; see " +
                     "[TF_CMU_RUN] diagnostics above.");
 
-            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(BvhPath)
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(FbxPath)
                 .OfType<Avatar>()
                 .FirstOrDefault(candidate =>
                     candidate != null && candidate.isValid && candidate.isHuman);
             if (avatar == null)
                 throw new InvalidOperationException(
                     "Unity could not create a valid Humanoid Avatar from the " +
-                    "CMU BVH (bone auto-mapping failed).");
+                    "CMU FBX (bone auto-mapping failed).");
 
             Debug.Log("[TF_CMU_RUN] imported clip=" + sourceClip.name +
                 " length=" + sourceClip.length.ToString("0.000") +
@@ -163,7 +168,7 @@ namespace TacticForge.Unity3D.Editor
 
         private static AnimationClip FindImportedClip()
         {
-            return AssetDatabase.LoadAllAssetsAtPath(BvhPath)
+            return AssetDatabase.LoadAllAssetsAtPath(FbxPath)
                 .OfType<AnimationClip>()
                 .FirstOrDefault(clip => clip != null &&
                     !clip.name.StartsWith("__preview__",

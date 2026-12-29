@@ -187,7 +187,7 @@ for token in ["OnAnimatorMove", "OnCmuStepContact", "GetComponent<Animator>()"]:
 
 clip_builder = read("Unity3D/Assets/Editor/CmuRunClipBuilder.cs")
 for token in [
-    "CmuRunStraight.bvh",
+    "CmuRunStraight.fbx",
     "RightContactTime = 8f / 120f",
     "LeftContactTime = 51f / 120f",
     "OnCmuStepContact",
@@ -197,12 +197,19 @@ for token in [
 ]:
     check(f"CMU clip builder implements {token}", token in clip_builder)
 
-bvh_path = ROOT / "Unity3D/Assets/Art/CmuRun/CmuRunStraight.bvh"
-check("CMU BVH segment present", bvh_path.exists(), str(bvh_path))
+fbx_path = ROOT / "Unity3D/Assets/Art/CmuRun/CmuRunStraight.fbx"
+check("CMU FBX segment present (Unity has no BVH importer)",
+      fbx_path.exists() and fbx_path.stat().st_size > 10000, str(fbx_path))
+bvh_path = ROOT / "scripts/mocap/CmuRunStraight.bvh"
+check("CMU BVH provenance segment present outside Assets",
+      bvh_path.exists(), str(bvh_path))
 if bvh_path.exists():
     bvh = bvh_path.read_text(encoding="utf-8", errors="ignore")
     check("CMU BVH is the 86-frame straight segment",
           "Frames: 86" in bvh and "ROOT Hips" in bvh and "LeftUpLeg" in bvh)
+converter = read("scripts/mocap/bvh_to_fbx.py")
+check("BVH->FBX conversion script recorded",
+      "import_anim.bvh" in converter and "export_scene.fbx" in converter)
 source_txt = read("Unity3D/Assets/Art/CmuRun/SOURCE.txt")
 check("CMU license/citation recorded",
       "mocap.cs.cmu.edu" in source_txt and "NSF EIA-0196217" in source_txt)
