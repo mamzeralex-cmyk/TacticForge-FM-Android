@@ -609,8 +609,8 @@ namespace TacticForge.Unity3D.Editor
                 Vector3 displacement = Horizontal(frames[n - 1].hips - frames[0].hips);
                 if (displacement.magnitude > 0.05f)
                 {
-                    Vector3 averageForward = AverageForward(frames);
-                    if (Vector3.Dot(displacement, averageForward) < 0f)
+                    Vector3 fallbackForward = AverageForward(frames);
+                    if (Vector3.Dot(displacement, fallbackForward) < 0f)
                         flipForward = true;
                 }
             }
