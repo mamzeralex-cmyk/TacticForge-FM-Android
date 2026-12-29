@@ -99,6 +99,7 @@ require("private void ApplyUniformPlayerVisualScale()" in source and
         "UpdateTeamFarPlayerVisualReadabilityScale" not in source and
         "nextFarPlayerVisualScaleUpdate" not in source and
         "player.SetVisualScale(smoothedScale);" not in source and
+        source.count("SetVisualScale(") == 3 and
         "UpdateScreenSpaceVisualScale" not in source and
         "nextVisualScaleUpdate" not in source and
         "private Camera playerCamera;" not in source,
@@ -1001,12 +1002,29 @@ require("pitchRenderer.sharedMaterial.shader.name != \"TacticForge/Grass\"" in p
 lighting = source.split("private void BuildLighting()", 1)[1].split(
     "private void BuildBroadcastCamera()", 1
 )[0]
+
+def _const_float(name: str) -> float:
+    match = re.search(rf"{name} = ([0-9.]+)f;", source)
+    assert match, name
+    return float(match.group(1))
+
+# Behavioural shadow-range check: Unity measures shadow distance from the
+# camera, so the range must reach the far pitch corner from the broadcast
+# camera base (110, 28.2) while staying bounded (shadow texel size). The old
+# 65m range reached no visible player at all.
+_cam_x = _const_float("BroadcastCameraBaseX")
+_cam_y = _const_float("BroadcastCameraBaseY")
+_half_w = _const_float("PlayerTargetHalfWidth")
+_goal_z = _const_float("GoalLineZ")
+_shadow_dist = _const_float("MobileShadowDistance")
+_farthest_corner_m = math.sqrt((_cam_x + _half_w) ** 2 + _cam_y ** 2 + _goal_z ** 2)
 require("directional.shadows = LightShadows.Hard;" in lighting and
         "QualitySettings.shadowDistance = MobileShadowDistance;" in lighting and
+        source.count("QualitySettings.shadowDistance =") == 1 and
         "QualitySettings.shadowResolution = ShadowResolution.Low;" in lighting and
         "QualitySettings.shadowCascades = 0;" in lighting and
         "MobilePlayerShadowBudget = 4;" in source and
-        "MobileShadowDistance = 180f;" in source and
+        _farthest_corner_m <= _shadow_dist <= _farthest_corner_m * 1.6 and
         "AmbientMode.Trilight" in lighting,
         "mobile lighting uses one bounded low-resolution shadow map with a four-player dynamic shadow budget and ambient gradient")
 player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
@@ -1026,6 +1044,12 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
         "all Humanoid players use four-bone skinning while the four-player shadow budget remains independent")
+require(source.index("ApplyRiggedFootballerKitTint(") <
+        source.index("skinned[i].localBounds = skinnedLocalBounds;") and
+        source.count("skinned[i].localBounds = skinnedLocalBounds;") == 1 and
+        "skinnedLocalBounds.size.x * 3f" in source and
+        "skinnedLocalBounds.size.y * 1.3f" in source,
+        "animation-safe skinned bounds are applied once, after kit-tint mesh replacement, and never overwritten later in assembly")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,

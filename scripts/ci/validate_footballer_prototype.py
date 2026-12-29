@@ -101,7 +101,8 @@ require("Application.targetFrameRate = 30;" in source and
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 180f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
-        "renderer.shadowCastingMode = desiredMode;" in source,
+        "renderer.shadowCastingMode = desiredMode;" in source and
+        source.count("QualitySettings.shadowDistance =") == 1,
         "only the four active players nearest the ball cast shadows; the 180m range covers the ~114m broadcast-camera distance (65m contained no visible player)")
 require("skinned[i].localBounds = skinnedLocalBounds;" in source and
         "skinnedLocalBounds.size.x * 3f" in source and
@@ -126,6 +127,9 @@ require("GetComponentsInChildren<SkinnedMeshRenderer>" in importer and
         "uniqueBones.Count < 15" in importer and
         "PrefabUtility.SaveAsPrefabAsset" in importer,
         "Unity editor validates skinning and saves the runtime Resources prefab")
+require("boneWeights" in importer and "verticesWithOverTwoInfluences" in importer and
+        "skinInfluenceMax" in importer,
+        "editor import measures authored skin influences on the real FBX so runtime Bone4 effectiveness is verified, not assumed")
 require("FootballerPrototypeAssetImporter.Prepare();" in builder,
         "Android build prepares the imported humanoid prefab before scene generation")
 require("download_footballer_prototype.sh" in workflow and

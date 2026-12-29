@@ -111,6 +111,9 @@ namespace TacticForge.Unity3D.Editor
 
                 HashSet<Transform> uniqueBones = new HashSet<Transform>();
                 int vertexCount = 0;
+                int skinInfluenceMax = 0;
+                int verticesWithOverTwoInfluences = 0;
+                int skinInfluenceVertexTotal = 0;
                 for (int rendererIndex = 0; rendererIndex < skinned.Length; rendererIndex++)
                 {
                     SkinnedMeshRenderer renderer = skinned[rendererIndex];
@@ -122,6 +125,24 @@ namespace TacticForge.Unity3D.Editor
                             "Imported skinned mesh is not CPU-readable; enable ModelImporter Read/Write: " +
                             renderer.name);
                     vertexCount += renderer.sharedMesh.vertexCount;
+                    // Measure how many bone influences the imported mesh really
+                    // carries per vertex. Runtime SkinQuality.Bone4 can only use
+                    // influences present here; Bone2 truncation is only harmless
+                    // if this asset is authored with at most two per vertex.
+                    BoneWeight[] boneWeights = renderer.sharedMesh.boneWeights;
+                    for (int vertexIndex = 0; vertexIndex < boneWeights.Length; vertexIndex++)
+                    {
+                        int influences = 0;
+                        if (boneWeights[vertexIndex].weight0 > 0.001f) influences++;
+                        if (boneWeights[vertexIndex].weight1 > 0.001f) influences++;
+                        if (boneWeights[vertexIndex].weight2 > 0.001f) influences++;
+                        if (boneWeights[vertexIndex].weight3 > 0.001f) influences++;
+                        if (influences > skinInfluenceMax)
+                            skinInfluenceMax = influences;
+                        if (influences > 2)
+                            verticesWithOverTwoInfluences++;
+                    }
+                    skinInfluenceVertexTotal += boneWeights.Length;
                     if (renderer.bones != null)
                     {
                         for (int boneIndex = 0; boneIndex < renderer.bones.Length; boneIndex++)
@@ -139,6 +160,14 @@ namespace TacticForge.Unity3D.Editor
                         "; materials=" + materialNames +
                         "; vertices=" + renderer.sharedMesh.vertexCount);
                 }
+
+                Debug.Log("[TF3D][MODEL_IMPORT] Skin influences: max=" + skinInfluenceMax +
+                    ", verticesWithMoreThanTwo=" + verticesWithOverTwoInfluences +
+                    "/" + skinInfluenceVertexTotal + ".");
+                if (skinInfluenceMax <= 2)
+                    Debug.LogWarning("[TF3D][MODEL_IMPORT] Footballer mesh carries at most two " +
+                        "influences per vertex; runtime Bone4 will have no deformation effect " +
+                        "on this asset (kept for correctness if the source asset is replaced).");
 
                 if (vertexCount < 5000 || uniqueBones.Count < 15)
                     throw new InvalidOperationException(

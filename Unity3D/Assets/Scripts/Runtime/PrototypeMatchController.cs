@@ -1251,8 +1251,9 @@ namespace TacticForge.Unity3D
                 // request when rendering the full 22-player broadcast match.
                 Application.targetFrameRate = 30;
                 QualitySettings.vSyncCount = 0;
-                QualitySettings.shadowDistance = 24f;
-                QualitySettings.shadows = ShadowQuality.Disable;
+                // Shadow profile is applied once, authoritatively, in
+                // BuildLighting() later in this Start sequence. Do not preset
+                // shadowDistance/shadows here or the two settings can drift apart.
                 Physics.gravity = new Vector3(0f, -9.81f, 0f);
                 // Simple capsule-to-capsule player contacts do not need the ball's
                 // high solver budget. The ball remains explicitly calibrated at 10/4.
@@ -3474,21 +3475,6 @@ namespace TacticForge.Unity3D
             model.transform.localScale = Vector3.one * scale;
             model.transform.localPosition += Vector3.up * (-bottomOffset * scale);
 
-            // Animated limbs leave the bind-pose bounds (strides, kicks, dives).
-            // With CullUpdateTransforms an unexpanded bounds box culls or pops
-            // players the moment a posed limb leaves the rest-pose box, so each
-            // skinned renderer gets a generous animation-safe bounds volume.
-            for (int i = 0; i < skinned.Length; i++)
-            {
-                Bounds skinnedLocalBounds = skinned[i].localBounds;
-                if (skinnedLocalBounds.size.sqrMagnitude <= 0f)
-                    continue;
-                skinnedLocalBounds.size = new Vector3(
-                    skinnedLocalBounds.size.x * 3f,
-                    skinnedLocalBounds.size.y * 1.3f,
-                    skinnedLocalBounds.size.z * 3f);
-                skinned[i].localBounds = skinnedLocalBounds;
-            }
 
             Transform chestPivot = WrapHumanoidBoneForMotion(torsoBone, "TF Chest Motion Pivot");
             Transform headPivot = WrapHumanoidBoneForMotion(head, "TF Head Motion Pivot");
@@ -3533,6 +3519,26 @@ namespace TacticForge.Unity3D
                 kitDetailPivot,
                 isHome ? homeMaterial : awayMaterial,
                 isHome, shirtNumber, numberMaterial);
+
+            // Animation-safe culling bounds, applied LAST in rig assembly:
+            // after kit tint replaced each renderer's sharedMesh with its
+            // segmented copy, so no later assignment can overwrite them.
+            // localBounds is renderer-local space; enlarging the size around
+            // the existing centre keeps grounding untouched (culling only).
+            // Animated limbs leave the bind-pose box (strides, kicks, dives);
+            // with CullUpdateTransforms an unexpanded box culls/pops players
+            // the moment a posed limb leaves the rest pose.
+            for (int i = 0; i < skinned.Length; i++)
+            {
+                Bounds skinnedLocalBounds = skinned[i].localBounds;
+                if (skinnedLocalBounds.size.sqrMagnitude <= 0f)
+                    continue;
+                skinnedLocalBounds.size = new Vector3(
+                    skinnedLocalBounds.size.x * 3f,
+                    skinnedLocalBounds.size.y * 1.3f,
+                    skinnedLocalBounds.size.z * 3f);
+                skinned[i].localBounds = skinnedLocalBounds;
+            }
 
             agent.ConfigureHybridLocomotion(animator);
 
@@ -5349,6 +5355,9 @@ namespace TacticForge.Unity3D
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
             QualitySettings.shadowCascades = 0;
             QualitySettings.shadowDistance = MobileShadowDistance;
+            Debug.Log("[TF3D][LIGHTING] Effective shadows=" + QualitySettings.shadows +
+                ", shadowDistance=" + QualitySettings.shadowDistance.ToString("0") +
+                "m, casters=nearest " + MobilePlayerShadowBudget + " to ball.");
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.53f, 0.61f, 0.72f);
