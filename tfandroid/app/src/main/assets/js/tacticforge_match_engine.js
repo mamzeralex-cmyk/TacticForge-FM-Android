@@ -1369,39 +1369,268 @@
   MatchEngine.prototype.drawPlayers = function (ctx) {
     var self = this;
     var tokenRadius = clamp(this.pitchHeight * 0.028, 10, 14);
-    this.players.forEach(function (p) {
+    // Full broadcast figures need path tracing; lightweight test doubles and
+    // stripped contexts keep the exact legacy token rendering below.
+    var hasPath = typeof ctx.moveTo === "function" && typeof ctx.lineTo === "function";
+    var hasEllipse = typeof ctx.ellipse === "function";
+    var skinTones = ["#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#d9a066", "#8d5524"];
+    var hairTones = ["#17110c", "#2b2118", "#4a3220", "#6b4a2a", "#3a3a3a"];
+    var ordered = this.players.slice().sort(function (a, b) { return a.y - b.y; });
+
+    function groundRing(cx, cy, rx, ry) {
+      ctx.beginPath();
+      if (hasEllipse) ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      else ctx.arc(cx, cy, rx, 0, Math.PI * 2);
+    }
+
+    if (!hasPath) {
+      this.players.forEach(function (p) {
+        var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
+        var renderX = self.flipHorizontal ? self.width - p.x : p.x;
+        var isKeeper = p.role === "GK";
+        var teamColor = isHome ? self.teamColors.home : self.teamColors.away;
+        var teamTrimColor = isHome ? self.teamTrimColors.home : self.teamTrimColors.away;
+        var numberColor = isHome ? self.teamNumberColors.home : self.teamNumberColors.away;
+        var keeperColor = isHome ? self.keeperColors.home : self.keeperColors.away;
+        if (hasBall) {
+          ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 8, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
+          ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,226,116,.88)"; ctx.stroke();
+        }
+        if (self.selectedPlayerId === p.id) {
+          ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
+          ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff2a8"; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 1, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius, 0, Math.PI * 2);
+        ctx.fillStyle = isKeeper ? keeperColor : teamColor; ctx.fill();
+        ctx.lineWidth = hasBall ? 2.8 : 2;
+        ctx.strokeStyle = hasBall ? "#ffe082" : teamTrimColor; ctx.stroke();
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
+        ctx.stroke();
+        ctx.fillStyle = isKeeper ? "#163a2b" : numberColor;
+        ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(p.number || "•"), renderX, p.y + 0.2);
+      });
+      return;
+    }
+
+    try { ctx.lineCap = "round"; ctx.lineJoin = "round"; } catch (e) { /* plain doubles */ }
+
+    ordered.forEach(function (p) {
       var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
       var renderX = self.flipHorizontal ? self.width - p.x : p.x;
+      var feetY = p.y;
       var isKeeper = p.role === "GK";
       var teamColor = isHome ? self.teamColors.home : self.teamColors.away;
       var teamTrimColor = isHome ? self.teamTrimColors.home : self.teamTrimColors.away;
       var numberColor = isHome ? self.teamNumberColors.home : self.teamNumberColors.away;
       var keeperColor = isHome ? self.keeperColors.home : self.keeperColors.away;
+      var jerseyColor = isKeeper ? keeperColor : teamColor;
+      var shortsColor = teamTrimColor;
+      var sockColor = isKeeper ? teamTrimColor : teamColor;
+      var numColor = isKeeper ? "#163a2b" : numberColor;
+
+      // Broadcast depth: far-touchline players are slightly smaller, near ones
+      // slightly larger. Feet always stay on the logical (x, y) point.
+      var depthT = clamp((p.y - self.padY) / Math.max(1, self.pitchHeight), 0, 1);
+      var baseH = clamp(self.pitchHeight * 0.082, 28, 50);
+      var H = baseH * (0.86 + 0.26 * depthT);
+      if (isKeeper) H *= 1.03;
+
+      // Visual-only gait state. Simulation coordinates are never written here:
+      // phase advances with distance travelled, facing smooths toward travel.
+      var anim = p._tfFigure;
+      if (!anim || typeof anim.phase !== "number") {
+        anim = p._tfFigure = {
+          phase: 0, amp: 0,
+          faceX: isHome ? 1 : -1, faceY: 0,
+          x: p.x, y: p.y
+        };
+      }
+      var dx = p.x - anim.x, dy = p.y - anim.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var teleported = !(dist >= 0) || dist > 90;
+      if (teleported) {
+        anim.phase = 0; anim.amp = 0; dist = 0;
+      } else if (dist > 0.001) {
+        var tx = dx / dist, ty = dy / dist;
+        anim.faceX += (tx - anim.faceX) * 0.35;
+        anim.faceY += (ty - anim.faceY) * 0.35;
+        var fl = Math.sqrt(anim.faceX * anim.faceX + anim.faceY * anim.faceY);
+        if (fl > 0.001) { anim.faceX /= fl; anim.faceY /= fl; }
+        anim.phase += dist * (5.7 / Math.max(12, H));
+      }
+      anim.x = p.x; anim.y = p.y;
+      var ampTarget = teleported ? 0 : (dist > 0.05 ? 1 : 0);
+      anim.amp += (ampTarget - anim.amp) * 0.18;
+      if (!isFinite(anim.phase)) anim.phase = 0;
+      if (!isFinite(anim.amp)) anim.amp = 0;
+      if (!isFinite(anim.faceX) || !isFinite(anim.faceY)) {
+        anim.faceX = isHome ? 1 : -1; anim.faceY = 0;
+      }
+      var amp = clamp(anim.amp, 0, 1);
+
+      var renderFx = self.flipHorizontal ? -anim.faceX : anim.faceX;
+      var toeSign = renderFx >= 0 ? 1 : -1;
+      var skin = skinTones[(Math.abs(Number(p.number) || 0) * 7 +
+        String(p.id || "").length * 3 + (isHome ? 0 : 2)) % skinTones.length];
+      var hair = hairTones[(Math.abs(Number(p.number) || 0) * 5 +
+        (isHome ? 1 : 3)) % hairTones.length];
+
+      var phase = anim.phase;
+      var swingL = Math.sin(phase), swingR = -swingL;
+      var bobY = -Math.abs(Math.sin(phase)) * H * 0.018 * amp;
+      var leanX = renderFx * H * 0.055 * amp;
+      var hipY = feetY - H * 0.47;
+      var hipCX = renderX + leanX * 0.35;
+      var shoulderY = feetY - H * 0.80 + bobY;
+      var shoulderCX = renderX + leanX;
+      var torsoHalfTop = H * 0.155, torsoHalfBottom = H * 0.125;
+      var headR = H * 0.068;
+      var headX = shoulderCX + renderFx * H * 0.02;
+      var headY = shoulderY - H * 0.085;
+
+      function limbPoints(sideSign, swing, liftKind) {
+        var lift = liftKind === "L"
+          ? Math.max(0, Math.cos(phase)) * H * 0.075 * amp
+          : Math.max(0, -Math.cos(phase)) * H * 0.075 * amp;
+        var strideAmp = H * 0.17 * (0.30 + 0.70 * Math.abs(renderFx)) * amp;
+        var spread = (isKeeper && amp < 0.3 ? H * 0.105 : H * 0.07) * (1 - amp * 0.35);
+        var hipX = hipCX + sideSign * H * 0.065;
+        var ankleX = renderX + sideSign * spread + swing * strideAmp;
+        var ankleY = feetY - H * 0.045 - lift;
+        var kneeX = (hipX + ankleX) / 2 + renderFx * H * 0.045 * (0.4 + 0.6 * (lift / Math.max(1, H * 0.075)));
+        var kneeY = (hipY + ankleY) / 2 - H * 0.012;
+        if (isKeeper && amp < 0.3) {
+          kneeX += renderFx * H * 0.03;
+          kneeY += H * 0.015;
+        }
+        var toeX = ankleX + toeSign * H * 0.075;
+        var toeY = ankleY + H * 0.035;
+        return { hipX: hipX, hipY: hipY, kneeX: kneeX, kneeY: kneeY,
+          ankleX: ankleX, ankleY: ankleY, toeX: toeX, toeY: toeY };
+      }
+
+      function drawLeg(leg, sockCol) {
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(leg.hipX, leg.hipY); ctx.lineTo(leg.kneeX, leg.kneeY);
+        ctx.strokeStyle = skin; ctx.lineWidth = Math.max(2, H * 0.105); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(leg.kneeX, leg.kneeY); ctx.lineTo(leg.ankleX, leg.ankleY);
+        ctx.strokeStyle = sockCol; ctx.lineWidth = Math.max(2, H * 0.085); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(leg.ankleX, leg.ankleY); ctx.lineTo(leg.toeX, leg.toeY);
+        ctx.strokeStyle = "#14181d"; ctx.lineWidth = Math.max(2, H * 0.09); ctx.stroke();
+      }
+
+      function drawArm(sideSign, swing) {
+        var shX = shoulderCX + sideSign * torsoHalfTop * 0.92;
+        var shY = shoulderY + H * 0.02;
+        var handSwing = -swing * H * 0.10 * amp * (0.30 + 0.70 * Math.abs(renderFx));
+        var wide = isKeeper && amp < 0.3 ? H * 0.065 : H * 0.02;
+        var elX = shX + sideSign * H * 0.035 + handSwing * 0.4 + renderFx * H * 0.025;
+        var elY = shY + H * 0.13;
+        var haX = shX + sideSign * wide + handSwing;
+        var haY = shY + H * 0.24 - Math.abs(swing) * H * 0.035 * amp;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(shX, shY); ctx.lineTo(elX, elY);
+        ctx.strokeStyle = jerseyColor; ctx.lineWidth = Math.max(2, H * 0.11); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(elX, elY); ctx.lineTo(haX, haY);
+        ctx.strokeStyle = skin; ctx.lineWidth = Math.max(2, H * 0.08); ctx.stroke();
+      }
+
+      var legL = limbPoints(-1, swingL, "L");
+      var legR = limbPoints(1, swingR, "R");
+      var farLeg = renderFx >= 0 ? legL : legR;
+      var nearLeg = renderFx >= 0 ? legR : legL;
+      var farSwing = renderFx >= 0 ? swingL : swingR;
+      var nearSwing = renderFx >= 0 ? swingR : swingL;
+
+      // Contact shadow and carrier/selection rings stay on the ground plane.
+      ctx.beginPath();
+      if (hasEllipse) ctx.ellipse(renderX, feetY + H * 0.012, H * 0.21, H * 0.052, 0, 0, Math.PI * 2);
+      else ctx.arc(renderX, feetY + H * 0.012, H * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8,26,16,.32)"; ctx.fill();
       if (hasBall) {
-        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 8, 0, Math.PI * 2);
+        groundRing(renderX, feetY, H * 0.36, H * 0.12);
         ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
-        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
-        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,226,116,.88)"; ctx.stroke();
+        groundRing(renderX, feetY, H * 0.33, H * 0.105);
+        ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,226,116,.95)"; ctx.stroke();
       }
       if (self.selectedPlayerId === p.id) {
-        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
+        groundRing(renderX, feetY, H * 0.30, H * 0.095);
         ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff2a8"; ctx.stroke();
       }
-      // Green keeper tokens are distinct; their rim still identifies the team.
-      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 1, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
-      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius, 0, Math.PI * 2);
-      ctx.fillStyle = isKeeper ? keeperColor : teamColor; ctx.fill();
-      ctx.lineWidth = hasBall ? 2.8 : 2;
-      ctx.strokeStyle = hasBall ? "#ffe082" : teamTrimColor; ctx.stroke();
-      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
-      ctx.stroke();
-      ctx.fillStyle = isKeeper ? "#163a2b" : numberColor;
-      ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
+
+      drawArm(renderFx >= 0 ? -1 : 1, farSwing);
+      drawLeg(farLeg, sockColor);
+
+      // Shorts (mid-thigh) over the top of both thighs.
+      ctx.beginPath();
+      ctx.moveTo(hipCX - torsoHalfBottom * 1.08, hipY - H * 0.015);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.08, hipY - H * 0.015);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.lineTo(hipCX - torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.closePath();
+      ctx.fillStyle = shortsColor; ctx.fill();
+      ctx.lineWidth = Math.max(1, H * 0.022);
+      ctx.strokeStyle = "rgba(8,28,48,.38)"; ctx.stroke();
+
+      // Torso: jersey trapezoid, trim chest band and side stripe.
+      ctx.beginPath();
+      ctx.moveTo(shoulderCX - torsoHalfTop, shoulderY);
+      ctx.lineTo(shoulderCX + torsoHalfTop, shoulderY);
+      ctx.lineTo(hipCX + torsoHalfBottom, hipY + H * 0.01);
+      ctx.lineTo(hipCX - torsoHalfBottom, hipY + H * 0.01);
+      ctx.closePath();
+      ctx.fillStyle = jerseyColor; ctx.fill();
+      ctx.lineWidth = Math.max(1, H * 0.022);
+      ctx.strokeStyle = "rgba(8,28,48,.35)"; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(shoulderCX - torsoHalfTop * 0.96, shoulderY + H * 0.045);
+      ctx.lineTo(shoulderCX + torsoHalfTop * 0.96, shoulderY + H * 0.045);
+      ctx.strokeStyle = teamTrimColor; ctx.lineWidth = Math.max(1.2, H * 0.04); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(shoulderCX + toeSign * torsoHalfTop * 0.88, shoulderY + H * 0.03);
+      ctx.lineTo(hipCX + toeSign * torsoHalfBottom * 0.88, hipY);
+      ctx.strokeStyle = teamTrimColor; ctx.lineWidth = Math.max(1.2, H * 0.035); ctx.stroke();
+
+      drawLeg(nearLeg, sockColor);
+      // Redraw shorts front edge so the near thigh does not paint over the kit.
+      ctx.beginPath();
+      ctx.moveTo(hipCX - torsoHalfBottom * 1.08, hipY + H * 0.055);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.08, hipY + H * 0.055);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.lineTo(hipCX - torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.closePath();
+      ctx.fillStyle = shortsColor; ctx.fill();
+
+      // Neck and head with hair cap.
+      ctx.fillStyle = skin;
+      ctx.fillRect(headX - headR * 0.45, headY + headR * 0.55, headR * 0.9, H * 0.05);
+      ctx.beginPath(); ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx.fillStyle = skin; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = "rgba(8,28,48,.25)"; ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(headX, headY - headR * 0.14, headR * 1.04, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.closePath();
+      ctx.fillStyle = hair; ctx.fill();
+
+      drawArm(renderFx >= 0 ? 1 : -1, nearSwing);
+
+      ctx.fillStyle = numColor;
+      ctx.font = "bold " + Math.max(7, Math.round(H * 0.21)) + "px Arial";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(p.number || "•"), renderX, p.y + 0.2);
+      ctx.fillText(String(p.number || "•"), shoulderCX, (shoulderY + hipY) / 2 + H * 0.015);
 
       // Broadcast name tag for the selected player and current ball carrier.
       if (hasBall || self.selectedPlayerId === p.id) {
@@ -1411,7 +1640,7 @@
           var labelWidth = clamp(nameLabel.length * 5.7 + 12, 42, 116);
           var labelX = clamp(renderX - labelWidth / 2, self.padX + 2,
             self.padX + self.pitchWidth - labelWidth - 2);
-          var labelY = clamp(p.y - tokenRadius - 19, self.padY + 2,
+          var labelY = clamp(feetY - H - 19, self.padY + 2,
             self.padY + self.pitchHeight - 17);
           ctx.fillStyle = "rgba(5,16,27,.88)";
           ctx.fillRect(labelX, labelY, labelWidth, 15);

@@ -59,7 +59,11 @@ namespace TacticForge.Unity3D.Editor
 
             // 1. Настройка импортёров
             foreach (string path in modelPaths)
-                ConfigureImporter(path);
+                ConfigureImporter(path, targetAvatar);
+
+            Debug.Log("[TF3D][ANIMATION] Locomotion clips retargeted to avatar " +
+                targetAvatar.name + " (humanScale=" +
+                targetAvatar.humanScale.ToString("F3") + ").");
 
             // 2. Сбор клипов
             List<ClipCandidate> clips = new List<ClipCandidate>();
@@ -145,15 +149,24 @@ namespace TacticForge.Unity3D.Editor
             return controller;
         }
 
-        private static void ConfigureImporter(string path)
+        private static void ConfigureImporter(string path, Avatar targetAvatar)
         {
+            if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
+                throw new InvalidOperationException(
+                    "A valid footballer Humanoid Avatar is required for locomotion retargeting.");
+
             ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
             if (importer == null)
                 return;
 
             importer.animationType = ModelImporterAnimationType.Human;
-            // У каждого FBX свой Humanoid-аватар, ретаргет на футболиста делает Unity.
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            // Ретаргет именно на аватар футболиста. Раньше каждый FBX импортировался
+            // со своим CreateFromThisModel-аватаром: у клипов разные пропорции костей
+            // и humanScale, поэтому при переносе на модель футболиста ноги парили или
+            // проваливались под поле, а таз/колени деформировались.
+            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+            importer.sourceAvatar = targetAvatar;
+            importer.optimizeGameObjects = false;
             importer.importAnimation = true;
             importer.importMaterials = false;
             importer.importCameras = false;
