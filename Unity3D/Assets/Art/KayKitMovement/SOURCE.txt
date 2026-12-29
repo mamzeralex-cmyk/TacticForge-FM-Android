@@ -1,0 +1,6 @@
+KayKit Character Animations 1.1 (Kay Lousberg), Movement Basic set for Rig_Medium.
+Official page: https://kaylousberg.itch.io/kaykit-character-animations
+License: CC0 1.0 (see LICENSE.txt). Free for personal, educational and commercial projects.
+File: Rig_Medium_MovementBasic.fbx (contains Running_A and Running_B)
+SHA-256: 6b0339d304a07d87ac0a02028d1822078e581924eddf9c7c7f2049132ad89ec4
+Used only by the editor measurement (LocomotionMeasurement); not referenced by the game.
