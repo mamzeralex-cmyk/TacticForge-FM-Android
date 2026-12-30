@@ -77,6 +77,16 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
+      - name: Surface Unity compiler errors
+        if: failure()
+        run: |
+          echo "=== Unity log candidates ==="
+          find /root /github "$HOME" "${GITHUB_WORKSPACE}" -name 'Editor.log' 2>/dev/null | head -10
+          find /root /github "$HOME" "${GITHUB_WORKSPACE}" -name 'Editor.log' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+            echo "--- $f"
+            grep -E "error CS[0-9]+|Scripts have compiler errors|Compilation failed|BuildFailedException|error:" "$f" 2>/dev/null | head -40
+          done | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=Unity::${line}"; done
+          echo "surface step done"
 
       - name: Upload standalone 3D APK
         uses: actions/upload-artifact@v4
