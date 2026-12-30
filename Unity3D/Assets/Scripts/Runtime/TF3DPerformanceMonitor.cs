@@ -30,6 +30,8 @@ namespace TacticForge.Unity3D
         private float nextReportTime;
         private float nextHudRefreshTime;
         private string hudText = "TF3D PERF: collecting...";
+        // Set by the match controller: current A/B player figure + triangles.
+        public string modelVariantLabel = "";
         private GUIStyle hudStyle;
         private GUIContent hudContent;
 
@@ -138,7 +140,9 @@ namespace TacticForge.Unity3D
             float renderMs = RecorderMilliseconds(renderThreadRecorder);
             long gcBytes = gcAllocRecorder.Valid ? gcAllocRecorder.LastValue : -1L;
 
-            hudText = "TF3D PERF | FPS~" + fps.ToString("0") +
+            hudText = "TF3D PERF" +
+                (string.IsNullOrEmpty(modelVariantLabel) ? "" : " | " + modelVariantLabel) +
+                " | FPS~" + fps.ToString("0") +
                 " | frame p50/p95/max " + p50.ToString("0.0") + "/" +
                 p95.ToString("0.0") + "/" + worst.ToString("0.0") + "ms" +
                 " | CPU main/render " + FormatMetric(mainMs) + "/" +
@@ -169,6 +173,8 @@ namespace TacticForge.Unity3D
                 "; tactics_ms=" + FormatMetric(RecorderMilliseconds(tacticalRecorder)) +
                 "; crowd_ms=" + FormatMetric(RecorderMilliseconds(crowdRecorder)) +
                 "; shadow_budget_ms=" + FormatMetric(RecorderMilliseconds(shadowRecorder)) +
+                "; model_variant=" + (string.IsNullOrEmpty(modelVariantLabel)
+                    ? "n/a" : modelVariantLabel) +
                 "; active_players=22; target_fps=30.");
         }
 

@@ -99,8 +99,11 @@ namespace TacticForge.Unity3D
         private const float GoalClearHeight = 2.44f;
         private const float BallRadius = 0.11f;
         // The match ball stays regulation-sized for physics, while its TV-camera
-        // render is enlarged modestly so it remains trackable on a phone display.
-        private const float BallVisualDiameter = 0.275f;
+        // render is enlarged 1.4x over the previous 0.275m visual so it remains
+        // trackable on a phone display. The LateUpdate visual follower lifts
+        // the render root by (visualRadius - BallRadius), so the enlarged
+        // sphere still rests exactly on the grass; physics never changes.
+        private const float BallVisualDiameter = 0.385f;
         private const float BallAirDensity = 1.225f;
         private const float BallCrossSectionArea = 0.038013f;
         // Ground-pass solver remains calibrated against this coefficient.
@@ -210,16 +213,27 @@ namespace TacticForge.Unity3D
             new Dictionary<string, Mesh>();
         // One segmented mesh is shared by the full roster. The source FBX has a
         // single Material_0 slot, so semantic regions must be split by triangles.
-        private readonly Dictionary<Mesh, Mesh> riggedKitMeshCache =
-            new Dictionary<Mesh, Mesh>();
-        private readonly Dictionary<Mesh, int[]> riggedKitTriangleCountsCache =
-            new Dictionary<Mesh, int[]>();
+        private readonly Dictionary<(Mesh, int), Mesh> riggedKitMeshCache =
+            new Dictionary<(Mesh, int), Mesh>();
+        private readonly Dictionary<(Mesh, int), int[]> riggedKitTriangleCountsCache =
+            new Dictionary<(Mesh, int), int[]>();
         private const int RiggedPlayerSkinSlot = 0;
         private const int RiggedPlayerShirtSlot = 1;
         private const int RiggedPlayerShortsSlot = 2;
         private const int RiggedPlayerHairSlot = 3;
         private const int RiggedPlayerBootSlot = 4;
         private const int RiggedPlayerKitSlotCount = 5;
+        // Two player figures ship in one APK and switch live via the MODEL A/B
+        // HUD button. Only the selected variant is active (rendered and
+        // animated); the other is parked inactive under the visual root.
+        private enum RiggedKitProfile { KayKitWarped = 0, CesiumAdult = 1 }
+        private const int KayKitVariantTriangles = 4148;
+        private const int CesiumVariantTriangles = 4672;
+        private bool useCesiumPlayerVariant;
+        private TF3DPerformanceMonitor performanceMonitor;
+        private readonly Dictionary<PrototypeFootballerAgent, PlayerModelVariantPair>
+            playerModelVariants =
+                new Dictionary<PrototypeFootballerAgent, PlayerModelVariantPair>(34);
         // Mobile shadow budget slot count, retained for the player registry.
         // Players cast no real-time shadows on the low-poly model: each figure
         // carries a shared blob shadow quad instead (see CreatePlayerBlobShadow).
@@ -394,8 +408,9 @@ namespace TacticForge.Unity3D
 
         private void Awake()
         {
-            if (GetComponent<TF3DPerformanceMonitor>() == null)
-                gameObject.AddComponent<TF3DPerformanceMonitor>();
+            performanceMonitor = GetComponent<TF3DPerformanceMonitor>();
+            if (performanceMonitor == null)
+                performanceMonitor = gameObject.AddComponent<TF3DPerformanceMonitor>();
 
             // Start every new match at normal speed and retain Unity's configured
             // simulation timestep. It must NOT be multiplied by Time.timeScale:
@@ -3402,14 +3417,81 @@ namespace TacticForge.Unity3D
         }
 
 
+        private sealed class RiggedVariantRefs
+        {
+            public GameObject Root;
+            public Animator Animator;
+            public Transform LeftLegPivot;
+            public Transform RightLegPivot;
+            public Transform LeftKneePivot;
+            public Transform RightKneePivot;
+            public Transform LeftAnklePivot;
+            public Transform RightAnklePivot;
+            public Transform LeftArmPivot;
+            public Transform RightArmPivot;
+            public Transform LeftElbowPivot;
+            public Transform RightElbowPivot;
+            public Transform LeftHandPivot;
+            public Transform RightHandPivot;
+            public Transform ChestPivot;
+            public Transform HeadPivot;
+            public float FootAnkleOffset;
+        }
+
+        private sealed class PlayerModelVariantPair
+        {
+            public RiggedVariantRefs VariantA;
+            public RiggedVariantRefs VariantB;
+        }
+
         private void BuildRiggedFootballerPrototype(
             Transform visualRoot, bool isHome, int shirtNumber,
             Material shirtMaterial, PrototypeFootballerAgent agent)
         {
-            GameObject prefab = Resources.Load<GameObject>("TF3D/FootballerPrototype");
+            // Both figures are built for every player; only the selected
+            // variant stays active (rendered and animated), the other is
+            // parked inactive. The MODEL A/B HUD button swaps them live.
+            RiggedVariantRefs variantA = BuildRiggedVariant(
+                "TF3D/FootballerPrototype", visualRoot, isHome, shirtNumber,
+                shirtMaterial, (int)RiggedKitProfile.KayKitWarped,
+                PrototypeFootballerAgent.HumanoidBootAnkleGroundOffset);
+            RiggedVariantRefs variantB = BuildRiggedVariant(
+                "TF3D/FootballerPrototypeB", visualRoot, isHome, shirtNumber,
+                shirtMaterial, (int)RiggedKitProfile.CesiumAdult,
+                PrototypeFootballerAgent.CesiumBootAnkleGroundOffset);
+            variantB.Root.SetActive(false);
+
+            playerModelVariants[agent] = new PlayerModelVariantPair
+            {
+                VariantA = variantA,
+                VariantB = variantB
+            };
+            ApplyRiggedVariant(agent, variantA);
+
+            // Fake contact shadow: players cast no real-time shadows (see
+            // UpdateMobilePlayerShadowBudget); a soft dark blob under each
+            // figure grounds it at near-zero rendering cost.
+            CreatePlayerBlobShadow(visualRoot);
+            UpdateModelVariantPerfLabel();
+
+            Debug.Log("[TF3D][MODEL] Both player variants assembled for " +
+                (isHome ? "HOME" : "AWAY") + "#" + shirtNumber.ToString("00") +
+                ": A=KayKitWarped (" + KayKitVariantTriangles +
+                " tris, active), B=CesiumAdult (" + CesiumVariantTriangles +
+                " tris, parked inactive). Both normalized to 2.16m visual " +
+                "height; gameplay root, capsule and match physics unchanged.");
+        }
+
+        private RiggedVariantRefs BuildRiggedVariant(
+            string resourcesName, Transform visualRoot, bool isHome,
+            int shirtNumber, Material shirtMaterial, int profile,
+            float footAnkleOffset)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcesName);
             if (prefab == null)
                 throw new System.InvalidOperationException(
-                    "The imported humanoid player prefab is missing from Resources/TF3D.");
+                    "The imported humanoid player prefab is missing from Resources/" +
+                    resourcesName + ".");
 
             GameObject model = Instantiate(prefab, visualRoot, false);
             model.name = "Rigged Footballer Prototype";
@@ -3457,7 +3539,9 @@ namespace TacticForge.Unity3D
                     "Imported footballer height is invalid: " + bounds.size.y.ToString("F3") + "m.");
 
             // Camera calibration assumes a 2.16m visual body. Only this model child
-            // is scaled; the Rigidbody and CapsuleCollider remain unchanged.
+            // is scaled; the Rigidbody and CapsuleCollider remain unchanged. Both
+            // variants end up at the same 2.16m height with feet planted at the
+            // visual root origin.
             float scale = 2.16f / bounds.size.y;
             float bottomOffset = visualRoot.InverseTransformPoint(
                 new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)).y;
@@ -3479,12 +3563,6 @@ namespace TacticForge.Unity3D
             Transform rightElbowPivot = WrapHumanoidBoneForMotion(rightLowerArm, "TF Right Elbow Motion Pivot");
             Transform rightHandPivot = WrapHumanoidBoneForMotion(rightHand, "TF Right Hand Motion Pivot");
 
-            agent.ConfigureHumanoidLimbAnimation(
-                leftLegPivot, rightLegPivot, leftKneePivot, rightKneePivot,
-                leftAnklePivot, rightAnklePivot, leftArmPivot, rightArmPivot,
-                leftElbowPivot, rightElbowPivot, leftHandPivot, rightHandPivot,
-                chestPivot, headPivot);
-
             // Boots are painted by the kit-geometry bands (boot slot below the
             // ankle), not by overlay meshes. The former primitive sock/boot
             // overlays and the static kit-detail pivot are removed: the pivot
@@ -3492,21 +3570,83 @@ namespace TacticForge.Unity3D
             // animation, so its gold trim pieces hung detached beside the
             // moving body — the yellow strokes seen next to players.
             ApplyRiggedFootballerKitTint(
-                model.transform, isHome, shirtMaterial, shirtNumber);
+                model.transform, isHome, shirtMaterial, shirtNumber, profile);
 
-            // Fake contact shadow: players cast no real-time shadows (see
-            // UpdateMobilePlayerShadowBudget); a soft dark blob under each
-            // figure grounds it at near-zero rendering cost.
-            CreatePlayerBlobShadow(visualRoot);
-
-            agent.ConfigureHybridLocomotion(animator);
-
-            Debug.Log("[TF3D][MODEL] Imported Humanoid prototype assembled: " +
-                "SkinnedMeshRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
+            Debug.Log("[TF3D][MODEL] Rigged variant assembled: profile=" + profile +
+                ", skinnedRenderers=" + skinned.Length + ", avatar=" + animator.avatar.name +
                 ", visual height=2.16m, player=" + (isHome ? "HOME" : "AWAY") +
-                "#" + shirtNumber.ToString("00") +
-                ". Gameplay root, capsule and match physics are unchanged.");
+                "#" + shirtNumber.ToString("00") + ".");
+
+            return new RiggedVariantRefs
+            {
+                Root = model,
+                Animator = animator,
+                LeftLegPivot = leftLegPivot,
+                RightLegPivot = rightLegPivot,
+                LeftKneePivot = leftKneePivot,
+                RightKneePivot = rightKneePivot,
+                LeftAnklePivot = leftAnklePivot,
+                RightAnklePivot = rightAnklePivot,
+                LeftArmPivot = leftArmPivot,
+                RightArmPivot = rightArmPivot,
+                LeftElbowPivot = leftElbowPivot,
+                RightElbowPivot = rightElbowPivot,
+                LeftHandPivot = leftHandPivot,
+                RightHandPivot = rightHandPivot,
+                ChestPivot = chestPivot,
+                HeadPivot = headPivot,
+                FootAnkleOffset = footAnkleOffset
+            };
         }
+
+        private void ApplyRiggedVariant(
+            PrototypeFootballerAgent agent, RiggedVariantRefs refs)
+        {
+            // Rewires every animation pivot to the selected figure and
+            // recaptures neutral/body-lean rest poses from its skeleton.
+            agent.ConfigureHumanoidLimbAnimation(
+                refs.LeftLegPivot, refs.RightLegPivot,
+                refs.LeftKneePivot, refs.RightKneePivot,
+                refs.LeftAnklePivot, refs.RightAnklePivot,
+                refs.LeftArmPivot, refs.RightArmPivot,
+                refs.LeftElbowPivot, refs.RightElbowPivot,
+                refs.LeftHandPivot, refs.RightHandPivot,
+                refs.ChestPivot, refs.HeadPivot);
+            agent.SetFootAnkleGroundOffset(refs.FootAnkleOffset);
+            agent.ConfigureHybridLocomotion(refs.Animator);
+        }
+
+        private void TogglePlayerModelVariant()
+        {
+            useCesiumPlayerVariant = !useCesiumPlayerVariant;
+            foreach (KeyValuePair<PrototypeFootballerAgent, PlayerModelVariantPair> entry
+                in playerModelVariants)
+            {
+                RiggedVariantRefs active = useCesiumPlayerVariant
+                    ? entry.Value.VariantB : entry.Value.VariantA;
+                RiggedVariantRefs parked = useCesiumPlayerVariant
+                    ? entry.Value.VariantA : entry.Value.VariantB;
+                parked.Root.SetActive(false);
+                active.Root.SetActive(true);
+                ApplyRiggedVariant(entry.Key, active);
+            }
+            UpdateModelVariantPerfLabel();
+            Debug.Log("[TF3D][MODEL] Player variant switched to " +
+                (useCesiumPlayerVariant ? "B (CesiumAdult)" : "A (KayKitWarped)") +
+                " for " + playerModelVariants.Count +
+                " players. Only the selected variant is rendered and animated; " +
+                "match physics and logic unchanged.");
+        }
+
+        private void UpdateModelVariantPerfLabel()
+        {
+            if (performanceMonitor == null)
+                return;
+            performanceMonitor.modelVariantLabel = useCesiumPlayerVariant
+                ? "MODEL B \u00b7 " + CesiumVariantTriangles + " tris"
+                : "MODEL A \u00b7 " + KayKitVariantTriangles + " tris";
+        }
+
 
         private static Material blobShadowMaterial;
         private static Mesh blobShadowQuad;
@@ -3621,7 +3761,7 @@ namespace TacticForge.Unity3D
         }
 
         private static int ClassifyRiggedKitTriangle(
-            Vector3 point, Bounds bounds)
+            Vector3 point, Bounds bounds, int profile)
         {
             float height = Mathf.InverseLerp(bounds.min.y, bounds.max.y, point.y);
             float lateral = Mathf.Abs(point.x - bounds.center.x) /
@@ -3630,20 +3770,42 @@ namespace TacticForge.Unity3D
             // The imported FBX contains one material for the entire body.
             // Classify triangle centroids in normalized anatomical bands so the
             // original skin, jersey, shorts, hair and boots can receive
-            // independent tints. These bands are tuned to the committed
-            // low-poly KayKit Knight proportions (large head, short torso and
-            // legs): head spans roughly h=0.53..1.00, torso h=0.16..0.56, arms
-            // h=0.42..0.55, legs h=0.00..0.23 with the ankle joint at h=0.06.
+            // independent tints. Band sets are tuned per shipped variant from
+            // measured bind poses (fractions of figure height).
+            if (profile == (int)RiggedKitProfile.CesiumAdult)
+            {
+                // Variant B (CesiumMan, adult proportions): hips at h=0.48,
+                // chest top ~0.80, neck visible 0.80..0.83, head 0.83..1.00,
+                // ankle joint at h=0.06. Shirt stays below the chin so kit
+                // color never reaches the face.
+                if (height >= 0.93f && lateral <= 0.16f)
+                    return RiggedPlayerHairSlot;
+
+                if (height >= 0.52f && height <= 0.80f && lateral <= 0.20f)
+                    return RiggedPlayerShirtSlot;
+
+                if (height >= 0.30f && height < 0.52f && lateral <= 0.16f)
+                    return RiggedPlayerShortsSlot;
+
+                if (height <= 0.09f && lateral <= 0.16f)
+                    return RiggedPlayerBootSlot;
+
+                return RiggedPlayerSkinSlot;
+            }
+
+            // Variant A (KayKit Knight with baked proportions warp): hips at
+            // h=0.45, torso to ~0.79, head span 0.775..1.00, ankle joint at
+            // h=0.16 after the leg-band stretch.
             if (height >= 0.90f && lateral <= 0.20f)
                 return RiggedPlayerHairSlot;
 
-            if (height >= 0.34f && height <= 0.60f && lateral <= 0.20f)
+            if (height >= 0.50f && height <= 0.78f && lateral <= 0.20f)
                 return RiggedPlayerShirtSlot;
 
-            if (height >= 0.15f && height < 0.34f && lateral <= 0.16f)
+            if (height >= 0.34f && height < 0.50f && lateral <= 0.16f)
                 return RiggedPlayerShortsSlot;
 
-            if (height <= 0.075f && lateral <= 0.16f)
+            if (height <= 0.165f && lateral <= 0.16f)
                 return RiggedPlayerBootSlot;
 
             return RiggedPlayerSkinSlot;
@@ -3688,7 +3850,7 @@ namespace TacticForge.Unity3D
 
         private Mesh GetOrCreateRiggedKitMesh(
             SkinnedMeshRenderer renderer, Transform modelRoot, Bounds combinedBounds,
-            out int[] triangleCounts)
+            int profile, out int[] triangleCounts)
         {
             Mesh sourceMesh = renderer != null ? renderer.sharedMesh : null;
             if (sourceMesh == null || modelRoot == null)
@@ -3696,9 +3858,10 @@ namespace TacticForge.Unity3D
                     "Cannot segment a missing imported footballer mesh.");
 
             Mesh cachedMesh;
-            if (riggedKitMeshCache.TryGetValue(sourceMesh, out cachedMesh) &&
+            (Mesh, int) cacheKey = (sourceMesh, profile);
+            if (riggedKitMeshCache.TryGetValue(cacheKey, out cachedMesh) &&
                 cachedMesh != null &&
-                riggedKitTriangleCountsCache.TryGetValue(sourceMesh, out triangleCounts))
+                riggedKitTriangleCountsCache.TryGetValue(cacheKey, out triangleCounts))
                 return cachedMesh;
 
             if (!sourceMesh.isReadable)
@@ -3735,7 +3898,7 @@ namespace TacticForge.Unity3D
                     Vector3 b = meshToModel.MultiplyPoint3x4(vertices[indices[index + 1]]);
                     Vector3 c = meshToModel.MultiplyPoint3x4(vertices[indices[index + 2]]);
                     Vector3 centroid = (a + b + c) / 3f;
-                    int group = ClassifyRiggedKitTriangle(centroid, bounds);
+                    int group = ClassifyRiggedKitTriangle(centroid, bounds, profile);
                     groupedTriangles[group].Add(indices[index]);
                     groupedTriangles[group].Add(indices[index + 1]);
                     groupedTriangles[group].Add(indices[index + 2]);
@@ -3753,8 +3916,8 @@ namespace TacticForge.Unity3D
             }
             segmented.RecalculateBounds();
 
-            riggedKitMeshCache[sourceMesh] = segmented;
-            riggedKitTriangleCountsCache[sourceMesh] = triangleCounts;
+            riggedKitMeshCache[cacheKey] = segmented;
+            riggedKitTriangleCountsCache[cacheKey] = triangleCounts;
             return segmented;
         }
 
@@ -3775,6 +3938,7 @@ namespace TacticForge.Unity3D
 
         private void ApplyRiggedKitGeometryTint(
             SkinnedMeshRenderer renderer, Transform modelRoot, Bounds combinedBounds,
+            int profile,
             Color skinTint, Color shirtTint, Color shortsTint, Color hairTint,
             Color bootTint)
         {
@@ -3791,7 +3955,7 @@ namespace TacticForge.Unity3D
 
             int[] triangleCounts;
             renderer.sharedMesh = GetOrCreateRiggedKitMesh(
-                renderer, modelRoot, combinedBounds, out triangleCounts);
+                renderer, modelRoot, combinedBounds, profile, out triangleCounts);
             renderer.sharedMaterials = new[]
             {
                 originalMaterial, originalMaterial, originalMaterial,
@@ -3832,7 +3996,8 @@ namespace TacticForge.Unity3D
         }
 
         private void ApplyRiggedFootballerKitTint(
-            Transform modelRoot, bool isHome, Material shirtMaterial, int shirtNumber)
+            Transform modelRoot, bool isHome, Material shirtMaterial, int shirtNumber,
+            int profile)
         {
             Color shirtTint = shirtMaterial != null
                 ? shirtMaterial.color
@@ -3870,7 +4035,7 @@ namespace TacticForge.Unity3D
                     renderer.sharedMaterials.Length != 1)
                     continue;
                 ApplyRiggedKitGeometryTint(
-                    renderer, modelRoot, combinedBounds,
+                    renderer, modelRoot, combinedBounds, profile,
                     BoostAtlasTint(skinTint), BoostAtlasTint(shirtTint),
                     BoostAtlasTint(shortsTint), BoostAtlasTint(hairTint),
                     bootTint);
@@ -5201,7 +5366,9 @@ namespace TacticForge.Unity3D
             Debug.Log("[TF3D][BALL] Visual/physics separation passed: physics diameter=" +
                 (BallRadius * 2f).ToString("0.00") + "m; visible world diameter=" +
                 ballVisualDiameter.ToString("0.000") +
-                "m; render is 25% larger, collider radius and ball flight remain regulation-sized.");
+                "m; render diameter is " +
+                (ballVisualDiameter / (BallRadius * 2f)).ToString("0.00") +
+                "x regulation, collider radius and ball flight remain regulation-sized.");
         }
 
         private void ValidateBallPhysicsConfiguration()
@@ -6172,6 +6339,20 @@ namespace TacticForge.Unity3D
                 if (GUI.Button(speedButtonRect, MatchSpeedLabels[i], speedStyle))
                     SetMatchSpeed(i);
             }
+
+            // Touch-sized live player-figure switch under the speed panel.
+            // OnGUI buttons work with both mouse input in the Editor and touch
+            // on Android, exactly like the speed controls above.
+            Rect modelButtonRect = new Rect(
+                speedPanelLeft + speedPanelWidth * 0.5f,
+                top + speedPanelHeight + 8f,
+                speedPanelWidth * 0.5f - 2f,
+                Mathf.Max(44f, Screen.height * 0.055f));
+            string modelButtonLabel = useCesiumPlayerVariant
+                ? "MODEL B \u00b7 " + CesiumVariantTriangles + " tris"
+                : "MODEL A \u00b7 " + KayKitVariantTriangles + " tris";
+            if (GUI.Button(modelButtonRect, modelButtonLabel, hudSpeedSelectedButtonStyle))
+                TogglePlayerModelVariant();
 
             float barWidth = Screen.width * 0.34f;
             float barHeight = Screen.height * 0.052f;
@@ -12972,11 +13153,14 @@ namespace TacticForge.Unity3D
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
         private Quaternion rightNeutralAnkleLocalRotation = Quaternion.identity;
         private bool neutralFootPoseCaptured;
-        // KayKit ankle (foot) joint height above the sole at the 2.16m visual
-        // scale, measured from the source bind pose (foot joint h=0.063 of
-        // 2.315 units, sole at h=0). Replaces the former 0.122m boot-overlay
-        // sole geometry, which no longer exists on the low-poly model.
-        public const float HumanoidBootAnkleGroundOffset = 0.135f;
+        // Variant A (KayKit, proportions-warped): ankle (foot) joint height
+        // above the sole at the 2.16m visual scale. The baked warp stretches
+        // the leg band x2.77 from the ground, so the measured 0.145-unit
+        // ankle height becomes 0.401 units of the 2.495-unit figure ~= 0.347m.
+        public const float HumanoidBootAnkleGroundOffset = 0.347f;
+        // Variant B (CesiumMan): foot joint at h=0.060 of the 1.421-unit
+        // figure ~= 0.131m at the shared 2.16m visual scale.
+        public const float CesiumBootAnkleGroundOffset = 0.131f;
         private const float GenericFootAnkleGroundOffset = 0.06f;
         private float footAnkleGroundOffset = GenericFootAnkleGroundOffset;
         private Vector3 movementVelocity;
@@ -14412,6 +14596,11 @@ namespace TacticForge.Unity3D
             if (!HasCompleteMovementRig)
                 throw new System.InvalidOperationException(
                     "Imported Humanoid model did not provide the complete football movement rig.");
+        }
+
+        public void SetFootAnkleGroundOffset(float offset)
+        {
+            footAnkleGroundOffset = offset;
         }
 
         private void CaptureNeutralFootPose()

@@ -8,35 +8,63 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports and validates the shared CC0 rigged footballer used by every
-    /// active player and reserve: the low-poly KayKit Adventurers Knight,
-    /// committed directly to the repository (see
-    /// Assets/Art/KayKitAdventurers/SOURCE.md). The runtime instances a
-    /// generated prefab; the FBX also carries non-skinned accessories
-    /// (helmet, cape, weapons) which are stripped below so only the
-    /// ~4.1k-triangle skinned body renders.
+    /// Imports and validates the two shared rigged footballers used by every
+    /// active player and reserve: variant A is the low-poly KayKit Adventurers
+    /// Knight with baked adult-ish proportions (CC0, see
+    /// Assets/Art/KayKitAdventurers/SOURCE.md); variant B is the converted
+    /// CesiumMan with adult proportions (CC BY 4.0, see
+    /// Assets/Art/CesiumMan/SOURCE.md). Both are committed directly to the
+    /// repository. The runtime instances generated prefabs and switches the
+    /// active variant live via the MODEL A/B HUD button; only the selected
+    /// variant is rendered and animated per player.
     /// </summary>
     public static class FootballerPrototypeAssetImporter
     {
-        private const string ModelAssetPath =
+        private const string ModelAssetPathA =
             "Assets/Art/KayKitAdventurers/Knight.fbx";
+        private const string ModelAssetPathB =
+            "Assets/Art/CesiumMan/CesiumMan.fbx";
 
         // Deliberate low-poly budget for 22 on-pitch players on a phone.
-        // The Knight skinned body is ~4,148 triangles; anything remotely
-        // like the former ~144k-vertex Grab3D figure must fail loudly.
+        // The Knight skinned body is ~4,148 triangles and CesiumMan ~4,672;
+        // anything remotely like the former ~144k-vertex Grab3D figure must
+        // fail loudly.
         private const int MaxBodyTriangles = 8000;
         private const int MinBodyVertices = 2000;
-        private const string PrefabAssetPath =
+        private const string PrefabAssetPathA =
             "Assets/Resources/TF3D/FootballerPrototype.prefab";
+        private const string PrefabAssetPathB =
+            "Assets/Resources/TF3D/FootballerPrototypeB.prefab";
 
         public static void Prepare()
         {
-            if (!File.Exists(ModelAssetPath))
-                throw new FileNotFoundException(
-                    "The committed CC0 rigged footballer FBX is missing.", ModelAssetPath);
+            Avatar avatarA = ConfigureHumanoidModel(ModelAssetPathA);
+            Avatar avatarB = ConfigureHumanoidModel(ModelAssetPathB);
 
-            AssetDatabase.ImportAsset(ModelAssetPath, ImportAssetOptions.ForceUpdate);
-            ModelImporter importer = AssetImporter.GetAtPath(ModelAssetPath) as ModelImporter;
+            // Locomotion clips are required for this build. Never silently ship a
+            // successful APK with the procedural-only fallback after a retargeting failure.
+            RuntimeAnimatorController locomotionController =
+                FootballerLocomotionAnimationImporter.Prepare(avatarA);
+            if (locomotionController == null)
+                throw new InvalidOperationException(
+                    "Humanoid locomotion controller was not created; refusing a fallback-only APK.");
+
+            BuildVariantPrefab(
+                ModelAssetPathA, avatarA, locomotionController,
+                "KayKit Knight", "FootballerPrototype", PrefabAssetPathA);
+            BuildVariantPrefab(
+                ModelAssetPathB, avatarB, locomotionController,
+                "CesiumMan", "FootballerPrototypeB", PrefabAssetPathB);
+        }
+
+        private static Avatar ConfigureHumanoidModel(string modelAssetPath)
+        {
+            if (!File.Exists(modelAssetPath))
+                throw new FileNotFoundException(
+                    "The committed CC0 rigged footballer FBX is missing.", modelAssetPath);
+
+            AssetDatabase.ImportAsset(modelAssetPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter importer = AssetImporter.GetAtPath(modelAssetPath) as ModelImporter;
             if (importer == null)
                 throw new InvalidOperationException(
                     "Unity did not recognize the footballer FBX as a ModelImporter.");
@@ -56,8 +84,8 @@ namespace TacticForge.Unity3D.Editor
             importer.SaveAndReimport();
 
             GameObject importedModel =
-                AssetDatabase.LoadAssetAtPath<GameObject>(ModelAssetPath);
-            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(ModelAssetPath)
+                AssetDatabase.LoadAssetAtPath<GameObject>(modelAssetPath);
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(modelAssetPath)
                 .OfType<Avatar>()
                 .FirstOrDefault(candidate =>
                     candidate != null && candidate.isValid && candidate.isHuman);
@@ -73,22 +101,29 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "Unity could not create a valid Humanoid Avatar from the downloaded FBX.");
 
-            // Locomotion clips are required for this build. Never silently ship a
-            // successful APK with the procedural-only fallback after a retargeting failure.
-            RuntimeAnimatorController locomotionController =
-                FootballerLocomotionAnimationImporter.Prepare(avatar);
-            if (locomotionController == null)
-                throw new InvalidOperationException(
-                    "Humanoid locomotion controller was not created; refusing a fallback-only APK.");
+            return avatar;
+        }
 
-            GameObject wrapper = new GameObject("FootballerPrototype");
+        private static void BuildVariantPrefab(
+            string modelAssetPath, Avatar avatar,
+            RuntimeAnimatorController locomotionController,
+            string instanceName, string wrapperName, string prefabAssetPath)
+        {
+            GameObject importedModel =
+                AssetDatabase.LoadAssetAtPath<GameObject>(modelAssetPath);
+            if (importedModel == null)
+                throw new InvalidOperationException(
+                    "Unity could not instantiate the imported footballer model " +
+                    modelAssetPath + ".");
+
+            GameObject wrapper = new GameObject(wrapperName);
             try
             {
                 GameObject instance = PrefabUtility.InstantiatePrefab(importedModel) as GameObject;
                 if (instance == null)
                     throw new InvalidOperationException(
                         "Unity could not instantiate the imported footballer model.");
-                instance.name = "KayKit Knight";
+                instance.name = instanceName;
                 instance.transform.SetParent(wrapper.transform, false);
 
                 Animator animator = instance.GetComponentInChildren<Animator>(true);
@@ -191,7 +226,7 @@ namespace TacticForge.Unity3D.Editor
                 PrefabUtility.UnpackPrefabInstance(
                     instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
                 GameObject savedPrefab =
-                    PrefabUtility.SaveAsPrefabAsset(wrapper, PrefabAssetPath);
+                    PrefabUtility.SaveAsPrefabAsset(wrapper, prefabAssetPath);
                 if (savedPrefab == null)
                     throw new InvalidOperationException(
                         "Unity failed to save the generated footballer prefab.");
@@ -200,7 +235,7 @@ namespace TacticForge.Unity3D.Editor
                 AssetDatabase.Refresh();
 
                 GameObject verifiedPrefab =
-                    AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath);
+                    AssetDatabase.LoadAssetAtPath<GameObject>(prefabAssetPath);
                 Animator verifiedAnimator = verifiedPrefab != null
                     ? verifiedPrefab.GetComponentInChildren<Animator>(true) : null;
                 if (verifiedAnimator == null || verifiedAnimator.avatar == null ||
@@ -211,14 +246,14 @@ namespace TacticForge.Unity3D.Editor
                     throw new InvalidOperationException(
                         "Saved footballer prefab failed its post-save Humanoid/skin/locomotion-controller validation.");
 
-                Debug.Log("[TF3D][MODEL_IMPORT] Valid CC0 Humanoid prototype prepared: " +
+                Debug.Log("[TF3D][MODEL_IMPORT] Valid Humanoid prototype prepared: " +
                     "vertices=" + vertexCount + ", triangles=" + triangleCount +
                     ", uniqueBones=" + uniqueBones.Count +
                     ", skinnedRenderers=" + skinned.Length +
                     ", strippedAccessories=" + strippedAccessories +
                     ", avatar=" + verifiedAnimator.avatar.name +
-                    ", prefab=" + PrefabAssetPath +
-                    ". Low-poly KayKit body shared by the full roster without duplicating mesh data per player.");
+                    ", prefab=" + prefabAssetPath +
+                    ". Low-poly body shared by the full roster without duplicating mesh data per player.");
             }
             finally
             {

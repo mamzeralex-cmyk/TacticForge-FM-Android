@@ -1930,7 +1930,8 @@ require("TryMakeAutomaticSubstitutions();" in source and
         "foul discipline is applied before automatic substitutions at the stoppage")
 
 # The KayKit ankle joint must sit its measured height above the sole when the IK target is at the configured height.
-require("HumanoidBootAnkleGroundOffset = 0.135f" in agent_source and
+require("HumanoidBootAnkleGroundOffset = 0.347f" in agent_source and
+        "CesiumBootAnkleGroundOffset = 0.131f" in agent_source and
         "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in agent_source and
         "physicsBody.position.y + footAnkleGroundOffset" in agent_source and
         "transform.position.y + footAnkleGroundOffset" in agent_source and
@@ -2992,7 +2993,7 @@ ball_visual_validation = source.split(
 far_scale_update = source.split(
     "private void UpdateTeamFarPlayerVisualReadabilityScale(", 1
 )[1].split("private static void SelectScaleReference(", 1)[0]
-require("private const float BallVisualDiameter = 0.275f;" in source and
+require("private const float BallVisualDiameter = 0.385f;" in source and
         "private float ballVisualDiameter = BallVisualDiameter;" in source and
         "ballVisualRoot.localScale = Vector3.one * ballVisualDiameter;" in ball_visual_setup and
         "Mathf.Abs(ballVisualDiameter - BallVisualDiameter)" in ball_visual_validation and
@@ -3001,7 +3002,7 @@ require("private const float BallVisualDiameter = 0.275f;" in source and
         "UpdateBallVisualScale" not in source and
         "nextBallVisualScaleUpdate" not in source and
         "BallVisualPlayerHeightRatio" not in source,
-        "visible football renders 25% larger than the regulation 0.22m physics ball while collider and rolling/flight physics remain unchanged")
+        "visible football renders 75% larger than the regulation 0.22m physics ball (1.4x over the previous 0.275m visual) while collider and rolling/flight physics remain unchanged")
 require("player.HasActiveBallContactAnimation" in far_scale_update and
         "public bool HasActiveBallContactAnimation" in agent_source and
         "public bool IsFirstTouchAnimationActive" in agent_source and
@@ -3015,11 +3016,11 @@ require("maximumControlDistance = Mathf.Lerp(1.43f, 1.22f, tightControl)" in dri
         "carrier.CurrentVelocity * 0.88f + movementDirection * 0.24f" in dribble_begin and
         "Mathf.Lerp(0.34f, 0.23f, controlQuality)" in dribble_controller,
         "live dribble tolerates a brief control-distance spike without glueing the ball to the player")
-visible_ball_diameter = 0.275
+visible_ball_diameter = 0.385
 physical_ball_diameter = 0.11 * 2.0
-require(abs(visible_ball_diameter / physical_ball_diameter - 1.25) < 0.0001,
-        "broadcast ball render is exactly 25% larger than the physical sphere")
-print("PASS: 25% larger visible ball, stable contact IK, live first touch and compact close-control envelope")
+require(abs(visible_ball_diameter / physical_ball_diameter - 1.75) < 0.0001,
+        "broadcast ball render is exactly 75% larger than the physical sphere (1.4x the previous visual)")
+print("PASS: 75% larger visible ball (1.4x previous visual), stable contact IK, live first touch and compact close-control envelope")
 
 
 # 16. Airborne football aerodynamics share one speed/spin-dependent model

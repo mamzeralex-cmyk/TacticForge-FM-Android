@@ -5,6 +5,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 FBX = ROOT / "Unity3D/Assets/Art/KayKitAdventurers/Knight.fbx"
+FBX_B = ROOT / "Unity3D/Assets/Art/CesiumMan/CesiumMan.fbx"
 CONTROLLER = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
 IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerPrototypeAssetImporter.cs"
 BUILDER = ROOT / "Unity3D/Assets/Editor/UnityPrototypeBuilder.cs"
@@ -19,10 +20,15 @@ def require(condition: bool, message: str) -> None:
 if not FBX.is_file():
     raise SystemExit("FAIL: committed KayKit rigged footballer FBX is missing from the repository")
 header = FBX.read_bytes()[:256]
-require(FBX.stat().st_size >= 2_000_000,
-        "committed rigged FBX is not an HTML/error stub")
+require(FBX.stat().st_size >= 100_000,
+        "committed rigged FBX is not an HTML/error stub (derived animation-stripped export, see SOURCE.md)")
 require(b"Kaydara FBX Binary" in header or b"; FBX" in header,
         "committed source has a valid FBX header")
+require(FBX_B.is_file(),
+        "variant B CesiumMan FBX is committed to the repository (CC BY 4.0, see Assets/Art/CesiumMan/SOURCE.md)")
+require(FBX_B.stat().st_size >= 50_000 and
+        (b"Kaydara FBX Binary" in FBX_B.read_bytes()[:256] or b"; FBX" in FBX_B.read_bytes()[:256]),
+        "committed variant B FBX is a real binary FBX, not a stub")
 
 source = CONTROLLER.read_text(encoding="utf-8")
 importer = IMPORTER.read_text(encoding="utf-8")
@@ -141,6 +147,16 @@ require("download_footballer_prototype.sh" not in workflow and
         "the CC0 model is committed to the repository and validated by CI before Unity compilation (no external model download)")
 require(LICENSE.is_file(),
         "the model's CC0 licence and AI-assisted source notice are included")
+require("TogglePlayerModelVariant" in source and
+        '"TF3D/FootballerPrototypeB"' in source and
+        "playerModelVariants" in source and
+        "RiggedKitProfile.CesiumAdult" in source and
+        "parked.Root.SetActive(false)" in source and
+        "active.Root.SetActive(true)" in source and
+        "MODEL A" in source and "MODEL B" in source and
+        "CesiumMan.fbx" in importer and
+        "FootballerPrototypeB.prefab" in importer,
+        "MODEL A/B live toggle ships both figures in one APK with only the selected variant active, re-pointing pivots and recapturing rest poses on switch")
 
 # 2. Humanoid gait/IK coordinate-space regression checks.
 compact_source = " ".join(source.split())
@@ -168,17 +184,19 @@ require("upperLength = Vector3.Distance(hip.position, knee.position)" in compact
         "hip.rotation = Quaternion.FromToRotation(" in leg_solver and
         "knee.rotation = Quaternion.FromToRotation(" in leg_solver,
         "two-bone IK measures the actual Humanoid segment lengths and rotates nested joints in world space")
-require("HumanoidBootAnkleGroundOffset = 0.135f" in source and
+require("HumanoidBootAnkleGroundOffset = 0.347f" in source and
+        "CesiumBootAnkleGroundOffset = 0.131f" in source and
+        "SetFootAnkleGroundOffset(refs.FootAnkleOffset)" in source and
         "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in source and
         "float groundHeight = bodyPosition.y + footAnkleGroundOffset;" in gait_update and
         "swingFootWorld.y = groundHeight +" in gait_update and
         "WorldPointToLegLocalOffset(hip, swingFootWorld)" in gait_update and
         "hip.localPosition" not in gait_update and
         "-0.62f" not in gait_update,
-        "Humanoid ankle target height matches the measured KayKit ankle-to-sole distance and swing/stance remain on the actual pitch plane")
+        "per-variant Humanoid ankle targets match each figure's measured ankle-to-sole distance (warped KayKit 0.347m, Cesium 0.131m at 2.16m scale) and swing/stance remain on the actual pitch plane")
 require("bootCenter = toeDirection" not in source and
-        "KayKit ankle (foot) joint height" in source,
-        "ankle-to-sole offset is the measured KayKit bind-pose value (13.5cm at 2.16m scale), matching the Humanoid plant target; no generated boot overlay geometry remains")
+        "ankle (foot) joint height" in source,
+        "ankle-to-sole offsets are the measured per-variant bind-pose values applied via SetFootAnkleGroundOffset on every variant switch; no generated boot overlay geometry remains")
 require("GetLegMaximumReachLocal(PrototypeFootSide.Left)" in source and
         "GetLegMaximumReachLocal(PrototypeFootSide.Right)" in source and
         "GetLegMaximumReachLocal(activeDribbleTouchFoot)" in source,
@@ -232,7 +250,7 @@ require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
         "refusing a fallback-only APK" in importer and
         "animator.runtimeAnimatorController = locomotionController;" in importer,
         "generated Humanoid prefab refuses to ship without the required locomotion controller")
-require("ConfigureHybridLocomotion(animator);" in source and
+require("ConfigureHybridLocomotion(refs.Animator);" in source and
         "private void LateUpdate()" in source and
         "MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime" in source and
         "!hybridLocomotionEnabled && !kickPoseActive" in source,
