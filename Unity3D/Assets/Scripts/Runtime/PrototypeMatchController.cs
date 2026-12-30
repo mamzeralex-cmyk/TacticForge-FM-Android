@@ -489,6 +489,11 @@ namespace TacticForge.Unity3D
         {
             if (ball != null)
                 ball.gameObject.SetActive(visible);
+            // The visible sphere/panels live under a separate visual root that
+            // is repositioned from the physics ball every frame; hiding only
+            // the ball transform left it rendered in the lab.
+            if (ballVisualRoot != null)
+                ballVisualRoot.gameObject.SetActive(visible);
         }
 
         public void RestoreMatchSpeedFromLab()
