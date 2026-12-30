@@ -13243,14 +13243,17 @@ namespace TacticForge.Unity3D
         // Reference 5.5 m/s puts the run clip's full-weight point near a
         // typical top dribble/run speed instead of reserving it for sprints.
         private const float LocomotionReferenceSpeed = 5.5f;
-        // Root XZ is baked into the pose and Animator root motion is off, so
-        // the posed stance-foot sweep relative to the pelvis is somewhat
-        // less than the clip's authored stance speed (the pelvis no longer
-        // translates through the stride). Playback-rate matching must use
-        // this effective speed or cadence runs too slow at low speeds
-        // (long lunging strides, forward foot skate). 0.65 is a mid-range
-        // estimate of sweep preservation; re-measure in Unity Play Mode.
-        private const float LocomotionRootMotionCompensation = 0.65f;
+        // The clips are treadmill (in-place) cycles: their authored stance
+        // speeds were measured in Blender as each stance foot's backward
+        // sweep relative to the pelvis, and root XZ/Y are baked into the
+        // pose, so that sweep is preserved at game scale (rig height ->
+        // 2.16 m) with no correction factor. The earlier 0.65 estimate
+        // over-sped the cycle (Motion Lab readouts on device: rate
+        // 1.37-1.44 already at 1.5-2.5 m/s with legs folded/airborne, and
+        // clamp saturation at 1.60 on 5.0 m/s), so compensation is 1.0.
+        // The lab cadence slider (0.5-1.3) trims/verifies it against the
+        // rendered foot contact.
+        private const float LocomotionRootMotionCompensation = 1.0f;
         private const float WalkAuthoredStanceSpeed = 1.236f;
         private const float RunAuthoredStanceSpeed = 3.642f;
         // Shipped FBX rig height (m) the authored speeds were measured on.

@@ -34,7 +34,7 @@ namespace TacticForge.Unity3D
         private int speedIndex = 1;
         private float slowMotion = 1f;
         private float driveSpeed;
-        private float cadenceCompensation = 0.65f;
+        private float cadenceCompensation = 1.0f;
         private Vector3 savedCameraPosition;
         private Quaternion savedCameraRotation;
         private bool cameraSaved;
@@ -148,7 +148,7 @@ namespace TacticForge.Unity3D
             labPlayer.ProceduralLeanEnabled = true;
             labPlayer.ProceduralArmsEnabled = true;
             labPlayer.LegIkEnabled = true;
-            cadenceCompensation = 0.65f;
+            cadenceCompensation = 1.0f;
             labPlayer.CadenceCompensationOverride = cadenceCompensation;
             labPlayer.LabSpeedCapOverride = 0f;
 
@@ -427,7 +427,7 @@ namespace TacticForge.Unity3D
             float newCompensation = GUI.HorizontalSlider(
                 new Rect(panelX + 10f, panelY + rowH * 5.55f,
                     panelWidth - 20f, rowH * 0.7f),
-                cadenceCompensation, 0.5f, 1.0f);
+                cadenceCompensation, 0.5f, 1.3f);
             if (!Mathf.Approximately(newCompensation, cadenceCompensation))
             {
                 cadenceCompensation = newCompensation;

@@ -75,9 +75,9 @@ require("c.lockRootHeightY = true" in importer and
         "c.keepOriginalPositionY = true" in importer,
         "root axes bake into pose (lockRoot* = baked into bones per Unity API) so the authored hips-Y bob survives with root motion off; XZ/rotation/Y all baked, match code alone translates")
 require("LocomotionReferenceSpeed = 5.5f" in runtime and
-        "LocomotionRootMotionCompensation = 0.65f" in runtime and
+        "LocomotionRootMotionCompensation = 1.0f" in runtime and
         "Mathf.Clamp(playbackTarget, 0.6f, 1.6f)" in runtime and
         "hybridLocomotionEnabled ? 0.15f : 1f" in runtime,
-        "cadence sync uses the baked-root effective stance speed with a tight playback clamp, and the procedural lean overlay stays a small cue under Mecanim")
+        "cadence sync uses the treadmill stance sweep at game scale (compensation 1.0, verified against Motion Lab device readouts) with a tight playback clamp, and the procedural lean overlay stays a small cue under Mecanim")
 require("locomotionAnimator.applyRootMotion = false" in runtime,
         "Animator root motion remains disabled; match physics is the only translator")
