@@ -272,4 +272,19 @@ require("KickFootContactVelocity" in source and
         "kickToeVelocity" in source,
         "kick release logs measure the angle between boot velocity and ball launch without changing the ballistic trajectory")
 
+lab_source = (ROOT / "Unity3D/Assets/Scripts/Runtime/TF3DMotionLab.cs").read_text(encoding="utf-8")
+require("right * 16f" in lab_source and "sideCameraSnapped" in lab_source,
+        "Motion Lab side camera frames the whole player at the broadcast telephoto FOV and snaps instead of lerping through the centre group")
+require("SetVisualActive(false)" in lab_source and
+        "SetBallVisibleForLab(false)" in lab_source and
+        "SetVisualActive(true)" in lab_source and
+        "SetBallVisibleForLab(true)" in lab_source,
+        "Motion Lab hides the frozen match players and parked ball while active and restores them on exit")
+require("SetVisualActive(bool activeVisual)" in source and
+        "SetBallVisibleForLab(bool visible)" in source,
+        "agent visual root and pitch ball visibility toggles exist for lab isolation")
+require('Replace("TF_Locomotion_", "")' in lab_source and
+        '(labPlayer.LegIkEnabled ? ">" : "") + "Leg IK"' in lab_source,
+        "Motion Lab panel shortens animator clip names to one row and toggle labels show their on/off state")
+
 print("Footballer prototype preflight passed.")

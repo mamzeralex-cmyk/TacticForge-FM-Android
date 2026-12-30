@@ -29,6 +29,7 @@ namespace TacticForge.Unity3D
         private TF3DPerformanceMonitor performanceMonitor;
         private bool active;
         private bool sideCamera;
+        private bool sideCameraSnapped;
         private bool paused;
         private int speedIndex = 1;
         private float slowMotion = 1f;
@@ -127,10 +128,17 @@ namespace TacticForge.Unity3D
             foreach (PrototypeFootballerAgent player in controller.MotionLabPlayers)
             {
                 if (player != null && player != labPlayer)
+                {
                     player.SetBodyKinematic(true);
+                    // Hide frozen match players: the lab drives one character on
+                    // an empty circle, and standing bodies at the centre spot
+                    // crossed the side-camera view during measurement.
+                    player.SetVisualActive(false);
+                }
             }
             labPlayer.SetBodyKinematic(false);
             controller.ParkBallAtCentreForLab();
+            controller.SetBallVisibleForLab(false);
 
             float startY = labPlayer.transform.position.y;
             labPlayer.TeleportBody(new Vector3(CircleRadius, startY, 0f));
@@ -166,9 +174,13 @@ namespace TacticForge.Unity3D
             foreach (PrototypeFootballerAgent player in controller.MotionLabPlayers)
             {
                 if (player != null)
+                {
                     player.SetBodyKinematic(false);
+                    player.SetVisualActive(true);
+                }
             }
             controller.RestoreBallAfterLab();
+            controller.SetBallVisibleForLab(true);
             if (cameraSaved && controller.BroadcastCameraTransform != null)
             {
                 controller.BroadcastCameraTransform.position = savedCameraPosition;
@@ -254,11 +266,26 @@ namespace TacticForge.Unity3D
                     }
                     heading.Normalize();
                     Vector3 right = Vector3.Cross(Vector3.up, heading);
-                    Vector3 desired = agentPosition + right * 7f +
-                        new Vector3(0f, 2.1f, 0f);
-                    float blend = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
-                    cam.position = Vector3.Lerp(cam.position, desired, blend);
-                    cam.LookAt(agentPosition + new Vector3(0f, 1f, 0f));
+                    // The broadcast camera uses a narrow telephoto FOV (about
+                    // 22 degrees horizontal), so a 7 m side offset cropped the
+                    // 2.16 m player out of frame. 16 m keeps the whole body and
+                    // the ground contact patch inside the measured frame.
+                    Vector3 desired = agentPosition + right * 16f +
+                        new Vector3(0f, 3f, 0f);
+                    if (!sideCameraSnapped)
+                    {
+                        // Snap on the first side-camera frame: lerping in from
+                        // the far broadcast position left the camera inside the
+                        // centre-spot group for the first screenshots.
+                        cam.position = desired;
+                        sideCameraSnapped = true;
+                    }
+                    else
+                    {
+                        float blend = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
+                        cam.position = Vector3.Lerp(cam.position, desired, blend);
+                    }
+                    cam.LookAt(agentPosition + new Vector3(0f, 1.05f, 0f));
                 }
                 else if (cameraSaved)
                 {
@@ -326,6 +353,7 @@ namespace TacticForge.Unity3D
                     (!sideCamera ? ">" : "") + "Game camera", buttonStyle))
             {
                 sideCamera = false;
+                sideCameraSnapped = false;
                 Debug.Log("[TF3D][MOTIONLAB] camera=game");
             }
             if (GUI.Button(new Rect(panelX + 10f + halfWidth, panelY + rowH * 1.95f,
@@ -333,6 +361,7 @@ namespace TacticForge.Unity3D
                     (sideCamera ? ">" : "") + "Side camera", buttonStyle))
             {
                 sideCamera = true;
+                sideCameraSnapped = false;
                 Debug.Log("[TF3D][MOTIONLAB] camera=side");
             }
 
@@ -364,7 +393,8 @@ namespace TacticForge.Unity3D
             float toggleWidth = (panelWidth - 20f) / 3f;
             bool leanToggle = GUI.Toggle(
                 new Rect(panelX + 10f, panelY + rowH * 3.95f, toggleWidth, rowH * 0.85f),
-                labPlayer.ProceduralLeanEnabled, "Lean overlay", labelStyle);
+                labPlayer.ProceduralLeanEnabled,
+                (labPlayer.ProceduralLeanEnabled ? ">" : "") + "Lean overlay", labelStyle);
             if (leanToggle != labPlayer.ProceduralLeanEnabled)
             {
                 labPlayer.ProceduralLeanEnabled = leanToggle;
@@ -373,7 +403,8 @@ namespace TacticForge.Unity3D
             bool armsToggle = GUI.Toggle(
                 new Rect(panelX + 10f + toggleWidth, panelY + rowH * 3.95f,
                     toggleWidth, rowH * 0.85f),
-                labPlayer.ProceduralArmsEnabled, "Proc. arms", labelStyle);
+                labPlayer.ProceduralArmsEnabled,
+                (labPlayer.ProceduralArmsEnabled ? ">" : "") + "Proc. arms", labelStyle);
             if (armsToggle != labPlayer.ProceduralArmsEnabled)
             {
                 labPlayer.ProceduralArmsEnabled = armsToggle;
@@ -382,7 +413,8 @@ namespace TacticForge.Unity3D
             bool ikToggle = GUI.Toggle(
                 new Rect(panelX + 10f + toggleWidth * 2f, panelY + rowH * 3.95f,
                     toggleWidth, rowH * 0.85f),
-                labPlayer.LegIkEnabled, "Leg IK", labelStyle);
+                labPlayer.LegIkEnabled,
+                (labPlayer.LegIkEnabled ? ">" : "") + "Leg IK", labelStyle);
             if (ikToggle != labPlayer.LegIkEnabled)
             {
                 labPlayer.LegIkEnabled = ikToggle;
@@ -403,9 +435,12 @@ namespace TacticForge.Unity3D
             }
 
             float panelRate = labPlayer.AnimatorPlaybackSpeed;
+            string stateText = labPlayer.GetAnimatorStateDebug()
+                .Replace("HumanArmature|HumanArmature|", "")
+                .Replace("TF_Locomotion_", "");
             GUI.Label(new Rect(panelX + 10f, panelY + rowH * 6.35f,
                     panelWidth - 20f, rowH * 0.7f),
-                labPlayer.GetAnimatorStateDebug() +
+                stateText +
                 "  v=" + labPlayer.CurrentVelocity.magnitude.ToString("0.00") + " m/s" +
                 "  rate=" + (panelRate >= 0f
                     ? panelRate : labPlayer.LocomotionPlaybackRate).ToString("0.00") +

@@ -485,6 +485,12 @@ namespace TacticForge.Unity3D
                 ballBody.isKinematic = false;
         }
 
+        public void SetBallVisibleForLab(bool visible)
+        {
+            if (ball != null)
+                ball.gameObject.SetActive(visible);
+        }
+
         public void RestoreMatchSpeedFromLab()
         {
             SetMatchSpeed(selectedMatchSpeedIndex);
@@ -13889,6 +13895,12 @@ namespace TacticForge.Unity3D
                 lastGaitWorldPosition = physicsBody.position;
                 hasLastGaitWorldPosition = true;
             }
+        }
+
+        public void SetVisualActive(bool activeVisual)
+        {
+            if (visualRoot != null)
+                visualRoot.gameObject.SetActive(activeVisual);
         }
 
         public void ConfigureVisualRoot(Transform modelRoot)
