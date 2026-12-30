@@ -34,8 +34,68 @@ fi
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 
 notice "waiting for match to initialise"
-sleep 45
-adb exec-out screencap -p > shots/match.png
+sleep 35
+adb exec-out screencap -p > shots/pre_dialogs.png
+
+# Dismiss Android immersive-mode system dialog ("Viewing full screen" / Got it)
+# and the start dialog behind it (CONTINUE), detected from the screenshot.
+python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
+GOTIT=$(python3 - <<'PY' 2>/dev/null || echo ""
+from PIL import Image
+im = Image.open('shots/pre_dialogs.png').convert('RGB')
+w, h = im.size
+px = im.load()
+sx = sy = n = 0
+for y in range(int(h * 0.15), int(h * 0.75), 4):
+    for x in range(int(w * 0.4), w, 4):
+        r, g, b = px[x, y]
+        if b > 110 and b > r + 25 and g > r + 3:
+            sx += x; sy += y; n += 1
+if n > 30:
+    print(f"{sx // n} {sy // n}")
+PY
+)
+if [ -n "$GOTIT" ]; then
+  notice "tapping Got it at $GOTIT"
+  adb shell input tap $GOTIT
+  sleep 3
+fi
+# The dimmed dialog behind it (ABORT/CONTINUE): CONTINUE sits lower-right.
+adb exec-out screencap -p > shots/pre2.png
+SIZE0=$(python3 -c "
+from PIL import Image
+im = Image.open('shots/pre2.png')
+print(f'{im.width}x{im.height}')
+" 2>/dev/null || echo "2560x1440")
+W0=${SIZE0%x*}; H0=${SIZE0#*x}
+notice "tapping CONTINUE candidate at $((W0*70/100)),$((H0*675/1000))"
+adb shell input tap $((W0*70/100)) $((H0*675/1000))
+sleep 20
+
+# Wait until the frame is not mostly black (Unity still loading otherwise).
+for attempt in 1 2 3 4; do
+  adb exec-out screencap -p > shots/match.png
+  NONBLACK=$(python3 - <<'PY' 2>/dev/null || echo 0
+from PIL import Image
+im = Image.open('shots/match.png').convert('RGB')
+w, h = im.size
+px = im.load()
+lit = tot = 0
+for y in range(0, h, 16):
+    for x in range(0, w, 16):
+        r, g, b = px[x, y]
+        tot += 1
+        if r + g + b > 60:
+            lit += 1
+print(lit * 100 // max(tot, 1))
+PY
+)
+  notice "match frame non-black ratio: ${NONBLACK}% (attempt $attempt)"
+  if [ "${NONBLACK:-0}" -gt 25 ]; then
+    break
+  fi
+  sleep 15
+done
 
 # Derive tap coordinates from the actual screenshot dimensions (orientation-proof).
 python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
