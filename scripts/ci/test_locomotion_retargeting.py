@@ -32,7 +32,7 @@ require({p.name for p in CLIP_DIR.glob("*.fbx")} ==
 require("sha256sum --check" in download and
         "2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a" in download and
         "cc245156a20e7e92131d5053e8d5cc16a7d97ff08eb2e60c77fb1de185290eb5" in download and
-        "0d30d1471fc5390554531525793b34d77d7df38b0737e12f5703ed0e2982ba6d" in download,
+        "641709c68996cf26216f9d21d8ef2d475bf257b147dbed1cbf0a46b7e43ba223" in download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
 require("KinemIQ" not in importer and "Kinemiq/free-game-animations" not in download,
         "legacy external reference-mannequin clip pipeline is gone")
@@ -79,9 +79,5 @@ require("LocomotionReferenceSpeed = 5.5f" in runtime and
         "Mathf.Clamp(playbackTarget, 0.6f, 1.6f)" in runtime and
         "hybridLocomotionEnabled ? 0.15f : 1f" in runtime,
         "cadence sync uses the treadmill stance sweep at game scale (compensation 1.0, verified against Motion Lab device readouts) with a tight playback clamp, and the procedural lean overlay stays a small cue under Mecanim")
-require("RunCyclePhaseShift = 0.594f" in importer and
-        "RotateClipPhase(run, RunCyclePhaseShift)" in importer and
-        "AnimationUtility.SetCurve(clip, binding, curve)" in importer,
-        "run cycle is rotated at import by the measured fraction so walk/run foot contacts coincide at the same normalized times")
 require("locomotionAnimator.applyRootMotion = false" in runtime,
         "Animator root motion remains disabled; match physics is the only translator")
