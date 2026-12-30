@@ -1929,14 +1929,13 @@ require("TryMakeAutomaticSubstitutions();" in source and
         source.index("TryMakeAutomaticSubstitutions();", source.index("AwardDisciplinaryCard(\n                offender, straightRed, caution)")),
         "foul discipline is applied before automatic substitutions at the stoppage")
 
-# The KayKit ankle joint must sit its measured height above the sole when the IK target is at the configured height.
-require("HumanoidBootAnkleGroundOffset = 0.347f" in agent_source and
-        "CesiumBootAnkleGroundOffset = 0.131f" in agent_source and
+# The Quaternius ankle joint must sit its measured height above the sole when the IK target is at the configured height.
+require("HumanoidBootAnkleGroundOffset = 0.024f" in agent_source and
         "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in agent_source and
         "physicsBody.position.y + footAnkleGroundOffset" in agent_source and
         "transform.position.y + footAnkleGroundOffset" in agent_source and
         "sole.transform.localPosition = bootCenter" not in source,
-        "Humanoid ankle IK height matches the measured KayKit ankle-to-sole distance instead of sinking the foot into the pitch")
+        "Humanoid ankle IK height matches the measured Quaternius ankle-to-sole distance instead of sinking the foot into the pitch")
 
 # 8. Procedural player locomotion: adaptive stride, grounded foot plant, and idle life.
 gait_method = agent_source.split(

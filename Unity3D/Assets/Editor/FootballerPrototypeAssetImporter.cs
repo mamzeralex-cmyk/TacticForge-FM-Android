@@ -8,53 +8,42 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports and validates the two shared rigged footballers used by every
-    /// active player and reserve: variant A is the low-poly KayKit Adventurers
-    /// Knight with baked adult-ish proportions (CC0, see
-    /// Assets/Art/KayKitAdventurers/SOURCE.md); variant B is the converted
-    /// CesiumMan with adult proportions (CC BY 4.0, see
-    /// Assets/Art/CesiumMan/SOURCE.md). Both are committed directly to the
-    /// repository. The runtime instances generated prefabs and switches the
-    /// active variant live via the MODEL A/B HUD button; only the selected
-    /// variant is rendered and animated per player.
+    /// Imports and validates the shared rigged footballer used by every
+    /// active player and reserve: the low-poly Quaternius "Smooth Male
+    /// Casual" man with source adult proportions (CC0, committed directly
+    /// to the repository, see Assets/Art/QuaterniusMan/SOURCE.md). The
+    /// runtime instances a generated prefab; the committed FBX carries a
+    /// Mixamo-named T-pose skeleton and one plain material which the
+    /// runtime kit-band segmentation recolors per team.
     /// </summary>
     public static class FootballerPrototypeAssetImporter
     {
-        private const string ModelAssetPathA =
-            "Assets/Art/KayKitAdventurers/Knight.fbx";
-        private const string ModelAssetPathB =
-            "Assets/Art/CesiumMan/CesiumMan.fbx";
+        private const string ModelAssetPath =
+            "Assets/Art/QuaterniusMan/QuaterniusMan.fbx";
 
         // Deliberate low-poly budget for 22 on-pitch players on a phone.
-        // The Knight skinned body is ~4,148 triangles and CesiumMan ~4,672;
-        // anything remotely like the former ~144k-vertex Grab3D figure must
-        // fail loudly.
-        private const int MaxBodyTriangles = 8000;
+        // The Quaternius skinned body is ~7,932 triangles; anything remotely
+        // like the former ~144k-vertex Grab3D figure must fail loudly.
+        private const int MaxBodyTriangles = 10000;
         private const int MinBodyVertices = 2000;
-        private const string PrefabAssetPathA =
+        private const string PrefabAssetPath =
             "Assets/Resources/TF3D/FootballerPrototype.prefab";
-        private const string PrefabAssetPathB =
-            "Assets/Resources/TF3D/FootballerPrototypeB.prefab";
 
         public static void Prepare()
         {
-            Avatar avatarA = ConfigureHumanoidModel(ModelAssetPathA);
-            Avatar avatarB = ConfigureHumanoidModel(ModelAssetPathB);
+            Avatar avatar = ConfigureHumanoidModel(ModelAssetPath);
 
             // Locomotion clips are required for this build. Never silently ship a
             // successful APK with the procedural-only fallback after a retargeting failure.
             RuntimeAnimatorController locomotionController =
-                FootballerLocomotionAnimationImporter.Prepare(avatarA);
+                FootballerLocomotionAnimationImporter.Prepare(avatar);
             if (locomotionController == null)
                 throw new InvalidOperationException(
                     "Humanoid locomotion controller was not created; refusing a fallback-only APK.");
 
             BuildVariantPrefab(
-                ModelAssetPathA, avatarA, locomotionController,
-                "KayKit Knight", "FootballerPrototype", PrefabAssetPathA);
-            BuildVariantPrefab(
-                ModelAssetPathB, avatarB, locomotionController,
-                "CesiumMan", "FootballerPrototypeB", PrefabAssetPathB);
+                ModelAssetPath, avatar, locomotionController,
+                "Quaternius Man", "FootballerPrototype", PrefabAssetPath);
         }
 
         private static Avatar ConfigureHumanoidModel(string modelAssetPath)
@@ -148,12 +137,12 @@ namespace TacticForge.Unity3D.Editor
                 RequireBone(animator, HumanBodyBones.RightLowerArm);
                 RequireBone(animator, HumanBodyBones.RightHand);
 
-                // The KayKit FBX ships non-skinned accessories (helmet, cape,
-                // swords, shields) as plain mesh renderers parented around the
-                // rig. A footballer must render only the skinned body, so strip
-                // every renderer that is not skinned. Only the components are
-                // destroyed — never the GameObject — in case an accessory mesh
-                // node happens to share a transform with a bone.
+                // Defence in depth: strip every renderer that is not skinned
+                // so a footballer only ever renders the skinned body, even if
+                // a future source FBX ships plain accessory meshes around the
+                // rig. Only the components are destroyed — never the
+                // GameObject — in case an accessory mesh node happens to
+                // share a transform with a bone.
                 Renderer[] allRenderers =
                     instance.GetComponentsInChildren<Renderer>(true);
                 int strippedAccessories = 0;
