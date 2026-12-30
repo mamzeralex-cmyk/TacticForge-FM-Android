@@ -60,17 +60,56 @@ if [ -n "$GOTIT" ]; then
   adb shell input tap $GOTIT
   sleep 3
 fi
-# The dimmed dialog behind it (ABORT/CONTINUE): CONTINUE sits lower-right.
+# The dimmed Unity Warning dialog behind it (ABORT/CONTINUE): detect its
+# white bounding box from the screenshot and tap CONTINUE (lower-right).
 adb exec-out screencap -p > shots/pre2.png
-SIZE0=$(python3 -c "
+CONT=$(python3 - <<'PY' 2>/dev/null || echo ""
 from PIL import Image
-im = Image.open('shots/pre2.png')
-print(f'{im.width}x{im.height}')
-" 2>/dev/null || echo "2560x1440")
-W0=${SIZE0%x*}; H0=${SIZE0#*x}
-notice "tapping CONTINUE candidate at $((W0*70/100)),$((H0*675/1000))"
-adb shell input tap $((W0*70/100)) $((H0*675/1000))
-sleep 20
+im = Image.open('shots/pre2.png').convert('RGB')
+w, h = im.size
+px = im.load()
+x0, y0, x1, y1, n = w, h, 0, 0, 0
+for y in range(0, h, 6):
+    for x in range(0, w, 6):
+        r, g, b = px[x, y]
+        if r > 235 and g > 235 and b > 235:
+            n += 1
+            x0 = min(x0, x); y0 = min(y0, y)
+            x1 = max(x1, x); y1 = max(y1, y)
+if n * 36 > w * h * 0.02 and x1 > x0 and y1 > y0:
+    print(f"{int(x0 + 0.87 * (x1 - x0))} {int(y0 + 0.85 * (y1 - y0))}")
+PY
+)
+if [ -n "$CONT" ]; then
+  notice "tapping Warning CONTINUE at $CONT"
+  adb shell input tap $CONT
+else
+  notice "no Warning dialog detected in pre2.png"
+fi
+sleep 10
+adb exec-out screencap -p > shots/post_warning.png
+SECOND=$(python3 - <<'PY' 2>/dev/null || echo ""
+from PIL import Image
+im = Image.open('shots/post_warning.png').convert('RGB')
+w, h = im.size
+px = im.load()
+x0, y0, x1, y1, n = w, h, 0, 0, 0
+for y in range(0, h, 6):
+    for x in range(0, w, 6):
+        r, g, b = px[x, y]
+        if r > 235 and g > 235 and b > 235:
+            n += 1
+            x0 = min(x0, x); y0 = min(y0, y)
+            x1 = max(x1, x); y1 = max(y1, y)
+if n * 36 > w * h * 0.02 and x1 > x0 and y1 > y0:
+    print("dialog")
+PY
+)
+if [ -n "$SECOND" ]; then
+  fail "second system dialog after Warning CONTINUE (likely Unity graphics init failure on emulator) - see committed screenshots"
+  exit 1
+fi
+sleep 15
 
 # Wait until the frame is not mostly black (Unity still loading otherwise).
 for attempt in 1 2 3 4; do
