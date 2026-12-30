@@ -74,7 +74,10 @@ namespace TacticForge.Unity3D.Editor
                 PlayerSettings.allowedAutorotateToLandscapeRight = true;
                 PlayerSettings.SetScriptingBackend(
                     BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
-                PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+                // ARM64 for phones; x86_64 included so the same APK runs natively
+                // on the CI Android emulator (Motion Lab touch test, no ABI translation).
+                PlayerSettings.Android.targetArchitectures =
+                    AndroidArchitecture.ARM64 | AndroidArchitecture.x86_64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
                 PlayerSettings.stripEngineCode = true;
                 PlayerSettings.SetManagedStrippingLevel(

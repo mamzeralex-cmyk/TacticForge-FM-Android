@@ -84,12 +84,11 @@ jobs:
       - name: Surface Unity compiler errors
         if: failure()
         run: |
-          echo "=== Unity log candidates ==="
-          find /root /github "$HOME" "${GITHUB_WORKSPACE}" -name 'Editor.log' 2>/dev/null | head -10
-          ls -la "${GITHUB_WORKSPACE}/Editor.log" 2>/dev/null || true
-          find "${GITHUB_WORKSPACE}" -name 'Editor.log' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+          echo "=== Unity log candidates in workspace ==="
+          find "${GITHUB_WORKSPACE}" -name '*.log' -not -path '*/Library/*' 2>/dev/null | head -30 | while IFS= read -r f; do echo "::error title=UnityLogPath::${f}"; done
+          find "${GITHUB_WORKSPACE}" -name '*.log' -not -path '*/Library/*' -print0 2>/dev/null | while IFS= read -r -d '' f; do
             echo "--- $f"
-            grep -E "error CS[0-9]+|Scripts have compiler errors|Compilation failed|BuildFailedException|error:" "$f" 2>/dev/null | head -40
+            grep -E "error CS[0-9]+|Scripts have compiler errors|Compilation failed|BuildFailedException|Exception:|error:" "$f" 2>/dev/null | head -40
           done | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=Unity::${line}"; done
           echo "surface step done"
 
@@ -147,7 +146,7 @@ jobs:
       - name: Commit emulator screenshots to branch
         if: always()
         run: |
-          if [ -f shots/lab_open.png ]; then
+          if ls shots/*.png >/dev/null 2>&1; then
             mkdir -p model-renders/motionlab_emulator
             cp shots/*.png model-renders/motionlab_emulator/ || true
             git config user.name "github-actions[bot]"
@@ -156,7 +155,7 @@ jobs:
             git commit -m "CI: Motion Lab emulator touch-test screenshots (run ${GITHUB_RUN_ID})" || true
             git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
           else
-            echo "no lab_open.png captured, nothing to commit"
+            echo "no screenshots captured, nothing to commit"
           fi
 
       - name: Upload screenshots artifact

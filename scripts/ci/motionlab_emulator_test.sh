@@ -107,6 +107,7 @@ PY
 )
 if [ -n "$SECOND" ]; then
   fail "second system dialog after Warning CONTINUE (likely Unity graphics init failure on emulator) - see committed screenshots"
+  cp shots/post_warning.png shots/lab_open.png
   exit 1
 fi
 sleep 15
