@@ -88,7 +88,7 @@ jobs:
           find "${GITHUB_WORKSPACE}" -name '*.log' -not -path '*/Library/*' 2>/dev/null | head -30 | while IFS= read -r f; do echo "::error title=UnityLogPath::${f}"; done
           find "${GITHUB_WORKSPACE}" -name '*.log' -not -path '*/Library/*' -print0 2>/dev/null | while IFS= read -r -d '' f; do
             echo "--- $f"
-            grep -E "error CS[0-9]+|Scripts have compiler errors|Compilation failed|BuildFailedException|Exception:|error:" "$f" 2>/dev/null | head -40
+            grep -inE "error|exception|failed" "$f" 2>/dev/null | head -40
           done | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=Unity::${line}"; done
           echo "surface step done"
 
