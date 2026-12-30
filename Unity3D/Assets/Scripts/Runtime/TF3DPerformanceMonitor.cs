@@ -38,6 +38,8 @@ namespace TacticForge.Unity3D
         private int gc0AtWindowStart;
         // Set by the match controller: current A/B player figure + triangles.
         public string modelVariantLabel = "";
+        // Set by Motion Lab while active: state / speed / playback rate.
+        public string debugStateLabel;
         private GUIStyle hudStyle;
         private GUIContent hudContent;
 
@@ -153,13 +155,14 @@ namespace TacticForge.Unity3D
 
             hudText = "TF3D PERF" +
                 (string.IsNullOrEmpty(modelVariantLabel) ? "" : " | " + modelVariantLabel) +
-                " | FPS~" + fps.ToString("0") +
+                " | build " + TF3DBuildInfo.ShortSha + " | FPS~" + fps.ToString("0") +
                 " | frame p50/p95/max " + p50.ToString("0.0") + "/" +
                 p95.ToString("0.0") + "/" + worst.ToString("0.0") + "ms" +
                 " | CPU main/render " + FormatMetric(mainMs) + "/" +
                 FormatMetric(renderMs) + "ms | GC " +
                 (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a") +
-                " | GC0 +" + gc0DeltaPerSecond + "/s";
+                " | GC0 +" + gc0DeltaPerSecond + "/s" +
+                (string.IsNullOrEmpty(debugStateLabel) ? "" : " | " + debugStateLabel);
             if (hudContent != null)
                 hudContent.text = hudText;
         }

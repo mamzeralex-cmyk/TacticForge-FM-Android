@@ -282,6 +282,9 @@ namespace TacticForge.Unity3D
         private PrototypeGoalNet negativeGoalNet;
         private Transform broadcastCamera;
         private Camera broadcastCameraComponent;
+        public bool MotionLabActive { get; private set; }
+        private TF3DMotionLab motionLab;
+        private List<PrototypeFootballerAgent> motionLabAllPlayers;
         private float sharedPlayerVisualScale = 1f;
         private float broadcastCameraPanZ;
         private float broadcastCameraPanVelocity;
@@ -442,6 +445,57 @@ namespace TacticForge.Unity3D
             Time.timeScale = 1f;
             if (matchBaseFixedDeltaTime > 0f)
                 Time.fixedDeltaTime = matchBaseFixedDeltaTime;
+        }
+
+        public IReadOnlyList<PrototypeFootballerAgent> MotionLabPlayers
+        {
+            get
+            {
+                if (motionLabAllPlayers == null)
+                {
+                    motionLabAllPlayers = new List<PrototypeFootballerAgent>(34);
+                    motionLabAllPlayers.AddRange(homeTeam);
+                    motionLabAllPlayers.AddRange(awayTeam);
+                    motionLabAllPlayers.AddRange(homeBench);
+                    motionLabAllPlayers.AddRange(awayBench);
+                }
+                return motionLabAllPlayers;
+            }
+        }
+
+        public Transform BroadcastCameraTransform { get { return broadcastCamera; } }
+
+        public void SetMotionLabActive(bool active) { MotionLabActive = active; }
+
+        public void ParkBallAtCentreForLab()
+        {
+            if (ballBody == null)
+                return;
+            ballBody.isKinematic = true;
+            ballBody.linearVelocity = Vector3.zero;
+            SetBallPosition(new Vector3(0f, 0.11f, 0f));
+        }
+
+        public void RestoreBallAfterLab()
+        {
+            if (ballBody != null)
+                ballBody.isKinematic = false;
+        }
+
+        public void RestoreMatchSpeedFromLab()
+        {
+            SetMatchSpeed(selectedMatchSpeedIndex);
+        }
+
+        private void ToggleMotionLab()
+        {
+            if (motionLab == null)
+            {
+                GameObject labObject = new GameObject("TF3DMotionLab");
+                motionLab = labObject.AddComponent<TF3DMotionLab>();
+                motionLab.Bind(this);
+            }
+            motionLab.Toggle();
         }
 
         private void SetMatchSpeed(int speedIndex)
@@ -1341,6 +1395,9 @@ namespace TacticForge.Unity3D
             if (ball == null || ballBody == null)
                 return;
 
+            if (MotionLabActive)
+                return;
+
             if (!ballBody.isKinematic)
                 ApplyBallAerodynamics();
 
@@ -1974,6 +2031,9 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
+            if (MotionLabActive)
+                return;
+
             UpdateFarPlayerVisualReadabilityScale();
             using (TF3DPerformanceMonitor.ShadowBudgetMarker.Auto())
                 UpdateMobilePlayerShadowBudget();
@@ -6259,6 +6319,8 @@ namespace TacticForge.Unity3D
                 top + panelHeight * 0.56f, panelWidth * 0.50f,
                 panelHeight * 0.40f), cards, hudTextStyle);
 
+            if (!MotionLabActive)
+            {
             // Touch-sized match speed control in the opposite HUD corner.
             // OnGUI buttons work with both mouse input in the Editor and touch on Android.
             float speedPanelWidth = Screen.width * 0.34f;
@@ -6289,6 +6351,22 @@ namespace TacticForge.Unity3D
                     ? hudSpeedSelectedButtonStyle : hudSpeedButtonStyle;
                 if (GUI.Button(speedButtonRect, MatchSpeedLabels[i], speedStyle))
                     SetMatchSpeed(i);
+            }
+
+            }
+
+            if (!MotionLabActive)
+            {
+                float labPanelWidth = Screen.width * 0.34f;
+                float labPanelLeft = Screen.width -
+                    Screen.width * 0.035f - labPanelWidth;
+                float labPanelTop = top +
+                    Mathf.Max(panelHeight, Screen.height * 0.13f) + 8f;
+                Rect labButtonRect = new Rect(
+                    labPanelLeft, labPanelTop, labPanelWidth,
+                    Mathf.Max(30f, Screen.height * 0.05f));
+                if (GUI.Button(labButtonRect, "MOTION LAB", hudSpeedButtonStyle))
+                    ToggleMotionLab();
             }
 
             float barWidth = Screen.width * 0.34f;
@@ -13154,6 +13232,21 @@ namespace TacticForge.Unity3D
         private Quaternion kickElbowAnimatorPoseLeft;
         private Quaternion kickElbowAnimatorPoseRight;
         private bool kickArmPoseCaptured;
+        // Motion Lab A/B switches (runtime only; defaults = normal match).
+        public bool ProceduralLeanEnabled = true;
+        public bool ProceduralArmsEnabled = true;
+        public bool LegIkEnabled = true;
+        public float CadenceCompensationOverride = -1f;
+        // Motion Lab speed cap (-1 = off). When set, the movement motor itself
+        // drives at exactly this speed so gait sync stays honest.
+        public float LabSpeedCapOverride = -1f;
+        public float CadenceCompensation
+        {
+            get { return CadenceCompensationOverride >= 0f
+                ? CadenceCompensationOverride
+                : LocomotionRootMotionCompensation; }
+        }
+        public float LocomotionPlaybackRate { get { return locomotionPlaybackRate; } }
         private Transform leftHandPivot;
         private Transform rightHandPivot;
         private bool kickContactTriggered;
@@ -13351,6 +13444,44 @@ namespace TacticForge.Unity3D
                     fallbackForward.normalized * 0.16f;
             }
         }
+        public string GetLocomotionDebugState()
+        {
+            float speed = CurrentVelocity.magnitude;
+            string state = speed < 0.05f ? "Idle"
+                : speed < WalkAuthoredStanceSpeed ? "Walk"
+                : speed < RunAuthoredStanceSpeed ? "Run" : "Run+";
+            if (dribbleTouchAnimationActive) state += "+Dribble";
+            if (kickPoseActive) state += "+Kick";
+            if (challengeAnimationActive) state += "+Challenge";
+            return state;
+        }
+
+        public void SetLabBodyVelocity(Vector3 velocity)
+        {
+            if (physicsBody == null)
+                return;
+            Vector3 current = physicsBody.linearVelocity;
+            current.x = velocity.x;
+            current.z = velocity.z;
+            physicsBody.linearVelocity = current;
+        }
+
+        public void SetBodyKinematic(bool kinematic)
+        {
+            if (physicsBody != null)
+                physicsBody.isKinematic = kinematic;
+        }
+
+        public void TeleportBody(Vector3 position)
+        {
+            transform.position = position;
+            if (physicsBody != null)
+            {
+                physicsBody.position = position;
+                physicsBody.linearVelocity = Vector3.zero;
+            }
+        }
+
         public float KickContactPositionError { get { return kickContactPositionError; } }
         public float KickSupportFootError { get { return kickSupportFootError; } }
         public float KickFootContactSpeed { get { return kickPeakToeSpeed; } }
@@ -15059,13 +15190,13 @@ namespace TacticForge.Unity3D
                     SetBodyLeanLocalRotation(Quaternion.Euler(
                         -18f * envelope, 0f, side * 4f * envelope));
                 }
-                if (swingHip != null)
+                if (LegIkEnabled && swingHip != null)
                     swingHip.localRotation = Quaternion.Euler(-28f * envelope, 0f, side * 6f * envelope);
-                if (swingKnee != null)
+                if (LegIkEnabled && swingKnee != null)
                     swingKnee.localRotation = Quaternion.Euler(-48f * envelope, 0f, 0f);
-                if (leftArmPivot != null)
+                if (ProceduralArmsEnabled && leftArmPivot != null)
                     SetArmPivotRotation(leftArmPivot, Quaternion.Euler(12f * envelope, 0f, -8f * envelope));
-                if (rightArmPivot != null)
+                if (ProceduralArmsEnabled && rightArmPivot != null)
                     SetArmPivotRotation(rightArmPivot, Quaternion.Euler(12f * envelope, 0f, 8f * envelope));
             }
             else if (activeChallengeType == PrototypeChallengeType.SlideTackle)
@@ -15076,11 +15207,11 @@ namespace TacticForge.Unity3D
                     SetBodyLeanLocalRotation(Quaternion.Euler(
                         22f * envelope, 0f, -side * 22f * envelope));
                 }
-                if (swingHip != null)
+                if (LegIkEnabled && swingHip != null)
                     swingHip.localRotation = Quaternion.Euler(-18f * envelope, 0f, side * 16f * envelope);
-                if (swingKnee != null)
+                if (LegIkEnabled && swingKnee != null)
                     swingKnee.localRotation = Quaternion.Euler(-64f * envelope, 0f, 0f);
-                if (swingAnkle != null)
+                if (LegIkEnabled && swingAnkle != null)
                     swingAnkle.localRotation = Quaternion.Euler(12f * envelope, 0f, 0f);
             }
             else if (activeChallengeType == PrototypeChallengeType.ShoulderDuel)
@@ -15091,9 +15222,9 @@ namespace TacticForge.Unity3D
                     SetBodyLeanLocalRotation(Quaternion.Euler(
                         -7f * envelope, 0f, side * 18f * envelope));
                 }
-                if (leftArmPivot != null)
+                if (ProceduralArmsEnabled && leftArmPivot != null)
                     SetArmPivotRotation(leftArmPivot, Quaternion.Euler(-12f * envelope, 0f, -54f * envelope));
-                if (rightArmPivot != null)
+                if (ProceduralArmsEnabled && rightArmPivot != null)
                     SetArmPivotRotation(rightArmPivot, Quaternion.Euler(12f * envelope, 0f, 54f * envelope));
             }
             else
@@ -15104,18 +15235,18 @@ namespace TacticForge.Unity3D
                     SetBodyLeanLocalRotation(Quaternion.Euler(
                         -10f * envelope, 0f, side * 9f * envelope));
                 }
-                if (swingHip != null)
+                if (LegIkEnabled && swingHip != null)
                     swingHip.localRotation = Quaternion.Euler(-12f * envelope, 0f, side * 7f * envelope);
-                if (swingKnee != null)
+                if (LegIkEnabled && swingKnee != null)
                     swingKnee.localRotation = Quaternion.Euler(
                         -Mathf.Lerp(22f, 42f, envelope), 0f, 0f);
-                if (swingAnkle != null)
+                if (LegIkEnabled && swingAnkle != null)
                     swingAnkle.localRotation = Quaternion.Euler(
                         activeChallengeType == PrototypeChallengeType.PokeTackle
                             ? 16f * envelope : -8f * envelope, 0f, 0f);
-                if (leftArmPivot != null)
+                if (ProceduralArmsEnabled && leftArmPivot != null)
                     SetArmPivotRotation(leftArmPivot, Quaternion.Euler(-14f * envelope, 0f, -22f * envelope));
-                if (rightArmPivot != null)
+                if (ProceduralArmsEnabled && rightArmPivot != null)
                     SetArmPivotRotation(rightArmPivot, Quaternion.Euler(14f * envelope, 0f, 22f * envelope));
             }
 
@@ -16395,6 +16526,8 @@ namespace TacticForge.Unity3D
         private void SolveTwoBoneLeg(Transform hip, Transform knee, Transform ankle,
             Vector3 targetLocal, float footPitch, float footRoll = 0f)
         {
+            if (!LegIkEnabled)
+                return;
             if (visualRoot == null || hip == null || knee == null || ankle == null)
                 return;
 
@@ -16723,6 +16856,8 @@ namespace TacticForge.Unity3D
                 ? Mathf.Lerp(1f, 0.58f, injurySeverity) : 1f;
             float effectiveMaxSpeed = movementSpeed *
                 staminaSpeedFactor * injurySpeedFactor;
+            if (LabSpeedCapOverride >= 0f)
+                effectiveMaxSpeed = LabSpeedCapOverride;
 
             float acceleration = Mathf.Lerp(4.0f, 8.0f, accelerationRating / 100f);
             float brakingDeceleration = Mathf.Lerp(5.5f, 9.0f,
@@ -16872,7 +17007,7 @@ namespace TacticForge.Unity3D
                 // compensation. Matching playback to the raw authored speed
                 // under-runs cadence several-fold at 2-4 m/s.
                 float effectiveStanceSpeed = Mathf.Max(0.35f, authoredSpeed) *
-                    rigWorldScale * LocomotionRootMotionCompensation;
+                    rigWorldScale * CadenceCompensation;
                 float playbackTarget = movementVelocity.magnitude > 0.05f
                     ? movementVelocity.magnitude / effectiveStanceSpeed
                     : 1f;
@@ -17297,7 +17432,8 @@ namespace TacticForge.Unity3D
             // inside the natural 3-13deg running range). Stacking the full
             // procedural pitch on top double-leans the torso, so under
             // Mecanim keep only a small acceleration cue (max ~+5deg).
-            float leanOverlayScale = hybridLocomotionEnabled ? 0.15f : 1f;
+            float leanOverlayScale = (hybridLocomotionEnabled ? 0.15f : 1f) *
+                (ProceduralLeanEnabled ? 1f : 0f);
             float bodyPitch = Mathf.Clamp(
                 (accelerationLocal.z * 1.55f + normalizedSpeed * 2.8f) * leanOverlayScale,
                 hybridLocomotionEnabled ? -4f : -13f,
@@ -17392,7 +17528,7 @@ namespace TacticForge.Unity3D
                         armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle));
             }
 
-            if (dribbleTouchAnimationActive)
+            if (ProceduralArmsEnabled && dribbleTouchAnimationActive)
             {
                 Vector3 dribbleFacing = dribbleTouchDesiredDirection;
                 dribbleFacing.y = 0f;
@@ -17437,7 +17573,7 @@ namespace TacticForge.Unity3D
                 dribbleArmPoseCaptured = false;
             }
 
-            if (kickPoseActive)
+            if (ProceduralArmsEnabled && kickPoseActive)
             {
                 float brace = Mathf.Sin(
                     Mathf.Clamp01(kickElapsed / Mathf.Max(0.001f, kickDuration)) * Mathf.PI);
