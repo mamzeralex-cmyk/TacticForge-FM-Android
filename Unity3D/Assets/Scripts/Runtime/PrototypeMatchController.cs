@@ -13447,10 +13447,8 @@ namespace TacticForge.Unity3D
         private float hybridRightFootLockElapsed;
         private float hybridLeftFootLockWeight;
         private float hybridRightFootLockWeight;
-        private float hybridLeftFootLockPitch;
-        private float hybridRightFootLockPitch;
-        private float hybridLeftPrevAnkleY;
-        private float hybridRightPrevAnkleY;
+        private Vector3 hybridLeftPrevAnklePos;
+        private Vector3 hybridRightPrevAnklePos;
         private bool turnPivotPending;
         private bool turnPivotPredictedFootPending;
         private bool turnPivotActive;
@@ -16793,20 +16791,33 @@ namespace TacticForge.Unity3D
             float elapsed = isLeft ? hybridLeftFootLockElapsed : hybridRightFootLockElapsed;
             Vector3 plantWorld = isLeft
                 ? hybridLeftFootPlantWorld : hybridRightFootPlantWorld;
-            float lockPitch = isLeft
-                ? hybridLeftFootLockPitch : hybridRightFootLockPitch;
-            float prevAnkleY = isLeft
-                ? hybridLeftPrevAnkleY : hybridRightPrevAnkleY;
+            Vector3 prevAnklePos = isLeft
+                ? hybridLeftPrevAnklePos : hybridRightPrevAnklePos;
 
             // The animator has already evaluated this frame's clip pose, so
-            // the ankle pitch read here is the clip's own pitch.
+            // the ankle pitch read here is the clip's own pitch, and the
+            // ankle velocity below is the clip-driven foot velocity.
             float clipPitch = GetHybridFootLockPitch(foot, ankle);
-            float groundThresholdY = (footAnkleGroundOffset + 0.045f) * visualScale;
+            Vector3 ankleVelocity = deltaTime > 0.0001f
+                ? (ankle.position - prevAnklePos) / deltaTime : Vector3.zero;
             if (!planted)
             {
-                bool falling = ankle.position.y < prevAnkleY - 0.004f;
-                prevAnkleY = ankle.position.y;
-                if (ankle.position.y <= groundThresholdY && !falling)
+                // Plant detection (velocity-gated, per foot-IK practice):
+                // the boot must be near the ground, its world horizontal
+                // speed must already be close to ground speed (a stance
+                // foot no longer sweeps through the air), and it must not
+                // be plunging into the pitch. Height alone also fires
+                // during late swing descent, which pinned the foot early.
+                float groundThresholdY =
+                    (footAnkleGroundOffset + 0.06f) * visualScale;
+                float bodySpeed = movementVelocity.magnitude;
+                float horizontalSpeed = new Vector2(
+                    ankleVelocity.x, ankleVelocity.z).magnitude;
+                bool grounded = ankle.position.y <= groundThresholdY;
+                bool movingWithGround = horizontalSpeed <=
+                    Mathf.Max(0.4f, 0.45f * bodySpeed);
+                bool notPlunging = ankleVelocity.y > -0.6f * visualScale;
+                if (grounded && movingWithGround && notPlunging)
                 {
                     planted = true;
                     releasing = false;
@@ -16814,7 +16825,6 @@ namespace TacticForge.Unity3D
                     weight = 0f;
                     plantWorld = ankle.position;
                     plantWorld.y = footAnkleGroundOffset * visualScale;
-                    lockPitch = clipPitch;
                 }
             }
             if (planted)
@@ -16844,12 +16854,15 @@ namespace TacticForge.Unity3D
                         WorldPointToLegLocalOffset(hip, ankle.position);
                     Vector3 targetLocal =
                         Vector3.Lerp(currentLocal, plantLocal, weight);
-                    float pitch = releasing
-                        ? Mathf.Lerp(clipPitch, lockPitch, weight)
-                        : lockPitch;
+                    // Flat-ground foot orientation while locked (neutral
+                    // pitch), blending back to the clip pitch as the lock
+                    // releases so toe-off follows the authored roll instead
+                    // of snapping from a held plant-time pitch.
+                    float pitch = Mathf.Lerp(clipPitch, 0f, weight);
                     SolveTwoBoneLeg(hip, knee, ankle, targetLocal, pitch);
                 }
             }
+            prevAnklePos = ankle.position;
             if (isLeft)
             {
                 hybridLeftFootPlanted = planted;
@@ -16857,8 +16870,7 @@ namespace TacticForge.Unity3D
                 hybridLeftFootLockWeight = weight;
                 hybridLeftFootLockElapsed = elapsed;
                 hybridLeftFootPlantWorld = plantWorld;
-                hybridLeftFootLockPitch = lockPitch;
-                hybridLeftPrevAnkleY = prevAnkleY;
+                hybridLeftPrevAnklePos = prevAnklePos;
             }
             else
             {
@@ -16867,8 +16879,7 @@ namespace TacticForge.Unity3D
                 hybridRightFootLockWeight = weight;
                 hybridRightFootLockElapsed = elapsed;
                 hybridRightFootPlantWorld = plantWorld;
-                hybridRightFootLockPitch = lockPitch;
-                hybridRightPrevAnkleY = prevAnkleY;
+                hybridRightPrevAnklePos = prevAnklePos;
             }
         }
 
