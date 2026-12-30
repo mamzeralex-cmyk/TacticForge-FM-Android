@@ -10,8 +10,10 @@ namespace TacticForge.Unity3D.Editor
     /// <summary>
     /// Imports the committed CC0 Quaternius locomotion clips (Idle / Walk /
     /// Run from the same "Smooth Male Casual" pack as the footballer model,
-    /// retargeted onto the shipped rig's bone names) against the footballer
-    /// model's own Humanoid Avatar, and builds one 1D speed blend tree.
+    /// retargeted onto the shipped rig's bone names). Each clip creates its
+    /// own Humanoid Avatar from its identical bone names and the Animator
+    /// retargets between avatars at runtime; FootballerPrototypeAssetImporter
+    /// still validates the footballer model's Avatar first.
     ///
     /// The clips are treadmill (in-place) cycles authored on this exact
     /// skeleton, so no foreign reference mannequin is involved. Their
@@ -45,9 +47,9 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "A valid footballer Humanoid Avatar is required for locomotion retargeting.");
 
-            AnimationClip idle = ImportClip(IdleClipPath, targetAvatar);
-            AnimationClip walk = ImportClip(WalkClipPath, targetAvatar);
-            AnimationClip run = ImportClip(RunClipPath, targetAvatar);
+            AnimationClip idle = ImportClip(IdleClipPath);
+            AnimationClip walk = ImportClip(WalkClipPath);
+            AnimationClip run = ImportClip(RunClipPath);
 
             Directory.CreateDirectory("Assets/Resources/TF3D");
             if (File.Exists(ControllerPath))
@@ -80,14 +82,13 @@ namespace TacticForge.Unity3D.Editor
             Debug.Log("[TF3D][ANIMATION] Humanoid locomotion blend tree created. " +
                 "Idle=" + idle.name + "; Walk=" + walk.name +
                 "; Run=" + run.name +
-                "; sourceAvatar=" + targetAvatar.name +
                 "; root motion disabled; thresholds=0/" +
                 (WalkAuthoredStanceSpeed / LocomotionReferenceSpeed).ToString("0.000") + "/" +
                 (RunAuthoredStanceSpeed / LocomotionReferenceSpeed).ToString("0.000") + ".");
             return controller;
         }
 
-        private static AnimationClip ImportClip(string path, Avatar sourceAvatar)
+        private static AnimationClip ImportClip(string path)
         {
             if (!File.Exists(path))
                 throw new FileNotFoundException(
@@ -98,21 +99,37 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "Unity did not recognize locomotion clip FBX as a ModelImporter: " + path);
             importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-            importer.sourceAvatar = sourceAvatar;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.optimizeGameObjects = false;
             importer.importAnimation = true;
+            importer.importBlendShapes = false;
             importer.importCameras = false;
             importer.importLights = false;
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
             // Сжатие кривых искажает позы ног и рук.
             importer.animationCompression = ModelImporterAnimationCompression.Off;
+            importer.SaveAndReimport();
+
+            // Re-read take metadata from the freshly imported asset instead of
+            // trusting the pre-reimport snapshot.
+            ModelImporter freshImporter = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (freshImporter == null)
+                throw new InvalidOperationException(
+                    "Unity lost the ModelImporter after reimport: " + path);
             ModelImporterClipAnimation[] importedClips =
-                importer.defaultClipAnimations;
+                freshImporter.defaultClipAnimations;
             if (importedClips == null || importedClips.Length == 0)
+            {
+                string discovered = string.Join(", ", AssetDatabase
+                    .LoadAllAssetsAtPath(path)
+                    .Select(asset => asset != null ? asset.name : "<null>")
+                    .Take(20).ToArray());
                 throw new InvalidOperationException(
                     "Locomotion clip FBX contains no discoverable animation takes: " +
-                    path + "; importAnimation=" + importer.importAnimation +
-                    "; avatarSetup=" + importer.avatarSetup + ".");
+                    path + "; importAnimation=" + freshImporter.importAnimation +
+                    "; avatarSetup=" + freshImporter.avatarSetup +
+                    "; assets=" + discovered + ".");
+            }
             for (int i = 0; i < importedClips.Length; i++)
             {
                 ModelImporterClipAnimation c = importedClips[i];
@@ -127,8 +144,8 @@ namespace TacticForge.Unity3D.Editor
                 c.keepOriginalPositionXZ = true;
                 importedClips[i] = c;
             }
-            importer.clipAnimations = importedClips;
-            importer.SaveAndReimport();
+            freshImporter.clipAnimations = importedClips;
+            freshImporter.SaveAndReimport();
             AnimationClip[] assetClips = AssetDatabase
                 .LoadAllAssetsAtPath(path)
                 .OfType<AnimationClip>()
@@ -139,11 +156,18 @@ namespace TacticForge.Unity3D.Editor
                 throw new InvalidOperationException(
                     "Unity reimported the locomotion clip FBX but produced no AnimationClip assets: " +
                     path + "; takeCount=" + importedClips.Length + ".");
-            AnimationClip clip = assetClips[0];
+            string expectedName = Path.GetFileNameWithoutExtension(path);
+            AnimationClip clip = assetClips.FirstOrDefault(candidate =>
+                    string.Equals(candidate.name, expectedName,
+                        StringComparison.OrdinalIgnoreCase)) ??
+                assetClips[0];
+            if (!clip.humanMotion)
+                throw new InvalidOperationException(
+                    "Imported locomotion clip is not Humanoid motion (avatar mapping failed?): " +
+                    path + "; clip=" + clip.name + ".");
             Debug.Log("[TF3D][ANIMATION_IMPORT] FBX=" + path +
                 "; takes=" + importedClips.Length +
-                "; clip=" + clip.name +
-                "; sourceAvatar=" + sourceAvatar.name + ".");
+                "; clip=" + clip.name + ".");
             return clip;
         }
     }

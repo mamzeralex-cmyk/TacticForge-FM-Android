@@ -228,13 +228,14 @@ require("c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66" in an
         "8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70" in animation_download and
         "sha256sum --check" in animation_download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
-require("ModelImporterAvatarSetup.CopyFromOther" in animation_importer and
-        "importer.sourceAvatar = sourceAvatar;" in animation_importer and
+require("ModelImporterAvatarSetup.CreateFromThisModel" in animation_importer and
+        "ModelImporterAvatarSetup.CopyFromOther" not in animation_importer and
         "ModelImporterAnimationType.Human" in animation_importer and
         "importedClips.Length == 0" in animation_importer and
+        "clip.humanMotion" in animation_importer and
         "KinemIQ" not in animation_importer and
         "TF_Locomotion_Run.fbx" in animation_importer,
-        "locomotion clips are imported against the footballer model's own Humanoid Avatar with explicit empty-take rejection")
+        "locomotion clips create their own Humanoid Avatar from the same-named skeleton with explicit empty-take rejection")
 require("WalkAuthoredStanceSpeed / LocomotionReferenceSpeed" in animation_importer and
         "RunAuthoredStanceSpeed / LocomotionReferenceSpeed" in animation_importer and
         'blendParameter = "MoveSpeed"' in animation_importer,

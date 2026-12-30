@@ -40,12 +40,9 @@ require("TF_Locomotion_Idle.fbx" in importer and
         "TF_Locomotion_Walk.fbx" in importer and
         "TF_Locomotion_Run.fbx" in importer,
         "animation importer loads the three committed same-rig clips explicitly")
-require("ModelImporterAvatarSetup.CreateFromThisModel" not in importer,
-        "locomotion importer no longer builds a foreign reference Avatar")
-require("importer.sourceAvatar = sourceAvatar;" in importer,
-        "animation clips retarget from the footballer model's own Humanoid Avatar")
-require("ModelImporterAvatarSetup.CopyFromOther" in importer,
-        "animation FBXs use Copy From Other Avatar")
+require("ModelImporterAvatarSetup.CreateFromThisModel" in importer and
+        "ModelImporterAvatarSetup.CopyFromOther" not in importer,
+        "each committed clip creates its own Humanoid Avatar from the same-named skeleton (no foreign reference avatar)")
 require("WalkAuthoredStanceSpeed / LocomotionReferenceSpeed" in importer and
         "RunAuthoredStanceSpeed / LocomotionReferenceSpeed" in importer and
         "WalkAuthoredStanceSpeed = 1.236f" in importer and
@@ -54,8 +51,8 @@ require("WalkAuthoredStanceSpeed / LocomotionReferenceSpeed" in importer and
 require("LoadAllAssetsAtPath(path)" in importer and
         "AnimationClip" in importer,
         "imported AnimationClip assets are verified after reimport")
-require("importedClips.Length" in importer,
-        "empty FBX take metadata is reported instead of silently accepted")
+require("importedClips.Length" in importer and "clip.humanMotion" in importer,
+        "empty FBX take metadata and non-Humanoid clips are reported instead of silently accepted")
 require("locomotionController == null" in asset_importer and
         "throw new InvalidOperationException" in asset_importer,
         "build fails clearly rather than silently shipping procedural fallback when required locomotion clips are missing")
