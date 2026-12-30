@@ -81,7 +81,37 @@ namespace TacticForge.Unity3D
                 }
             }
             if (labPlayer == null)
+            {
+                foreach (PrototypeFootballerAgent player in controller.MotionLabPlayers)
+                {
+                    if (player != null && player.IsHome)
+                    {
+                        labPlayer = player;
+                        break;
+                    }
+                }
+            }
+            if (labPlayer == null)
+            {
+                foreach (PrototypeFootballerAgent player in controller.MotionLabPlayers)
+                {
+                    if (player != null)
+                    {
+                        labPlayer = player;
+                        break;
+                    }
+                }
+            }
+            if (labPlayer == null)
+            {
+                Debug.LogWarning("[TF3D][MOTIONLAB] no player available to drive");
                 return;
+            }
+
+            labPlayer.SetLocomotionAnimatorEnabled(true);
+            Debug.Log("[TF3D][MOTIONLAB] activated player #" +
+                labPlayer.ShirtNumber + " hybrid=" +
+                labPlayer.HybridLocomotionEnabled);
 
             labAnimator = labPlayer.GetComponentInChildren<Animator>();
 
@@ -148,6 +178,7 @@ namespace TacticForge.Unity3D
                 performanceMonitor.debugStateLabel = null;
             controller.RestoreMatchSpeedFromLab();
             controller.SetMotionLabActive(false);
+            Debug.Log("[TF3D][MOTIONLAB] deactivated");
             active = false;
             paused = false;
         }
@@ -190,7 +221,15 @@ namespace TacticForge.Unity3D
 
         private void Update()
         {
-            if (!active || paused)
+            if (!active)
+                return;
+            // Android Back (and Escape key) leaves the lab.
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                Deactivate();
+                return;
+            }
+            if (paused)
                 return;
             Time.timeScale = slowMotion;
         }
@@ -230,10 +269,13 @@ namespace TacticForge.Unity3D
 
             if (performanceMonitor != null)
             {
+                float animatorRate = labPlayer.AnimatorPlaybackSpeed;
                 performanceMonitor.debugStateLabel =
-                    "LAB " + labPlayer.GetLocomotionDebugState() +
+                    "LAB " + labPlayer.GetAnimatorStateDebug() +
                     " v=" + labPlayer.CurrentVelocity.magnitude.ToString("0.0") +
-                    " rate=" + labPlayer.LocomotionPlaybackRate.ToString("0.00") +
+                    " rate=" + (animatorRate >= 0f
+                        ? animatorRate : labPlayer.LocomotionPlaybackRate)
+                        .ToString("0.00") +
                     " comp=" + cadenceCompensation.ToString("0.00");
             }
         }
@@ -273,6 +315,8 @@ namespace TacticForge.Unity3D
                         text, buttonStyle))
                 {
                     speedIndex = i;
+                    Debug.Log("[TF3D][MOTIONLAB] speed=" +
+                        LabSpeeds[i].ToString("0.0"));
                 }
             }
 
@@ -282,12 +326,14 @@ namespace TacticForge.Unity3D
                     (!sideCamera ? ">" : "") + "Game camera", buttonStyle))
             {
                 sideCamera = false;
+                Debug.Log("[TF3D][MOTIONLAB] camera=game");
             }
             if (GUI.Button(new Rect(panelX + 10f + halfWidth, panelY + rowH * 1.95f,
                     halfWidth - 4f, rowH * 0.85f),
                     (sideCamera ? ">" : "") + "Side camera", buttonStyle))
             {
                 sideCamera = true;
+                Debug.Log("[TF3D][MOTIONLAB] camera=side");
             }
 
             float timeButtonWidth = (panelWidth - 20f) / 5f;
@@ -305,26 +351,43 @@ namespace TacticForge.Unity3D
                     {
                         paused = !paused;
                         if (paused) Time.timeScale = 0f;
+                        Debug.Log("[TF3D][MOTIONLAB] paused=" + paused);
                     }
                     else if (paused)
                     {
                         StepOnce();
+                        Debug.Log("[TF3D][MOTIONLAB] step");
                     }
                 }
             }
 
             float toggleWidth = (panelWidth - 20f) / 3f;
-            labPlayer.ProceduralLeanEnabled = GUI.Toggle(
+            bool leanToggle = GUI.Toggle(
                 new Rect(panelX + 10f, panelY + rowH * 3.95f, toggleWidth, rowH * 0.85f),
                 labPlayer.ProceduralLeanEnabled, "Lean overlay", labelStyle);
-            labPlayer.ProceduralArmsEnabled = GUI.Toggle(
+            if (leanToggle != labPlayer.ProceduralLeanEnabled)
+            {
+                labPlayer.ProceduralLeanEnabled = leanToggle;
+                Debug.Log("[TF3D][MOTIONLAB] lean=" + leanToggle);
+            }
+            bool armsToggle = GUI.Toggle(
                 new Rect(panelX + 10f + toggleWidth, panelY + rowH * 3.95f,
                     toggleWidth, rowH * 0.85f),
                 labPlayer.ProceduralArmsEnabled, "Proc. arms", labelStyle);
-            labPlayer.LegIkEnabled = GUI.Toggle(
+            if (armsToggle != labPlayer.ProceduralArmsEnabled)
+            {
+                labPlayer.ProceduralArmsEnabled = armsToggle;
+                Debug.Log("[TF3D][MOTIONLAB] arms=" + armsToggle);
+            }
+            bool ikToggle = GUI.Toggle(
                 new Rect(panelX + 10f + toggleWidth * 2f, panelY + rowH * 3.95f,
                     toggleWidth, rowH * 0.85f),
                 labPlayer.LegIkEnabled, "Leg IK", labelStyle);
+            if (ikToggle != labPlayer.LegIkEnabled)
+            {
+                labPlayer.LegIkEnabled = ikToggle;
+                Debug.Log("[TF3D][MOTIONLAB] ik=" + ikToggle);
+            }
 
             GUI.Label(new Rect(panelX + 10f, panelY + rowH * 4.9f,
                     panelWidth - 20f, rowH * 0.7f),
@@ -339,16 +402,18 @@ namespace TacticForge.Unity3D
                 labPlayer.CadenceCompensationOverride = newCompensation;
             }
 
+            float panelRate = labPlayer.AnimatorPlaybackSpeed;
             GUI.Label(new Rect(panelX + 10f, panelY + rowH * 6.35f,
                     panelWidth - 20f, rowH * 0.7f),
-                labPlayer.GetLocomotionDebugState() +
+                labPlayer.GetAnimatorStateDebug() +
                 "  v=" + labPlayer.CurrentVelocity.magnitude.ToString("0.00") + " m/s" +
-                "  rate=" + labPlayer.LocomotionPlaybackRate.ToString("0.00") +
+                "  rate=" + (panelRate >= 0f
+                    ? panelRate : labPlayer.LocomotionPlaybackRate).ToString("0.00") +
                 (paused ? "  PAUSED" : ""), labelStyle);
 
             if (GUI.Button(new Rect(panelX + 10f, panelY + rowH * 7.1f,
                     panelWidth - 20f, rowH * 0.85f),
-                    "EXIT LAB (restore match)", buttonStyle))
+                    "< BACK TO MATCH", buttonStyle))
             {
                 Deactivate();
             }

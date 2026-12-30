@@ -109,3 +109,59 @@ jobs:
           path: Unity3D/Builds/Android/TacticForge3DPrototype.apk
           if-no-files-found: error
           retention-days: 14
+
+  motionlab-ui-test:
+    name: Motion Lab touch test (Android emulator)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-3D-Prototype-APK
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Run Motion Lab touch test on emulator
+        uses: reactivecircus/android-emulator-runner@v4
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 6
+          script: bash scripts/ci/motionlab_emulator_test.sh
+
+      - name: Commit emulator screenshots to branch
+        if: always()
+        run: |
+          if [ -f shots/lab_open.png ]; then
+            mkdir -p model-renders/motionlab_emulator
+            cp shots/*.png model-renders/motionlab_emulator/ || true
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add model-renders/motionlab_emulator
+            git commit -m "CI: Motion Lab emulator touch-test screenshots (run ${GITHUB_RUN_ID})" || true
+            git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
+          else
+            echo "no lab_open.png captured, nothing to commit"
+          fi
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotionLab-Emulator-Screenshots
+          path: shots/*.png
+          if-no-files-found: ignore
+          retention-days: 14

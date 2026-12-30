@@ -451,7 +451,10 @@ namespace TacticForge.Unity3D
         {
             get
             {
-                if (motionLabAllPlayers == null)
+                int expectedCount = homeTeam.Count + awayTeam.Count +
+                    homeBench.Count + awayBench.Count;
+                if (motionLabAllPlayers == null ||
+                    motionLabAllPlayers.Count != expectedCount)
                 {
                     motionLabAllPlayers = new List<PrototypeFootballerAgent>(34);
                     motionLabAllPlayers.AddRange(homeTeam);
@@ -13444,6 +13447,47 @@ namespace TacticForge.Unity3D
                     fallbackForward.normalized * 0.16f;
             }
         }
+        // Factual Animator state for Motion Lab: names of the clips the
+        // locomotion Animator is actually playing right now (blend weights
+        // order), plus transition flag. Not derived from speed thresholds.
+        public string GetAnimatorStateDebug()
+        {
+            if (locomotionAnimator == null ||
+                locomotionAnimator.runtimeAnimatorController == null)
+                return "AnimatorOff";
+            if (!locomotionAnimator.enabled)
+                return "AnimatorDisabled";
+            AnimatorClipInfo[] clips =
+                locomotionAnimator.GetCurrentAnimatorClipInfo(0);
+            string state;
+            if (clips != null && clips.Length > 0 && clips[0].clip != null)
+            {
+                state = clips[0].clip.name;
+                if (clips.Length > 1 && clips[1].clip != null)
+                    state += "+" + clips[1].clip.name;
+            }
+            else
+            {
+                state = "hash:" + locomotionAnimator
+                    .GetCurrentAnimatorStateInfo(0).shortNameHash;
+            }
+            if (locomotionAnimator.IsInTransition(0))
+                state += "->trans";
+            return state;
+        }
+
+        public float AnimatorPlaybackSpeed
+        {
+            get { return locomotionAnimator != null
+                ? locomotionAnimator.speed : -1f; }
+        }
+
+        public void SetLocomotionAnimatorEnabled(bool enabled)
+        {
+            if (locomotionAnimator != null)
+                locomotionAnimator.enabled = enabled;
+        }
+
         public string GetLocomotionDebugState()
         {
             float speed = CurrentVelocity.magnitude;
