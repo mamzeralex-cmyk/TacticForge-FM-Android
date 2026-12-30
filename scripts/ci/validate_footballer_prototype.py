@@ -258,4 +258,18 @@ require("if (!hybridLocomotionEnabled || goalCelebrationActive)" in source and
 require("download_footballer_locomotion.sh" in workflow,
         "Unity build verifies committed locomotion clips before asset import")
 
+require("BeginPhysicalDribble(ballOwner);" in source and
+        "ballCarrierDribbleActive = true;" in source,
+        "a moving carrier transitions from the pinned carry anchor into live physical dribble instead of teleporting the ball every frame")
+require("phaseToFootfall" in source and
+        "carrier.GetGaitCycleProgress()" in source,
+        "the next dribble touch is gated to a stride footfall boundary while the carrier is moving")
+require("kickSupportFootWorld += rootDelta" in source and
+        "supportAnkle.position, kickSupportFootWorld" in source,
+        "the kick support plant follows the carried ball target through the backswing and its live error is measured after IK")
+require("KickFootContactVelocity" in source and
+        "toe-launch angle" in source and
+        "kickToeVelocity" in source,
+        "kick release logs measure the angle between boot velocity and ball launch without changing the ballistic trajectory")
+
 print("Footballer prototype preflight passed.")

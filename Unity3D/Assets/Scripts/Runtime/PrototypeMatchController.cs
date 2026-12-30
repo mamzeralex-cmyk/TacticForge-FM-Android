@@ -2121,7 +2121,17 @@ namespace TacticForge.Unity3D
                         nextPassTime = Time.time + 0.20f;
                         Debug.Log("[TF3D][FIRST-TOUCH] Miscontrol; ball released for a live contest.");
                     }
-                    else
+                    else if (ballOwner.CurrentVelocity.magnitude > 0.4f &&
+                        ball.position.y <= BallRadius * 2.5f)
+                    {
+                        // Moving carrier: switch to live close control instead of
+                        // pinning the ball to the carry anchor every frame. The
+                        // ball stays dynamic and is only redirected at measured
+                        // boot contacts (see UpdatePhysicalDribbleTouches).
+                        ballCarrierDribbleActive = true;
+                        BeginPhysicalDribble(ballOwner);
+                    }
+                    else if (ballOwner.CurrentVelocity.magnitude <= 0.4f)
                     {
                         if (ballBody != null && !ballBody.isKinematic)
                             SetBallKinematic(true);
@@ -2130,6 +2140,10 @@ namespace TacticForge.Unity3D
                         // or carry diagonally while the ball attachment follows that facing.
                         SetBallPosition(expectedControlPoint);
                     }
+                    // Moving carrier with the ball still airborne after an aerial
+                    // cushion: leave it dynamic instead of teleporting it to the
+                    // anchor. The miscontrol check above releases possession if the
+                    // ball truly escapes.
                 }
 
                 TryResolveBallCarrierChallenge();
@@ -6697,6 +6711,23 @@ namespace TacticForge.Unity3D
             // dribble alternates contact preparation, support-foot plant and recovery.
             if (carrier.IsDribbleTouchActive || Time.time < nextBallTouchTime)
                 return;
+
+            // Sync touch starts to the stride: while moving, begin a touch only
+            // near a footfall boundary (cycle phase 0 or 0.5) so the boot meets
+            // the ball as the step plants, instead of at an arbitrary wall-clock
+            // moment between steps. Slow or stationary carriers keep the plain
+            // time schedule above.
+            if (carrier.CurrentVelocity.magnitude > 0.4f)
+            {
+                float gaitPhase = carrier.GetGaitCycleProgress();
+                float phaseToFootfall = Mathf.Abs(gaitPhase -
+                    Mathf.Round(gaitPhase * 2f) * 0.5f);
+                if (phaseToFootfall > 0.09f)
+                {
+                    nextBallTouchTime = Time.time + 0.02f;
+                    return;
+                }
+            }
 
             if (ballToTouchDistance > Mathf.Lerp(0.86f, 0.70f, tightControl))
             {
@@ -12162,12 +12193,20 @@ namespace TacticForge.Unity3D
             lastActionLabel = (penaltyKick ? "PENALTY — " :
                 shotLabel == "SHOT" ? "SHOT — " : shotLabel + " — ") +
                 shotTechniqueLabel + " — " + shotFootLabel;
+            float shotToeLaunchAngle =
+                shooter.KickFootContactVelocity.sqrMagnitude > 0.01f
+                    ? Vector3.Angle(
+                        Vector3.ProjectOnPlane(
+                            shooter.KickFootContactVelocity, Vector3.up),
+                        Vector3.ProjectOnPlane(initialVelocity, Vector3.up))
+                    : -1f;
             Debug.Log("[TF3D][KICK] Shot released with " + shotFootLabel +
                 ", style=" + shotStyle +
                 ", measured foot speed=" + shooter.KickFootContactSpeed.ToString("0.0") +
                 "m/s, weak-foot rating=" + shooter.WeakFootQuality.ToString("0") +
                 ", toe contact error=" + shooter.KickContactPositionError.ToString("0.000") +
-                "m, support-foot slip=" + shooter.KickSupportFootError.ToString("0.000") + "m.");
+                "m, support-foot slip=" + shooter.KickSupportFootError.ToString("0.000") +
+                "m, toe-launch angle=" + shotToeLaunchAngle.ToString("0") + "deg.");
 
             float reactionDelay = Mathf.Lerp(
                 0.30f, 0.12f, defendingGoalkeeper.GoalkeeperReaction / 100f);
@@ -13001,11 +13040,19 @@ namespace TacticForge.Unity3D
             else
                 ApplyRollingSpin(launchVelocity, 0.08f);
 
+            float passToeLaunchAngle =
+                passer.KickFootContactVelocity.sqrMagnitude > 0.01f
+                    ? Vector3.Angle(
+                        Vector3.ProjectOnPlane(
+                            passer.KickFootContactVelocity, Vector3.up),
+                        Vector3.ProjectOnPlane(launchVelocity, Vector3.up))
+                    : -1f;
             Debug.Log("[TF3D][BALL] Physical pass released: type=" +
                 decision.Action + ", style=" + passKickStyle +
                 ", measured boot speed=" + passer.KickFootContactSpeed.ToString("0.0") +
                 "m/s, speed=" + launchVelocity.magnitude.ToString("0.0") +
-                "m/s, loft=" + loftedPass + ", flight target=" +
+                "m/s, loft=" + loftedPass +
+                ", toe-launch angle=" + passToeLaunchAngle.ToString("0") + "deg, flight target=" +
                 endPosition + ".");
 
             float elapsed = 0f;
@@ -13268,6 +13315,7 @@ namespace TacticForge.Unity3D
         private Vector3 kickPreviousToeWorldPosition;
         private bool kickHasPreviousToePosition;
         private float kickPeakToeSpeed;
+        private Vector3 kickToeVelocity;
         private float kickContactPositionError;
         private float kickSupportFootError;
 
@@ -13529,6 +13577,7 @@ namespace TacticForge.Unity3D
         public float KickContactPositionError { get { return kickContactPositionError; } }
         public float KickSupportFootError { get { return kickSupportFootError; } }
         public float KickFootContactSpeed { get { return kickPeakToeSpeed; } }
+        public Vector3 KickFootContactVelocity { get { return kickToeVelocity; } }
         public float MovementSpeed { get { return movementSpeed; } }
         public Vector3 CurrentVelocity
         {
@@ -14481,6 +14530,7 @@ namespace TacticForge.Unity3D
                 GetKickBallContactPosition(foot, style);
             kickHasPreviousToePosition = true;
             kickPeakToeSpeed = 0f;
+            kickToeVelocity = Vector3.zero;
 
             kickContactPositionError = 0f;
             kickSupportFootError = 0f;
@@ -16218,6 +16268,13 @@ namespace TacticForge.Unity3D
             float normalizedTime = Mathf.Clamp01(kickElapsed / kickDuration);
             float backSwingEnd = kickContactFraction * 0.46f;
 
+            // Keep the beside-the-ball plant glued to the carried ball target
+            // while the body is still aligning through the backswing; freeze
+            // it in world space once the strike phase starts so the support
+            // boot cannot skate during the swing.
+            if (normalizedTime < backSwingEnd)
+                kickSupportFootWorld += rootDelta;
+
             if (!kickSupportPlantInitialized && kickElapsed >= 0f)
             {
                 // Calculate the plant against the final body heading, not the
@@ -16242,6 +16299,11 @@ namespace TacticForge.Unity3D
             SolveTwoBoneLeg(
                 supportHip, supportKnee, supportAnkle,
                 supportTargetLocal, 0f);
+            // Measure the live plant error after the IK solve every frame so
+            // logs and strike quality reflect drift while the body aligns,
+            // not only the value sampled at the contact frame.
+            kickSupportFootError = Vector3.Distance(
+                supportAnkle.position, kickSupportFootWorld);
 
             Vector3 contactNormal = KickContactNormal(
                 activeKickFoot, activeKickStyle);
@@ -16420,6 +16482,8 @@ namespace TacticForge.Unity3D
             if (kickHasPreviousToePosition && deltaTime > 0.0001f &&
                 !kickContactTriggered && kickElapsed >= 0f)
             {
+                kickToeVelocity =
+                    (liveToePosition - kickPreviousToeWorldPosition) / deltaTime;
                 float measuredToeSpeed =
                     Vector3.Distance(liveToePosition, kickPreviousToeWorldPosition) /
                     deltaTime;
