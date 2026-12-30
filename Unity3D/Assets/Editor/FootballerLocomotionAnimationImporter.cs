@@ -136,8 +136,13 @@ namespace TacticForge.Unity3D.Editor
                 c.loopTime = true;
                 c.loopPose = true;
                 // Root Transform: Bake Into Pose. Игрока двигает только физика матча.
+                // Root Y stays UNLOCKED (keepOriginalPositionY): these clips author a
+                // real hips-height bob/crouch (run stance hips ~0.63-0.65 m vs bind
+                // 0.72 m on the 1.80 m rig). Locking root Y to the avatar reference
+                // height overrides that authored curve and shifts stance feet by
+                // up to ~11 cm at game scale (feet visibly sink/float vs the pitch).
                 c.lockRootRotation = true;
-                c.lockRootHeightY = true;
+                c.lockRootHeightY = false;
                 c.lockRootPositionXZ = true;
                 c.keepOriginalOrientation = true;
                 c.keepOriginalPositionY = true;

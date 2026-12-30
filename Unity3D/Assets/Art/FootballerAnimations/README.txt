@@ -25,6 +25,6 @@ not skate. Pinned SHA-256 values are enforced by
 scripts/ci/download_footballer_locomotion.sh in CI.
 
 SHA-256:
-  TF_Locomotion_Idle.fbx  c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66
-  TF_Locomotion_Walk.fbx  56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2
-  TF_Locomotion_Run.fbx   8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70
+  TF_Locomotion_Idle.fbx  2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a
+  TF_Locomotion_Walk.fbx  1ea517f1caacef07b9c822c8c02bb23bbc8e099a67f4378f059a9dcd31a6a7a1
+  TF_Locomotion_Run.fbx   e90156f01f888f16fb77e0a1ee8576e22d8243a76e05abd4eb923bd2e1e68b5f

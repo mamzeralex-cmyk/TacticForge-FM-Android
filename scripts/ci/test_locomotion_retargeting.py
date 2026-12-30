@@ -30,9 +30,9 @@ require({p.name for p in CLIP_DIR.glob("*.fbx")} ==
         {"TF_Locomotion_Idle.fbx", "TF_Locomotion_Walk.fbx", "TF_Locomotion_Run.fbx"},
         "committed locomotion folder holds exactly the Idle/Walk/Run CC0 clips")
 require("sha256sum --check" in download and
-        "c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66" in download and
-        "56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2" in download and
-        "8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70" in download,
+        "2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a" in download and
+        "1ea517f1caacef07b9c822c8c02bb23bbc8e099a67f4378f059a9dcd31a6a7a1" in download and
+        "e90156f01f888f16fb77e0a1ee8576e22d8243a76e05abd4eb923bd2e1e68b5f" in download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
 require("KinemIQ" not in importer and "Kinemiq/free-game-animations" not in download,
         "legacy external reference-mannequin clip pipeline is gone")
@@ -69,5 +69,10 @@ require("movementVelocity.magnitude / LocomotionReferenceSpeed" in runtime and
         "WalkAuthoredStanceSpeed = 1.236f" in runtime and
         "RunAuthoredStanceSpeed = 3.642f" in runtime,
         "runtime feeds absolute velocity to the blend tree and scales clip playback so stance feet track ground speed")
+require("c.lockRootHeightY = false" in importer and
+        "c.lockRootPositionXZ = true" in importer and
+        "c.lockRootRotation = true" in importer and
+        "c.keepOriginalPositionY = true" in importer,
+        "root Y follows the authored clip curve (no bind-height lock shifting stance feet); XZ/rotation remain locked")
 require("locomotionAnimator.applyRootMotion = false" in runtime,
         "Animator root motion remains disabled; match physics is the only translator")
