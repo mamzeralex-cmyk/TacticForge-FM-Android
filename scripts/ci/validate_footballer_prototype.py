@@ -245,7 +245,7 @@ require('FindClip(clips, "idle")' in animation_importer and
         'FindClip(clips, "sprint")' in animation_importer and
         'blendParameter = "MoveSpeed"' in animation_importer,
         "AnimatorController contains idle/walk/run/sprint speed blending")
-require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
+require("FootballerLocomotionAnimationImporter.Prepare(avatarA)" in importer and
         "locomotionController == null" in importer and
         "refusing a fallback-only APK" in importer and
         "animator.runtimeAnimatorController = locomotionController;" in importer,
