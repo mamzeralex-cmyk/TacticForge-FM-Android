@@ -14,8 +14,6 @@ fail() { echo "::error title=MotionLab::$1"; }
 
 adb wait-for-device
 adb shell svc power stayon true >/dev/null 2>&1 || true
-adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
-adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
 adb shell input keyevent 224 >/dev/null 2>&1 || true
 
 APK=$(find . -name '*.apk' -not -path './shots/*' | head -n 1)
@@ -36,12 +34,18 @@ fi
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 
 notice "waiting for match to initialise"
-sleep 35
+sleep 45
 adb exec-out screencap -p > shots/match.png
 
-SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1)
+# Derive tap coordinates from the actual screenshot dimensions (orientation-proof).
+python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
+SIZE=$(python3 -c "
+from PIL import Image
+im = Image.open('shots/match.png')
+print(f'{im.width}x{im.height}')
+" 2>/dev/null || adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1)
 W=${SIZE%x*}; H=${SIZE#*x}
-notice "screen ${W}x${H}"
+notice "screen ${W}x${H} (from screenshot)"
 
 # Coordinates derived from the OnGUI layout in TF3DMotionLab.cs /
 # PrototypeMatchController.cs (fractions of Screen.width/height).
