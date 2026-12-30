@@ -62,7 +62,10 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Unity3D/Assets/Scripts/Runtime/TF3DBuildInfo.cs
           git commit -m "CI: inject build commit SHA $short into TF3DBuildInfo" || true
+          git branch -f "${GITHUB_REF_NAME}" HEAD
+          git symbolic-ref HEAD "refs/heads/${GITHUB_REF_NAME}"
           git status --porcelain
+          echo "HEAD now: $(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD)"
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4

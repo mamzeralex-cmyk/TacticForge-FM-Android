@@ -44,7 +44,7 @@ namespace TacticForge.Unity3D
         public void Bind(PrototypeMatchController labController)
         {
             controller = labController;
-            performanceMonitor = FindObjectOfType<TF3DPerformanceMonitor>();
+            performanceMonitor = FindFirstObjectByType<TF3DPerformanceMonitor>();
         }
 
         public void Toggle()

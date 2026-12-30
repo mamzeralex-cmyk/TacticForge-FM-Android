@@ -13451,7 +13451,7 @@ namespace TacticForge.Unity3D
                 : speed < WalkAuthoredStanceSpeed ? "Walk"
                 : speed < RunAuthoredStanceSpeed ? "Run" : "Run+";
             if (dribbleTouchAnimationActive) state += "+Dribble";
-            if (kickPoseActive) state += "+Kick";
+            if (kickActive) state += "+Kick";
             if (challengeAnimationActive) state += "+Challenge";
             return state;
         }
