@@ -13101,7 +13101,17 @@ namespace TacticForge.Unity3D
         // Quaternius clips (Man_Walk / Man_Run on the shipped 1.8012 m rig,
         // Blender FK): walk 1.236 m/s, run 3.642 m/s. Blend thresholds in
         // FootballerLocomotionAnimationImporter must stay authored/reference.
-        private const float LocomotionReferenceSpeed = 7.0f;
+        // Reference 5.5 m/s puts the run clip's full-weight point near a
+        // typical top dribble/run speed instead of reserving it for sprints.
+        private const float LocomotionReferenceSpeed = 5.5f;
+        // Root XZ is baked into the pose and Animator root motion is off, so
+        // the posed stance-foot sweep relative to the pelvis is somewhat
+        // less than the clip's authored stance speed (the pelvis no longer
+        // translates through the stride). Playback-rate matching must use
+        // this effective speed or cadence runs too slow at low speeds
+        // (long lunging strides, forward foot skate). 0.65 is a mid-range
+        // estimate of sweep preservation; re-measure in Unity Play Mode.
+        private const float LocomotionRootMotionCompensation = 0.65f;
         private const float WalkAuthoredStanceSpeed = 1.236f;
         private const float RunAuthoredStanceSpeed = 3.642f;
         // Shipped FBX rig height (m) the authored speeds were measured on.
@@ -16604,7 +16614,9 @@ namespace TacticForge.Unity3D
                 (agilityRating * 0.65f + balanceRating * 0.35f) / 100f);
             float turnAngleBlend = Mathf.InverseLerp(
                 78f, 180f, Mathf.Abs(requestedAngle));
-            turnPivotDuration = Mathf.Lerp(0.30f, 0.66f, turnAngleBlend) *
+            // Slower pivot so the torso yaws with the planted foot instead of
+            // snapping through the turn (0.30-0.66 s read as an abrupt twist).
+            turnPivotDuration = Mathf.Lerp(0.45f, 0.95f, turnAngleBlend) *
                 Mathf.Lerp(1.12f, 0.88f, turnQuality);
 
             // Match the same local-rotation space used by the normal facing motor.
@@ -16844,11 +16856,16 @@ namespace TacticForge.Unity3D
                 float visualScale = visualRoot != null
                     ? Mathf.Max(0.05f, visualRoot.lossyScale.x) : 1f;
                 float rigWorldScale = 2.16f / LocomotionRigHeight * visualScale;
+                // Effective world stance speed of the posed clip: authored
+                // speed scaled to game size, reduced by the baked-root
+                // compensation. Matching playback to the raw authored speed
+                // under-runs cadence several-fold at 2-4 m/s.
+                float effectiveStanceSpeed = Mathf.Max(0.35f, authoredSpeed) *
+                    rigWorldScale * LocomotionRootMotionCompensation;
                 float playbackTarget = movementVelocity.magnitude > 0.05f
-                    ? movementVelocity.magnitude /
-                        (Mathf.Max(0.35f, authoredSpeed) * rigWorldScale)
+                    ? movementVelocity.magnitude / effectiveStanceSpeed
                     : 1f;
-                playbackTarget = Mathf.Clamp(playbackTarget, 0.4f, 1.9f);
+                playbackTarget = Mathf.Clamp(playbackTarget, 0.6f, 1.6f);
                 locomotionPlaybackRate = Mathf.Lerp(locomotionPlaybackRate,
                     playbackTarget, 1f - Mathf.Exp(-deltaTime / 0.15f));
                 locomotionAnimator.speed = locomotionPlaybackRate;
@@ -17265,14 +17282,15 @@ namespace TacticForge.Unity3D
                 ? Vector3.SignedAngle(visualRoot.forward, facing.normalized, Vector3.up)
                 : 0f;
             float turnAnticipation = Mathf.Clamp(remainingHeadingAngle * 0.12f, -9f, 9f);
-            // Hybrid clips carry their own forward lean (run authored ~10deg).
-            // Stacking the full procedural pitch on top double-leans the
-            // torso, so under Mecanim keep only a small acceleration cue.
-            float leanOverlayScale = hybridLocomotionEnabled ? 0.35f : 1f;
+            // Hybrid clips carry their own forward lean (run authored ~10deg,
+            // inside the natural 3-13deg running range). Stacking the full
+            // procedural pitch on top double-leans the torso, so under
+            // Mecanim keep only a small acceleration cue (max ~+5deg).
+            float leanOverlayScale = hybridLocomotionEnabled ? 0.15f : 1f;
             float bodyPitch = Mathf.Clamp(
                 (accelerationLocal.z * 1.55f + normalizedSpeed * 2.8f) * leanOverlayScale,
-                hybridLocomotionEnabled ? -7f : -13f,
-                hybridLocomotionEnabled ? 8f : 15f);
+                hybridLocomotionEnabled ? -4f : -13f,
+                hybridLocomotionEnabled ? 5f : 15f);
             float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.85f, -12f, 12f);
             float idleBlend = 1f - Mathf.InverseLerp(0.025f, 0.16f, normalizedSpeed);
             float idlePhase = Time.time * 1.65f + ShirtNumber * 0.37f +

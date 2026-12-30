@@ -69,10 +69,15 @@ require("movementVelocity.magnitude / LocomotionReferenceSpeed" in runtime and
         "WalkAuthoredStanceSpeed = 1.236f" in runtime and
         "RunAuthoredStanceSpeed = 3.642f" in runtime,
         "runtime feeds absolute velocity to the blend tree and scales clip playback so stance feet track ground speed")
-require("c.lockRootHeightY = false" in importer and
+require("c.lockRootHeightY = true" in importer and
         "c.lockRootPositionXZ = true" in importer and
         "c.lockRootRotation = true" in importer and
         "c.keepOriginalPositionY = true" in importer,
-        "root Y follows the authored clip curve (no bind-height lock shifting stance feet); XZ/rotation remain locked")
+        "root axes bake into pose (lockRoot* = baked into bones per Unity API) so the authored hips-Y bob survives with root motion off; XZ/rotation/Y all baked, match code alone translates")
+require("LocomotionReferenceSpeed = 5.5f" in runtime and
+        "LocomotionRootMotionCompensation = 0.65f" in runtime and
+        "Mathf.Clamp(playbackTarget, 0.6f, 1.6f)" in runtime and
+        "hybridLocomotionEnabled ? 0.15f : 1f" in runtime,
+        "cadence sync uses the baked-root effective stance speed with a tight playback clamp, and the procedural lean overlay stays a small cue under Mecanim")
 require("locomotionAnimator.applyRootMotion = false" in runtime,
         "Animator root motion remains disabled; match physics is the only translator")

@@ -37,7 +37,7 @@ namespace TacticForge.Unity3D.Editor
         private const string RunClipPath = SourceFolder + "/TF_Locomotion_Run.fbx";
 
         // Must match PrototypeFootballerAgent's authored-speed constants.
-        private const float LocomotionReferenceSpeed = 7.0f;
+        private const float LocomotionReferenceSpeed = 5.5f;
         private const float WalkAuthoredStanceSpeed = 1.236f;
         private const float RunAuthoredStanceSpeed = 3.642f;
 
@@ -136,13 +136,18 @@ namespace TacticForge.Unity3D.Editor
                 c.loopTime = true;
                 c.loopPose = true;
                 // Root Transform: Bake Into Pose. Игрока двигает только физика матча.
-                // Root Y stays UNLOCKED (keepOriginalPositionY): these clips author a
-                // real hips-height bob/crouch (run stance hips ~0.63-0.65 m vs bind
-                // 0.72 m on the 1.80 m rig). Locking root Y to the avatar reference
-                // height overrides that authored curve and shifts stance feet by
-                // up to ~11 cm at game scale (feet visibly sink/float vs the pitch).
+                // Bake Into Pose on all axes (Unity Scripting API: lockRoot*
+                // = "make root motion be baked into the movement of the bones").
+                // With Animator.applyRootMotion = false at runtime the baked-in
+                // authored root curve is what poses the character: the clips'
+                // real hips bob/crouch (run stance hips ~0.63-0.65 m vs bind
+                // 0.72 m on the 1.80 m rig) stays in the pose and stance feet
+                // stay grounded. Storing Y as root motion instead (lock off)
+                // discards it while root motion is disabled, holding the root
+                // at reference height and shifting stance feet by up to ~11 cm
+                // at game scale. Match code alone translates the player.
                 c.lockRootRotation = true;
-                c.lockRootHeightY = false;
+                c.lockRootHeightY = true;
                 c.lockRootPositionXZ = true;
                 c.keepOriginalOrientation = true;
                 c.keepOriginalPositionY = true;
