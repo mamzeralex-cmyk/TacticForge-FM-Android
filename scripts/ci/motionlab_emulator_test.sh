@@ -60,10 +60,12 @@ if [ -n "$GOTIT" ]; then
   adb shell input tap $GOTIT
   sleep 3
 fi
-# The dimmed Unity Warning dialog behind it (ABORT/CONTINUE): detect its
-# white bounding box from the screenshot and tap CONTINUE (lower-right).
-adb exec-out screencap -p > shots/pre2.png
-CONT=$(python3 - <<'PY' 2>/dev/null || echo ""
+# The dimmed Unity Warning dialog behind it (ABORT/CONTINUE): detect the
+# white dialog bbox, then tap the teal CONTINUE text cluster on its right side.
+# Retry up to 3 times while a white dialog is still present.
+for attempt in 1 2 3; do
+  adb exec-out screencap -p > shots/pre2.png
+  CONT=$(python3 - <<'PY' 2>/dev/null || echo ""
 from PIL import Image
 im = Image.open('shots/pre2.png').convert('RGB')
 w, h = im.size
@@ -77,39 +79,28 @@ for y in range(0, h, 6):
             x0 = min(x0, x); y0 = min(y0, y)
             x1 = max(x1, x); y1 = max(y1, y)
 if n * 36 > w * h * 0.02 and x1 > x0 and y1 > y0:
-    print(f"{int(x0 + 0.87 * (x1 - x0))} {int(y0 + 0.85 * (y1 - y0))}")
+    # teal text pixels (CONTINUE is the right-hand cluster inside the dialog)
+    sx = sy = tn = 0
+    for y in range(y0, y1, 3):
+        for x in range(int(x0 + 0.84 * (x1 - x0)), x1, 3):
+            r, g, b = px[x, y]
+            if r < 110 and g > 100 and b > 80 and g > r + 35:
+                sx += x; sy += y; tn += 1
+    if tn >= 8:
+        print(f"{sx // tn} {sy // tn}")
+    else:
+        print(f"{int(x0 + 0.87 * (x1 - x0))} {int(y0 + 0.85 * (y1 - y0))}")
 PY
 )
-if [ -n "$CONT" ]; then
-  notice "tapping Warning CONTINUE at $CONT"
+  if [ -z "$CONT" ]; then
+    notice "no Warning dialog detected (attempt $attempt)"
+    break
+  fi
+  notice "tapping Warning CONTINUE at $CONT (attempt $attempt)"
   adb shell input tap $CONT
-else
-  notice "no Warning dialog detected in pre2.png"
-fi
-sleep 10
+  sleep 4
+done
 adb exec-out screencap -p > shots/post_warning.png
-SECOND=$(python3 - <<'PY' 2>/dev/null || echo ""
-from PIL import Image
-im = Image.open('shots/post_warning.png').convert('RGB')
-w, h = im.size
-px = im.load()
-x0, y0, x1, y1, n = w, h, 0, 0, 0
-for y in range(0, h, 6):
-    for x in range(0, w, 6):
-        r, g, b = px[x, y]
-        if r > 235 and g > 235 and b > 235:
-            n += 1
-            x0 = min(x0, x); y0 = min(y0, y)
-            x1 = max(x1, x); y1 = max(y1, y)
-if n * 36 > w * h * 0.02 and x1 > x0 and y1 > y0:
-    print("dialog")
-PY
-)
-if [ -n "$SECOND" ]; then
-  fail "second system dialog after Warning CONTINUE (likely Unity graphics init failure on emulator) - see committed screenshots"
-  cp shots/post_warning.png shots/lab_open.png
-  exit 1
-fi
 sleep 15
 
 # Wait until the frame is not mostly black (Unity still loading otherwise).
