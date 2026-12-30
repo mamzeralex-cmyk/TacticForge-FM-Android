@@ -13436,6 +13436,21 @@ namespace TacticForge.Unity3D
         private float supportFootSlip;
         private Vector3 leftFootPlantWorld;
         private Vector3 rightFootPlantWorld;
+        // Hybrid stance foot lock state (see UpdateHybridFootLock).
+        private bool hybridLeftFootPlanted;
+        private bool hybridRightFootPlanted;
+        private bool hybridLeftFootReleasing;
+        private bool hybridRightFootReleasing;
+        private Vector3 hybridLeftFootPlantWorld;
+        private Vector3 hybridRightFootPlantWorld;
+        private float hybridLeftFootLockElapsed;
+        private float hybridRightFootLockElapsed;
+        private float hybridLeftFootLockWeight;
+        private float hybridRightFootLockWeight;
+        private float hybridLeftFootLockPitch;
+        private float hybridRightFootLockPitch;
+        private float hybridLeftPrevAnkleY;
+        private float hybridRightPrevAnkleY;
         private bool turnPivotPending;
         private bool turnPivotPredictedFootPending;
         private bool turnPivotActive;
@@ -16729,6 +16744,155 @@ namespace TacticForge.Unity3D
                 Quaternion.Euler(footPitch, 0f, footRoll);
         }
 
+        // Hybrid locomotion foot lock. The imported treadmill clips sweep
+        // the stance foot at a non-uniform rate within stance, so correct
+        // cadence alone still lets the planted boot slide. While a boot is
+        // grounded, pin its ankle target in world space through the shared
+        // two-bone solver; release smoothly at liftoff (leg reach limit or
+        // maximum stance time). Swing feet stay purely clip-driven, so no
+        // pose is masked: the solver only holds the ankle where the clip
+        // itself planted it. SolveTwoBoneLeg early-outs when LegIkEnabled
+        // is off, which makes the Motion Lab Leg IK toggle a pure-clip /
+        // foot-lock A/B switch for locomotion as well.
+        private void UpdateHybridFootLock(float deltaTime)
+        {
+            bool posesOwnLegs = kickActive || dribbleTouchAnimationActive ||
+                firstTouchAnimationActive || controlledFallActive ||
+                goalkeeperDiveActive || challengeAnimationActive;
+            bool lockActive = hybridLocomotionEnabled && LegIkEnabled &&
+                visualRoot != null && !posesOwnLegs &&
+                movementVelocity.magnitude >= 0.35f;
+            if (!lockActive)
+            {
+                hybridLeftFootPlanted = false;
+                hybridRightFootPlanted = false;
+                hybridLeftFootLockWeight = 0f;
+                hybridRightFootLockWeight = 0f;
+                return;
+            }
+            float visualScale = Mathf.Max(0.05f, visualRoot.lossyScale.y);
+            UpdateHybridFootLockSide(PrototypeFootSide.Left, deltaTime, visualScale);
+            UpdateHybridFootLockSide(PrototypeFootSide.Right, deltaTime, visualScale);
+        }
+
+        private void UpdateHybridFootLockSide(PrototypeFootSide foot,
+            float deltaTime, float visualScale)
+        {
+            Transform hip = foot == PrototypeFootSide.Left
+                ? leftLegPivot : rightLegPivot;
+            Transform knee = foot == PrototypeFootSide.Left
+                ? leftKneePivot : rightKneePivot;
+            Transform ankle = foot == PrototypeFootSide.Left
+                ? leftAnklePivot : rightAnklePivot;
+            if (hip == null || knee == null || ankle == null)
+                return;
+            bool isLeft = foot == PrototypeFootSide.Left;
+            bool planted = isLeft ? hybridLeftFootPlanted : hybridRightFootPlanted;
+            bool releasing = isLeft ? hybridLeftFootReleasing : hybridRightFootReleasing;
+            float weight = isLeft ? hybridLeftFootLockWeight : hybridRightFootLockWeight;
+            float elapsed = isLeft ? hybridLeftFootLockElapsed : hybridRightFootLockElapsed;
+            Vector3 plantWorld = isLeft
+                ? hybridLeftFootPlantWorld : hybridRightFootPlantWorld;
+            float lockPitch = isLeft
+                ? hybridLeftFootLockPitch : hybridRightFootLockPitch;
+            float prevAnkleY = isLeft
+                ? hybridLeftPrevAnkleY : hybridRightPrevAnkleY;
+
+            // The animator has already evaluated this frame's clip pose, so
+            // the ankle pitch read here is the clip's own pitch.
+            float clipPitch = GetHybridFootLockPitch(foot, ankle);
+            float groundThresholdY = (footAnkleGroundOffset + 0.045f) * visualScale;
+            if (!planted)
+            {
+                bool falling = ankle.position.y < prevAnkleY - 0.004f;
+                prevAnkleY = ankle.position.y;
+                if (ankle.position.y <= groundThresholdY && !falling)
+                {
+                    planted = true;
+                    releasing = false;
+                    elapsed = 0f;
+                    weight = 0f;
+                    plantWorld = ankle.position;
+                    plantWorld.y = footAnkleGroundOffset * visualScale;
+                    lockPitch = clipPitch;
+                }
+            }
+            if (planted)
+            {
+                elapsed += deltaTime;
+                Vector3 plantLocal = WorldPointToLegLocalOffset(hip, plantWorld);
+                if (!releasing && elapsed > 0.06f &&
+                    (plantLocal.magnitude > GetLegMaximumReachLocal(foot) ||
+                        elapsed > 0.70f))
+                    releasing = true;
+                if (releasing)
+                {
+                    weight -= deltaTime / 0.07f;
+                    if (weight <= 0f)
+                    {
+                        planted = false;
+                        weight = 0f;
+                    }
+                }
+                else
+                {
+                    weight = Mathf.Min(1f, weight + deltaTime / 0.04f);
+                }
+                if (planted && weight > 0f)
+                {
+                    Vector3 currentLocal =
+                        WorldPointToLegLocalOffset(hip, ankle.position);
+                    Vector3 targetLocal =
+                        Vector3.Lerp(currentLocal, plantLocal, weight);
+                    float pitch = releasing
+                        ? Mathf.Lerp(clipPitch, lockPitch, weight)
+                        : lockPitch;
+                    SolveTwoBoneLeg(hip, knee, ankle, targetLocal, pitch);
+                }
+            }
+            if (isLeft)
+            {
+                hybridLeftFootPlanted = planted;
+                hybridLeftFootReleasing = releasing;
+                hybridLeftFootLockWeight = weight;
+                hybridLeftFootLockElapsed = elapsed;
+                hybridLeftFootPlantWorld = plantWorld;
+                hybridLeftFootLockPitch = lockPitch;
+                hybridLeftPrevAnkleY = prevAnkleY;
+            }
+            else
+            {
+                hybridRightFootPlanted = planted;
+                hybridRightFootReleasing = releasing;
+                hybridRightFootLockWeight = weight;
+                hybridRightFootLockElapsed = elapsed;
+                hybridRightFootPlantWorld = plantWorld;
+                hybridRightFootLockPitch = lockPitch;
+                hybridRightPrevAnkleY = prevAnkleY;
+            }
+        }
+
+        // Foot pitch of the current ankle pose relative to the captured
+        // neutral ankle orientation, around the visual root's right axis.
+        // This matches the Euler(pitch, 0, 0) term SolveTwoBoneLeg applies
+        // on top of the neutral orientation.
+        private float GetHybridFootLockPitch(PrototypeFootSide foot, Transform ankle)
+        {
+            if (visualRoot == null || ankle == null)
+                return 0f;
+            Quaternion neutralWorld = visualRoot.rotation *
+                GetNeutralAnkleLocalRotation(foot);
+            Vector3 neutralForward = neutralWorld * Vector3.forward;
+            Vector3 ankleForward = ankle.rotation * Vector3.forward;
+            Vector3 axis = visualRoot.right;
+            if (neutralForward.sqrMagnitude < 0.0001f ||
+                ankleForward.sqrMagnitude < 0.0001f ||
+                axis.sqrMagnitude < 0.0001f)
+                return 0f;
+            float pitch = Vector3.SignedAngle(neutralForward, ankleForward, axis);
+            return Mathf.Clamp(pitch, -45f, 45f);
+        }
+
         private void UpdateGaitDistance(float strideLengthWorld)
         {
             if (physicsBody == null || visualRoot == null)
@@ -17845,6 +18009,7 @@ namespace TacticForge.Unity3D
             UpdateGoalkeeperDiveVisual();
             UpdateChallengeAnimation(deltaTime);
             UpdateAerialAnimation(deltaTime);
+            UpdateHybridFootLock(deltaTime);
         }
     }
 }
