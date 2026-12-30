@@ -30,9 +30,9 @@ require({p.name for p in CLIP_DIR.glob("*.fbx")} ==
         {"TF_Locomotion_Idle.fbx", "TF_Locomotion_Walk.fbx", "TF_Locomotion_Run.fbx"},
         "committed locomotion folder holds exactly the Idle/Walk/Run CC0 clips")
 require("sha256sum --check" in download and
-        "c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66" in download and
-        "56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2" in download and
-        "8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70" in download,
+        "2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a" in download and
+        "cc245156a20e7e92131d5053e8d5cc16a7d97ff08eb2e60c77fb1de185290eb5" in download and
+        "0d30d1471fc5390554531525793b34d77d7df38b0737e12f5703ed0e2982ba6d" in download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
 require("KinemIQ" not in importer and "Kinemiq/free-game-animations" not in download,
         "legacy external reference-mannequin clip pipeline is gone")
@@ -69,5 +69,15 @@ require("movementVelocity.magnitude / LocomotionReferenceSpeed" in runtime and
         "WalkAuthoredStanceSpeed = 1.236f" in runtime and
         "RunAuthoredStanceSpeed = 3.642f" in runtime,
         "runtime feeds absolute velocity to the blend tree and scales clip playback so stance feet track ground speed")
+require("c.lockRootHeightY = true" in importer and
+        "c.lockRootPositionXZ = true" in importer and
+        "c.lockRootRotation = true" in importer and
+        "c.keepOriginalPositionY = true" in importer,
+        "root axes bake into pose (lockRoot* = baked into bones per Unity API) so the authored hips-Y bob survives with root motion off; XZ/rotation/Y all baked, match code alone translates")
+require("LocomotionReferenceSpeed = 5.5f" in runtime and
+        "LocomotionRootMotionCompensation = 1.0f" in runtime and
+        "Mathf.Clamp(playbackTarget, 0.6f, 1.6f)" in runtime and
+        "hybridLocomotionEnabled ? 0.15f : 1f" in runtime,
+        "cadence sync uses the treadmill stance sweep at game scale (compensation 1.0, verified against Motion Lab device readouts) with a tight playback clamp, and the procedural lean overlay stays a small cue under Mecanim")
 require("locomotionAnimator.applyRootMotion = false" in runtime,
         "Animator root motion remains disabled; match physics is the only translator")

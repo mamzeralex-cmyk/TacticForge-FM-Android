@@ -93,6 +93,20 @@ namespace TacticForge.Unity3D.Editor
                 BuildReport report = BuildPipeline.BuildPlayer(options);
                 if (report.summary.result != BuildResult.Succeeded)
                 {
+                    // Persist step errors into the workspace so CI can surface them
+                    // (the container stdout / Editor.log are not accessible afterwards).
+                    var errorLog = new System.Text.StringBuilder();
+                    errorLog.AppendLine("error: Android build failed: " +
+                        report.summary.result + ", errors: " + report.summary.totalErrors);
+                    foreach (BuildStep step in report.steps)
+                    {
+                        foreach (BuildStepMessage message in step.messages)
+                        {
+                            errorLog.AppendLine("error: [" + step.name + "] " +
+                                message.content.Replace("\r", " ").Replace("\n", " | "));
+                        }
+                    }
+                    File.WriteAllText("build-errors.log", errorLog.ToString());
                     Debug.LogError("Android build failed: " + report.summary.result +
                         ", errors: " + report.summary.totalErrors);
                     EditorApplication.Exit(1);
@@ -105,6 +119,16 @@ namespace TacticForge.Unity3D.Editor
             }
             catch (System.Exception exception)
             {
+                try
+                {
+                    File.WriteAllText("build-errors.log",
+                        "error: " + exception.ToString()
+                            .Replace("\r", " ").Replace("\n", " | "));
+                }
+                catch
+                {
+                    // Preserve the original failure path if the log write itself fails.
+                }
                 Debug.LogException(exception);
                 EditorApplication.Exit(1);
             }

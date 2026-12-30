@@ -10,9 +10,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/Unity3D/Assets/Art/FootballerAnimations/Locomotion"
 
-readonly IDLE_SHA256="c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66"
-readonly WALK_SHA256="56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2"
-readonly RUN_SHA256="8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70"
+readonly IDLE_SHA256="2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a"
+readonly WALK_SHA256="cc245156a20e7e92131d5053e8d5cc16a7d97ff08eb2e60c77fb1de185290eb5"
+readonly RUN_SHA256="0d30d1471fc5390554531525793b34d77d7df38b0737e12f5703ed0e2982ba6d"
 
 for name in TF_Locomotion_Idle.fbx TF_Locomotion_Walk.fbx TF_Locomotion_Run.fbx; do
   if [[ ! -s "$DEST/$name" ]]; then

@@ -30,8 +30,16 @@ namespace TacticForge.Unity3D
         private float nextReportTime;
         private float nextHudRefreshTime;
         private string hudText = "TF3D PERF: collecting...";
+        // Gen0 collection counters: the GC.Alloc recorder is invalid on
+        // some Android builds (HUD showed "GC n/a" while 950 ms frame
+        // spikes occurred), so count collections directly to correlate
+        // hitches with GC pauses on device.
+        private int gc0AtLastHud;
+        private int gc0AtWindowStart;
         // Set by the match controller: current A/B player figure + triangles.
         public string modelVariantLabel = "";
+        // Set by Motion Lab while active: state / speed / playback rate.
+        public string debugStateLabel;
         private GUIStyle hudStyle;
         private GUIContent hudContent;
 
@@ -64,6 +72,8 @@ namespace TacticForge.Unity3D
             shadowRecorder = StartRecorder(
                 ProfilerCategory.Scripts, "TF3D.ShadowBudget");
             nextReportTime = Time.unscaledTime + ReportIntervalSeconds;
+            gc0AtLastHud = GC.CollectionCount(0);
+            gc0AtWindowStart = gc0AtLastHud;
             hudContent = new GUIContent(hudText);
         }
 
@@ -139,15 +149,20 @@ namespace TacticForge.Unity3D
             float mainMs = RecorderMilliseconds(mainThreadRecorder);
             float renderMs = RecorderMilliseconds(renderThreadRecorder);
             long gcBytes = gcAllocRecorder.Valid ? gcAllocRecorder.LastValue : -1L;
+            int gc0Now = GC.CollectionCount(0);
+            int gc0DeltaPerSecond = gc0Now - gc0AtLastHud;
+            gc0AtLastHud = gc0Now;
 
             hudText = "TF3D PERF" +
                 (string.IsNullOrEmpty(modelVariantLabel) ? "" : " | " + modelVariantLabel) +
-                " | FPS~" + fps.ToString("0") +
+                " | build " + TF3DBuildInfo.ShortSha + " | FPS~" + fps.ToString("0") +
                 " | frame p50/p95/max " + p50.ToString("0.0") + "/" +
                 p95.ToString("0.0") + "/" + worst.ToString("0.0") + "ms" +
                 " | CPU main/render " + FormatMetric(mainMs) + "/" +
                 FormatMetric(renderMs) + "ms | GC " +
-                (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a");
+                (gcBytes >= 0 ? gcBytes.ToString() + "B" : "n/a") +
+                " | GC0 +" + gc0DeltaPerSecond + "/s" +
+                (string.IsNullOrEmpty(debugStateLabel) ? "" : " | " + debugStateLabel);
             if (hudContent != null)
                 hudContent.text = hudText;
         }
@@ -160,12 +175,16 @@ namespace TacticForge.Unity3D
             float p50 = Percentile(0.50f);
             float p95 = Percentile(0.95f);
             float worst = sortedFrameTimes[sampleCount - 1];
+            int gc0CollectionsWindow = GC.CollectionCount(0) - gc0AtWindowStart;
+            gc0AtWindowStart = GC.CollectionCount(0);
             Debug.Log("[TF3D][PERF][15S] samples=" + sampleCount +
                 "; frame_p50_ms=" + p50.ToString("F2") +
                 "; frame_p95_ms=" + p95.ToString("F2") +
                 "; frame_worst_ms=" + worst.ToString("F2") +
                 "; cpu_main_ms=" + FormatMetric(RecorderMilliseconds(mainThreadRecorder)) +
                 "; cpu_render_ms=" + FormatMetric(RecorderMilliseconds(renderThreadRecorder)) +
+                "; gc0_collections_window=" +
+                gc0CollectionsWindow.ToString() +
                 "; gc_alloc_bytes_last_frame=" +
                 (gcAllocRecorder.Valid ? gcAllocRecorder.LastValue.ToString() : "n/a") +
                 "; player_late_ms=" + FormatMetric(RecorderMilliseconds(playerLateRecorder)) +

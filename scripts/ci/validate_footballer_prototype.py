@@ -223,9 +223,9 @@ animation_fbxs = list(ANIMATION_SOURCE.glob("*.fbx"))
 require({p.name for p in animation_fbxs} ==
         {"TF_Locomotion_Idle.fbx", "TF_Locomotion_Walk.fbx", "TF_Locomotion_Run.fbx"},
         "committed same-rig CC0 locomotion clips are present (Idle/Walk/Run)")
-require("c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66" in animation_download and
-        "56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2" in animation_download and
-        "8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70" in animation_download and
+require("2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a" in animation_download and
+        "cc245156a20e7e92131d5053e8d5cc16a7d97ff08eb2e60c77fb1de185290eb5" in animation_download and
+        "0d30d1471fc5390554531525793b34d77d7df38b0737e12f5703ed0e2982ba6d" in animation_download and
         "sha256sum --check" in animation_download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
 require("ModelImporterAvatarSetup.CreateFromThisModel" in animation_importer and
@@ -257,5 +257,34 @@ require("if (!hybridLocomotionEnabled || goalCelebrationActive)" in source and
         "Mecanim owns normal arm/leg locomotion while ball-contact IK remains active")
 require("download_footballer_locomotion.sh" in workflow,
         "Unity build verifies committed locomotion clips before asset import")
+
+require("BeginPhysicalDribble(ballOwner);" in source and
+        "ballCarrierDribbleActive = true;" in source,
+        "a moving carrier transitions from the pinned carry anchor into live physical dribble instead of teleporting the ball every frame")
+require("phaseToFootfall" in source and
+        "carrier.GetGaitCycleProgress()" in source,
+        "the next dribble touch is gated to a stride footfall boundary while the carrier is moving")
+require("kickSupportFootWorld += rootDelta" in source and
+        "supportAnkle.position, kickSupportFootWorld" in source,
+        "the kick support plant follows the carried ball target through the backswing and its live error is measured after IK")
+require("KickFootContactVelocity" in source and
+        "toe-launch angle" in source and
+        "kickToeVelocity" in source,
+        "kick release logs measure the angle between boot velocity and ball launch without changing the ballistic trajectory")
+
+lab_source = (ROOT / "Unity3D/Assets/Scripts/Runtime/TF3DMotionLab.cs").read_text(encoding="utf-8")
+require("right * 16f" in lab_source and "sideCameraSnapped" in lab_source,
+        "Motion Lab side camera frames the whole player at the broadcast telephoto FOV and snaps instead of lerping through the centre group")
+require("SetVisualActive(false)" in lab_source and
+        "SetBallVisibleForLab(false)" in lab_source and
+        "SetVisualActive(true)" in lab_source and
+        "SetBallVisibleForLab(true)" in lab_source,
+        "Motion Lab hides the frozen match players and parked ball while active and restores them on exit")
+require("SetVisualActive(bool activeVisual)" in source and
+        "SetBallVisibleForLab(bool visible)" in source,
+        "agent visual root and pitch ball visibility toggles exist for lab isolation")
+require('Replace("TF_Locomotion_", "")' in lab_source and
+        '(labPlayer.LegIkEnabled ? ">" : "") + "Leg IK"' in lab_source,
+        "Motion Lab panel shortens animator clip names to one row and toggle labels show their on/off state")
 
 print("Footballer prototype preflight passed.")

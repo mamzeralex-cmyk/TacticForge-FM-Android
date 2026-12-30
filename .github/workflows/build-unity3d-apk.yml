@@ -49,6 +49,24 @@ jobs:
       - name: Validate Humanoid locomotion retargeting
         run: python3 scripts/ci/test_locomotion_retargeting.py
 
+      - name: Inject build commit SHA into performance HUD
+        run: |
+          short=$(git rev-parse --short=7 HEAD)
+          cat > Unity3D/Assets/Scripts/Runtime/TF3DBuildInfo.cs <<EOF
+          using System;
+          namespace TacticForge.Unity3D { public static class TF3DBuildInfo { public const string ShortSha = "$short"; } }
+          EOF
+          cat Unity3D/Assets/Scripts/Runtime/TF3DBuildInfo.cs
+          # unity-builder refuses DirtyTree: commit the injected SHA locally
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Unity3D/Assets/Scripts/Runtime/TF3DBuildInfo.cs
+          git commit -m "CI: inject build commit SHA $short into TF3DBuildInfo" || true
+          git branch -f "${GITHUB_REF_NAME}" HEAD
+          git symbolic-ref HEAD "refs/heads/${GITHUB_REF_NAME}"
+          git status --porcelain
+          echo "HEAD now: $(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD)"
+
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
         env:
@@ -62,6 +80,26 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
+          customParameters: -logFile /github/workspace/Editor.log
+      - name: Surface Unity compiler errors
+        if: failure()
+        run: |
+          echo "=== Unity log candidates in workspace ==="
+          find "${GITHUB_WORKSPACE}" -name '*.log' -not -path '*/Library/*' 2>/dev/null | head -30 | while IFS= read -r f; do echo "::error title=UnityLogPath::${f}"; done
+          find "${GITHUB_WORKSPACE}" -name '*.log' -not -path '*/Library/*' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+            echo "--- $f"
+            grep -inE "error|exception|failed" "$f" 2>/dev/null | head -40
+          done | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=Unity::${line}"; done
+          echo "surface step done"
+
+      - name: Upload Unity Editor.log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Editor-log
+          path: Editor.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload standalone 3D APK
         uses: actions/upload-artifact@v4
@@ -69,4 +107,62 @@ jobs:
           name: TacticForge-3D-Prototype-APK
           path: Unity3D/Builds/Android/TacticForge3DPrototype.apk
           if-no-files-found: error
+          retention-days: 14
+
+  motionlab-ui-test:
+    name: Motion Lab touch test (Android emulator)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: TacticForge-3D-Prototype-APK
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Run Motion Lab touch test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 6
+          emulator-options: -gpu swiftshader_indirect -no-window -no-audio -no-snapshot -camera-back none
+          disable-animations: true
+          script: bash scripts/ci/motionlab_emulator_test.sh
+
+      - name: Commit emulator screenshots to branch
+        if: always()
+        run: |
+          if ls shots/*.png >/dev/null 2>&1; then
+            mkdir -p model-renders/motionlab_emulator
+            cp shots/*.png model-renders/motionlab_emulator/ || true
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add model-renders/motionlab_emulator
+            git commit -m "CI: Motion Lab emulator touch-test screenshots (run ${GITHUB_RUN_ID})" || true
+            git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
+          else
+            echo "no screenshots captured, nothing to commit"
+          fi
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotionLab-Emulator-Screenshots
+          path: shots/*.png
+          if-no-files-found: ignore
           retention-days: 14

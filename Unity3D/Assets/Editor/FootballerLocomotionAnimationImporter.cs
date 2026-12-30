@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -20,7 +21,7 @@ namespace TacticForge.Unity3D.Editor
     /// authored stance speeds were measured with Blender FK on the shipped
     /// rig (1.80 m): Walk 1.236 m/s, Run 3.642 m/s at natural playback.
     /// Blend thresholds are those speeds divided by the controller's
-    /// LocomotionReferenceSpeed (7.0 m/s); PrototypeFootballerAgent scales
+    /// LocomotionReferenceSpeed (5.5 m/s); PrototypeFootballerAgent scales
     /// Animator playback so the stance foot tracks ground speed at any
     /// velocity. Root motion stays disabled: match physics is the only
     /// source of translation.
@@ -37,9 +38,21 @@ namespace TacticForge.Unity3D.Editor
         private const string RunClipPath = SourceFolder + "/TF_Locomotion_Run.fbx";
 
         // Must match PrototypeFootballerAgent's authored-speed constants.
-        private const float LocomotionReferenceSpeed = 7.0f;
+        private const float LocomotionReferenceSpeed = 5.5f;
         private const float WalkAuthoredStanceSpeed = 1.236f;
         private const float RunAuthoredStanceSpeed = 3.642f;
+
+        // Foot-contact phases measured on the committed clips (normalized
+        // time): Walk foot-down L 0.22 / R 0.58, Run L 0.58 / R 0.12.
+        // Mid-stance offsets between the clips are 0.28 cycle (L) and
+        // 0.40 cycle (R). Unity Blend Trees require blended motions to
+        // contact the floor at the same normalized times; without
+        // alignment the Walk/Run crossfade (~1.2-3.6 m/s) blends opposing
+        // stance-sweep directions and drags both feet. Advancing the Run
+        // clip by 0.34 cycle (average mid-stance offset) at import time
+        // leaves a residual misalignment of only ~0.06 cycle per foot.
+        // The FBX file itself is not modified.
+        private const float RunCyclePhaseShift = 0.34f;
 
         public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
         {
@@ -50,6 +63,7 @@ namespace TacticForge.Unity3D.Editor
             AnimationClip idle = ImportClip(IdleClipPath);
             AnimationClip walk = ImportClip(WalkClipPath);
             AnimationClip run = ImportClip(RunClipPath);
+            RotateClipPhase(run, RunCyclePhaseShift);
 
             Directory.CreateDirectory("Assets/Resources/TF3D");
             if (File.Exists(ControllerPath))
@@ -86,6 +100,87 @@ namespace TacticForge.Unity3D.Editor
                 (WalkAuthoredStanceSpeed / LocomotionReferenceSpeed).ToString("0.000") + "/" +
                 (RunAuthoredStanceSpeed / LocomotionReferenceSpeed).ToString("0.000") + ".");
             return controller;
+        }
+
+        // Advances every float curve of the freshly imported clip by the
+        // given fraction of its cycle (new(t) = old(t + fraction * length),
+        // wrapped), preserving each original key's value and tangents.
+        // Seam keys at t=0 and t=length take the original curve's value and
+        // finite-difference tangent at the shift point, keeping the loop
+        // closed. Editor-time only, on the imported asset: ImportClip
+        // reimports from FBX on every build, so this stays idempotent.
+        // Uses AnimationUtility editor-curve APIs confirmed for Unity
+        // 6000.7 (GetCurveBindings / GetEditorCurve / SetEditorCurve);
+        // AnimationUtility.GetCurve and SetCurve do not exist.
+        private static void RotateClipPhase(AnimationClip clip, float fraction)
+        {
+            if (clip == null)
+                throw new InvalidOperationException(
+                    "Cannot rotate phase of a null locomotion clip.");
+            float duration = clip.length;
+            if (duration <= 0f)
+                throw new InvalidOperationException(
+                    "Cannot rotate phase of zero-length locomotion clip: " + clip.name);
+            fraction = Mathf.Repeat(fraction, 1f);
+            if (fraction == 0f)
+                return;
+            float shift = fraction * duration;
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            if (bindings == null || bindings.Length == 0)
+                throw new InvalidOperationException(
+                    "Locomotion clip exposes no float curve bindings to rotate: " + clip.name);
+            float eps = duration * 0.001f;
+            int rotatedCurves = 0;
+            bool anyCurveChanged = false;
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                AnimationCurve source = AnimationUtility.GetEditorCurve(clip, binding);
+                if (source == null)
+                    continue;
+                Keyframe[] keys = source.keys;
+                if (keys == null || keys.Length == 0)
+                    continue;
+                float seamValue = source.Evaluate(shift);
+                float seamTangent = (source.Evaluate(Mathf.Repeat(shift + eps, duration)) -
+                    source.Evaluate(Mathf.Repeat(shift - eps, duration))) / (2f * eps);
+                if (!Mathf.Approximately(seamValue, source.Evaluate(0f)))
+                    anyCurveChanged = true;
+                List<Keyframe> rotated = new List<Keyframe>(keys.Length + 2);
+                foreach (Keyframe key in keys)
+                {
+                    float t = key.time - shift;
+                    t -= duration * Mathf.Floor(t / duration);
+                    if (t < 0f)
+                        t += duration;
+                    rotated.Add(new Keyframe(t, key.value, key.inTangent, key.outTangent));
+                }
+                rotated.Sort((a, b) => a.time.CompareTo(b.time));
+                List<Keyframe> deduped = new List<Keyframe>(rotated.Count + 2);
+                foreach (Keyframe key in rotated)
+                {
+                    if (deduped.Count > 0 &&
+                        Mathf.Abs(key.time - deduped[deduped.Count - 1].time) < 0.0001f)
+                        continue;
+                    deduped.Add(key);
+                }
+                if (deduped.Count == 0 || deduped[0].time > 0.0001f)
+                    deduped.Insert(0, new Keyframe(0f, seamValue, seamTangent, seamTangent));
+                if (Mathf.Abs(deduped[deduped.Count - 1].time - duration) > 0.0001f)
+                    deduped.Add(new Keyframe(duration, seamValue, seamTangent, seamTangent));
+                AnimationCurve rotatedCurve = new AnimationCurve(deduped.ToArray());
+                rotatedCurve.preWrapMode = source.preWrapMode;
+                rotatedCurve.postWrapMode = source.postWrapMode;
+                AnimationUtility.SetEditorCurve(clip, binding, rotatedCurve);
+                rotatedCurves++;
+            }
+            if (rotatedCurves == 0 || !anyCurveChanged)
+                throw new InvalidOperationException(
+                    "Phase rotation changed no curves on locomotion clip: " + clip.name +
+                    "; curves=" + rotatedCurves);
+            EditorUtility.SetDirty(clip);
+            Debug.Log("[TF3D][ANIMATION_IMPORT] rotated clip phase by " +
+                fraction.ToString("0.000") + " cycle; curves=" + rotatedCurves +
+                "; clip=" + clip.name + ".");
         }
 
         private static AnimationClip ImportClip(string path)
@@ -136,6 +231,16 @@ namespace TacticForge.Unity3D.Editor
                 c.loopTime = true;
                 c.loopPose = true;
                 // Root Transform: Bake Into Pose. Игрока двигает только физика матча.
+                // Bake Into Pose on all axes (Unity Scripting API: lockRoot*
+                // = "make root motion be baked into the movement of the bones").
+                // With Animator.applyRootMotion = false at runtime the baked-in
+                // authored root curve is what poses the character: the clips'
+                // real hips bob/crouch (run stance hips ~0.63-0.65 m vs bind
+                // 0.72 m on the 1.80 m rig) stays in the pose and stance feet
+                // stay grounded. Storing Y as root motion instead (lock off)
+                // discards it while root motion is disabled, holding the root
+                // at reference height and shifting stance feet by up to ~11 cm
+                // at game scale. Match code alone translates the player.
                 c.lockRootRotation = true;
                 c.lockRootHeightY = true;
                 c.lockRootPositionXZ = true;
