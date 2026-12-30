@@ -13143,6 +13143,17 @@ namespace TacticForge.Unity3D
         private float throwInPoseDuration;
         private float throwInAlignmentDelay;
         private Vector3 throwInReleaseWorldPosition;
+        // Animator poses captured at dribble/kick start so the procedural arm
+        // overrides blend in/out with the brace envelope instead of snapping
+        // between clip pose and procedural pose at touch boundaries.
+        private Quaternion dribbleArmAnimatorPoseLeft;
+        private Quaternion dribbleArmAnimatorPoseRight;
+        private bool dribbleArmPoseCaptured;
+        private Quaternion kickArmAnimatorPoseLeft;
+        private Quaternion kickArmAnimatorPoseRight;
+        private Quaternion kickElbowAnimatorPoseLeft;
+        private Quaternion kickElbowAnimatorPoseRight;
+        private bool kickArmPoseCaptured;
         private Transform leftHandPivot;
         private Transform rightHandPivot;
         private bool kickContactTriggered;
@@ -17394,14 +17405,36 @@ namespace TacticForge.Unity3D
                     Mathf.Clamp01(dribbleTouchElapsed /
                         Mathf.Max(0.01f, dribbleTouchDuration)) * Mathf.PI);
                 float armCounterBalance = dribbleTurn * 0.24f * dribbleBrace;
+                if (!dribbleArmPoseCaptured)
+                {
+                    if (leftArmPivot != null)
+                        dribbleArmAnimatorPoseLeft = leftArmPivot.localRotation;
+                    if (rightArmPivot != null)
+                        dribbleArmAnimatorPoseRight = rightArmPivot.localRotation;
+                    dribbleArmPoseCaptured = true;
+                }
                 if (leftArmPivot != null)
-                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
-                        -armSwing - 7f * dribbleBrace, 0f,
-                        -22f - armCounterBalance));
+                {
+                    Quaternion dribbleLeftTarget = CompensatedArmRotation(
+                        leftArmPivot, Quaternion.Euler(
+                            -armSwing - 7f * dribbleBrace, 0f,
+                            -22f - armCounterBalance));
+                    leftArmPivot.localRotation = Quaternion.Slerp(
+                        dribbleArmAnimatorPoseLeft, dribbleLeftTarget, dribbleBrace);
+                }
                 if (rightArmPivot != null)
-                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
-                        armSwing + 7f * dribbleBrace, 0f,
-                        22f + armCounterBalance));
+                {
+                    Quaternion dribbleRightTarget = CompensatedArmRotation(
+                        rightArmPivot, Quaternion.Euler(
+                            armSwing + 7f * dribbleBrace, 0f,
+                            22f + armCounterBalance));
+                    rightArmPivot.localRotation = Quaternion.Slerp(
+                        dribbleArmAnimatorPoseRight, dribbleRightTarget, dribbleBrace);
+                }
+            }
+            else
+            {
+                dribbleArmPoseCaptured = false;
             }
 
             if (kickPoseActive)
@@ -17410,21 +17443,51 @@ namespace TacticForge.Unity3D
                     Mathf.Clamp01(kickElapsed / Mathf.Max(0.001f, kickDuration)) * Mathf.PI);
                 float armBrace = Mathf.Lerp(8f, 18f, kickStrikePower);
                 float armBalance = Mathf.Lerp(12f, 30f, kickStrikePower);
+                if (!kickArmPoseCaptured)
+                {
+                    if (leftArmPivot != null)
+                        kickArmAnimatorPoseLeft = leftArmPivot.localRotation;
+                    if (rightArmPivot != null)
+                        kickArmAnimatorPoseRight = rightArmPivot.localRotation;
+                    if (leftElbowPivot != null)
+                        kickElbowAnimatorPoseLeft = leftElbowPivot.localRotation;
+                    if (rightElbowPivot != null)
+                        kickElbowAnimatorPoseRight = rightElbowPivot.localRotation;
+                    kickArmPoseCaptured = true;
+                }
                 if (leftArmPivot != null)
-                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
-                        -armBrace * brace, 0f,
-                        activeKickFoot == PrototypeFootSide.Right
-                            ? -armBalance : armBalance * 0.35f));
+                {
+                    Quaternion kickLeftTarget = CompensatedArmRotation(
+                        leftArmPivot, Quaternion.Euler(
+                            -armBrace * brace, 0f,
+                            activeKickFoot == PrototypeFootSide.Right
+                                ? -armBalance : armBalance * 0.35f));
+                    leftArmPivot.localRotation = Quaternion.Slerp(
+                        kickArmAnimatorPoseLeft, kickLeftTarget, brace);
+                }
                 if (rightArmPivot != null)
-                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
-                        armBrace * brace, 0f,
-                        activeKickFoot == PrototypeFootSide.Left
-                            ? armBalance : -armBalance * 0.35f));
+                {
+                    Quaternion kickRightTarget = CompensatedArmRotation(
+                        rightArmPivot, Quaternion.Euler(
+                            armBrace * brace, 0f,
+                            activeKickFoot == PrototypeFootSide.Left
+                                ? armBalance : -armBalance * 0.35f));
+                    rightArmPivot.localRotation = Quaternion.Slerp(
+                        kickArmAnimatorPoseRight, kickRightTarget, brace);
+                }
                 float kickElbowFlex = Mathf.Lerp(24f, 40f, kickStrikePower);
                 if (leftElbowPivot != null)
-                    leftElbowPivot.localRotation = Quaternion.Euler(-kickElbowFlex, 0f, 0f);
+                    leftElbowPivot.localRotation = Quaternion.Slerp(
+                        kickElbowAnimatorPoseLeft,
+                        Quaternion.Euler(-kickElbowFlex, 0f, 0f), brace);
                 if (rightElbowPivot != null)
-                    rightElbowPivot.localRotation = Quaternion.Euler(-kickElbowFlex, 0f, 0f);
+                    rightElbowPivot.localRotation = Quaternion.Slerp(
+                        kickElbowAnimatorPoseRight,
+                        Quaternion.Euler(-kickElbowFlex, 0f, 0f), brace);
+            }
+            else
+            {
+                kickArmPoseCaptured = false;
             }
 
             if (throwInPoseActive)
