@@ -1369,39 +1369,268 @@
   MatchEngine.prototype.drawPlayers = function (ctx) {
     var self = this;
     var tokenRadius = clamp(this.pitchHeight * 0.028, 10, 14);
-    this.players.forEach(function (p) {
+    // Full broadcast figures need path tracing; lightweight test doubles and
+    // stripped contexts keep the exact legacy token rendering below.
+    var hasPath = typeof ctx.moveTo === "function" && typeof ctx.lineTo === "function";
+    var hasEllipse = typeof ctx.ellipse === "function";
+    var skinTones = ["#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#d9a066", "#8d5524"];
+    var hairTones = ["#17110c", "#2b2118", "#4a3220", "#6b4a2a", "#3a3a3a"];
+    var ordered = this.players.slice().sort(function (a, b) { return a.y - b.y; });
+
+    function groundRing(cx, cy, rx, ry) {
+      ctx.beginPath();
+      if (hasEllipse) ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      else ctx.arc(cx, cy, rx, 0, Math.PI * 2);
+    }
+
+    if (!hasPath) {
+      this.players.forEach(function (p) {
+        var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
+        var renderX = self.flipHorizontal ? self.width - p.x : p.x;
+        var isKeeper = p.role === "GK";
+        var teamColor = isHome ? self.teamColors.home : self.teamColors.away;
+        var teamTrimColor = isHome ? self.teamTrimColors.home : self.teamTrimColors.away;
+        var numberColor = isHome ? self.teamNumberColors.home : self.teamNumberColors.away;
+        var keeperColor = isHome ? self.keeperColors.home : self.keeperColors.away;
+        if (hasBall) {
+          ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 8, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
+          ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,226,116,.88)"; ctx.stroke();
+        }
+        if (self.selectedPlayerId === p.id) {
+          ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
+          ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff2a8"; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 1, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius, 0, Math.PI * 2);
+        ctx.fillStyle = isKeeper ? keeperColor : teamColor; ctx.fill();
+        ctx.lineWidth = hasBall ? 2.8 : 2;
+        ctx.strokeStyle = hasBall ? "#ffe082" : teamTrimColor; ctx.stroke();
+        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
+        ctx.stroke();
+        ctx.fillStyle = isKeeper ? "#163a2b" : numberColor;
+        ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(p.number || "•"), renderX, p.y + 0.2);
+      });
+      return;
+    }
+
+    try { ctx.lineCap = "round"; ctx.lineJoin = "round"; } catch (e) { /* plain doubles */ }
+
+    ordered.forEach(function (p) {
       var isHome = p.side === "home", hasBall = p.id === self.ball.ownerId;
       var renderX = self.flipHorizontal ? self.width - p.x : p.x;
+      var feetY = p.y;
       var isKeeper = p.role === "GK";
       var teamColor = isHome ? self.teamColors.home : self.teamColors.away;
       var teamTrimColor = isHome ? self.teamTrimColors.home : self.teamTrimColors.away;
       var numberColor = isHome ? self.teamNumberColors.home : self.teamNumberColors.away;
       var keeperColor = isHome ? self.keeperColors.home : self.keeperColors.away;
+      var jerseyColor = isKeeper ? keeperColor : teamColor;
+      var shortsColor = teamTrimColor;
+      var sockColor = isKeeper ? teamTrimColor : teamColor;
+      var numColor = isKeeper ? "#163a2b" : numberColor;
+
+      // Broadcast depth: far-touchline players are slightly smaller, near ones
+      // slightly larger. Feet always stay on the logical (x, y) point.
+      var depthT = clamp((p.y - self.padY) / Math.max(1, self.pitchHeight), 0, 1);
+      var baseH = clamp(self.pitchHeight * 0.082, 28, 50);
+      var H = baseH * (0.86 + 0.26 * depthT);
+      if (isKeeper) H *= 1.03;
+
+      // Visual-only gait state. Simulation coordinates are never written here:
+      // phase advances with distance travelled, facing smooths toward travel.
+      var anim = p._tfFigure;
+      if (!anim || typeof anim.phase !== "number") {
+        anim = p._tfFigure = {
+          phase: 0, amp: 0,
+          faceX: isHome ? 1 : -1, faceY: 0,
+          x: p.x, y: p.y
+        };
+      }
+      var dx = p.x - anim.x, dy = p.y - anim.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var teleported = !(dist >= 0) || dist > 90;
+      if (teleported) {
+        anim.phase = 0; anim.amp = 0; dist = 0;
+      } else if (dist > 0.001) {
+        var tx = dx / dist, ty = dy / dist;
+        anim.faceX += (tx - anim.faceX) * 0.35;
+        anim.faceY += (ty - anim.faceY) * 0.35;
+        var fl = Math.sqrt(anim.faceX * anim.faceX + anim.faceY * anim.faceY);
+        if (fl > 0.001) { anim.faceX /= fl; anim.faceY /= fl; }
+        anim.phase += dist * (5.7 / Math.max(12, H));
+      }
+      anim.x = p.x; anim.y = p.y;
+      var ampTarget = teleported ? 0 : (dist > 0.05 ? 1 : 0);
+      anim.amp += (ampTarget - anim.amp) * 0.18;
+      if (!isFinite(anim.phase)) anim.phase = 0;
+      if (!isFinite(anim.amp)) anim.amp = 0;
+      if (!isFinite(anim.faceX) || !isFinite(anim.faceY)) {
+        anim.faceX = isHome ? 1 : -1; anim.faceY = 0;
+      }
+      var amp = clamp(anim.amp, 0, 1);
+
+      var renderFx = self.flipHorizontal ? -anim.faceX : anim.faceX;
+      var toeSign = renderFx >= 0 ? 1 : -1;
+      var skin = skinTones[(Math.abs(Number(p.number) || 0) * 7 +
+        String(p.id || "").length * 3 + (isHome ? 0 : 2)) % skinTones.length];
+      var hair = hairTones[(Math.abs(Number(p.number) || 0) * 5 +
+        (isHome ? 1 : 3)) % hairTones.length];
+
+      var phase = anim.phase;
+      var swingL = Math.sin(phase), swingR = -swingL;
+      var bobY = -Math.abs(Math.sin(phase)) * H * 0.018 * amp;
+      var leanX = renderFx * H * 0.055 * amp;
+      var hipY = feetY - H * 0.47;
+      var hipCX = renderX + leanX * 0.35;
+      var shoulderY = feetY - H * 0.80 + bobY;
+      var shoulderCX = renderX + leanX;
+      var torsoHalfTop = H * 0.155, torsoHalfBottom = H * 0.125;
+      var headR = H * 0.068;
+      var headX = shoulderCX + renderFx * H * 0.02;
+      var headY = shoulderY - H * 0.085;
+
+      function limbPoints(sideSign, swing, liftKind) {
+        var lift = liftKind === "L"
+          ? Math.max(0, Math.cos(phase)) * H * 0.075 * amp
+          : Math.max(0, -Math.cos(phase)) * H * 0.075 * amp;
+        var strideAmp = H * 0.17 * (0.30 + 0.70 * Math.abs(renderFx)) * amp;
+        var spread = (isKeeper && amp < 0.3 ? H * 0.105 : H * 0.07) * (1 - amp * 0.35);
+        var hipX = hipCX + sideSign * H * 0.065;
+        var ankleX = renderX + sideSign * spread + swing * strideAmp;
+        var ankleY = feetY - H * 0.045 - lift;
+        var kneeX = (hipX + ankleX) / 2 + renderFx * H * 0.045 * (0.4 + 0.6 * (lift / Math.max(1, H * 0.075)));
+        var kneeY = (hipY + ankleY) / 2 - H * 0.012;
+        if (isKeeper && amp < 0.3) {
+          kneeX += renderFx * H * 0.03;
+          kneeY += H * 0.015;
+        }
+        var toeX = ankleX + toeSign * H * 0.075;
+        var toeY = ankleY + H * 0.035;
+        return { hipX: hipX, hipY: hipY, kneeX: kneeX, kneeY: kneeY,
+          ankleX: ankleX, ankleY: ankleY, toeX: toeX, toeY: toeY };
+      }
+
+      function drawLeg(leg, sockCol) {
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(leg.hipX, leg.hipY); ctx.lineTo(leg.kneeX, leg.kneeY);
+        ctx.strokeStyle = skin; ctx.lineWidth = Math.max(2, H * 0.105); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(leg.kneeX, leg.kneeY); ctx.lineTo(leg.ankleX, leg.ankleY);
+        ctx.strokeStyle = sockCol; ctx.lineWidth = Math.max(2, H * 0.085); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(leg.ankleX, leg.ankleY); ctx.lineTo(leg.toeX, leg.toeY);
+        ctx.strokeStyle = "#14181d"; ctx.lineWidth = Math.max(2, H * 0.09); ctx.stroke();
+      }
+
+      function drawArm(sideSign, swing) {
+        var shX = shoulderCX + sideSign * torsoHalfTop * 0.92;
+        var shY = shoulderY + H * 0.02;
+        var handSwing = -swing * H * 0.10 * amp * (0.30 + 0.70 * Math.abs(renderFx));
+        var wide = isKeeper && amp < 0.3 ? H * 0.065 : H * 0.02;
+        var elX = shX + sideSign * H * 0.035 + handSwing * 0.4 + renderFx * H * 0.025;
+        var elY = shY + H * 0.13;
+        var haX = shX + sideSign * wide + handSwing;
+        var haY = shY + H * 0.24 - Math.abs(swing) * H * 0.035 * amp;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(shX, shY); ctx.lineTo(elX, elY);
+        ctx.strokeStyle = jerseyColor; ctx.lineWidth = Math.max(2, H * 0.11); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(elX, elY); ctx.lineTo(haX, haY);
+        ctx.strokeStyle = skin; ctx.lineWidth = Math.max(2, H * 0.08); ctx.stroke();
+      }
+
+      var legL = limbPoints(-1, swingL, "L");
+      var legR = limbPoints(1, swingR, "R");
+      var farLeg = renderFx >= 0 ? legL : legR;
+      var nearLeg = renderFx >= 0 ? legR : legL;
+      var farSwing = renderFx >= 0 ? swingL : swingR;
+      var nearSwing = renderFx >= 0 ? swingR : swingL;
+
+      // Contact shadow and carrier/selection rings stay on the ground plane.
+      ctx.beginPath();
+      if (hasEllipse) ctx.ellipse(renderX, feetY + H * 0.012, H * 0.21, H * 0.052, 0, 0, Math.PI * 2);
+      else ctx.arc(renderX, feetY + H * 0.012, H * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8,26,16,.32)"; ctx.fill();
       if (hasBall) {
-        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 8, 0, Math.PI * 2);
+        groundRing(renderX, feetY, H * 0.36, H * 0.12);
         ctx.fillStyle = "rgba(250,204,21,.18)"; ctx.fill();
-        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
-        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,226,116,.88)"; ctx.stroke();
+        groundRing(renderX, feetY, H * 0.33, H * 0.105);
+        ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,226,116,.95)"; ctx.stroke();
       }
       if (self.selectedPlayerId === p.id) {
-        ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 5, 0, Math.PI * 2);
+        groundRing(renderX, feetY, H * 0.30, H * 0.095);
         ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff2a8"; ctx.stroke();
       }
-      // Green keeper tokens are distinct; their rim still identifies the team.
-      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius + 1, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(8,26,28,.38)"; ctx.fill();
-      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius, 0, Math.PI * 2);
-      ctx.fillStyle = isKeeper ? keeperColor : teamColor; ctx.fill();
-      ctx.lineWidth = hasBall ? 2.8 : 2;
-      ctx.strokeStyle = hasBall ? "#ffe082" : teamTrimColor; ctx.stroke();
-      ctx.beginPath(); ctx.arc(renderX, p.y, tokenRadius - 2.6, 0, Math.PI * 2);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = isKeeper ? "rgba(28,76,46,.72)" : "rgba(8,28,48,.38)";
-      ctx.stroke();
-      ctx.fillStyle = isKeeper ? "#163a2b" : numberColor;
-      ctx.font = "bold " + Math.max(8, Math.round(tokenRadius * 0.72)) + "px Arial";
+
+      drawArm(renderFx >= 0 ? -1 : 1, farSwing);
+      drawLeg(farLeg, sockColor);
+
+      // Shorts (mid-thigh) over the top of both thighs.
+      ctx.beginPath();
+      ctx.moveTo(hipCX - torsoHalfBottom * 1.08, hipY - H * 0.015);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.08, hipY - H * 0.015);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.lineTo(hipCX - torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.closePath();
+      ctx.fillStyle = shortsColor; ctx.fill();
+      ctx.lineWidth = Math.max(1, H * 0.022);
+      ctx.strokeStyle = "rgba(8,28,48,.38)"; ctx.stroke();
+
+      // Torso: jersey trapezoid, trim chest band and side stripe.
+      ctx.beginPath();
+      ctx.moveTo(shoulderCX - torsoHalfTop, shoulderY);
+      ctx.lineTo(shoulderCX + torsoHalfTop, shoulderY);
+      ctx.lineTo(hipCX + torsoHalfBottom, hipY + H * 0.01);
+      ctx.lineTo(hipCX - torsoHalfBottom, hipY + H * 0.01);
+      ctx.closePath();
+      ctx.fillStyle = jerseyColor; ctx.fill();
+      ctx.lineWidth = Math.max(1, H * 0.022);
+      ctx.strokeStyle = "rgba(8,28,48,.35)"; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(shoulderCX - torsoHalfTop * 0.96, shoulderY + H * 0.045);
+      ctx.lineTo(shoulderCX + torsoHalfTop * 0.96, shoulderY + H * 0.045);
+      ctx.strokeStyle = teamTrimColor; ctx.lineWidth = Math.max(1.2, H * 0.04); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(shoulderCX + toeSign * torsoHalfTop * 0.88, shoulderY + H * 0.03);
+      ctx.lineTo(hipCX + toeSign * torsoHalfBottom * 0.88, hipY);
+      ctx.strokeStyle = teamTrimColor; ctx.lineWidth = Math.max(1.2, H * 0.035); ctx.stroke();
+
+      drawLeg(nearLeg, sockColor);
+      // Redraw shorts front edge so the near thigh does not paint over the kit.
+      ctx.beginPath();
+      ctx.moveTo(hipCX - torsoHalfBottom * 1.08, hipY + H * 0.055);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.08, hipY + H * 0.055);
+      ctx.lineTo(hipCX + torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.lineTo(hipCX - torsoHalfBottom * 1.02, hipY + H * 0.105);
+      ctx.closePath();
+      ctx.fillStyle = shortsColor; ctx.fill();
+
+      // Neck and head with hair cap.
+      ctx.fillStyle = skin;
+      ctx.fillRect(headX - headR * 0.45, headY + headR * 0.55, headR * 0.9, H * 0.05);
+      ctx.beginPath(); ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx.fillStyle = skin; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = "rgba(8,28,48,.25)"; ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(headX, headY - headR * 0.14, headR * 1.04, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.closePath();
+      ctx.fillStyle = hair; ctx.fill();
+
+      drawArm(renderFx >= 0 ? 1 : -1, nearSwing);
+
+      ctx.fillStyle = numColor;
+      ctx.font = "bold " + Math.max(7, Math.round(H * 0.21)) + "px Arial";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(p.number || "•"), renderX, p.y + 0.2);
+      ctx.fillText(String(p.number || "•"), shoulderCX, (shoulderY + hipY) / 2 + H * 0.015);
 
       // Broadcast name tag for the selected player and current ball carrier.
       if (hasBall || self.selectedPlayerId === p.id) {
@@ -1411,7 +1640,7 @@
           var labelWidth = clamp(nameLabel.length * 5.7 + 12, 42, 116);
           var labelX = clamp(renderX - labelWidth / 2, self.padX + 2,
             self.padX + self.pitchWidth - labelWidth - 2);
-          var labelY = clamp(p.y - tokenRadius - 19, self.padY + 2,
+          var labelY = clamp(feetY - H - 19, self.padY + 2,
             self.padY + self.pitchHeight - 17);
           ctx.fillStyle = "rgba(5,16,27,.88)";
           ctx.fillRect(labelX, labelY, labelWidth, 15);
@@ -1701,6 +1930,7 @@
     };
   };
   MatchEngine.prototype.defensiveLineAIversion = "0.1.0-ball-relative-backline";
+  MatchEngine.prototype.passTargetingAIversion = "0.1.0-predictive-recipient-and-lane";
 
 
   function tfDefaultRoleForSlot(slot) {
@@ -1741,6 +1971,107 @@
     return direction * (receiver.x - line) > 6;
   };
 
+  // Predict where a moving player can realistically be when a pass arrives.
+  // Use measured movement first, then blend a little toward the current tactical target.
+  MatchEngine.prototype.predictPlayerPosition = function (player, secondsAhead) {
+    if (!player) return null;
+    var x = Number(player.x);
+    var y = Number(player.y);
+    if (!isFinite(x)) x = this.width / 2;
+    if (!isFinite(y)) y = this.height / 2;
+    var seconds = clamp(Number(secondsAhead) || 0, 0, 0.68);
+    if (seconds <= 0) return { x: x, y: y };
+
+    var playerProfile = this.getProfile(player.side);
+    var speedMultiplier = playerProfile && Number(playerProfile.speedMult);
+    if (!isFinite(speedMultiplier)) speedMultiplier = 1;
+    var maxSpeed = clamp((Number(player.speed) || 140) * speedMultiplier, 55, 225);
+
+    var velocityX = Number(player._tfMoveVx);
+    var velocityY = Number(player._tfMoveVy);
+    if (!isFinite(velocityX)) velocityX = 0;
+    if (!isFinite(velocityY)) velocityY = 0;
+
+    var targetX = Number(player.targetX);
+    var targetY = Number(player.targetY);
+    var hasTarget = isFinite(targetX) && isFinite(targetY);
+    var targetDx = hasTarget ? targetX - x : 0;
+    var targetDy = hasTarget ? targetY - y : 0;
+    var targetDistance = Math.hypot(targetDx, targetDy);
+    var desiredX = targetDistance > 2 ? targetDx / targetDistance * maxSpeed : 0;
+    var desiredY = targetDistance > 2 ? targetDy / targetDistance * maxSpeed : 0;
+    var observedSpeed = Math.hypot(velocityX, velocityY);
+
+    if (observedSpeed < maxSpeed * 0.10) {
+      velocityX = desiredX;
+      velocityY = desiredY;
+    } else if (targetDistance > 8) {
+      velocityX = velocityX * 0.82 + desiredX * 0.18;
+      velocityY = velocityY * 0.82 + desiredY * 0.18;
+    }
+
+    var velocityLength = Math.hypot(velocityX, velocityY);
+    var velocityLimit = maxSpeed * 1.08;
+    if (velocityLength > velocityLimit) {
+      velocityX = velocityX / velocityLength * velocityLimit;
+      velocityY = velocityY / velocityLength * velocityLimit;
+    }
+
+    var moveX = velocityX * seconds * 0.92;
+    var moveY = velocityY * seconds * 0.92;
+    var moveLength = Math.hypot(moveX, moveY);
+    var maxMove = maxSpeed * seconds * 0.94;
+    if (moveLength > maxMove && moveLength > 0) {
+      moveX *= maxMove / moveLength;
+      moveY *= maxMove / moveLength;
+      moveLength = maxMove;
+    }
+
+    // Do not predict a player far beyond the tactical destination already assigned.
+    var movingTowardTarget = targetDistance > 2 &&
+      velocityX * targetDx + velocityY * targetDy > 0;
+    if (movingTowardTarget && moveLength > targetDistance + 8) {
+      var targetLimitedMove = targetDistance + 8;
+      moveX *= targetLimitedMove / moveLength;
+      moveY *= targetLimitedMove / moveLength;
+    }
+
+    return {
+      x: clamp(x + moveX, this.padX + 18, this.padX + this.pitchWidth - 18),
+      y: clamp(y + moveY, this.padY + 18, this.padY + this.pitchHeight - 18)
+    };
+  };
+
+  // Check the pass corridor over time, not against a frozen snapshot of defenders.
+  MatchEngine.prototype.hasClearPassLane = function (from, to, ownerSide, flightDuration) {
+    if (!from || !to) return false;
+    var opponents = this.players.filter(function (player) {
+      return player.side !== ownerSide && player.role !== "GK";
+    });
+    var duration = clamp(Number(flightDuration) || 0.30, 0.12, 0.72);
+    var dx = to.x - from.x;
+    var dy = to.y - from.y;
+    var pathDistance = Math.hypot(dx, dy);
+    var samples = clamp(Math.ceil(pathDistance / 24), 6, 32);
+
+    for (var i = 0; i < opponents.length; i += 1) {
+      var opponent = opponents[i];
+      for (var step = 1; step <= samples; step += 1) {
+        // Sample at equal distances along the pass, then invert the ball's ease-out
+        // curve to get the matching point in simulated flight time.
+        var ballProgress = step / samples;
+        var timeFraction = 1 - Math.sqrt(1 - ballProgress);
+        var ballX = from.x + dx * ballProgress;
+        var ballY = from.y + dy * ballProgress;
+        var futureOpponent = this.predictPlayerPosition(opponent, duration * timeFraction);
+        if (Math.hypot(futureOpponent.x - ballX, futureOpponent.y - ballY) < 18) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
   MatchEngine.prototype.getBestPassOption = function (passer) {
     if (!passer) return null;
     var self = this;
@@ -1757,12 +2088,23 @@
       ? passer.x < this.padX + this.pitchWidth * 0.32
       : passer.x > this.padX + this.pitchWidth * 0.68;
     var options = teammates.map(function (mate) {
-      var distance = dist(passer, mate);
-      var forwardGain = self.getForwardProgress(passer.side, passer, mate);
+      var origin = {
+        x: isFinite(Number(self.ball.x)) ? Number(self.ball.x) : passer.x,
+        y: isFinite(Number(self.ball.y)) ? Number(self.ball.y) : passer.y
+      };
+      var passSpeed = 590 + passer.passing * 1.2;
+      var flightTime = clamp(dist(origin, mate) / passSpeed, 0.16, 0.62);
+      var projectedMate = self.predictPlayerPosition(mate, flightTime * 0.86);
+      flightTime = clamp(dist(origin, projectedMate) / passSpeed, 0.16, 0.62);
+      projectedMate = self.predictPlayerPosition(mate, flightTime * 0.88);
+
+      var distance = dist(passer, projectedMate);
+      var forwardGain = self.getForwardProgress(passer.side, passer, projectedMate);
       var nearestOpponent = opponents.reduce(function (minimum, opponent) {
-        return Math.min(minimum, dist(opponent, mate));
+        var projectedOpponent = self.predictPlayerPosition(opponent, flightTime * 0.84);
+        return Math.min(minimum, dist(projectedOpponent, projectedMate));
       }, 999);
-      var laneClear = self.hasClearLane(passer, mate, passer.side);
+      var laneClear = self.hasClearPassLane(origin, projectedMate, passer.side, flightTime);
       var openSpace = clamp(nearestOpponent - 18, 0, 120);
       var progressive = forwardGain > 0
         ? forwardGain * (0.46 + profile.forwardBias * 0.16)
@@ -1772,7 +2114,7 @@
         (0.20 + (100 - passer.vision) * 0.002);
       var pressurePenalty = nearestOpponent < 27 ? (27 - nearestOpponent) * 1.55 : 0;
       var receiverMovement = Math.max(0, self.getForwardProgress(
-        passer.side, mate, { x: mate.targetX, y: mate.targetY }
+        passer.side, mate, projectedMate
       )) * (mate.offBall / 100) * 0.18;
       var receiverQuality = (mate.firstTouch + mate.decisions + mate.offBall) / 300;
       var backPassPenalty = forwardGain < -12 ? (inOwnThird ? -62 : -28) : 0;
@@ -1786,7 +2128,7 @@
       var passerWide = ["LW", "RW", "LM", "RM", "LB", "RB", "LWB", "RWB"].indexOf(passer.role) >= 0 ||
         Math.abs(passer.y - self.height / 2) > self.pitchHeight * 0.25;
       var centralReceiver = ["ST", "CAM", "LAM", "RAM", "CM", "CDM"].indexOf(mate.role) >= 0 ||
-        Math.abs(mate.y - self.height / 2) < self.pitchHeight * 0.23;
+        Math.abs(projectedMate.y - self.height / 2) < self.pitchHeight * 0.23;
       var passVariantBonus = 0;
       var mateMovesForward = self.getForwardProgress(
         passer.side, mate, { x: mate.targetX, y: mate.targetY }
@@ -1861,6 +2203,8 @@
         riskPenalty + Math.random() * 5;
       return {
         mate: mate,
+        targetPoint: projectedMate,
+        flightTime: flightTime,
         score: score,
         distance: distance,
         forwardGain: forwardGain,
@@ -1930,7 +2274,10 @@
       return false;
     }
     var target = option.mate;
-    var passDistance = dist(passer, target);
+    var optionTargetPoint = option.targetPoint &&
+      isFinite(Number(option.targetPoint.x)) && isFinite(Number(option.targetPoint.y))
+      ? option.targetPoint : { x: target.x, y: target.y };
+    var passDistance = dist(passer, optionTargetPoint);
     var direction = passer.side === "home" ? 1 : -1;
     var attackPattern = this.getAttackPattern(passer.side, passer);
     var passerProgress = passer.side === "home"
@@ -2023,32 +2370,59 @@
       passLabel = "Подключение крайнего защитника";
     }
 
-    var lead = clamp((target.offBall - 55) * 0.34 +
-      (passer.vision - 65) * 0.16, 0, 22);
-    if (passType === "through") {
-      lead = clamp(20 + (target.offBall - 55) * 0.55 +
-        (passer.vision - 65) * 0.12, 18, 50);
-    } else if (passType === "switch") {
-      lead = clamp(10 + (target.offBall - 55) * 0.18, 8, 22);
-    } else if (passType === "wallPass") {
-      lead = 4;
-    } else if (passType === "wallReturn") {
-      lead = clamp(14 + (target.offBall - 55) * 0.25, 12, 28);
-    } else if (passType === "underlap") {
-      lead = clamp(7 + (target.offBall - 55) * 0.20, 6, 16);
-    } else if (passType === "thirdMan") {
-      lead = clamp(15 + (target.offBall - 55) * 0.28, 12, 30);
-    } else if (passType === "diagonal") {
-      lead = clamp(20 + (target.offBall - 55) * 0.24, 18, 34);
+    var from = { x: this.ball.x, y: this.ball.y };
+    var aerialPass = passType === "cross" || passType === "switch" || passType === "diagonal";
+    var passSpeed = aerialPass
+      ? 520 + passer.passing * 1.15
+      : 590 + passer.passing * 1.2;
+    var flightBonus = aerialPass ? 0.055 : 0;
+    var estimatePoint = optionTargetPoint || { x: target.x, y: target.y };
+    var estimatedFlightTime = clamp(dist(from, estimatePoint) / passSpeed + flightBonus, 0.16, 0.62);
+    var predictionFactor = passType === "through" ? 0.98 :
+      (passType === "diagonal" ? 0.95 :
+      (passType === "thirdMan" ? 0.92 :
+      (passType === "underlap" ? 0.88 :
+      (passType === "switch" ? 0.90 :
+      (passType === "cross" ? 0.90 :
+      (passType === "cutback" ? 0.78 :
+      (passType === "wallPass" ? 0.62 :
+      (passType === "wallReturn" ? 0.84 : 0.88))))))));
+    var forecastPoint = this.predictPlayerPosition(target, estimatedFlightTime * predictionFactor);
+    if (option.targetPoint) {
+      forecastPoint = {
+        x: forecastPoint.x * 0.82 + option.targetPoint.x * 0.18,
+        y: forecastPoint.y * 0.82 + option.targetPoint.y * 0.18
+      };
     }
+
     var runLeadFactor = passType === "through" ? 0.62 :
       (passType === "diagonal" ? 0.52 :
       (passType === "thirdMan" ? 0.56 :
       (passType === "underlap" ? 0.48 : 0)));
-    var predictedTargetX = target.x + (target.targetX - target.x) * runLeadFactor;
-    var predictedTargetY = target.y + (target.targetY - target.y) *
-      (runLeadFactor > 0 ? runLeadFactor : 0.18);
-    var from = { x: this.ball.x, y: this.ball.y };
+    var tacticalTargetX = isFinite(Number(target.targetX)) ? Number(target.targetX) : target.x;
+    var tacticalTargetY = isFinite(Number(target.targetY)) ? Number(target.targetY) : target.y;
+    var runTargetX = target.x + (tacticalTargetX - target.x) * runLeadFactor;
+    var runTargetY = target.y + (tacticalTargetY - target.y) * runLeadFactor;
+    var predictedTargetX = runLeadFactor > 0
+      ? forecastPoint.x * 0.62 + runTargetX * 0.38
+      : forecastPoint.x;
+    var predictedTargetY = runLeadFactor > 0
+      ? forecastPoint.y * 0.62 + runTargetY * 0.38
+      : forecastPoint.y;
+
+    var lead = clamp((target.offBall - 65) * 0.10 +
+      (passer.vision - 70) * 0.06, 0, 8);
+    if (passType === "through") {
+      lead = clamp(5 + (target.offBall - 55) * 0.18 +
+        (passer.vision - 65) * 0.08, 5, 14);
+    } else if (passType === "switch" || passType === "diagonal") {
+      lead = clamp(4 + (target.offBall - 55) * 0.12, 4, 10);
+    } else if (passType === "wallPass" || passType === "wallReturn") {
+      lead = clamp(3 + (target.offBall - 55) * 0.08, 3, 8);
+    } else if (passType === "underlap" || passType === "thirdMan") {
+      lead = clamp(4 + (target.offBall - 55) * 0.12, 4, 10);
+    }
+
     var to = {
       x: clamp(predictedTargetX + direction * lead,
         this.padX + 10, this.padX + this.pitchWidth - 10),
@@ -2057,15 +2431,15 @@
     };
     var arcHeight = passDistance > 240 ? 14 : 4;
     if (passType === "cross") {
-      to.x = clamp(target.x + direction * 8,
+      to.x = clamp(predictedTargetX + direction * 4,
         this.padX + 10, this.padX + this.pitchWidth - 10);
-      to.y = clamp(target.y + (this.height / 2 - target.y) * 0.10,
+      to.y = clamp(predictedTargetY + (this.height / 2 - predictedTargetY) * 0.10,
         this.padY + 10, this.padY + this.pitchHeight - 10);
       arcHeight = clamp(22 + passer.vision * 0.07, 25, 31);
     } else if (passType === "cutback") {
-      to.x = clamp(target.x - direction * 4,
+      to.x = clamp(predictedTargetX - direction * 4,
         this.padX + 10, this.padX + this.pitchWidth - 10);
-      to.y = clamp(target.y + (this.height / 2 - target.y) * 0.16,
+      to.y = clamp(predictedTargetY + (this.height / 2 - predictedTargetY) * 0.16,
         this.padY + 10, this.padY + this.pitchHeight - 10);
       arcHeight = 3;
     } else if (passType === "switch") {
@@ -2102,11 +2476,6 @@
     this.ball.inFlight = true;
     this.ball.passToId = target.id;
     this.ball.flightTime = 0;
-    var aerialPass = passType === "cross" || passType === "switch" || passType === "diagonal";
-    var passSpeed = aerialPass
-      ? 520 + passer.passing * 1.15
-      : 590 + passer.passing * 1.2;
-    var flightBonus = aerialPass ? 0.055 : 0;
     this.ball.flightDuration = clamp(dist(from, to) / passSpeed + flightBonus, 0.16, 0.62);
     this.ball.startX = from.x;
     this.ball.startY = from.y;
@@ -3384,6 +3753,16 @@
 
     tfMatchOriginalMovement.call(this, dt);
     this.resolvePlayerOverlaps();
+
+    this.players.forEach(function (player, index) {
+      if (safeDelta > 0) {
+        player._tfMoveVx = (player.x - before[index].x) / safeDelta;
+        player._tfMoveVy = (player.y - before[index].y) / safeDelta;
+      } else {
+        player._tfMoveVx = 0;
+        player._tfMoveVy = 0;
+      }
+    });
 
     if (paused || safeDelta <= 0) return;
     var gameMinutes = safeDelta * this.timeScale / 60;

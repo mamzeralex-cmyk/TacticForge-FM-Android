@@ -1,0 +1,1 @@
+2026-12-28: Trigger exactly one Unity Android APK build after fixing locomotion clip import (bake root into pose, disable animation compression, exclude back/side clips). Validate retargeting and build the standalone 3D prototype. One build at a time.

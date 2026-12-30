@@ -8,10 +8,10 @@ on:
       - master
   workflow_dispatch:
 
-# Keep one APK run active per branch; queue newer commits instead of cancelling the active build.
+# Keep a single APK run active per branch; newer commits replace an in-progress run.
 concurrency:
   group: tacticforge-fm-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
