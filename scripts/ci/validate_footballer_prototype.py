@@ -224,8 +224,8 @@ require({p.name for p in animation_fbxs} ==
         {"TF_Locomotion_Idle.fbx", "TF_Locomotion_Walk.fbx", "TF_Locomotion_Run.fbx"},
         "committed same-rig CC0 locomotion clips are present (Idle/Walk/Run)")
 require("2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a" in animation_download and
-        "1ea517f1caacef07b9c822c8c02bb23bbc8e099a67f4378f059a9dcd31a6a7a1" in animation_download and
-        "e90156f01f888f16fb77e0a1ee8576e22d8243a76e05abd4eb923bd2e1e68b5f" in animation_download and
+        "9444511266393f94f2221650b467f9a50f0f2fb431f5b8507177332d7514c9a0" in animation_download and
+        "6cc74700385fe12f53ecdb3d121e888cacb5335740d5cf8a8a3e42a57352475a" in animation_download and
         "sha256sum --check" in animation_download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
 require("ModelImporterAvatarSetup.CreateFromThisModel" in animation_importer and

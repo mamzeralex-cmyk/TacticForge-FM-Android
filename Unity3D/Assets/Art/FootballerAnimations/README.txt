@@ -26,5 +26,5 @@ scripts/ci/download_footballer_locomotion.sh in CI.
 
 SHA-256:
   TF_Locomotion_Idle.fbx  2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a
-  TF_Locomotion_Walk.fbx  1ea517f1caacef07b9c822c8c02bb23bbc8e099a67f4378f059a9dcd31a6a7a1
-  TF_Locomotion_Run.fbx   e90156f01f888f16fb77e0a1ee8576e22d8243a76e05abd4eb923bd2e1e68b5f
+  TF_Locomotion_Walk.fbx  9444511266393f94f2221650b467f9a50f0f2fb431f5b8507177332d7514c9a0
+  TF_Locomotion_Run.fbx   6cc74700385fe12f53ecdb3d121e888cacb5335740d5cf8a8a3e42a57352475a

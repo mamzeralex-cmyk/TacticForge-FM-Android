@@ -11,8 +11,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/Unity3D/Assets/Art/FootballerAnimations/Locomotion"
 
 readonly IDLE_SHA256="2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a"
-readonly WALK_SHA256="1ea517f1caacef07b9c822c8c02bb23bbc8e099a67f4378f059a9dcd31a6a7a1"
-readonly RUN_SHA256="e90156f01f888f16fb77e0a1ee8576e22d8243a76e05abd4eb923bd2e1e68b5f"
+readonly WALK_SHA256="9444511266393f94f2221650b467f9a50f0f2fb431f5b8507177332d7514c9a0"
+readonly RUN_SHA256="6cc74700385fe12f53ecdb3d121e888cacb5335740d5cf8a8a3e42a57352475a"
 
 for name in TF_Locomotion_Idle.fbx TF_Locomotion_Walk.fbx TF_Locomotion_Run.fbx; do
   if [[ ! -s "$DEST/$name" ]]; then
