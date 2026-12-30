@@ -1,8 +1,30 @@
-TacticForge FM uses the KinemIQ Free Game Animations locomotion FBX release (v1.0).
+TacticForge FM locomotion clips (committed, CC0).
 
-Source: https://github.com/Kinemiq/free-game-animations
-Release: https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0
-Asset: KinemIQ_Free_Animations_CC0_FBX.zip
-SHA-256: 4ecea37e2117a762c8d2be10c7e0f06d9c7c9005af0f9caa64c8ce5d424efb0e
+Files in Locomotion/:
+  TF_Locomotion_Idle.fbx  - from Quaternius "Man_Idle"
+  TF_Locomotion_Walk.fbx  - from Quaternius "Man_Walk"
+  TF_Locomotion_Run.fbx   - from Quaternius "Man_Run"
 
-The animation pack is released under CC0 1.0. The archive is downloaded during the Unity Android build and is not redistributed as a standalone asset. See the upstream repository's LICENSE for the complete dedication and legal terms.
+Source pack: LowPoly Models by @Quaternius, "Smooth Male Casual"
+(Animated Men Characters), released under CC0 1.0 Universal. See
+License_Quaternius_Men_CC0.txt in this folder and
+Assets/Art/QuaterniusMan/SOURCE.md for the model provenance.
+
+The clips were retargeted by world-space bone matching (Blender) from
+the pack's original skeleton onto the shipped footballer rig (identical
+bone names as QuaterniusMan.fbx). They are in-place treadmill cycles;
+Unity imports them Humanoid CopyFromOther against the model's own
+Avatar with root motion locked, so match physics remains the only
+source of translation.
+
+Measured authored stance speeds on the shipped 1.8012 m rig (Blender
+FK, ankle height windows): Walk 1.236 m/s, Run 3.642 m/s. The blend
+tree thresholds are these speeds divided by 7.0 m/s, and the runtime
+scales Animator playback by velocity/authored speed so stance feet do
+not skate. Pinned SHA-256 values are enforced by
+scripts/ci/download_footballer_locomotion.sh in CI.
+
+SHA-256:
+  TF_Locomotion_Idle.fbx  c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66
+  TF_Locomotion_Walk.fbx  56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2
+  TF_Locomotion_Run.fbx   8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70

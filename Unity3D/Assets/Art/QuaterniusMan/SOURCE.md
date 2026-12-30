@@ -38,8 +38,10 @@ Converted with headless Blender 4.2 (`bpy`), 2026-12-30:
 - All bundled animation takes and the source texture/material were
   stripped; one plain white material is bound instead. The runtime
   applies team-kit geometry-band tints (skin/shirt/shorts/socks/boots)
-  over it. The game animates via the shared KinemIQ CC0 locomotion
-  clips retargeted through the Unity Humanoid Avatar.
+  over it. The game animates via committed CC0 locomotion clips
+  exported from this same Quaternius pack (Man_Idle / Man_Walk /
+  Man_Run retargeted onto this rig's bone names; see
+  Assets/Art/FootballerAnimations/README.txt).
 - The **whole model was uniformly scaled once** (global FBX scale
   0.372, height 4.84 -> 1.80 units). No vertex, bone-position or
   proportion editing of any kind.

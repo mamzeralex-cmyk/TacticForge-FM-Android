@@ -220,24 +220,25 @@ ANIMATION_SOURCE = ROOT / "Unity3D/Assets/Art/FootballerAnimations/Locomotion"
 animation_importer = ANIMATION_IMPORTER.read_text(encoding="utf-8")
 animation_download = ANIMATION_DOWNLOAD.read_text(encoding="utf-8")
 animation_fbxs = list(ANIMATION_SOURCE.glob("*.fbx"))
-require(len(animation_fbxs) >= 4,
-        "verified CC0 locomotion pack extracted at least four FBX clips")
-require("4ecea37e2117a762c8d2be10c7e0f06d9c7c9005af0f9caa64c8ce5d424efb0e" in animation_download and
+require({p.name for p in animation_fbxs} ==
+        {"TF_Locomotion_Idle.fbx", "TF_Locomotion_Walk.fbx", "TF_Locomotion_Run.fbx"},
+        "committed same-rig CC0 locomotion clips are present (Idle/Walk/Run)")
+require("c5e7fd224f203722d9a0ed60d0d1703b46dfe8df274731d7ddd4d1db81ec2e66" in animation_download and
+        "56c0794079b4f022301886b685c3a8627bda88ce42fa4df6c712f1bf8c3923e2" in animation_download and
+        "8248082af895f8127110885468223e0be450941cf3c09a63bb1ad18a37b5ba70" in animation_download and
         "sha256sum --check" in animation_download,
-        "locomotion source archive is pinned by SHA-256 before extraction")
-require("ModelImporterAvatarSetup.CreateFromThisModel" in animation_importer and
-        "KinemIQ_Mannequin.fbx" in animation_importer and
-        "ModelImporterAvatarSetup.CopyFromOther" in animation_importer and
+        "committed locomotion clips are pinned by SHA-256 before Unity import")
+require("ModelImporterAvatarSetup.CopyFromOther" in animation_importer and
         "importer.sourceAvatar = sourceAvatar;" in animation_importer and
         "ModelImporterAnimationType.Human" in animation_importer and
-        "importedClips.Length == 0" in animation_importer,
-        "locomotion clips are imported against the KinemIQ reference Humanoid Avatar with explicit empty-take rejection")
-require('FindClip(clips, "idle")' in animation_importer and
-        'FindClip(clips, "walk")' in animation_importer and
-        'FindClip(clips, "run", "sprint")' in animation_importer and
-        'FindClip(clips, "sprint")' in animation_importer and
+        "importedClips.Length == 0" in animation_importer and
+        "KinemIQ" not in animation_importer and
+        "TF_Locomotion_Run.fbx" in animation_importer,
+        "locomotion clips are imported against the footballer model's own Humanoid Avatar with explicit empty-take rejection")
+require("WalkAuthoredStanceSpeed / LocomotionReferenceSpeed" in animation_importer and
+        "RunAuthoredStanceSpeed / LocomotionReferenceSpeed" in animation_importer and
         'blendParameter = "MoveSpeed"' in animation_importer,
-        "AnimatorController contains idle/walk/run/sprint speed blending")
+        "AnimatorController blend thresholds derive from measured authored stance speeds")
 require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
         "locomotionController == null" in importer and
         "refusing a fallback-only APK" in importer and
@@ -245,7 +246,8 @@ require("FootballerLocomotionAnimationImporter.Prepare(avatar)" in importer and
         "generated Humanoid prefab refuses to ship without the required locomotion controller")
 require("ConfigureHybridLocomotion(refs.Animator);" in source and
         "private void LateUpdate()" in source and
-        "MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime" in source and
+        "movementVelocity.magnitude / LocomotionReferenceSpeed" in source and
+        "locomotionAnimator.speed = locomotionPlaybackRate" in source and
         "!hybridLocomotionEnabled && !kickPoseActive" in source,
         "Mecanim drives base locomotion while contact IK runs after animation evaluation")
 require("if (!hybridLocomotionEnabled || goalCelebrationActive)" in source and
@@ -253,6 +255,6 @@ require("if (!hybridLocomotionEnabled || goalCelebrationActive)" in source and
         "UpdateFirstTouchAnimation(deltaTime);" in source,
         "Mecanim owns normal arm/leg locomotion while ball-contact IK remains active")
 require("download_footballer_locomotion.sh" in workflow,
-        "Unity build downloads locomotion clips before asset import")
+        "Unity build verifies committed locomotion clips before asset import")
 
 print("Footballer prototype preflight passed.")

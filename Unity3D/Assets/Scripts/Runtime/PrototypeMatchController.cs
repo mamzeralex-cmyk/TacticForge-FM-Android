@@ -13092,6 +13092,21 @@ namespace TacticForge.Unity3D
         private bool hybridLocomotionEnabled;
         private static readonly int MoveSpeedParameter =
             Animator.StringToHash("MoveSpeed");
+        // Humanoid locomotion speed sync. The blend-tree parameter is fed an
+        // absolute velocity (m/s) divided by LocomotionReferenceSpeed, and the
+        // Animator playback rate is scaled so a stance foot's backward sweep
+        // tracks ground speed. At a fixed 1x playback the foot only matches
+        // the ground at the clip's authored speed and skates everywhere else.
+        // Authored stance speeds were measured on the committed CC0
+        // Quaternius clips (Man_Walk / Man_Run on the shipped 1.8012 m rig,
+        // Blender FK): walk 1.236 m/s, run 3.642 m/s. Blend thresholds in
+        // FootballerLocomotionAnimationImporter must stay authored/reference.
+        private const float LocomotionReferenceSpeed = 7.0f;
+        private const float WalkAuthoredStanceSpeed = 1.236f;
+        private const float RunAuthoredStanceSpeed = 3.642f;
+        // Shipped FBX rig height (m) the authored speeds were measured on.
+        private const float LocomotionRigHeight = 1.8012f;
+        private float locomotionPlaybackRate = 1f;
         private Vector3 leftNeutralAnkleLocalPosition;
         private Vector3 rightNeutralAnkleLocalPosition;
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
@@ -14502,11 +14517,29 @@ namespace TacticForge.Unity3D
                 locomotionAnimator.enabled = hybridLocomotionEnabled;
                 if (hybridLocomotionEnabled)
                     locomotionAnimator.SetFloat(MoveSpeedParameter, 0f);
+                locomotionAnimator.speed = 1f;
+                locomotionPlaybackRate = 1f;
             }
 
             Debug.Log("[TF3D][ANIMATION] Hybrid Humanoid locomotion " +
                 (hybridLocomotionEnabled ? "enabled" : "unavailable; procedural fallback retained") +
                 "; Animator root motion remains disabled.");
+        }
+
+        // Stance-foot speed (m/s on the 1.8012 m authored rig) of the clip
+        // blend that the 1D tree produces for a given MoveSpeed value:
+        // piecewise-linear between the clip thresholds, mirroring the tree.
+        private static float GetLocomotionAuthoredSpeed(float blendValue)
+        {
+            float walkThreshold = WalkAuthoredStanceSpeed / LocomotionReferenceSpeed;
+            float runThreshold = RunAuthoredStanceSpeed / LocomotionReferenceSpeed;
+            if (blendValue <= walkThreshold)
+                return WalkAuthoredStanceSpeed * Mathf.Clamp01(
+                    blendValue / Mathf.Max(0.0001f, walkThreshold));
+            if (blendValue <= runThreshold)
+                return Mathf.Lerp(WalkAuthoredStanceSpeed, RunAuthoredStanceSpeed,
+                    (blendValue - walkThreshold) / (runThreshold - walkThreshold));
+            return RunAuthoredStanceSpeed;
         }
 
         public void ConfigureHumanoidLimbAnimation(
@@ -16794,8 +16827,31 @@ namespace TacticForge.Unity3D
             if (hybridLocomotionEnabled && locomotionAnimator != null &&
                 locomotionAnimator.enabled)
             {
+                // Absolute-velocity blend parameter: thresholds correspond to
+                // the clips' authored speeds regardless of this player's
+                // pace/stamina ceiling.
+                float locomotionBlendTarget = Mathf.Clamp01(
+                    movementVelocity.magnitude / LocomotionReferenceSpeed);
                 locomotionAnimator.SetFloat(
-                    MoveSpeedParameter, normalizedSpeed, 0.12f, deltaTime);
+                    MoveSpeedParameter, locomotionBlendTarget, 0.12f, deltaTime);
+
+                // Scale playback so cadence tracks ground speed. The visual
+                // body is normalized to 2.16 m (see model scaling), so world
+                // stance speed = authored speed * (2.16 / rig height) * the
+                // visual-root scale.
+                float authoredSpeed = GetLocomotionAuthoredSpeed(
+                    locomotionAnimator.GetFloat(MoveSpeedParameter));
+                float visualScale = visualRoot != null
+                    ? Mathf.Max(0.05f, visualRoot.lossyScale.x) : 1f;
+                float rigWorldScale = 2.16f / LocomotionRigHeight * visualScale;
+                float playbackTarget = movementVelocity.magnitude > 0.05f
+                    ? movementVelocity.magnitude /
+                        (Mathf.Max(0.35f, authoredSpeed) * rigWorldScale)
+                    : 1f;
+                playbackTarget = Mathf.Clamp(playbackTarget, 0.4f, 1.9f);
+                locomotionPlaybackRate = Mathf.Lerp(locomotionPlaybackRate,
+                    playbackTarget, 1f - Mathf.Exp(-deltaTime / 0.15f));
+                locomotionAnimator.speed = locomotionPlaybackRate;
             }
 
             // Stride cadence stays distance-driven, but foot contact duration is
@@ -17209,8 +17265,14 @@ namespace TacticForge.Unity3D
                 ? Vector3.SignedAngle(visualRoot.forward, facing.normalized, Vector3.up)
                 : 0f;
             float turnAnticipation = Mathf.Clamp(remainingHeadingAngle * 0.12f, -9f, 9f);
+            // Hybrid clips carry their own forward lean (run authored ~10deg).
+            // Stacking the full procedural pitch on top double-leans the
+            // torso, so under Mecanim keep only a small acceleration cue.
+            float leanOverlayScale = hybridLocomotionEnabled ? 0.35f : 1f;
             float bodyPitch = Mathf.Clamp(
-                accelerationLocal.z * 1.55f + normalizedSpeed * 2.8f, -13f, 15f);
+                (accelerationLocal.z * 1.55f + normalizedSpeed * 2.8f) * leanOverlayScale,
+                hybridLocomotionEnabled ? -7f : -13f,
+                hybridLocomotionEnabled ? 8f : 15f);
             float bodyRoll = Mathf.Clamp(-accelerationLocal.x * 1.85f, -12f, 12f);
             float idleBlend = 1f - Mathf.InverseLerp(0.025f, 0.16f, normalizedSpeed);
             float idlePhase = Time.time * 1.65f + ShirtNumber * 0.37f +
