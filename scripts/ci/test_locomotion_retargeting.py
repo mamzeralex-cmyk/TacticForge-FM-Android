@@ -79,5 +79,9 @@ require("LocomotionReferenceSpeed = 5.5f" in runtime and
         "Mathf.Clamp(playbackTarget, 0.6f, 1.6f)" in runtime and
         "hybridLocomotionEnabled ? 0.15f : 1f" in runtime,
         "cadence sync uses the treadmill stance sweep at game scale (compensation 1.0, verified against Motion Lab device readouts) with a tight playback clamp, and the procedural lean overlay stays a small cue under Mecanim")
+require("RunCyclePhaseShift = 0.594f" in importer and
+        "RotateClipPhase(run, RunCyclePhaseShift)" in importer and
+        "AnimationUtility.SetCurve(clip, binding, curve)" in importer,
+        "run cycle is rotated at import by the measured fraction so walk/run foot contacts coincide at the same normalized times")
 require("locomotionAnimator.applyRootMotion = false" in runtime,
         "Animator root motion remains disabled; match physics is the only translator")

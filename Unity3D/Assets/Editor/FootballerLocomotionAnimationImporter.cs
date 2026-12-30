@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -20,7 +21,7 @@ namespace TacticForge.Unity3D.Editor
     /// authored stance speeds were measured with Blender FK on the shipped
     /// rig (1.80 m): Walk 1.236 m/s, Run 3.642 m/s at natural playback.
     /// Blend thresholds are those speeds divided by the controller's
-    /// LocomotionReferenceSpeed (7.0 m/s); PrototypeFootballerAgent scales
+    /// LocomotionReferenceSpeed (5.5 m/s); PrototypeFootballerAgent scales
     /// Animator playback so the stance foot tracks ground speed at any
     /// velocity. Root motion stays disabled: match physics is the only
     /// source of translation.
@@ -41,6 +42,17 @@ namespace TacticForge.Unity3D.Editor
         private const float WalkAuthoredStanceSpeed = 1.236f;
         private const float RunAuthoredStanceSpeed = 3.642f;
 
+        // Fraction of the Run cycle to rotate at import so its foot contacts
+        // coincide with Walk's at the same normalized times. Measured offline
+        // by FK-sampling the committed FBX: Walk left strike at normalized
+        // 0.269 (ankle) / 0.294 (toe), Run left strike at 0.688 (both); the
+        // mean shift 0.594 aligns all four strikes with <= 0.013 cycle
+        // residual. Unity Blend Trees require contacts at the same normalized
+        // times (Manual, Animation Blend Trees); unrotated, the ~50/50
+        // Walk+Run blend averages poses ~0.42 cycle apart and the feet
+        // cross/fold mid-blend.
+        private const float RunCyclePhaseShift = 0.594f;
+
         public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
         {
             if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
@@ -50,6 +62,7 @@ namespace TacticForge.Unity3D.Editor
             AnimationClip idle = ImportClip(IdleClipPath);
             AnimationClip walk = ImportClip(WalkClipPath);
             AnimationClip run = ImportClip(RunClipPath);
+            RotateClipPhase(run, RunCyclePhaseShift);
 
             Directory.CreateDirectory("Assets/Resources/TF3D");
             if (File.Exists(ControllerPath))
@@ -86,6 +99,59 @@ namespace TacticForge.Unity3D.Editor
                 (WalkAuthoredStanceSpeed / LocomotionReferenceSpeed).ToString("0.000") + "/" +
                 (RunAuthoredStanceSpeed / LocomotionReferenceSpeed).ToString("0.000") + ".");
             return controller;
+        }
+
+        // Cyclically rotate a looping clip's keyframes by a fraction of its
+        // duration. Poses are unchanged; only the cycle start moves, so the
+        // clip stays a clean loop with contacts at shifted normalized times.
+        private static void RotateClipPhase(AnimationClip clip, float fraction)
+        {
+            float duration = clip.length;
+            if (duration <= 0f || fraction <= 0f)
+                return;
+            float shift = fraction * duration;
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            int rotatedCurves = 0;
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                AnimationCurve curve = AnimationUtility.GetCurve(clip, binding);
+                if (curve == null)
+                    continue;
+                Keyframe[] keys = curve.keys;
+                if (keys.Length < 2)
+                    continue;
+                float span = keys[keys.Length - 1].time - keys[0].time;
+                if (span <= 0f)
+                    continue;
+                List<Keyframe> rotated = new List<Keyframe>(keys.Length);
+                foreach (Keyframe key in keys)
+                {
+                    float t = (key.time - keys[0].time + shift) % span;
+                    rotated.Add(new Keyframe
+                    {
+                        time = t,
+                        value = key.value,
+                        inTangent = key.inTangent,
+                        outTangent = key.outTangent,
+                        weightedMode = key.weightedMode
+                    });
+                }
+                rotated.Sort((a, b) => a.time.CompareTo(b.time));
+                List<Keyframe> deduped = new List<Keyframe>(rotated.Count);
+                foreach (Keyframe key in rotated)
+                {
+                    if (deduped.Count > 0 &&
+                        Mathf.Abs(key.time - deduped[deduped.Count - 1].time) < 0.0001f)
+                        continue;
+                    deduped.Add(key);
+                }
+                curve.keys = deduped.ToArray();
+                AnimationUtility.SetCurve(clip, binding, curve);
+                rotatedCurves++;
+            }
+            EditorUtility.SetDirty(clip);
+            Debug.Log("[TF3D][ANIMATION_IMPORT] rotated clip phase by " +
+                fraction.ToString("0.000") + " cycle; curves=" + rotatedCurves);
         }
 
         private static AnimationClip ImportClip(string path)
