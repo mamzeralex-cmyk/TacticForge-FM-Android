@@ -2139,7 +2139,7 @@ require("Mathf.Abs(requestedTurnAngle) >= 78f" in turn_update and
         "ActivatePlantTurn(" in turn_update and
         "turnPivotPredictedFootWorld = PredictFootPlantWorld(" in turn_update and
         "turnPivotDuration = Mathf.Lerp(" in turn_helpers and
-        "0.30f, 0.66f, turnAngleBlend" in turn_helpers and
+        "0.45f, 0.95f, turnAngleBlend" in turn_helpers and
         "Mathf.Lerp(1.12f, 0.88f, turnQuality)" in turn_helpers,
         "sharp turns wait for a support contact and use an angle- and skill-scaled pivot duration")
 require("Quaternion.Slerp(" in turn_update and
