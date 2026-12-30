@@ -9,36 +9,30 @@ using UnityEngine;
 namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
-    /// Imports CC0 locomotion clips as Humanoid and builds one compact 1D speed
-    /// blend tree. Root motion is baked into pose: match physics remains the only
-    /// source of player translation.
+    /// Imports CC0 locomotion clips against the KinemIQ reference Humanoid Avatar
+    /// and creates one compact 1D speed blend tree for the footballer model.
+    /// Root motion stays disabled: match physics remains the only source of translation.
     /// </summary>
     public static class FootballerLocomotionAnimationImporter
     {
-        private const string SourceFolder = "Assets/Art/FootballerAnimations/Locomotion";
-        private const string ResourcesFolder = "Assets/Resources";
-        private const string ControllerFolder = "Assets/Resources/TF3D";
-        private const string ControllerPath = "Assets/Resources/TF3D/FootballerLocomotion.controller";
-        private const string SpeedParameter = "MoveSpeed";
+        private const string SourceFolder =
+            "Assets/Art/FootballerAnimations/Locomotion";
+        private const string ControllerPath =
+            "Assets/Resources/TF3D/FootballerLocomotion.controller";
+        private const string SourceAvatarPath =
+            SourceFolder + "/KinemIQ_Mannequin.fbx";
 
-        // Должны совпадать с тем, как код матча считает нормализованный MoveSpeed (0..1).
-        private const float WalkThreshold = 0.22f;
-        private const float RunThreshold = 0.62f;
-        private const float SprintThreshold = 1.00f;
-
-        private static readonly string[] GenericClipNames =
-            { "mixamo.com", "take 001", "default take", "armature|", "animation" };
-
-        private static readonly string[] CommonExcluded =
+        // Клипы с этими словами не должны попадать в основной бег/ходьбу/idle.
+        private static readonly string[] UnwantedTokens =
         {
             "back", "left", "right", "strafe", "jump", "turn", "start", "stop",
-            "crouch", "injured", "tpose", "t-pose", "t_pose", "kick", "slide"
+            "kick", "slide", "crouch"
         };
 
         private sealed class ClipCandidate
         {
             public AnimationClip Clip;
-            public string Key; // имя, по которому ищем (в нижнем регистре)
+            public string SearchName;
         }
 
         public static RuntimeAnimatorController Prepare(Avatar targetAvatar)
@@ -46,200 +40,173 @@ namespace TacticForge.Unity3D.Editor
             if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
                 throw new InvalidOperationException(
                     "A valid footballer Humanoid Avatar is required for locomotion retargeting.");
-
-            string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder });
-            if (modelGuids.Length == 0)
+            if (!File.Exists(SourceAvatarPath))
                 throw new FileNotFoundException(
-                    "No CC0 locomotion FBX files were found in " + SourceFolder);
-
-            List<string> modelPaths = modelGuids
-                .Select(AssetDatabase.GUIDToAssetPath)
-                .Distinct()
-                .ToList();
-
-            // 1. Настройка импортёров
-            foreach (string path in modelPaths)
-                ConfigureImporter(path, targetAvatar);
-
-            Debug.Log("[TF3D][ANIMATION] Locomotion clips retargeted to avatar " +
-                targetAvatar.name + " (humanScale=" +
-                targetAvatar.humanScale.ToString("F3") + ").");
-
-            // 2. Сбор клипов
+                    "The KinemIQ reference Humanoid FBX is missing.", SourceAvatarPath);
+            AssetDatabase.ImportAsset(SourceAvatarPath, ImportAssetOptions.ForceUpdate);
+            ModelImporter referenceImporter =
+                AssetImporter.GetAtPath(SourceAvatarPath) as ModelImporter;
+            if (referenceImporter == null)
+                throw new InvalidOperationException(
+                    "Unity did not recognize KinemIQ_Mannequin.fbx as a ModelImporter.");
+            referenceImporter.animationType = ModelImporterAnimationType.Human;
+            referenceImporter.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            referenceImporter.optimizeGameObjects = false;
+            referenceImporter.importAnimation = false;
+            referenceImporter.importCameras = false;
+            referenceImporter.importLights = false;
+            referenceImporter.SaveAndReimport();
+            Avatar sourceAvatar = AssetDatabase.LoadAllAssetsAtPath(SourceAvatarPath)
+                .OfType<Avatar>()
+                .FirstOrDefault(candidate =>
+                    candidate != null && candidate.isValid && candidate.isHuman);
+            if (sourceAvatar == null)
+                throw new InvalidOperationException(
+                    "Unity could not create a valid Humanoid Avatar from KinemIQ_Mannequin.fbx.");
+            string[] modelGuids = AssetDatabase.FindAssets("t:Model", new[] { SourceFolder });
+            if (modelGuids.Length < 5)
+                throw new InvalidOperationException(
+                    "Expected the KinemIQ mannequin plus at least four locomotion FBX models; found " +
+                    modelGuids.Length + ".");
             List<ClipCandidate> clips = new List<ClipCandidate>();
-            foreach (string path in modelPaths)
+            foreach (string guid in modelGuids)
             {
-                string fileName = Path.GetFileNameWithoutExtension(path);
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (string.Equals(path, SourceAvatarPath, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (importer == null)
+                    throw new InvalidOperationException(
+                        "Unity could not import animation FBX as a ModelImporter: " + path);
+                importer.animationType = ModelImporterAnimationType.Human;
+                importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                importer.sourceAvatar = sourceAvatar;
+                importer.importAnimation = true;
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                importer.importCameras = false;
+                importer.importLights = false;
+                // Сжатие кривых искажает позы ног и рук.
+                importer.animationCompression = ModelImporterAnimationCompression.Off;
+                ModelImporterClipAnimation[] importedClips =
+                    importer.defaultClipAnimations;
+                if (importedClips == null || importedClips.Length == 0)
+                    throw new InvalidOperationException(
+                        "KinemIQ animation FBX contains no discoverable animation takes: " +
+                        path + "; importAnimation=" + importer.importAnimation +
+                        "; avatarSetup=" + importer.avatarSetup + ".");
+                for (int i = 0; i < importedClips.Length; i++)
+                {
+                    ModelImporterClipAnimation c = importedClips[i];
+                    c.loopTime = true;
+                    c.loopPose = true;
+                    // Root Transform: Bake Into Pose. Игрока двигает только физика матча.
+                    c.lockRootRotation = true;
+                    c.lockRootHeightY = true;
+                    c.lockRootPositionXZ = true;
+                    c.keepOriginalOrientation = true;
+                    c.keepOriginalPositionY = true;
+                    c.keepOriginalPositionXZ = true;
+                    importedClips[i] = c;
+                }
+                importer.clipAnimations = importedClips;
+                importer.SaveAndReimport();
                 AnimationClip[] assetClips = AssetDatabase
                     .LoadAllAssetsAtPath(path)
                     .OfType<AnimationClip>()
-                    .Where(c => c != null &&
-                                !c.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase) &&
-                                c.length > 0.2f)
+                    .Where(clip => clip != null &&
+                        !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
                     .ToArray();
-
+                if (assetClips.Length == 0)
+                    throw new InvalidOperationException(
+                        "Unity reimported the animation FBX but produced no AnimationClip assets: " +
+                        path + "; takeCount=" + importedClips.Length + ".");
+                string fileName = Path.GetFileNameWithoutExtension(path);
                 foreach (AnimationClip clip in assetClips)
                 {
-                    string key = IsGenericName(clip.name) ? fileName : clip.name;
-                    clips.Add(new ClipCandidate { Clip = clip, Key = key.ToLowerInvariant() });
+                    clips.Add(new ClipCandidate
+                    {
+                        Clip = clip,
+                        SearchName = (fileName + " " + clip.name).ToLowerInvariant()
+                    });
                 }
+                Debug.Log("[TF3D][ANIMATION_IMPORT] FBX=" + path +
+                    "; takes=" + importedClips.Length +
+                    "; clips=" + assetClips.Length +
+                    "; sourceAvatar=" + sourceAvatar.name + ".");
             }
-
-            // 3. Выбор клипов
-            AnimationClip idle = FindClip(clips, new[] { "idle" }) ??
-                                 FindClip(clips, new[] { "stand" });
-            AnimationClip walk = FindClip(clips, new[] { "walk" });
-            AnimationClip sprint = FindClip(clips, new[] { "sprint" }) ??
-                                   FindClip(clips, new[] { "fast run" });
-            AnimationClip run = FindClip(clips, new[] { "run" }, new[] { "sprint", "fast" }) ??
-                                FindClip(clips, new[] { "jog" }) ??
-                                sprint;
-
+            AnimationClip idle = FindClip(clips, "idle") ?? FindClip(clips, "stand");
+            AnimationClip walk = FindClip(clips, "walk");
+            AnimationClip sprint = FindClip(clips, "sprint") ?? FindClip(clips, "fast run");
+            AnimationClip run = FindClip(clips, "run", "sprint") ??
+                FindClip(clips, "jog") ?? sprint;
             if (idle == null || run == null)
             {
                 string discovered = string.Join(", ",
-                    clips.Select(c => c.Key).Distinct().Take(30).ToArray());
+                    clips.Select(candidate => candidate.SearchName).Distinct().Take(30).ToArray());
                 throw new InvalidOperationException(
                     "CC0 locomotion pack must contain Idle and Run clips. Discovered: " + discovered);
             }
-
-            if (walk == null) walk = run;
-            if (sprint == null) sprint = run;
-
-            // 4. Контроллер (GUID сохраняется)
-            EnsureFolder(ResourcesFolder, ControllerFolder);
-
+            if (walk == null)
+                walk = run;
+            if (sprint == null)
+                sprint = run;
+            Directory.CreateDirectory("Assets/Resources/TF3D");
+            if (File.Exists(ControllerPath))
+                AssetDatabase.DeleteAsset(ControllerPath);
             AnimatorController controller =
-                AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
-            if (controller == null)
-                controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
-            else
-                ResetController(controller);
-
-            controller.AddParameter(SpeedParameter, AnimatorControllerParameterType.Float);
-
+                AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            controller.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
             BlendTree locomotion = new BlendTree
             {
                 name = "TF Humanoid Locomotion",
                 blendType = BlendTreeType.Simple1D,
-                blendParameter = SpeedParameter,
+                blendParameter = "MoveSpeed",
                 useAutomaticThresholds = false
             };
             locomotion.AddChild(idle, 0.00f);
-            locomotion.AddChild(walk, WalkThreshold);
-            locomotion.AddChild(run, RunThreshold);
-            locomotion.AddChild(sprint, SprintThreshold);
-
+            locomotion.AddChild(walk, 0.22f);
+            locomotion.AddChild(run, 0.62f);
+            locomotion.AddChild(sprint, 1.00f);
             AssetDatabase.AddObjectToAsset(locomotion, controller);
-
-            AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
-            AnimatorState state = stateMachine.AddState("Hybrid Locomotion");
-            state.motion = locomotion;
-            state.writeDefaultValues = true;
-            stateMachine.defaultState = state;
-
+            // Create the first state explicitly. A newly-created AnimatorController
+            // has an empty state list, so indexing states[0] throws IndexOutOfRangeException.
+            AnimatorState defaultState =
+                controller.layers[0].stateMachine.AddState("Hybrid Locomotion");
+            if (defaultState == null)
+                throw new InvalidOperationException(
+                    "Unity could not create the default Humanoid locomotion state.");
+            defaultState.motion = locomotion;
             EditorUtility.SetDirty(locomotion);
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
-
             Debug.Log("[TF3D][ANIMATION] Humanoid locomotion blend tree created. " +
-                      "Idle=" + idle.name + "; Walk=" + walk.name +
-                      "; Run=" + run.name + "; Sprint=" + sprint.name +
-                      "; root baked into pose; source clips=" + clips.Count + ".");
+                "Idle=" + idle.name + "; Walk=" + walk.name +
+                "; Run=" + run.name + "; Sprint=" + sprint.name +
+                "; sourceAvatar=" + sourceAvatar.name +
+                "; root motion disabled; source clips=" + clips.Count + ".");
             return controller;
         }
 
-        private static void ConfigureImporter(string path, Avatar targetAvatar)
-        {
-            if (targetAvatar == null || !targetAvatar.isValid || !targetAvatar.isHuman)
-                throw new InvalidOperationException(
-                    "A valid footballer Humanoid Avatar is required for locomotion retargeting.");
-
-            ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
-            if (importer == null)
-                return;
-
-            importer.animationType = ModelImporterAnimationType.Human;
-            // Ретаргет именно на аватар футболиста. Раньше каждый FBX импортировался
-            // со своим CreateFromThisModel-аватаром: у клипов разные пропорции костей
-            // и humanScale, поэтому при переносе на модель футболиста ноги парили или
-            // проваливались под поле, а таз/колени деформировались.
-            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-            importer.sourceAvatar = targetAvatar;
-            importer.optimizeGameObjects = false;
-            importer.importAnimation = true;
-            importer.importMaterials = false;
-            importer.importCameras = false;
-            importer.importLights = false;
-
-            // Без этого ноги дёргаются из-за reduce keyframes.
-            importer.animationCompression = ModelImporterAnimationCompression.Off;
-            importer.resampleCurves = true;
-
-            ModelImporterClipAnimation[] clipAnimations = importer.defaultClipAnimations;
-            for (int i = 0; i < clipAnimations.Length; i++)
-            {
-                ModelImporterClipAnimation c = clipAnimations[i];
-                c.loopTime = true;
-                c.loopPose = true;
-
-                // Bake Into Pose: персонажа двигает только физика матча.
-                c.lockRootRotation = true;
-                c.lockRootHeightY = true;
-                c.lockRootPositionXZ = true;
-                c.keepOriginalOrientation = true;
-                c.keepOriginalPositionY = true;
-                c.keepOriginalPositionXZ = true;
-
-                clipAnimations[i] = c;
-            }
-            importer.clipAnimations = clipAnimations;
-            importer.SaveAndReimport();
-        }
-
-        private static void ResetController(AnimatorController controller)
-        {
-            foreach (AnimatorControllerParameter p in controller.parameters)
-                controller.RemoveParameter(p);
-
-            AnimatorStateMachine sm = controller.layers[0].stateMachine;
-            foreach (ChildAnimatorState s in sm.states)
-                sm.RemoveState(s.state);
-
-            foreach (UnityEngine.Object obj in AssetDatabase.LoadAllAssetsAtPath(ControllerPath))
-            {
-                if (obj is BlendTree)
-                {
-                    AssetDatabase.RemoveObjectFromAsset(obj);
-                    UnityEngine.Object.DestroyImmediate(obj, true);
-                }
-            }
-        }
-
-        private static void EnsureFolder(string parent, string full)
-        {
-            if (!AssetDatabase.IsValidFolder(parent))
-                AssetDatabase.CreateFolder("Assets", "Resources");
-            if (!AssetDatabase.IsValidFolder(full))
-                AssetDatabase.CreateFolder(parent, Path.GetFileName(full));
-        }
-
-        private static bool IsGenericName(string name)
-        {
-            string n = name.ToLowerInvariant();
-            return GenericClipNames.Any(g => n.Contains(g));
-        }
-
         private static AnimationClip FindClip(
-            List<ClipCandidate> clips, string[] tokens, string[] extraExcluded = null)
+            List<ClipCandidate> clips, string token, string excludedToken = null)
         {
-            return clips
-                .Where(c => tokens.Any(t => c.Key.Contains(t)) &&
-                            !CommonExcluded.Any(e => c.Key.Contains(e)) &&
-                            (extraExcluded == null || !extraExcluded.Any(e => c.Key.Contains(e))))
-                .OrderBy(c => c.Key.Length) // самое простое имя: "Run", а не "Run_Forward_Fast"
-                .Select(c => c.Clip)
+            Func<ClipCandidate, bool> matches = candidate =>
+                candidate.SearchName.Contains(token) &&
+                (string.IsNullOrEmpty(excludedToken) ||
+                 !candidate.SearchName.Contains(excludedToken));
+
+            // Сначала ищем «чистый» клип без back/left/right/jump и т.п., самое короткое имя.
+            ClipCandidate match = clips
+                .Where(candidate => matches(candidate) &&
+                    !UnwantedTokens.Any(bad => candidate.SearchName.Contains(bad)))
+                .OrderBy(candidate => candidate.SearchName.Length)
                 .FirstOrDefault();
+
+            // Если в паке других нет, берём любой подходящий, как раньше.
+            if (match == null)
+                match = clips.FirstOrDefault(matches);
+
+            return match != null ? match.Clip : null;
         }
     }
 }

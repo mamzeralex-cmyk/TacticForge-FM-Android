@@ -3677,13 +3677,11 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
   #tf-live-stage .tf-live-pitch-column #tfCareerCanvas {
     display:block !important;
-    width:auto!important;
-    max-width:100%!important;
-    height:auto!important;
-    object-fit:contain!important;
-    object-position:center!important;
-    max-height:100%!important;
-    aspect-ratio:21 / 10!important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    object-fit:contain !important;
+    object-position:center !important;
   }
   #tf-live-stage .tf-live-side-panel {
     display:flex !important;
@@ -4324,14 +4322,11 @@ cat <<'EOF' > /tmp/tf_career_match_block.html
   }
   #tf-live-stage #tfLivePitchColumn #tfCareerCanvas {
     display:block !important;
-    width:auto!important;
-    height:auto!important;
-    max-width:100%!important;
-    max-height:100%!important;
-    object-fit:contain!important;
-    aspect-ratio:21 / 10!important;
-    object-position:center!important;
-    flex:0 1 auto!important;
+    width:100% !important;
+    height:100% !important;
+    max-width:100% !important;
+    max-height:100% !important;
+    object-fit:fill !important;
   }
   #tf-live-stage .tf-live-side-panel {
     position:absolute !important;

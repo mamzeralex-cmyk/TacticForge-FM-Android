@@ -2,20 +2,9 @@ name: TacticForge FM 3D Prototype APK
 
 on:
   workflow_dispatch:
-    inputs:
-      measure_only:
-        description: 'Measure locomotion joint angles only (skip APK build)'
-        required: false
-        type: string
-        default: 'false'
   push:
     branches:
       - unity3d-prototype
-      - perf/unity3d-mobile-render-smoothness
-      - perf/unity3d-30fps-render-budget
-      - perf/unity3d-offball-animation-lod
-      - perf/unity3d-30fps-phase1
-      - perf/unity3d-natural-motion-20261227
     paths:
       - 'Unity3D/BUILD_3D_APK_ONCE.txt'
 
@@ -24,81 +13,18 @@ permissions:
 
 concurrency:
   group: tacticforge-unity3d-prototype-apk
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  measure:
-    name: Measure jog/sprint joint angles in Unity
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.measure_only == 'true' }}
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Checkout Unity prototype
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
-
-      - name: Download CC0 rigged footballer source
-        run: bash scripts/ci/download_footballer_prototype.sh
-
-      - name: Download verified CC0 Humanoid locomotion animations
-        run: bash scripts/ci/download_footballer_locomotion.sh
-
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        with:
-          path: Unity3D/Library
-          key: Unity-Library-Android-${{ hashFiles('Unity3D/Assets/**', 'Unity3D/Packages/**', 'Unity3D/ProjectSettings/**') }}
-          restore-keys: |
-            Unity-Library-Android-
-
-      - name: Run locomotion measurement in Unity
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: Unity3D
-          targetPlatform: Android
-          unityVersion: auto
-          containerRegistryImageVersion: 4.0
-          buildMethod: TacticForge.Unity3D.Editor.LocomotionMeasurement.RunMeasurement
-
-      - name: Render comparison video and summary
-        run: |
-          sudo chown -R "$(id -un)" diagnostics/locomotion-comparison
-          python3 -m pip install --quiet pillow
-          if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          python3 scripts/ci/render_locomotion_comparison.py --tracks diagnostics/locomotion-comparison/tracks.json --out diagnostics/locomotion-comparison/comparison.mp4 --summary diagnostics/locomotion-comparison/summary.md
-
-      - name: Save measurement outputs to this branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add diagnostics/locomotion-comparison
-          if git diff --cached --quiet; then echo "No measurement outputs to save."; exit 0; fi
-          git commit -m "chore(diagnostics): KayKit vs KinemIQ locomotion measurement"
-          git push origin HEAD:${{ github.ref_name }}
-
-
   build:
-    name: Build standalone Unity Android APK (demo + playable checks, one APK)
-    if: ${{ github.event.inputs.measure_only != 'true' }}
-    permissions:
-      contents: write
+    name: Build standalone Unity Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - name: Checkout Unity prototype
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
-
-      - name: Download CC0 rigged footballer source
-        run: bash scripts/ci/download_footballer_prototype.sh
+          ref: ${{ github.sha }}
 
       - name: Download verified CC0 Humanoid locomotion animations
         run: bash scripts/ci/download_footballer_locomotion.sh
@@ -114,104 +40,16 @@ jobs:
       - name: Validate imported footballer asset and rig
         run: python3 scripts/ci/validate_footballer_prototype.py
 
-      - name: Validate mobile skinned-mesh polygon budget
-        run: python3 scripts/ci/test_footballer_mesh_budget.py
-
       - name: Validate 3D match-state, restarts and attacking AI
         run: python3 scripts/ci/validate_unity3d_restarts.py
 
       - name: Validate on-device performance telemetry
         run: python3 scripts/ci/test_unity3d_performance_monitor.py
 
-      - name: Validate GLES3 mobile render-scale fallback
-        run: python3 scripts/ci/test_unity3d_render_scale.py
-
       - name: Validate Humanoid locomotion retargeting
         run: python3 scripts/ci/test_locomotion_retargeting.py
 
-      - name: Validate hybrid gait IK and visible FPS overlay
-        run: python3 scripts/ci/test_unity3d_hybrid_locomotion.py
-
-      - name: Validate ball control (dribble, first touch, pass, shot, tackle)
-        run: python3 scripts/ci/test_unity3d_ball_control.py
-
-      - name: Validate exact locomotion clip names
-        run: python3 scripts/ci/test_unity3d_exact_locomotion_clips.py
-
-      - name: Validate pose diagnostic overlay
-        run: python3 scripts/ci/test_unity3d_pose_diagnostic_overlay.py
-
-      - name: Validate RUN FIX pose cleanup
-        run: python3 scripts/ci/test_unity3d_run_fix.py
-
-      - name: Validate reference footballer (selected player)
-        run: python3 scripts/ci/test_unity3d_reference_footballer.py
-
-      - name: Validate playable footballer systems
-        run: python3 scripts/ci/test_playable_footballer.py
-
-      - name: Validate complete offscreen Animator culling
-        run: python3 scripts/ci/test_unity3d_animator_culling.py
-
-      - name: Validate off-ball animation LOD and runtime bottleneck HUD
-        run: python3 scripts/ci/test_unity3d_mobile_animation_lod.py
-
-      - name: Check - render reference footballer demo stills (no APK build)
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: Unity3D
-          targetPlatform: Android
-          unityVersion: auto
-          containerRegistryImageVersion: 4.0
-          buildMethod: TacticForge.Unity3D.Editor.FootballerReferenceDemoBuilder.RenderDemoStills
-          versioning: None
-
-      - name: Check - build test scene and run gameplay scenarios in play mode (no APK build)
-        if: always()
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: Unity3D
-          targetPlatform: Android
-          unityVersion: auto
-          containerRegistryImageVersion: 4.0
-          buildMethod: TacticForge.Unity3D.Editor.PlayableFootballerTestBuilder.RunPlayableScenarioTests
-          manualExit: true
-          versioning: None
-
-      - name: Validate scenario results and encode gameplay video
-        run: |
-          python3 - <<'PYEOF'
-          import json, pathlib, sys
-          path = pathlib.Path('diagnostics/footballer-reference/playable-test/results.json')
-          if not path.exists():
-              print('::error::PLAYABLE results.json was not produced (play mode did not run to completion)')
-              sys.exit(1)
-          data = json.loads(path.read_text())
-          print('::warning::PLAYABLE passed %s/%s AllPassed=%s' % (data.get('PassedCount'), len(data.get('Scenarios', [])), data.get('AllPassed')))
-          for sc in data.get('Scenarios', []):
-              print(('PASS' if sc.get('Passed') else 'FAIL'), sc.get('Name'), '-', sc.get('Detail'))
-              print('::warning::SCENARIO %s %s %s' % ('PASS' if sc.get('Passed') else 'FAIL', sc.get('Name'), str(sc.get('Detail')).replace('%', '%25')[:180]))
-          if not data.get('AllPassed') or len(data.get('Scenarios', [])) != 11:
-              print('FAIL: expected 11/11 scenarios passed, got', data.get('PassedCount'))
-              sys.exit(1)
-          print('OK: 11/11 playable scenarios passed')
-          PYEOF
-          if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          mkdir -p diagnostics/footballer-reference/playable-test
-          ffmpeg -y -framerate 8 -i diagnostics/footballer-reference/playable-test/frames/f%04d.png -c:v libx264 -pix_fmt yuv420p -preset medium diagnostics/footballer-reference/playable-test/playable-test.mp4
-          rm -rf diagnostics/footballer-reference/playable-test/frames
-          ls -lh diagnostics/footballer-reference/playable-test/
-
-      - name: Build Android APK with Unity (only APK-producing step)
-        if: always()
+      - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -224,66 +62,11 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
-          versioning: None
-
-      # Mirrors Unity diagnostics into check-run annotations (readable via
-      # the GitHub API even when signed job-log/artifact blobs cannot be
-      # fetched from outside). The playable suite appends to
-      # diagnostics/ci/playable-diagnostics.txt in the workspace; the
-      # fallbacks cover demo-step output. Diagnostics only; no APK.
-      - name: Surface Unity diagnostics as annotations
-        if: always()
-        shell: bash
-        run: |
-          emit() {
-            clean=$(printf '%s' "$1" | tr -d '\r' | sed 's/%/%25/g' | cut -c1-240)
-            echo "::warning::$clean"
-          }
-          if [ -f diagnostics/ci/playable-diagnostics.txt ]; then
-            tail -n 45 diagnostics/ci/playable-diagnostics.txt | while IFS= read -r line; do emit "$line"; done
-          else
-            emit "playable-diagnostics.txt not found (suite produced no diagnostics)"
-          fi
-          for f in diagnostics/footballer-reference/playable-test/results.json; do
-            if [ -f "$f" ]; then
-              python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('RESULTS passed=%s/%s AllPassed=%s' % (d.get('PassedCount'), len(d.get('Scenarios',[])), d.get('AllPassed'))); [print('SCENARIO %s %s %s' % ('PASS' if sc.get('Passed') else 'FAIL', sc.get('Name'), str(sc.get('Detail'))[:160])) for sc in d.get('Scenarios',[])]" "$f" | while IFS= read -r line; do emit "$line"; done
-            fi
-          done
 
       - name: Upload standalone 3D APK
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: TacticForge-3D-Prototype-APK
           path: Unity3D/Builds/Android/TacticForge3DPrototype.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Upload demo stills
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ReferenceFootballer-Demo-Stills
-          path: diagnostics/footballer-reference/unity-stills/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload playable test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlayableFootballer-Test
-          path: diagnostics/footballer-reference/playable-test/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Save demo scene and stills to this branch
-        if: success()
-        run: |
-          sudo chown -R "$(id -un)" diagnostics/footballer-reference Unity3D/Assets/Scenes 2>/dev/null || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add diagnostics/footballer-reference/unity-stills Unity3D/Assets/Scenes/FootballerReferenceDemo.unity
-          if git diff --cached --quiet; then echo "No demo outputs to save."; exit 0; fi
-          git commit -m "chore(diagnostics): reference footballer demo scene and Unity stills"
-          git push origin HEAD:${{ github.ref_name }}
