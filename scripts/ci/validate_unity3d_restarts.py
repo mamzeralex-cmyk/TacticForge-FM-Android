@@ -1377,8 +1377,8 @@ require("throwTime < 0.24f" in throw_animation and
         "Mathf.Lerp(-190f, -78f, drive)" in throw_animation and
         "elbowFlex" in throw_animation and
         "torsoPitch" in throw_animation and
-        "leftArmPivot.localRotation" in throw_animation and
-        "rightArmPivot.localRotation" in throw_animation and
+        "SetArmPivotRotation(leftArmPivot" in throw_animation and
+        "SetArmPivotRotation(rightArmPivot" in throw_animation and
         "leftElbowPivot.localRotation" in throw_animation and
         "rightElbowPivot.localRotation" in throw_animation,
         "throw animation separates ball lift, behind-head loading, forward delivery and follow-through with coordinated shoulders, elbows and torso")
@@ -2536,7 +2536,7 @@ require("BuildFootballerFace(" in anatomical_visual and
         "torsoMesh.bounds.size.x < 0.565f" in source and
         "torsoMesh.bounds.size.y < 0.80f" in source and
         "torsoMesh.bounds.size.z < 0.355f" in source and
-        "new Color(0.18f, 0.12f, 0.43f)" in source and
+        "new Color(0.04f, 0.20f, 0.80f)" in source and
         "kitShortsMaterial = MakePlayerMaterial(" in source and
         "homeSockMaterial = MakePlayerMaterial(" in source and
         "awaySockMaterial = MakePlayerMaterial(" in source and

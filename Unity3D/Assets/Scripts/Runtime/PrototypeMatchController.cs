@@ -2225,9 +2225,10 @@ namespace TacticForge.Unity3D
         {
             grassMaterial = MakeGrassMaterial(new Color(0.055f, 0.31f, 0.075f, 1f));
             lineMaterial = MakeMaterial(new Color(0.92f, 0.95f, 0.88f));
-            // The home kit follows the supplied deep-violet/navy reference.
+            // The home kit is a clear royal blue (it previously read purple
+            // under the broadcast lighting).
             // Away players keep a strong red contrast for clear broadcast readability.
-            homeMaterial = MakePlayerMaterial(new Color(0.18f, 0.12f, 0.43f), 0.10f);
+            homeMaterial = MakePlayerMaterial(new Color(0.04f, 0.20f, 0.80f), 0.10f);
             awayMaterial = MakePlayerMaterial(new Color(0.84f, 0.10f, 0.15f), 0.10f);
             homeKeeperMaterial = MakePlayerMaterial(new Color(0.98f, 0.72f, 0.08f), 0.12f);
             awayKeeperMaterial = MakePlayerMaterial(new Color(0.05f, 0.82f, 0.72f), 0.12f);
@@ -2673,9 +2674,9 @@ namespace TacticForge.Unity3D
         {
             const float centerX = 42.1f;
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Floor",
-                new Vector3(centerX, 0.30f, centerZ), new Vector3(5.1f, 0.35f, 10.2f), darkMaterial);
+                new Vector3(centerX, 0.30f, centerZ), new Vector3(5.1f, 0.35f, 10.2f), standMaterial);
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Roof",
-                new Vector3(centerX, 2.90f, centerZ), new Vector3(5.2f, 0.26f, 10.8f), darkMaterial);
+                new Vector3(centerX, 2.90f, centerZ), new Vector3(5.2f, 0.26f, 10.8f), standMaterial);
             // A low rear screen leaves the substitutes' heads and upper bodies
             // visible from the existing sideline broadcast camera.
             MakePrimitive(PrimitiveType.Cube, teamName + " Dugout Rear Panel",
@@ -3935,7 +3936,7 @@ namespace TacticForge.Unity3D
             Color shirtTint = shirtMaterial != null
                 ? shirtMaterial.color
                 : (isHome
-                    ? new Color(0.18f, 0.12f, 0.43f, 1f)
+                    ? new Color(0.04f, 0.20f, 0.80f, 1f)
                     : new Color(0.84f, 0.10f, 0.15f, 1f));
             // Subtle deterministic fabric variation keeps teammates from looking
             // like exact color copies without weakening the two team palettes.
@@ -3943,7 +3944,7 @@ namespace TacticForge.Unity3D
             shirtTint *= kitTone;
             shirtTint.a = 1f;
             Color shortsTint = isHome
-                ? new Color(0.11f, 0.15f, 0.42f, 1f)
+                ? new Color(0.04f, 0.08f, 0.34f, 1f)
                 : new Color(0.20f, 0.035f, 0.045f, 1f);
             int appearanceSeed = shirtNumber * 7 + (isHome ? 1 : 3);
             Color skinTint = skinToneMaterials[
@@ -13082,6 +13083,10 @@ namespace TacticForge.Unity3D
         private Vector3 bodyLeanRestLocalPosition;
         private Quaternion bodyLeanRestLocalRotation = Quaternion.identity;
         private bool bodyLeanRestPoseCaptured;
+        // Bind-pose arm direction compensation for procedural overlays (see
+        // CaptureArmBindCompensation). Identity until captured.
+        private Quaternion leftArmBindCompensation = Quaternion.identity;
+        private Quaternion rightArmBindCompensation = Quaternion.identity;
         private Transform visualRoot;
         private Animator locomotionAnimator;
         private bool hybridLocomotionEnabled;
@@ -14470,6 +14475,7 @@ namespace TacticForge.Unity3D
             bodyLeanPivot = upperBody;
             headPivot = head;
             CaptureBodyLeanRestPose();
+            CaptureArmBindCompensation();
             CaptureNeutralFootPose();
         }
 
@@ -14528,10 +14534,59 @@ namespace TacticForge.Unity3D
             headPivot = head;
             footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;
             CaptureBodyLeanRestPose();
+            CaptureArmBindCompensation();
             CaptureNeutralFootPose();
             if (!HasCompleteMovementRig)
                 throw new System.InvalidOperationException(
                     "Imported Humanoid model did not provide the complete football movement rig.");
+        }
+
+        private void CaptureArmBindCompensation()
+        {
+            // Procedural overlays author arm rotations as absolute pivot
+            // Eulers assuming an A-pose bind (upper arm hanging along -Y in
+            // pivot space, as on the former KayKit rig). The Quaternius bind
+            // is a T-pose, so uncompensated overlays snapped both arms
+            // sideways on challenge/kick/dribble/fall poses. Measure each
+            // upper arm's bind direction once and build the rotation that
+            // hangs it down; overlays then compose compensation * offset.
+            // Mecanim-driven poses are untouched (the Animator writes bone
+            // locals, never these pivots), and the flat procedural rig
+            // measures near-identity. No bone is ever stretched or moved.
+            leftArmBindCompensation =
+                ComputeArmBindCompensation(leftArmPivot, leftElbowPivot);
+            rightArmBindCompensation =
+                ComputeArmBindCompensation(rightArmPivot, rightElbowPivot);
+        }
+
+        private static Quaternion ComputeArmBindCompensation(
+            Transform armPivot, Transform elbowPivot)
+        {
+            if (armPivot == null || elbowPivot == null || armPivot.parent == null)
+                return Quaternion.identity;
+            Vector3 bindDirectionWorld = elbowPivot.position - armPivot.position;
+            if (bindDirectionWorld.sqrMagnitude < 0.00001f)
+                return Quaternion.identity;
+            Quaternion parentWorldRotation = armPivot.parent.rotation;
+            Quaternion inverseParent = Quaternion.Inverse(parentWorldRotation);
+            Vector3 bindDirectionParent =
+                inverseParent * bindDirectionWorld.normalized;
+            Vector3 desiredParent = inverseParent * Vector3.down;
+            return Quaternion.FromToRotation(bindDirectionParent, desiredParent);
+        }
+
+        private Quaternion CompensatedArmRotation(Transform pivot, Quaternion offset)
+        {
+            if (pivot == leftArmPivot)
+                return leftArmBindCompensation * offset;
+            if (pivot == rightArmPivot)
+                return rightArmBindCompensation * offset;
+            return offset;
+        }
+
+        private void SetArmPivotRotation(Transform pivot, Quaternion offset)
+        {
+            pivot.localRotation = CompensatedArmRotation(pivot, offset);
         }
 
         private void CaptureNeutralFootPose()
@@ -14955,9 +15010,9 @@ namespace TacticForge.Unity3D
                 if (swingKnee != null)
                     swingKnee.localRotation = Quaternion.Euler(-48f * envelope, 0f, 0f);
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(12f * envelope, 0f, -8f * envelope);
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(12f * envelope, 0f, -8f * envelope));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(12f * envelope, 0f, 8f * envelope);
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(12f * envelope, 0f, 8f * envelope));
             }
             else if (activeChallengeType == PrototypeChallengeType.SlideTackle)
             {
@@ -14983,9 +15038,9 @@ namespace TacticForge.Unity3D
                         -7f * envelope, 0f, side * 18f * envelope));
                 }
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(-12f * envelope, 0f, -54f * envelope);
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(-12f * envelope, 0f, -54f * envelope));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(12f * envelope, 0f, 54f * envelope);
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(12f * envelope, 0f, 54f * envelope));
             }
             else
             {
@@ -15005,9 +15060,9 @@ namespace TacticForge.Unity3D
                         activeChallengeType == PrototypeChallengeType.PokeTackle
                             ? 16f * envelope : -8f * envelope, 0f, 0f);
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(-14f * envelope, 0f, -22f * envelope);
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(-14f * envelope, 0f, -22f * envelope));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(14f * envelope, 0f, 22f * envelope);
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(14f * envelope, 0f, 22f * envelope));
             }
 
             if (activeChallengeType != PrototypeChallengeType.ShoulderDuel &&
@@ -15128,9 +15183,9 @@ namespace TacticForge.Unity3D
 
             float armLift = 28f * jumpEnvelope;
             if (leftArmPivot != null)
-                leftArmPivot.localRotation = Quaternion.Euler(-armLift, 0f, -14f * jumpEnvelope);
+                SetArmPivotRotation(leftArmPivot, Quaternion.Euler(-armLift, 0f, -14f * jumpEnvelope));
             if (rightArmPivot != null)
-                rightArmPivot.localRotation = Quaternion.Euler(-armLift, 0f, 14f * jumpEnvelope);
+                SetArmPivotRotation(rightArmPivot, Quaternion.Euler(-armLift, 0f, 14f * jumpEnvelope));
             if (leftKneePivot != null)
                 leftKneePivot.localRotation = Quaternion.Euler(-16f * jumpEnvelope, 0f, 0f);
             if (rightKneePivot != null)
@@ -15406,12 +15461,14 @@ namespace TacticForge.Unity3D
             if (leftArmPivot != null)
                 leftArmPivot.localRotation = Quaternion.Slerp(
                     leftArmPivot.localRotation,
-                    Quaternion.Euler(-20f, 0f, -armSpread),
+                    CompensatedArmRotation(leftArmPivot,
+                        Quaternion.Euler(-20f, 0f, -armSpread)),
                     Mathf.Clamp01(deltaTime * 12f));
             if (rightArmPivot != null)
                 rightArmPivot.localRotation = Quaternion.Slerp(
                     rightArmPivot.localRotation,
-                    Quaternion.Euler(20f, 0f, armSpread),
+                    CompensatedArmRotation(rightArmPivot,
+                        Quaternion.Euler(20f, 0f, armSpread)),
                     Mathf.Clamp01(deltaTime * 12f));
 
             if (leftKneePivot != null)
@@ -15620,11 +15677,11 @@ namespace TacticForge.Unity3D
                 if (firstTouchAnimationIntent == PrototypeFirstTouchIntent.Shield)
                     armBrace += 7f;
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(
-                        -armBrace * cushion, 0f, -16f * cushion);
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
+                        -armBrace * cushion, 0f, -16f * cushion));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(
-                        -armBrace * cushion, 0f, 16f * cushion);
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
+                        -armBrace * cushion, 0f, 16f * cushion));
             }
 
             if (bodyLeanPivot != null)
@@ -17237,11 +17294,11 @@ namespace TacticForge.Unity3D
                         Quaternion.Euler(-rightElbowFlex, 0f, 0f),
                         1f - Mathf.Exp(-12f * deltaTime));
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(
-                        -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle);
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
+                        -armSwing - lateralSwing * 0.35f + idleArmMotion, 0f, leftArmAngle));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(
-                        armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle);
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
+                        armSwing + lateralSwing * 0.35f - idleArmMotion, 0f, rightArmAngle));
             }
 
             if (dribbleTouchAnimationActive)
@@ -17258,13 +17315,13 @@ namespace TacticForge.Unity3D
                         Mathf.Max(0.01f, dribbleTouchDuration)) * Mathf.PI);
                 float armCounterBalance = dribbleTurn * 0.24f * dribbleBrace;
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
                         -armSwing - 7f * dribbleBrace, 0f,
-                        -22f - armCounterBalance);
+                        -22f - armCounterBalance));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
                         armSwing + 7f * dribbleBrace, 0f,
-                        22f + armCounterBalance);
+                        22f + armCounterBalance));
             }
 
             if (kickPoseActive)
@@ -17274,15 +17331,15 @@ namespace TacticForge.Unity3D
                 float armBrace = Mathf.Lerp(8f, 18f, kickStrikePower);
                 float armBalance = Mathf.Lerp(12f, 30f, kickStrikePower);
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
                         -armBrace * brace, 0f,
                         activeKickFoot == PrototypeFootSide.Right
-                            ? -armBalance : armBalance * 0.35f);
+                            ? -armBalance : armBalance * 0.35f));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
                         armBrace * brace, 0f,
                         activeKickFoot == PrototypeFootSide.Left
-                            ? armBalance : -armBalance * 0.35f);
+                            ? armBalance : -armBalance * 0.35f));
                 float kickElbowFlex = Mathf.Lerp(24f, 40f, kickStrikePower);
                 if (leftElbowPivot != null)
                     leftElbowPivot.localRotation = Quaternion.Euler(-kickElbowFlex, 0f, 0f);
@@ -17343,11 +17400,11 @@ namespace TacticForge.Unity3D
                 }
 
                 if (leftArmPivot != null)
-                    leftArmPivot.localRotation = Quaternion.Euler(
-                        shoulderPitch, -4f, -shoulderSpread);
+                    SetArmPivotRotation(leftArmPivot, Quaternion.Euler(
+                        shoulderPitch, -4f, -shoulderSpread));
                 if (rightArmPivot != null)
-                    rightArmPivot.localRotation = Quaternion.Euler(
-                        shoulderPitch, 4f, shoulderSpread);
+                    SetArmPivotRotation(rightArmPivot, Quaternion.Euler(
+                        shoulderPitch, 4f, shoulderSpread));
                 if (leftElbowPivot != null)
                     leftElbowPivot.localRotation = Quaternion.Euler(-elbowFlex, 0f, -3f);
                 if (rightElbowPivot != null)

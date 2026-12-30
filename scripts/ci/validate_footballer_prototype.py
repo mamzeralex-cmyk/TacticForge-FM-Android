@@ -147,8 +147,11 @@ require("TogglePlayerModelVariant" not in source and
         "QuaterniusMan.fbx" in importer and
         "RiggedPlayerSockSlot" in source and
         "ActionLabelDisplaySeconds" in source and
-        "lastActionLabelSetAt" in source,
-        "single Quaternius player ships with a distinct sock slot and an expiring action ticker; no A/B variant machinery remains")
+        "lastActionLabelSetAt" in source and
+        "CaptureArmBindCompensation" in source and
+        "SetArmPivotRotation(leftArmPivot" in source and
+        "CompensatedArmRotation(rightArmPivot" in source,
+        "single Quaternius player ships with a distinct sock slot, an expiring action ticker and bind-compensated procedural arm overlays; no A/B variant machinery remains")
 
 # 2. Humanoid gait/IK coordinate-space regression checks.
 compact_source = " ".join(source.split())
