@@ -77,16 +77,27 @@ jobs:
           unityVersion: auto
           containerRegistryImageVersion: 4.0
           buildMethod: TacticForge.Unity3D.Editor.UnityPrototypeBuilder.BuildAndroid
+          customParameters: -logFile /github/workspace/Editor.log
       - name: Surface Unity compiler errors
         if: failure()
         run: |
           echo "=== Unity log candidates ==="
           find /root /github "$HOME" "${GITHUB_WORKSPACE}" -name 'Editor.log' 2>/dev/null | head -10
-          find /root /github "$HOME" "${GITHUB_WORKSPACE}" -name 'Editor.log' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+          ls -la "${GITHUB_WORKSPACE}/Editor.log" 2>/dev/null || true
+          find "${GITHUB_WORKSPACE}" -name 'Editor.log' -print0 2>/dev/null | while IFS= read -r -d '' f; do
             echo "--- $f"
             grep -E "error CS[0-9]+|Scripts have compiler errors|Compilation failed|BuildFailedException|error:" "$f" 2>/dev/null | head -40
           done | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error title=Unity::${line}"; done
           echo "surface step done"
+
+      - name: Upload Unity Editor.log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Editor-log
+          path: Editor.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload standalone 3D APK
         uses: actions/upload-artifact@v4
