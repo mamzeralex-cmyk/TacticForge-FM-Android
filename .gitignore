@@ -1,5 +1,3 @@
-# Large CC0 FBX is downloaded by the Unity APK workflow at build time.
-# Keep the working tree clean for GameCI's semantic-version check.
-/Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx
-/Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx.download
+# The low-poly CC0 KayKit Knight FBX is committed directly (see
+# Unity3D/Assets/Art/KayKitAdventurers/SOURCE.md); no model download step.
 /Unity3D/Assets/Art/FootballerAnimations/Locomotion/

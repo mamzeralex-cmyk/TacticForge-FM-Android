@@ -4,12 +4,12 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-FBX = ROOT / "Unity3D/Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx"
+FBX = ROOT / "Unity3D/Assets/Art/KayKitAdventurers/Knight.fbx"
 CONTROLLER = ROOT / "Unity3D/Assets/Scripts/Runtime/PrototypeMatchController.cs"
 IMPORTER = ROOT / "Unity3D/Assets/Editor/FootballerPrototypeAssetImporter.cs"
 BUILDER = ROOT / "Unity3D/Assets/Editor/UnityPrototypeBuilder.cs"
 WORKFLOW = ROOT / ".github/workflows/build-unity3d-apk.yml"
-LICENSE = ROOT / "Unity3D/Assets/Art/FootballerPrototype/LICENSE.txt"
+LICENSE = ROOT / "Unity3D/Assets/Art/KayKitAdventurers/LICENSE.txt"
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -17,12 +17,12 @@ def require(condition: bool, message: str) -> None:
     print("PASS: " + message)
 
 if not FBX.is_file():
-    raise SystemExit("FAIL: rigged footballer FBX was not downloaded")
+    raise SystemExit("FAIL: committed KayKit rigged footballer FBX is missing from the repository")
 header = FBX.read_bytes()[:256]
 require(FBX.stat().st_size >= 2_000_000,
-        "rigged FBX download is not an HTML/error stub")
+        "committed rigged FBX is not an HTML/error stub")
 require(b"Kaydara FBX Binary" in header or b"; FBX" in header,
-        "downloaded source has a valid FBX header")
+        "committed source has a valid FBX header")
 
 source = CONTROLLER.read_text(encoding="utf-8")
 importer = IMPORTER.read_text(encoding="utf-8")
@@ -48,13 +48,15 @@ require("shirtMaterial.color" in source and
 
 kit_tint_update = source.split(
     "private void ApplyRiggedFootballerKitTint(", 1
-)[1].split("private void BuildImportedFootballerSockAndBoot(", 1)[0]
+)[1].split("private void BuildAnatomicalFootballerVisual(", 1)[0]
 require("ApplyRiggedKitGeometryTint(" in kit_tint_update and
         "RiggedPlayerShirtSlot" in source and
         "RiggedPlayerShortsSlot" in source and
         "RiggedPlayerSkinSlot" in source and
-        "RiggedPlayerHairSlot" in source,
-        "single-material FBX is split into distinct skin, shirt, shorts and hair regions")
+        "RiggedPlayerHairSlot" in source and
+        "RiggedPlayerBootSlot" in source and
+        "ComputeRiggedKitModelBounds(" in source,
+        "one-material FBX parts are split into skin, shirt, shorts, hair and boot regions against whole-figure bounds")
 require("Mesh segmented = UnityEngine.Object.Instantiate(sourceMesh);" in source and
         "segmented.subMeshCount = RiggedPlayerKitSlotCount;" in source and
         "segmented.SetTriangles(groupedTriangles[groupIndex], groupIndex, false);" in source and
@@ -71,13 +73,16 @@ require("SetBodyLeanLocalPosition(" in source and
         "SetBodyLeanLocalRotation(" in source and
         "bodyLeanRestLocalPosition" in source,
         "existing torso animation uses the imported chest bone's rest pose")
-require("BuildImportedFootballerSockAndBoot(" in source and
-        "ApplyRiggedFootballerKitTint(" in source,
-        "the imported prototype receives football socks, boots and team-kit tint")
-require("Imported Football Kit Detail Pivot" in source and
-        "BuildFootballerKitDetails(" in source and
-        "jerseyNumberHomeMaterial : jerseyNumberAwayMaterial" in source,
-        "the imported Humanoid receives collar, sleeve cuffs, crest, kit piping and front/back/shorts numbers")
+require("BuildImportedFootballerSockAndBoot(" not in source and
+        "ApplyRiggedFootballerKitTint(" in source and
+        "CreatePlayerBlobShadow(visualRoot);" in source and
+        "TF3D Player Blob Shadow" in source and
+        "blobShadowQuad" in source,
+        "the low-poly prototype is kit-tinted with painted boots and grounded by a shared blob shadow, with no primitive sock/boot overlays")
+require("Imported Football Kit Detail Pivot" not in source and
+        "kitDetailPivot" not in source and
+        "BuildFootballerKitDetails(" in source,
+        "no static gold-trim kit-detail pivot hangs beside the rigged player (the former yellow-stroke artifact); kit details remain only on the anatomical fallback model")
 require("ModelImporterAnimationType.Human" in importer and
         "ModelImporterAvatarSetup.CreateFromThisModel" in importer and
         "optimizeGameObjects = false" in importer,
@@ -100,8 +105,9 @@ require("Application.targetFrameRate = 30;" in source and
 require("MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
         "UpdateMobilePlayerShadowBudget();" in source and
-        "renderer.shadowCastingMode = desiredMode;" in source,
-        "only the four active players nearest the ball cast shadows within a 65m mobile shadow range")
+        "ShadowCastingMode.Off" in source and
+        "renderer.shadowCastingMode = desiredMode;" not in source,
+        "mobile shadow settings stay bounded (Bone2, 65m) while players cast no real-time shadows; grounding comes from the blob shadow quads")
 require("QualitySettings.shadowResolution = ShadowResolution.Low;" in source and
         "QualitySettings.shadowDistance = MobileShadowDistance;" in source and
         "shadowDistance = 265f" not in source,
@@ -123,9 +129,9 @@ require("GetComponentsInChildren<SkinnedMeshRenderer>" in importer and
         "Unity editor validates skinning and saves the runtime Resources prefab")
 require("FootballerPrototypeAssetImporter.Prepare();" in builder,
         "Android build prepares the imported humanoid prefab before scene generation")
-require("download_footballer_prototype.sh" in workflow and
+require("download_footballer_prototype.sh" not in workflow and
         "validate_footballer_prototype.py" in workflow,
-        "CI downloads and validates the model before Unity compilation")
+        "the CC0 model is committed to the repository and validated by CI before Unity compilation (no external model download)")
 require(LICENSE.is_file(),
         "the model's CC0 licence and AI-assisted source notice are included")
 
@@ -155,20 +161,17 @@ require("upperLength = Vector3.Distance(hip.position, knee.position)" in compact
         "hip.rotation = Quaternion.FromToRotation(" in leg_solver and
         "knee.rotation = Quaternion.FromToRotation(" in leg_solver,
         "two-bone IK measures the actual Humanoid segment lengths and rotates nested joints in world space")
-require("HumanoidBootAnkleGroundOffset = 0.122f" in source and
+require("HumanoidBootAnkleGroundOffset = 0.135f" in source and
         "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in source and
         "float groundHeight = bodyPosition.y + footAnkleGroundOffset;" in gait_update and
         "swingFootWorld.y = groundHeight +" in gait_update and
         "WorldPointToLegLocalOffset(hip, swingFootWorld)" in gait_update and
         "hip.localPosition" not in gait_update and
         "-0.62f" not in gait_update,
-        "Humanoid ankle target height matches the generated boot sole geometry and swing/stance remain on the actual pitch plane")
-boot_ankle_to_sole = 0.045 + 0.066 + 0.022 * 0.5
-require(abs(boot_ankle_to_sole - 0.122) < 1e-6 and
-        "bootCenter = toeDirection * 0.105f - footUp * 0.045f;" in source and
-        "sole.transform.localPosition = bootCenter - footUp * 0.066f;" in source and
-        "new Vector3(0.148f, 0.022f, 0.305f)" in source,
-        "calculated ankle-to-sole offset is 12.2cm, matching the Humanoid plant target")
+        "Humanoid ankle target height matches the measured KayKit ankle-to-sole distance and swing/stance remain on the actual pitch plane")
+require("bootCenter = toeDirection" not in source and
+        "KayKit ankle (foot) joint height" in source,
+        "ankle-to-sole offset is the measured KayKit bind-pose value (13.5cm at 2.16m scale), matching the Humanoid plant target; no generated boot overlay geometry remains")
 require("GetLegMaximumReachLocal(PrototypeFootSide.Left)" in source and
         "GetLegMaximumReachLocal(PrototypeFootSide.Right)" in source and
         "GetLegMaximumReachLocal(activeDribbleTouchFoot)" in source,

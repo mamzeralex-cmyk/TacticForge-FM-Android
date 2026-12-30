@@ -24,10 +24,7 @@ jobs:
       - name: Checkout Unity prototype
         uses: actions/checkout@v4
         with:
-          ref: unity3d-prototype
-
-      - name: Download CC0 rigged footballer source
-        run: bash scripts/ci/download_footballer_prototype.sh
+          ref: ${{ github.sha }}
 
       - name: Download verified CC0 Humanoid locomotion animations
         run: bash scripts/ci/download_footballer_locomotion.sh

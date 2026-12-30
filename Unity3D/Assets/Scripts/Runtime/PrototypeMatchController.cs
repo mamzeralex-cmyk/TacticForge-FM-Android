@@ -218,9 +218,11 @@ namespace TacticForge.Unity3D
         private const int RiggedPlayerShirtSlot = 1;
         private const int RiggedPlayerShortsSlot = 2;
         private const int RiggedPlayerHairSlot = 3;
-        private const int RiggedPlayerKitSlotCount = 4;
-        // Mobile render budget: only the six footballers closest to the live ball
-        // cast the directional shadow. All other skinned meshes remain fully lit.
+        private const int RiggedPlayerBootSlot = 4;
+        private const int RiggedPlayerKitSlotCount = 5;
+        // Mobile shadow budget slot count, retained for the player registry.
+        // Players cast no real-time shadows on the low-poly model: each figure
+        // carries a shared blob shadow quad instead (see CreatePlayerBlobShadow).
         private const int MobilePlayerShadowBudget = 4;
         private const float MobileShadowBudgetInterval = 0.40f;
         private const float MobileShadowDistance = 65f;
@@ -3441,8 +3443,6 @@ namespace TacticForge.Unity3D
             Transform rightUpperArm = RequireHumanoidBone(animator, HumanBodyBones.RightUpperArm, "RightUpperArm");
             Transform rightLowerArm = RequireHumanoidBone(animator, HumanBodyBones.RightLowerArm, "RightLowerArm");
             Transform rightHand = RequireHumanoidBone(animator, HumanBodyBones.RightHand, "RightHand");
-            Transform leftToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
-            Transform rightToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
 
             SkinnedMeshRenderer[] skinned =
                 model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -3485,28 +3485,19 @@ namespace TacticForge.Unity3D
                 leftElbowPivot, rightElbowPivot, leftHandPivot, rightHandPivot,
                 chestPivot, headPivot);
 
-            Material sock = isHome ? homeSockMaterial : awaySockMaterial;
-            Material boot = bootMaterials[(shirtNumber + (isHome ? 0 : 1)) % bootMaterials.Length];
-            BuildImportedFootballerSockAndBoot(leftLowerLeg, leftFoot, leftToes, sock, boot, "Left");
-            BuildImportedFootballerSockAndBoot(rightLowerLeg, rightFoot, rightToes, sock, boot, "Right");
+            // Boots are painted by the kit-geometry bands (boot slot below the
+            // ankle), not by overlay meshes. The former primitive sock/boot
+            // overlays and the static kit-detail pivot are removed: the pivot
+            // was parented to the model root and never followed chest/arm
+            // animation, so its gold trim pieces hung detached beside the
+            // moving body — the yellow strokes seen next to players.
             ApplyRiggedFootballerKitTint(
                 model.transform, isHome, shirtMaterial, shirtNumber);
 
-            // Match the imported Humanoid to the club-specific kit details already
-            // used by the anatomical team models. The detail pivot sits at the
-            // pelvis height expected by the shared collar/crest/number mesh builders.
-            Transform kitDetailPivot = new GameObject(
-                "Imported Football Kit Detail Pivot").transform;
-            kitDetailPivot.SetParent(model.transform, false);
-            kitDetailPivot.localPosition = new Vector3(0f, 0.82f, 0f);
-            kitDetailPivot.localRotation = Quaternion.identity;
-            kitDetailPivot.localScale = Vector3.one;
-            Material numberMaterial = isHome
-                ? jerseyNumberHomeMaterial : jerseyNumberAwayMaterial;
-            BuildFootballerKitDetails(
-                kitDetailPivot,
-                isHome ? homeMaterial : awayMaterial,
-                isHome, shirtNumber, numberMaterial);
+            // Fake contact shadow: players cast no real-time shadows (see
+            // UpdateMobilePlayerShadowBudget); a soft dark blob under each
+            // figure grounds it at near-zero rendering cost.
+            CreatePlayerBlobShadow(visualRoot);
 
             agent.ConfigureHybridLocomotion(animator);
 
@@ -3515,6 +3506,66 @@ namespace TacticForge.Unity3D
                 ", visual height=2.16m, player=" + (isHome ? "HOME" : "AWAY") +
                 "#" + shirtNumber.ToString("00") +
                 ". Gameplay root, capsule and match physics are unchanged.");
+        }
+
+        private static Material blobShadowMaterial;
+        private static Mesh blobShadowQuad;
+        private static bool blobShadowInitialized;
+
+        private void CreatePlayerBlobShadow(Transform visualRoot)
+        {
+            if (!blobShadowInitialized)
+            {
+                blobShadowInitialized = true;
+                // Radial-falloff alpha texture so a plain quad reads as a soft
+                // round contact shadow. One material/mesh is shared by all players.
+                Texture2D blobTexture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                for (int y = 0; y < 64; y++)
+                {
+                    for (int x = 0; x < 64; x++)
+                    {
+                        float dx = (x + 0.5f) / 64f - 0.5f;
+                        float dy = (y + 0.5f) / 64f - 0.5f;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+                        float alpha = Mathf.Clamp01(1f - d);
+                        alpha *= alpha;
+                        blobTexture.SetPixel(x, y, new Color(0f, 0f, 0f, alpha));
+                    }
+                }
+                blobTexture.Apply();
+                blobShadowMaterial = new Material(Shader.Find("Unlit/Transparent"));
+                blobShadowMaterial.mainTexture = blobTexture;
+                blobShadowMaterial.color = new Color(0f, 0f, 0f, 0.42f);
+                blobShadowMaterial.renderQueue = 3000;
+
+                blobShadowQuad = new Mesh();
+                blobShadowQuad.name = "TF3D Blob Shadow Quad";
+                blobShadowQuad.vertices = new[]
+                {
+                    new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, -0.5f),
+                    new Vector3(0.5f, 0f, 0.5f), new Vector3(-0.5f, 0f, 0.5f)
+                };
+                blobShadowQuad.uv = new[]
+                {
+                    new Vector2(0f, 0f), new Vector2(1f, 0f),
+                    new Vector2(1f, 1f), new Vector2(0f, 1f)
+                };
+                // Winding faces +Y so the quad is visible from the match camera.
+                blobShadowQuad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+                blobShadowQuad.RecalculateBounds();
+            }
+
+            GameObject blob = new GameObject("TF3D Player Blob Shadow");
+            blob.transform.SetParent(visualRoot, false);
+            blob.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            blob.transform.localRotation = Quaternion.identity;
+            blob.transform.localScale = new Vector3(0.85f, 1f, 0.85f);
+            MeshFilter filter = blob.AddComponent<MeshFilter>();
+            filter.sharedMesh = blobShadowQuad;
+            MeshRenderer renderer = blob.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = blobShadowMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private Transform RequireHumanoidBone(Animator animator, HumanBodyBones bone, string label)
@@ -3557,25 +3608,67 @@ namespace TacticForge.Unity3D
             float lateral = Mathf.Abs(point.x - bounds.center.x) /
                 Mathf.Max(0.01f, bounds.size.y);
 
-            // The imported FBX contains one renderer/material for the entire body.
+            // The imported FBX contains one material for the entire body.
             // Classify triangle centroids in normalized anatomical bands so the
-            // original skin, jersey, shorts and hair can receive independent tints.
-            if (height >= 0.91f && lateral <= 0.12f)
+            // original skin, jersey, shorts, hair and boots can receive
+            // independent tints. These bands are tuned to the committed
+            // low-poly KayKit Knight proportions (large head, short torso and
+            // legs): head spans roughly h=0.53..1.00, torso h=0.16..0.56, arms
+            // h=0.42..0.55, legs h=0.00..0.23 with the ankle joint at h=0.06.
+            if (height >= 0.90f && lateral <= 0.20f)
                 return RiggedPlayerHairSlot;
 
-            if (height >= 0.49f && height <= 0.755f &&
-                (lateral <= 0.15f ||
-                 (height >= 0.57f && height <= 0.75f && lateral <= 0.215f)))
+            if (height >= 0.34f && height <= 0.60f && lateral <= 0.20f)
                 return RiggedPlayerShirtSlot;
 
-            if (height >= 0.29f && height < 0.49f && lateral <= 0.17f)
+            if (height >= 0.15f && height < 0.34f && lateral <= 0.16f)
                 return RiggedPlayerShortsSlot;
+
+            if (height <= 0.075f && lateral <= 0.16f)
+                return RiggedPlayerBootSlot;
 
             return RiggedPlayerSkinSlot;
         }
 
+        // Kit bands are normalized against the whole figure, so classification
+        // must use bounds unioned over every body part renderer. The KayKit
+        // import is six skinned parts (body/head/arms/legs); classifying a leg
+        // against its own private bounds would paint the shin as a shirt.
+        private Bounds ComputeRiggedKitModelBounds(
+            SkinnedMeshRenderer[] renderers, Transform modelRoot)
+        {
+            Bounds combined = default(Bounds);
+            bool hasBounds = false;
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                SkinnedMeshRenderer renderer = renderers[r];
+                if (renderer == null || renderer.sharedMesh == null)
+                    continue;
+                Matrix4x4 meshToModel =
+                    modelRoot.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+                Vector3[] vertices = renderer.sharedMesh.vertices;
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Vector3 point = meshToModel.MultiplyPoint3x4(vertices[i]);
+                    if (!hasBounds)
+                    {
+                        combined = new Bounds(point, Vector3.zero);
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(point);
+                    }
+                }
+            }
+            if (!hasBounds || combined.size.y < 0.1f)
+                throw new System.InvalidOperationException(
+                    "Imported footballer has invalid combined anatomical bounds.");
+            return combined;
+        }
+
         private Mesh GetOrCreateRiggedKitMesh(
-            SkinnedMeshRenderer renderer, Transform modelRoot,
+            SkinnedMeshRenderer renderer, Transform modelRoot, Bounds combinedBounds,
             out int[] triangleCounts)
         {
             Mesh sourceMesh = renderer != null ? renderer.sharedMesh : null;
@@ -3603,15 +3696,7 @@ namespace TacticForge.Unity3D
             // and of the 2.16m visual scale applied to its parent.
             Matrix4x4 meshToModel =
                 modelRoot.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
-            Vector3 firstPoint = meshToModel.MultiplyPoint3x4(vertices[0]);
-            Bounds bounds = new Bounds(firstPoint, Vector3.zero);
-            for (int vertexIndex = 1; vertexIndex < vertices.Length; vertexIndex++)
-                bounds.Encapsulate(
-                    meshToModel.MultiplyPoint3x4(vertices[vertexIndex]));
-
-            if (bounds.size.y < 0.1f)
-                throw new System.InvalidOperationException(
-                    "Imported footballer mesh has invalid anatomical bounds.");
+            Bounds bounds = combinedBounds;
 
             List<int>[] groupedTriangles = new List<int>[RiggedPlayerKitSlotCount];
             for (int groupIndex = 0; groupIndex < groupedTriangles.Length; groupIndex++)
@@ -3670,8 +3755,9 @@ namespace TacticForge.Unity3D
         }
 
         private void ApplyRiggedKitGeometryTint(
-            SkinnedMeshRenderer renderer, Transform modelRoot,
-            Color skinTint, Color shirtTint, Color shortsTint, Color hairTint)
+            SkinnedMeshRenderer renderer, Transform modelRoot, Bounds combinedBounds,
+            Color skinTint, Color shirtTint, Color shortsTint, Color hairTint,
+            Color bootTint)
         {
             Material[] originalMaterials = renderer.sharedMaterials;
             if (originalMaterials == null || originalMaterials.Length != 1 ||
@@ -3686,10 +3772,11 @@ namespace TacticForge.Unity3D
 
             int[] triangleCounts;
             renderer.sharedMesh = GetOrCreateRiggedKitMesh(
-                renderer, modelRoot, out triangleCounts);
+                renderer, modelRoot, combinedBounds, out triangleCounts);
             renderer.sharedMaterials = new[]
             {
-                originalMaterial, originalMaterial, originalMaterial, originalMaterial
+                originalMaterial, originalMaterial, originalMaterial,
+                originalMaterial, originalMaterial
             };
 
             MaterialPropertyBlock block = new MaterialPropertyBlock();
@@ -3701,13 +3788,28 @@ namespace TacticForge.Unity3D
                 renderer, originalMaterial, RiggedPlayerShortsSlot, shortsTint, block);
             SetRiggedKitMaterialTint(
                 renderer, originalMaterial, RiggedPlayerHairSlot, hairTint, block);
+            SetRiggedKitMaterialTint(
+                renderer, originalMaterial, RiggedPlayerBootSlot, bootTint, block);
 
             Debug.Log("[TF3D][MODEL] Geometry-based kit regions: skin=" +
                 triangleCounts[RiggedPlayerSkinSlot] + ", shirt=" +
                 triangleCounts[RiggedPlayerShirtSlot] + ", shorts=" +
                 triangleCounts[RiggedPlayerShortsSlot] + ", hair=" +
-                triangleCounts[RiggedPlayerHairSlot] +
+                triangleCounts[RiggedPlayerHairSlot] + ", boots=" +
+                triangleCounts[RiggedPlayerBootSlot] +
                 " triangles; original UVs, skin weights and bind poses retained.");
+        }
+
+        // The KayKit atlas is a mid-grey luminance gradient map (measured
+        // average texels ~0.58 for skin/shirt, ~0.32 hair, ~0.74 boots), so
+        // multiply tints are boosted to restore full team-color strength.
+        private static Color BoostAtlasTint(Color tint)
+        {
+            return new Color(
+                Mathf.Min(1.25f, tint.r * 1.4f),
+                Mathf.Min(1.25f, tint.g * 1.4f),
+                Mathf.Min(1.25f, tint.b * 1.4f),
+                1f);
         }
 
         private void ApplyRiggedFootballerKitTint(
@@ -3733,16 +3835,30 @@ namespace TacticForge.Unity3D
                 (shirtNumber * 3 + (isHome ? 0 : 1)) % hairToneMaterials.Length].color;
             SkinnedMeshRenderer[] renderers =
                 modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            if (renderers.Length == 1 && renderers[0] != null &&
-                renderers[0].sharedMesh != null &&
-                renderers[0].sharedMesh.subMeshCount == 1 &&
-                renderers[0].sharedMaterials.Length == 1)
+
+            // The committed KayKit figure is six one-material skinned parts.
+            // Segment every qualifying part against bounds unioned over the
+            // whole figure so the same anatomical bands (and therefore the
+            // same shirt/shorts/skin/boot colors) land on every part.
+            Bounds combinedBounds = ComputeRiggedKitModelBounds(renderers, modelRoot);
+            Color bootTint = BoostAtlasTint(new Color(0.16f, 0.11f, 0.08f, 1f));
+            int geometryTintedRenderers = 0;
+            for (int r = 0; r < renderers.Length; r++)
             {
+                SkinnedMeshRenderer renderer = renderers[r];
+                if (renderer == null || renderer.sharedMesh == null ||
+                    renderer.sharedMesh.subMeshCount != 1 ||
+                    renderer.sharedMaterials.Length != 1)
+                    continue;
                 ApplyRiggedKitGeometryTint(
-                    renderers[0], modelRoot, skinTint, shirtTint,
-                    shortsTint, hairTint);
-                return;
+                    renderer, modelRoot, combinedBounds,
+                    BoostAtlasTint(skinTint), BoostAtlasTint(shirtTint),
+                    BoostAtlasTint(shortsTint), BoostAtlasTint(hairTint),
+                    bootTint);
+                geometryTintedRenderers++;
             }
+            if (geometryTintedRenderers > 0)
+                return;
 
             // Keep name-based tint support for future FBX sources that already
             // expose multiple semantic material slots.
@@ -3797,69 +3913,6 @@ namespace TacticForge.Unity3D
             }
             Debug.Log("[TF3D][MODEL] Kit tint slots: shirt=" + tintedShirtSlots +
                 ", shorts=" + tintedShortsSlots + ".");
-        }
-
-        private void BuildImportedFootballerSockAndBoot(
-            Transform lowerLegBone, Transform footBone, Transform toeBone,
-            Material sockMaterial, Material bootMaterial, string side)
-        {
-            if (lowerLegBone == null || footBone == null ||
-                sockMaterial == null || bootMaterial == null)
-                throw new System.ArgumentNullException("Imported footballer footwear dependencies");
-
-            Vector3 legVector = lowerLegBone.InverseTransformPoint(footBone.position);
-            float legLength = legVector.magnitude;
-            if (legLength < 0.18f)
-                throw new System.InvalidOperationException(
-                    side + " lower-leg bone is too short for football socks.");
-            Vector3 legDirection = legVector / legLength;
-            Quaternion sockRotation = Quaternion.FromToRotation(Vector3.up, legDirection);
-
-            GameObject sock = MakePrimitive(PrimitiveType.Cylinder, side + " Football Sock",
-                Vector3.zero, new Vector3(0.112f, legLength * 0.36f, 0.112f),
-                sockMaterial, lowerLegBone);
-            sock.transform.localPosition = legDirection * (legLength * 0.54f);
-            sock.transform.localRotation = sockRotation;
-            GameObject band = MakePrimitive(PrimitiveType.Cylinder, side + " Football Sock Band",
-                Vector3.zero, new Vector3(0.115f, 0.014f, 0.115f),
-                lineMaterial, lowerLegBone);
-            band.transform.localPosition = legDirection * (legLength * 0.18f);
-            band.transform.localRotation = sockRotation;
-
-            Vector3 toeDirection = toeBone != null
-                ? footBone.InverseTransformDirection(toeBone.position - footBone.position)
-                : Vector3.zero;
-            if (toeDirection.sqrMagnitude < 0.001f) toeDirection = Vector3.forward;
-            toeDirection.Normalize();
-            Vector3 footUp = footBone.InverseTransformDirection(Vector3.up);
-            if (footUp.sqrMagnitude < 0.001f) footUp = Vector3.up;
-            footUp.Normalize();
-            Quaternion bootRotation = Quaternion.LookRotation(toeDirection, footUp);
-            Vector3 bootCenter = toeDirection * 0.105f - footUp * 0.045f;
-            // Boot sole sits 0.122m below the ankle: 0.045m center drop,
-            // 0.066m sole offset and 0.011m half-thickness.
-
-            GameObject boot = MakePrimitive(PrimitiveType.Sphere, side + " Football Boot Upper",
-                Vector3.zero, new Vector3(0.155f, 0.092f, 0.335f),
-                bootMaterial, footBone);
-            boot.transform.localPosition = bootCenter;
-            boot.transform.localRotation = bootRotation;
-            GameObject sole = MakePrimitive(PrimitiveType.Cube, side + " Football Boot Sole",
-                Vector3.zero, new Vector3(0.148f, 0.022f, 0.305f),
-                darkMaterial, footBone);
-            sole.transform.localPosition = bootCenter - footUp * 0.066f;
-            sole.transform.localRotation = bootRotation;
-
-            for (int lace = 0; lace < 3; lace++)
-            {
-                GameObject laceStrip = MakePrimitive(PrimitiveType.Cube,
-                    side + " Boot Lace " + lace, Vector3.zero,
-                    new Vector3(0.075f, 0.008f, 0.015f),
-                    lineMaterial, footBone);
-                laceStrip.transform.localPosition = bootCenter +
-                    toeDirection * (-0.035f + lace * 0.035f) + footUp * 0.042f;
-                laceStrip.transform.localRotation = bootRotation;
-            }
         }
 
         private void BuildAnatomicalFootballerVisual(
@@ -5606,81 +5659,26 @@ namespace TacticForge.Unity3D
 
         private void UpdateMobilePlayerShadowBudget()
         {
-            if (ball == null ||
-                Time.unscaledTime < nextMobileShadowBudgetUpdate)
+            if (Time.unscaledTime < nextMobileShadowBudgetUpdate)
                 return;
 
             nextMobileShadowBudgetUpdate =
                 Time.unscaledTime + MobileShadowBudgetInterval;
 
-            int playerCount = Mathf.Min(
-                mobileShadowBudgetPlayers.Count,
-                mobileShadowBudgetRenderers.Count);
-            if (playerCount == 0)
-                return;
-
-            Vector3 focus = ballBody != null ? ballBody.position : ball.position;
-            for (int slot = 0; slot < MobilePlayerShadowBudget; slot++)
-            {
-                mobileShadowTopPlayerIndices[slot] = -1;
-                mobileShadowTopPlayerDistances[slot] = float.MaxValue;
-            }
-
-            // Select the nearest six active first-team/substitute players without
-            // sorting or allocating temporary collections.
-            for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
-            {
-                PrototypeFootballerAgent player = mobileShadowBudgetPlayers[playerIndex];
-                SkinnedMeshRenderer renderer = mobileShadowBudgetRenderers[playerIndex];
-                if (player == null || renderer == null ||
-                    !player.gameObject.activeInHierarchy)
-                    continue;
-
-                float distanceSquared =
-                    (player.transform.position - focus).sqrMagnitude;
-                for (int slot = 0; slot < MobilePlayerShadowBudget; slot++)
-                {
-                    if (distanceSquared >= mobileShadowTopPlayerDistances[slot])
-                        continue;
-
-                    for (int shift = MobilePlayerShadowBudget - 1;
-                        shift > slot; shift--)
-                    {
-                        mobileShadowTopPlayerDistances[shift] =
-                            mobileShadowTopPlayerDistances[shift - 1];
-                        mobileShadowTopPlayerIndices[shift] =
-                            mobileShadowTopPlayerIndices[shift - 1];
-                    }
-                    mobileShadowTopPlayerDistances[slot] = distanceSquared;
-                    mobileShadowTopPlayerIndices[slot] = playerIndex;
-                    break;
-                }
-            }
-
-            for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
+            // Players no longer cast real-time shadows: the low-poly figure is
+            // grounded by a shared blob shadow quad instead (near-zero cost,
+            // no shadow-map pass over 22 skinned meshes). Keep every budget
+            // renderer explicitly shadow-off and on the two-bone mobile path.
+            for (int playerIndex = 0;
+                playerIndex < mobileShadowBudgetRenderers.Count; playerIndex++)
             {
                 SkinnedMeshRenderer renderer = mobileShadowBudgetRenderers[playerIndex];
                 if (renderer == null)
                     continue;
-
-                bool shouldCast = false;
-                for (int slot = 0; slot < MobilePlayerShadowBudget; slot++)
-                {
-                    if (mobileShadowTopPlayerIndices[slot] == playerIndex)
-                    {
-                        shouldCast = true;
-                        break;
-                    }
-                }
-
-                UnityEngine.Rendering.ShadowCastingMode desiredMode = shouldCast
-                    ? UnityEngine.Rendering.ShadowCastingMode.On
-                    : UnityEngine.Rendering.ShadowCastingMode.Off;
-                if (renderer.shadowCastingMode != desiredMode)
-                    renderer.shadowCastingMode = desiredMode;
-
-                // Two-bone deformation stays active on all 22 models. Only
-                // shadows are distance-budgeted; skinning quality is not.
+                if (renderer.shadowCastingMode !=
+                    UnityEngine.Rendering.ShadowCastingMode.Off)
+                    renderer.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (renderer.quality != SkinQuality.Bone2)
                     renderer.quality = SkinQuality.Bone2;
             }
@@ -12955,7 +12953,11 @@ namespace TacticForge.Unity3D
         private Quaternion leftNeutralAnkleLocalRotation = Quaternion.identity;
         private Quaternion rightNeutralAnkleLocalRotation = Quaternion.identity;
         private bool neutralFootPoseCaptured;
-        public const float HumanoidBootAnkleGroundOffset = 0.122f;
+        // KayKit ankle (foot) joint height above the sole at the 2.16m visual
+        // scale, measured from the source bind pose (foot joint h=0.063 of
+        // 2.315 units, sole at h=0). Replaces the former 0.122m boot-overlay
+        // sole geometry, which no longer exists on the low-poly model.
+        public const float HumanoidBootAnkleGroundOffset = 0.135f;
         private const float GenericFootAnkleGroundOffset = 0.06f;
         private float footAnkleGroundOffset = GenericFootAnkleGroundOffset;
         private Vector3 movementVelocity;

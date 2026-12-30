@@ -9,13 +9,23 @@ namespace TacticForge.Unity3D.Editor
 {
     /// <summary>
     /// Imports and validates the shared CC0 rigged footballer used by every
-    /// active player and reserve. CI downloads the FBX; the runtime instances a
-    /// generated prefab so the large binary does not need to be committed.
+    /// active player and reserve: the low-poly KayKit Adventurers Knight,
+    /// committed directly to the repository (see
+    /// Assets/Art/KayKitAdventurers/SOURCE.md). The runtime instances a
+    /// generated prefab; the FBX also carries non-skinned accessories
+    /// (helmet, cape, weapons) which are stripped below so only the
+    /// ~4.1k-triangle skinned body renders.
     /// </summary>
     public static class FootballerPrototypeAssetImporter
     {
         private const string ModelAssetPath =
-            "Assets/Art/FootballerPrototype/ManBaseCharacterRigged.fbx";
+            "Assets/Art/KayKitAdventurers/Knight.fbx";
+
+        // Deliberate low-poly budget for 22 on-pitch players on a phone.
+        // The Knight skinned body is ~4,148 triangles; anything remotely
+        // like the former ~144k-vertex Grab3D figure must fail loudly.
+        private const int MaxBodyTriangles = 8000;
+        private const int MinBodyVertices = 2000;
         private const string PrefabAssetPath =
             "Assets/Resources/TF3D/FootballerPrototype.prefab";
 
@@ -23,7 +33,7 @@ namespace TacticForge.Unity3D.Editor
         {
             if (!File.Exists(ModelAssetPath))
                 throw new FileNotFoundException(
-                    "The downloaded CC0 rigged footballer FBX is missing.", ModelAssetPath);
+                    "The committed CC0 rigged footballer FBX is missing.", ModelAssetPath);
 
             AssetDatabase.ImportAsset(ModelAssetPath, ImportAssetOptions.ForceUpdate);
             ModelImporter importer = AssetImporter.GetAtPath(ModelAssetPath) as ModelImporter;
@@ -78,7 +88,7 @@ namespace TacticForge.Unity3D.Editor
                 if (instance == null)
                     throw new InvalidOperationException(
                         "Unity could not instantiate the imported footballer model.");
-                instance.name = "Rigged Man Base";
+                instance.name = "KayKit Knight";
                 instance.transform.SetParent(wrapper.transform, false);
 
                 Animator animator = instance.GetComponentInChildren<Animator>(true);
@@ -103,6 +113,30 @@ namespace TacticForge.Unity3D.Editor
                 RequireBone(animator, HumanBodyBones.RightLowerArm);
                 RequireBone(animator, HumanBodyBones.RightHand);
 
+                // The KayKit FBX ships non-skinned accessories (helmet, cape,
+                // swords, shields) as plain mesh renderers parented around the
+                // rig. A footballer must render only the skinned body, so strip
+                // every renderer that is not skinned. Only the components are
+                // destroyed — never the GameObject — in case an accessory mesh
+                // node happens to share a transform with a bone.
+                Renderer[] allRenderers =
+                    instance.GetComponentsInChildren<Renderer>(true);
+                int strippedAccessories = 0;
+                for (int rendererIndex = 0; rendererIndex < allRenderers.Length; rendererIndex++)
+                {
+                    Renderer renderer = allRenderers[rendererIndex];
+                    if (renderer is SkinnedMeshRenderer)
+                        continue;
+                    MeshFilter accessoryFilter =
+                        renderer.GetComponent<MeshFilter>();
+                    if (accessoryFilter != null)
+                        UnityEngine.Object.DestroyImmediate(accessoryFilter);
+                    UnityEngine.Object.DestroyImmediate(renderer);
+                    strippedAccessories++;
+                }
+                Debug.Log("[TF3D][MODEL_IMPORT] Stripped non-skinned accessory renderers: " +
+                    strippedAccessories + ".");
+
                 SkinnedMeshRenderer[] skinned =
                     instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if (skinned.Length == 0)
@@ -111,6 +145,7 @@ namespace TacticForge.Unity3D.Editor
 
                 HashSet<Transform> uniqueBones = new HashSet<Transform>();
                 int vertexCount = 0;
+                int triangleCount = 0;
                 for (int rendererIndex = 0; rendererIndex < skinned.Length; rendererIndex++)
                 {
                     SkinnedMeshRenderer renderer = skinned[rendererIndex];
@@ -122,6 +157,7 @@ namespace TacticForge.Unity3D.Editor
                             "Imported skinned mesh is not CPU-readable; enable ModelImporter Read/Write: " +
                             renderer.name);
                     vertexCount += renderer.sharedMesh.vertexCount;
+                    triangleCount += renderer.sharedMesh.triangles.Length / 3;
                     if (renderer.bones != null)
                     {
                         for (int boneIndex = 0; boneIndex < renderer.bones.Length; boneIndex++)
@@ -140,10 +176,15 @@ namespace TacticForge.Unity3D.Editor
                         "; vertices=" + renderer.sharedMesh.vertexCount);
                 }
 
-                if (vertexCount < 5000 || uniqueBones.Count < 15)
+                if (vertexCount < MinBodyVertices || uniqueBones.Count < 15)
                     throw new InvalidOperationException(
                         "Imported footballer model is incomplete: vertices=" + vertexCount +
                         ", bones=" + uniqueBones.Count + ".");
+                if (triangleCount <= 0 || triangleCount > MaxBodyTriangles)
+                    throw new InvalidOperationException(
+                        "Imported footballer body is outside the low-poly budget: triangles=" +
+                        triangleCount + " (allowed 1.." + MaxBodyTriangles + "). " +
+                        "The shared 22-player figure must stay cheap enough for a phone.");
 
                 animator.enabled = false;
                 Directory.CreateDirectory("Assets/Resources/TF3D");
@@ -171,11 +212,13 @@ namespace TacticForge.Unity3D.Editor
                         "Saved footballer prefab failed its post-save Humanoid/skin/locomotion-controller validation.");
 
                 Debug.Log("[TF3D][MODEL_IMPORT] Valid CC0 Humanoid prototype prepared: " +
-                    "vertices=" + vertexCount + ", uniqueBones=" + uniqueBones.Count +
+                    "vertices=" + vertexCount + ", triangles=" + triangleCount +
+                    ", uniqueBones=" + uniqueBones.Count +
                     ", skinnedRenderers=" + skinned.Length +
+                    ", strippedAccessories=" + strippedAccessories +
                     ", avatar=" + verifiedAnimator.avatar.name +
                     ", prefab=" + PrefabAssetPath +
-                    ". The shared full-roster mesh retains source detail without duplicating mesh data per player.");
+                    ". Low-poly KayKit body shared by the full roster without duplicating mesh data per player.");
             }
             finally
             {

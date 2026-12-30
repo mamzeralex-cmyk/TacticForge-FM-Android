@@ -1015,7 +1015,7 @@ require("directional.shadows = LightShadows.Hard;" in lighting and
         "MobilePlayerShadowBudget = 4;" in source and
         "MobileShadowDistance = 65f;" in source and
         "AmbientMode.Trilight" in lighting,
-        "mobile lighting uses one bounded low-resolution shadow map with a four-player dynamic shadow budget and ambient gradient")
+        "mobile lighting uses one bounded low-resolution shadow map while players are grounded by blob shadows instead of cast shadows, with ambient gradient")
 player_lighting = source.split("private void ConfigurePlayerVisualLighting(", 1)[1].split(
     "private void BuildAnatomicalFootballerVisual(", 1
 )[0]
@@ -1031,7 +1031,7 @@ require("partName == \"Shirt and Torso\"" in player_lighting and
         "SkinQuality.Bone1" not in source and
         "UpdateMobilePlayerShadowBudget();" in source and
         "ConfigurePlayerVisualLighting(visualRoot.transform);" in source,
-        "all Humanoid players use two-bone skinning while the four-player shadow budget remains independent")
+        "all Humanoid players use two-bone skinning and cast no real-time shadows (blob shadow grounding)")
 require("source.includes" not in source and
         "UpdateBroadcastCameraTracking();" in source and
         "UpdateScreenSpaceVisualScale" not in source,
@@ -1929,14 +1929,13 @@ require("TryMakeAutomaticSubstitutions();" in source and
         source.index("TryMakeAutomaticSubstitutions();", source.index("AwardDisciplinaryCard(\n                offender, straightRed, caution)")),
         "foul discipline is applied before automatic substitutions at the stoppage")
 
-# Generated Humanoid boot sole must meet the pitch when its ankle IK target is at the configured height.
-require("HumanoidBootAnkleGroundOffset = 0.122f" in agent_source and
+# The KayKit ankle joint must sit its measured height above the sole when the IK target is at the configured height.
+require("HumanoidBootAnkleGroundOffset = 0.135f" in agent_source and
         "footAnkleGroundOffset = HumanoidBootAnkleGroundOffset;" in agent_source and
         "physicsBody.position.y + footAnkleGroundOffset" in agent_source and
         "transform.position.y + footAnkleGroundOffset" in agent_source and
-        "sole.transform.localPosition = bootCenter - footUp * 0.066f;" in source and
-        "new Vector3(0.148f, 0.022f, 0.305f)" in source,
-        "Humanoid ankle IK height matches the generated boot sole geometry instead of sinking the sole into the pitch")
+        "sole.transform.localPosition = bootCenter" not in source,
+        "Humanoid ankle IK height matches the measured KayKit ankle-to-sole distance instead of sinking the foot into the pitch")
 
 # 8. Procedural player locomotion: adaptive stride, grounded foot plant, and idle life.
 gait_method = agent_source.split(
