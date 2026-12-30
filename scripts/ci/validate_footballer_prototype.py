@@ -225,7 +225,7 @@ require({p.name for p in animation_fbxs} ==
         "committed same-rig CC0 locomotion clips are present (Idle/Walk/Run)")
 require("2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a" in animation_download and
         "cc245156a20e7e92131d5053e8d5cc16a7d97ff08eb2e60c77fb1de185290eb5" in animation_download and
-        "641709c68996cf26216f9d21d8ef2d475bf257b147dbed1cbf0a46b7e43ba223" in animation_download and
+        "0d30d1471fc5390554531525793b34d77d7df38b0737e12f5703ed0e2982ba6d" in animation_download and
         "sha256sum --check" in animation_download,
         "committed locomotion clips are pinned by SHA-256 before Unity import")
 require("ModelImporterAvatarSetup.CreateFromThisModel" in animation_importer and

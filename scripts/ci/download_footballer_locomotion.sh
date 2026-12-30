@@ -12,11 +12,7 @@ DEST="$ROOT/Unity3D/Assets/Art/FootballerAnimations/Locomotion"
 
 readonly IDLE_SHA256="2c1061e238c830825c13b0e02dba035feea076163fd08bb9aeff58156a9e896a"
 readonly WALK_SHA256="cc245156a20e7e92131d5053e8d5cc16a7d97ff08eb2e60c77fb1de185290eb5"
-# The committed Run copy additionally has its cycle phase-rotated by
-# 0.594 cycle (animation keyframe times rotated offline; poses unchanged)
-# so its foot contacts coincide with Walk's at the same normalized times
-# in the blend tree. See scripts/ci/test_locomotion_retargeting.py.
-readonly RUN_SHA256="641709c68996cf26216f9d21d8ef2d475bf257b147dbed1cbf0a46b7e43ba223"
+readonly RUN_SHA256="0d30d1471fc5390554531525793b34d77d7df38b0737e12f5703ed0e2982ba6d"
 
 for name in TF_Locomotion_Idle.fbx TF_Locomotion_Walk.fbx TF_Locomotion_Run.fbx; do
   if [[ ! -s "$DEST/$name" ]]; then
